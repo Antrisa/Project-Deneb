@@ -8,6 +8,7 @@ What it does to each outfit's seven pictures before writing the game's strip (13
      expression. Whichever is smaller (the neutral or the six expressions) is enlarged and moved (nearest
      neighbour: no new colours) until the outlines line up; never shrunk, so nothing has to be made up.
   3. Any expression sitting a few pixels off the others is moved back into line (whole pixels only).
+  4. Remove reachable remnants of the original cream matte along the final inked outline.
 
 Outfits: spring (also autumn) -> art/portrait_<id>.png, summer -> art/summer/, winter -> art/winter/. Extra
 outfits go next to them as art/portrait_<id>_<outfit>.png (ana_chernog, maren_weekend, sara_solid); the game
@@ -101,8 +102,79 @@ def fit_neutral(neutral, target):
     return s, dy, dx, score
 
 
-def fix_outfit(folder):
-    frames = [load_rgba(os.path.join(folder, e + ".png")) for e in ORDER]
+def clean_matte(frame, background):
+    """Peel paint mixed with the cream matte off the outside of the existing ink."""
+    solid = frame[..., 3] != 0
+    outside = ~solid
+    eight = np.ones((3, 3), bool)
+    rim = solid & ndimage.binary_dilation(outside, structure=eight)
+    if not rim.any():
+        return frame
+    rgb = frame[..., :3].astype(float)
+    cream = np.asarray(background, dtype=float)
+    lum = rgb @ np.array([.299, .587, .114])
+    ink = solid & (lum <= min(108., np.percentile(lum[rim], 25) + 30.))
+    if not ink.any():
+        return frame
+    # A legitimate pale coat or hair swatch is mostly used inside the silhouette.
+    # Limit mixed-colour removal to swatches with evidence of exterior use.
+    near = solid & ndimage.maximum_filter(outside, size=5, mode='nearest')
+    codes = frame[..., 0].astype(np.uint32) * 65536 + frame[..., 1].astype(np.uint32) * 256 + frame[..., 2]
+    _, ids = np.unique(codes, return_inverse=True)
+    ids = ids.reshape(solid.shape)
+    totals = np.bincount(ids[solid], minlength=ids.max() + 1)
+    fraction = np.bincount(ids[near], minlength=len(totals)) / np.maximum(totals, 1)
+    edge_use = fraction[ids]
+    candidate = near & ~ink & (edge_use >= .13)
+    peel = np.zeros_like(solid)
+    nearby_ink = ink & ndimage.maximum_filter(outside, size=11, mode='nearest')
+    for color in np.unique(frame[..., :3][nearby_ink], axis=0):
+        local_ink = nearby_ink & (frame[..., :3] == color).all(axis=2)
+        touches = candidate & ndimage.binary_dilation(local_ink, structure=eight, iterations=2)
+        if not touches.any():
+            continue
+        line = cream - color
+        length = line @ line
+        if length < 1:
+            continue
+        c = rgb[touches] - color
+        t = (c @ line) / length
+        error = np.sqrt(np.mean((c - t[:, None] * line)**2, axis=1))
+        # A scarce swatch concentrated on the edge is stronger evidence of a
+        # quantized fringe. Keep interior material swatches and the dark line.
+        limit = np.where(edge_use[touches] >= .46, 31., 17.)
+        peel[touches] |= (t >= .19) & (t <= 1.05) & (error <= limit)
+    # A blocked gap between two inked contours can still contain the exact
+    # source cream. Only open it from existing transparency, beside ink.
+    key = (np.max(abs(rgb - cream), axis=2) <= 8) & ~ink
+    key &= ndimage.maximum_filter(ink, size=5, mode='nearest')
+    key &= ndimage.maximum_filter(outside, size=17, mode='nearest')
+    removed = ndimage.binary_propagation(outside, mask=outside | peel | key) & solid
+    # A thin strand must remain attached. Roll back a local peel if it would
+    # split a continuous shape, including one-pixel tips on narrow appendages.
+    remaining = solid & ~removed
+    pieces, count = ndimage.label(remaining, structure=eight)
+    if count > 1:
+        patches, _ = ndimage.label(removed, structure=eight)
+        for label, region in enumerate(ndimage.find_objects(patches), start=1):
+            if region is None:
+                continue
+            area = tuple(
+                slice(max(0, segment.start - 1), min(segment.stop + 1, side))
+                for segment, side in zip(region, solid.shape)
+            )
+            # Distinct components in a tiny bounding box can only be joined
+            # where a removed patch contacts both; inspect the touched labels.
+            part = patches[area] == label
+            adjacent = ndimage.binary_dilation(part, structure=eight) & remaining[area]
+            if np.unique(pieces[area][adjacent]).size > 1:
+                removed[area] &= ~part
+    result = frame.copy()
+    result[removed] = 0
+    return result
+
+
+def align_outfit(frames):
     masks = [f[..., 3] > 0 for f in frames]
     # the expressions: line each up with the others (median of their offsets to "happy")
     offs = [shift_to(masks[i], masks[1]) for i in range(1, 7)]
@@ -134,6 +206,13 @@ def fix_outfit(folder):
     k = s if s >= 1.0 else 1.0 / s
     notes.append(f"{who} x{k:.3f}" + (f", all down {drop}" if drop else "") + f" (fit {before:.2f} -> {after:.2f})")
     return frames, notes
+
+
+def fix_outfit(folder):
+    frames = [load_rgba(os.path.join(folder, e + ".png")) for e in ORDER]
+    backgrounds = [f[0, 0, :3].copy() for f in frames]
+    aligned, notes = align_outfit(frames)
+    return [clean_matte(f, bg) for f, bg in zip(aligned, backgrounds)], notes
 
 
 def main():
