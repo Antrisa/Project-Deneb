@@ -20,7 +20,7 @@ Each new sound matches the loudness of the file it replaced (LOUD below), so the
 Usage (from anywhere; needs numpy, scipy, ffmpeg):
   python3 -I tools/el_sounds.py [GAME_DIR] [NAME or GROUP ...]          write audio/<name>_<k>.ogg (default: all)
   python3 -I tools/el_sounds.py [GAME_DIR] GROUP --demo OUT.mp3          one demo of a group, every take in a row
-Groups: ship, home, combat, prologue, ambient, steps, ui, fishing (default), and world_alt (only when named).
+Groups: ship, home, combat, prologue, ambient, steps, ui, fishing, everlight (default), and world_alt (only when named).
 Writing a name first deletes that name's old files in audio/ (.wav, .ogg and takes); git keeps them.
 """
 import os, re, sys
@@ -1000,6 +1000,342 @@ def fish_splash(rng):
     return mix((_splash(rng, 0.5, 0.8), 0, 1.0), (_bloop(300, 180, 0.15, 0.05), 0.02, 0.4))
 
 
+
+# ================================================================ Everlight Falls (29 Nov; the planet isn't in the game yet, so nothing plays these)
+# A tidally locked twilight world: the village by the falls, Upper Lake, Timber Reach (logging) and Nightfall Forest
+# (night side: the Warden, ward posts, shade crawlers, hollow stalkers and the gloamhound).
+def _wood_knock(rng, f, d=0.2, decay=0.04):
+    """A woody thock: low modes of a log, no ring."""
+    return knock(rng, f, d, decay, ((1, 1.0), (1.58, 0.5), (2.37, 0.25), (3.4, 0.1)))
+
+
+def _crack(rng, bright=1.0):
+    """One sharp splintering crack."""
+    return mix((puff(rng, 0.04, 900, 6000, 0.006 * bright, 0.0003), 0, 1.0),
+               (_wood_knock(rng, rng.uniform(380, 650), 0.1, 0.018), 0, 0.5))
+
+
+def axe_chop(rng):
+    """Axe into a trunk: a woody thock with a little bite of wood chips."""
+    chips = [(puff(rng, 0.02, 1500, 5000, 0.003, 0.0003), rng.uniform(0.004, 0.05), rng.uniform(0.1, 0.3)) for _ in range(4)]
+    return mix((_wood_knock(rng, rng.uniform(210, 260), 0.25, 0.05), 0, 1.0), (boom(150, 95, 0.15, 0.03), 0, 0.7),
+               (puff(rng, 0.03, 800, 3500, 0.007, 0.0004), 0, 0.8), *chips)
+
+
+def tree_crack(rng):
+    """A tree about to go: a creaking groan and cracks coming faster (~1.6 s)."""
+    d = 1.6
+    t = t_(d)
+    a = np.clip(t / 0.2, 0, 1) * np.clip((d - t) / 0.15, 0, 1)
+    groan = sweep_bp(bp(noise(d, rng), 150, 1500), 500, 300, q=3.0, curve=1) * (np.abs(slow_noise(rng, d, 14)) ** 2) * a
+    cracks = [(_crack(rng), o, g) for o, g in ((0.15, 0.4), (0.6, 0.5), (0.95, 0.6), (1.15, 0.7), (1.3, 0.85), (1.42, 1.0))]
+    return mix((groan, 0, 0.6), *cracks)
+
+
+def tree_fall(rng):
+    """A tree coming down: leaves rushing, a heavy thud and branches settling (~1.8 s)."""
+    d = 0.7
+    t = t_(d)
+    rush = bp(noise(d, rng), 1500, 8000) * (t / d) ** 2
+    thud = mix((boom(95, 38, 1.0, 0.22), 0, 1.0), (puff(rng, 0.15, 200, 1200, 0.04, 0.002), 0, 0.8))
+    crash = bp(noise(0.6, rng), 2000, 8000) * env_exp(0.6, 0.15, 0.005)
+    bits = [(_wood_knock(rng, rng.uniform(300, 700), 0.12, 0.025), 0.75 + rng.uniform(0.05, 0.6), rng.uniform(0.15, 0.35))
+            for _ in range(6)]
+    return mix((rush, 0, 0.5), (thud, 0.7, 1.0), (crash, 0.7, 0.45), *bits)
+
+
+def log_split(rng):
+    """Splitting a log: the chop, a bright crack, and the two halves knocking down."""
+    return mix((axe_chop(rng), 0, 0.8), (_crack(rng, 1.4), 0.03, 0.9),
+               (_wood_knock(rng, rng.uniform(320, 380), 0.15, 0.03), 0.2, 0.5), (_wood_knock(rng, rng.uniform(400, 460), 0.15, 0.03), 0.28, 0.4))
+
+
+def stump_break(rng):
+    """Pulling a stump: a crunching crack, roots tearing, and a thump."""
+    d = 0.45
+    rip = sweep_bp(noise(d, rng), 600, 2500, q=2.0, curve=2) * env_exp(d, 0.15, 0.03) * (0.5 + 0.5 * np.abs(slow_noise(rng, d, 50)))
+    return mix((_crack(rng), 0, 1.0), (rip, 0.03, 0.6), (boom(140, 70, 0.3, 0.06), 0.35, 0.9),
+               (puff(rng, 0.12, 300, 1500, 0.025), 0.35, 0.5))
+
+
+def saw_cut(rng):
+    """Sawing at the saw shed: four rasping strokes (~2 s)."""
+    parts = []
+    for k in range(4):
+        d = rng.uniform(0.34, 0.4)
+        t = t_(d)
+        a = np.sin(np.pi * t / d) ** 0.7
+        up = k % 2 == 0
+        rasp = bp(noise(d, rng), 1500, 5500) * a * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * (70 if up else 55) * t)))
+        tonal = lp(osc(sweep(900 if up else 760, 760 if up else 900, d, 1), d), 2000) * a * 0.15
+        parts.append((rasp + tonal, k * 0.48, 1.0))
+    return mix(*parts)
+
+
+def shuttle_land(rng):
+    """The shuttle setting down on the apron: engines easing off, a hiss and a soft touchdown (~2.2 s)."""
+    d = 2.2
+    t = t_(d)
+    eng = lp(noise(d, rng), 500) * np.clip(t / 0.3, 0, 1) * np.clip((1.6 - t) / 0.6, 0, 1)
+    whine = lp(osc(sweep(700, 220, d, 1.5), d), 2000) * np.clip(t / 0.3, 0, 1) * np.clip((1.7 - t) / 0.7, 0, 1)
+    hiss = sweep_lp(hp(noise(1.0, rng), 500), 7000, 1500) * env_exp(1.0, 0.3, 0.02)
+    touch = mix((boom(110, 50, 0.5, 0.12), 0, 1.0), (puff(rng, 0.06, 200, 1200, 0.012), 0, 0.6))
+    return mix((eng, 0, 0.8), (whine, 0, 0.12), (touch, 1.35, 0.9), (hiss, 1.4, 0.35))
+
+
+def ward_place(rng):
+    """Setting a ward post: a firm thunk into the ground and a wooden knock."""
+    return mix((boom(150, 80, 0.2, 0.04), 0, 1.0), (puff(rng, 0.06, 250, 1300, 0.012), 0, 0.6),
+               (_wood_knock(rng, 330, 0.18, 0.035), 0.01, 0.6))
+
+
+def ward_light(rng):
+    """A ward post lighting: a soft breath of flame, two warm notes and a gentle hum that fades."""
+    d = 1.2
+    t = t_(d)
+    flame = sweep_lp(noise(0.5, rng), 400, 2500, curve=5) * np.clip(t_(0.5) / 0.05, 0, 1) * np.exp(-t_(0.5) / 0.15)
+    hum = lp(osc(NOTE(55), d) + 0.5 * osc(NOTE(62), d), 900) * np.clip(t / 0.2, 0, 1) * np.exp(-t / 0.5)
+    return mix((flame, 0, 0.5), (bell(NOTE(79), 0.8, 0.25, 0.2), 0.08, 0.6), (bell(NOTE(86), 0.9, 0.3, 0.2), 0.18, 0.5),
+               (hum, 0.05, 0.3))
+
+
+# ---- shade crawler: small, shadowy, skittering
+def crawler_skitter(rng):
+    """Shade crawler moving: a quick run of tiny leg clicks."""
+    n = rng.integers(8, 13)
+    parts = []
+    for k in range(n):
+        f = rng.uniform(2200, 3200)
+        c = osc(f, 0.012) * env_exp(0.012, 0.0015, 0.0002) + 0.6 * bp(noise(0.012, rng), 2500, 7000) * env_exp(0.012, 0.001, 0.0002)
+        parts.append((c, k * rng.uniform(0.022, 0.032), rng.uniform(0.4, 1.0)))
+    return mix(*parts)
+
+
+def crawler_hiss(rng):
+    """Shade crawler attacking: a breathy hiss with a chitter."""
+    d = 0.35
+    t = t_(d)
+    hiss = bp(noise(d, rng), 2000, 6500) * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.12)
+    f = rng.uniform(1500, 1800)
+    chit = bp(osc(f * (1 + 0.1 * np.sin(2 * np.pi * 60 * t)), d) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 40 * t))), 800, 4000)
+    return mix((hiss, 0, 0.8), (chit * env_exp(d, 0.08, 0.005), 0.02, 0.35))
+
+
+def crawler_hurt(rng):
+    """Shade crawler hit: a squeaky chirp and a soft squish."""
+    d = 0.12
+    f = rng.uniform(1600, 1900)
+    chirp = osc(sweep(f, f * 1.4, d, 4), d) * env_exp(d, 0.03, 0.002)
+    return mix((chirp, 0, 0.6), (boom(220, 120, 0.1, 0.02), 0, 0.7), (puff(rng, 0.05, 500, 2500, 0.01), 0, 0.5))
+
+
+def crawler_die(rng):
+    """Shade crawler gone: a falling chirp and a soft poof of shadow."""
+    d = 0.3
+    chirp = osc(sweep(1800, 600, d, 3), d) * env_exp(d, 0.08, 0.003)
+    poof = sweep_lp(noise(0.5, rng), 3000, 300) * env_exp(0.5, 0.12, 0.01)
+    return mix((chirp, 0, 0.5), (poof, 0.02, 0.6), (boom(180, 90, 0.15, 0.03), 0, 0.5))
+
+
+# ---- hollow stalker: a hollow, bark-skinned thing
+def _hollow(rng, f0, f1, d, formants=(320, 640)):
+    """Breath through a hollow log: noise and a soft tone through two narrow resonances."""
+    t = t_(d)
+    f = sweep(f0, f1, d, 1.5) * (1 + 0.01 * np.sin(2 * np.pi * 5 * t))
+    src = 0.6 * (osc(f, d) + 0.5 * osc(2 * f, d) + 0.3 * osc(3 * f, d)) + 0.5 * noise(d, rng)
+    return sum(bp(src, fm * 0.92, fm * 1.08) * g for fm, g in zip(formants, (1.0, 0.6)))
+
+
+def stalker_moan(rng):
+    """Hollow stalker noticing you: a low hollow moan, eerie but soft (~1 s)."""
+    d = 1.0
+    t = t_(d)
+    a = np.clip(t / 0.25, 0, 1) * np.clip((d - t) / 0.35, 0, 1)
+    return _hollow(rng, rng.uniform(150, 170), rng.uniform(120, 135), d) * a
+
+
+def stalker_swipe(rng):
+    """Hollow stalker swiping: a heavy whoosh ending in a hollow knock."""
+    return mix((whoosh(rng, 0.3, 400, 2000, q=1.1, peak=0.45, width=0.22), 0, 0.9),
+               (_wood_knock(rng, rng.uniform(170, 200), 0.2, 0.05), 0.2, 0.7))
+
+
+def stalker_hurt(rng):
+    """Hollow stalker hit: a hollow 'tok' with a short resonant ring."""
+    f = rng.uniform(260, 300)
+    body = _hollow(rng, f, f * 0.9, 0.25, (f * 1.2, f * 2.4)) * env_exp(0.25, 0.06, 0.003)
+    return mix((_wood_knock(rng, f * 0.8, 0.2, 0.04), 0, 0.9), (body, 0, 0.8))
+
+
+def stalker_die(rng):
+    """Hollow stalker falling apart: bark crumbling and a falling hollow sigh (~1 s)."""
+    d = 0.9
+    t = t_(d)
+    sigh = _hollow(rng, 170, 90, d) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.35)
+    bits = [(_wood_knock(rng, rng.uniform(300, 800), 0.1, 0.02), rng.uniform(0.05, 0.6), rng.uniform(0.15, 0.4)) for _ in range(7)]
+    return mix((sigh, 0, 0.9), (boom(130, 60, 0.4, 0.08), 0.4, 0.6), *bits)
+
+
+# ---- gloamhound: the big one
+def _growl(rng, f, d, rough=0.6):
+    t = t_(d)
+    ff = f * (1 + 0.03 * slow_noise(rng, d, 6))
+    saw = sum(osc(ff * h, d) / h for h in range(1, 9))
+    am = 0.55 + 0.45 * np.abs(np.sin(2 * np.pi * rng.uniform(22, 28) * t + slow_noise(rng, d, 10)))
+    y = lp(saw * am, 1200) + rough * lp(bp(noise(d, rng), 200, 1500) * am, 1500)
+    return y
+
+
+def hound_growl(rng):
+    """Gloamhound growling: a low, rumbling warning (~1 s)."""
+    d = 1.0
+    t = t_(d)
+    return _growl(rng, rng.uniform(70, 85), d) * np.clip(t / 0.15, 0, 1) * np.clip((d - t) / 0.3, 0, 1)
+
+
+def hound_howl(rng):
+    """Gloamhound howling across Nightfall: a long, rising-and-falling call (~1.8 s)."""
+    d = 1.8
+    t = t_(d)
+    shape = np.interp(t, [0, 0.35, 1.0, 1.8], [330, 560, 520, 380])
+    f = shape * (1 + 0.012 * np.sin(2 * np.pi * 5.5 * t))
+    src = sum(osc(f * h, d) * 0.7 ** h for h in range(1, 6))
+    voice = bp(src, 500, 1400) + 0.4 * bp(src, 1800, 2600)
+    a = np.clip(t / 0.25, 0, 1) * np.clip((d - t) / 0.6, 0, 1)
+    return voice * a + 0.05 * bp(noise(d, rng), 1000, 4000) * a
+
+
+def hound_bite(rng):
+    """Gloamhound biting: a quick jaw snap with a burst of growl."""
+    snap = mix((knock(rng, rng.uniform(900, 1100), 0.06, 0.008), 0, 1.0), (puff(rng, 0.03, 1500, 6000, 0.004, 0.0002), 0, 0.6))
+    g = _growl(rng, 90, 0.3) * env_exp(0.3, 0.09, 0.01)
+    return mix((g, 0, 0.6), (snap, 0.05, 0.9), (boom(140, 80, 0.12, 0.025), 0.05, 0.5))
+
+
+def hound_hurt(rng):
+    """Gloamhound hit: a sharp yelp."""
+    d = 0.25
+    t = t_(d)
+    f = np.interp(t, [0, 0.05, 0.25], [500, 900, 450])
+    src = sum(osc(f * h, d) * 0.6 ** h for h in range(1, 5))
+    return mix((bp(src, 400, 2500) * env_exp(d, 0.08, 0.004), 0, 0.8), (boom(150, 80, 0.12, 0.025), 0, 0.6))
+
+
+def hound_die(rng):
+    """Gloamhound defeated: a falling whimper and a heavy body landing (~1.2 s)."""
+    d = 0.8
+    t = t_(d)
+    f = np.interp(t, [0, 0.2, 0.8], [620, 520, 260]) * (1 + 0.02 * np.sin(2 * np.pi * 7 * t))
+    whimper = bp(sum(osc(f * h, d) * 0.6 ** h for h in range(1, 5)), 300, 2000) * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.35)
+    thud = mix((boom(90, 40, 0.8, 0.18), 0, 1.0), (puff(rng, 0.15, 200, 1200, 0.04, 0.002), 0, 0.7))
+    return mix((whimper, 0, 0.7), (thud, 0.55, 1.0), (bp(noise(0.5, rng), 1500, 5000) * env_exp(0.5, 0.1, 0.01), 0.58, 0.15))
+
+
+# ---- ambient loops (kept soft: Zachary found constant background beds annoying on the station)
+def _rare_events(rng, d, L, every, maker, gain):
+    y = np.zeros(int(SR * d))
+    t = rng.uniform(0.5, every)
+    while t < L - 2:
+        e = maker(rng) * gain * rng.uniform(0.6, 1.0)
+        i = int(t * SR)
+        y[i:i + len(e)] += e[: len(y) - i]
+        t += rng.uniform(every * 0.6, every * 1.4)
+    return y
+
+
+def _alien_bird(rng):
+    """Two or three soft whistled notes."""
+    calls = [[88, 84], [86, 91, 88], [83, 86], [91, 88, 84]]
+    notes = calls[rng.integers(len(calls))]
+    out = mix(*[(tone(NOTE(n) * rng.uniform(0.99, 1.01), 0.18, 0.06, 0.02), i * rng.uniform(0.12, 0.17), 1.0) for i, n in enumerate(notes)])
+    return reverb(out, rng, size=1.2, wet=0.6, damp=4000)
+
+
+def _insect(rng):
+    """A short train of soft high chirps."""
+    f = rng.uniform(3800, 4600)
+    return mix(*[(osc(f, 0.03) * env_exp(0.03, 0.008, 0.004), k * 0.06, 1.0) for k in range(rng.integers(3, 7))])
+
+
+def amb_everlight(rng):
+    """Everlight village at twilight: leaves in a light wind, the falls far off, soft insects and the odd bird (40 s)."""
+    L, x = 40.0, 3.0
+    d = L + x
+    wind = bp(noise(d, rng), 300, 2200) * (0.4 + 0.6 * (0.5 + 0.5 * slow_noise(rng, d, 0.12)))
+    leaves = bp(noise(d, rng), 3000, 8000) * (0.5 + 0.5 * slow_noise(rng, d, 0.2)) ** 2
+    falls = lp(noise(d, rng), 900) * 0.5
+    y = wind * 0.35 + leaves * 0.08 + falls * 0.5
+    y += _rare_events(rng, d, L, 6.0, _insect, 0.05) + _rare_events(rng, d, L, 9.0, _alien_bird, 0.12)
+    return loopify(y, L)
+
+
+def amb_falls(rng):
+    """Near the waterfall: a full, soft roar with splashing texture (20 s; louder the closer you get)."""
+    L, x = 20.0, 2.0
+    d = L + x
+    roar = lp(noise(d, rng), 2500) * (0.85 + 0.15 * slow_noise(rng, d, 0.5))
+    body = bp(noise(d, rng), 200, 900) * (0.8 + 0.2 * slow_noise(rng, d, 1.5))
+    splash = bp(noise(d, rng), 2000, 7000) * (0.5 + 0.5 * np.abs(slow_noise(rng, d, 8)))
+    return loopify(roar * 0.5 + body * 0.6 + splash * 0.15, L)
+
+
+def amb_stream(rng):
+    """The stream through the village: soft babbling and little bubbles (20 s)."""
+    L, x = 20.0, 2.0
+    d = L + x
+    wash = bp(noise(d, rng), 500, 3000) * (0.6 + 0.4 * slow_noise(rng, d, 1.0))
+    y = wash * 0.25
+    for _ in range(int(d * 14)):
+        f = rng.uniform(500, 1400)
+        dd = rng.uniform(0.03, 0.07)
+        b = osc(sweep(f, f * rng.uniform(1.3, 1.9), dd, 3), dd) * env_exp(dd, dd / 3, 0.003)
+        i = int(rng.uniform(0, d - 0.1) * SR)
+        y[i:i + len(b)] += b * rng.uniform(0.03, 0.1)
+    return loopify(y, L)
+
+
+def amb_lake(rng):
+    """Upper Lake: slow, gentle laps at the shore and the odd plop (30 s)."""
+    L, x = 30.0, 3.0
+    d = L + x
+    y = np.zeros(int(SR * d))
+    t = 0.0
+    while t < d - 3:
+        ld = rng.uniform(1.6, 2.6)
+        tt = t_(ld)
+        lap = bp(noise(ld, rng), 300, 1800) * np.sin(np.pi * tt / ld) ** 2 * (0.6 + 0.4 * np.abs(slow_noise(rng, ld, 6)))
+        i = int(t * SR)
+        y[i:i + len(lap)] += lap * rng.uniform(0.5, 1.0)
+        t += rng.uniform(2.2, 3.6)
+    y += _rare_events(rng, d, L, 7.0, lambda r: _bloop(r.uniform(250, 400), r.uniform(500, 700), 0.12, 0.03), 0.15)
+    y += lp(noise(d, rng), 400) * 0.08
+    return loopify(y, L)
+
+
+def _hoot(rng):
+    """A far, soft two-note hoot."""
+    f = rng.uniform(330, 380)
+    h = mix((tone(f, 0.35, 0.12, 0.04, harm=((1, 1), (2, 0.15))), 0, 1.0), (tone(f * 0.84, 0.45, 0.16, 0.04, harm=((1, 1), (2, 0.15))), 0.4, 0.9))
+    return reverb(lp(h, 1500), rng, size=1.8, wet=0.8, damp=2500)
+
+
+def _twig(rng):
+    return reverb(_crack(rng, 0.6), rng, size=1.2, wet=0.6, damp=3000)
+
+
+def amb_nightfall(rng):
+    """Nightfall Forest: a dark low wind, a faint glow-fungus shimmer, far hoots and the odd twig snapping (45 s)."""
+    L, x = 45.0, 3.0
+    d = L + x
+    t = t_(d)
+    wind = lp(noise(d, rng), 600) * (0.4 + 0.6 * (0.5 + 0.5 * slow_noise(rng, d, 0.08)))
+    drone = lp(osc(55, d) + 0.5 * osc(82.4 * (1 + 0.003 * np.sin(2 * np.pi * 0.05 * t)), d), 300)
+    shim = sum(osc(f, d) * (0.5 + 0.5 * slow_noise(rng, d, 0.1)) ** 3 for f in (NOTE(83), NOTE(90), NOTE(95)))
+    y = wind * 0.45 + drone * 0.25 + shim * 0.015
+    y += _rare_events(rng, d, L, 11.0, _hoot, 0.12) + _rare_events(rng, d, L, 8.0, _twig, 0.06)
+    return loopify(y, L)
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -1060,6 +1396,19 @@ GROUPS = {
         "ui_close": (ui_close, 1, 0.2, -25.5), "ui_hover": (ui_hover, 3, 0.0, -40.0), "money_tally": (money_tally, 3, 0.1, -30.5),
         "save": (save, 1, 0.25, -26.8), "power_bar": (power_bar, 3, 0.05, -31.5), "repair_tick": (repair_tick, 3, 0.08, -33.0),
         "low_energy": (low_energy, 1, 0.25, -27.0), "heart_up": (heart_up, 1, 0.3, -26.4),
+    },
+    "everlight": {
+        "axe_chop": (axe_chop, 3, 0.1, -22.0), "tree_crack": (tree_crack, 1, 0.15, -24.0), "tree_fall": (tree_fall, 2, 0.2, -21.0),
+        "log_split": (log_split, 2, 0.1, -22.0), "stump_break": (stump_break, 2, 0.12, -22.0), "saw_cut": (saw_cut, 2, 0.12, -26.0),
+        "shuttle_land": (shuttle_land, 1, 0.2, -19.0), "ward_place": (ward_place, 2, 0.1, -24.0), "ward_light": (ward_light, 1, 0.3, -24.0),
+        "crawler_skitter": (crawler_skitter, 3, 0.08, -31.0), "crawler_hiss": (crawler_hiss, 2, 0.12, -25.0),
+        "crawler_hurt": (crawler_hurt, 3, 0.1, -24.0), "crawler_die": (crawler_die, 2, 0.15, -23.0),
+        "stalker_moan": (stalker_moan, 2, 0.35, -26.0), "stalker_swipe": (stalker_swipe, 2, 0.12, -25.0),
+        "stalker_hurt": (stalker_hurt, 3, 0.15, -23.0), "stalker_die": (stalker_die, 1, 0.25, -23.0),
+        "hound_growl": (hound_growl, 2, 0.2, -22.0), "hound_howl": (hound_howl, 1, 0.45, -24.0), "hound_bite": (hound_bite, 3, 0.12, -22.0),
+        "hound_hurt": (hound_hurt, 2, 0.15, -23.0), "hound_die": (hound_die, 1, 0.25, -22.0),
+        "amb_everlight": (amb_everlight, 0, 0.0, -36.0), "amb_falls": (amb_falls, 0, 0.0, -31.0), "amb_stream": (amb_stream, 0, 0.0, -34.0),
+        "amb_lake": (amb_lake, 0, 0.0, -36.0), "amb_nightfall": (amb_nightfall, 0, 0.0, -35.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),
