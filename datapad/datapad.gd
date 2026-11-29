@@ -1373,17 +1373,19 @@ func _talk_height() -> int:
 	return maxi(h, _talk_face_box() + 28 if str(talk.get("portrait","")) != "" else 70)
 func _talk_text_w() -> int:
 	return TALK_W - (_talk_face_box() + 38 if str(talk.get("portrait","")) != "" else 34)
-# The portrait is drawn at a whole number of screen pixels per art pixel (25 Nov), so the 128x128 pixel art
-# shows every pixel the same size: 77 to 103 UI pixels across (2x at 1080p and 1440p, 4x at 4K, 1x at 720p).
-# Drawn at 72 UI pixels it came out 1.4 screen pixels per art pixel, and rows and columns of the art doubled
-# or dropped out, so the new portraits didn't look like themselves.
+# The portrait is drawn at a whole number of screen pixels per art pixel (25 Nov), so the pixel art shows every
+# pixel the same size. Drawn at 72 UI pixels it came out 1.4 screen pixels per art pixel, and rows and columns of
+# the art doubled or dropped out, so the portraits didn't look like themselves.
+# 28 Nov, the 192x192 portraits: the biggest whole size up to 160 UI pixels (Zachary chose the big face, a
+# Stardew-sized portrait): 154 at 1080p and 4K (2x, 4x), 115 at 720p and 1440p (1x, 2x).
+const TALK_FACE_MAX := 160.0
 func _talk_face_scale() -> int:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 128.0 if pic == null else float(pic.get_height())
-	return maxi(1, floori(110.0 * _px / ph))
+	var ph: float = 192.0 if pic == null else float(pic.get_height())
+	return maxi(1, floori(TALK_FACE_MAX * _px / ph))
 func _talk_face_size() -> float:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 128.0 if pic == null else float(pic.get_height())
+	var ph: float = 192.0 if pic == null else float(pic.get_height())
 	return _talk_face_scale() * ph / _px
 func _talk_face_box() -> int:
 	return int(ceil(_talk_face_size())) + 8
