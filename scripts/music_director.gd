@@ -408,15 +408,22 @@ func _ambient_now() -> String:
 	var place := _place_now()
 	if place == "creator":
 		return ""
+	if world.battle != null and world.battle.open:
+		return "amb_ship"                # inside your ship in a fight: engine throb and console blips (29 Nov)
 	if place == "space" or place == "battle":
 		return "amb_space"
 	var area: String = world.current_area
 	if place == "mines" or area == "lake":
 		return "amb_caves"
-	# No bed on the station or in the Agri Complex (Zachary, 24 Nov: "a static noise in the background ... very
-	# annoying, find and remove"). amb_station and amb_agri were made-up noise placeholders; the cave and space beds
-	# are cut from his recordings and stay.
-	return ""
+	# 24 Nov, Zachary: the old station bed was "a static noise in the background ... very annoying". The 29 Nov beds
+	# (tools/el_sounds.py) have no hiss: a low hum with something far off now and then, and crickets in the
+	# Agri Complex at night. The Agri Complex stays quiet by day.
+	var hour := float(world.minutes) / 60.0
+	if place == "agri":
+		return "amb_crickets" if hour >= 20.0 or hour < 6.0 else ""
+	if place.begins_with("fest:") or area == "tidelight" or area == "crash_site":
+		return ""                        # festivals have their own sound; off-station places get their own beds
+	return "amb_station"
 
 
 func _amb_stream(bed: String):

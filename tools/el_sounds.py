@@ -1336,6 +1336,137 @@ def amb_nightfall(rng):
     return loopify(y, L)
 
 
+
+# ================================================================ more ambience (29 Nov, round two)
+# Zachary on the old station bed (24 Nov): "a static noise in the background ... very annoying". So no broadband hiss:
+# these beds are low, tonal and mostly quiet, with sparse distant events.
+def _far(x, rng, size=1.6, wet=0.8, cut=2500):
+    return reverb(lp(x, cut), rng, size=size, wet=wet, damp=cut)
+
+
+def _station_event(rng):
+    k = rng.integers(5)
+    if k == 0:   # a far door
+        return _far(mix((sweep_bp(noise(0.25, rng), 1200, 3000, q=1.5) * env_exp(0.25, 0.08, 0.04), 0, 0.5),
+                        (boom(150, 90, 0.15, 0.03), 0.2, 0.8)), rng)
+    if k == 1:   # a pipe ticking as it warms
+        return _far(mix(*[(knock(rng, rng.uniform(1200, 1500), 0.05, 0.01), i * rng.uniform(0.15, 0.3), 0.6) for i in range(rng.integers(2, 4))]), rng)
+    if k == 2:   # a soft distant chime
+        return _far(mix((bell(NOTE(76), 0.6, 0.2, 0.15), 0, 0.6), (bell(NOTE(81), 0.8, 0.3, 0.15), 0.25, 0.5)), rng, 2.0, 0.9)
+    if k == 3:   # a machine somewhere settling
+        return _far(lp(osc(sweep(140, 95, 0.9, 1), 0.9), 600) * np.sin(np.pi * t_(0.9) / 0.9) ** 2, rng)
+    return _far(knock(rng, rng.uniform(300, 420), 0.15, 0.03), rng)    # a far footfall or a dropped tool
+
+
+def amb_station(rng):
+    """The station: a soft low hum of air handling and, now and then, something far off (40 s)."""
+    L, x = 40.0, 3.0
+    d = L + x
+    t = t_(d)
+    hum = sum(osc(f * (1 + 0.002 * np.sin(2 * np.pi * r * t)), d) * g for f, r, g in ((60, 0.03, 1.0), (120, 0.05, 0.35), (180, 0.02, 0.12)))
+    air = lp(noise(d, rng), 220) * (0.7 + 0.3 * slow_noise(rng, d, 0.07))
+    y = hum * 0.25 + air * 0.6 + _rare_events(rng, d, L, 7.0, _station_event, 0.5)
+    return loopify(y, L)
+
+
+def _cricket(rng, d, f, rate, dist):
+    """One cricket: chirps of 3-4 quick pulses, every `rate` seconds or so."""
+    y = np.zeros(int(SR * d))
+    t = rng.uniform(0, rate)
+    while t < d - 0.2:
+        n = rng.integers(3, 5)
+        for k in range(n):
+            p = osc(f * rng.uniform(0.995, 1.005), 0.014) * env_exp(0.014, 0.004, 0.002)
+            i = int((t + k * 0.03) * SR)
+            y[i:i + len(p)] += p
+        t += rate * rng.uniform(0.85, 1.15)
+    return lp(y, 9000 - 3000 * dist) * (1 - 0.6 * dist)
+
+
+def amb_crickets(rng):
+    """Night crickets: a few chirping at different distances over soft night air (30 s)."""
+    L, x = 30.0, 2.0
+    d = L + x
+    y = sum(_cricket(rng, d, rng.uniform(3900, 4700), rng.uniform(0.5, 0.9), dist) for dist in (0.0, 0.3, 0.5, 0.7, 0.85))
+    air = lp(noise(d, rng), 500) * 0.15
+    return loopify(y * 0.5 + air, L)
+
+
+def amb_ship(rng):
+    """Inside your ship in a fight: a deep engine throb, soft air and the odd console blip (30 s)."""
+    L, x = 30.0, 2.0
+    d = L + x
+    t = t_(d)
+    eng = lp(sum(osc(f, d) * g for f, g in ((45, 1.0), (90, 0.5), (135, 0.2))), 300) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.6 * t))
+    air = lp(noise(d, rng), 300) * 0.5
+    blip = lambda r: _far(pluck(NOTE(r.choice([84, 86, 88, 91])), 0.12, 0.03, 0.2), r, 0.8, 0.5, 4000)
+    return loopify(eng * 0.4 + air * 0.4 + _rare_events(rng, d, L, 5.0, blip, 0.15), L)
+
+
+def amb_space_storm(rng):
+    """The storm sector: roiling wind, far thunder and the odd crackle of lightning (30 s)."""
+    L, x = 30.0, 3.0
+    d = L + x
+    wind = sweep_lp(noise(d, rng), 400, 400) * (0.4 + 0.6 * (0.5 + 0.5 * slow_noise(rng, d, 0.2)))
+    wind += bp(noise(d, rng), 300, 1200) * (0.5 + 0.5 * slow_noise(rng, d, 0.3)) ** 2 * 0.5
+    thunder = lambda r: reverb(mix((boom(r.uniform(60, 80), 30, 2.0, 0.6), 0, 1.0),
+                                   (lp(noise(2.0, r), 300) * env_exp(2.0, 0.6, 0.1), 0, 0.8)), r, size=2.5, wet=0.8, damp=800)
+    zapc = lambda r: _far(crackles(r, 0.5, 60, 2000, 7000, (0.2, 0.8)) * env_exp(0.5, 0.15, 0.005), r, 1.2, 0.6, 7000)
+    return loopify(wind * 0.5 + _rare_events(rng, d, L, 7.0, thunder, 0.5) + _rare_events(rng, d, L, 9.0, zapc, 0.25), L)
+
+
+# ---- spooky Nightfall: one-shots to drop in at random, and a deeper loop for the ravines and the Warden's clearing
+def spooky_creak(rng):
+    """A slow wooden creak somewhere in the trees."""
+    d = rng.uniform(0.8, 1.2)
+    t = t_(d)
+    f = sweep(rng.uniform(240, 300), rng.uniform(160, 200), d, 1)
+    y = sweep_bp(bp(noise(d, rng), 100, 1500) + 0.4 * osc(f, d), 500, 280, q=4.0, curve=1)
+    y *= (np.abs(slow_noise(rng, d, 18)) ** 2) * np.sin(np.pi * t / d)
+    return _far(y, rng, 1.6, 0.6, 2000)
+
+
+def spooky_whisper(rng):
+    """A breathy, wordless whisper on the wind."""
+    d = rng.uniform(0.9, 1.3)
+    t = t_(d)
+    src = noise(d, rng)
+    f1, f2 = sweep(rng.uniform(600, 800), rng.uniform(900, 1200), d, 1), rng.uniform(2200, 2600)
+    y = sweep_bp(src, f1[0], f1[-1], q=5.0, curve=1) + 0.6 * bp(src, f2 * 0.95, f2 * 1.05)
+    y *= np.sin(np.pi * t / d) ** 2 * (0.5 + 0.5 * np.abs(slow_noise(rng, d, 7)))
+    return _far(y, rng, 2.0, 0.8, 4000)
+
+
+def spooky_call(rng):
+    """A far, warbling call from something you can't see."""
+    d = 1.2
+    t = t_(d)
+    f = np.interp(t, [0, 0.3, 1.2], [rng.uniform(500, 560), rng.uniform(420, 460), rng.uniform(260, 300)])
+    f *= 1 + 0.03 * np.sin(2 * np.pi * 9 * t)
+    y = bp(sum(osc(f * h, d) * 0.6 ** h for h in range(1, 5)), 300, 1800) * np.clip(t / 0.08, 0, 1) * np.exp(-t / 0.45)
+    return _far(y, rng, 2.5, 0.9, 2500)
+
+
+def spooky_knock(rng):
+    """Two or three hollow knocks, far off, like something tapping a trunk."""
+    n = rng.integers(2, 4)
+    y = mix(*[(_wood_knock(rng, rng.uniform(180, 220), 0.2, 0.05), i * rng.uniform(0.35, 0.5), 1.0) for i in range(n)])
+    return _far(y, rng, 2.0, 0.8, 2000)
+
+
+def amb_nightfall_deep(rng):
+    """Deep Nightfall (the ravines, the Warden's clearing): a slow uneasy drone, cold wind and things moving (45 s)."""
+    L, x = 45.0, 3.0
+    d = L + x
+    t = t_(d)
+    drone = lp(osc(55, d) + 0.7 * osc(58.3, d) + 0.4 * osc(82.4 * (1 + 0.004 * np.sin(2 * np.pi * 0.04 * t)), d), 260)
+    wind = lp(noise(d, rng), 500) * (0.3 + 0.7 * (0.5 + 0.5 * slow_noise(rng, d, 0.07)))
+    y = drone * 0.3 + wind * 0.45
+    for maker, every, g in ((spooky_creak, 9.0, 0.35), (spooky_whisper, 13.0, 0.25), (spooky_call, 15.0, 0.25), (spooky_knock, 17.0, 0.3)):
+        y += _rare_events(rng, d, L, every, maker, g)
+    return loopify(y, L)
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -1390,7 +1521,9 @@ GROUPS = {
         "water_drip": (water_drip, 1, 0.5, -30.7), "radio_static": (radio_static, 1, 0.1, -31.4), "power_down": (power_down, 1, 0.25, -20.0),
         "hull_tear": (hull_tear, 1, 0.25, -22.2), "fire_crackle": (fire_crackle, 1, 0.15, -32.0),
     },
-    "ambient": {"amb_caves": (amb_caves, 0, 0.0, -33.1), "amb_space": (amb_space, 0, 0.0, -35.7)},
+    "ambient": {"amb_caves": (amb_caves, 0, 0.0, -33.1), "amb_space": (amb_space, 0, 0.0, -35.7),
+                "amb_station": (amb_station, 0, 0.0, -42.0), "amb_crickets": (amb_crickets, 0, 0.0, -38.0),
+                "amb_ship": (amb_ship, 0, 0.0, -36.0), "amb_space_storm": (amb_space_storm, 0, 0.0, -33.0)},
     "steps": {"step_base": (step_base, 6, 0.0, None)},
     "ui": {
         "ui_close": (ui_close, 1, 0.2, -25.5), "ui_hover": (ui_hover, 3, 0.0, -40.0), "money_tally": (money_tally, 3, 0.1, -30.5),
@@ -1409,6 +1542,8 @@ GROUPS = {
         "hound_hurt": (hound_hurt, 2, 0.15, -23.0), "hound_die": (hound_die, 1, 0.25, -22.0),
         "amb_everlight": (amb_everlight, 0, 0.0, -36.0), "amb_falls": (amb_falls, 0, 0.0, -31.0), "amb_stream": (amb_stream, 0, 0.0, -34.0),
         "amb_upper_lake": (amb_upper_lake, 0, 0.0, -36.0), "amb_nightfall": (amb_nightfall, 0, 0.0, -35.0),
+        "amb_nightfall_deep": (amb_nightfall_deep, 0, 0.0, -35.0), "spooky_creak": (spooky_creak, 3, 0.0, -31.0),
+        "spooky_whisper": (spooky_whisper, 3, 0.0, -33.0), "spooky_call": (spooky_call, 2, 0.0, -31.0), "spooky_knock": (spooky_knock, 2, 0.0, -30.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),
