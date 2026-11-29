@@ -32,6 +32,7 @@ const DialogueScript = preload("res://scripts/dialogue_box.gd")
 const BattleScript = preload("res://scripts/ship_battle.gd")
 const MapScript = preload("res://scripts/ship_map.gd")
 const MusicDirector = preload("res://scripts/music_director.gd")
+const TwilightFx = preload("res://scripts/twilight_fx.gd")      # Everlight Falls' dusk haze and fireflies (29 Nov)
 const EventScript = preload("res://scripts/ship_event.gd")
 const StoreScript = preload("res://scripts/ship_store.gd")
 const SpaceEvents = preload("res://scripts/space_events.gd")
@@ -144,6 +145,8 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 	"crew_order", "toast", "datapad_open", "hail", "sara_holo", "launch", "ship_crate", "furnace_load", "machine_done",
 	"cook", "recipe_new", "repair_done", "museum_place", "letter_open", "trash", "sleep", "enemy_die", "crew_down",
 	"drink", "win_sting", "lose_sting", "crate_hit",
+	# Everlight Falls' trees (29 Nov, tools/el_sounds.py group everlight)
+	"axe_chop", "tree_crack", "tree_fall", "stump_break", "log_split", "saw_cut",
 	# menus, the bag and books (25 Nov, tools/cozy_sfx.py)
 	"ui_select", "page_tick", "inv_pick", "inv_drop", "page_turn",
 	# the prologue (24 Nov, tools/dev/prologue_sounds.py)
@@ -250,6 +253,7 @@ var toast_time := 0.0
 var area_nodes := {}               # area name -> area node (draws the tiles)
 var area_tops := {}                # area name -> node drawn in front of characters (tops of tall objects)
 var tint: CanvasModulate           # colours the whole scene by time of day
+var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
 var top_fx: Node2D                 # animated overlays over the characters (screens)
 var anim: Array = []               # [sprite, area name, frames per second, starting frame]
@@ -374,7 +378,7 @@ var fixed := {}                    # area name -> {Vector2i tile: true} (things 
 # Stardew-style beds: area name -> {Vector2i tile: Vector2 where a sleeper stands}. The foot row of each
 # bed can be walked into; whoever stands there is under the covers (art/lunar/<bed>_blanket.png in front).
 var beds := {}
-const BED_PROPS := ["bed", "bed_double", "bed_double_steel"]
+const BED_PROPS := ["bed", "bed_double", "bed_double_steel", "bed_cabin"]
 const BED_SLEEPER_Y := 7.0          # your feet this far above the bed's bottom edge: eyes mid-pillow, covers to the shoulders
 var bed_prompted := false           # asked "Sleep?" since you got into your bed
 var ore_nodes: Array = []          # ore veins: {item, hits, sprite}
@@ -612,6 +616,9 @@ func _ready() -> void:
 	_add_glows()
 	tint = CanvasModulate.new()
 	add_child(tint)
+	twilight = TwilightFx.new()
+	add_child(twilight)
+	twilight.setup(self)
 
 	_spawn_things()
 	_spawn_enemies()
@@ -1361,6 +1368,8 @@ func _light_color() -> Color:
 		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
 	elif current_area == "nightfall":
 		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest: the night side, where the sun never reaches
+	elif current_area.begins_with("el_"):
+		c = Color(1.0, 0.9, 0.8)            # inside the villagers' houses: lamplight, and the dusk through the windows
 	return c
 
 
@@ -1409,6 +1418,7 @@ func _spawn_things() -> void:
 
 	for who in MapData.SCHEDULES:
 		_add_resident(who, MapData.SCHEDULES[who])
+	_spawn_trees()
 
 	for item in MapData.THINGS:
 		var pos: Array = item[4]
@@ -2373,6 +2383,8 @@ func _interact(t: Dictionary) -> void:
 	elif kind == "ore":
 		if _can_cut(t):
 			_toast("Hold Space (or the left button) with the laser to cut it")
+	elif kind == "tree":
+		_tree_look(t)
 	elif kind == "cav_gate":
 		_cavern_gate()
 	elif kind == "cav_up":
@@ -2599,6 +2611,9 @@ const SHOP_HELLO := {
 	"Maren": "Medpacks are on the shelf. One will put you right back on your feet.",
 	"Job": "[happy] Got geodes? I'll crack them for you. And I'll buy any pretty rocks you don't want.",
 	"Tobbin": "Beds, chairs, shelves, lamps. Plastic and steel, but honest. Every piece has a promise in it.",
+	"Okko": "Axes, planks, saplings. Bring me logs and I'll pay fair. Measure four times, cut once.",
+	"Corvin": "[happy] Everything on this table was made or grown on Everlight. Have a look. Touch nothing. Kidding!",
+	"Moro": "Tea's hot. Bait when there's fishing. Sit if you like.",
 }
 
 
@@ -2614,6 +2629,9 @@ const SHOP_AT := {
 	"Maren": {"medbay": [""], "main": ["Medbay"]},
 	"Job": {"mine": [""]},
 	"Tobbin": {"main": ["Tobbin's workshop"]},
+	"Okko": {"tidelight": ["Okko's saw shed"]},
+	"Corvin": {"tidelight": ["Corvin's stall"]},
+	"Moro": {"tidelight": ["Moro's stream bar"]},
 }
 
 
@@ -4184,6 +4202,8 @@ func _use_tool() -> void:
 		player.swing(item)
 		sfx("weapon_swing", randf_range(0.92, 1.08))
 		_swing_hits(item)
+	elif use == "chop":
+		_chop(item)
 	elif use == "eat":
 		_eat(item)
 	elif use in ["hoe", "water", "plant", "place"]:
@@ -4205,6 +4225,126 @@ func _item_icon(item: String) -> int:
 	var info: Dictionary = ItemData.ITEMS[item]
 	var icon: int = info["icon"]
 	return icon
+
+
+# ---------------------------------------------------------------- trees (29 Nov, Everlight Falls)
+# Duskwood and nightwood stand in Everlight's sectors (tools/everlight.py TREES; art/lunar/tree_<kind>.png: the
+# tree, then its stump, 72 x 120 art pixels each). Swing an axe at one (Space or the left button) until it falls:
+# duskwood, sometimes resin, and now and then a sapling to plant at home (it grows into a resin tree on the farm).
+# The stump stays; a new tree has grown there TREE_REGROW days later. Felled trees are saved.
+const TREE_HITS := {1: 6, 2: 4}         # swings to fell one, by the axe's tier
+const TREE_REGROW := 5
+const TREE_SAPLING_CHANCE := 0.3
+var tree_list: Array = []               # {"kind", "area", "tile", "sprite", "thing", "hits"}
+var trees_felled: Dictionary = {}       # "area:x:y" -> the day it was felled
+
+
+func _tree_key(e: Dictionary) -> String:
+	return "%s:%d:%d" % [str(e["area"]), int(e["tile"].x), int(e["tile"].y)]
+
+
+func _spawn_trees() -> void:
+	for row in MapData.TREES:
+		var kind: String = str(row[0])
+		var area_name: String = str(row[1])
+		var tile := Vector2i(int(row[2]), int(row[3]))
+		var path := "res://art/lunar/tree_%s.png" % kind
+		if not ResourceLoader.exists(path):
+			continue
+		var s := Sprite2D.new()
+		s.texture = load(path)
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.hframes = 2
+		s.centered = false
+		s.scale = Vector2.ONE * ART
+		s.offset = Vector2(-36, -117)               # the foot of the trunk on the bottom of its tile
+		s.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 16)
+		s.visible = area_name == current_area
+		actors.add_child(s)
+		area_sprites.append([s, area_name])
+		var t := {"kind": "tree", "name": "Duskwood tree" if kind == "duskwood" else "Nightwood tree",
+			"hint": "Chop it with an axe", "area": area_name, "pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8),
+			"radius": 26.0, "who": "", "tree": tree_list.size()}
+		things.append(t)
+		tree_list.append({"kind": kind, "area": area_name, "tile": tile, "sprite": s, "thing": t, "hits": 0})
+	_show_trees()
+
+
+# Stumps for the felled ones, trees for the rest (after loading, and each morning).
+func _show_trees() -> void:
+	for e in tree_list:
+		var down: bool = trees_felled.has(_tree_key(e))
+		(e["sprite"] as Sprite2D).frame = 1 if down else 0
+		e["thing"]["name"] = "Stump" if down else ("Duskwood tree" if e["kind"] == "duskwood" else "Nightwood tree")
+		e["thing"]["hint"] = "Look" if down else "Chop it with an axe"
+		e["hits"] = 0
+
+
+func _regrow_trees() -> void:
+	for k in trees_felled.keys():
+		if day - int(trees_felled[k]) >= TREE_REGROW:
+			trees_felled.erase(k)
+	_show_trees()
+
+
+func _tree_look(t: Dictionary) -> void:
+	var e: Dictionary = tree_list[int(t["tree"])]
+	if trees_felled.has(_tree_key(e)):
+		_say("Stump", ["A clean stump, the rings still pale. A new shoot is already pushing up beside it."])
+	elif _axe_tier() == 0:
+		_say(str(t["name"]), ["Dense, dark wood. You'd need an axe. Okko sells them at his saw shed."])
+	else:
+		_toast("Select your axe and swing (Space or the left button)")
+
+
+func _axe_tier() -> int:
+	var best := 0
+	for a in ["axe", "steel_axe"]:
+		if _count(a) > 0:
+			best = maxi(best, int(ItemData.ITEMS[a].get("tier", 1)))
+	return best
+
+
+func _chop(item: String) -> void:
+	if swing_cd > 0.0:
+		return
+	swing_cd = 0.45
+	player.show_tool(_item_icon(item))
+	sfx("tool_swing", randf_range(0.9, 1.05), -4.0)
+	energy = maxi(0, energy - 2)
+	var t = _thing_under_mouse()
+	if t == null or t["kind"] != "tree" or not _in_reach(t):
+		t = _nearest_of_kind("tree")
+	if t == null:
+		return
+	var e: Dictionary = tree_list[int(t["tree"])]
+	if trees_felled.has(_tree_key(e)):
+		return
+	var s: Sprite2D = e["sprite"]
+	e["hits"] = int(e["hits"]) + 1
+	var need: int = int(TREE_HITS.get(int(ItemData.ITEMS[item].get("tier", 1)), 6))
+	sfx("axe_chop", randf_range(0.92, 1.08))
+	var shake := create_tween()
+	shake.tween_property(s, "position:x", s.position.x + 1.5, 0.05)
+	shake.tween_property(s, "position:x", s.position.x, 0.08)
+	if int(e["hits"]) < need:
+		if int(e["hits"]) == need - 1:
+			sfx("tree_crack", 1.0, -2.0)
+		return
+	trees_felled[_tree_key(e)] = day
+	_show_trees()
+	sfx("tree_fall", randf_range(0.95, 1.05))
+	var wood: int = randi_range(3, 5)
+	_give("hardwood", wood)
+	var got: Array = ["+%d %s" % [wood, _item_name("hardwood")]]
+	if randf() < 0.5:
+		_give("resin", 1)
+		got.append("+1 %s" % _item_name("resin"))
+	if randf() < TREE_SAPLING_CHANCE:
+		_give("duskwood_sapling", 1)
+		got.append("+1 %s" % _item_name("duskwood_sapling"))
+	_pop_item("hardwood", Vector2(t["pos"]) + Vector2(0, -12))
+	_toast("  ".join(got))
 
 
 # ---------------------------------------------------------------- mining and smelting
@@ -5608,6 +5748,8 @@ func _process(delta: float) -> void:
 		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping   # (co-op: in bed, waiting for your partner)
 	tint.color = _light_color()
+	if twilight != null:
+		twilight.update(delta)
 	if not seasonal_props.is_empty():
 		_apply_prop_season()
 	_apply_portrait_season()
@@ -5961,6 +6103,7 @@ func _next_day() -> void:
 	_reset_enemies()
 	hotel.new_day()
 	_reset_nodes()
+	_regrow_trees()
 	for id in players:                 # everyone's talks reset overnight, not just yours
 		var ps = players[id]
 		for who in ps.persons:
@@ -6389,6 +6532,7 @@ func _save_game() -> void:
 	cfg.set_value("ships", "contracts_done", contracts_done)
 	cfg.set_value("ships", "crew_cross", crew_cross)
 	cfg.set_value("museum", "gifts", museum_gifts)
+	cfg.set_value("everlight", "trees_felled", trees_felled)
 	cfg.set_value("museum", "thanked", museum_thanked)
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
@@ -6547,6 +6691,9 @@ func _load_game() -> void:
 	nest_done = bool(cfg.get_value("ship", "nest_done", false))
 	var saved_relics = cfg.get_value("museum", "relics_found", [])
 	relics_found = saved_relics if saved_relics is Array else []
+	var saved_felled = cfg.get_value("everlight", "trees_felled", {})
+	trees_felled = saved_felled if saved_felled is Dictionary else {}
+	_show_trees()
 	var saved_gifts = cfg.get_value("museum", "gifts", {})
 	museum_gifts = saved_gifts if saved_gifts is Dictionary else {}
 	var saved_thanks = cfg.get_value("museum", "thanked", [])
@@ -7116,6 +7263,8 @@ const CROPS := {
 	"moon_peach_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "moon_peach"},
 	"star_apple_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "star_apple"},
 	"sun_fig_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "sun_fig"},
+	# from Everlight Falls (29 Nov): a duskwood sapling grows into a tree you tap for resin
+	"duskwood_tree": {"days": 14, "stages": 4, "regrow": 3, "item": "resin"},
 }
 
 

@@ -31,3 +31,16 @@ for key, name in AREAS.items():
     shutil.copy(os.path.join(OUT, name + '_tiles.txt'), os.path.join(DATA, key + '_tiles.txt'))
     print('installed', key, floor.size)
 shutil.copy(os.path.join(OUT, 'everlight_falls_placed.json'), os.path.join(DATA, 'tidelight_placed.json'))
+
+# The houses' insides (interiors.py): art/lunar/floor_el_<owner>.png and its walls, their tile grids and int_rooms.json.
+rooms_json = os.path.join(OUT, 'int_rooms.json')
+if os.path.exists(rooms_json):
+    for room in json.load(open(rooms_json))['rooms']:
+        key = room['key']
+        floor = Image.open(os.path.join(OUT, 'int_%s.png' % key)).convert('RGBA')
+        floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
+        Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
+        Image.open(os.path.join(OUT, 'int_%s_top.png' % key)).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
+        shutil.copy(os.path.join(OUT, 'int_%s_tiles.txt' % key), os.path.join(DATA, key + '_tiles.txt'))
+        print('installed', key, floor.size)
+    shutil.copy(rooms_json, os.path.join(DATA, 'rooms.json'))

@@ -1,0 +1,226 @@
+{
+ "rooms": [
+  {
+   "key": "el_wren",
+   "title": "Wren's cottage",
+   "W": 12,
+   "H": 10,
+   "door": 6,
+   "beds": [
+    [
+     "Wren",
+     9,
+     5
+    ]
+   ],
+   "looks": [
+    [
+     "Wren's map table",
+     4,
+     5
+    ],
+    [
+     "Wren's shelves",
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "key": "el_okko",
+   "title": "Okko's cabin",
+   "W": 13,
+   "H": 10,
+   "door": 6,
+   "beds": [
+    [
+     "Okko",
+     3,
+     3
+    ]
+   ],
+   "looks": [
+    [
+     "Okko's fireplace",
+     2,
+     4
+    ],
+    [
+     "Log pile",
+     2,
+     7
+    ],
+    [
+     "Okko's workbench",
+     10,
+     5
+    ]
+   ]
+  },
+  {
+   "key": "el_garo",
+   "title": "Old Garo's cottage",
+   "W": 11,
+   "H": 10,
+   "door": 5,
+   "beds": [
+    [
+     "Garo",
+     8,
+     3
+    ]
+   ],
+   "looks": [
+    [
+     "Garo's crystals",
+     5,
+     4
+    ],
+    [
+     "Garo's armchair",
+     4,
+     7
+    ],
+    [
+     "Garo's sea chest",
+     1,
+     9
+    ]
+   ]
+  },
+  {
+   "key": "el_ilvessa",
+   "title": "Elder Ilvessa's house",
+   "W": 14,
+   "H": 10,
+   "door": 7,
+   "beds": [
+    [
+     "Ilvessa",
+     11,
+     3
+    ]
+   ],
+   "looks": [
+    [
+     "Ilvessa's desk",
+     6,
+     5
+    ],
+    [
+     "Village notice board",
+     9,
+     4
+    ]
+   ]
+  },
+  {
+   "key": "el_bow",
+   "title": "Moro and Tav'rin's house",
+   "W": 15,
+   "H": 11,
+   "door": 7,
+   "beds": [
+    [
+     "Moro",
+     1,
+     3
+    ],
+    [
+     "Tav'rin",
+     12,
+     3
+    ]
+   ],
+   "looks": [
+    [
+     "Moro's rods",
+     7,
+     4
+    ],
+    [
+     "The cargo pod",
+     12,
+     8
+    ],
+    [
+     "Training dummy",
+     13,
+     10
+    ]
+   ]
+  },
+  {
+   "key": "el_corvin",
+   "title": "Corvin's loft",
+   "W": 11,
+   "H": 9,
+   "door": 5,
+   "beds": [
+    [
+     "Corvin",
+     8,
+     3
+    ]
+   ],
+   "looks": [
+    [
+     "Corvin's ledger desk",
+     4,
+     4
+    ],
+    [
+     "Crates of stock",
+     2,
+     8
+    ],
+    [
+     "Corvin's mirror",
+     9,
+     7
+    ]
+   ]
+  }
+ ],
+ "doors": {
+  "bow": {
+   "tiles": [
+    52
+   ],
+   "row": 52
+  },
+  "garo": {
+   "tiles": [
+    85,
+    86
+   ],
+   "row": 23
+  },
+  "wren": {
+   "tiles": [
+    91,
+    92
+   ],
+   "row": 31
+  },
+  "okko": {
+   "tiles": [
+    83
+   ],
+   "row": 48
+  },
+  "ilvessa": {
+   "tiles": [
+    77,
+    78
+   ],
+   "row": 31
+  },
+  "corvin": {
+   "tiles": [
+    70
+   ],
+   "row": 61
+  }
+ }
+}

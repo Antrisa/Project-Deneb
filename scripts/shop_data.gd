@@ -37,6 +37,9 @@ const VALUE := {
 	"geode": 5, "cavern_geode": 10,
 	# Tobbin's planks (after his 4); nobody buys them back but Bram and the crate
 	"real_wood": 40,
+	# Everlight Falls (29 Nov): its wood, forage and Nightfall's drops (Okko and Corvin)
+	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 20, "ember_aster": 15,
+	"bio_plankton": 18, "shade_silk": 20,
 }
 
 # Who pays full value for what. Bram is the general dealer: he buys anything in VALUE, at BRAM_RATE.
@@ -49,6 +52,8 @@ const BUYS := {
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast"],
 	"Sesska": ["chitin", "hide"],
 	"Rusk": ["ice"],
+	"Okko": ["hardwood", "resin", "duskwood_sapling"],
+	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk"],
 	"Job": ["quartz", "thermal_quartz", "moon_opal", "crater_garnet", "void_sapphire", "lunar_agate", "anorthosite",
 		"moon_olivine", "regolith_jasper", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel",
 		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode"],
@@ -84,6 +89,12 @@ const STOCK := {
 	"Tobbin": [["guest_bed", 120, ""], ["fine_guest_bed", 300, ""], ["guest_armchair", 90, ""], ["guest_dresser", 160, ""],
 		["guest_wardrobe", 230, ""], ["guest_desk", 160, ""], ["bedside_lamp", 75, ""], ["guest_bookshelf", 180, ""],
 		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 60, "tobbin_wood"]],
+	# Everlight Falls (29 Nov, docs: echo-landing-everlight-cast). Okko: axes and wood at the saw shed. Corvin: only
+	# things made or grown on Everlight (his duskwood furniture recipes come when crafting them is built). Moro:
+	# tea at the stream bar (bait and tackle when fishing is).
+	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""]],
+	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""]],
+	"Moro": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""]],
 }
 
 # The shops' names on the screen, and a line from the keeper when it opens.
@@ -91,6 +102,7 @@ const TITLES := {
 	"Bram": "Bram's Sundries", "Tikka": "Engineering stores", "Rusk": "Rusk's bar", "Jasper": "The mess hall",
 	"Sesska": "Sesska's weaving", "Ix'ali": "The armoury", "Maren": "The medbay", "Job": "Job's geode bench",
 	"Tobbin": "Tobbin's furniture",
+	"Okko": "Okko's saw shed", "Corvin": "Corvin's stall", "Moro": "Moro's stream bar",
 }
 
 # ---------------------------------------------------------------- tool upgrades (Tikka, Engineering)

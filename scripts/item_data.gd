@@ -356,6 +356,13 @@ const ITEMS = {
 	# Nightfall Forest (29 Nov): shade crawlers drop their silk; the Warden teaches the ward post.
 	"shade_silk": {"name": "Shade silk", "icon": 160, "use": "",
 			"desc": "Cool, pale thread a shade crawler leaves behind. It holds a little light."},
+	# Everlight's trees (29 Nov): Okko sells the axes at his saw shed; a felled duskwood sometimes leaves a sapling
+	"axe": {"name": "Axe", "icon": 163, "use": "chop", "tier": 1,
+			"desc": "Okko's everyday axe, a dull iron head on a duskwood handle. Fells a duskwood in six swings."},
+	"steel_axe": {"name": "Steel axe", "icon": 164, "use": "chop", "tier": 2,
+			"desc": "A bright steel head Okko ground himself. Four swings to a tree."},
+	"duskwood_sapling": {"name": "Duskwood sapling", "icon": 162, "use": "plant", "crop": "duskwood_tree",
+			"desc": "A duskwood shoot in a ball of Everlight soil. Plant it in dug soil at home: in two weeks it's a tree you can tap for resin."},
 	"ward_post": {"name": "Ward post", "icon": 161, "use": "",
 			"desc": "A duskwood post with a lantern of night moss, bound in shade silk. The Warden wants six along the paths."},
 }

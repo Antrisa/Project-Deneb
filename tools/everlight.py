@@ -29,6 +29,8 @@ import survey
 from survey import Room, SIZES
 
 REACH = {}
+INSIDE = {}
+SIZES.setdefault('bed_cabin', (2, 3, 2))
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'everlight_data')
 SIZES.setdefault('tarp_fighter', (9, 5, 3))
 WALK = 'jeukpf'                                   # grass, path, forest floor, bridge, pad (and sand, unused)
@@ -143,6 +145,7 @@ def build(g):
     # the houses' solid footprints (the walls and porches: the roofs behind them are drawn in front of you instead)
     placed = json.load(open(os.path.join(DATA, 'tidelight_placed.json')))
     HOUSE_SPOTS = []
+    FOOT = {}
     for p in placed:
         fx, fy = p['foot'][0] / 24.0, p['foot'][1] / 24.0
         w, h = p['w'] / 24.0, p['h'] / 24.0
@@ -156,6 +159,15 @@ def build(g):
                 if E.F[y][x] in WALK:
                     E.F[y][x] = '#'
         HOUSE_SPOTS.append((p['name'], fx - .5, y1 + 1))
+        FOOT[p['name']] = (x0, y0, x1, y1)
+    # the front doors (tools/dev/everlight/interiors.py found them on the house pictures): a short path up the porch
+    # steps to the door, which you step onto to go in
+    inside = json.load(open(os.path.join(DATA, 'rooms.json')))
+    for name, d in inside['doors'].items():
+        y1 = FOOT[name][3] if name in FOOT and name != 'corvin' else d['row']
+        for x in d['tiles']:
+            for y in range(d['row'], y1 + 1):
+                E.F[y][x] = 'u'
     fill(U, 24, 60, 26, 63, 'u')                  # Upper Lake: the village stair at the south edge, down to Everlight
     E.prop('tarp_fighter', 15, 62, 'The shuttle', 'shuttle', 'Fly home')
     fill(E, 36, 31, 38, 33, 'u')
@@ -170,68 +182,10 @@ def build(g):
     look(E, rE, 'Campfire', 68.5, 69, 34)
     look(E, rE, 'Fishing spot: the stream', 41.5, 57, 40)
     look(E, rE, 'The falls', 38, 30, 60)
-    E.t.zones += [['The shuttle apron', 13, 61, 25, 70], ['Lower Landing', 0, 56, 30, 119],
+    E.t.zones += [["Okko's saw shed", 105, 54, 118, 63], ["Corvin's stall", 60, 57, 73, 66], ["Moro's stream bar", 42, 62, 52, 70],
+                  ['The shuttle apron', 13, 61, 25, 70], ['Lower Landing', 0, 56, 30, 119],
                   ['Bridge Commons', 30, 52, 75, 90], ['Cedar Rise', 55, 12, 112, 52], ['The falls', 15, 0, 55, 30],
                   ['Timber Reach', 108, 25, 150, 90], ['Deepwood ravine', 150, 20, 191, 90], ['Everlight Falls', 0, 0, 191, 119]]
-
-    # ---- the villagers' days (docs: echo-landing-everlight-cast). All in this sector for now: each stop is the
-    # nearest free tile you can walk to, never on a doorstep, a look spot or another villager's spot at that hour.
-    door = {name: (int(round(hx)), int(hy)) for name, hx, hy in HOUSE_SPOTS}
-    blocked = set()
-    for th in E.things:
-        tx, ty = int(th[4][0] // 16), int(th[4][1] // 16)
-        blocked.update((tx + dx, ty + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-    for w in E.t.warps:
-        blocked.update((w[0] + dx, w[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3))
-    blocked.update((LANDING[0] + dx, LANDING[1] + dy) for dx in range(-2, 3) for dy in range(-1, 1))
-    taken = {}
-
-    def stand(x, y, who):
-        # a spot belongs to one villager all day (build.py checks no two residents ever share one)
-        ok = [t for t in rE if t not in blocked and taken.get(t, who) == who and E.obj[t[1]][t[0]] == ' ']
-        t = min(ok, key=lambda t: ((t[0] - x) ** 2 + (t[1] - y) ** 2, t))
-        assert (t[0] - x) ** 2 + (t[1] - y) ** 2 <= 36, ('no room to stand near', x, y)
-        taken[t] = who
-        return t
-
-    def front(name, dx=0):
-        x, y = door[name]
-        return x + dx, y + 1
-
-    fire = (68, 69)
-    seats = [(fire[0] + dx, fire[1] + dy) for dx, dy in ((-2, 0), (2, 0), (0, 2), (-2, 2), (2, 2), (-1, -2), (1, -2))]
-    plan = {
-        # who: [(time, (x, y), face, act)]; the first one each day is where they slept
-        "Wren": [("07:30", front('wren'), "d", "idle"), ("08:30", (35, 42), "l", "work"),
-                 ("12:30", (52, 72), "d", "eat"), ("13:30", (60, 40), "u", "work"),
-                 ("18:00", seats[0], "r", "eat"), ("20:00", (47, 69), "u", "idle"), ("22:30", front('wren'), "u", "idle")],
-        "Okko": [("07:00", front('okko'), "d", "idle"), ("08:00", (111, 59), "u", "work"),
-                 ("12:00", seats[1], "l", "eat"), ("13:00", (111, 59), "u", "work"),
-                 ("18:00", seats[1], "l", "eat"), ("20:00", (45, 69), "u", "idle"), ("22:00", front('okko'), "u", "idle")],
-        "Moro": [("06:00", (42, 58), "u", "work"), ("11:00", front('bar'), "d", "work"),
-                 ("18:00", seats[2], "u", "eat"), ("19:00", front('bar'), "d", "work"), ("23:00", front('bow', 2), "u", "idle")],
-        "Garo": [("08:00", front('garo'), "d", "idle"), ("10:00", (160, 40), "r", "work"),
-                 ("13:00", front('garo'), "d", "eat"), ("16:00", seats[3], "u", "idle"),
-                 ("18:00", seats[3], "u", "eat"), ("21:00", front('garo'), "u", "idle")],
-        "Ilvessa": [("07:00", front('mast'), "u", "work"), ("10:00", front('corvin', -3), "r", "idle"),
-                    ("12:00", front('ilvessa'), "d", "eat"), ("14:00", front('mast'), "u", "work"),
-                    ("18:00", seats[4], "u", "eat"), ("20:00", front('ilvessa'), "u", "idle")],
-        "Corvin": [("08:30", front('corvin'), "d", "work"), ("12:30", (49, 69), "u", "eat"),
-                   ("13:15", front('corvin'), "d", "work"), ("18:00", seats[5], "d", "eat"),
-                   ("19:30", (47, 70), "u", "idle"), ("22:00", front('corvin', 2), "u", "idle")],
-        "Tav'rin": [("07:00", (58, 59), "r", "work"), ("11:00", (172, 48), "r", "idle"),
-                    ("13:00", front('bow', -2), "d", "eat"), ("14:00", (58, 59), "r", "work"),
-                    ("18:00", seats[6], "d", "eat"), ("19:00", (66, 71), "r", "idle"), ("22:30", front('bow', -2), "u", "idle")],
-    }
-    sched = {}
-    for who, stops in plan.items():
-        out = []
-        for when, (x, y), face, act in stops:
-            sx, sy = stand(x, y, who)
-            out.append((when, 'tidelight', sx, sy, 26, face, act))
-        sched[who] = out
-    g['EVERLIGHT_SCHEDULES'] = sched
-    g['EVERLIGHT_PEOPLE'] = list(sched)
 
     # ---- Upper Lake
     look(U, rU, 'Fishing spot: Upper Lake', 44, 30, 40)
@@ -258,6 +212,193 @@ def build(g):
                       (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28)):
         assert T.F[y][x] in WALK, ('exit on a solid tile', T.key, x, y, T.F[y][x])
         assert (x, y) in REACH[T.key], ('cannot walk to the exit', T.key, x, y)
+
+    # ---- inside the houses (29 Nov; tools/dev/everlight/interiors.py paints them). Each has a cabin bed for whoever
+    # lives there, so they sleep in it (build.py sleep_spot), and things to look at.
+    owner_of = {'el_wren': 'wren', 'el_okko': 'okko', 'el_garo': 'garo', 'el_ilvessa': 'ilvessa', 'el_bow': 'bow',
+                'el_corvin': 'corvin'}
+    INSIDE.clear()
+    for room in inside['rooms']:
+        key, W, H, dx = room['key'], room['W'], room['H'], room['door']
+        TITLE[key] = room['title']
+        SIZE[key] = (W, H)
+        R_ = Room(g, key, room['title'], W, H)
+        rows = grid(key)
+        assert len(rows) == H and all(len(r) == W for r in rows), ('room grid size', key)
+        for y in range(H):
+            for x in range(W):
+                R_.F[y][x] = {'#': '#', '.': 'f', 'u': 'u'}[rows[y][x]]
+        for who, bx, by in room['beds']:
+            R_.prop('bed_cabin', bx, by, "%s's bed" % who, door=True)
+        rooms[key] = R_
+        d = inside['doors'][owner_of[key]]
+        ex = (d['tiles'][0], (FOOT[owner_of[key]][3] if owner_of[key] in FOOT and owner_of[key] != 'corvin' else d['row']) + 1)
+        link(g, 'tidelight', [(x, d['row']) for x in d['tiles']], ex, key, [(dx, H - 1)], (dx, H - 2))
+        REACH[key] = reach(R_, (dx, H - 2))
+        for title, lx, ly in room['looks']:
+            look(R_, REACH[key], title, lx, ly, 30)
+        R_.t.zones += [[room['title'], 0, 0, W - 1, H - 1]]
+        INSIDE[key] = dict(R=R_, W=W, H=H, door=dx, outside=ex, beds=room['beds'])
+        assert ex in REACH['tidelight'] or E.F[ex[1]][ex[0]] in WALK, ('the way out of %s lands nowhere' % key, ex)
+
+    # ---- trees you can chop (29 Nov): duskwood out on the grass, nightwood in Nightfall. Each blocks only its trunk
+    # tile, and stands with open ground all round it so it can never cut a way off. They grow back (main.gd).
+    trees = []
+    def plant(T, kind, n, box, ok, rnd, gap=4):
+        x0, y0, x1, y1 = box
+        busy = {(int(th[4][0] // 16), int(th[4][1] // 16)) for th in T.things}
+        busy |= {(w[0], w[1]) for w in T.t.warps}
+        picks, tries = [], 0
+        while len(picks) < n and tries < 6000:
+            tries += 1
+            x, y = rnd.randint(x0, x1), rnd.randint(y0, y1)
+            if not all(0 < x + dx < T.W - 1 and 0 < y + dy < T.H - 1 and T.F[y + dy][x + dx] in ok and T.obj[y + dy][x + dx] == ' '
+                       and (x + dx, y + dy) in REACH[T.key] for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                continue
+            if any(abs(x - bx) + abs(y - by) < 4 for bx, by in busy):
+                continue
+            if any(abs(x - px) + abs(y - py) < gap for px, py in picks):
+                continue
+            if T.key == 'tidelight' and any(abs(x - LANDING[0]) < 8 and abs(y - LANDING[1]) < 6 for _ in [0]):
+                continue
+            picks.append((x, y))
+        assert len(picks) == n, ('no room for trees', T.key, box, len(picks))
+        for x, y in picks:
+            T.F[y][x] = '#'                        # the trunk is solid; the crown is drawn over you (main.gd)
+            trees.append([kind, T.key, x, y])
+        return picks
+    trng = random.Random(77)
+    plant(E, 'duskwood', 6, (28, 74, 100, 112), 'e', trng)          # the meadows south of the village
+    plant(E, 'duskwood', 5, (100, 60, 150, 90), 'e', trng)          # out toward Timber Reach
+    plant(TR, 'duskwood', 12, (4, 4, 92, 52), 'e', trng)
+    plant(U, 'duskwood', 4, (50, 34, 86, 62), 'e', trng)
+    plant(N, 'nightwood', 6, (8, 4, 76, 52), 'k', trng, gap=6)
+    g['TREES'] = trees
+    REACH['tidelight'] = rE = reach(E, LANDING)                     # the trunks are solid now
+
+    # ---- the villagers' days (docs: echo-landing-everlight-cast). Each stop is the nearest free tile you can walk to,
+    # never on a doorstep, a look spot, an exit or another villager's spot. Mornings start at home, evenings end
+    # there; they sleep in their own beds (build.py adds the bed stop at their bedtime). Weekends differ: Wren goes
+    # walking, the saw shed and the stall shut on Sunday, Moro takes Tav'rin fishing, and on Saturday night the whole
+    # village sits round the fire.
+    home = {'Wren': 'el_wren', 'Okko': 'el_okko', 'Garo': 'el_garo', 'Ilvessa': 'el_ilvessa', 'Moro': 'el_bow',
+            "Tav'rin": 'el_bow', 'Corvin': 'el_corvin'}
+    door = {name: (int(round(hx)), int(hy)) for name, hx, hy in HOUSE_SPOTS}
+    taken = {}
+
+    def blocked_in(T):
+        out = set()
+        for th in T.things:
+            tx, ty = int(th[4][0] // 16), int(th[4][1] // 16)
+            out.update((tx + dx, ty + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+        for w in T.t.warps:
+            out.update((w[0] + dx, w[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3))
+        for p_ in T.props:                         # beds: their tiles and the row in front of the foot
+            out.update((xx, yy) for xx in range(p_[1], p_[1] + p_[3]) for yy in range(p_[2], p_[2] + p_[4] + 1))
+        return out
+    BLOCK = {k: blocked_in(rooms[k]) for k in rooms}
+    BLOCK['tidelight'].update((LANDING[0] + dx, LANDING[1] + dy) for dx in range(-2, 3) for dy in range(-1, 1))
+    for k in INSIDE:                                # indoors, things are close together: only keep off the looks
+        BLOCK[k] = {(int(th[4][0] // 16), int(th[4][1] // 16)) for th in rooms[k].things} | \
+                   {(w[0], w[1]) for w in rooms[k].t.warps} | {(w[0], w[1] - 1) for w in rooms[k].t.warps} | \
+                   {(xx, yy) for p_ in rooms[k].props for xx in range(p_[1], p_[1] + p_[3]) for yy in range(p_[2], p_[2] + p_[4] + 1)}
+
+    def stand(area, x, y, who):
+        T = rooms[area]
+        ok = [t for t in REACH[area] if t not in BLOCK[area] and taken.get((area,) + t, who) == who and T.obj[t[1]][t[0]] == ' ']
+        t = min(ok, key=lambda t: ((t[0] - x) ** 2 + (t[1] - y) ** 2, t))
+        assert (t[0] - x) ** 2 + (t[1] - y) ** 2 <= 36, ('no room to stand near', area, x, y)
+        taken[(area,) + t] = who
+        return t
+
+    def front(name, dx=0):
+        x, y = door[name]
+        return 'tidelight', (x + dx, y + 1)
+
+    def inside(who, where='middle'):
+        k = home[who]
+        I = INSIDE[k]
+        if where == 'table':                        # by the room's table: the middle of the floor, a row down
+            return k, (I['W'] // 2, I['H'] // 2 + 1)
+        return k, (I['W'] // 2 + (2 if who == "Tav'rin" else 0), I['H'] - 3)
+
+    def out(x, y):
+        return 'tidelight', (x, y)
+
+    fire = (68, 69)
+    seat = {who: out(fire[0] + dx, fire[1] + dy) for who, (dx, dy) in zip(
+        ['Wren', 'Okko', 'Moro', 'Garo', 'Ilvessa', 'Corvin', "Tav'rin"],
+        ((-2, 0), (2, 0), (0, 2), (-2, 2), (2, 2), (-1, -2), (1, -2)))}
+    SAW, STALL, BAR = out(111, 59), front('corvin'), front('bar')
+    week = {
+        # who: [(time, (area, (x, y)), face, act)]; before the first stop they are where they slept (in bed)
+        "Wren": [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(35, 42), "l", "work"),
+                 ("12:30", out(52, 72), "d", "eat"), ("13:30", out(60, 40), "u", "work"),
+                 ("18:00", seat['Wren'], "r", "eat"), ("19:30", out(47, 69), "u", "idle"), ("21:30", inside('Wren'), "u", "idle")],
+        "Okko": [("07:00", inside('Okko', 'table'), "u", "eat"), ("08:00", SAW, "u", "work"),
+                 ("12:00", seat['Okko'], "l", "eat"), ("13:00", SAW, "u", "work"),
+                 ("18:00", seat['Okko'], "l", "eat"), ("19:30", out(45, 69), "u", "idle"), ("21:00", inside('Okko'), "u", "idle")],
+        "Moro": [("06:00", out(42, 58), "u", "idle"), ("11:00", BAR, "d", "work"),
+                 ("18:00", seat['Moro'], "u", "eat"), ("19:00", BAR, "d", "work"), ("22:00", inside('Moro'), "u", "idle")],
+        "Garo": [("08:00", inside('Garo', 'table'), "d", "eat"), ("10:00", out(160, 40), "r", "work"),
+                 ("13:00", inside('Garo', 'table'), "d", "eat"), ("15:30", seat['Garo'], "u", "idle"),
+                 ("18:00", seat['Garo'], "u", "eat"), ("20:30", inside('Garo'), "u", "idle")],
+        "Ilvessa": [("07:00", front('mast'), "u", "work"), ("10:00", out(62, 64), "r", "idle"),
+                    ("12:00", inside('Ilvessa', 'table'), "d", "eat"), ("14:00", front('mast'), "u", "work"),
+                    ("18:00", seat['Ilvessa'], "u", "eat"), ("20:00", inside('Ilvessa'), "u", "idle")],
+        "Corvin": [("08:00", inside('Corvin', 'table'), "u", "eat"), ("08:45", STALL, "d", "work"),
+                   ("12:30", out(49, 69), "u", "eat"), ("13:15", STALL, "d", "work"), ("18:00", seat['Corvin'], "d", "eat"),
+                   ("19:30", out(47, 70), "u", "idle"), ("21:30", inside('Corvin'), "u", "idle")],
+        "Tav'rin": [("07:00", out(58, 59), "r", "work"), ("11:00", out(172, 48), "r", "idle"),
+                    ("13:00", inside("Tav'rin", 'table'), "d", "eat"), ("14:00", out(58, 59), "r", "work"),
+                    ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(66, 71), "r", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],
+    }
+    days = {
+        # Wren goes walking at weekends: Flower Hill, the northwest islet, Timber Reach; home late
+        "Wren": [({"days": [5, 6]}, "23:00", [("08:00", ('upperlake', (66, 46)), "d", "work"), ("12:00", ('upperlake', (14, 14)), "r", "eat"),
+                                              ("15:00", ('timber', (60, 40)), "u", "work"), ("19:30", seat['Wren'], "r", "eat"),
+                                              ("22:00", inside('Wren'), "u", "idle")])],
+        # Sunday the saw shed is shut: a lie-in, the fire, the bar
+        "Okko": [({"days": [6]}, None, [("09:00", inside('Okko', 'table'), "u", "eat"), ("11:00", seat['Okko'], "l", "idle"),
+                                         ("14:00", out(45, 69), "u", "eat"), ("18:00", seat['Okko'], "l", "eat"), ("21:00", inside('Okko'), "u", "idle")]),
+                 ({"days": [5]}, "23:00", None)],
+        # weekends: Moro takes Tav'rin fishing on the stream, then the bar
+        "Moro": [({"days": [5, 6]}, "23:00", [("07:00", out(43, 61), "u", "idle"), ("12:00", BAR, "d", "work"),
+                                               ("18:00", seat['Moro'], "u", "eat"), ("22:00", inside('Moro'), "u", "idle")])],
+        "Tav'rin": [({"days": [5, 6]}, "23:00", [("07:00", out(39, 60), "u", "work"), ("12:30", inside("Tav'rin", 'table'), "d", "eat"),
+                                                  ("14:00", out(58, 59), "r", "work"), ("18:00", seat["Tav'rin"], "d", "eat"),
+                                                  ("19:00", out(66, 71), "r", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
+        # Sunday Corvin counts the week's takings in his loft, then sees what Moro's selling
+        "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("13:00", out(49, 69), "u", "eat"),
+                                           ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]),
+                   ({"days": [5]}, "23:00", None)],
+        "Garo": [({"days": [5]}, "23:00", None)],
+        "Ilvessa": [({"days": [5]}, "23:00", None)],
+    }
+
+    def resolve(who, stops):
+        rows = []
+        for when, (area, (x, y)), face, act in stops:
+            sx, sy = stand(area, x, y, who)
+            rows.append((when, area, sx, sy, 26, face, act))
+        return rows
+    sched = {who: resolve(who, stops) for who, stops in week.items()}
+    special = {}
+    for who, variants in days.items():
+        for when, bed, stops in variants:
+            if stops is None:
+                # Saturday night round the fire: their usual day until supper, then the fire until late
+                stops = [st for st in week[who] if st[0] < "18:00"] + [("18:00", seat[who], "u", "eat"),
+                                                                      ("19:30", seat[who], "u", "idle"), ("22:30", inside(who), "u", "idle")]
+            v = {"when": when, "stops": [r + ("",) for r in resolve(who, stops)]}
+            if bed:
+                v["bed"] = bed
+            special.setdefault(who, []).append(v)
+    g['EVERLIGHT_SCHEDULES'] = sched
+    g['EVERLIGHT_DAYS'] = special
+    g['EVERLIGHT_BEDTIMES'] = {"Garo": "21:30", "Ilvessa": "21:00", "Moro": "22:45", "Wren": "22:30", "Okko": "22:00",
+                               "Corvin": "22:30", "Tav'rin": "22:30"}
+    g['EVERLIGHT_PEOPLE'] = list(sched)
 
     # ---- forage that grows back each day (main.gd "forage" things)
     avoid = set()

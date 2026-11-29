@@ -329,6 +329,10 @@ func playlist() -> Array:
 		names = PLACE_SONGS[_place]
 	elif _place.begins_with("fest:"):
 		names = [_place.substr(5)]
+	elif _everlight(world.current_area):
+		# Everlight Falls is tidally locked: always the same dusk, so always the evening songs (Zachary, 29 Nov:
+		# "the atmosphere should be at dusk at all times"). Nightfall, on the dark side, gets the night ones.
+		names = NIGHT_SONGS if world.current_area == "nightfall" else EVENING_SONGS
 	elif _place == "agri" and hour >= 6.0 and hour < 21.0:
 		names = AGRI_SONGS
 	elif hour < 9.0:
@@ -430,6 +434,8 @@ func _ambient_now() -> String:
 		return "amb_upper_lake"
 	if area == "nightfall":
 		return "amb_nightfall" if bool(world.story_flags.get("ward_lamps", false)) else "amb_nightfall_deep"
+	if area.begins_with("el_"):
+		return ""                        # inside the villagers' houses: quiet (29 Nov)
 	if place.begins_with("fest:") or area == "crash_site":
 		return ""                        # festivals have their own sound; the crash site has its cutscene's
 	return "amb_station"
@@ -560,3 +566,11 @@ func _stream(song: String) -> AudioStream:
 	var stream: AudioStream = load(_path(song))
 	_streams[song] = stream
 	return stream
+
+
+# ---------------------------------------------------------------- Everlight Falls (29 Nov)
+# The twilight planet's sectors and the villagers' houses (keys starting "el_"): no clock, one long dusk.
+static func _everlight(area: String) -> bool:
+	return area in ["tidelight", "upperlake", "timber", "nightfall"] or area.begins_with("el_")
+
+

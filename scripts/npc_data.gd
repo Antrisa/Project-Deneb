@@ -547,6 +547,21 @@ const FAREWELL_ANYONE = ["[sad] Leaving? I heard your ship was finished.", "Safe
 
 
 const LOOKS = {
+	# inside Everlight's houses (29 Nov, tools/dev/everlight/interiors.py). Claude's placeholder lines.
+	"Wren's map table": ["Everlight Falls in pencil, every path walked and dated. The east edge of the paper is blank, and she's left it that way on purpose."],
+	"Wren's shelves": ["Trail logs, a botany of the twilight band, and a jar of pencil stubs too short to hold."],
+	"Okko's fireplace": ["A big stone hearth. A kettle hangs over it, and a wooden spoon carved with four tiny hands."],
+	"Log pile": ["Split duskwood, stacked bark-side up the way Okko likes it. Every log the same length. Exactly."],
+	"Okko's workbench": ["A vice, a half-planed board and a drift of shavings. A note in chalk: MEASURE 4X."],
+	"Garo's crystals": ["Shards from Nightfall on every shelf. Some of them hum faintly if you stand still."],
+	"Garo's armchair": ["A sagging armchair with the shape of one old Scyldar worn into it. Don't sit. He'll know."],
+	"Garo's sea chest": ["Locked, with the Collective's star burned off the lid. Something inside rattles like teeth."],
+	"Ilvessa's desk": ["Nine years of beacon logs in a neat hand. The newest page just says: THEY CAME."],
+	"Village notice board": ["Requests from the village, pinned up for anyone willing to help. Most of the pins are empty for now."],
+	"Moro's rods": ["Three rods, mended so often there's more twine than rod. One is very small and very new."],
+	"The cargo pod": ["A Collective salvage pod, its lid propped open. There's a blanket in it, and scratches inside the lid in a child's claw: TAV."],
+	"Corvin's ledger desk": ["Ledgers in three colours of ink. Every sale since the storm ended, and a few, wistfully, from before it."],
+	"Corvin's mirror": ["A tall mirror. There's a smudge at exactly Corvin's height where he checks his hair."],
 	# Everlight Falls (29 Nov): the village and its sectors (tools/everlight.py). Claude's placeholder lines.
 	"Wren's cottage": ["Maps pinned by the door, a coil of climbing rope, boots on the porch."],
 	"Okko's cabin": ["A log cabin with a woodshed and an axe rack. It smells of cut cedar."],

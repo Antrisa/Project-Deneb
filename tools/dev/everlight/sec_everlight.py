@@ -43,6 +43,17 @@ put(B2.bow_house(), 48, 53, 54, 6, name='bow')
 put(B2.stream_bar(), 45, 48, 64, 30, name='bar')
 lights.append((int(48.5 * T), int(62 * T - 50), 30, (255, 200, 110), 0.3))
 put(B2.corvin_stall(), 65, 69, 62, 0, name='corvin')
+# the ladder up to Corvin's loft, against the stall's right wall (its foot is the way in: tools/everlight.py)
+def _ladder():
+    from creatures3 import Spr, R as RR
+    from buildings2 import tex, pat_flat, WOOD
+    lad = Spr(18, 84)
+    for x in (2, 12):
+        tex(lad, WOOD, RR(x, 1, x + 3, 83), pat_flat(2), k=1)
+    for y in range(8, 82, 9):
+        tex(lad, WOOD, RR(5, y, 11, y + 2), pat_flat(3), k=1)
+    return lad.image()
+L.add(_ladder(), 70.5 * T, 62 * T - 2)
 fp = B.fire_pit(5, 3, seed=6); L.add(fp, 68.5 * T, 70 * T + 6)
 lights.append((int(68.5 * T), int(70 * T + 6 - fp.height // 2 + 4), 64, (255, 150, 60), 0.45))
 put(B2.ilvessa_hull(), 75, 81, 33, 8, name='ilvessa')

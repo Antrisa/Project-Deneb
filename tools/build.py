@@ -2776,8 +2776,9 @@ ARRIVAL_ACTION_ROWS = {
 BEDTIMES = {"Nub": "20:30", "Kit": "20:30", "Pip": "21:00", "Job": "22:45", "Zaas": "23:30", "Tar'Besh": "23:30",
             "Rusk": "23:55"}
 BEDTIME = "22:30"
+BEDTIMES.update(EVERLIGHT_BEDTIMES)          # the villagers of Everlight Falls (tools/everlight.py)
 BED_GUESTS = {"Eshu": ("aptB", "Guest bed")}
-BED_NAMES = ("bed", "bed_double", "bed_double_steel")
+BED_NAMES = ("bed", "bed_double", "bed_double_steel", "bed_cabin")
 
 
 def sleep_spot(who):
@@ -3546,6 +3547,7 @@ SCHEDULE_DAYS_RAW = {
 # Poses made in code, not rows of anyone's action sheet (resident.gd, 25 Nov): "dance" sways and steps to the beat
 # from their walking frames; "jump" is the arms-up row of their heart-event sheet, hopping (the fitness class).
 CODE_POSES = {"dance": -10, "jump": -11}
+SCHEDULE_DAYS_RAW.update(EVERLIGHT_DAYS)       # Everlight's weekends (tools/everlight.py)
 SCHEDULE_DAYS = {}
 for who, days_ in SCHEDULE_DAYS_RAW.items():
     SCHEDULE_DAYS[who] = []
@@ -3567,6 +3569,8 @@ for who, days_ in SCHEDULE_DAYS_RAW.items():
             row = -1
             if key in CODE_POSES:
                 row = CODE_POSES[key]
+            elif key == "sleep" and who in EVERLIGHT_PEOPLE and "sleep " + face_ not in ACTION_ROWS[who]:
+                row = -1                    # Everlight's villagers have no action sheets yet, as on their usual days
             elif key:
                 label = key + " " + face_
                 assert label in ACTION_ROWS[who], ("no such row on their action sheet", who, label)
@@ -3939,6 +3943,7 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w") as f:
     f.write("const PEOPLE = " + json.dumps(PEOPLE) + "\n")
     f.write("const NODES = " + json.dumps(NODES) + "\n")
     f.write("const ENEMIES = " + json.dumps(ENEMIES) + "\n")
+    f.write("const TREES = " + json.dumps(TREES) + "\n")   # [kind, area, x, y]: trees you can chop (tools/everlight.py)
     f.write("const CAVERNS = " + json.dumps(CAVERNS) + "\n")
     f.write("const TIDELIGHT = " + json.dumps({"landing": TIDELIGHT_LANDING, "warden": TIDELIGHT_WARDEN, "warden_area": TIDELIGHT_WARDEN_AREA}) + "\n")
     f.write("const CRASH_SITE = " + json.dumps(CRASH_SITE) + "\n")
