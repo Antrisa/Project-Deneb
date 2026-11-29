@@ -21,6 +21,7 @@ const MapData = preload("res://scripts/map_data.gd")
 const NpcData = preload("res://scripts/npc_data.gd")
 const AreaScript = preload("res://scripts/area.gd")
 const PlayerScript = preload("res://scripts/player.gd")
+const PlayerState = preload("res://scripts/player_state.gd")   # one player's own things, for co-op (29 Nov)
 const ResidentScript = preload("res://scripts/resident.gd")
 const PropFx = preload("res://scripts/prop_fx.gd")
 const ItemData = preload("res://scripts/item_data.gd")
@@ -249,12 +250,9 @@ var pops: Array = []               # short effects: [sprite, seconds left, rise 
 var items_tex: Texture2D
 var maker                        # builds the player's picture from layers (scripts/player_maker.gd)
 var creator                      # the character screen (scripts/creator.gd); null if the layer art is missing
-var appearance := {}             # the player's chosen look; empty until chosen
 var glow_tex: Texture2D
 var glow_mat: CanvasItemMaterial
 var enemies: Array = []            # cave creatures (scripts/enemy.gd)
-var hp := MAX_HP
-var energy := MAX_ENERGY
 var max_energy := MAX_ENERGY       # for the HUD (scripts/ui.gd)
 var cutting = null                 # the vein or rock the laser is held on (a thing), or null
 var cut_time := 0.0                # seconds held on it so far
@@ -306,7 +304,6 @@ var portrait_season := ""          # the season the residents' portraits show no
 var museum_cases := {}             # "x:y" (tiles) -> the glass case sprite there, so exhibits can be put inside
 var warps := {}                    # area name -> {Vector2i tile: [area, x, y]}
 var blocked := {}                  # area name -> {Vector2i tile: true} (tiles people stand on)
-var persons := {}                  # person name -> their state (friendship, lines, portrait)
 var things: Array = []             # everything you can talk to or use
 var residents: Array = []          # residents who walk around on a schedule
 var inner_doors: Array = []        # doors between rooms of one map (scripts/inner_door.gd)
@@ -315,8 +312,6 @@ const TALK_POINTS := 20            # the first talk each day
 const REQUEST_POINTS := 60         # a finished board request
 const HEART_CAP := 8               # everyone caps at 8 hearts, the person you're dating at 10 (NPC Master 3.1)
 const PARTNER_CAP := 10
-var partner := ""                  # who you're dating ("" for no one): set when you accept a confession
-var events_seen: Array = []        # heart events already played (scripts/heart_events.gd)
 var cutscene                       # plays them (scripts/cutscene.gd)
 var sky_override := ""             # a scene's sky in the Observation Lounge's window ("meteors"); "" is the day's own
 var _event_area := ""              # the area heart events were last checked for
@@ -342,11 +337,68 @@ const BED_SLEEPER_Y := 7.0          # your feet this far above the bed's bottom 
 var bed_prompted := false           # asked "Sleep?" since you got into your bed
 var ore_nodes: Array = []          # ore veins: {item, hits, sprite}
 var ui                             # hotbar and menu (scripts/ui.gd)
-var items := {}                    # item id -> how many the player carries
-var slots: Array = []              # which item sits in each inventory slot ("" = empty); first 8 = hotbar
-var selected := 0                  # selected hotbar slot
-var weapon := ""                   # "", "spear" or "sword"
 var ledger := {}                   # where today's credits came from and went: source -> amount
+
+# ---------------------------------------------------------------- players (co-op, 29 Nov)
+# Each player's own things live in a PlayerState (scripts/player_state.gd). `me` is the player on this screen;
+# `actor` is the player whose action is running (`me`, unless the host is running a second player's action
+# through as_player). The variables below used to be plain variables here: they now read and write the actor's
+# copy, so the rest of this file and the other scripts (world.items, world.persons, ...) work unchanged.
+var me = PlayerState.make(1, MAX_HP, MAX_ENERGY)
+var actor = me
+var players := {1: me}              # peer id -> PlayerState; just you until co-op connects
+
+var items: Dictionary:              # item id -> how many the player carries
+	get: return actor.items
+	set(v): actor.items = v
+var slots: Array:                   # which item sits in each inventory slot ("" = empty); first 8 = hotbar
+	get: return actor.slots
+	set(v): actor.slots = v
+var selected: int:                  # selected hotbar slot
+	get: return actor.selected
+	set(v): actor.selected = v
+var weapon: String:                 # "", "spear" or "sword"
+	get: return actor.weapon
+	set(v): actor.weapon = v
+var hp: int:
+	get: return actor.hp
+	set(v): actor.hp = v
+var energy: int:
+	get: return actor.energy
+	set(v): actor.energy = v
+var appearance: Dictionary:         # the player's chosen look; empty until chosen
+	get: return actor.appearance
+	set(v): actor.appearance = v
+var partner: String:                # who you're dating ("" for no one): set when you accept a confession
+	get: return actor.partner
+	set(v): actor.partner = v
+var events_seen: Array:             # heart events already played (scripts/heart_events.gd)
+	get: return actor.events_seen
+	set(v): actor.events_seen = v
+var persons: Dictionary:            # person name -> their state (friendship, lines, portrait), as the actor knows them
+	get: return actor.persons
+	set(v): actor.persons = v
+
+
+# Run `fn` as another player: everything it does to items, hearts, hp and so on happens to them.
+func as_player(ps, fn: Callable) -> Variant:
+	var was = actor
+	actor = ps
+	var result: Variant = fn.call()
+	actor = was
+	return result
+
+
+# A second player joining (step 3 calls this once they connect): the same residents, all strangers to them.
+func add_player(player_id: int):
+	var ps = PlayerState.make(player_id, MAX_HP, MAX_ENERGY)
+	ps.meet_everyone_from(me.persons)
+	ps.slots = []
+	for i in me.slots.size():
+		ps.slots.append("")
+	players[player_id] = ps
+	return ps
+
 var job_quest := 0                 # 0 not started, 1 mining, 2 smelt a bar, 3 see Vzz'ket, 4 clear the tunnels, 5 done
 var board_taken_day := 0           # the day the player last took a board request
 var board_done_day := 0            # the day the player last finished one
@@ -5514,13 +5566,21 @@ func _next_day() -> void:
 	hp = _max_hp()
 	max_energy = _max_energy()
 	energy = max_energy
+	for id in players:                 # a second player wakes rested too, by their own perks
+		if players[id] != me:
+			as_player(players[id], func():
+				self.hp = _max_hp()
+				self.energy = _max_energy()
+			)
 	_clear_cavern()
 	_reset_enemies()
 	hotel.new_day()
 	_reset_nodes()
-	for who in persons:
-		persons[who]["talked_today"] = false
-		persons[who]["talks_today"] = 0
+	for id in players:                 # everyone's talks reset overnight, not just yours
+		var ps = players[id]
+		for who in ps.persons:
+			ps.persons[who]["talked_today"] = false
+			ps.persons[who]["talks_today"] = 0
 	var mended: Array = _custodian_rewards()
 	_sync_forage()
 	var post: int = _deliver_mail()
