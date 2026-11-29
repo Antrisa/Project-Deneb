@@ -421,7 +421,7 @@ func _ambient_now() -> String:
 	var hour := float(world.minutes) / 60.0
 	if place == "agri":
 		return "amb_crickets" if hour >= 20.0 or hour < 6.0 else ""
-	if place.begins_with("fest:") or area == "tidelight" or area == "crash_site":
+	if place.begins_with("fest:") or area in ["tidelight", "upperlake", "timber", "nightfall"] or area == "crash_site":
 		return ""                        # festivals have their own sound; off-station places get their own beds
 	return "amb_station"
 

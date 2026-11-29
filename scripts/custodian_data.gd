@@ -98,7 +98,7 @@ const CUSTODIANS := {
 	},
 	"warden": {
 		"name": "The Warden of Tidelight", "wing": "Tidelight", "voice": "Warden",
-		"home": "tidelight", "spot": [77, 24],
+		"home": "nightfall", "spot": [85, 15],          # Nightfall's clearing (Zachary, 29 Nov: the Warden stays in Nightfall)
 		"hello": ["The sun has stood at the edge of this world since before your kind. I have stood here with it.",
 			"Bring me the gifts of the shore, the forest and the long light, and I will come home with you."],
 		"thanks": ["[happy] These remember the light. Thank you."],

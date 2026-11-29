@@ -1,0 +1,33 @@
+"""Copies the Everlight Falls art made by this folder's generator into the game (29 Nov 2026).
+
+    python3 tools/dev/everlight/sec_everlight.py      (and sec_upperlake.py, sec_timber.py, sec_nightfall.py)
+    python3 tools/dev/everlight/install.py
+
+The generator paints each sector from its flat-colour plan (plans/*.png) at 24 art pixels a tile, the same scale as every
+baked floor. install.py writes, for each area key:
+    art/lunar/floor_<key>.png       the painted map (ground, water, cliffs, trees, houses)
+    art/lunar/walls_<key>.png       empty: these maps have no station walls, but the file must exist or the game draws them
+    art/lunar/walls_<key>_top.png   tree tops and roofs, drawn in front of characters so you can walk behind them
+and copies the tile grids and the house placements to tools/everlight_data/, which tools/everlight.py reads.
+These areas are not in bake_floor.AREA_FLOORS, so tools/build.py never rebakes them.
+"""
+import json, os, shutil
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+OUT = os.path.join(HERE, 'out')
+LUNAR = os.path.join(ROOT, 'art', 'lunar')
+DATA = os.path.join(ROOT, 'tools', 'everlight_data')
+AREAS = {'tidelight': 'everlight_falls', 'upperlake': 'upper_lake', 'timber': 'timber_reach', 'nightfall': 'nightfall_forest'}
+
+os.makedirs(DATA, exist_ok=True)
+for key, name in AREAS.items():
+    floor = Image.open(os.path.join(OUT, name + '.png')).convert('RGBA')
+    floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
+    Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
+    top = os.path.join(OUT, name + '_top.png')
+    (Image.open(top) if os.path.exists(top) else Image.new('RGBA', floor.size, (0, 0, 0, 0))).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
+    shutil.copy(os.path.join(OUT, name + '_tiles.txt'), os.path.join(DATA, key + '_tiles.txt'))
+    print('installed', key, floor.size)
+shutil.copy(os.path.join(OUT, 'everlight_falls_placed.json'), os.path.join(DATA, 'tidelight_placed.json'))

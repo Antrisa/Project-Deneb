@@ -2445,9 +2445,10 @@ import residences
 residences.build(globals())
 import bar
 bar.build(globals())
-# ---------------------------------------------------------------- Tidelight, the world past the storm: see tools/tidelight.py
-import tidelight
-tidelight.build(globals())
+# ---------------------------------------------------------------- Everlight Falls, the world past the storm (it replaced the
+# first Tidelight map on 29 Nov; the first sector keeps the key "tidelight"): see tools/everlight.py
+import everlight
+everlight.build(globals())
 # ---------------------------------------------------------------- the crash site, for the prologue: see tools/crash_site.py
 import crash_site
 crash_site.build(globals())
@@ -3741,7 +3742,7 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w") as f:
     f.write("const NODES = " + json.dumps(NODES) + "\n")
     f.write("const ENEMIES = " + json.dumps(ENEMIES) + "\n")
     f.write("const CAVERNS = " + json.dumps(CAVERNS) + "\n")
-    f.write("const TIDELIGHT = " + json.dumps({"landing": TIDELIGHT_LANDING, "warden": TIDELIGHT_WARDEN}) + "\n")
+    f.write("const TIDELIGHT = " + json.dumps({"landing": TIDELIGHT_LANDING, "warden": TIDELIGHT_WARDEN, "warden_area": TIDELIGHT_WARDEN_AREA}) + "\n")
     f.write("const CRASH_SITE = " + json.dumps(CRASH_SITE) + "\n")
     f.write("const MAP_LAYOUT = " + json.dumps(MAP_LAYOUT) + "\n")
     f.write("const MAP_TITLES = " + json.dumps(MAP_TITLES) + "\n")

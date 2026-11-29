@@ -1,0 +1,38 @@
+from make_sector import *
+import buildings as B
+T = 24
+NP = dict(S.NIGHT_PINE)
+R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
+g, cls, canvas, clearm = base('nightfall', 31, night=True, keep_clear=[(83, 13, 88, 18)])
+ground_detail(canvas, cls, 31, night=True, clear=clearm)
+L = R.Layer()
+R.forest(L, cls, 31, night=True)
+props(L, cls, 31, night=True, clear=clearm)
+lights = []
+# hollows: glowing fungus rims and violet seams
+rr = random.Random(32)
+rim = (cls == 11) & nd.binary_dilation(cls == 13, iterations=3)
+ys, xs = np.nonzero(rim)
+for _ in range(160):
+    i = rr.randrange(len(ys)); L.add(S.mushroom_glow(rr.random()), xs[i], ys[i])
+    if rr.random() < 0.5:
+        lights.append((int(xs[i]), int(ys[i] - 5), 16, (60, 200, 180), 0.25))
+for (cx, cy, n) in ((40, 13, 10), (51, 34, 12), (25, 20, 3)):  # crystal ledge, violet seam
+    for _ in range(n):
+        x = int((cx + rr.uniform(-4, 4)) * T); y = int((cy + rr.uniform(-2, 2)) * T)
+        if cls[min(y, cls.shape[0] - 1), min(x, cls.shape[1] - 1)] in (11, 12):
+            L.add(S.crystal(rr.randint(14, 26), seed=rr.random()), x, y)
+            lights.append((x, y - 10, 26, (150, 90, 240), 0.3))
+# split cedar at marker 2, root gate at marker 1
+big = S.pine(60, 96, NP, seed=2)
+L.add(big, 26 * T, 18 * T)
+L.add(S.log(70, seed=3), 21 * T, 23 * T)
+L.add(B.warden_crystal(seed=6), 85.5 * T, 17 * T)
+lights.append((int(85.5 * T), int(17 * T - 60), 80, (150, 100, 255), 0.5))
+G2.place_tall_grass(L, cls, 91, clearm if 'clearm' in dir() else None, night=True, density=0.6)
+L.draw(canvas)
+for _ in range(90):  # floating motes over the night ground
+    ys, xs = np.nonzero(cls[::10, ::10] == 11); i = rr.randrange(len(ys))
+    lights.append((int(xs[i] * 10), int(ys[i] * 10), 12, (90, 180, 200), 0.15))
+canvas = R.add_lights(canvas, lights)
+save(canvas, 'nightfall_forest', g, L)

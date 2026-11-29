@@ -576,30 +576,31 @@ const SCENES := {
 			["bfade", "shard", 0.0, 1.6],
 		],
 	},
-	# Tidelight, the first time you set foot on it (main.gd _shuttle_to).
+	# Everlight Falls (the area key is still "tidelight"), the first time you set foot on it (main.gd _shuttle_to).
+	# 29 Nov: the planet is Everlight Falls now, so the walk and the words follow the new map (tools/everlight.py).
 	"tidelight_arrival": {
-		"who": "Tar'Besh", "hearts": 0, "title": "Tidelight",
-		"area": "tidelight", "player": [38, 11, "d"],
+		"who": "Tar'Besh", "hearts": 0, "title": "Everlight Falls",
+		"area": "tidelight", "player": [19, 69, "d"],
 		"steps": [
 			["wait", 0.8],
 			["emote", "player", "surprise"],
 			["say", "", ["The sun sits on the horizon, huge and orange, and doesn't move. It never will. Here it's always the end of the day."]],
-			["walk", "player", 38, 16],
-			["say", "", ["West, a warm sea and a strip of sand. Around you, a village of old Collective prefab homes, lamps lit.",
+			["walk", "player", 19, 71],
+			["say", "", ["A stream runs down the valley past a village of old Collective homes, lamps lit. Up the valley, a waterfall.",
 				"On its mast, the old beacon is still calling. The doors are shut. Whoever lives here is keeping out of sight, for now."]],
 			["face", "player", "r"],
 			["emote", "player", "question"],
-			["say", "", ["East, a forest runs off into the night. Something in it is humming, low, in a chord you know."]],
-			["toast", "Tidelight: the shuttle on the landing pad flies you home"],
+			["say", "", ["East, the forest runs off into the night. Something in it is humming, low, in a chord you know."]],
+			["toast", "Everlight Falls: the shuttle on the landing pad flies you home"],
 		],
 	},
 	# The Warden of Tidelight, the first time you come near its clearing (main.gd _warden_due).
 	"warden_found": {
 		"who": "Tar'Besh", "hearts": 0, "title": "The Warden of Tidelight",
-		"area": "tidelight", "player": [70, 24, "r"],
+		"area": "nightfall", "player": [80, 21, "r"],                 # Nightfall's clearing (29 Nov)
 		"steps": [
 			["wait", 0.4],
-			["walk", "player", 77, 28],
+			["walk", "player", 85, 19],
 			["face", "player", "u"],
 			["sfx", "custodian_call", 1.1225],
 			["emote", "player", "surprise"],

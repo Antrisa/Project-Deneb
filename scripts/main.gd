@@ -1346,8 +1346,12 @@ func _light_color() -> Color:
 		c = Color(0.66, 0.74, 0.86)         # nor at the underground lake: cool, blue-green dark
 	elif current_area == "crash_site":
 		c = Color(0.56, 0.56, 0.72)         # the crash site (the prologue): a dark cave, lit by its own lights
-	elif current_area == "tidelight":
-		c = Color(1.0, 0.82, 0.68)          # Tidelight: tidally locked, so always the same low golden sunset
+	elif current_area == "tidelight" or current_area == "upperlake":
+		c = Color(1.0, 0.82, 0.68)          # Everlight Falls: tidally locked, so always the same low golden sunset
+	elif current_area == "timber":
+		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
+	elif current_area == "nightfall":
+		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest: the night side, where the sun never reaches
 	return c
 
 
@@ -7620,7 +7624,7 @@ func _sync_forage() -> void:
 
 
 func _warden_due() -> bool:
-	if current_area != "tidelight" or custodians_found.has("warden") or cutscene == null or cutscene.running:
+	if current_area != str(MapData.TIDELIGHT.get("warden_area", "tidelight")) or custodians_found.has("warden") or cutscene == null or cutscene.running:
 		return false
 	var w: Array = MapData.TIDELIGHT["warden"]
 	var here: Vector2i = _player_tile()

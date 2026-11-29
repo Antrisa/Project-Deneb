@@ -1,0 +1,76 @@
+import os
+import sys, json, random
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+import render as R
+import ground_sd
+import ground_sd2 as G2
+import sprites as S
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
+
+def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None):
+    g = R.clean_grid(name)
+    cls, tile = R.pixel_classes(name, g)
+    cls = G2.bumpy_edges(cls, seed)
+    for (x0, y0, x1, y1) in bridge_boxes:
+        sl = (slice(int(y0 * 24), int(y1 * 24)), slice(int(x0 * 24), int(x1 * 24)))
+        sub = cls[sl]; sub[sub == 7] = 14
+        sub[(sub != 14)] = 6
+    img = R.paint_ground(cls, seed, night)
+    if night_path is not None:
+        nm = night_path(cls)
+        img[nm] = (img[nm].astype(int) * np.array([0.72, 0.74, 0.86])).astype(np.uint8)
+    img = R.edges(img, cls, seed, night)
+    img = R.falls(img, cls, seed)
+    img = R.bridges(img, cls)
+    img = R.stairs(img, stair_boxes)
+    canvas = Image.fromarray(img).convert('RGBA')
+    clear = np.zeros(cls.shape, bool)
+    for (x0, y0, x1, y1) in keep_clear:
+        clear[int(y0 * 24):int(y1 * 24), int(x0 * 24):int(x1 * 24)] = True
+    return g, cls, canvas, clear
+
+def ground_detail(canvas, cls, seed, night=False, clear=None):
+    if night:
+        tl, td = (96, 104, 128), (44, 48, 64)
+        R.decals(canvas, cls, [11, 12], 1 / 220, [S.tuft(tl, td)], seed, clear)
+        R.decals(canvas, cls, [11], 1 / 2600, [S.tuft((90, 200, 190), (40, 90, 100))], seed + 1, clear)
+    else:
+        stamps = [S.tuft((150, 190, 88), (70, 116, 52)), S.tuft((128, 172, 76), (64, 108, 48))]
+        R.decals(canvas, cls, [1, 2, 3, 4, 5], 1 / 160, stamps, seed, clear)
+        fl = [S.flower(c) for c in ((236, 120, 120), (250, 220, 120), (240, 240, 250), (190, 140, 230))]
+        R.decals(canvas, cls, [1, 2, 3, 4], 1 / 3200, fl, seed + 1, clear)
+    # pebbles on paths
+    peb = S.new(4, 3)
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(peb); d.rectangle([0, 0, 2, 1], fill=(206, 170, 120)); d.rectangle([1, 2, 3, 2], fill=(120, 84, 56))
+    R.decals(canvas, cls, [6], 1 / 500, [peb], seed + 2, clear)
+
+ROCK = ((70, 68, 74), (104, 100, 104), (140, 136, 134), (176, 170, 164))
+NROCK = ((40, 42, 58), (62, 64, 84), (88, 90, 110), (120, 122, 142))
+BUSH = dict(S.PINE, base=(70, 124, 58), mid=(52, 98, 50), light=(108, 158, 72), hi=(150, 190, 96))
+NBUSH = dict(S.NIGHT_PINE)
+
+def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
+    if night:
+        R.scatter(layer, cls, [11, 12], 0.05, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), NROCK), seed, clear)
+        R.scatter(layer, cls, [11], 0.05, lambda r: S.fern(dict(base=(40, 80, 92), mid=(30, 62, 76), light=(64, 116, 122)), r.random()), seed + 1, clear)
+        R.scatter(layer, cls, [11], 0.025, lambda r: S.mushroom_glow(r.random()), seed + 2, clear)
+        R.scatter(layer, cls, [11, 12], 0.012, lambda r: S.crystal(r.randint(12, 22), seed=r.random()), seed + 3, clear)
+    else:
+        R.scatter(layer, cls, list(grass), 0.02, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), ROCK, r.random()), seed, clear)
+        R.scatter(layer, cls, list(grass), 0.03, lambda r: S.bush(r.randint(14, 22), r.randint(10, 14), BUSH, berries=(200, 48, 60) if r.random() < 0.4 else None, seed=r.random()), seed + 1, clear)
+        R.scatter(layer, cls, list(grass), 0.04, lambda r: S.fern(BUSH, r.random()), seed + 2, clear)
+    R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
+
+def save(canvas, name, tile_grid, layer=None):
+    import os
+    os.makedirs(OUT, exist_ok=True)
+    canvas.convert('RGB').save(OUT + name + '.png', optimize=True)
+    if layer is not None and getattr(layer, 'top', None) is not None:
+        layer.top.save(OUT + name + '_top.png', optimize=True)
+    with open(OUT + name + '_tiles.txt', 'w') as f:
+        f.write('\n'.join(''.join(r) for r in tile_grid) + '\n')
