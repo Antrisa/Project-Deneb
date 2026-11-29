@@ -5412,7 +5412,20 @@ func set_appearance(look: Dictionary) -> void:
 		link.send_look()
 	# A new game: the prologue plays once you have a face (scripts/story_scenes.gd "prologue", 24 Nov).
 	if creator != null and creator.first_time and not events_seen.has("prologue") and cutscene != null:
-		cutscene.play("prologue")
+		if creator.skip_intro:
+			_skip_prologue()
+		else:
+			cutscene.play("prologue")
+
+
+# "Skip intro" on the character screen (29 Nov, as in Stardew; for co-op and replays): straight to the first morning in
+# your own bed, as if the prologue had played. You've met the three it introduces. The welcome outside your door
+# (Bram and Jasper, with the hoe, the can and the seeds) still comes.
+func _skip_prologue() -> void:
+	for who in ["Maren", "Quill", "Sara"]:
+		if persons.has(who):
+			persons[who]["met"] = true
+	_heart_event_done("prologue")
 
 
 func _hud_label(parent: Node, pos: Vector2, size: Vector2) -> Label:

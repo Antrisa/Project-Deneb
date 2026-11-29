@@ -32,6 +32,7 @@ var open := false
 var look := {}
 var row := 0
 var first_time := false
+var skip_intro := false     # a new game: start on the first morning, without the prologue (Stardew-style, 29 Nov)
 var screen: ShipScreen
 
 var _before := {}            # the look the wardrobe opened with (Esc puts it back)
@@ -139,6 +140,11 @@ func _use_starter() -> void:
 	look["name"] = name_kept
 	world.sfx("click", 1.2, -6.0)
 	_refresh()
+
+
+# The prologue can be skipped on a new game, but not by a co-op guest (who never sees it anyway).
+func _can_skip() -> bool:
+	return first_time and not (world.link != null and world.link.is_guest())
 
 
 func _finish() -> void:
@@ -263,6 +269,10 @@ func _click(id: String, at: Vector2, button: int) -> void:
 			_shuffle()
 		"starter":
 			_use_starter()
+		"skip":
+			skip_intro = not skip_intro
+			world.sfx("click", 1.2, -6.0)
+			_refresh()
 		"start":
 			_finish()
 		"cancel":
@@ -323,6 +333,8 @@ func _paint() -> void:
 	s.button("starter", Rect2(445, 388, 104, 22), "Starter look")
 	if not first_time:
 		s.button("cancel", Rect2(555, 388, 64, 22), "Cancel")
+	elif _can_skip():
+		s.button("skip", Rect2(555, 388, 64, 22), "SKIP INTRO", skip_intro, "micro")   # (micro: fits the Cancel slot)
 	s.solid_button("start", Rect2(625, 388, 82, 22), "Start" if first_time else "Done")
 	s.shift(Vector2.ZERO)
 
