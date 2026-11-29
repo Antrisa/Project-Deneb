@@ -30,6 +30,8 @@ var area := ""
 var pos := Vector2.ZERO
 var busy := false              # in a menu, a talk, a cutscene or between places: the clock stops only when everyone is
 var avatar                     # their figure on this screen (scripts/player.gd with remote = true); null for `me`
+var cav_floor := 0             # the cavern floor they are on (0 when not in the caverns); see main.gd cav_floors
+var last_cav_key := ""         # the map their last floor used, so the next one looks different
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
 

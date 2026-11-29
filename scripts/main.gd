@@ -272,16 +272,42 @@ const CAV_VEINS := [
 ]
 const CAV_MOBS := {"rock": ["bug", "lizard", "echo_bat"], "lush": ["spore_crawler", "spore_crawler", "bug", "lizard", "echo_bat"], "steam": ["vent_crab", "vent_crab", "lizard", "echo_bat"]}
 const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5, 2, 1.6]}   # creature health x, extra bite, size
-var cav_floor := 0                 # the floor you are on, 0 when not in the caverns
+# Cavern floors, as in Stardew's mines (29 Nov): a floor exists while someone is on it. Two players on the same
+# floor share it (its rocks, ore, creatures and shaft); on different floors each has their own; once everyone has
+# left a floor it is gone, and the next visit makes a new one. Floor progress (the lift stops, the deepest floor)
+# is shared, as in Stardew. cav_floors: floor number -> {"n", "key", "rocks", "rocks_left", "shaft", "sprites",
+# "enemies", "nodes" (indices in ore_nodes), "who" (player ids on it)}. The cav_* names below read and write the
+# actor's floor, so the cavern code works on whichever floor the player it's running for is on.
+var cav_floors := {}
+const NO_FLOOR := {"n": 0, "key": "", "rocks": 0, "rocks_left": 0, "shaft": false, "sprites": [], "enemies": [], "nodes": [], "who": []}
+var cav_floor: int:                 # the floor the actor is on, 0 when not in the caverns
+	get: return actor.cav_floor
+	set(v): actor.cav_floor = v
 var cav_lift := 0                  # the deepest lift stop reached (every 5 floors)
 var cav_deepest := 0
-var cav_key := ""                  # the map in use for this floor
-var cav_rocks := 0                 # rocks placed on this floor, and how many are still standing
-var cav_rocks_left := 0
-var cav_shaft := false             # the way down has been found on this floor
+var cav_key: String:                # the map in use for this floor
+	get: return _floor_rec()["key"]
+	set(v): _floor_rec()["key"] = v
+var cav_rocks: int:                 # rocks placed on this floor, and how many are still standing
+	get: return _floor_rec()["rocks"]
+	set(v): _floor_rec()["rocks"] = v
+var cav_rocks_left: int:
+	get: return _floor_rec()["rocks_left"]
+	set(v): _floor_rec()["rocks_left"] = v
+var cav_shaft: bool:                # the way down has been found on this floor
+	get: return _floor_rec()["shaft"]
+	set(v): _floor_rec()["shaft"] = v
 var cav_static_nodes := 0          # ore_nodes from MapData; the floor's own come after them
-var cav_sprites: Array = []
-var cav_enemies: Array = []
+var cav_sprites: Array:
+	get: return _floor_rec()["sprites"]
+var cav_enemies: Array:
+	get: return _floor_rec()["enemies"]
+
+
+func _floor_rec() -> Dictionary:
+	if cav_floors.has(int(actor.cav_floor)):
+		return cav_floors[int(actor.cav_floor)]
+	return NO_FLOOR.duplicate(true)      # not in the caverns: a blank floor nobody keeps
 var leviathan_slain := false     # the sea monster on floor 45 (the Harbinger is a Custodian, not this)
 # What the story has opened that has no state of its own yet (saved): "east_dome" (the garden dome in the East
 # Complex), and later the Shipwright's Suite, the hotel and so on. _flag() reads these and the ones the game
@@ -446,7 +472,28 @@ func remove_player(player_id: int) -> void:
 # F1 (editor and debug builds): a stand-in second player, to try co-op's clock before networking exists. It
 # appears beside you and never opens a menu, so your menus and talks no longer stop the clock. Shift+F1 makes
 # it busy (as if it were in a menu too), so they stop the clock again. F1 again sends it away.
-func _debug_stand_in(shift: bool) -> void:
+# Ctrl+F1 in the caverns: player 2 comes down onto your floor and stays there, so the floor stays as it is while
+# you climb up and come back down (Ctrl+F1 again brings them up, and the floor goes once you've left it too).
+func _debug_stand_in(shift: bool, ctrl: bool = false) -> void:
+	if ctrl:
+		if not players.has(2):
+			_debug_stand_in(false)
+		var p2 = players[2]
+		if p2.cav_floor > 0:
+			as_player(p2, func(): _clear_cavern())
+			p2.area = current_area
+			p2.pos = player.position + Vector2(24, 0)
+			_toast("Debug: player 2 has climbed out of the caverns")
+		elif cav_floor > 0:
+			var n: int = cav_floor
+			p2.cav_floor = n
+			cav_floors[n]["who"].append(2)
+			p2.area = current_area
+			p2.pos = player.position + Vector2(24, 0)
+			_toast("Debug: player 2 stays on floor %d. Climb up and come back: it's the same floor" % n)
+		else:
+			_toast("Debug: go down into the caverns first")
+		return
 	if shift and players.has(2):
 		players[2].busy = not players[2].busy
 		_toast("Debug: player 2 is %s" % ("busy: your menus stop the clock again" if players[2].busy else "playing: the clock runs through your menus"))
@@ -792,7 +839,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		hotel.debug_kit()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1 and OS.is_debug_build():
-		_debug_stand_in((event as InputEventKey).shift_pressed)
+		_debug_stand_in((event as InputEventKey).shift_pressed, (event as InputEventKey).ctrl_pressed)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7 and OS.is_debug_build():
 		_debug_ship_ready()
@@ -4535,6 +4582,7 @@ func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav:
 	})
 	if cav:
 		cav_sprites.append(vein)
+		_floor_rec()["nodes"].append(index)
 
 
 # A cavern boulder (23 Nov, like Stardew's): 2 x 2 tiles with `tile` its top-left, cut with the steel laser in one long
@@ -4562,6 +4610,7 @@ func _add_boulder(node_area: String, tile: Vector2i, band: String) -> void:
 		"pos": Vector2(tile.x * TILE + 16, tile.y * TILE + 16), "radius": 34.0, "who": "", "node": index, "cav": true,
 	})
 	cav_sprites.append(s)
+	_floor_rec()["nodes"].append(index)
 
 
 func _node_hits(item: String) -> int:
@@ -4570,7 +4619,7 @@ func _node_hits(item: String) -> int:
 
 func _reset_nodes() -> void:
 	for node in ore_nodes:
-		if day % maxi(1, int(node.get("every", 1))) != 0 or bool(node.get("boulder", false)):
+		if bool(node.get("gone", false)) or day % maxi(1, int(node.get("every", 1))) != 0 or bool(node.get("boulder", false)):
 			continue
 		node["hits"] = _node_hits(str(node["item"]))
 		var s: Sprite2D = node["sprite"]
@@ -5647,7 +5696,7 @@ func _next_day() -> void:
 				self.hp = _max_hp()
 				self.energy = _max_energy()
 			)
-	_clear_cavern()
+	_clear_all_floors()
 	_reset_enemies()
 	hotel.new_day()
 	_reset_nodes()
@@ -7582,19 +7631,29 @@ func _open_caverns() -> void:
 
 
 func _enter_cavern(n: int) -> void:
-	_clear_cavern()
+	_clear_cavern()                    # off the floor you were on (it goes if nobody else is there)
 	var data: Dictionary = MapData.CAVERNS
 	var last: int = int(data["last"])
 	n = clampi(n, 1, last)
-	cav_floor = n
 	var band: String = _cav_band(n)
-	var key := "cav_45"
-	if n < last:
-		var keys: Array = data["bands"][band]
-		key = keys[randi() % keys.size()]
-		if key == cav_key and keys.size() > 1:            # never the same layout twice running
-			key = keys[(keys.find(key) + 1) % keys.size()]
-	cav_key = key
+	var fresh: bool = not cav_floors.has(n)
+	if fresh:
+		var pick := "cav_45"
+		if n < last:
+			var keys: Array = (data["bands"][band] as Array).duplicate()
+			for other in cav_floors.values():              # a map can hold only one floor at a time
+				keys.erase(other["key"])
+			if keys.size() > 1:                            # never the same layout twice running
+				keys.erase(actor.last_cav_key)
+			pick = keys[randi() % keys.size()]
+		var rec := NO_FLOOR.duplicate(true)
+		rec["n"] = n
+		rec["key"] = pick
+		cav_floors[n] = rec
+	cav_floor = n
+	cav_floors[n]["who"].append(actor.id)
+	var key: String = cav_key
+	actor.last_cav_key = key
 	var info: Dictionary = data["maps"][key]
 	var up: Array = info["up"]
 	_go_to(key, Vector2i(int(up[0]), int(up[1])), false)
@@ -7607,6 +7666,10 @@ func _enter_cavern(n: int) -> void:
 	if n == SEA_FLOOR - 1 and not _sea_open():
 		note += ". Below, the rock rings hollow: water, a long way down. Nothing gets through."
 	_toast(note)
+	if not fresh:
+		if n < last:
+			_radar_ping(n + 1)
+		return                         # someone is already down here: same rocks, same creatures, same shaft
 	if n < last:
 		var clear := {}
 		if n == HARBINGER_FLOOR and not custodian_complete("harbinger"):
@@ -7703,19 +7766,20 @@ func _maybe_open_shaft(t: Dictionary, node: Dictionary) -> void:
 	var tile: Vector2i = node["tile"]
 	var s: Sprite2D = node["sprite"]
 	s.visible = false
-	var here: Dictionary = blocked[current_area]
+	var here: Dictionary = blocked[cav_key]
 	here.erase(tile)
-	var fixed_here: Dictionary = fixed[current_area]
+	var fixed_here: Dictionary = fixed[cav_key]
 	fixed_here.erase(tile)
 	things.erase(t)
 	var hole := Sprite2D.new()
 	hole.texture = load("res://art/lunar/cavern_shaft.png")
 	hole.scale = Vector2.ONE * (16.0 / float(hole.texture.get_width()))
 	hole.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 8)
+	hole.visible = cav_key == current_area   # (another player's floor: drawn when you get there)
 	ground_fx.add_child(hole)          # over the floor, under people (it was z -1 in actors: hidden under the floor)
-	area_sprites.append([hole, current_area])
+	area_sprites.append([hole, cav_key])
 	cav_sprites.append(hole)
-	things.append({"kind": "shaft", "name": "Shaft down", "hint": "Climb down to floor %d" % (cav_floor + 1), "area": current_area,
+	things.append({"kind": "shaft", "name": "Shaft down", "hint": "Climb down to floor %d" % (cav_floor + 1), "area": cav_key,
 		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 22.0, "who": "", "cav": true})
 	sfx("quest")
 	_toast("A shaft down! It leads to floor %d." % (cav_floor + 1))
@@ -7728,25 +7792,47 @@ func _leave_caverns() -> void:
 	_go_to("mine", Vector2i(int(gate[0]), int(gate[1])))
 
 
-# Takes away everything placed for the current floor (its rocks, veins, creatures and shaft).
+# The actor leaves the floor they are on. Once nobody is left on it, everything placed for it goes (its rocks,
+# veins, creatures and shaft).
 func _clear_cavern() -> void:
 	cutting = null
+	var n: int = cav_floor
 	cav_floor = 0
-	if cav_sprites.is_empty() and cav_enemies.is_empty():
+	if not cav_floors.has(n):
 		return
-	area_sprites = area_sprites.filter(func(pair): return not cav_sprites.has(pair[0]))
-	things = things.filter(func(th): return not bool(th.get("cav", false)))
-	for sp in cav_sprites:
+	var rec: Dictionary = cav_floors[n]
+	rec["who"].erase(actor.id)
+	if rec["who"].is_empty():
+		_drop_floor(rec)
+
+
+# Overnight: every floor goes, and nobody is in the caverns.
+func _clear_all_floors() -> void:
+	cutting = null
+	for id in players:
+		players[id].cav_floor = 0
+	for n in cav_floors.keys():
+		_drop_floor(cav_floors[n])
+
+
+func _drop_floor(rec: Dictionary) -> void:
+	var key: String = rec["key"]
+	var sprites: Array = rec["sprites"]
+	area_sprites = area_sprites.filter(func(pair): return not sprites.has(pair[0]))
+	things = things.filter(func(th): return not (bool(th.get("cav", false)) and str(th.get("area", "")) == key))
+	for sp in sprites:
 		sp.queue_free()
-	cav_sprites.clear()
-	for en in cav_enemies:
+	for en in rec["enemies"]:
 		enemies.erase(en)
 		en.queue_free()
-	cav_enemies.clear()
-	ore_nodes.resize(cav_static_nodes)
-	if cav_key != "":
-		blocked[cav_key] = {}
-		fixed[cav_key] = {}
+	for i in rec["nodes"]:             # other floors' things still point at later entries, so these stay as gaps
+		ore_nodes[int(i)] = {"gone": true, "item": "stone", "every": 1}
+	cav_floors.erase(int(rec["n"]))
+	if cav_floors.is_empty():
+		ore_nodes.resize(cav_static_nodes)
+	if key != "":
+		blocked[key] = {}
+		fixed[key] = {}
 
 
 # Floor 45: the Leviathan heaves itself out of the water onto the shore and comes for you. (The Harbinger of
