@@ -409,6 +409,108 @@ const PEOPLE = {
 			"Your ship pulls left on a hard burn. Tell Freya. Or don't. I'm not your navigator.",
 		],
 	},
+	# ---- Everlight Falls (29 Nov): the villagers of the twilight planet. Claude's placeholder lines from
+	# docs/echo-landing-everlight-cast, for Zachary to replace. They live on the planet, not the station.
+	"Wren": {
+		"id": "wren",
+		"pitch": 1.25,
+		"first": [
+			"You came down on the old pad? Huh. I'd drawn it as \"probably collapsed\". Guess I fix that.",
+			"Wren. I walk, I draw what I walk. Every path in the twilight band is in this case.",
+			"[happy] If you can keep up, I'll show you the good ones. If you can't, I'll still wave.",
+		],
+		"repeat": [
+			"The light never quite moves here. You learn to read the shadows instead of the clock.",
+			"Garo says my maps of Nightfall are wrong. Garo hasn't been past the split cedar in ten years.",
+			"[happy] Sun-lilies only open on Flower Hill. Something about the angle. I've tried three theories.",
+			"East of here the map just stops. I keep a blank page for it.",
+		],
+	},
+	"Tav'rin": {
+		"id": "tavrin",
+		"pitch": 0.95,
+		"first": [
+			"Halt, off-worlder! ...Sorry. I've been practising that. Tav'rin. Hunter. Mostly.",
+			"[happy] See this spear? Made it myself. From a ship strut. Very deadly. Don't touch the head.",
+			"Moro says I'm not allowed in Nightfall. Moro says a lot of things.",
+		],
+		"repeat": [
+			"I tracked a shade crawler for an hour this morning. It was a leaf. A very sneaky leaf.",
+			"Real Zaa'sh hunters can hear a stalker breathe. I'm working up to that.",
+			"[sad] Moro found me in a cargo pod. An egg in a box. Not much of a hunter's story, is it.",
+			"Garo got his scars in Nightfall. I want scars. Small ones. Tasteful.",
+		],
+	},
+	"Okko": {
+		"id": "okko",
+		"pitch": 0.6,
+		"first": [
+			"Mm. A new face. Okko. I run the saw shed, east along the trail.",
+			"Axes, planks, duskwood. Bring me logs and I'll pay fair. Measure four times, cut once.",
+		],
+		"repeat": [
+			"Four arms, two axes. People ask why not four axes. Because I'm not showing off. Much.",
+			"Duskwood grows slow in the half-light. You cut one, you plant two.",
+			"[happy] Smell that? Fresh cedar. Best smell on this planet.",
+			"There's one tree by the ravine I won't cut. Don't ask me why yet.",
+		],
+	},
+	"Moro": {
+		"id": "moro",
+		"pitch": 0.7,
+		"first": [
+			"...Hm. Off-worlder. Moro. Fish, tea, bait. The bar by the water's mine.",
+			"If you see a young Zaa'sh with a big spear heading east, tell me. Please.",
+		],
+		"repeat": [
+			"Stream's running slow today. Fish don't mind. I don't either.",
+			"Tea's hot. Sit if you want. Talk if you want. Either's fine.",
+			"[sad] Tav'rin thinks I don't know where he goes. I know.",
+		],
+	},
+	"Garo": {
+		"id": "garo",
+		"pitch": 0.75,
+		"first": [
+			"Stop. Stop right there. You've the look of someone who'll walk into Nightfall. Don't.",
+			"Garo. First one in, only one out, back when the storm was fresh. Ask me about the crystal some time.",
+			"[angry] Ha! You won't listen. They never do. Fine. Take a lamp.",
+		],
+		"repeat": [
+			"Crawlers come at the light's edge. Stalkers wait in the hollows. The hound... the hound just waits.",
+			"This eye? Clouded the night I heard it. The crystal. It listened back.",
+			"Wren's maps are pretty. They're also wrong. Nightfall moves.",
+			"[happy] Bring me shade silk and I'll teach you something worth knowing.",
+		],
+	},
+	"Ilvessa": {
+		"id": "ilvessa",
+		"pitch": 0.9,
+		"first": [
+			"You followed the beacon. Then it was worth every climb.",
+			"I am Ilvessa. I speak for the settlers of Everlight Falls, those of us who are left.",
+			"We kept out of sight through the storm years. That ends today. Be welcome here.",
+		],
+		"repeat": [
+			"I climbed that mast every week for nine years. My knees remember every rung.",
+			"If the village needs something, it goes on the board by my door. You may help, if you like.",
+			"[sad] There were more of us when we landed. I keep their names. Someday I'll tell you them.",
+			"The Collective will want a report. I have been writing it for nine years.",
+		],
+	},
+	"Corvin": {
+		"id": "corvin",
+		"pitch": 1.1,
+		"first": [
+			"[happy] A customer! An off-world customer! Corvin, at your service. Everything here is made on Everlight.",
+			"Duskwood furniture, glow-moss lamps, pressed flowers. Nothing shipped in. That's the whole point.",
+		],
+		"repeat": [
+			"The stall's open every day but Sunday. Sunday I count. Then I count again.",
+			"[happy] I've a piece from Nightfall this week. Garo says it's cursed. Garo says that about everything.",
+			"Okko's timber, Wren's maps, Moro's tea. I just make them look good on a shelf.",
+		],
+	},
 }
 
 # Things you can look at. Name must match the name in tools/build.py THINGS.
@@ -445,6 +547,19 @@ const FAREWELL_ANYONE = ["[sad] Leaving? I heard your ship was finished.", "Safe
 
 
 const LOOKS = {
+	# Everlight Falls (29 Nov): the village and its sectors (tools/everlight.py). Claude's placeholder lines.
+	"Wren's cottage": ["Maps pinned by the door, a coil of climbing rope, boots on the porch."],
+	"Okko's cabin": ["A log cabin with a woodshed and an axe rack. It smells of cut cedar."],
+	"Old Garo's cottage": ["Built into a boulder. Crystals on the sill and horns over the door. A sign: GO AWAY. Under it: (come in)."],
+	"Elder Ilvessa's house": ["The old colony ship's hull, with the settlers' flags strung across the porch.", "A notice board by the door, blank for now."],
+	"Moro and Tav'rin's house": ["A ship's bow grown into a cabin. Nets drying, and a straw training dummy with a lot of spear holes."],
+	"Moro's stream bar": ["Bait, tackle and tea, by the water. A chalk board: FISH WANTED. NO EELS. (FINE. SOME EELS.)"],
+	"Corvin's stall": ["Duskwood furniture, glow lamps and pressed flowers. Everything made on Everlight.", "A ladder goes up to a loft over the stall."],
+	"Okko's saw shed": ["Log stacks, a sawhorse and a bandsaw. Sawdust drifts like snow."],
+	"The old Collective beacon": ["The distress mast that called for years through the storm. Its light still blinks."],
+	"Campfire": ["The village fire pit, ringed with log benches. It never quite goes out."],
+	"The falls": ["The falls come down off the high lake in one long white rope. The spray glows in the half-light."],
+	"Flower Hill": ["Sun-lilies and ember asters, all leaning the same way: toward a sun that never quite rises."],
 	# The mess hall, common room and shops rebuilt in the promenade style (tools/public_rooms.py, 24 Nov)
 	"Activities board": ["This week's scores: holo-darts, chess ladder, arcade high scores. KIT is top of three of them."],
 	"Altar": ["A stone altar under a violet runner, with a silver moon above it. It belongs to no one faith and every one.", "People leave small things here: a ribbon, a pebble, a folded note. Nobody reads the notes."],

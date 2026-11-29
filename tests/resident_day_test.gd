@@ -29,6 +29,8 @@ func run() -> void:
 	var occupations := {}
 	while station.minutes < 23 * 60:
 		for resident in station.residents:
+			if resident.away:      # not on the station today (Everlight's villagers live on their own planet)
+				continue
 			resident.tick(STEP, station.minutes)
 			var who: String = resident.who
 			if not resident._settled:
@@ -56,6 +58,8 @@ func run() -> void:
 
 	var failed := false
 	for who in MapData.SCHEDULES:
+		if MapData.EVERLIGHT_PEOPLE.has(who):
+			continue
 		if walks.get(who, 0) != ALL_PHASES or meals.get(who, 0) != ALL_PHASES or occupations.get(who, 0) != ALL_PHASES:
 			failed = true
 			push_error("%s missing phases. Walk %s, meal %s, occupation %s." % [who, walks.get(who, 0), meals.get(who, 0), occupations.get(who, 0)])

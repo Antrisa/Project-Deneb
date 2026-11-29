@@ -1254,6 +1254,113 @@ def ov_ooma(R, d):
 
 SPR["ooma"] = sheet({"skin": OOM, "hair": OOM, "top": OROBE, "legs": OROBE, "arm": OROBE}, ov_ooma, style="bald")
 
+
+# ---- Everlight Falls villagers (29 Nov): placeholders until their real sheets are drawn (docs: everlight-cast)
+# Wren (Ervani, grey fox): pale chest, dark tail stripe, map case on her hip
+WRENF = (150, 150, 158)
+_wren_fox = fox_overlay(WRENF)
+
+
+def ov_wren(R, d):
+    _wren_fox(R, d)
+    if d == "up":
+        R(7, 23, 8, 25, dk(WRENF, 0.55))
+    elif d in ("left", "right"):
+        R(12, 22, 13, 22, dk(WRENF, 0.55)); R(9, 19, 11, 22, (150, 104, 60))
+    else:
+        R(11, 19, 12, 22, (150, 104, 60))
+
+
+SPR["wren"] = sheet({"skin": WRENF, "hair": WRENF, "top": (96, 122, 92), "legs": (92, 78, 64), "arm": WRENF}, ov_wren, style="bald")
+
+# Tav'rin (young Zaa'sh): bronze plates, a tarp cape and a spear too big for him
+TAVG, BRONZE, TARP = (112, 152, 96), (176, 128, 70), (70, 98, 124)
+
+
+def ov_tav(R, d):
+    if d in ("down", "up"):
+        R(2, 16, 3, 18, BRONZE); R(12, 16, 13, 18, BRONZE)
+        R(14, 2, 14, 29, (140, 100, 64)); R(13, 0, 15, 2, (196, 200, 210))
+        if d == "up":
+            R(4, 16, 11, 27, TARP); R(11, 16, 11, 27, dk(TARP))
+    else:
+        R(1, 4, 1, 29, (140, 100, 64)); R(0, 1, 2, 3, (196, 200, 210)); R(10, 16, 12, 26, TARP)
+    if d == "down":
+        R(5, 17, 10, 19, lt(BRONZE))
+    zaash(R, d, TAVG, (152, 186, 128))
+
+
+SPR["tavrin"] = sheet({"skin": TAVG, "hair": TAVG, "top": BRONZE, "legs": (70, 64, 60), "arm": TAVG}, ov_tav, style="bald")
+
+# Okko (Arachnay lumberjack): brown, a red flannel vest, two axe handles over his back
+OKB, OKD, OKL, FLAN = (136, 98, 66), (90, 62, 42), (74, 52, 36), (176, 62, 52)
+K3 = Img(16, 24)
+K3.ell(7.5, 22, 6, 1.6, (0, 0, 0, 70))
+K3.rect(4, 12, 11, 19, OKB); K3.rect(5, 11, 10, 20, OKB); K3.rect(5, 18, 10, 20, OKD); K3.rect(10, 12, 11, 19, OKD)
+K3.rect(4, 3, 11, 10, OKB); K3.rect(5, 2, 10, 11, OKB); K3.rect(11, 4, 11, 10, OKD); K3.rect(5, 3, 7, 3, lt(OKB))
+for (x, y) in [(5, 5), (7, 4), (8, 4), (10, 5), (6, 7), (9, 7)]:
+    K3.px(x, y, (250, 226, 140))
+K3.rect(6, 9, 6, 10, OKD); K3.rect(9, 9, 9, 10, OKD)
+for y in [12, 14, 16, 18]:
+    K3.rect(1, y + 1, 3, y + 1, OKL); K3.px(1, y + 2, OKL); K3.px(3, y, OKL)
+    K3.rect(12, y + 1, 14, y + 1, OKL); K3.px(14, y + 2, OKL); K3.px(12, y, OKL)
+K3.rect(4, 12, 11, 16, FLAN); K3.rect(4, 14, 11, 14, dk(FLAN, 0.6)); K3.rect(7, 12, 7, 16, dk(FLAN, 0.6))
+K3.rect(3, 1, 3, 9, (150, 110, 70)); K3.rect(12, 1, 12, 9, (150, 110, 70)); K3.rect(2, 1, 3, 2, (200, 206, 214)); K3.rect(12, 1, 13, 2, (200, 206, 214))
+for (x, y) in [(6, 1), (9, 2)]:
+    K3.px(x, y, (226, 196, 140))                     # sawdust
+outline_img(K3)
+SPR["okko"] = sheet_from(K3, mirror_left=True)
+
+
+def scyldar_small(body, bodyd, hat=None, eye_l=(255, 255, 255), eye_r=(255, 255, 255), staff=False):
+    q = Img(16, 24)
+    q.ell(7.5, 22, 5, 1.6, (0, 0, 0, 70))
+    q.rect(4, 4, 11, 13, body); q.rect(5, 3, 10, 13, body); q.rect(11, 5, 11, 13, bodyd); q.rect(5, 5, 6, 5, lt(body))
+    q.rect(5, 7, 6, 9, eye_l); q.rect(9, 7, 10, 9, eye_r); q.rect(6, 8, 6, 9, EYE); q.rect(9, 8, 9, 9, EYE)
+    for i, x in enumerate([4, 6, 8, 10]):
+        q.rect(x, 14, x + 1, 21, body if i % 2 == 0 else bodyd)
+    q.px(3, 21, bodyd); q.px(12, 21, bodyd)
+    if hat:
+        q.rect(4, 1, 11, 4, hat); q.rect(4, 4, 11, 4, dk(hat, 0.7)); q.rect(6, 2, 6, 3, lt(hat)); q.rect(9, 2, 9, 3, lt(hat))
+    if staff:
+        q.rect(13, 3, 13, 21, (96, 70, 60)); q.rect(12, 2, 14, 3, (150, 120, 210))
+    outline_img(q)
+    return q
+
+
+# Moro (Scyldar fisherman): slate-blue, a knitted cap
+MOROB, MOROD = (84, 128, 152), (56, 92, 114)
+SPR["moro"] = sheet_from(scyldar_small(MOROB, MOROD, hat=(176, 72, 58)))
+# Old Garo (Scyldar veteran): pale and old, one clouded eye, a duskwood staff hung with crystal shards
+GAROB, GAROD = (132, 150, 140), (94, 108, 100)
+SPR["garo"] = sheet_from(scyldar_small(GAROB, GAROD, eye_r=(196, 204, 214), staff=True))
+
+# Elder Ilvessa (Vuultam): tall, a long patched coat, the beacon key on a cord
+ILV, ILVC = (86, 150, 160), (122, 98, 76)
+
+
+def ov_ilv(R, d):
+    if d == "down":
+        R(7, 17, 8, 20, (230, 196, 90)); R(4, 24, 5, 25, dk(ILVC, 0.7)); R(10, 21, 11, 22, lt(ILVC))
+        R(4, 10, 5, 11, (70, 120, 200)); R(10, 10, 11, 11, (70, 120, 200))
+
+
+SPR["ilvessa"] = sheet({"skin": ILV, "hair": (226, 230, 236), "top": ILVC, "legs": ILVC, "arm": ILVC}, ov_ilv, style="long")
+
+# Corvin (Vuultam merchant): a sharp plum coat with sample pockets and gold rings
+CORV, CORC = (78, 166, 132), (98, 62, 116)
+
+
+def ov_corvin(R, d):
+    if d == "down":
+        R(4, 22, 5, 23, (230, 196, 90)); R(10, 22, 11, 23, (230, 196, 90)); R(7, 16, 8, 28, lt(CORC))
+        R(4, 10, 5, 11, (70, 120, 200)); R(10, 10, 11, 11, (70, 120, 200))
+    elif d in ("left", "right"):
+        R(4, 21, 5, 22, (230, 196, 90))
+
+
+SPR["corvin"] = sheet({"skin": CORV, "hair": (30, 34, 40), "top": CORC, "legs": (50, 44, 60), "arm": CORC}, ov_corvin)
+
 for k, im in SPR.items():
     im.save(art("npc_%s.png" % k))
 
@@ -1657,6 +1764,94 @@ strip(human((110, 96, 80), MOOG, MOOG, (196, 120, 60), (60, 50, 40), "bald", moo
 strip(human((80, 110, 120), (96, 170, 150), (96, 170, 150), (70, 150, 170), (60, 90, 110), "bald", moogli_extra((96, 170, 150))), "merrow")
 strip(human((104, 120, 90), MOOG, MOOG, (150, 200, 110), (60, 50, 40), "bald", moogli_extra(MOOG)), "nub")
 strip(human((40, 36, 70), OOM, OOM, OROBE, (250, 220, 120), "bald", ooma_extra), "ooma")
+
+
+# ---- Everlight Falls villagers (29 Nov): placeholder portraits
+def _arach_portrait(bg, body, dark, iris, extra=None):
+    out = []
+    for e in EMOTES:
+        im = backdrop(bg)
+        shoulders(im, dark, 51)
+        im.ell(32, 29, 20.5, 20, dark); im.ell(31, 28.5, 19, 19.5, body)
+        for (x, y) in [(15, 20), (26, 15), (38, 15), (49, 20)]:
+            if e in ("happy", "love"):
+                im.rect(x - 1, y, x + 1, y, LASH)
+            else:
+                im.ell(x, y, 2.2, 2.2, iris); im.px(x, y, (60, 30, 20))
+        eye(im, 23, 28, e, (120, 80, 40), 4, iris); eye(im, 41, 28, e, (120, 80, 40), 4, iris)
+        blush(im, e, [(16, 35), (48, 35)], body)
+        gap = 3 if e == "surprised" else (1 if e == "angry" else 0)
+        for i in range(7):
+            im.rect(27 - gap - i // 3, 40 + i, 29 - gap - i // 3, 40 + i, dark); im.rect(35 + gap + i // 3, 40 + i, 37 + gap + i // 3, 40 + i, dark)
+        mouth(im, 32, 41, e, dk(body, 0.4), 3)
+        if extra:
+            extra(im, e)
+        marks(im, e)
+        out.append(im)
+    return out
+
+
+def _okko_extra(im, e):
+    im.rect(14, 52, 50, 63, FLAN)
+    for x in range(16, 50, 6):
+        im.rect(x, 52, x, 63, dk(FLAN, 0.6))
+    im.rect(14, 57, 50, 57, dk(FLAN, 0.6))
+    im.rect(6, 4, 8, 40, (150, 110, 70)); im.rect(3, 4, 9, 9, (200, 206, 214))
+
+
+def _scyl_portrait(bg, body, bodyd, iris_l, iris_r, hat=None, extra=None):
+    out = []
+    for e in EMOTES:
+        im = backdrop(bg)
+        for i, x in enumerate(range(9, 54, 6)):
+            c = body if i % 2 == 0 else bodyd
+            im.rect(x, 40, x + 4, 63, c); im.rect(x + 4, 40, x + 4, 63, dk(c, 0.84))
+        im.ell(32, 27, 18, 21.5, bodyd); im.ell(31, 26.5, 16.5, 21, body)
+        if hat:
+            im.rect(14, 4, 49, 14, hat); im.rect(14, 13, 49, 14, dk(hat, 0.7))
+            for x in range(17, 48, 4):
+                im.rect(x, 5, x, 12, lt(hat))
+        brow(im, 22, 22, e, -1, bodyd, 2, 4); brow(im, 42, 22, e, 1, bodyd, 2, 4)
+        eye(im, 22, 30, e, iris_l, 5); eye(im, 42, 30, e, iris_r, 5)
+        blush(im, e, [(15, 37), (49, 37)], body)
+        mouth(im, 32, 40, e, dk(body, 0.45), 3)
+        if extra:
+            extra(im, e)
+        marks(im, e)
+        out.append(im)
+    return out
+
+
+def _garo_extra(im, e):
+    for i in range(4):
+        im.rect(38 + i * 2, 44 + i, 39 + i * 2, 45 + i, dk(GAROB, 0.6))     # old claw scars
+    im.rect(56, 10, 58, 63, (96, 70, 60)); im.rect(54, 6, 60, 10, (150, 120, 210))
+
+
+def _ilv_extra(im, e):
+    im.ell(21, 35, 3, 2.5, (70, 120, 200)); im.ell(43, 35, 3, 2.5, (70, 120, 200))
+    im.rect(31, 50, 32, 58, (60, 50, 40)); im.rect(29, 58, 34, 62, (230, 196, 90))
+    im.rect(22, 52, 26, 56, lt(ILVC)); im.rect(40, 54, 44, 58, dk(ILVC, 0.7))
+
+
+def _corvin_extra(im, e):
+    im.ell(21, 35, 3, 2.5, (70, 120, 200)); im.ell(43, 35, 3, 2.5, (70, 120, 200))
+    im.rect(30, 50, 33, 63, lt(CORC)); im.rect(20, 56, 24, 60, dk(CORC, 0.7)); im.rect(40, 56, 44, 60, dk(CORC, 0.7))
+
+
+def _wren_extra(im, e):
+    fox_extra(WRENF)(im, e)
+    im.rect(46, 8, 47, 18, (220, 190, 90)); im.px(46, 7, (60, 50, 50))           # the pencil behind her ear
+    im.rect(14, 54, 50, 55, (150, 104, 60))                                       # map case strap
+
+
+strip(human((96, 104, 120), WRENF, WRENF, (96, 122, 92), (90, 150, 110), "bald", _wren_extra), "wren")
+strip(zaash_portrait((84, 96, 110), TAVG, TARP, BRONZE, True), "tavrin")
+strip(_arach_portrait((92, 78, 62), OKB, OKD, (250, 226, 140), _okko_extra), "okko")
+strip(_scyl_portrait((44, 74, 96), MOROB, MOROD, (30, 60, 110), (30, 60, 110), (176, 72, 58)), "moro")
+strip(_scyl_portrait((70, 64, 84), GAROB, GAROD, (30, 60, 110), (180, 188, 200), None, _garo_extra), "garo")
+strip(human((84, 84, 70), ILV, (226, 230, 236), ILVC, (230, 200, 90), "long", _ilv_extra), "ilvessa")
+strip(human((70, 60, 84), CORV, (30, 34, 40), CORC, (230, 200, 90), "short", _corvin_extra), "corvin")
 
 for k, im in PORT.items():
     im.save(art("portrait_%s.png" % k))
@@ -2535,6 +2730,8 @@ SCHEDULES_RAW = {
     "Ana": [("07:00", "bay", 40, 16, 26, "u", "work"), ("17:35", "main", 140, 72, 26, "u", "eat"),
             ("20:30", *HOME_SPOTS["Ana"], 26, "d", "idle")],
 }
+# The villagers of Everlight Falls (29 Nov): their days are worked out on the painted map, tools/everlight.py.
+SCHEDULES_RAW.update(EVERLIGHT_SCHEDULES)
 # What each resident is doing at each stop of their schedule, in the same order as SCHEDULES_RAW.
 # Each (action, facing) pair names a row in art/npc_<id>_act.png. The original sheets follow first-use order.
 ACTIONS = {
@@ -3729,6 +3926,7 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w") as f:
     f.write("const CONCOURSE_LABELS = " + json.dumps(CONCOURSE_LABELS) + "\n")
     f.write("const CONCOURSE_HIDDEN = " + json.dumps(CONCOURSE_HIDDEN) + "\n")
     f.write("const VISITOR_DAYS = " + json.dumps(VISITOR_DAYS) + "\n")
+    f.write("const EVERLIGHT_PEOPLE = " + json.dumps(EVERLIGHT_PEOPLE) + "\n")   # on the planet, from your first landing
     f.write("const MEDBAY = " + json.dumps(MEDBAY) + "\n")
     f.write("const SOLID_FLOOR = " + json.dumps(SOLID_FLOOR) + "\n")
     f.write("const WALL_FACES = " + json.dumps(WALL_FACES) + "\n")
@@ -3783,7 +3981,9 @@ if PREV:
            "Tikka": "tikka", "Freya": "freya", "Job": "job", "Zaas": "zaas", "Vzz'ket": "vzzket",
            "Maren": "maren", "Owen": "owen", "Pip": "pip", "Quill": "quill", "Sesska": "sesska",
            "Rusk": "rusk", "Ooma": "ooma", "Tobbin": "tobbin", "Merrow": "merrow", "Nub": "nub", "Garrick": "garrick",
-           "Saffi": "saffi", "Kit": "kit", "Ix'ali": "ixali", "Artie": "artie", "Stu": "stu", "Eshu": "tally", "Ana": "ana"}
+           "Saffi": "saffi", "Kit": "kit", "Ix'ali": "ixali", "Artie": "artie", "Stu": "stu", "Eshu": "tally", "Ana": "ana",
+           "Wren": "wren", "Tav'rin": "tavrin", "Okko": "okko", "Moro": "moro", "Garo": "garo", "Ilvessa": "ilvessa",
+           "Corvin": "corvin"}
     fx_obj = {"k": ("fx_console.png", True), "K": ("fx_display.png", True), "F": ("fx_furnace.png", False), "G": ("fx_core.png", False)}
     for k, ar in A.items():
         im = Image.new("RGBA", (ar.w * cell, ar.h * cell), (11, 16, 38, 255))

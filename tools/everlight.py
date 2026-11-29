@@ -174,6 +174,65 @@ def build(g):
                   ['Bridge Commons', 30, 52, 75, 90], ['Cedar Rise', 55, 12, 112, 52], ['The falls', 15, 0, 55, 30],
                   ['Timber Reach', 108, 25, 150, 90], ['Deepwood ravine', 150, 20, 191, 90], ['Everlight Falls', 0, 0, 191, 119]]
 
+    # ---- the villagers' days (docs: echo-landing-everlight-cast). All in this sector for now: each stop is the
+    # nearest free tile you can walk to, never on a doorstep, a look spot or another villager's spot at that hour.
+    door = {name: (int(round(hx)), int(hy)) for name, hx, hy in HOUSE_SPOTS}
+    blocked = set()
+    for th in E.things:
+        tx, ty = int(th[4][0] // 16), int(th[4][1] // 16)
+        blocked.update((tx + dx, ty + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    for w in E.t.warps:
+        blocked.update((w[0] + dx, w[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3))
+    blocked.update((LANDING[0] + dx, LANDING[1] + dy) for dx in range(-2, 3) for dy in range(-1, 1))
+    taken = {}
+
+    def stand(x, y, who):
+        # a spot belongs to one villager all day (build.py checks no two residents ever share one)
+        ok = [t for t in rE if t not in blocked and taken.get(t, who) == who and E.obj[t[1]][t[0]] == ' ']
+        t = min(ok, key=lambda t: ((t[0] - x) ** 2 + (t[1] - y) ** 2, t))
+        assert (t[0] - x) ** 2 + (t[1] - y) ** 2 <= 36, ('no room to stand near', x, y)
+        taken[t] = who
+        return t
+
+    def front(name, dx=0):
+        x, y = door[name]
+        return x + dx, y + 1
+
+    fire = (68, 69)
+    seats = [(fire[0] + dx, fire[1] + dy) for dx, dy in ((-2, 0), (2, 0), (0, 2), (-2, 2), (2, 2), (-1, -2), (1, -2))]
+    plan = {
+        # who: [(time, (x, y), face, act)]; the first one each day is where they slept
+        "Wren": [("07:30", front('wren'), "d", "idle"), ("08:30", (35, 42), "l", "work"),
+                 ("12:30", (52, 72), "d", "eat"), ("13:30", (60, 40), "u", "work"),
+                 ("18:00", seats[0], "r", "eat"), ("20:00", (47, 69), "u", "idle"), ("22:30", front('wren'), "u", "idle")],
+        "Okko": [("07:00", front('okko'), "d", "idle"), ("08:00", (111, 59), "u", "work"),
+                 ("12:00", seats[1], "l", "eat"), ("13:00", (111, 59), "u", "work"),
+                 ("18:00", seats[1], "l", "eat"), ("20:00", (45, 69), "u", "idle"), ("22:00", front('okko'), "u", "idle")],
+        "Moro": [("06:00", (42, 58), "u", "work"), ("11:00", front('bar'), "d", "work"),
+                 ("18:00", seats[2], "u", "eat"), ("19:00", front('bar'), "d", "work"), ("23:00", front('bow', 2), "u", "idle")],
+        "Garo": [("08:00", front('garo'), "d", "idle"), ("10:00", (160, 40), "r", "work"),
+                 ("13:00", front('garo'), "d", "eat"), ("16:00", seats[3], "u", "idle"),
+                 ("18:00", seats[3], "u", "eat"), ("21:00", front('garo'), "u", "idle")],
+        "Ilvessa": [("07:00", front('mast'), "u", "work"), ("10:00", front('corvin', -3), "r", "idle"),
+                    ("12:00", front('ilvessa'), "d", "eat"), ("14:00", front('mast'), "u", "work"),
+                    ("18:00", seats[4], "u", "eat"), ("20:00", front('ilvessa'), "u", "idle")],
+        "Corvin": [("08:30", front('corvin'), "d", "work"), ("12:30", (49, 69), "u", "eat"),
+                   ("13:15", front('corvin'), "d", "work"), ("18:00", seats[5], "d", "eat"),
+                   ("19:30", (47, 70), "u", "idle"), ("22:00", front('corvin', 2), "u", "idle")],
+        "Tav'rin": [("07:00", (58, 59), "r", "work"), ("11:00", (172, 48), "r", "idle"),
+                    ("13:00", front('bow', -2), "d", "eat"), ("14:00", (58, 59), "r", "work"),
+                    ("18:00", seats[6], "d", "eat"), ("19:00", (66, 71), "r", "idle"), ("22:30", front('bow', -2), "u", "idle")],
+    }
+    sched = {}
+    for who, stops in plan.items():
+        out = []
+        for when, (x, y), face, act in stops:
+            sx, sy = stand(x, y, who)
+            out.append((when, 'tidelight', sx, sy, 26, face, act))
+        sched[who] = out
+    g['EVERLIGHT_SCHEDULES'] = sched
+    g['EVERLIGHT_PEOPLE'] = list(sched)
+
     # ---- Upper Lake
     look(U, rU, 'Fishing spot: Upper Lake', 44, 30, 40)
     look(U, rU, 'Flower Hill', 66, 46, 60)

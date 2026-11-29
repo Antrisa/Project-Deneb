@@ -1747,6 +1747,9 @@ func _arrived(who: String) -> bool:
 		"Stu": return artie_found_day >= 0 and day >= artie_found_day + 2
 		"Eshu": return artie_found_day >= 0 and day >= artie_found_day + 4
 		"Ana": return ana_found_day >= 0 and day >= ana_found_day + 1
+	# the villagers of Everlight Falls come out of hiding the day you first land there
+	if MapData.EVERLIGHT_PEOPLE.has(who):
+		return events_seen.has("tidelight_arrival")
 	return true
 
 
