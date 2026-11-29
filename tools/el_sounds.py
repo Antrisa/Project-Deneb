@@ -5,7 +5,10 @@ the old tools/build.py sounds) and the sounds cut from the Drive recordings (too
 Everything is made from sines and filtered noise here (tools/el_sound_kit.py). Stardew Valley and FTL sound files
 were only measured for length, pitch and weight; nothing from them is used.
 
-Kept as they were (not made here): the 25 Nov cozy set in tools/cozy_sfx.py (click, ui_select, page_tick, hotbar,
+Kept as they were (not made here): the station, farming and mining sounds cut from Zachary's recordings
+(tools/dev/cut_drive_sounds.py: doors, ladder, lift, swings, hoe, watering, planting, harvest, pickup, valve,
+tool upgrade, rocks, geode, ore, crates); Zachary chose to keep those on 29 Nov. Their remade versions stay
+below as the group "world_alt" (not written by default; run it by name to try them again). Also kept: the 25 Nov cozy set in tools/cozy_sfx.py (click, ui_select, page_tick, hotbar,
 inv_pick, inv_drop, datapad_open, talk, type_tick, drink, letter_open, page_turn, furnace_load, furnace_fire),
 custodian_call (tools/dev/custodian_sounds.py), the music, and the old per-floor steps (not played).
 
@@ -17,7 +20,7 @@ Each new sound matches the loudness of the file it replaced (LOUD below), so the
 Usage (from anywhere; needs numpy, scipy, ffmpeg):
   python3 -I tools/el_sounds.py [GAME_DIR] [NAME or GROUP ...]          write audio/<name>_<k>.ogg (default: all)
   python3 -I tools/el_sounds.py [GAME_DIR] GROUP --demo OUT.mp3          one demo of a group, every take in a row
-Groups: ship, world, home, combat, prologue, ambient, steps.
+Groups: ship, home, combat, prologue, ambient, steps (default), and world_alt (only when named).
 Writing a name first deletes that name's old files in audio/ (.wav, .ogg and takes); git keeps them.
 """
 import os, re, sys
@@ -881,7 +884,7 @@ GROUPS = {
         "warp": (warp, 2, 0.2, -16.8), "zap": (zap, 3, 0.08, -23.0), "crew_down": (crew_down, 2, 0.2, -27.2),
         "repair_done": (repair_done, 1, 0.25, -20.9), "win_sting": (win_sting, 1, 0.3, -20.2), "lose_sting": (lose_sting, 1, 0.3, -20.2),
     },
-    "world": {
+    "world_alt": {   # NOT written by default: the recordings were kept (29 Nov)
         "door_slide": (door_slide, 2, 0.12, -24.1), "door_locked": (door_locked, 1, 0.1, -21.2), "ladder": (ladder, 3, 0.1, -21.0),
         "lift": (lift, 1, 0.2, -20.9), "tool_swing": (tool_swing, 3, 0.05, -33.1), "weapon_swing": (weapon_swing, 3, 0.05, -25.9),
         "hoe_dig": (hoe_dig, 3, 0.05, -28.9), "water_pour": (water_pour, 2, 0.1, -22.6), "can_refill": (can_refill, 1, 0.15, -25.7),
@@ -889,10 +892,9 @@ GROUPS = {
         "valve_spray": (valve_spray, 1, 0.1, -23.2), "tool_upgrade": (tool_upgrade, 1, 0.25, -16.3),
         "rock_crack": (rock_crack, 3, 0.12, -23.4), "rock_break": (rock_break, 2, 0.15, -26.0), "geode_crack": (geode_crack, 1, 0.2, -20.6),
         "ore_find": (ore_find, 1, 0.25, -21.2), "crate_hit": (crate_hit, 3, 0.1, -24.1), "crate_break": (crate_break, 3, 0.12, -23.7),
-        "smelt": (smelt, 1, 0.15, -20.0),
     },
     "home": {
-        "craft": (craft, 2, 0.1, -23.2), "cook": (cook, 1, 0.1, -22.0), "chest_open": (chest_open, 2, 0.1, -26.0),
+        "smelt": (smelt, 1, 0.15, -20.0), "craft": (craft, 2, 0.1, -23.2), "cook": (cook, 1, 0.1, -22.0), "chest_open": (chest_open, 2, 0.1, -26.0),
         "chest_close": (chest_close, 2, 0.1, -23.7), "machine_done": (machine_done, 1, 0.2, -22.0), "recipe_new": (recipe_new, 1, 0.2, -21.0),
         "museum_place": (museum_place, 1, 0.25, -24.8), "trash": (trash, 2, 0.1, -26.1), "sleep": (sleep, 1, 0.3, -21.6),
         "eat": (eat, 4, 0.05, -24.8), "coin": (coin, 3, 0.15, -21.0), "gift": (gift, 1, 0.25, -21.2), "quest": (quest, 1, 0.25, -19.5),
@@ -960,7 +962,7 @@ def main():
         demo = args[i + 1]
         args = args[:i] + args[i + 2:]
     names = []
-    for a in (args or list(GROUPS)):
+    for a in (args or [g for g in GROUPS if g != "world_alt"]):
         names += list(GROUPS[a]) if a in GROUPS else [a]
     if demo:
         parts, gap = [], np.zeros(int(SR * 0.45))
