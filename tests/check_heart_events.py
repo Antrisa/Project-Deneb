@@ -159,9 +159,24 @@ def bad(ev_id, msg):
     problems.append("%s: %s" % (ev_id, msg))
 
 
+# Seats (main.gd SEATS, seat_for): a scene may put someone on a seat's own bottom row, a medbay bed or an armchair,
+# and they sit there (cutscene.gd _stand). Fine if the floor beside it is reachable.
+_main_src = (ROOT / 'scripts' / 'main.gd').read_text()
+_seats_at = _main_src.index('const SEATS')
+SEAT_KINDS = set(re.findall(r'^\t"(\w+)": \[', _main_src[_seats_at:_main_src.index('\n}', _seats_at)], re.M))
+
+
+def seat_tile(area, x, y):
+    props = md['CONCOURSE_PROPS'] if area == 'main' else md['AREA_PROPS'].get(area, [])
+    for p in props:
+        if p[0] in SEAT_KINDS and y == p[2] + p[4] - 1 and p[1] <= x < p[1] + p[3]:
+            return any((area, x + dx, y + dy) in seen for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    return False
+
+
 def check_spot(ev_id, area, x, y, what):
-    if (area, x, y) not in seen:
-        bad(ev_id, "%s at %s (%d,%d) is not open floor you can reach" % (what, area, x, y))
+    if (area, x, y) not in seen and not seat_tile(area, x, y):
+        bad(ev_id, "%s at %s (%d,%d) is not open floor you can reach (or a seat beside it)" % (what, area, x, y))
 
 
 def check_pose(ev_id, who, pose):
@@ -390,6 +405,8 @@ for ev_id, ev in list(EVENTS.items()) + list(SCENES.items()):
         world_ids.clear()
         for key in ('music', 'ambient'):
             if key in pev: check_steps(ev_id, pev, [[key, pev[key]]], pev['area'], known)
+        if pev.get('setup'):                # set dressing under the fade, before the scene shows
+            check_steps(ev_id, pev, pev['setup'], pev['area'], known)
         if pev.get('board'):
             check_steps(ev_id, pev, [["board", pev['board']]] + pev.get('board_setup', []), pev['area'], known)
         check_steps(ev_id, pev, pev['steps'], pev['area'], known)

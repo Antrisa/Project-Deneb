@@ -534,6 +534,20 @@ const LETTERS := {
 		],
 		"sign": "Saffi",
 	},
+	# Refugee Night (scripts/story_scenes.gd, 29 Nov): Captain Venn, a week after the Halfway leaves
+	# (main.gd _heart_event_done "refugee_morning").
+	"refugee_letter": {
+		"from": "Captain Venn",
+		"title": "From the Halfway",
+		"body": [
+			"{name},",
+			"We made port at Tessaly Ring with every one of the forty-one, and the coupling hasn't complained once. Tell Tikka.",
+			"The little girl still has the blanket. She won't let anyone wash it. Tell Pip.",
+			"These were in the hold. We'll never plant them, and you look like someone who would.",
+		],
+		"sign": "Odile Venn, master of the Halfway",
+		"gift": {"nebula_grape_seeds": 5},
+	},
 	"landing_day_photo": {
 		"from": "Saffi",
 		"title": "The photo",

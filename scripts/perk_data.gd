@@ -112,6 +112,9 @@ const KEEPSAKES := {
 		"desc": "A flight jacket in your size, Sesska's stitching. Hers has both your initials on the collar."},
 	"family_photo": {"icon": 41, "name": "Family Photo", "from": "Jasper & Evarra",
 		"desc": "Jasper, Evarra and you, above the mess hall counter."},
+	# Refugee Night (scripts/story_scenes.gd "refugee_morning", 29 Nov)
+	"halfway_patch": {"icon": 42, "name": "The Halfway's Patch", "from": "Captain Venn",
+		"desc": "Her freighter's crew patch. Every port that takes the Halfway in is given one."},
 }
 
-const ICON_COUNT := 42
+const ICON_COUNT := 43

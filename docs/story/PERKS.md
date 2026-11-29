@@ -45,7 +45,7 @@ Every perk and keepsake the heart events give, as the datapad's **Perks** tab sh
 
 ## Keepsakes
 
-10-heart keepsakes. They have no effect: they are things to keep.
+10-heart keepsakes, and one from the main story. They have no effect: they are things to keep.
 
 | Keepsake | From | Given by | Description | Icon |
 |---|---|---|---|---|
@@ -59,6 +59,7 @@ Every perk and keepsake the heart events give, as the datapad's **Perks** tab sh
 | Silver Bell (`silver_bell`) | Stu | Stu 10, Suite for Two | A little silver bell like the one on the desk. Ring it and he'll come running. | Stu's little silver desk bell |
 | Flight Jacket (`flight_jacket`) | Ana | Ana 10, True North | A flight jacket in your size, Sesska's stitching. Hers has both your initials on the collar. | Ana's flight jacket |
 | Family Photo (`family_photo`) | Jasper & Evarra | Jasper & Evarra 8, A Table for the Whole Sector | Jasper, Evarra and you, above the mess hall counter. | The family photo: Jasper, Evarra and you |
+| The Halfway's Patch (`halfway_patch`) | Captain Venn | Refugee Night, the morning after (main story, 29 Nov) | Her freighter's crew patch. Every port that takes the Halfway in is given one. | The Halfway's crew patch: a freighter on green-grey cloth, a gold star |
 
 ## Where each working perk is in the code
 

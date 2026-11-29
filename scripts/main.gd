@@ -1670,6 +1670,12 @@ func _heart_event_done(id: String) -> void:
 			if not custodians_found.has(cid):
 				custodians_found.append(cid)
 		_save_game()
+	elif id == "refugee_night":
+		story_flags["refugee_day"] = day        # the Halfway leaves on a later morning (_refugee_morning_due)
+		_end_day()                             # you help until the small hours, then home to bed (under the fade)
+	elif id == "refugee_morning":
+		send_mail("refugee_letter", 7)         # Captain Venn writes from Collective space
+		_save_game()
 	elif id == "prologue":
 		# the quarantine is over: the first morning, in your own bed (the welcome waits outside your door)
 		_go_home()
@@ -5559,6 +5565,10 @@ func _process(delta: float) -> void:
 			cutscene.play("warden_found")
 		elif _vision_due():
 			cutscene.play("the_vision")
+		elif _refugee_due():
+			cutscene.play("refugee_night")
+		elif _refugee_morning_due():
+			cutscene.play("refugee_morning")
 	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE
@@ -5806,6 +5816,14 @@ func _story_journal() -> Array:
 				"Bundles finished: %d of 3" % _bundles_finished("warden")], false])
 		else:
 			out.append(["The Warden of Tidelight", ["The Warden has gone home to the others, in the Sanctum."], true])
+	# Refugee Night (scripts/story_scenes.gd)
+	if events_seen.has("refugee_night") and not events_seen.has("refugee_morning"):
+		out.append(["Refugee Night", [
+			"The Halfway's forty-one passengers slept in the West Terminal. Captain Venn wants to see you before they go.",
+			"Go to the West Terminal"], false])
+	elif events_seen.has("refugee_morning"):
+		out.append(["Refugee Night", ["The Halfway flew home on a new coupling. " + ("S.A.R.A. woke the old Navy transponder to save her."
+			if _flag("rn_transponder") else "The station went dark, and the cutters never saw it.")], true])
 	# all six home
 	var all_six := true
 	for cid in CustodianData.ORDER:
@@ -7294,6 +7312,27 @@ func _violet_static_due() -> bool:
 
 # The Chitin Exodus (StoryScenes "chitin_exodus", 25 Nov): back in the mine in working hours after reaching cavern
 # floor 16, once the Custodians are awake and before you've met the Harbinger (it foreshadows him).
+# Refugee Night (scripts/story_scenes.gd, 29 Nov): the West Terminal, 5 to 9:30 pm, once any two Custodians are
+# finished (the questline doc: "Refugee Night plays after any two Custodians are finished").
+func _refugee_due() -> bool:
+	if current_area != "west" or events_seen.has("refugee_night") or cutscene == null or cutscene.running:
+		return false
+	if minutes < 17 * 60 or minutes >= 21.5 * 60:
+		return false
+	var done := 0
+	for cid in CustodianData.ORDER:
+		if custodian_complete(str(cid)):
+			done += 1
+	return done >= 2
+
+
+# The morning after, or any day after it: the Halfway is mended and Captain Venn won't leave without seeing you.
+func _refugee_morning_due() -> bool:
+	return current_area == "west" and events_seen.has("refugee_night") and not events_seen.has("refugee_morning") \
+		and day > int(story_flags.get("refugee_day", day)) and minutes >= 6 * 60 and minutes < 20 * 60 \
+		and cutscene != null and not cutscene.running
+
+
 func _exodus_due() -> bool:
 	return current_area == "mine" and cav_deepest >= 16 and events_seen.has("custodians_wake") \
 		and not events_seen.has("chitin_exodus") and not custodians_found.has("harbinger") \

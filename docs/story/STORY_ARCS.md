@@ -73,7 +73,7 @@ Not written at all yet: the nine friendship endings for the 8-heart confessions,
 | 10 | **Restoring the first three Custodians** (any order; Sovereign and Chancellor tuned for Spring and Summer, Forgemaster for Summer). | Bundles | Outline (bundles doc) | |
 | 11 | **Echoes in the Violet Static.** S.A.R.A. links the nano-fluid to the dead Mother-Drone. | First Custodian | Outline | |
 | 12 | **The Secret of Annex 4.** Owen decodes S.A.R.A.'s naval logs: how she defied her self-destruct order. | Museum tape and cipher key donated | Outline | Repeat: S.A.R.A. 2 already tells you this. |
-| 13 | **Refugee Night.** A Collective freighter fleeing pirates limps in; the station shelters its passengers overnight. | Two wings restored | Outline | |
+| 13 | **Refugee Night.** A Collective freighter fleeing pirates limps in; the station shelters its passengers overnight. | Any two Custodians finished; the West Terminal, 5 to 9:30 pm | In game (29 Nov) | The Halfway and Captain Venn (Claude's). S.A.R.A. saves her with the Navy transponder or by going dark (flags for the Terran hardliners thread); you choose where to help; the next morning she leaves and you get her crew patch. [CUSTODIANS.md](CUSTODIANS.md). |
 | 14 | **The Chitin Exodus.** Vzz'ket and Job see crawlers migrating upward as a Starborn geo-seal cracks. | "Mine Level 5" | Outline | Clash: the caverns are now rock 1–15, lush 16–24, water 25–45. Floors 16–24 fit. |
 | 15 | **First Light on the Subterranean Sea.** The Harbinger's crystal explodes on floor 25; floors 25–45 flood; the hot springs open. | Harbinger | Outline | |
 | 16 | **The Leviathan** (name is still a placeholder). The sea-monster boss on floor 45. | Floor 45 | In game (fight only) | Renamed 22 Nov: the game called it "the Harbinger", which is the Custodian's name. In the game it guards the stair to the underground lake. |
@@ -97,7 +97,7 @@ Also in the docs but not on this list: the yearly Grand Hotel Inspection (sectio
 
 | Thread | Opened by | Closed by |
 |---|---|---|
-| **A. The Terran hardliners** want Annex 4 back or S.A.R.A.'s self-destruct carried out. Lore V4 adds Empress Asta, whose father's death is tied to synthetic rights. | Nothing now (S.A.R.A.'s "Ghost Signal" was dropped, 23 Nov) | Nothing |
+| **A. The Terran hardliners** want Annex 4 back or S.A.R.A.'s self-destruct carried out. Lore V4 adds Empress Asta, whose father's death is tied to synthetic rights. | Refugee Night, if you have S.A.R.A. wake the Navy transponder (flag `rn_transponder`, 29 Nov); before that, nothing (S.A.R.A.'s "Ghost Signal" was dropped, 23 Nov) | Nothing yet (Year 2: a Navy patrol heard it) |
 | **B. The Junta and the Custodians.** "If word reaches Zaa'sh space that sentient constructs are active here, the Junta will send warships." | Prologue 4; Tar'Besh 6 (he lies to the Temple about the crystals, 23 Nov) | Nothing yet; the Sky-Weavers' reveal at the end should end the Zaa'sh hatred of AI |
 | **C. Pip's parents** ~~are alive in Collective space~~. **Decided 24 Nov (Zachary): they're dead**: their freighter's drive failed between stations, nobody's fault. Pip knows, but not how. | Pip 2, Owen 4 (the Kestrel's recorder), the family's side arc | **Closed:** the family's side arc 6 (Lanterns), where Maren and Owen tell Pip how |
 | **D. Who took Artie** in October 2036 ("a silent silver light lifted my truck"), and why was his pod in Ivan's hold? A silent silver light sounds like a Precursor drone. | Artie 2 | Nothing |

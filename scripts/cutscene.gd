@@ -374,7 +374,8 @@ func _step(s: Array) -> void:
 				_board_bg.texture = load(str(s[1]))
 				_board.visible = true
 		"wsprite":
-			_world_sprite(str(s[1]), str(s[2]), float(s[3]), float(s[4]), s[5] if s.size() > 5 else {})
+			# ["wsprite", id, path, tile x, tile y, opts?]; ["wsprite", id, ""] takes it away
+			_world_sprite(str(s[1]), str(s[2]), float(s[3]) if s.size() > 3 else 0.0, float(s[4]) if s.size() > 4 else 0.0, s[5] if s.size() > 5 else {})
 		"wmove":
 			var wsp: Sprite2D = _world_sprites.get(str(s[1]))
 			if wsp != null:

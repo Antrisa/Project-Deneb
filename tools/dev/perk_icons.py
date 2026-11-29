@@ -64,6 +64,7 @@ ICONS = [
     "Stu's little silver desk bell",                                                # 39 silver_bell
     "Ana's flight jacket",                                                          # 40 flight_jacket
     "The family photo: Jasper, Evarra and you",                                     # 41 family_photo
+    "The Halfway's crew patch: a freighter on green-grey cloth, a gold star",       # 42 halfway_patch
 ]
 
 import numpy as np
@@ -746,11 +747,23 @@ def i_photo():
     return c
 
 
+def i_patch():
+    c = Icon()
+    c.add(poly([(4, 3), (20, 3), (21, 13), (12, 21.5), (3, 13)]), R("leaf", 0, 4), spec=C("leaf", 3), spec_n=2)
+    c.mark(bottom_edge(poly([(4, 3), (20, 3), (21, 13), (12, 21.5), (3, 13)])), C("leaf", 0))
+    c.add(box(6, 9, 17, 12, 0), R("cream", 2, 5))                                    # the freighter's spine
+    c.add(box(7, 7, 9, 14, 0), R("rock", 1, 5))                                     # her mismatched modules
+    c.add(box(11, 7, 13, 14, 0), R("copper", 1, 5))
+    c.add(box(17, 9, 19, 12, 0), R("teal", 1, 5))                                   # the cockpit
+    c.add(star(12, 17, 2.8, 1.3, 5), R("brass", 2, 5), flat=0.5)
+    return c
+
+
 DRAW = [i_stabilizer, i_wrench, i_chalkboard, i_whisk, i_brioche, i_crown, i_honey, i_souffle, i_place, i_pick,
         i_salve, i_medic_heart, i_helm, i_shield, i_map, i_mug, i_key, i_wings, i_holopad, i_loupe, i_lure,
         i_scope, i_spikes, i_lantern, i_coil, i_pillow, i_stim, i_ledger, i_chisel, i_growlight, i_glove,
         i_stewpot, i_wrench_pendant, i_apron, i_flower_frame, i_oar, i_charm, i_pauldron, i_badge, i_bell,
-        i_jacket, i_photo]
+        i_jacket, i_photo, i_patch]
 
 
 def check(img, i):
