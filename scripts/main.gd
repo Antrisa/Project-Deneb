@@ -5687,6 +5687,8 @@ func _build_ui() -> void:
 func _new_game() -> void:
 	if link != null and link.is_guest():
 		return                         # a guest's game is the host's save; their own save is left alone
+	if link != null:
+		link.stop_hosting()            # a new game erases the station a guest was on: host it again from the title
 	var empty := ConfigFile.new()
 	empty.save(SAVE_PATH)
 	get_tree().reload_current_scene()

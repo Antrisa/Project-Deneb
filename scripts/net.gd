@@ -56,8 +56,18 @@ func _ready() -> void:
 
 
 func active() -> bool:
-	return mode != "" and multiplayer.multiplayer_peer != null \
-		and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	var peer := multiplayer.multiplayer_peer
+	return mode != "" and peer != null and not (peer is OfflineMultiplayerPeer) \
+		and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+# Back to no connection: closes whatever was open (so its port is free again) and puts Godot's own offline
+# peer back.
+func _offline() -> void:
+	var old := multiplayer.multiplayer_peer
+	if old != null and not (old is OfflineMultiplayerPeer):
+		old.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 
 
 func is_guest() -> bool:
@@ -76,27 +86,54 @@ func together() -> bool:
 # ---------------------------------------------------------------- starting
 
 func start_host() -> String:
+	if mode == "host" and active():
+		# already hosting in this run (back at the title after a new game): the connection outlives the restart,
+		# so carry on with it. Opening the port a second time is what failed before (29 Nov).
+		print("[coop] already hosting on port %d" % PORT)
+		world.unlock_coop_door()
+		return ""
+	_offline()
+	mode = ""
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(PORT, 1)
+	# two connections, one guest: a guest whose game crashed can come straight back while the old link times out
+	var err := peer.create_server(PORT, 2)
 	if err != OK:
-		return "Couldn't open port %d (error %d). Is another copy of the game hosting?" % [PORT, err]
+		print("[coop] couldn't open port %d: error %d" % [PORT, err])
+		return "Couldn't start hosting: port %d is busy. Another copy of Echo Landing is probably still running. Close it (check Task Manager for Godot too), then try again. (Error %d)" % [PORT, err]
 	multiplayer.multiplayer_peer = peer
 	mode = "host"
+	print("[coop] hosting on port %d" % PORT)
 	world.unlock_coop_door()
 	return ""
+
+
+# Host: stop hosting (a new game erases the station the guest was on). The port is free again at once, and the
+# guest's game goes back to their own station.
+func stop_hosting() -> void:
+	if mode != "host":
+		return
+	print("[coop] hosting stopped")
+	mode = ""
+	ready_peers = {}
+	_drop_run()
+	_offline()
 
 
 func start_join(address: String) -> String:
 	address = address.strip_edges()
 	if address == "":
 		return "Type the host's address first."
+	_offline()                       # drop an earlier try (or your own hosting) first
+	mode = ""
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, PORT)
 	if err != OK:
-		return "Couldn't start connecting (error %d)." % err
+		print("[coop] couldn't start connecting to %s: error %d" % [address, err])
+		return "Couldn't start connecting to %s. Check the address. (Error %d)" % [address, err]
 	multiplayer.multiplayer_peer = peer
 	mode = "guest"
-	status.emit("Connecting to %s ..." % address)
+	print("[coop] connecting to %s port %d" % [address, PORT])
+	status.emit("Connecting to %s ... (this can take up to half a minute)" % address)
 	return ""
 
 
@@ -127,6 +164,7 @@ static func my_uuid() -> String:
 
 
 func _on_connected() -> void:
+	print("[coop] connected to the host")
 	status.emit("Connected. Loading the host's station ...")
 	_hello.rpc_id(1, my_uuid())
 
@@ -138,9 +176,10 @@ func _drop_run() -> void:
 
 
 func _on_failed() -> void:
-	status.emit("Couldn't reach the host. Check the address, that they pressed Host, and Hamachi is on for both.")
-	multiplayer.multiplayer_peer = null
+	print("[coop] couldn't reach the host")
+	status.emit("Couldn't reach the host. Check the address, that they pressed Start hosting, and that Hamachi is on for you both.")
 	mode = ""
+	_offline.call_deferred()
 
 
 func _on_lost() -> void:
@@ -150,7 +189,8 @@ func _on_lost() -> void:
 	mode = ""
 	pending = {}
 	farewell = "The host's game has gone. Back to your own station."
-	multiplayer.multiplayer_peer = null
+	print("[coop] the host has gone")
+	_offline.call_deferred()
 	get_tree().reload_current_scene.call_deferred()
 
 
@@ -159,8 +199,14 @@ func _on_peer_connected(_id: int) -> void:
 
 
 func _on_peer_disconnected(id: int) -> void:
-	if mode != "host" or not world.players.has(id):
+	_guest_gone(id)
+
+
+# Host: a guest has left (or a new arrival is taking a stale one's place). Their own things are kept in the save.
+func _guest_gone(id: int) -> void:
+	if mode != "host" or id == 1 or not world.players.has(id):
 		return
+	print("[coop] guest %d has left" % id)
 	var ps = world.players[id]
 	if ps.uuid != "":
 		world.coop_saved[ps.uuid] = ps.to_dict()
@@ -181,6 +227,12 @@ func _hello(uuid: String) -> void:
 	if mode != "host":
 		return
 	var id := multiplayer.get_remote_sender_id()
+	print("[coop] guest %d says hello" % id)
+	for old in world.players.keys():         # one guest at a time: a new arrival takes a stale one's place
+		if int(old) != 1 and int(old) != id:
+			_guest_gone(int(old))
+			if multiplayer.get_peers().has(int(old)):
+				multiplayer.multiplayer_peer.disconnect_peer(int(old))
 	var ps = world.add_player(id)
 	ps.uuid = uuid
 	ps.from_dict(world.coop_saved.get(uuid, {}))
@@ -200,6 +252,7 @@ func _morning(save_text: String, block: Dictionary) -> void:
 
 
 func _reload_with(save_text: String, block: Dictionary) -> void:
+	print("[coop] got the host's station (%d characters)" % save_text.length())
 	var f := FileAccess.open(GUEST_SAVE, FileAccess.WRITE)
 	if f == null:
 		status.emit("Couldn't write the co-op save.")
@@ -245,6 +298,7 @@ func _ready_now(look: Dictionary) -> void:
 	if mode != "host" or not world.players.has(id):
 		return
 	ready_peers[id] = true
+	print("[coop] guest %d is in" % id)
 	_set_look(id, look)
 	_watch()
 	world._toast("Your co-op partner has arrived.")

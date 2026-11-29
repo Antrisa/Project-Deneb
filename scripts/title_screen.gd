@@ -25,6 +25,8 @@ var world                      # main.gd: its fullscreen switch keeps the window
 var _root: Control
 var _menu                      # title/menu_buttons.gd
 var _dialog: PanelContainer
+const WRAP_W := 176.0            # the dialog's inner width (200 less its margins): see _wrapped
+var _refit := 0                  # frames left to fit the dialog to its page again
 var _fields: VBoxContainer
 var _page := ""
 var _prefs := ConfigFile.new()
@@ -201,6 +203,11 @@ func _process(delta: float) -> void:
 	if not open:
 		return
 	_time += delta
+	if _refit > 0 and _dialog != null and _dialog.visible:
+		# a page has just changed: fit the panel to it again for a few frames, while its labels settle
+		_refit -= 1
+		_dialog.reset_size()
+		_place_dialog()
 	if _live != null:
 		_live.show_time(_time)
 	elif _holding and _loop.stream_position > 0.05:
@@ -295,6 +302,8 @@ func _play() -> void:
 
 func _place_dialog() -> void:
 	PixelGrid.place_left(_root, _dialog)
+	if _dialog.position.y < 6.0:
+		_dialog.position.y = 6.0          # never off the top of the screen, however tall the page
 
 
 func _begin(button_name: String, heading: String) -> void:
@@ -306,6 +315,7 @@ func _begin(button_name: String, heading: String) -> void:
 	_dialog.show()
 	_dialog.reset_size.call_deferred()
 	_place_dialog.call_deferred()
+	_refit = 4
 	var title := _label(heading)
 	title.add_theme_font_size_override("font_size", 16)
 
@@ -314,6 +324,20 @@ func _label(value: String) -> Label:
 	var label := Label.new()
 	label.text = value
 	_fields.add_child(label)
+	return label
+
+
+# A label that wraps, as wide as the dialog's inside from the start. A wrapping label with no width of its own
+# is one pixel wide for a moment when its text is set after it's made: it wraps a letter to a line, and the panel
+# is left taller than the screen with everything off its top (Zachary, 29 Nov: "Start hosting" failed and showed
+# an empty panel instead of saying why).
+func _wrapped(value: String) -> Label:
+	var label := Label.new()
+	label.custom_minimum_size = Vector2(WRAP_W, 0)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = value
+	_fields.add_child(label)
+	_refit = 4
 	return label
 
 
@@ -366,7 +390,7 @@ func _erase_and_restart() -> void:
 # Co-op (29 Nov, scripts/net.gd): Host opens your own save to a friend; Join plays on a friend's station.
 func _open_coop() -> void:
 	_begin("Coop", "Co-op")
-	_label("Play your station with a friend over the internet. With Hamachi, both join the same network first.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrapped("Play your station with a friend over the internet. With Hamachi, both join the same network first.")
 	_button("Host my station", _open_host).grab_focus()
 	_button("Join a friend", _open_join)
 	_button("Back", _back)
@@ -374,10 +398,11 @@ func _open_coop() -> void:
 
 func _open_host() -> void:
 	_begin("Coop", "Host my station")
-	var where: Array = NetLink.addresses()
-	var text := "Give your friend one of these addresses:\n" + ("\n".join(PackedStringArray(where)) if not where.is_empty() else "(none found: is Hamachi on?)")
-	_label(text).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label("Port %d (UDP). Your save is the station you'll both play." % NetLink.PORT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var where: Array = NetLink.addresses().slice(0, 4)
+	_wrapped("Give your friend this address:")
+	_label("\n".join(PackedStringArray(where)) if not where.is_empty() else "(none found: is Hamachi on?)")
+	_wrapped("Port %d (UDP). You'll both play your save." % NetLink.PORT)
+	_wrapped("").name = "Note"
 	_button("Start hosting", _host_now).grab_focus()
 	_button("Back", _open_coop)
 
@@ -395,16 +420,14 @@ func _host_now() -> void:
 
 func _open_join() -> void:
 	_begin("Coop", "Join a friend")
-	_label("The host's address (with Hamachi it starts 25.):").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrapped("The host's address (with Hamachi it starts 25.):")
 	var box := LineEdit.new()
 	box.name = "Address"
 	box.placeholder_text = "25.x.x.x"
 	box.text = str(_prefs.get_value("coop", "last_address", ""))
 	box.text_submitted.connect(func(_t): _join_now())
 	_fields.add_child(box)
-	var note := _label("")
-	note.name = "Note"
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrapped("").name = "Note"
 	_button("Join", _join_now)
 	_button("Back", _open_coop)
 	box.grab_focus()
@@ -423,14 +446,14 @@ func _join_now() -> void:
 		_coop_message(err)
 
 
+# What's happening, or what went wrong, under the page's text.
 func _coop_message(text: String) -> void:
 	var note := _fields.get_node_or_null("Note") as Label
 	if note == null:
-		note = _label("")
+		note = _wrapped(text)
 		note.name = "Note"
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = text
-	_dialog.reset_size.call_deferred()
+	_refit = 4
 
 
 func _open_quit() -> void:
