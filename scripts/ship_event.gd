@@ -122,6 +122,19 @@ func _choose(i: int) -> void:
 	if not world.space_need_met(str(ch.get("needs", ""))):
 		world.sfx("deny")
 		return
+	if world.link != null and world.link.coop_run:
+		world.link.vote("choice/%d" % i)     # co-op: it happens once you both vote the same (scripts/net.gd)
+		return
+	choose_now(i)
+
+
+func choose_now(i: int) -> void:
+	if not outcome.is_empty() or event.is_empty():
+		return
+	var choices: Array = event["choices"]
+	if i < 0 or i >= choices.size():
+		return
+	var ch: Dictionary = choices[i]
 	var o: Dictionary = SpaceEvents.roll(ch)
 	outcome = world.apply_space_effects(o.get("effects", []))
 	outcome["text"] = str(o.get("text", ""))
@@ -192,7 +205,11 @@ func _paint() -> void:
 		y = maxf(y, bottom - 4.0 - mini(4, choices.size()) * ROW)
 		for i in range(mini(4, choices.size())):
 			_paint_choice(i, choices[i], Rect2(left + 9.0, y + i * ROW, wide - 18.0, 24))
-		_status("Choose with a click, or keys 1 to %d." % mini(4, choices.size()))
+		if world.link != null and world.link.coop_run:
+			_status("Vote with a click or keys 1 to %d: it happens once you both pick the same." % mini(4, choices.size()))
+			world.link.draw_cursor(s)
+		else:
+			_status("Choose with a click, or keys 1 to %d." % mini(4, choices.size()))
 	else:
 		# More than six lines (a big salvage) go in two columns.
 		var gains: Array = outcome.get("gains", [])
@@ -241,6 +258,12 @@ func _paint_choice(i: int, ch: Dictionary, r: Rect2) -> void:
 		s.text_fit(r.position.x + 8, r.position.y + 4, r.size.x - 16, words, "label", INK)
 	if s.hovering(r):
 		s.outline(r, ORANGE)
+	var link = world.link
+	if link != null and link.coop_run:
+		if link.my_vote() == "choice/%d" % i:
+			s.rect(Rect2(r.position.x, r.position.y, 3, r.size.y), ORANGE)          # your vote
+		if link.partner_vote() == "choice/%d" % i:
+			s.rect(Rect2(r.end.x - 3, r.position.y, 3, r.size.y), link.partner_colour)   # your partner's
 	s.hit("choice/%d" % i, r)
 
 

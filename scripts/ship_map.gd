@@ -186,7 +186,16 @@ func _process(delta: float) -> void:
 
 func handle_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") or event.is_action_pressed("use"):
+		if _coop():
+			if target >= 0 and moving == 0.0:
+				world.link.vote("stop/%d" % target)
+			return
 		jump()
+
+
+# On a co-op run, clicks are votes (scripts/net.gd).
+func _coop() -> bool:
+	return free and world.link != null and world.link.coop_run
 
 
 func _click(id: String, _p: Vector2, button: int) -> void:
@@ -203,6 +212,10 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		if can_beacon():
 			world._call_trader()
 		return
+	if id == "fold" and _coop():
+		if can_fold():
+			world.link.vote("fold")
+		return
 	if id == "fold":
 		if can_fold():
 			var cb: Callable = on_fold
@@ -212,6 +225,11 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 	if id.begins_with("stop/"):
 		# free flight: click a linked stop to pick it, click it again (or Jump, or E) to go
 		var i: int = int(id.get_slice("/", 1))
+		if _coop():
+			if moving == 0.0:
+				target = i
+				world.link.vote("stop/%d" % i)
+			return
 		if target == i:
 			jump()
 		else:
@@ -219,6 +237,10 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 			world.sfx("click", 1.3, -6.0)
 		return
 	if id == "jump" or id == "stop":
+		if _coop():
+			if target >= 0 and moving == 0.0:
+				world.link.vote("stop/%d" % target)
+			return
 		jump()
 
 
@@ -373,12 +395,16 @@ func _paint_free() -> void:
 				named = i
 		if i == target:
 			_diamond_ring(here, rad + 7.5, Color("fff6ea"), 1.5)
+		if _coop() and world.link.partner_vote() == "stop/%d" % i:
+			_diamond_ring(here, rad + 10.5, world.link.partner_colour, 2.0)     # your partner's vote
 	for i in [target, named]:
 		if i >= 0:
 			var here2: Vector2 = stop_pos(i)
 			# above the stop, or below it when that would sit on the Landing
 			var y: float = here2.y - 23.0 if here2.distance_to(CENTER) > 40.0 * zoom else here2.y + 12.0
 			s.text_center(here2.x, y, str(route[i]["name"]).to_upper(), "micro", NAME_ON_MAP)
+	if _coop():
+		world.link.draw_cursor(s)
 
 
 func _paint_side(n: int) -> void:

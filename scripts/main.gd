@@ -2796,6 +2796,14 @@ func _launch_console() -> void:
 			Callable(self, "_lift_off"), "Launch")
 	elif flights == 1:
 		_say("Launch control", ["The board shows your ship in green.", "Take her out?"], Callable(self, "_second_flight"), "Launch")
+	elif link != null and link.together() and link.am_ready():
+		_say("Launch control", ["Ready for a co-op run (%d/2). Waiting for your partner at their launch control." % link.run_ready.size()],
+			Callable(link, "set_run_ready").bind(false), "Cancel co-op", Callable(), "Keep waiting")
+	elif link != null and link.together():
+		# co-op (29 Nov): fly alone, or ready up and go out together once your partner is ready too
+		_say("Launch control", ["The board shows your ship in green. Fuel: %d cells." % fuel,
+			"Fly solo, or ready up for a co-op run with your partner (%d/2 ready)?" % link.run_ready.size()],
+			Callable(self, "_start_run"), "Fly solo", Callable(link, "set_run_ready").bind(true), "Co-op run")
 	else:
 		_say("Launch control", ["The board shows your ship in green. Fuel: %d cells." % fuel,
 			"Take her out into the neutral zone?"], Callable(self, "_start_run"), "Launch")
@@ -2818,22 +2826,32 @@ var run_stop := -1                   # the stop the ship is at
 
 
 func _start_run() -> void:
+	open_run(make_run_stops(), 104729 * day + Time.get_ticks_msec())
+
+
+# The day's stops for a run (co-op: the host makes them and sends them to both games, scripts/net.gd).
+func make_run_stops() -> Array:
+	var stops: Array = ShipRuns.make_run(day, ShipData.RING_STOPS, _rings_open(), nest_done, _ooma_out())
+	if _flag("perk_pioneer_stabilizer"):
+		for st in stops:
+			if str(st.get("hazard", "")) == "ion_storm":
+				st["about"] = str(st["about"]).replace(str(ShipRuns.HAZARD_ABOUT["ion_storm"]),
+						"An ion storm, but Jorvik's stabilizer keeps your reactor whole.")
+	ShipRuns.place_contracts(stops, contracts, run_rng)
+	if _flag("kit_beacon") and not _flag("kit_cache_found"):
+		ShipRuns.place_cache(stops, run_rng)          # Kit's 4: the smuggler's beacon he saw
+	ShipRuns.place_storm(stops, run_rng, _flag("storm_ends"))     # the Shepherd's storm, or Tidelight after it
+	return stops
+
+
+func open_run(stops: Array, run_seed: int) -> void:
 	var full_tank: int = RUN_FUEL + int(_ups().get("tank", 0))
 	if fuel < full_tank:
 		_toast("Freya tops up the tank: %d fuel" % full_tank)
 		fuel = full_tank
-	run_stops = ShipRuns.make_run(day, ShipData.RING_STOPS, _rings_open(), nest_done, _ooma_out())
-	if _flag("perk_pioneer_stabilizer"):
-		for st in run_stops:
-			if str(st.get("hazard", "")) == "ion_storm":
-				st["about"] = str(st["about"]).replace(str(ShipRuns.HAZARD_ABOUT["ion_storm"]),
-						"An ion storm, but Jorvik's stabilizer keeps your reactor whole.")
-	ShipRuns.place_contracts(run_stops, contracts, run_rng)
-	if _flag("kit_beacon") and not _flag("kit_cache_found"):
-		ShipRuns.place_cache(run_stops, run_rng)          # Kit's 4: the smuggler's beacon he saw
-	ShipRuns.place_storm(run_stops, run_rng, _flag("storm_ends"))     # the Shepherd's storm, or Tidelight after it
+	run_stops = stops
 	run_used = []
-	run_rng.seed = 104729 * day + Time.get_ticks_msec()
+	run_rng.seed = run_seed
 	run_stop = -1
 	sfx("launch")
 	ship_map.open_run(run_stops, Callable(self, "_arrive_run"), Callable(self, "_fold_home"), _rings_open())
@@ -2844,6 +2862,29 @@ func _start_run() -> void:
 			"Each jump follows a gold line and uses one fuel cell. You choose the way.",
 			"[happy] And whenever you've had enough, fold home. It's free outside a fight, and you keep what you found.",
 		])
+
+
+# Co-op run: you and your partner voted the same (scripts/net.gd _act); both games do it.
+func coop_act(what: String) -> void:
+	if what.begins_with("stop/"):
+		ship_map.target = int(what.get_slice("/", 1))
+		ship_map.jump()
+	elif what == "fold":
+		if ship_map.on_fold.is_valid():
+			ship_map.on_fold.call()
+	elif what.begins_with("choice/"):
+		seed(run_rng.randi())          # the same outcome on both games
+		ship_event.choose_now(int(what.get_slice("/", 1)))
+		randomize()
+
+
+# The ship screen your partner's pointer is on (null when neither the map nor an event is up).
+func coop_screen():
+	if ship_event != null and ship_event.open and ship_event.showing_window:
+		return ship_event.screen
+	if ship_map != null and ship_map.open and ship_map.visible:
+		return ship_map.screen
+	return null
 
 
 # Bram's 8 (Zachary, 23 Nov): the Moogli trade beacon (ship_map.gd's "Call trader" button, perk
@@ -3111,6 +3152,8 @@ func _after_salvage(_fight: String) -> void:
 
 func _home_at_eight() -> void:
 	minutes = clampf(maxf(minutes, float(RETURN_TIME)), float(DAY_START), DAY_END - 1.0)
+	if link != null:
+		link.leave_run()               # co-op: your partner flies on alone
 
 
 # Rings you can reach on a run: three with the starting tank; each fuel tank upgrade adds one.

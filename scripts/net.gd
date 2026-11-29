@@ -131,6 +131,12 @@ func _on_connected() -> void:
 	_hello.rpc_id(1, my_uuid())
 
 
+func _drop_run() -> void:
+	coop_run = false
+	run_ready = {}
+	votes = {}
+
+
 func _on_failed() -> void:
 	status.emit("Couldn't reach the host. Check the address, that they pressed Host, and Hamachi is on for both.")
 	multiplayer.multiplayer_peer = null
@@ -140,6 +146,7 @@ func _on_failed() -> void:
 func _on_lost() -> void:
 	if mode != "guest":
 		return
+	_drop_run()
 	mode = ""
 	pending = {}
 	farewell = "The host's game has gone. Back to your own station."
@@ -159,6 +166,9 @@ func _on_peer_disconnected(id: int) -> void:
 		world.coop_saved[ps.uuid] = ps.to_dict()
 	world.remove_player(id)
 	ready_peers.erase(id)
+	if coop_run:
+		world._toast("You fly on alone.")
+	_drop_run()
 	world._toast("Your co-op partner has left.")
 	world._save_game()
 	host_sleep_check()
@@ -285,6 +295,14 @@ func _process(delta: float) -> void:
 	if _sync_t <= 0.0:
 		_sync_t = SYNC_EVERY
 		_send_changes()
+	if coop_run:
+		_cursor_t -= delta
+		if _cursor_t <= 0.0:
+			_cursor_t = POSE_EVERY
+			var scr = world.coop_screen()
+			if scr != null:
+				for id in _others():
+					_cursor.rpc_id(id, scr.mouse)
 	if mode == "guest":
 		_block_t -= delta
 		if _block_t <= 0.0:
@@ -443,3 +461,125 @@ func after_day_end() -> void:
 			ready_peers.erase(id)             # until their game has reloaded with the new morning
 			_morning.rpc_id(id, text, world.players[id].to_dict())
 	_watching = false
+
+
+# ---------------------------------------------------------------- co-op ship runs (29 Nov)
+# Zachary: at launch control in multiplayer you either fly solo or ready up for a co-op run ("0/2 ready"); once
+# both are ready, both ships go out. On the jump map and in events, clicking votes instead of choosing: you see
+# your partner's pointer and what they voted for, and it happens once you both vote the same, as in the FTL co-op
+# mod. Each game runs the stops from the same stops and seed. (Fights: each ship fights its own copy of the enemy
+# for now; both ships on one battle screen comes next.)
+
+const PARTNER_COLOUR := Color("3aa7c9")
+var partner_colour := PARTNER_COLOUR    # (for the map and event window to read)
+
+var run_ready := {}              # peer id -> true: waiting at launch control for a co-op run
+var coop_run := false            # out on a co-op run with your partner now
+var votes := {}                  # peer id -> what they clicked: "stop/3", "fold", "choice/1"
+var partner_cursor := Vector2(-99, -99)    # the partner's pointer on the shared screen, in page pixels
+var _cursor_t := 0.0
+
+
+func set_run_ready(on: bool) -> void:
+	if together():
+		_run_ready.rpc(multiplayer.get_unique_id(), on)
+
+
+func am_ready() -> bool:
+	return run_ready.has(multiplayer.get_unique_id())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _run_ready(id: int, on: bool) -> void:
+	if on:
+		run_ready[id] = true
+	else:
+		run_ready.erase(id)
+	world._toast("Co-op run: %d/2 ready" % run_ready.size())
+	if mode == "host" and run_ready.size() >= 2:
+		var stops: Array = world.make_run_stops()
+		_run_begin.rpc(stops, randi())
+
+
+@rpc("authority", "call_local", "reliable")
+func _run_begin(stops: Array, run_seed: int) -> void:
+	run_ready = {}
+	votes = {}
+	coop_run = true
+	partner_cursor = Vector2(-99, -99)
+	world.open_run(stops, run_seed)
+	world._toast("Co-op run! Click a stop to vote for it; you jump once you both pick the same one.")
+
+
+func vote(what: String) -> void:
+	_vote.rpc(multiplayer.get_unique_id(), what)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _vote(id: int, what: String) -> void:
+	if not coop_run:
+		return
+	votes[id] = what
+	if id != multiplayer.get_unique_id():
+		world.sfx("click", 1.5, -8.0)
+		if what == "fold":
+			world._toast("Your partner wants to fold home.")
+	if mode != "host" or votes.size() < 2:
+		return
+	for v in votes.values():
+		if str(v) != what:
+			return
+	_act.rpc(what)
+
+
+@rpc("authority", "call_local", "reliable")
+func _act(what: String) -> void:
+	votes = {}
+	if what == "fold":
+		coop_run = false
+	world.coop_act(what)
+
+
+func my_vote() -> String:
+	return str(votes.get(multiplayer.get_unique_id(), ""))
+
+
+func partner_vote() -> String:
+	for id in votes:
+		if int(id) != multiplayer.get_unique_id():
+			return str(votes[id])
+	return ""
+
+
+# This game's ship has left the run (folded home, or beaten): the partner flies on alone.
+func leave_run() -> void:
+	if not coop_run:
+		return
+	_drop_run()
+	for id in _others():
+		_run_left.rpc_id(id)
+
+
+@rpc("any_peer", "reliable")
+func _run_left() -> void:
+	if coop_run:
+		_drop_run()
+		world._toast("Your partner's ship has gone home. You fly on alone.")
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _cursor(pos: Vector2) -> void:
+	partner_cursor = pos
+
+
+# The partner's pointer and their vote marker, drawn by the jump map and the event window: a small diamond (no
+# circles) with a P2 tag.
+func draw_cursor(scr) -> void:
+	if not coop_run or partner_cursor.x < -50.0:
+		return
+	var p: Vector2 = partner_cursor
+	scr.line(p + Vector2(0, -5), p + Vector2(5, 0), PARTNER_COLOUR, 2.0)
+	scr.line(p + Vector2(5, 0), p + Vector2(0, 5), PARTNER_COLOUR, 2.0)
+	scr.line(p + Vector2(0, 5), p + Vector2(-5, 0), PARTNER_COLOUR, 2.0)
+	scr.line(p + Vector2(-5, 0), p + Vector2(0, -5), PARTNER_COLOUR, 2.0)
+	scr.text(p.x + 7, p.y + 2, "P2", "micro", PARTNER_COLOUR)
