@@ -327,6 +327,8 @@ func playlist() -> Array:
 	var names: Array = []
 	if PLACE_SONGS.has(_place):
 		names = PLACE_SONGS[_place]
+	elif _place.begins_with("fest:"):
+		names = [_place.substr(5)]
 	elif _place == "agri" and hour >= 6.0 and hour < 21.0:
 		names = AGRI_SONGS
 	elif hour < 9.0:
@@ -373,7 +375,7 @@ func _resumable(song: String) -> bool:
 
 # Somewhere with its own songs (Bram's, the mines, a flight, the greenhouse by day...) rather than the station's.
 func _has_own_songs() -> bool:
-	if PLACE_SONGS.has(_place):
+	if PLACE_SONGS.has(_place) or _place.begins_with("fest:"):
 		return true
 	var hour := float(world.minutes) / 60.0
 	return _place == "agri" and hour >= 6.0 and hour < 21.0
@@ -382,6 +384,8 @@ func _has_own_songs() -> bool:
 func _place_now() -> String:
 	if world.creator != null and world.creator.open:
 		return "creator"
+	if world.has_method("festival_song") and world.festival_song() != "":
+		return "fest:" + world.festival_song()        # a festival's own song while you're at it (29 Nov)
 	if world.battle != null and world.battle.open and (_exists("combat_1") or _exists("combat_2")):
 		return "battle"
 	if (world.ship_map != null and world.ship_map.open) or (world.battle != null and world.battle.open):

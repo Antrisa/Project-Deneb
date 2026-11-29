@@ -57,6 +57,10 @@ const ShopData = preload("res://scripts/shop_data.gd")
 var shops                          # scripts/shops.gd
 const HotelScript = preload("res://scripts/hotel.gd")   # S.A.R.A.'s hotel: guest rooms, grading, the desk (24 Nov)
 var hotel                          # scripts/hotel.gd
+const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
+var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
+var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
+var _fest_nodes: Array = []        # its set dressing while it's on: [sprite, thing or {}, tiles, area]
 const HeartEvents = preload("res://scripts/heart_events.gd")
 const CutsceneScript = preload("res://scripts/cutscene.gd")
 var datapad                        # the Terran datapad HUD and pages (scripts/datapad_bridge.gd); null = old UI
@@ -1294,6 +1298,7 @@ func _snap_residents() -> void:
 		else:
 			r.schedule = _day_schedule(r.who)
 		r.snap(minutes)
+	_festival_people()
 
 
 # A resident's day: their usual one (MapData.SCHEDULES), or the last of their MapData.SCHEDULE_DAYS that fits
@@ -1357,6 +1362,8 @@ func _add_friendship(who: String, points: int) -> void:
 func _check_heart_events() -> void:
 	if cutscene == null or cutscene.running:
 		return
+	if fest_state == "on" or _festival_setting_up():
+		return                       # festival day: everyone's busy with it (scripts/festival_data.gd)
 	for id in HeartEvents.ORDER:
 		if events_seen.has(id):
 			continue
@@ -1419,6 +1426,7 @@ func _hm(t: String) -> float:
 func _heart_event_done(id: String) -> void:
 	if not events_seen.has(id):
 		events_seen.append(id)
+	_festival_scene_done(id)
 	_snap_residents()
 	max_energy = _max_energy()      # Saffi's 8 makes the bar longer at once
 	if id == "welcome" or id == "station_history":
@@ -1544,6 +1552,8 @@ func _morning_news() -> void:
 		match day - ana_found_day:
 			1: news = "S.A.R.A.: Ana is awake in the Medbay. Garrick has posted himself by the door."
 			3: news = "S.A.R.A.: Ana has moved into East Home 3. Garrick is not happy about it."
+	if news == "" and not _fest().is_empty():
+		news = str(_fest()["news"])
 	if news != "":
 		_toast(news)
 
@@ -1567,6 +1577,16 @@ func concierge_rows() -> Array:
 
 func sara_send(area_name: String) -> void:
 	if not _flag("perk_concierge") or _sara_resting():
+		return
+	if _festival_closed(area_name):
+		if datapad != null:
+			datapad.open_page("HUD")
+		_festival_turned_back()
+		return
+	if fest_state == "on" and current_area == str(_fest().get("area", "")) and area_name != current_area:
+		if datapad != null:
+			datapad.open_page("HUD")
+		_festival_leave_ask(Callable(self, "sara_send").bind(area_name))
 		return
 	for p in MapData.PEOPLE:
 		if str(p[0]) != "Sara" or str(p[1]) != area_name:
@@ -2046,6 +2066,8 @@ func _interact(t: Dictionary) -> void:
 		repair_view.open_at(str(t["repair"]))
 	elif kind == "placed":
 		_use_placed(t)
+	elif kind == "festival":
+		_festival_use(t)
 	elif kind == "garden":
 		_water_garden(t)
 	elif kind == "farm_tools":
@@ -2262,6 +2284,8 @@ func _talk(who: String) -> void:
 	elif bool(st.get("intro_due", false)) and _at_workplace(who):
 		st["intro_due"] = false
 		_say(who, st["first"])
+	elif _festival_talk(who):
+		pass                         # a festival's on: their line for the day, and the host starts the main event
 	elif _board_delivery(who):
 		pass
 	elif _farewell(who):
@@ -5204,7 +5228,11 @@ func _process(delta: float) -> void:
 	if not paused and not travelling and not garden_busy:
 		shops.tick(delta)
 		hotel.tick(delta)
-		if _welcome_due():
+		if _festival_due():
+			_festival_start()          # you walked into today's festival (scripts/festival_data.gd)
+		elif fest_state == "on" or _festival_setting_up():
+			pass                       # no story scenes on a festival day until it's done (or missed)
+		elif _welcome_due():
 			_welcome_visit()
 		elif _station_history_due():
 			cutscene.play("station_history")
@@ -5218,7 +5246,9 @@ func _process(delta: float) -> void:
 			cutscene.play("warden_found")
 		elif _vision_due():
 			cutscene.play("the_vision")
-		minutes += delta / SECONDS_PER_GAME_MINUTE
+		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
+			minutes += delta / SECONDS_PER_GAME_MINUTE
+		_festival_tick()
 		if minutes >= DAY_END:
 			_pass_out()
 		for r in residents:
@@ -5235,7 +5265,15 @@ func _process(delta: float) -> void:
 		if here.has(tile) and not portals.has(_portal_key(current_area,tile)):
 			var dest: Array = here[tile]
 			var dest_area: String = dest[0]
-			if dest_area == "tunnels" and weapon == "":
+			if _festival_closed(dest_area):
+				# festival day: its sector is shut until it opens. Step back off the pad.
+				_step_off_pad(tile)
+				_festival_turned_back()
+			elif fest_state == "on" and current_area == str(_fest().get("area", "")) and dest_area != current_area:
+				# walking out of the festival: Stardew asks first, and leaving ends it
+				_step_off_pad(tile)
+				_festival_leave_ask(Callable(self, "_go_to").bind(dest_area, Vector2i(int(dest[1]), int(dest[2]))))
+			elif dest_area == "tunnels" and weapon == "":
 				# Not without a weapon: step back down.
 				player.position += Vector2(0, 24)
 				_toast("Job: \"Not up there bare-handed, cher. See Vzz'ket first.\"")
@@ -5465,6 +5503,9 @@ func _next_day() -> void:
 	_grow_crops()
 	day += 1
 	minutes = float(DAY_START)
+	_festival_dress(false)
+	fest_state = ""
+	fest_pot = ""
 	_run_sprinklers()
 	player.set_carrying(false)
 	shops.drink_left = 0.0             # a drink wears off overnight
@@ -5499,6 +5540,275 @@ func _next_day() -> void:
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
 	for b in mended:
 		_toast("Overnight, the Custodians mended it: %s" % str(b["reward"]))
+
+
+# ---------------------------------------------------------------- festivals (scripts/festival_data.gd, 29 Nov)
+# Stardew's rules: on the day its sector is shut while everyone sets up; it opens at "opens"; walk in before
+# "last_entry" and it starts, with the clock standing still; the host starts the main event, which ends it at
+# "ends". Walking out first asks, and ends it too. Missed by "last_entry": everyone goes back to their day.
+
+# Today's festival, or {}.
+func _fest() -> Dictionary:
+	return FestivalData.FESTIVALS.get(FestivalData.on_day(day), {})
+
+
+func festival_today() -> String:
+	return FestivalData.on_day(day)
+
+
+# The song while one's on and you're at it ("" otherwise): scripts/music_director.gd.
+func festival_song() -> String:
+	var f := _fest()
+	if fest_state != "on" or f.is_empty() or current_area != str(f["area"]):
+		return ""
+	return str(f.get("music", ""))
+
+
+# Before it starts (and before you're too late for it): everyone is in its sector, setting up, out of sight.
+func _festival_setting_up() -> bool:
+	var f := _fest()
+	return not f.is_empty() and fest_state == "" and minutes < float(f["last_entry"])
+
+
+# The way into area_name is shut: its festival is today and hasn't opened yet.
+func _festival_closed(area_name: String) -> bool:
+	var f := _fest()
+	return not f.is_empty() and fest_state == "" and str(f["area"]) == area_name and minutes < float(f["opens"])
+
+
+func _festival_turned_back() -> void:
+	var f := _fest()
+	sfx("deny")
+	_toast("%s: %s is being decorated. It opens at %s." % [f["name"], f["where"], clock_text(int(f["opens"]))])
+
+
+# A door or lift on festival day: shut into its sector before it opens (unless you're already inside: a shop
+# off the Concourse lets you out); out of it while it's on, the shops are shut and the lifts ask if you're leaving.
+# True if it took the door over.
+func _festival_door(t: Dictionary) -> bool:
+	var f := _fest()
+	if f.is_empty():
+		return false
+	var e: Array = t.entry
+	var to: String = str(e[3])
+	var area: String = str(f["area"])
+	var inside: bool = str(MapData.MAP_PARENT.get(current_area, [""])[0]) == area
+	if _festival_closed(to) and not inside:
+		_festival_turned_back()
+		return true
+	if fest_state == "on" and current_area == area and to != area:
+		if str(MapData.MAP_PARENT.get(to, [""])[0]) == area:
+			sfx("door_locked")
+			_toast("Shut for %s. Everyone's out here." % f["name"])
+		else:
+			_festival_leave_ask(Callable(self, "_enter_portal").bind(t))
+		return true
+	return false
+
+
+# Back off a walkway or lift pad onto the open floor beside it (turned back at a shut sector).
+func _step_off_pad(tile: Vector2i) -> void:
+	for off in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+		if _npc_walkable(current_area, tile + off, {}) and not solid_at(_feet(tile + off)):
+			player.position = _feet(tile + off)
+			return
+	player.position += Vector2(0, 24)
+
+
+# Each frame: still not there by the last entry, so it goes on without you and everyone goes back to their day.
+func _festival_tick() -> void:
+	var f := _fest()
+	if not f.is_empty() and fest_state == "" and minutes >= float(f["last_entry"]):
+		fest_state = "missed"
+		_snap_residents()
+
+
+func _festival_due() -> bool:
+	var f := _fest()
+	if f.is_empty() or fest_state != "" or current_area != str(f["area"]):
+		return false
+	return minutes >= float(f["opens"]) and minutes < float(f["last_entry"])
+
+
+func _festival_start() -> void:
+	var f := _fest()
+	fest_state = "on"
+	fest_pot = ""
+	_festival_dress(true)
+	_snap_residents()
+	var arrive: String = str(f.get("arrive", ""))
+	if cutscene != null and arrive != "" and cutscene.has_scene(arrive):
+		cutscene.play(arrive)
+
+
+# Everyone on the station at their festival spots while it's on, or out of sight setting up before it starts.
+# (_snap_residents calls this after it puts everyone where their day says.)
+func _festival_people() -> void:
+	var f := _fest()
+	if f.is_empty() or not (fest_state == "on" or _festival_setting_up()):
+		return
+	var spots: Dictionary = f["spots"]
+	for r in residents:
+		if r.away or not spots.has(r.who):
+			continue
+		if fest_state == "on":
+			var sp: Array = spots[r.who]
+			r.scene_begin()
+			r.scene_place(str(f["area"]), Vector2i(int(sp[0]), int(sp[1])), int(ResidentScript.FACING.get(str(sp[2]), 0)))
+		else:
+			r.away = true
+			r.snap(minutes)
+
+
+# Its set dressing (on) or none (off): [art, x, y, w, h, title] props as on the map, each blocking its tiles; the
+# ones you can use ("use") are things to right-click.
+func _festival_dress(on: bool) -> void:
+	for n in _fest_nodes:
+		var sprite: Sprite2D = n[0]
+		area_sprites = area_sprites.filter(func(a): return a[0] != sprite)
+		anim_props = anim_props.filter(func(a): return a[0] != sprite)
+		prop_glows = prop_glows.filter(func(g): return is_instance_valid(g) and g.get_parent() != sprite)
+		sprite.queue_free()
+		if not n[1].is_empty():
+			things.erase(n[1])
+		for tt in n[2]:
+			blocked[str(n[3])].erase(tt)
+	_fest_nodes = []
+	var f := _fest()
+	if not on or f.is_empty():
+		return
+	var area: String = str(f["area"])
+	var uses: Dictionary = f.get("use", {})
+	for p in f.get("props", []):
+		_spawn_prop(p, area)
+		var sprite: Sprite2D = area_sprites.back()[0]
+		sprite.visible = area == current_area
+		var x: int = int(p[1])
+		var y: int = int(p[2])
+		var w: int = int(p[3])
+		var h: int = int(p[4])
+		var tiles: Array = []
+		for dy in h:
+			for dx in w:
+				tiles.append(Vector2i(x + dx, y + dy))
+				blocked[area][Vector2i(x + dx, y + dy)] = true
+		var th := {}
+		if uses.has(str(p[5])):
+			th = {"kind": "festival", "what": str(uses[str(p[5])]), "name": str(p[5]), "hint": "Use", "area": area,
+				"pos": Vector2(x * TILE + w * 8, y * TILE + h * 8), "radius": 26.0 + 8.0 * (w - 1), "who": ""}
+			things.append(th)
+		_fest_nodes.append([sprite, th, tiles, area])
+
+
+# While one's on, in its sector: everyone's line for the day, and the host's question. False otherwise.
+func _festival_talk(who: String) -> bool:
+	var f := _fest()
+	if f.is_empty() or fest_state != "on" or current_area != str(f["area"]):
+		return false
+	var lines: Array = f["lines"].get(who, ["[happy] Happy %s!" % f["name"]])
+	if who == str(f["host"]):
+		_festival_ask_main(lines)
+	else:
+		_say(who, lines)
+	return true
+
+
+func _festival_ask_main(lines: Array = []) -> void:
+	var f := _fest()
+	var said: Array = lines.duplicate()
+	said.append(str(f["ask"]))
+	_say(str(f["host"]), said, Callable(self, "_festival_main"), str(f["start"]), Callable(), "Not yet")
+
+
+func _festival_main() -> void:
+	var f := _fest()
+	if fest_state == "on" and cutscene != null and cutscene.has_scene(str(f.get("main", ""))):
+		cutscene.play(str(f["main"]))
+
+
+# The festival's props: Landing Day's pot takes one thing to eat; its bell asks the host to start.
+func _festival_use(t: Dictionary) -> void:
+	var f := _fest()
+	if f.is_empty() or fest_state != "on":
+		return
+	if str(t.get("what", "")) == "bell":
+		_festival_ask_main()
+		return
+	var pot_name: String = str(t["name"])
+	if fest_pot != "":
+		_say(pot_name, ["Your %s is in there, going slowly round with everyone else's. One thing each, Saffi says." % _item_name(fest_pot).to_lower()])
+		return
+	var held: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
+	if held == "" or not _potluck_food(held):
+		_say(pot_name, ["An old Navy helmet, upside down on a camp burner and full to the brim. Everybody puts one thing in.",
+			"Hold something to eat and use the pot to add it."])
+		return
+	_say(pot_name, ["Put your %s in the pot? One thing each." % _item_name(held).to_lower()],
+		Callable(self, "_festival_add").bind(held), "Put it in", Callable(), "Not that")
+
+
+func _potluck_food(item: String) -> bool:
+	var info: Dictionary = ItemData.ITEMS.get(item, {})
+	return str(info.get("use", "")) == "eat" and item != "medpack" and not info.has("relic") and _count(item) > 0
+
+
+func _festival_add(item: String) -> void:
+	if fest_pot != "" or _count(item) <= 0:
+		return
+	_give(item, -1)
+	fest_pot = item
+	sfx("water_pour")
+	_toast("Your %s goes into Saffi's pot." % _item_name(item).to_lower())
+
+
+# How Landing Day's pot came out: [grade, friendship with everyone who came] (scripts/festival_data.gd POT_GRADES).
+func pot_grade() -> Array:
+	var energy: int = int(ItemData.ITEMS.get(fest_pot, {}).get("energy", 0))
+	return FestivalData.pot_grade(energy, fest_pot != "")
+
+
+# A festival scene ended (_heart_event_done): the arrival leaves everyone at their spots; the main event ends it.
+func _festival_scene_done(id: String) -> void:
+	var f := _fest()
+	if f.is_empty() or fest_state != "on":
+		return
+	if id == str(f.get("arrive", "")):
+		_toast("%s: the clock stands still while you're here. Talk to %s when you're ready." % [f["name"], f["host"]])
+	elif id == str(f.get("main", "")):
+		var grade: Array = pot_grade() if f.get("use", {}).values().has("pot") else FestivalData.POT_NONE
+		for r in residents:
+			if not r.away and f["spots"].has(r.who) and int(grade[1]) > 0:
+				_add_friendship(r.who, int(grade[1]))
+		story_flags["fest_" + festival_today()] = true          # you've been to it once (next year's lines)
+		if str(f.get("mail", "")) != "":
+			send_mail(str(f["mail"]))                          # the next morning (tests/check_mail.py)
+		_festival_end()
+		if int(grade[1]) > 0:
+			_toast("Everyone who came: +%d friendship. The pot was %s." % [int(grade[1]), FestivalData.POT_WORDS.get(str(grade[0]), "")])
+
+
+# It's over (the main event, or you walked out): the clock moves on to the end of the festival and everyone goes
+# home. _snap_residents puts them back on their day.
+func _festival_end() -> void:
+	var f := _fest()
+	fest_state = "over"
+	minutes = maxf(minutes, float(f.get("ends", minutes)))
+	for r in residents:
+		if r.in_scene:
+			r.scene_end()
+	_festival_dress(false)
+
+
+func _festival_leave_ask(then: Callable) -> void:
+	var f := _fest()
+	_say("", ["Leave %s? It will have finished by the time you could come back." % f["name"]],
+		Callable(self, "_festival_leave").bind(then), "Leave", Callable(), "Stay")
+
+
+func _festival_leave(then: Callable) -> void:
+	_festival_end()
+	_snap_residents()
+	then.call()
 
 
 # ---------------------------------------------------------------- mail
@@ -6240,6 +6550,8 @@ func set_door_locked(area_name: String,tile: Vector2i,value: bool) -> void:
 
 func _enter_portal(t: Dictionary) -> void:
 	var key: String = t.key
+	if _festival_door(t):
+		return
 	if door_locks.get(key,false):
 		if str(t.entry[3]) == "aptCoop":
 			_toast("Player 2's apartment: kept for a second player (co-op comes later)")

@@ -299,8 +299,10 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
                 if len(o.get("text", "")) > 64: bad(ev_id, "choice text too long for the menu: %r" % o["text"])
                 check_steps(ev_id, ev, o.get("steps", []), area, known)
         elif op == "if":
-            if not set(s[1]) <= {"flag", "not_flag", "arrived", "partner", "dating_other", "has"}:
+            if not set(s[1]) <= {"flag", "not_flag", "arrived", "partner", "dating_other", "has", "pot"}:
                 bad(ev_id, "if: unknown condition %r" % s[1])
+            if "pot" in s[1] and s[1]["pot"] not in ("best", "great", "good", "simple", "none"):
+                bad(ev_id, "if: no pot grade %r (scripts/festival_data.gd POT_GRADES)" % s[1]["pot"])
             if "has" in s[1] and s[1]["has"] not in ITEMS:
                 bad(ev_id, "if: no item %r in scripts/item_data.gd" % s[1]["has"])
             f = s[1].get("flag", s[1].get("not_flag"))
@@ -391,6 +393,70 @@ for ev_id, ev in list(EVENTS.items()) + list(SCENES.items()):
         if pev.get('board'):
             check_steps(ev_id, pev, [["board", pev['board']]] + pev.get('board_setup', []), pev['area'], known)
         check_steps(ev_id, pev, pev['steps'], pev['area'], known)
+
+# The festivals (scripts/festival_data.gd, 29 Nov): on a real day of the year, in a real sector, the hours in order,
+# its scenes and song there, its props drawn and on open floor, everyone's spot open floor you can reach, off the
+# props and their own, and every line fits; its scenes keep everyone off the props too.
+FEST = gd_consts(ROOT / 'scripts' / 'festival_data.gd')
+assert 'FESTIVALS' in FEST, "scripts/festival_data.gd didn't parse"
+SEASON_DAYS = {"Spring": 28, "Summer": 31, "Autumn": 31, "Winter": 31}   # scripts/datapad_bridge.gd SEASONS
+_fest_days = {}
+for fid, f in FEST['FESTIVALS'].items():
+    key = (f['season'], f['date'])
+    if key in _fest_days: bad(fid, "falls on the same day as %s" % _fest_days[key])
+    _fest_days[key] = fid
+    if f['season'] not in SEASON_DAYS or not 1 <= f['date'] <= SEASON_DAYS[f['season']]:
+        bad(fid, "no day %s %r" % (f['season'], f['date']))
+    if f['area'] not in A:
+        bad(fid, "no area %r" % f['area'])
+        continue
+    if not f['opens'] < f['last_entry'] < f['ends'] <= 24 * 60:
+        bad(fid, "opens, last_entry and ends must run in order, before midnight")
+    if f['host'] not in RESIDENTS: bad(fid, "host %r is not a resident" % f['host'])
+    for key in ('arrive', 'main'):
+        if f.get(key) not in SCENES: bad(fid, "%s: no scene %r in story_scenes.gd" % (key, f.get(key)))
+        elif SCENES[f[key]]['area'] != f['area']: bad(fid, "%s: the scene isn't in %s" % (key, f['area']))
+    if f.get('music') and f['music'] not in SONGS: bad(fid, "music: no song %r" % f['music'])
+    if f.get('mail') and f['mail'] not in LETTERS: bad(fid, "mail: no letter %r" % f['mail'])
+    prop_tiles = {}
+    titles = set()
+    for pr in f.get('props', []):
+        art, x, y, w, h, title = pr
+        titles.add(title)
+        if not (ROOT / 'art' / 'lunar' / ('%s.png' % art)).exists(): bad(fid, "prop %r: no art/lunar/%s.png" % (title, art))
+        for dy in range(h):
+            for dx in range(w):
+                t = (x + dx, y + dy)
+                check_spot(fid, f['area'], t[0], t[1], "prop %r" % title)
+                if t in prop_tiles: bad(fid, "props %r and %r overlap at %s" % (prop_tiles[t], title, t))
+                prop_tiles[t] = title
+    for title in f.get('use', {}):
+        if title not in titles: bad(fid, "use: no prop called %r" % title)
+    taken = {}
+    for who, sp in f['spots'].items():
+        if who not in RESIDENTS: bad(fid, "spots: %r is not a resident" % who)
+        if sp[2] not in DIRS: bad(fid, "spots: %s faces %r" % (who, sp[2]))
+        check_spot(fid, f['area'], sp[0], sp[1], "%s's spot" % who)
+        if (sp[0], sp[1]) in prop_tiles: bad(fid, "%s's spot is on the %s" % (who, prop_tiles[(sp[0], sp[1])]))
+        if (sp[0], sp[1]) in taken: bad(fid, "%s and %s share a spot" % (who, taken[(sp[0], sp[1])]))
+        taken[(sp[0], sp[1])] = who
+    for who, lines in f['lines'].items():
+        if who not in RESIDENTS and who not in SPECIAL: bad(fid, "lines: %r is not a resident" % who)
+        for line in lines:
+            m = re.match(r'^\[(\w+)\] ', line)
+            if m and m.group(1) not in TAGS: bad(fid, "lines: unknown portrait tag [%s]" % m.group(1))
+            if len(line[m.end():] if m else line) > 150: bad(fid, "lines: %s's line is over 150 characters" % who)
+    for line in [f['ask']]:
+        if len(re.sub(r'^\[\w+\] ', '', line)) > 150: bad(fid, "ask: over 150 characters")
+    for key in ('arrive', 'main'):
+        sc = SCENES.get(f.get(key), {})
+        st = []
+        _all_steps(sc.get('steps', []), st)
+        marks = [("the player's start", sc.get('player', [None, None])[:2])] + [("%s's start" % c[0], c[1:3]) for c in sc.get('cast', [])]
+        marks += [("place %s" % s_[1], s_[2:4]) for s_ in st if s_[0] in ('place', 'walk')]
+        marks += [("walk %s" % w[0], w[1:3]) for s_ in st if s_[0] == 'walks' for w in s_[1]]
+        for what, xy in marks:
+            if tuple(xy) in prop_tiles: bad(f.get(key), "%s is on the festival's %s" % (what, prop_tiles[tuple(xy)]))
 
 # The Custodians (scripts/custodian_data.gd, 24 Nov): every bundle item is an item, every voice has a portrait,
 # every fix is one main.gd knows, and the order lists them all.

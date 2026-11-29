@@ -564,11 +564,12 @@ The water officer who was right about the ocean, and gave it to the one who kept
 
 ## 6. Holidays and calendar events
 
-All outlines; none has a scene yet.
+Landing Day is built (29 Nov): the festival system works like Stardew's, and the rest are outlines. How it works,
+and Landing Day itself: [`FESTIVALS.md`](FESTIVALS.md) (`scripts/festival_data.gd`).
 
 | Day | Event | Notes |
 |---|---|---|
-| Spring 20 | **Landing Day** (station) | Saffi's potluck, ringing the lobby bell, the fountain photo. If Ivan hasn't fallen yet, the hotel isn't open (it opens after his fall, 23 Nov) and the bell is at Reception. |
+| Spring 20 | **Landing Day** (station) | **In game.** The Concourse is shut until 9:00 while everyone sets up; arrive by 2:00. Saffi's potluck in Garrick's dented helmet (put in one thing to eat: how filling it is decides the pot), ringing the transport's bell (brought down from Reception), and S.A.R.A.'s fountain photo. Saffi's letter comes on Spring 19, the photo the morning after. |
 | Spring 24 | Grand Hotel Inspection | Needs the hotel open (it opens after Ivan's fall, decided 23 Nov). Ties to Jasper & Evarra 8 and Stu. |
 | Summer 22 | Midsummer Star-Gaze | Observation Lounge; a wish with a friend or partner. The one partner beat in the calendar. |
 | Summer 29 | **Chivalry & Forge Tourney** (Junta) | Shuttle Bay; Ix'ali 6 can set it up. |

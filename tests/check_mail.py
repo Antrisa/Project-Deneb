@@ -11,7 +11,8 @@ Checks that:
     room left at the foot of the page for its gift;
   - letters use only the characters the datapad font has (plain ASCII: no curly quotes, dashes or accents);
   - every letter is sent by something: a fixed day (DATED), a heart event's ["mail", id, days] step
-    (scripts/heart_events.gd), or a send_mail("id") in scripts/main.gd; and everything sent is a letter.
+    (scripts/heart_events.gd), a festival's "mail" (scripts/festival_data.gd), or a send_mail("id") in
+    scripts/main.gd; and everything sent is a letter.
 """
 import re
 import sys
@@ -92,6 +93,10 @@ for ev_id, ev in heart['EVENTS'].items():
             sent.setdefault(s[1], []).append(ev_id)
 for m in re.finditer(r'send_mail\("([^"]+)"', (ROOT / 'scripts/main.gd').read_text()):
     sent.setdefault(m.group(1), []).append('main.gd')
+# a festival's letter, sent the morning after its main event (scripts/festival_data.gd "mail")
+for fid, fest in gd_consts(ROOT / 'scripts/festival_data.gd').get('FESTIVALS', {}).items():
+    if fest.get('mail'):
+        sent.setdefault(fest['mail'], []).append('festival %s' % fid)
 
 for lid, by in sent.items():
     if lid not in LETTERS:

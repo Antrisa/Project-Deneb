@@ -82,6 +82,11 @@ func select_day(day: int) -> void:
 
 static func events_for(day: int) -> Array[String]:
 	var events: Array[String] = ["18:00 - community dinner, mess hall"]
+	var festivals = preload("res://scripts/festival_data.gd")
+	var fest: String = festivals.on_day(day)
+	if fest != "":
+		events.clear()                          # a festival day: no dinner, everyone's at it (29 Nov)
+		events.append(festivals.label(fest))
 	var weekday: int = (day - 1) % 7
 	for who in MapData.VISITOR_DAYS:
 		if weekday in MapData.VISITOR_DAYS[who]:

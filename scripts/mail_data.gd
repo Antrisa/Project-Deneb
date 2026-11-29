@@ -521,6 +521,30 @@ const LETTERS := {
 		],
 		"sign": "Saffi, Garrick and Kit",
 	},
+	# Landing Day (scripts/festival_data.gd, 29 Nov): Saffi's notice the morning before (Spring 19 of your first
+	# year), and the photo the morning after you've been (its "mail").
+	"landing_day": {
+		"from": "Saffi",
+		"title": "Landing Day, tomorrow",
+		"body": [
+			"{name},",
+			"Tomorrow is Landing Day! Every Spring 20 the whole station turns out on the Concourse for my potluck.",
+			"We set up from first thing, so the Concourse is shut until nine. Come any time after that, up to two.",
+			"Bring one thing for the pot, anything you can eat. It needn't be fancy. The first one was soup in a helmet.",
+		],
+		"sign": "Saffi",
+	},
+	"landing_day_photo": {
+		"from": "Saffi",
+		"title": "The photo",
+		"body": [
+			"{name},",
+			"S.A.R.A. printed the photo, and it's up on the board at the fountain with all the others. You blinked. Everyone blinks. Kit says it's tradition.",
+			"Thank you for coming. Jasper made too many croissants again, so here are two of them.",
+		],
+		"sign": "Saffi",
+		"gift": {"croissant": 2},
+	},
 }
 
-const DATED := {"welcome": 1, "sara_storage": 3}
+const DATED := {"welcome": 1, "sara_storage": 3, "landing_day": 19}

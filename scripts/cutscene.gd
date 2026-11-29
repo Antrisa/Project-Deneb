@@ -473,6 +473,8 @@ func _test(cond: Dictionary) -> bool:
 		return world.partner != "" and world.partner != str(cond["dating_other"])
 	if cond.has("has"):
 		return world._count(str(cond["has"])) > 0
+	if cond.has("pot"):          # how Landing Day's pot came out (main.gd pot_grade): best, great, good, simple, none
+		return str(world.pot_grade()[0]) == str(cond["pot"])
 	return false
 
 

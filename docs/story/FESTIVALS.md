@@ -1,0 +1,75 @@
+# Festivals
+
+**Decided with Zachary, 29 Nov:** "do we need to do holidays" ... "yah like stardew where you cant enter whatever
+sector they are taking part in before the festival starts." Landing Day is the first one built; the others in
+[STORY_ARCS.md section 6](STORY_ARCS.md) are outlines that will use the same system. Each holiday is a gathering
+scene plus one small activity.
+
+Code: `scripts/festival_data.gd` (the data), `scripts/main.gd` (the festivals section), the scenes in
+`scripts/story_scenes.gd`. Checked by `tests/check_heart_events.py` (spots, props, lines, scenes) and
+`tests/check_mail.py` (the letters). None of this has been run in Godot yet.
+
+## How a festival day works (Stardew's rules)
+
+1. **The day before**, a letter comes (first year only; letters come once). On the day, the morning toast says
+   what's on, and the station calendar shows it instead of the community dinner.
+2. **Before it opens**, the festival's sector is shut. Everyone on the station is there setting up, out of
+   sight, so shops elsewhere are unattended too. Every way in turns you back with a toast ("Landing Day: the
+   Concourse is being decorated. It opens at 9:00 am."): the walkways from the Spaceport and the East Complex,
+   the lifts up from Engineering and down from the Survey Level, and S.A.R.A.'s pad. Heart events and story
+   scenes wait until the festival is done or missed.
+3. **Walk in between opening and last entry** and it starts: the set dressing goes up, everyone is at their
+   spot, and the arrival scene plays. **The clock stands still** while you're there.
+4. **At the festival**, everyone has a line for the day (the first talk still counts for friendship). The
+   shops off the sector are shut ("Everyone's out here"). There's one activity.
+5. **Talk to the host** (or use the bell) and say you're ready: the main event plays. When it ends, the
+   festival is over, the clock jumps to its end time and everyone goes home.
+6. **Walking out early** (a walkway, a lift, S.A.R.A.) asks first: leaving ends the festival, and you arrive
+   at its end time, as in Stardew.
+7. **Not there by last entry**: it goes on without you and everyone goes back to their usual day.
+
+## Landing Day (Spring 20)
+
+The anniversary of the day the refugee transport came down in the crater with its drive shot out, and S.A.R.A.
+talked it in. About forty people, Saffi, Garrick and baby Kit among them. The first night Saffi made soup for
+forty in Garrick's helmet (from [SAFFI.md](characters/SAFFI.md)).
+
+- **Where and when:** the Concourse plaza round the fountain. Shut until 9:00 am; last entry 2:00 pm; ends at
+  10:00 pm. Music: Echo Landing. Host: Saffi.
+- **Set dressing:** the potluck table (the mess table), Saffi's helmet pot on a camp burner, the transport's
+  bell on its stand (Garrick carries it down from Reception every year), and four moon banners at the plaza's
+  corners. All block their tiles.
+- **Everyone's spot:** Saffi and Jasper behind the table, Evarra at its end; Garrick and Kit by the bell; Pip
+  and Nub by the fountain; Rusk with the drinks, Bram beside him; Tikka and Sesska under the banners Sesska wove;
+  Maren, Owen and Quill on the west benches; Tobbin and Merrow by the table Tobbin built; Freya and Job, Zaas,
+  Tar'Besh; Vzz'ket "not guarding" by the exits, Ix'ali beside him; Ooma by her shut kiosk on her market days;
+  Artie, Stu, Eshu and Ana once they've arrived. S.A.R.A. talks from her plaza pad.
+- **The activity: the pot.** Hold something to eat and use the pot to put it in (one thing each). How filling
+  it is (its energy) decides how the pot comes out, and everyone who came gets friendship for it:
+
+  | What you put in | The pot | Friendship with everyone |
+  |---|---|---|
+  | 140+ energy (cassoulet, bouillabaisse, boeuf bourguignon) | the best in years | +80 |
+  | 80+ (stew, station breakfast, French onion soup, quiche...) | a great one | +50 |
+  | 40+ (bread, mash, star-tomato soup, croissants...) | a good one | +30 |
+  | anything else (a crop, a ration pack, a drink) | plain and honest | +10 |
+  | nothing | Saffi: "Next year." | none |
+
+- **Arrival scene** (`landing_day_arrive`): Saffi meets you, tells the story of the helmet ("My good helmet,"
+  says Garrick), and explains the pot and the bell. From your second year, a shorter hello.
+- **Main event** (`landing_day_main`): the newest neighbour rings the bell three times (you; "you rang it last
+  year" after that), Saffi's speech and S.A.R.A.'s "I opened the doors. I have not closed them since.", the
+  tasting (one of five reactions), then the photo: everyone in three rows on the south side of the fountain, a
+  maintenance drone, "Everybody say... Landing!" and a flash. Then it's ten at night.
+- **Letters:** `landing_day` from Saffi on Spring 19 of the first year (the Concourse is shut until nine; bring
+  one thing for the pot), and `landing_day_photo` the morning after (the photo is up on the board; two of
+  Jasper's croissants).
+- **Art:** the helmet pot (with steam) and the bell are Claude's stand-ins (`tools/dev/festival_art.py`); bunting
+  and the framed photo are wanted. All on the Art Fix List.
+
+## Adding the next festival
+
+Add an entry to `FESTIVALS` in `scripts/festival_data.gd` (day, sector, hours, host, props, spots, lines) and its
+two scenes to `scripts/story_scenes.gd`, then run `python3 tests/check_heart_events.py`. Main.gd needs nothing
+new unless the activity is new (Landing Day's pot is the "pot" use; a new kind of prop needs a branch in
+`_festival_use`).
