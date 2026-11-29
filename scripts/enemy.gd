@@ -18,6 +18,17 @@ const KINDS := {
 	"gloamhound": {"art": "res://art/enemy_gloamhound.png", "w": 32.0, "hp": 24, "speed": 30.0, "damage": 3, "drop": "moon_opal", "sight": 140.0},
 }
 
+# Nightfall's creatures have voices of their own (29 Nov, tools/el_sounds.py group everlight; main.gd CREATURE_SOUNDS):
+# a sound when one first sees you, when it bites, when it's hit and when it's beaten (main.gd enemy_died), plus the
+# crawlers' skittering as they run and the gloamhound's howl while it prowls. Quieter the further away it is.
+const VOICES := {
+	"shade_crawler": {"notice": "crawler_skitter", "bite": "crawler_hiss", "hurt": "crawler_hurt", "die": "crawler_die",
+		"move": "crawler_skitter"},
+	"hollow_stalker": {"notice": "stalker_moan", "bite": "stalker_swipe", "hurt": "stalker_hurt", "die": "stalker_die"},
+	"gloamhound": {"notice": "hound_growl", "bite": "hound_bite", "hurt": "hound_hurt", "die": "hound_die", "idle": "hound_howl"},
+}
+const VOICE_RANGE := 320.0   # px: further than this, you don't hear it
+
 var world                    # main.gd
 var kind := ""
 var area := ""
@@ -40,6 +51,8 @@ var _vel := Vector2.ZERO     # a flier's current velocity (it steers, so it drif
 var _aim := Vector2.ZERO     # the velocity it is currently steering towards
 var _jitter := 0.0           # time left before it picks a new zigzag heading
 var _aggro := false          # a flier that has seen you chases you until you leave the floor
+var _chasing := false        # it has seen you (for the sound it makes when it first does)
+var _voice_wait := 0.0       # seconds before it may skitter or howl again
 const WalkCycle := preload("res://scripts/walk_cycle.gd")
 
 
@@ -141,6 +154,22 @@ func tick(delta: float) -> void:
 		move = _wander
 
 	_step(move * delta)
+	if VOICES.has(kind):
+		var sees: bool = dist < sight
+		_voice_wait -= delta
+		if sees and not _chasing:
+			_voice("notice")
+			_voice_wait = randf_range(1.5, 3.0)
+		elif _voice_wait <= 0.0:
+			if sees and move.length() > 1.0 and voice_name("move") != "":
+				_voice("move", -6.0)
+				_voice_wait = randf_range(1.2, 2.6)
+			elif not sees and voice_name("idle") != "":
+				_voice("idle", -3.0)
+				_voice_wait = randf_range(14.0, 28.0)
+			else:
+				_voice_wait = randf_range(1.0, 2.0)
+		_chasing = sees
 	if _fly:
 		# always flapping (rows 1-4 in turn), facing the way it last moved, bobbing a pixel or two in the air
 		if move.length() > 1.0:
@@ -165,6 +194,7 @@ func tick(delta: float) -> void:
 
 	if dist < 11.0 and _bite_time <= 0.0 and _hurt_time <= 0.0:
 		_bite_time = 0.9
+		_voice("bite")
 		var damage: int = _info["damage"]
 		if ppos.distance_to(world.player.position) < 1.0:     # your partner is bitten on their own screen
 			world.hurt_player(damage, position)
@@ -207,6 +237,20 @@ func _blocked(p: Vector2) -> bool:
 	return false
 
 
+func voice_name(what: String) -> String:
+	return str(VOICES.get(kind, {}).get(what, ""))
+
+
+func _voice(what: String, volume_db: float = 0.0) -> void:
+	var sound := voice_name(what)
+	if sound == "" or world.player == null:
+		return
+	var d: float = position.distance_to(world.player.position)
+	if d > VOICE_RANGE:
+		return
+	world.sfx(sound, randf_range(0.92, 1.08), volume_db - d / VOICE_RANGE * 12.0)
+
+
 # Called by main.gd when a weapon swing lands. push is the direction of the blow.
 func hurt(amount: int, push: Vector2) -> void:
 	if not alive:
@@ -220,5 +264,6 @@ func hurt(amount: int, push: Vector2) -> void:
 		world.enemy_died(self)
 	else:
 		world.sfx("hit", randf_range(0.9, 1.1))
+		_voice("hurt", -2.0)
 		if randf() < 0.5 and kind.contains("bug"):
 			world.sfx("bug_noise", randf_range(0.9, 1.15), -4.0)

@@ -151,10 +151,16 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 	# the Custodians speaking in story scenes (25 Nov, tools/dev/custodian_sounds.py)
 	"custodian_call",
 	# fishing, ready for when it's built (29 Nov, tools/el_sounds.py group fishing; fish_reel is a 1 s loop)
-	"fish_cast", "fish_plop", "fish_nibble", "fish_bite", "fish_reel", "fish_strain", "fish_catch", "fish_escape", "fish_splash"]
+	"fish_cast", "fish_plop", "fish_nibble", "fish_bite", "fish_reel", "fish_strain", "fish_catch", "fish_escape", "fish_splash",
+	# Everlight Falls (29 Nov, tools/el_sounds.py group everlight): the shuttle setting down, the ward lamps lighting,
+	# and Nightfall's spooky noises (_place_loops_tick)
+	"shuttle_land", "ward_light", "spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock"]
 # Space-battle sounds (tools/dev/ship_sounds.py). Each gets a few players so quick repeats overlap.
 const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", "sh_dart", "sh_shield", "sh_hull", "sh_hit",
 	"sh_miss", "sh_explode", "sh_fire", "sh_alarm", "sh_vent", "sh_fold", "sh_ready", "sh_blaster", "sh_pod", "sh_door"]
+# Nightfall's creatures (29 Nov, enemy.gd VOICES): pooled like the ship sounds, so a pack of crawlers can all be heard.
+const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
+	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 
 var tiles_tex: Texture2D
 var actors: Node2D
@@ -3950,11 +3956,11 @@ func _do_freya_repair() -> void:
 # ---------------------------------------------------------------- sounds
 
 func _setup_sounds() -> void:
-	for sound_name in SOUND_NAMES + SHIP_SOUNDS:
+	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS:
 		var stream = _sound_stream(sound_name)
 		if stream == null:
 			continue                    # no file yet: sfx() of this name stays quiet
-		if SHIP_SOUNDS.has(sound_name):
+		if SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name):
 			var pool: Array = []        # a few players, so quick repeats in a fight overlap
 			for k in 3:
 				var sp := AudioStreamPlayer.new()
@@ -4612,6 +4618,7 @@ func _furnace_look(key: String) -> void:
 func _machines_tick() -> void:
 	var now: float = clock_now()
 	_furnace_fire_tick(now)
+	_place_loops_tick()
 	for key in machines:
 		var m: Dictionary = machines[key]
 		var done: bool = now >= float(m["ready"])
@@ -4671,6 +4678,63 @@ func _furnace_fire_tick(now: float) -> void:
 	_fire_player.volume_db = linear_to_db(_fire_level) - 8.0
 	if not _fire_player.playing:
 		_fire_player.play()
+
+
+# Everlight's water and Nightfall's noises (29 Nov, tools/el_sounds.py). The area's own bed comes from
+# music_director.gd; on top of it, the falls roar louder as you walk up to them and the stream babbles along its
+# banks: [area, spot, sound, full within (px), gone by (px), peak dB]. Like the furnace crackle, one looping player
+# per sound, easing in and out. Until the ward lamps are lit, something creaks, whispers, calls or knocks in
+# Nightfall every so often.
+const PLACE_LOOPS := [
+	["tidelight", Vector2(616, 504), "amb_falls", 60.0, 380.0, -4.0],
+	["tidelight", Vector2(680, 904), "amb_stream", 40.0, 220.0, -6.0],
+	["tidelight", Vector2(744, 1048), "amb_stream", 40.0, 220.0, -6.0],
+]
+const SPOOKY := ["spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock"]
+var _place_players := {}       # sound -> its looping AudioStreamPlayer
+var _place_levels := {}        # sound -> how loud it is now, 0..1
+var _spooky_next := 0          # Time.get_ticks_msec() when Nightfall may make its next noise
+
+
+func _place_loops_tick() -> void:
+	var want := {}
+	var peak := {}
+	for spot in PLACE_LOOPS:
+		var s: String = spot[2]
+		peak[s] = float(spot[5])
+		var lv := 0.0
+		if player != null and str(spot[0]) == current_area:
+			var d: float = (player.position as Vector2).distance_to(spot[1])
+			lv = pow(clampf(1.0 - (d - float(spot[3])) / (float(spot[4]) - float(spot[3])), 0.0, 1.0), 2.0)
+		want[s] = maxf(float(want.get(s, 0.0)), lv)
+	for s in want:
+		var lv: float = lerpf(float(_place_levels.get(s, 0.0)), float(want[s]), 0.05)
+		_place_levels[s] = lv
+		var p: AudioStreamPlayer = _place_players.get(s)
+		if lv < 0.003:
+			if p != null and p.playing:
+				p.stop()
+			continue
+		if p == null:
+			var path := "res://audio/%s.ogg" % s
+			if not ResourceLoader.exists(path):
+				continue
+			var loop = load(path)
+			if loop is AudioStreamOggVorbis:
+				(loop as AudioStreamOggVorbis).loop = true
+			p = AudioStreamPlayer.new()
+			p.stream = loop
+			add_child(p)
+			_place_players[s] = p
+		p.volume_db = linear_to_db(lv) + float(peak[s])
+		if not p.playing:
+			p.play()
+	var ms := Time.get_ticks_msec()
+	if current_area != "nightfall" or _flag("ward_lamps") or (cutscene != null and cutscene.running):
+		_spooky_next = ms + randi_range(5000, 12000)
+	elif ms >= _spooky_next:
+		_spooky_next = ms + randi_range(10000, 24000)
+		sfx(SPOOKY[randi() % SPOOKY.size()], randf_range(0.9, 1.08), randf_range(-9.0, -4.0))
 
 
 func chest_items(key: String) -> Dictionary:
@@ -5215,7 +5279,8 @@ func enemy_died(en) -> void:
 		_floor_rec()["dead"].append(int(en.get_meta("cav_i")))
 		if link != null:
 			link.floor_changed(_floor_rec())
-	sfx("enemy_die", randf_range(0.9, 1.1))
+	var cry: String = en.voice_name("die") if en.has_method("voice_name") else ""
+	sfx(cry if cry != "" else "enemy_die", randf_range(0.9, 1.1))     # Nightfall's creatures have their own (29 Nov)
 	var drop: String = en.drop_item()
 	var epos: Vector2 = en.position
 	_give(drop, 1)
@@ -7463,6 +7528,8 @@ func _give_custodian(cid: String) -> void:
 		if _bundle_filled(cid, b):
 			bundles_due.append(bundle_key(cid, bid))
 			finished.append(str(b["name"]))
+			if str(b["fixes"]) == "warden_home":
+				get_tree().create_timer(0.5).timeout.connect(func(): sfx("ward_light"))   # the last ward post catches (29 Nov)
 	var voice: String = c["voice"]
 	if gave == 0:
 		sfx("deny")
@@ -7726,6 +7793,7 @@ var forage_sprites := {}              # "x,y" -> its Sprite2D on the ground
 
 func _shuttle_to(area: String) -> void:
 	sfx("launch")
+	get_tree().create_timer(1.6).timeout.connect(func(): sfx("shuttle_land", 1.0, -3.0))     # and it sets down (29 Nov)
 	minutes = minf(minutes + 20.0, DAY_END - 1.0)
 	if area == "tidelight":
 		var land: Array = MapData.TIDELIGHT["landing"]

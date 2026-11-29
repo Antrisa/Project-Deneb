@@ -421,8 +421,17 @@ func _ambient_now() -> String:
 	var hour := float(world.minutes) / 60.0
 	if place == "agri":
 		return "amb_crickets" if hour >= 20.0 or hour < 6.0 else ""
-	if place.begins_with("fest:") or area in ["tidelight", "upperlake", "timber", "nightfall"] or area == "crash_site":
-		return ""                        # festivals have their own sound; off-station places get their own beds
+	# Everlight Falls (29 Nov, tools/el_sounds.py group everlight). The falls and the stream are heard on top of the
+	# village's bed as you get near them (main.gd _place_loops_tick). Nightfall is the uneasy deep bed until the
+	# Warden's ward lamps are lit, then the calmer night.
+	if area == "tidelight" or area == "timber":
+		return "amb_everlight"
+	if area == "upperlake":
+		return "amb_upper_lake"
+	if area == "nightfall":
+		return "amb_nightfall" if bool(world.story_flags.get("ward_lamps", false)) else "amb_nightfall_deep"
+	if place.begins_with("fest:") or area == "crash_site":
+		return ""                        # festivals have their own sound; the crash site has its cutscene's
 	return "amb_station"
 
 
