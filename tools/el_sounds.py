@@ -1294,7 +1294,7 @@ def amb_stream(rng):
     return loopify(y, L)
 
 
-def amb_lake(rng):
+def amb_upper_lake(rng):
     """Upper Lake: slow, gentle laps at the shore and the odd plop (30 s)."""
     L, x = 30.0, 3.0
     d = L + x
@@ -1408,7 +1408,7 @@ GROUPS = {
         "hound_growl": (hound_growl, 2, 0.2, -22.0), "hound_howl": (hound_howl, 1, 0.45, -24.0), "hound_bite": (hound_bite, 3, 0.12, -22.0),
         "hound_hurt": (hound_hurt, 2, 0.15, -23.0), "hound_die": (hound_die, 1, 0.25, -22.0),
         "amb_everlight": (amb_everlight, 0, 0.0, -36.0), "amb_falls": (amb_falls, 0, 0.0, -31.0), "amb_stream": (amb_stream, 0, 0.0, -34.0),
-        "amb_lake": (amb_lake, 0, 0.0, -36.0), "amb_nightfall": (amb_nightfall, 0, 0.0, -35.0),
+        "amb_upper_lake": (amb_upper_lake, 0, 0.0, -36.0), "amb_nightfall": (amb_nightfall, 0, 0.0, -35.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),
