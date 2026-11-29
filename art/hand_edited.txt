@@ -585,3 +585,17 @@ npc_bram_event.png
 enemy_shade_crawler.png
 enemy_hollow_stalker.png
 enemy_gloamhound.png
+npc_wren.png
+portrait_wren.png
+npc_tavrin.png
+portrait_tavrin.png
+npc_okko.png
+portrait_okko.png
+npc_moro.png
+portrait_moro.png
+npc_garo.png
+portrait_garo.png
+npc_ilvessa.png
+portrait_ilvessa.png
+npc_corvin.png
+portrait_corvin.png
