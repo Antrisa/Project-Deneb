@@ -353,6 +353,11 @@ const ITEMS = {
 			"desc": "Dense, dark wood from the forest at the edge of the night."},
 	"glow_moss": {"name": "Night moss", "icon": 159, "use": "",
 			"desc": "Moss from the night side of the forest. It gives off a faint violet light."},
+	# Nightfall Forest (29 Nov): shade crawlers drop their silk; the Warden teaches the ward post.
+	"shade_silk": {"name": "Shade silk", "icon": 160, "use": "",
+			"desc": "Cool, pale thread a shade crawler leaves behind. It holds a little light."},
+	"ward_post": {"name": "Ward post", "icon": 161, "use": "",
+			"desc": "A duskwood post with a lantern of night moss, bound in shade silk. The Warden wants six along the paths."},
 }
 
 # The relics, and the ones Chernobog ships can drop.
@@ -407,6 +412,7 @@ const RECIPES = [
 	{"makes": "hydro_bed", "n": 1, "needs": {"steel_bar": 2, "coil_wire": 1, "circuit_board": 1}},   # Zachary, 23 Nov: they were too cheap
 	# the Sovereign of Hydro-Flora's first bundle teaches it (24 Nov)
 	{"makes": "sprinkler", "n": 1, "needs": {"copper_bar": 1, "iron_bar": 1, "coil_wire": 1}, "learn": "sprinklers", "teacher": "the Custodians"},
+	{"makes": "ward_post", "n": 1, "needs": {"hardwood": 2, "shade_silk": 2, "glow_moss": 1}, "learn": "ward_posts", "teacher": "the Warden"},
 	{"makes": "arc_smelter", "n": 1, "needs": {"iron_ore": 10, "stone": 5}},
 	{"makes": "storage_chest", "n": 1, "needs": {"iron_bar": 2, "stone": 10}},
 	{"makes": "manufacturing_hub", "n": 1, "needs": {"iron_bar": 4, "copper_bar": 2, "brick": 4}},

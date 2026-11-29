@@ -1653,6 +1653,7 @@ func _heart_event_done(id: String) -> void:
 	elif id == "warden_found":
 		if not custodians_found.has("warden"):
 			custodians_found.append("warden")
+		story_flags["ward_posts"] = true      # the Warden teaches the ward post (Crafting page)
 		_save_game()
 	elif id == "the_vision":
 		story_flags["vision_seen"] = true
@@ -5097,6 +5098,8 @@ func _spawn_enemies() -> void:
 		var enemy_area: String = e[1]
 		var en = EnemyScript.new()
 		en.setup(self, kind, enemy_area, Vector2(int(e[2]) * TILE + 8, int(e[3]) * TILE + 12))
+		if e.size() > 4 and bool(e[4]):
+			en.set_meta("thin", true)
 		en.visible = false
 		actors.add_child(en)
 		enemies.append(en)
@@ -5105,7 +5108,13 @@ func _spawn_enemies() -> void:
 func _reset_enemies() -> void:
 	for en in enemies:
 		en.reset()
-		en.visible = en.area == current_area
+		# Nightfall (29 Nov): the gloamhound stays gone once beaten, and once the Hunt bundle is done only half the
+		# forest's creatures come back each morning (the ones marked "thin" in tools/everlight.py).
+		if en.kind == "gloamhound" and int(hunt_kills.get("gloamhound", 0)) > 0:
+			en.alive = false
+		elif en.area == "nightfall" and _flag("nightfall_quiet") and en.get_meta("thin", false):
+			en.alive = false
+		en.visible = en.alive and en.area == current_area
 
 
 # The spear stabs far and narrow; the sword swings near and wide.
@@ -5136,6 +5145,8 @@ func enemy_died(en) -> void:
 	_pop_item(drop, epos + Vector2(0, -8))
 	if en.kind == "leviathan":
 		_leviathan_slain()
+	if HUNT_KINDS.has(en.kind):
+		hunt_kills[en.kind] = int(hunt_kills.get(en.kind, 0)) + 1      # the Warden's Hunt (29 Nov)
 	if en.area == "tunnels" and job_quest == 4:
 		tunnel_kills += 1
 		if tunnel_kills == TUNNEL_GOAL:
@@ -6166,6 +6177,7 @@ func _save_game() -> void:
 	cfg.set_value("custodians", "given", relic_given)
 	cfg.set_value("custodians", "due", bundles_due)
 	cfg.set_value("custodians", "done", bundles_done)
+	cfg.set_value("custodians", "kills", hunt_kills)
 	cfg.set_value("tidelight", "forage", forage_taken)
 	cfg.set_value("game", "rusk_cask", rusk_cask)
 	cfg.set_value("game", "events_seen", events_seen)
@@ -6298,6 +6310,8 @@ func _load_game() -> void:
 	bundles_due = saved_bdue if saved_bdue is Array else []
 	var saved_bdone = cfg.get_value("custodians", "done", [])
 	bundles_done = saved_bdone if saved_bdone is Array else []
+	var saved_kills = cfg.get_value("custodians", "kills", {})
+	hunt_kills = saved_kills if saved_kills is Dictionary else {}
 	var saved_forage = cfg.get_value("tidelight", "forage", {})
 	forage_taken = saved_forage if saved_forage is Dictionary else {}
 	var saved_fixed = cfg.get_value("station", "fixed", [])
@@ -7275,7 +7289,15 @@ func bundle_state(cid: String, bid: String) -> String:
 	return "open"
 
 
+# The Warden's Hunt (29 Nov) is a bundle of creatures beaten, not items given: "kills" is kind -> how many.
+const HUNT_KINDS := ["shade_crawler", "hollow_stalker", "gloamhound"]
+var hunt_kills: Dictionary = {}      # creature kind -> how many you've beaten (saved)
+
+
 func _bundle_filled(cid: String, b: Dictionary) -> bool:
+	for kind in b.get("kills", {}):
+		if int(hunt_kills.get(kind, 0)) < int(b["kills"][kind]):
+			return false
 	for item in b["items"]:
 		if int(relic_given.get("%s/%s/%s" % [cid, str(b["id"]), str(item)], 0)) < int(b["items"][item]):
 			return false
@@ -7326,6 +7348,8 @@ func _give_custodian(cid: String) -> void:
 				_give(str(item), -n)
 				relic_given[key] = int(relic_given.get(key, 0)) + n
 				gave += n
+		if b.has("kills") and _bundle_filled(cid, b):
+			gave += 1                        # a Hunt that's done counts as something given
 		if _bundle_filled(cid, b):
 			bundles_due.append(bundle_key(cid, bid))
 			finished.append(str(b["name"]))
@@ -7398,8 +7422,13 @@ func _custodian_fix(what: String) -> void:
 			story_flags["east_dome"] = true        # the sea's water reaches the East Complex's garden dome
 			send_mail("tarbesh_harbinger", 0)
 			_sync_cradles()
+		"timber_trade":
+			story_flags["timber_trade"] = true      # Okko ships duskwood to the station: Tobbin's wood line (29 Nov)
+		"nightfall_quiet":
+			story_flags["nightfall_quiet"] = true   # half the Nightfall creatures stop coming back
 		"warden_home":
 			story_flags["warden_home"] = true
+			story_flags["ward_lamps"] = true        # the ward posts are lit along Nightfall's paths
 			send_mail("tarbesh_warden", 0)
 			_sync_cradles()
 		"storm_ends":
@@ -7430,6 +7459,9 @@ func reliquary_list() -> Array:
 				var given: int = int(relic_given.get("%s/%s/%s" % [cid, str(b["id"]), str(item)], 0))
 				var nm: String = str(ItemData.ITEMS[item]["name"]) if ItemData.ITEMS.has(item) else str(item)
 				items.append([nm, int(b["items"][item]), given, _count(str(item))])
+			for kind in b.get("kills", {}):
+				var nm2: String = str(MOB_NAMES.get(kind, [kind, kind])[1]).capitalize() + " beaten"
+				items.append([nm2, int(b["kills"][kind]), mini(int(hunt_kills.get(kind, 0)), int(b["kills"][kind])), 0])
 			bundles.append({"name": b["name"], "items": items, "reward": b["reward"], "state": bundle_state(str(cid), str(b["id"]))})
 		out.append({"name": c["name"], "wing": c["wing"], "bundles": bundles, "complete": custodian_complete(str(cid))})
 	return out
@@ -7657,6 +7689,7 @@ func _cav_band(n: int) -> String:
 # floor below's creatures are picked then (cav_next), so the warning is true when you get there.
 var cav_next := {}
 const MOB_NAMES := {"bug": ["bug", "bugs"], "lizard": ["rock lizard", "rock lizards"], "echo_bat": ["echo bat", "echo bats"],
+	"shade_crawler": ["shade crawler", "shade crawlers"], "hollow_stalker": ["hollow stalker", "hollow stalkers"], "gloamhound": ["gloamhound", "gloamhounds"],
 	"spore_crawler": ["spore crawler", "spore crawlers"], "vent_crab": ["vent crab", "vent crabs"]}
 
 

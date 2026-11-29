@@ -463,7 +463,9 @@ for fid, f in FEST['FESTIVALS'].items():
 CUST = gd_consts(ROOT / 'scripts' / 'custodian_data.gd')
 assert 'CUSTODIANS' in CUST, "scripts/custodian_data.gd didn't parse"
 FIXES = {"", "sprinklers", "storage", "orchard", "hotel_wing", "kiosks", "gates", "suite", "shipyard", "storm_plating",
-         "braced", "primed", "blast", "storm_ends", "tl_market", "tl_beacon", "warden_home"}
+         "braced", "primed", "blast", "storm_ends", "tl_market", "tl_beacon", "warden_home",
+         "timber_trade", "nightfall_quiet"}           # the Warden's Kindling and Hunt (29 Nov)
+HUNT_KINDS = {"shade_crawler", "hollow_stalker", "gloamhound"}     # main.gd HUNT_KINDS: what a "kills" bundle may count
 if sorted(CUST['ORDER']) != sorted(CUST['CUSTODIANS']):
     bad("custodians", "ORDER and CUSTODIANS differ")
 for cid, c in CUST['CUSTODIANS'].items():
@@ -479,7 +481,10 @@ for cid, c in CUST['CUSTODIANS'].items():
         for item, n in b['items'].items():
             if item not in ITEMS: bad("custodians", "%s/%s: no item %r" % (cid, b['id'], item))
             if not (isinstance(n, int) and n > 0): bad("custodians", "%s/%s: %r count %r" % (cid, b['id'], item, n))
-        if len(b['items']) > 4: bad("custodians", "%s/%s: more than 4 items won't fit the Relics page" % (cid, b['id']))
+        for kind, n in b.get('kills', {}).items():
+            if kind not in HUNT_KINDS: bad("custodians", "%s/%s: main.gd doesn't count kills of %r" % (cid, b['id'], kind))
+            if not (isinstance(n, int) and n > 0): bad("custodians", "%s/%s: %r count %r" % (cid, b['id'], kind, n))
+        if len(b['items']) + len(b.get('kills', {})) > 4: bad("custodians", "%s/%s: more than 4 rows won't fit the Relics page" % (cid, b['id']))
     for key in ('hello', 'thanks', 'done'):
         for line in c[key]:
             text = re.sub(r'^\[\w+\] ', '', line)

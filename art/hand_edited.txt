@@ -580,3 +580,8 @@ npc_merrow_event.png
 npc_vzzket_event.png
 npc_rusk_event.png
 npc_bram_event.png
+
+# Everlight Falls (29 Nov): Nightfall creatures from tools/dev/everlight/creature_sheets.py
+enemy_shade_crawler.png
+enemy_hollow_stalker.png
+enemy_gloamhound.png

@@ -11,6 +11,11 @@ const KINDS := {
 	# it), and once it has seen you it never gives up, flitting at you on a jittery zigzag that overshoots and loops back.
 	"echo_bat": {"art": "res://art/enemy_echo_bat.png", "w": 16.0, "hp": 3, "speed": 46.0, "damage": 1, "drop": "hide", "sight": 110.0, "fly": true},
 	"leviathan": {"art": "res://art/enemy_leviathan.png", "w": 16.0, "hp": 40, "speed": 22.0, "damage": 3, "drop": "leviathan_scale", "sight": 420.0},
+	# Nightfall Forest (29 Nov), for the Warden's Hunt: shade crawlers on the night ground, hollow stalkers out of the
+	# ravines, and the gloamhound by the split cedar, drawn two tiles wide (its sheet's frames are 48 pixels, not 24).
+	"shade_crawler": {"art": "res://art/enemy_shade_crawler.png", "w": 16.0, "hp": 3, "speed": 32.0, "damage": 1, "drop": "shade_silk", "sight": 80.0},
+	"hollow_stalker": {"art": "res://art/enemy_hollow_stalker.png", "w": 16.0, "hp": 6, "speed": 28.0, "damage": 2, "drop": "chitin", "sight": 100.0},
+	"gloamhound": {"art": "res://art/enemy_gloamhound.png", "w": 32.0, "hp": 24, "speed": 30.0, "damage": 3, "drop": "moon_opal", "sight": 140.0},
 }
 
 var world                    # main.gd

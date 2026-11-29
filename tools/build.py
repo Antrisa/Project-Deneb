@@ -3400,7 +3400,7 @@ for k_, ar_ in A.items():
 
 NODES = CAVE_NODES            # kind, area, tile x, tile y[, days to refill] (tools/caves.py)
 # Creatures: kind, area, tile x, tile y. They come back each morning.
-ENEMIES = CAVE_ENEMIES        # tools/caves.py
+ENEMIES = CAVE_ENEMIES + [tuple(e) for e in EVERLIGHT_ENEMIES]   # tools/caves.py, and Nightfall's (tools/everlight.py)
 
 
 def tc(x, y):
@@ -3544,7 +3544,7 @@ while q:
             q.append(nb)
 for (item, a, x, y, *_) in NODES:
     assert any((a, x + dx, y + dy) in seen for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))), ("cannot reach ore vein", a, x, y)
-for (kind, a, x, y) in ENEMIES:
+for (kind, a, x, y, *_) in ENEMIES:
     assert (a, x, y) in seen, ("creature on a bad tile", kind, a, x, y)
 spots = {}
 for who, rows in every_day():

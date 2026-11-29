@@ -100,16 +100,19 @@ const CUSTODIANS := {
 		"name": "The Warden of Tidelight", "wing": "Tidelight", "voice": "Warden",
 		"home": "nightfall", "spot": [85, 15],          # Nightfall's clearing (Zachary, 29 Nov: the Warden stays in Nightfall)
 		"hello": ["The sun has stood at the edge of this world since before your kind. I have stood here with it.",
-			"Bring me the gifts of the shore, the forest and the long light, and I will come home with you."],
-		"thanks": ["[happy] These remember the light. Thank you."],
+			"The dark side is restless. Bring me wood for the fires, and thin out what crawls in the night.",
+			"Then set wards along the paths, and I will come home with you."],
+		"thanks": ["[happy] The forest breathes easier. Thank you."],
 		"done": ["[happy] Take me home, Archivist. The others are calling."],
+		# Zachary, 29 Nov: the Warden's quest is wood and killing monsters (docs: echo-landing-everlight-falls-maps).
+		# "kills" is a bundle of creatures beaten rather than items given (main.gd _bundle_filled, hunt_kills).
 		"bundles": [
-			{"id": "shore", "name": "Gifts of the Shore", "items": {"sun_lily": 5, "bio_plankton": 5, "ember_aster": 3},
-				"fixes": "tl_market", "reward": "The settlers' market on Tidelight, stocked again."},
-			{"id": "forest", "name": "Gifts of the Forest", "items": {"hardwood": 6, "resin": 4, "glow_moss": 4},
-				"fixes": "tl_beacon", "reward": "The old beacon, quiet at last: the settlers can call home."},
-			{"id": "light", "name": "The Long Light", "items": {"thermal_quartz": 4, "moon_opal": 2, "star_apple": 3},
-				"fixes": "warden_home", "reward": "The Warden goes home to the others, in the Sanctum."},
+			{"id": "kindling", "name": "Kindling", "items": {"hardwood": 20, "resin": 5},
+				"fixes": "timber_trade", "reward": "Okko starts shipping duskwood to the station: Tobbin can finally work in wood."},
+			{"id": "hunt", "name": "The Hunt", "items": {}, "kills": {"shade_crawler": 20, "hollow_stalker": 10, "gloamhound": 1},
+				"fixes": "nightfall_quiet", "reward": "Fewer creatures come back to Nightfall each morning."},
+			{"id": "ward", "name": "The Ward", "items": {"ward_post": 6},
+				"fixes": "warden_home", "reward": "Ward lamps lit along Nightfall's paths, and the Warden goes home to the others, in the Sanctum."},
 		],
 	},
 }

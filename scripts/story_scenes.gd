@@ -614,10 +614,11 @@ const SCENES := {
 				{"text": "\"Who are the settlers?\"", "steps": [
 					["say", "Warden", ["Shy, after so long alone. Give them time. They'll come out when they're ready."], "The Warden of Tidelight"]]},
 			]],
-			["say", "Warden", ["Bring me the gifts of the shore, the forest and the long light, and I will come home with you."], "The Warden of Tidelight"],
+			["say", "Warden", ["But the dark side is restless. Bring me wood for the fires, thin out what crawls in the night, and set wards along the paths.",
+				"Then I will come home with you."], "The Warden of Tidelight"],
 			["emote", "player", "joy"],
 			["sfx", "quest"],
-			["toast", "The Warden's bundles are on your datapad's Relics page"],
+			["toast", "The Warden's bundles are on your datapad's Relics page. It taught you the ward post (Crafting page)."],
 		],
 	},
 	# The vision (main.gd _vision_due): all six Custodians home in the Sanctum. Tar'Besh and S.A.R.A. hear them for

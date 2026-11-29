@@ -217,6 +217,38 @@ def build(g):
     for item, T, (x, y) in forage:
         T.thing('forage', item, 'Pick', x, y, 22)
 
+    # ---- Nightfall's creatures (the Warden's Hunt): shade crawlers over the night ground, hollow stalkers by the
+    # ravines, the gloamhound by the split cedar. They come back each morning; "thin" ones stop coming back once the
+    # Hunt bundle is done (main.gd _reset_enemies). Kept well away from the root gate where you arrive.
+    rows = grid('nightfall')
+    def by_hollow(x, y):
+        return any(0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]) and rows[y + dy][x + dx] == 'd'
+                   for dx in range(-3, 4) for dy in range(-3, 4))
+    ground = sorted(t for t in rN if N.F[t[1]][t[0]] == 'k' and abs(t[0] - 2) + abs(t[1] - 27) > 14
+                    and abs(t[0] - WARDEN[0]) + abs(t[1] - WARDEN[1]) > 8)
+    erng = random.Random(45)
+    def spread(cands, n, gap):
+        picks = []
+        cands = cands[:]
+        erng.shuffle(cands)
+        for t in cands:
+            if all(abs(t[0] - p[0]) + abs(t[1] - p[1]) >= gap for p in picks + taken):
+                picks.append(t)
+                if len(picks) == n:
+                    break
+        assert len(picks) == n, ('no room for creatures', n)
+        taken.extend(picks)
+        return picks
+    taken = []
+    cedar = min(ground, key=lambda t: (t[0] - 26) ** 2 + (t[1] - 21) ** 2)
+    taken.append(cedar)
+    enemies = [['gloamhound', 'nightfall', cedar[0], cedar[1], False]]
+    for i, (x, y) in enumerate(spread([t for t in ground if by_hollow(*t)], 5, 6)):
+        enemies.append(['hollow_stalker', 'nightfall', x, y, i % 2 == 1])
+    for i, (x, y) in enumerate(spread([t for t in ground if not by_hollow(*t)], 10, 6)):
+        enemies.append(['shade_crawler', 'nightfall', x, y, i % 2 == 1])
+    g['EVERLIGHT_ENEMIES'] = enemies
+
     for key, T in rooms.items():
         g.setdefault('AREA_PROPS', {})[key] = T.props
         g.setdefault('AREA_ROOF_PROPS', {})[key] = []
