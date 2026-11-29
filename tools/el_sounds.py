@@ -20,7 +20,7 @@ Each new sound matches the loudness of the file it replaced (LOUD below), so the
 Usage (from anywhere; needs numpy, scipy, ffmpeg):
   python3 -I tools/el_sounds.py [GAME_DIR] [NAME or GROUP ...]          write audio/<name>_<k>.ogg (default: all)
   python3 -I tools/el_sounds.py [GAME_DIR] GROUP --demo OUT.mp3          one demo of a group, every take in a row
-Groups: ship, home, combat, prologue, ambient, steps, fishing (default), and world_alt (only when named).
+Groups: ship, home, combat, prologue, ambient, steps, ui, fishing (default), and world_alt (only when named).
 Writing a name first deletes that name's old files in audio/ (.wav, .ogg and takes); git keeps them.
 """
 import os, re, sys
@@ -856,6 +856,53 @@ def amb_space(rng):
 
 
 
+
+# ================================================================ menus and status (29 Nov; files only, the game has no hooks for these yet)
+def ui_close(rng):
+    """Closing the datapad: its two opening notes reversed (D6 then G5)."""
+    return mix((pluck(NOTE(86), 0.16, 0.05), 0, 0.8), (pluck(NOTE(79), 0.22, 0.07), 0.065, 1.0))
+
+
+def ui_hover(rng):
+    """Barely-there tick for the pointer over a button."""
+    return pluck(rng.uniform(1150, 1300), 0.04, 0.008, 0.1)
+
+
+def money_tally(rng):
+    """The day's earnings counting up: a tiny bright coin pip (repeats)."""
+    f = NOTE(rng.choice([88, 91]))
+    return mix((bell(f, 0.09, 0.025, 0.25), 0, 1.0), (bell(f * 1.5, 0.07, 0.015, 0.1), 0.012, 0.35))
+
+
+def save(rng):
+    """Saved: three soft rising notes (G5 B5 D6) and a warm low G."""
+    parts = [(pluck(NOTE(n), 0.35, 0.12, 0.2), i * 0.075, 0.8) for i, n in enumerate([79, 83, 86])]
+    return mix(*parts, (tone(NOTE(67), 0.7, 0.3, 0.03), 0.15, 0.35))
+
+
+def power_bar(rng):
+    """Ship power: one bar filled. A short soft electric 'bip' going up."""
+    d = 0.07
+    f = rng.uniform(560, 620)
+    return lp(osc(sweep(f, f * 1.25, d, 5), d) + 0.25 * osc(sweep(2 * f, 2.5 * f, d, 5), d), 3000) * env_exp(d, 0.022, 0.002)
+
+
+def low_energy(rng):
+    """Tired: three soft notes sighing downward with a slight wobble."""
+    parts = []
+    for i, n in enumerate([76, 72, 67]):
+        d = 0.32
+        f = NOTE(n) * (1 + 0.008 * np.sin(2 * np.pi * 5 * t_(d)))
+        parts.append((lp(osc(f, d) + 0.3 * osc(2 * f, d), 2000) * env_exp(d, 0.11, 0.01), i * 0.14, 1.0 - 0.1 * i))
+    return mix(*parts)
+
+
+def heart_up(rng):
+    """Friendship up: a quick rising sparkle (C6 E6 G6 C7) over a soft note."""
+    parts = [(bell(NOTE(n), 0.5, 0.15, 0.25), i * 0.055, 0.7) for i, n in enumerate([84, 88, 91, 96])]
+    return mix(*parts, (tone(NOTE(72), 0.6, 0.25, 0.02, harm=((1, 1), (2, 0.2))), 0, 0.35))
+
+
 # ================================================================ fishing (29 Nov; fishing isn't built yet, so nothing plays these)
 def _splash(rng, d=0.5, size=1.0):
     """Water splash: a bright burst that settles, with a few droplets."""
@@ -1009,6 +1056,11 @@ GROUPS = {
     },
     "ambient": {"amb_caves": (amb_caves, 0, 0.0, -33.1), "amb_space": (amb_space, 0, 0.0, -35.7)},
     "steps": {"step_base": (step_base, 6, 0.0, None)},
+    "ui": {
+        "ui_close": (ui_close, 1, 0.2, -25.5), "ui_hover": (ui_hover, 3, 0.0, -40.0), "money_tally": (money_tally, 3, 0.1, -30.5),
+        "save": (save, 1, 0.25, -26.8), "power_bar": (power_bar, 3, 0.05, -31.5), "repair_tick": (repair_tick, 3, 0.08, -33.0),
+        "low_energy": (low_energy, 1, 0.25, -27.0), "heart_up": (heart_up, 1, 0.3, -26.4),
+    },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),
         "fish_bite": (fish_bite, 2, 0.2, -22.0), "fish_reel": (fish_reel, 0, 0.0, -31.0), "fish_strain": (fish_strain, 2, 0.1, -29.0),
