@@ -886,7 +886,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_debug_stand_in((event as InputEventKey).shift_pressed, (event as InputEventKey).ctrl_pressed)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7 and OS.is_debug_build():
-		_debug_ship_ready()
+		if (event as InputEventKey).ctrl_pressed:
+			debug_free_flights(true)
+		else:
+			_debug_ship_ready()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 and OS.is_debug_build():
 		_debug_boarding()
@@ -2763,6 +2766,28 @@ func _debug_ship_ready() -> void:
 	_go_to("bay", Vector2i(8, 29))
 	_snap_residents()
 	_toast("Debug: ship repaired. Launch control is right here.")
+
+
+# Ctrl+F7 (editor and debug builds): skip the story's first two flights, for testing free flights and co-op runs
+# (Zachary, 29 Nov). The ship is repaired and fuelled, Ivan and Ana's flights count as flown (so Artie, Stu, Eshu
+# and Ana are here), and you stand at launch control, which now offers free flights. In co-op it's done on both
+# games (scripts/net.gd), so you can ready up together straight away.
+func debug_free_flights(tell_partner: bool) -> void:
+	repair_stage = REPAIRS.size()
+	wreck_sprite.frame = repair_stage
+	ship_hull = _hull_max()
+	fuel = maxi(fuel, RUN_FUEL)
+	flights = maxi(flights, 2)
+	said_goodbye = true
+	if artie_found_day < 0:
+		artie_found_day = day - 5
+	if ana_found_day < 0:
+		ana_found_day = day - 5
+	_go_to("bay", Vector2i(8, 29))
+	_snap_residents()
+	_toast("Debug: free flights are open. Launch control is right here.")
+	if tell_partner and link != null and link.together():
+		link.send_free_flights()
 
 
 # F6 (editor and debug builds only): the boarding test (Zachary, 22 Nov). The covered fighter with Freya and two

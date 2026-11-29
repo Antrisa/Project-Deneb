@@ -583,3 +583,14 @@ func draw_cursor(scr) -> void:
 	scr.line(p + Vector2(0, 5), p + Vector2(-5, 0), PARTNER_COLOUR, 2.0)
 	scr.line(p + Vector2(-5, 0), p + Vector2(0, -5), PARTNER_COLOUR, 2.0)
 	scr.text(p.x + 7, p.y + 2, "P2", "micro", PARTNER_COLOUR)
+
+
+# Ctrl+F7 on either game (main.gd debug_free_flights): the other game skips ahead too.
+func send_free_flights() -> void:
+	for id in _others():
+		_free_flights.rpc_id(id)
+
+
+@rpc("any_peer", "reliable")
+func _free_flights() -> void:
+	world.debug_free_flights(false)
