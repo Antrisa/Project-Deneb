@@ -245,7 +245,9 @@ func handle_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if not open:
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+	# M turns the title music on or off, but not while you're typing in a box (the Co-op page's address).
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M \
+			and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		_theme.stream_paused = not _theme.stream_paused
 		get_viewport().set_input_as_handled()
 		return

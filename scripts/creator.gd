@@ -169,6 +169,10 @@ func _leave() -> void:
 func _input(event: InputEvent) -> void:
 	if not open or not _typing:
 		return
+	# Not while the title screen is over this one (a new game has both up): its keys aren't for your name. Typing
+	# the host's address on the Co-op page was naming the character instead (Zachary and Loki, 29 Nov).
+	if world != null and world.title != null and is_instance_valid(world.title) and world.title.open:
+		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
 		return
