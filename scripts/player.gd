@@ -14,6 +14,7 @@ var speed_mult := 1.0               # drinks: Spacer fizz is faster, Anchor toni
 
 var world            # set by main.gd before entering the tree
 var frozen := false
+var remote := false    # another player's figure on this screen (co-op): no camera, and the keys don't move it
 var carrying := false
 
 var _sprite: Sprite2D
@@ -146,7 +147,10 @@ func _ready() -> void:
 	_cam.position = Vector2(0, -8)
 	_cam.zoom = Vector2.ONE * 1.5          # 640x360 screen, 24-pixel art at two-thirds: one art pixel per screen pixel
 	add_child(_cam)
-	_cam.make_current()
+	if remote:
+		_cam.enabled = false
+	else:
+		_cam.make_current()
 
 
 func set_limits(size: Vector2i, headroom: int = 0) -> void:
@@ -543,7 +547,7 @@ func _process(delta: float) -> void:
 func _move_player(delta: float) -> void:
 	if scene_walking:
 		return              # a heart-event scene is walking the player (scene_step)
-	if frozen or eating or sitting:
+	if frozen or eating or sitting or remote:
 		_stop_walking()
 		return
 

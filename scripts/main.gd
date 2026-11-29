@@ -317,7 +317,9 @@ var sky_override := ""             # a scene's sky in the Observation Lounge's w
 var _event_area := ""              # the area heart events were last checked for
 const BEDROOM_HEARTS := 3          # a resident's bedroom opens to you from this many hearts (Zachary, 17 Nov)
 var area_links := {}               # area name -> {neighbouring area: [pad tiles that lead there]}
-var current_area := ""
+var current_area: String:          # the area on this screen: where `me` is (co-op, 29 Nov)
+	get: return me.area
+	set(v): me.area = v
 
 var day := 1
 var minutes := float(DAY_START)
@@ -398,6 +400,66 @@ func add_player(player_id: int):
 		ps.slots.append("")
 	players[player_id] = ps
 	return ps
+
+
+# True when every player is busy (see PlayerState.busy): only then does the clock stop.
+func _all_busy() -> bool:
+	for id in players:
+		if not players[id].busy:
+			return false
+	return true
+
+
+# Other players' figures: shown only when they're in the area on this screen.
+func _place_others() -> void:
+	for id in players:
+		var ps = players[id]
+		if ps == me or ps.avatar == null:
+			continue
+		ps.avatar.visible = ps.area == current_area
+		ps.avatar.position = ps.pos
+
+
+# Make (or remove) another player's figure. Its look is their character screen choice.
+func _make_avatar(ps) -> void:
+	if ps.avatar != null:
+		return
+	var fig = PlayerScript.new()
+	fig.world = self
+	fig.remote = true
+	actors.add_child(fig)
+	if maker != null:
+		var look: Dictionary = ps.appearance if not ps.appearance.is_empty() else maker.defaults()
+		fig.set_sheet(maker.sheet(look), maker.action_sheet(look))
+	ps.avatar = fig
+
+
+func remove_player(player_id: int) -> void:
+	if player_id == me.id or not players.has(player_id):
+		return
+	var ps = players[player_id]
+	if ps.avatar != null:
+		ps.avatar.queue_free()
+	players.erase(player_id)
+
+
+# F1 (editor and debug builds): a stand-in second player, to try co-op's clock before networking exists. It
+# appears beside you and never opens a menu, so your menus and talks no longer stop the clock. Shift+F1 makes
+# it busy (as if it were in a menu too), so they stop the clock again. F1 again sends it away.
+func _debug_stand_in(shift: bool) -> void:
+	if shift and players.has(2):
+		players[2].busy = not players[2].busy
+		_toast("Debug: player 2 is %s" % ("busy: your menus stop the clock again" if players[2].busy else "playing: the clock runs through your menus"))
+		return
+	if players.has(2):
+		remove_player(2)
+		_toast("Debug: player 2 has gone")
+		return
+	var ps = add_player(2)
+	ps.area = current_area
+	ps.pos = player.position + Vector2(24, 0)
+	_make_avatar(ps)
+	_toast("Debug: player 2 stands beside you. Your menus no longer stop the clock (Shift+F1: make them busy)")
 
 var job_quest := 0                 # 0 not started, 1 mining, 2 smelt a bar, 3 see Vzz'ket, 4 clear the tunnels, 5 done
 var board_taken_day := 0           # the day the player last took a board request
@@ -728,6 +790,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# F2 (editor and debug builds): the hotel test kit, then F2 again sleeps through to the next day (scripts/hotel.gd)
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2 and OS.is_debug_build():
 		hotel.debug_kit()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1 and OS.is_debug_build():
+		_debug_stand_in((event as InputEventKey).shift_pressed)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7 and OS.is_debug_build():
 		_debug_ship_ready()
@@ -5277,9 +5342,17 @@ func _process(delta: float) -> void:
 		_event_area = current_area
 		_check_heart_events()
 		paused = cutscene != null and cutscene.running
-	if not paused and not travelling and not garden_busy:
+	# Co-op (29 Nov): your menus, talks and walks between places stop you; the station's clock, the shops and
+	# the residents stop only when every player is busy (_all_busy). Alone, that's the same as before.
+	var here_busy: bool = paused or travelling or garden_busy
+	me.busy = here_busy
+	me.pos = player.position
+	var world_still: bool = _all_busy()
+	_place_others()
+	if not world_still:
 		shops.tick(delta)
 		hotel.tick(delta)
+	if not here_busy:
 		if _festival_due():
 			_festival_start()          # you walked into today's festival (scripts/festival_data.gd)
 		elif fest_state == "on" or _festival_setting_up():
@@ -5298,6 +5371,7 @@ func _process(delta: float) -> void:
 			cutscene.play("warden_found")
 		elif _vision_due():
 			cutscene.play("the_vision")
+	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE
 		_festival_tick()
@@ -5306,6 +5380,7 @@ func _process(delta: float) -> void:
 		for r in residents:
 			r.tick(delta, minutes)
 		_sara_rest_tick()
+	if not here_busy:
 		for en in enemies.duplicate():       # a bite can end the day and clear a cavern floor mid-loop
 			en.tick(delta)
 		hurt_cd = maxf(0.0, hurt_cd - delta)

@@ -24,6 +24,12 @@ var events_seen: Array = []    # heart events this player has seen
 # pitch, portrait) are the same values for every player; met, talked_today, talks_today, friendship, next and
 # intro_due are this player's own.
 var persons := {}
+# Where they are and what they're doing (co-op step 2). `area` and `pos` are the screen's own for `me`
+# (main.gd current_area and player.position); for another player they come from their game.
+var area := ""
+var pos := Vector2.ZERO
+var busy := false              # in a menu, a talk, a cutscene or between places: the clock stops only when everyone is
+var avatar                     # their figure on this screen (scripts/player.gd with remote = true); null for `me`
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
 
