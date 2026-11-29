@@ -20,7 +20,7 @@ Each new sound matches the loudness of the file it replaced (LOUD below), so the
 Usage (from anywhere; needs numpy, scipy, ffmpeg):
   python3 -I tools/el_sounds.py [GAME_DIR] [NAME or GROUP ...]          write audio/<name>_<k>.ogg (default: all)
   python3 -I tools/el_sounds.py [GAME_DIR] GROUP --demo OUT.mp3          one demo of a group, every take in a row
-Groups: ship, home, combat, prologue, ambient, steps (default), and world_alt (only when named).
+Groups: ship, home, combat, prologue, ambient, steps, fishing (default), and world_alt (only when named).
 Writing a name first deletes that name's old files in audio/ (.wav, .ogg and takes); git keeps them.
 """
 import os, re, sys
@@ -855,6 +855,104 @@ def amb_space(rng):
     return loopify(hum * 0.5 + air * 0.25 + shim * 0.02, L)
 
 
+
+# ================================================================ fishing (29 Nov; fishing isn't built yet, so nothing plays these)
+def _splash(rng, d=0.5, size=1.0):
+    """Water splash: a bright burst that settles, with a few droplets."""
+    t = t_(d)
+    burst = bp(noise(d, rng), 1200, 9000) * env_exp(d, 0.07 * size, 0.004)
+    body = bp(noise(d, rng), 300, 1500) * env_exp(d, 0.05 * size, 0.003)
+    drops = []
+    for _ in range(int(6 * size)):
+        f = rng.uniform(900, 1800)
+        drops.append((osc(sweep(f * 0.7, f * 1.5, 0.05, 4), 0.05) * env_exp(0.05, 0.012, 0.002), rng.uniform(0.05, d * 0.7),
+                      rng.uniform(0.1, 0.25)))
+    return mix((burst, 0, 0.6), (body, 0, 0.6), *drops)
+
+
+def _bloop(f0, f1, d=0.14, decay=0.04):
+    return osc(sweep(f0, f1, d, 4), d) * env_exp(d, decay, 0.003)
+
+
+def fish_cast(rng):
+    """Casting: a rod whoosh and the line zipping out."""
+    d = 0.4
+    t = t_(d)
+    zip_ = bp(noise(d, rng), 4000, 9000) * np.exp(-((t - 0.18) / 0.1) ** 2) * (0.7 + 0.3 * np.sin(2 * np.pi * 90 * t))
+    return mix((whoosh(rng, 0.3, 600, 2800, q=1.2, peak=0.35, width=0.25), 0, 1.0), (zip_, 0.05, 0.35))
+
+
+def fish_plop(rng):
+    """The bobber landing: a round 'bloop' and a little splash."""
+    f = rng.uniform(260, 320)
+    return mix((_bloop(f * 0.6, f * 1.4, 0.16, 0.05), 0, 1.0), (_splash(rng, 0.35, 0.5), 0, 0.35))
+
+
+def fish_nibble(rng):
+    """A nibble: the bobber dips softly once or twice."""
+    f = rng.uniform(380, 450)
+    parts = [(_bloop(f * 0.7, f * 1.2, 0.08, 0.02), 0, 0.8)]
+    if rng.random() < 0.6:
+        parts.append((_bloop(f * 0.75, f * 1.25, 0.08, 0.02), rng.uniform(0.11, 0.15), 0.6))
+    return mix(*parts)
+
+
+def fish_bite(rng):
+    """A bite! The bobber plunges, with a bright little alert ping."""
+    plunge = mix((_bloop(220, 120, 0.2, 0.06), 0, 1.0), (_splash(rng, 0.4, 0.7), 0, 0.45))
+    ping = mix((bell(NOTE(88), 0.4, 0.1, 0.3), 0, 0.6), (bell(NOTE(95), 0.5, 0.15, 0.3), 0.06, 0.6))
+    return mix((plunge, 0, 1.0), (ping, 0.04, 0.7))
+
+
+def fish_reel(rng):
+    """Reeling in: a soft, quick ratchet of little clicks (1 s seamless loop; pitch it up to reel faster)."""
+    L = 1.0
+    d = L + 0.2
+    y = np.zeros(int(SR * d))
+    n = int(d * 28)
+    for k in range(n):
+        f = rng.uniform(2200, 2600)
+        c = (osc(f, 0.012) * env_exp(0.012, 0.0018, 0.0002) + 0.5 * bp(noise(0.012, rng), 2500, 8000) * env_exp(0.012, 0.0012, 0.0002))
+        i = int((k / 28 + rng.uniform(-0.002, 0.002)) * SR)
+        if 0 <= i < len(y) - len(c):
+            y[i:i + len(c)] += c * (1.0 if k % 2 == 0 else 0.7)
+    hum = lp(noise(d, rng), 1200) * 0.08
+    return loopify(y + hum, L)
+
+
+def fish_strain(rng):
+    """The line pulled tight: a taut, wavering whine (play it while the fish fights)."""
+    d = 0.7
+    t = t_(d)
+    f = rng.uniform(780, 860) * (1 + 0.03 * slow_noise(rng, d, 9))
+    a = np.clip(t / 0.08, 0, 1) * np.clip((d - t) / 0.2, 0, 1)
+    y = lp(osc(f, d) + 0.4 * osc(2.01 * f, d) + 0.15 * osc(3.02 * f, d), 3500) * a
+    creak = bp(noise(d, rng), 500, 1800) * (np.abs(slow_noise(rng, d, 20)) ** 3) * a
+    return mix((y, 0, 0.5), (creak, 0, 0.4))
+
+
+def fish_catch(rng):
+    """Landed it: a splash out of the water and a happy little jingle."""
+    seq = [(76, 0.0), (79, 0.08), (84, 0.16), (88, 0.26)]
+    jingle = mix(*[(marimba(NOTE(n), 0.5, 0.12), o, 0.7) for n, o in seq],
+                 (bell(NOTE(91), 0.8, 0.25, 0.25), 0.26, 0.4))
+    return mix((_splash(rng, 0.6, 1.2), 0, 0.8), (_bloop(200, 500, 0.12, 0.03), 0, 0.5), (jingle, 0.18, 1.0))
+
+
+def fish_escape(rng):
+    """It got away: a splash, the line going slack ('bwoing') and a falling two-note."""
+    d = 0.4
+    t = t_(d)
+    boing = osc(sweep(700, 250, d, 3) * (1 + 0.04 * np.sin(2 * np.pi * 18 * t)), d) * env_exp(d, 0.12, 0.005)
+    return mix((_splash(rng, 0.5, 0.9), 0, 0.7), (lp(boing, 2500), 0.05, 0.4),
+               (marimba(NOTE(67), 0.4, 0.12), 0.3, 0.6), (marimba(NOTE(62), 0.6, 0.18), 0.48, 0.6))
+
+
+def fish_splash(rng):
+    """A fish jumping somewhere on the lake (ambient): a small splash and ripple."""
+    return mix((_splash(rng, 0.5, 0.8), 0, 1.0), (_bloop(300, 180, 0.15, 0.05), 0.02, 0.4))
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -911,6 +1009,11 @@ GROUPS = {
     },
     "ambient": {"amb_caves": (amb_caves, 0, 0.0, -33.1), "amb_space": (amb_space, 0, 0.0, -35.7)},
     "steps": {"step_base": (step_base, 6, 0.0, None)},
+    "fishing": {
+        "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),
+        "fish_bite": (fish_bite, 2, 0.2, -22.0), "fish_reel": (fish_reel, 0, 0.0, -31.0), "fish_strain": (fish_strain, 2, 0.1, -29.0),
+        "fish_catch": (fish_catch, 1, 0.25, -20.0), "fish_escape": (fish_escape, 1, 0.2, -22.0), "fish_splash": (fish_splash, 3, 0.3, -30.0),
+    },
 }
 SOUNDS = {n: v for g in GROUPS.values() for n, v in g.items()}
 
@@ -969,7 +1072,8 @@ def main():
         for n in names:
             outs = render(n)
             if SOUNDS[n][1] == 0:
-                parts += [outs[0][: int(SR * 12)], gap]
+                reps = max(1, int(np.ceil(3 * SR / len(outs[0]))))   # short loops play a few times round
+                parts += [np.tile(outs[0], reps)[: int(SR * 12)], gap]
                 continue
             for x in outs:
                 parts += [x, np.zeros(int(SR * (0.18 if n == "step_base" else 0.25)))]

@@ -139,7 +139,9 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 	# the prologue (24 Nov, tools/dev/prologue_sounds.py)
 	"beam_charge", "crash_impact", "hull_groan", "water_drip", "radio_static", "power_down", "hull_tear", "fire_crackle",
 	# the Custodians speaking in story scenes (25 Nov, tools/dev/custodian_sounds.py)
-	"custodian_call"]
+	"custodian_call",
+	# fishing, ready for when it's built (29 Nov, tools/el_sounds.py group fishing; fish_reel is a 1 s loop)
+	"fish_cast", "fish_plop", "fish_nibble", "fish_bite", "fish_reel", "fish_strain", "fish_catch", "fish_escape", "fish_splash"]
 # Space-battle sounds (tools/dev/ship_sounds.py). Each gets a few players so quick repeats overlap.
 const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", "sh_dart", "sh_shield", "sh_hull", "sh_hit",
 	"sh_miss", "sh_explode", "sh_fire", "sh_alarm", "sh_vent", "sh_fold", "sh_ready", "sh_blaster", "sh_pod", "sh_door"]
