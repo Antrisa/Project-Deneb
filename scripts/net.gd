@@ -1,0 +1,445 @@
+extends Node
+# Co-op over the internet, two players (claude/echo-landing-coop.md, step 3, 29 Nov).
+#
+# How it works:
+# - The host plays their own save and opens it (title screen > Co-op > Host). The guest types the host's address
+#   (title > Co-op > Join): over Hamachi that's the host's 25.x.x.x address. Port PORT, UDP.
+# - The guest's game sends hello with its own id (a number kept in user://coop_id.cfg, so the host remembers who
+#   they are). The host saves, then sends its whole save file and the guest's own things (bag, hearts, looks) back.
+#   The guest's game writes that to GUEST_SAVE (never touching the guest's own save) and reloads the scene with it.
+#   The connection lives on the SceneTree, so it survives the reload; `mode` and `pending` are static for the same
+#   reason.
+# - While playing, each game sends where its player is ten times a second (_pose), with the host's clock. Shared
+#   things are watched and their changes sent: the farm, the chests, the shipping crate, story flags and the credits
+#   (as amounts added or taken). Cavern floors are made from the same seed on both games (_floor).
+# - Bedtime: each player goes to bed; once both are in bed (or it's 1:00 am) the host ends the day, saves, and sends
+#   the save to the guest, who reloads with it. That also puts right anything that drifted during the day (placed
+#   furniture and machines are only put right this way for now).
+# Each game runs its own copy of the residents (from the same schedules and clock) and of the cave creatures (which
+# chase whichever player is nearest; only the player on that screen gets bitten).
+
+const PORT := 24680
+const POSE_EVERY := 0.1
+const SYNC_EVERY := 0.25
+const BLOCK_EVERY := 10.0
+const GUEST_SAVE := "user://coop_join.cfg"
+const ID_PATH := "user://coop_id.cfg"
+const SHARED := ["farm", "chests", "shipping", "story_flags"]
+
+signal status(text: String)
+
+# Kept across the guest's scene reloads.
+static var mode := ""            # "", "host" or "guest"
+static var pending := {}         # guest: the host's save and the guest's own things, to load after the reload
+static var farewell := ""        # a toast to show after a reload (the connection dropped)
+
+var world
+var ready_peers := {}            # host: peer id -> true once their game has loaded the world
+var _pose_t := 0.0
+var _sync_t := 0.0
+var _block_t := 0.0
+var _last := {}                  # shared dictionaries as last sent or received: name -> deep copy
+var _last_credits := 0
+var _watching := false
+var _seated := false             # guest: playing on the host's station (after the reload), not still at the title
+var remote_floors := {}          # cavern floor -> {"key", "seed", "broken", "shaft_at", "dead"} from the other player
+
+
+func _ready() -> void:
+	var mp := multiplayer
+	if not mp.peer_connected.is_connected(_on_peer_connected):
+		mp.peer_connected.connect(_on_peer_connected)
+		mp.peer_disconnected.connect(_on_peer_disconnected)
+		mp.connected_to_server.connect(_on_connected)
+		mp.connection_failed.connect(_on_failed)
+		mp.server_disconnected.connect(_on_lost)
+
+
+func active() -> bool:
+	return mode != "" and multiplayer.multiplayer_peer != null \
+		and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func is_guest() -> bool:
+	return mode == "guest"
+
+
+func is_host() -> bool:
+	return mode == "host"
+
+
+# Someone is here to play with (the host has a guest whose game is loaded, or this is the guest).
+func together() -> bool:
+	return active() and ((is_guest() and _seated) or (is_host() and not ready_peers.is_empty()))
+
+
+# ---------------------------------------------------------------- starting
+
+func start_host() -> String:
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(PORT, 1)
+	if err != OK:
+		return "Couldn't open port %d (error %d). Is another copy of the game hosting?" % [PORT, err]
+	multiplayer.multiplayer_peer = peer
+	mode = "host"
+	world.unlock_coop_door()
+	return ""
+
+
+func start_join(address: String) -> String:
+	address = address.strip_edges()
+	if address == "":
+		return "Type the host's address first."
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(address, PORT)
+	if err != OK:
+		return "Couldn't start connecting (error %d)." % err
+	multiplayer.multiplayer_peer = peer
+	mode = "guest"
+	status.emit("Connecting to %s ..." % address)
+	return ""
+
+
+# The host's addresses, for the Co-op page: Hamachi's are 25.x.x.x, Tailscale's 100.x.x.x.
+static func addresses() -> Array:
+	var out: Array = []
+	for a in IP.get_local_addresses():
+		var s := str(a)
+		if s.contains(":") or s.begins_with("127.") or s.begins_with("169.254."):
+			continue
+		if s.begins_with("25."):
+			out.push_front(s + "  (Hamachi)")
+		elif s.begins_with("100."):
+			out.append(s + "  (Tailscale)")
+		else:
+			out.append(s)
+	return out
+
+
+static func my_uuid() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(ID_PATH) == OK and str(cfg.get_value("coop", "id", "")) != "":
+		return str(cfg.get_value("coop", "id"))
+	var id := "%d%d" % [Time.get_unix_time_from_system(), randi()]
+	cfg.set_value("coop", "id", id)
+	cfg.save(ID_PATH)
+	return id
+
+
+func _on_connected() -> void:
+	status.emit("Connected. Loading the host's station ...")
+	_hello.rpc_id(1, my_uuid())
+
+
+func _on_failed() -> void:
+	status.emit("Couldn't reach the host. Check the address, that they pressed Host, and Hamachi is on for both.")
+	multiplayer.multiplayer_peer = null
+	mode = ""
+
+
+func _on_lost() -> void:
+	if mode != "guest":
+		return
+	mode = ""
+	pending = {}
+	farewell = "The host's game has gone. Back to your own station."
+	multiplayer.multiplayer_peer = null
+	get_tree().reload_current_scene.call_deferred()
+
+
+func _on_peer_connected(_id: int) -> void:
+	pass                         # the guest says hello once its end is ready
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if mode != "host" or not world.players.has(id):
+		return
+	var ps = world.players[id]
+	if ps.uuid != "":
+		world.coop_saved[ps.uuid] = ps.to_dict()
+	world.remove_player(id)
+	ready_peers.erase(id)
+	world._toast("Your co-op partner has left.")
+	world._save_game()
+	host_sleep_check()
+
+
+# ---------------------------------------------------------------- joining
+
+@rpc("any_peer", "reliable")
+func _hello(uuid: String) -> void:
+	if mode != "host":
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var ps = world.add_player(id)
+	ps.uuid = uuid
+	ps.from_dict(world.coop_saved.get(uuid, {}))
+	world._save_game()
+	var text := FileAccess.get_file_as_string(world.save_path)
+	_welcome.rpc_id(id, text, ps.to_dict())
+
+
+@rpc("authority", "reliable")
+func _welcome(save_text: String, block: Dictionary) -> void:
+	_reload_with(save_text, block)
+
+
+@rpc("authority", "reliable")
+func _morning(save_text: String, block: Dictionary) -> void:
+	_reload_with(save_text, block)
+
+
+func _reload_with(save_text: String, block: Dictionary) -> void:
+	var f := FileAccess.open(GUEST_SAVE, FileAccess.WRITE)
+	if f == null:
+		status.emit("Couldn't write the co-op save.")
+		return
+	f.store_string(save_text)
+	f.close()
+	pending = {"block": block}
+	get_tree().reload_current_scene.call_deferred()
+
+
+# Guest: the scene has reloaded with the host's save. The save's player is the host; take the guest's own seat.
+func guest_pending() -> bool:
+	return mode == "guest" and not pending.is_empty()
+
+
+func take_guest_seat() -> void:
+	var host_ps = world.me
+	host_ps.id = 1
+	var g = world.add_player(multiplayer.get_unique_id())
+	g.from_dict(pending.get("block", {}))
+	if not g.events_seen.has("prologue"):
+		g.events_seen.append("prologue")         # the station is past its first morning
+	if g.items.is_empty():                       # a new guest: the basic hoe, can and laser
+		g.items = {"hoe": 1, "watering_can": 1, "laser": 1}
+	world.players = {1: host_ps, g.id: g}
+	world.me = g
+	world.actor = g
+	world._sync_slots()
+	world._make_avatar(host_ps)
+	world.unlock_coop_door()
+
+
+# Guest: everything is set up; tell the host, and start watching the shared things.
+func guest_ready() -> void:
+	_seated = true
+	_watch()
+	_ready_now.rpc_id(1, world.me.appearance)
+
+
+@rpc("any_peer", "reliable")
+func _ready_now(look: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != "host" or not world.players.has(id):
+		return
+	ready_peers[id] = true
+	_set_look(id, look)
+	_watch()
+	world._toast("Your co-op partner has arrived.")
+
+
+# A new look from the character screen.
+func send_look() -> void:
+	if together():
+		for id in _others():
+			_look.rpc_id(id, world.me.appearance)
+
+
+@rpc("any_peer", "reliable")
+func _look(look: Dictionary) -> void:
+	_set_look(multiplayer.get_remote_sender_id(), look)
+
+
+func _set_look(id: int, look: Dictionary) -> void:
+	if not world.players.has(id):
+		return
+	var ps = world.players[id]
+	ps.appearance = look.duplicate(true)
+	if ps.avatar != null:
+		ps.avatar.queue_free()
+		ps.avatar = null
+	world._make_avatar(ps)
+
+
+func _others() -> Array:
+	if mode == "guest":
+		return [1]
+	return ready_peers.keys()
+
+
+# ---------------------------------------------------------------- every frame
+
+func _process(delta: float) -> void:
+	if not together() or world == null:
+		return
+	_pose_t -= delta
+	if _pose_t <= 0.0:
+		_pose_t = POSE_EVERY
+		var me = world.me
+		for id in _others():
+			_pose.rpc_id(id, world.current_area, world.player.position, int(world.player._dir), me.busy or me.sleeping,
+				int(me.cav_floor), int(world.day), float(world.minutes))
+	_sync_t -= delta
+	if _sync_t <= 0.0:
+		_sync_t = SYNC_EVERY
+		_send_changes()
+	if mode == "guest":
+		_block_t -= delta
+		if _block_t <= 0.0:
+			_block_t = BLOCK_EVERY
+			_block.rpc_id(1, world.me.to_dict())
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _pose(area: String, pos: Vector2, dir: int, busy: bool, cav: int, day: int, minutes: float) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not world.players.has(id):
+		return
+	var ps = world.players[id]
+	ps.area = area
+	ps.pos = pos
+	ps.dir = dir
+	ps.busy = busy
+	ps.remote_cav = cav
+	if mode == "guest" and id == 1 and day == int(world.day):
+		world.minutes = minutes              # the host's clock is the station's clock
+
+
+@rpc("any_peer", "reliable")
+func _block(block: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == "host" and world.players.has(id):
+		world.players[id].from_dict(block)
+
+
+# ---------------------------------------------------------------- shared things
+
+func _watch() -> void:
+	_watching = true
+	_last_credits = int(world.credits)
+	for what in SHARED:
+		_last[what] = (world.get(what) as Dictionary).duplicate(true)
+
+
+func _send_changes() -> void:
+	if not _watching:
+		return
+	var c := int(world.credits)
+	if c != _last_credits:
+		for id in _others():
+			_credits.rpc_id(id, c - _last_credits)
+		_last_credits = c
+	for what in SHARED:
+		var now: Dictionary = world.get(what)
+		var was: Dictionary = _last.get(what, {})
+		var changed := {}
+		var removed: Array = []
+		for k in now:
+			if not was.has(k) or str(was[k]) != str(now[k]):
+				changed[k] = now[k]
+		for k in was:
+			if not now.has(k):
+				removed.append(k)
+		if changed.is_empty() and removed.is_empty():
+			continue
+		for id in _others():
+			_changes.rpc_id(id, what, changed, removed)
+		_last[what] = now.duplicate(true)
+
+
+@rpc("any_peer", "reliable")
+func _credits(delta: int) -> void:
+	world.credits += delta
+	_last_credits += delta
+
+
+@rpc("any_peer", "reliable")
+func _changes(what: String, changed: Dictionary, removed: Array) -> void:
+	if not SHARED.has(what):
+		return
+	var d: Dictionary = world.get(what)
+	for k in changed:
+		d[k] = changed[k]
+	for k in removed:
+		d.erase(k)
+	_last[what] = d.duplicate(true)
+	if what == "farm" and world.farm_view != null:
+		world.farm_view.sync_crops()
+
+
+# ---------------------------------------------------------------- cavern floors
+
+# The other player's floor n, if they're on it now ({} if not): its map and seed, so this game makes the same floor.
+func partner_floor(n: int) -> Dictionary:
+	if not together() or not remote_floors.has(n):
+		return {}
+	for id in world.players:
+		var ps = world.players[id]
+		if ps != world.me and int(ps.remote_cav) == n:
+			return remote_floors[n]
+	return {}
+
+
+func floor_changed(rec: Dictionary) -> void:
+	if not together():
+		return
+	for id in _others():
+		_floor.rpc_id(id, int(rec["n"]), str(rec["key"]), int(rec["seed"]), rec["broken"], rec["shaft_at"], rec["dead"])
+
+
+@rpc("any_peer", "reliable")
+func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vector2i, dead: Array) -> void:
+	var info := {"key": key, "seed": floor_seed, "broken": broken, "shaft_at": shaft_at, "dead": dead}
+	remote_floors[n] = info
+	world.apply_partner_floor(n, info)
+
+
+# ---------------------------------------------------------------- bedtime
+
+# Called when this game's player gets into bed (main.gd _try_sleep).
+func going_to_bed() -> void:
+	world.me.sleeping = true
+	if mode == "guest":
+		_sleeping.rpc_id(1, world.me.to_dict())
+		world._toast("Waiting for your partner to go to bed ...")
+	else:
+		if not host_sleep_check():
+			world._toast("Waiting for your partner to go to bed ...")
+
+
+@rpc("any_peer", "reliable")
+func _sleeping(block: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != "host" or not world.players.has(id):
+		return
+	world.players[id].from_dict(block)
+	world.players[id].sleeping = true
+	if not host_sleep_check():
+		world._toast("Your partner has gone to bed.")
+
+
+# Host: ends the day once everyone is in bed. True if it did.
+func host_sleep_check() -> bool:
+	if mode != "host":
+		return false
+	for id in world.players:
+		if not world.players[id].sleeping:
+			return false
+	world._end_day()
+	return true
+
+
+# Host: the day has ended (in bed, or passed out at 1:00 am) and been saved. Send each guest the new morning.
+func after_day_end() -> void:
+	for id in world.players:
+		world.players[id].sleeping = false
+	if mode != "host":
+		return
+	var text := FileAccess.get_file_as_string(world.save_path)
+	for id in ready_peers.keys():
+		if world.players.has(id):
+			ready_peers.erase(id)             # until their game has reloaded with the new morning
+			_morning.rpc_id(id, text, world.players[id].to_dict())
+	_watching = false

@@ -22,6 +22,7 @@ const NpcData = preload("res://scripts/npc_data.gd")
 const AreaScript = preload("res://scripts/area.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const PlayerState = preload("res://scripts/player_state.gd")   # one player's own things, for co-op (29 Nov)
+const NetScript = preload("res://scripts/net.gd")             # co-op over the internet (29 Nov)
 const ResidentScript = preload("res://scripts/resident.gd")
 const PropFx = preload("res://scripts/prop_fx.gd")
 const ItemData = preload("res://scripts/item_data.gd")
@@ -73,6 +74,10 @@ const DAY_START := 6 * 60          # 06:00
 const DAY_END := 25 * 60           # 1:00 am: if you are still up, you pass out
 const SECONDS_PER_GAME_MINUTE := 1.5   # real seconds per game minute; raise to slow the day (tools/build.py has the same number)
 const SAVE_PATH := "user://save.cfg"
+# A co-op guest plays the host's save, kept apart from their own (scripts/net.gd).
+var save_path: String = NetScript.GUEST_SAVE if (NetScript.mode == "guest" and not NetScript.pending.is_empty()) else SAVE_PATH
+var link                             # scripts/net.gd: co-op
+var coop_saved := {}                 # host: each guest's own things by their id, kept in the save ([coop] players)
 
 # Bram's hauling job
 
@@ -279,7 +284,10 @@ const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5,
 # "enemies", "nodes" (indices in ore_nodes), "who" (player ids on it)}. The cav_* names below read and write the
 # actor's floor, so the cavern code works on whichever floor the player it's running for is on.
 var cav_floors := {}
-const NO_FLOOR := {"n": 0, "key": "", "rocks": 0, "rocks_left": 0, "shaft": false, "sprites": [], "enemies": [], "nodes": [], "who": []}
+const NO_FLOOR := {"n": 0, "key": "", "rocks": 0, "rocks_left": 0, "shaft": false, "sprites": [], "enemies": [], "nodes": [], "who": [],
+	"seed": 0, "broken": [], "shaft_at": Vector2i(-1, -1), "dead": []}
+# (co-op: a floor is made from its seed, so both games make the same one; broken lists the rocks and veins gone,
+# shaft_at where the way down is, dead the creatures killed (by their place in the floor's list); scripts/net.gd)
 var cav_floor: int:                 # the floor the actor is on, 0 when not in the caverns
 	get: return actor.cav_floor
 	set(v): actor.cav_floor = v
@@ -436,14 +444,36 @@ func _all_busy() -> bool:
 	return true
 
 
-# Other players' figures: shown only when they're in the area on this screen.
-func _place_others() -> void:
+# Other players' figures: shown only when they're in the area on this screen, walking to where they are.
+func _place_others(delta: float) -> void:
 	for id in players:
 		var ps = players[id]
 		if ps == me or ps.avatar == null:
 			continue
 		ps.avatar.visible = ps.area == current_area
-		ps.avatar.position = ps.pos
+		ps.avatar.remote_follow(ps.pos, int(ps.dir), delta)
+
+
+# Player 2's apartment opens once co-op is on (hosting or joined), and stays open in the save.
+func unlock_coop_door() -> void:
+	for t in things:
+		if str(t.get("kind", "")) == "portal" and str(t["entry"][3]) == "aptCoop":
+			door_locks[t["key"]] = false
+
+
+# The cave creature's target (scripts/enemy.gd): the nearest player in its area, you or your co-op partner.
+func enemy_target(en) -> Vector2:
+	var best: Vector2 = player.position
+	var best_d: float = en.position.distance_to(best) if en.area == current_area else INF
+	for id in players:
+		var ps = players[id]
+		if ps == me or ps.area != en.area:
+			continue
+		var d: float = en.position.distance_to(ps.pos)
+		if d < best_d:
+			best_d = d
+			best = ps.pos
+	return best
 
 
 # Make (or remove) another player's figure. Its look is their character screen choice.
@@ -627,7 +657,13 @@ func _ready() -> void:
 	add_child(hotel)
 	if datapad != null and datapad.pad != null:
 		datapad.pad.shop_action.connect(shops.on_action)
+	link = NetScript.new()
+	link.name = "Net"
+	link.world = self
+	add_child(link)
 	_load_game()
+	if link.guest_pending():
+		link.take_guest_seat()          # the save's player is the host; you play your own character in it
 	_sync_station()
 	_sync_cradles()
 	_sync_forage()
@@ -642,6 +678,14 @@ func _ready() -> void:
 			creator.show_for(maker.defaults(), true)
 		else:
 			player.set_sheet(maker.sheet(appearance), maker.action_sheet(appearance))
+	if NetScript.farewell != "":
+		_toast(NetScript.farewell)
+		NetScript.farewell = ""
+	if link.guest_pending():
+		# a co-op guest goes straight in (the title was before joining)
+		NetScript.pending = {}
+		link.guest_ready()
+		return
 	# The title screen covers everything (the character screen included) until Play is pressed.
 	title = TitleScript.new()
 	title.world = self
@@ -1307,13 +1351,20 @@ func _light_color() -> Color:
 	return c
 
 
+# Your flat and bed: a co-op guest lives in Player 2's apartment, across the porch.
+func _home() -> Array:
+	if link != null and link.is_guest():
+		return ["aptCoop", "Player 2's bed"]
+	return [str(MapData.START[0]), "Your bed"]
+
+
 func _go_home() -> void:
 	var start: Array = MapData.START
-	var area_name: String = start[0]
+	var area_name: String = _home()[0]
 	_go_to(area_name, Vector2i(int(start[1]), int(start[2])), false)
 	# You wake in your own bed, under the covers, facing the room.
 	for p in MapData.AREA_PROPS.get(area_name, []):
-		if p[0] in BED_PROPS and str(p[5]) == "Your bed":
+		if p[0] in BED_PROPS and str(p[5]) == str(_home()[1]):
 			var t := Vector2i(int(p[1]), int(p[2]) + int(p[4]) - 1)
 			var slot = bed_slot(area_name, t)
 			if slot != null:
@@ -2325,7 +2376,7 @@ func _interact(t: Dictionary) -> void:
 	elif kind == "launch":
 		_launch_console()
 	elif kind == "bed":
-		_say("Your bunk", ["Sleep until morning?"], Callable(self, "_end_day"), "Sleep")
+		_say("Your bunk", ["Sleep until morning?"], Callable(self, "_try_sleep"), "Sleep")
 	elif kind == "wardrobe":
 		if creator == null:
 			_say("Wardrobe", ["A spare uniform, neatly folded. Not your size."])
@@ -4167,6 +4218,10 @@ func _mine(t: Dictionary) -> void:
 				blocked[current_area].erase(tt)
 				fixed[current_area].erase(tt)
 			things.erase(t)
+			if bool(node.get("cav", false)) and cav_floor > 0:
+				_floor_rec()["broken"].append(node["tile"])
+				if link != null and bool(node.get("boulder", false)):
+					link.floor_changed(_floor_rec())     # (a rock or vein is sent below, after the shaft's chance)
 		else:
 			s.frame = 1
 	_give(item, amount)
@@ -4176,6 +4231,8 @@ func _mine(t: Dictionary) -> void:
 	if bool(node.get("cav", false)) and not bool(node.get("boulder", false)) and int(node["hits"]) <= 0:
 		cav_rocks_left -= 1             # every rock and vein counts, and the last one always shows the shaft
 		_maybe_open_shaft(t, node)
+		if link != null:
+			link.floor_changed(_floor_rec())
 	sfx("rock_break" if int(node["hits"]) <= 0 else "rock_crack", randf_range(0.92, 1.08))
 	if item in ["cavern_geode", "quartz", "thermal_quartz", "moon_opal", "fire_opal", "void_sapphire"]:
 		sfx("ore_find", 1.0, -3.0)
@@ -5064,6 +5121,10 @@ func _swing_hits(kind: String) -> void:
 
 
 func enemy_died(en) -> void:
+	if en.has_meta("cav_i") and cav_enemies.has(en):
+		_floor_rec()["dead"].append(int(en.get_meta("cav_i")))
+		if link != null:
+			link.floor_changed(_floor_rec())
 	sfx("enemy_die", randf_range(0.9, 1.1))
 	var drop: String = en.drop_item()
 	var epos: Vector2 = en.position
@@ -5327,6 +5388,8 @@ func _build_ui() -> void:
 
 # Wipe the save and start again, on the character screen (F9, or Settings > New game on the title screen).
 func _new_game() -> void:
+	if link != null and link.is_guest():
+		return                         # a guest's game is the host's save; their own save is left alone
 	var empty := ConfigFile.new()
 	empty.save(SAVE_PATH)
 	get_tree().reload_current_scene()
@@ -5341,6 +5404,8 @@ func set_appearance(look: Dictionary) -> void:
 	appearance = maker.tidy(look)
 	player.set_sheet(maker.sheet(appearance), maker.action_sheet(appearance))
 	_save_game()
+	if link != null:
+		link.send_look()
 	# A new game: the prologue plays once you have a face (scripts/story_scenes.gd "prologue", 24 Nov).
 	if creator != null and creator.first_time and not events_seen.has("prologue") and cutscene != null:
 		cutscene.play("prologue")
@@ -5371,7 +5436,7 @@ func _process(delta: float) -> void:
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
 		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
-	player.frozen = paused or seated or travelling or garden_busy
+	player.frozen = paused or seated or travelling or garden_busy or me.sleeping   # (co-op: in bed, waiting for your partner)
 	tint.color = _light_color()
 	if not seasonal_props.is_empty():
 		_apply_prop_season()
@@ -5397,7 +5462,7 @@ func _process(delta: float) -> void:
 	me.busy = here_busy
 	me.pos = player.position
 	var world_still: bool = _all_busy()
-	_place_others()
+	_place_others(delta)
 	if not world_still:
 		shops.tick(delta)
 		hotel.tick(delta)
@@ -5493,6 +5558,8 @@ func clock_text(total_minutes: int) -> String:
 
 # Still up at 1:00 am: you pass out where you stand and wake in your own bed.
 func _pass_out() -> void:
+	if link != null and link.is_guest():
+		return                         # the host's 1:00 am ends the day for both
 	sfx("pass_out")
 	var lost: int = mini(credits / 10, 100)
 	_money(-(lost), "Dropped when you passed out")
@@ -5514,7 +5581,17 @@ func _money(amount: int, source: String) -> void:
 
 
 # The day is over (you slept, or passed out): show the recap, then start tomorrow.
+# Into bed. In co-op the day ends once both players are in bed (scripts/net.gd).
+func _try_sleep() -> void:
+	if link != null and link.together():
+		link.going_to_bed()
+	else:
+		_end_day()
+
+
 func _end_day() -> void:
+	if link != null and link.is_guest():
+		return                         # the host ends the day and sends the morning
 	sfx("sleep")
 	_collect_shipping()
 	hotel.night_pay()                  # Friday to Sunday nights: the hotel's guests pay (scripts/hotel.gd)
@@ -5536,6 +5613,8 @@ func _end_day() -> void:
 		datapad.show_recap(finished, lines, net, credits, talked)
 	else:
 		ui.show_recap(finished, lines, net, credits, talked)
+	if link != null:
+		link.after_day_end()               # co-op: the guest gets the new morning
 
 
 # What the Journal page shows: [title, [lines], finished?]. The datapad shows the first line as the description and
@@ -6133,13 +6212,19 @@ func _save_game() -> void:
 	cfg.set_value("ship", "weapons", ship_weapons)
 	cfg.set_value("ship", "said_goodbye", said_goodbye)
 	cfg.set_value("ship", "ana_found_day", ana_found_day)
-	cfg.save(SAVE_PATH)
+	for id in players:                 # co-op guests' own things (scripts/net.gd), kept for when they come back
+		if players[id] != me and str(players[id].uuid) != "":
+			coop_saved[players[id].uuid] = players[id].to_dict()
+	cfg.set_value("coop", "players", coop_saved)
+	cfg.save(save_path)
 
 
 func _load_game() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(save_path) != OK:
 		return
+	var saved_coop = cfg.get_value("coop", "players", {})
+	coop_saved = saved_coop if saved_coop is Dictionary else {}
 	day = int(cfg.get_value("game", "day", 1))
 	credits = int(cfg.get_value("game", "credits", 0))
 	repair_stage = clampi(int(cfg.get_value("game", "repair_stage", 0)), 0, REPAIRS.size())
@@ -6508,16 +6593,15 @@ func _check_bed() -> void:
 		return
 	if bed_prompted:
 		return
-	var start: Array = MapData.START
-	if current_area != str(start[0]) or not _is_own_bed(t):
+	if current_area != str(_home()[0]) or not _is_own_bed(t):
 		return
 	bed_prompted = true
-	_say("Your bunk", ["Sleep until morning?"], Callable(self, "_end_day"), "Sleep")
+	_say("Your bunk", ["Sleep until morning?"], Callable(self, "_try_sleep"), "Sleep")
 
 
 func _is_own_bed(t: Vector2i) -> bool:
 	for p in MapData.AREA_PROPS.get(current_area, []):
-		if p[0] in BED_PROPS and str(p[5]) == "Your bed":
+		if p[0] in BED_PROPS and str(p[5]) == str(_home()[1]):
 			if t.x >= int(p[1]) and t.x < int(p[1]) + int(p[3]) and t.y == int(p[2]) + int(p[4]) - 1:
 				return true
 	return false
@@ -7560,12 +7644,12 @@ const MOB_NAMES := {"bug": ["bug", "bugs"], "lizard": ["rock lizard", "rock liza
 
 
 func _cav_mob_kinds(n: int) -> Array:
-	if int(cav_next.get("floor", -1)) == n:
-		return cav_next["kinds"]
 	var kinds: Array = CAV_MOBS[_cav_band(n)]
 	var out: Array = []
 	for i in mini(3 + n / 8, 8):
 		out.append(kinds[randi() % kinds.size()])
+	if int(cav_next.get("floor", -1)) == n:
+		return cav_next["kinds"]       # (drawn after the randoms above, so co-op floors made from one seed still match)
 	return out
 
 
@@ -7637,9 +7721,12 @@ func _enter_cavern(n: int) -> void:
 	n = clampi(n, 1, last)
 	var band: String = _cav_band(n)
 	var fresh: bool = not cav_floors.has(n)
+	var partner: Dictionary = link.partner_floor(n) if link != null else {}
 	if fresh:
 		var pick := "cav_45"
-		if n < last:
+		if not partner.is_empty():
+			pick = str(partner["key"])               # your co-op partner is on this floor: the same floor
+		elif n < last:
 			var keys: Array = (data["bands"][band] as Array).duplicate()
 			for other in cav_floors.values():              # a map can hold only one floor at a time
 				keys.erase(other["key"])
@@ -7649,6 +7736,7 @@ func _enter_cavern(n: int) -> void:
 		var rec := NO_FLOOR.duplicate(true)
 		rec["n"] = n
 		rec["key"] = pick
+		rec["seed"] = int(partner["seed"]) if not partner.is_empty() else randi()
 		cav_floors[n] = rec
 	cav_floor = n
 	cav_floors[n]["who"].append(actor.id)
@@ -7670,6 +7758,7 @@ func _enter_cavern(n: int) -> void:
 		if n < last:
 			_radar_ping(n + 1)
 		return                         # someone is already down here: same rocks, same creatures, same shaft
+	seed(int(cav_floors[n]["seed"]))  # the same floor on both co-op games
 	if n < last:
 		var clear := {}
 		if n == HARBINGER_FLOOR and not custodian_complete("harbinger"):
@@ -7680,10 +7769,17 @@ func _enter_cavern(n: int) -> void:
 		_fill_cavern(key, info, n, band, clear)
 		if not clear.is_empty():
 			_place_harbinger(key)
+		randomize()
+		if not partner.is_empty():
+			apply_partner_floor(n, partner)
+		elif link != null:
+			link.floor_changed(cav_floors[n])
 		_radar_ping(n + 1)
 	elif not leviathan_slain:
+		randomize()
 		_wake_leviathan(key)
 	else:
+		randomize()
 		_toast("The water is still. Somewhere far out, something is not breathing.")
 
 
@@ -7713,6 +7809,7 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 			var en = EnemyScript.new()
 			en.setup(self, str(mob_kinds[i]), key, Vector2(tile.x * TILE + 8, tile.y * TILE + 12))
 			en.boost(float(power[0]), int(power[1]), float(power[2]))
+			en.set_meta("cav_i", cav_enemies.size())
 			actors.add_child(en)
 			enemies.append(en)
 			cav_enemies.append(en)
@@ -7762,15 +7859,23 @@ func _maybe_open_shaft(t: Dictionary, node: Dictionary) -> void:
 	var chance: float = 0.04 + 0.3 * (1.0 - float(cav_rocks_left) / float(maxi(1, cav_rocks)))
 	if cav_rocks_left > 0 and randf() >= chance:
 		return
-	cav_shaft = true
 	var tile: Vector2i = node["tile"]
-	var s: Sprite2D = node["sprite"]
-	s.visible = false
+	var sp: Sprite2D = node["sprite"]
+	sp.visible = false
+	things.erase(t)
+	_make_shaft(tile)
+	sfx("quest")
+	_toast("A shaft down! It leads to floor %d." % (cav_floor + 1))
+
+
+# The way down, at a tile on the actor's floor (where a rock was).
+func _make_shaft(tile: Vector2i) -> void:
+	cav_shaft = true
+	_floor_rec()["shaft_at"] = tile
 	var here: Dictionary = blocked[cav_key]
 	here.erase(tile)
 	var fixed_here: Dictionary = fixed[cav_key]
 	fixed_here.erase(tile)
-	things.erase(t)
 	var hole := Sprite2D.new()
 	hole.texture = load("res://art/lunar/cavern_shaft.png")
 	hole.scale = Vector2.ONE * (16.0 / float(hole.texture.get_width()))
@@ -7781,8 +7886,55 @@ func _maybe_open_shaft(t: Dictionary, node: Dictionary) -> void:
 	cav_sprites.append(hole)
 	things.append({"kind": "shaft", "name": "Shaft down", "hint": "Climb down to floor %d" % (cav_floor + 1), "area": cav_key,
 		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 22.0, "who": "", "cav": true})
-	sfx("quest")
-	_toast("A shaft down! It leads to floor %d." % (cav_floor + 1))
+
+
+# Co-op: what your partner has done on the floor you're both on (or that you've just joined): their broken rocks
+# and veins, the shaft they found, the creatures they killed. Nothing is given to you for them.
+func apply_partner_floor(n: int, info: Dictionary) -> void:
+	if not cav_floors.has(n) or str(cav_floors[n]["key"]) != str(info["key"]):
+		return
+	var was = actor
+	for id in players:                 # run as whoever of this game's players is on that floor
+		if int(players[id].cav_floor) == n:
+			actor = players[id]
+			break
+	var rec: Dictionary = cav_floors[n]
+	var key: String = rec["key"]
+	for tile in info["broken"]:
+		if rec["broken"].has(tile):
+			continue
+		rec["broken"].append(tile)
+		for t in things.duplicate():
+			if str(t.get("kind", "")) != "ore" or str(t.get("area", "")) != key or not t.has("node"):
+				continue
+			var node: Dictionary = ore_nodes[int(t["node"])]
+			if node.get("tile") != tile:
+				continue
+			node["hits"] = 0
+			var sp: Sprite2D = node["sprite"]
+			sp.visible = false
+			sp.set_meta("gone", true)
+			for tt in node.get("tiles", [node["tile"]]):
+				blocked[key].erase(tt)
+				fixed[key].erase(tt)
+			things.erase(t)
+			if not bool(node.get("boulder", false)):
+				rec["rocks_left"] = int(rec["rocks_left"]) - 1
+			break
+	var at: Vector2i = info["shaft_at"]
+	if at != Vector2i(-1, -1) and not bool(rec["shaft"]):
+		_make_shaft(at)
+		if cav_floor == int(MapData.CAVERNS["last"]) or current_area == key:
+			_toast("Your partner found the shaft down.")
+	for i in info["dead"]:
+		if rec["dead"].has(i):
+			continue
+		rec["dead"].append(i)
+		for en in rec["enemies"]:
+			if en.has_meta("cav_i") and int(en.get_meta("cav_i")) == int(i) and en.alive:
+				en.alive = false
+				en.visible = false
+	actor = was
 
 
 func _leave_caverns() -> void:

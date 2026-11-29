@@ -32,8 +32,48 @@ var busy := false              # in a menu, a talk, a cutscene or between places
 var avatar                     # their figure on this screen (scripts/player.gd with remote = true); null for `me`
 var cav_floor := 0             # the cavern floor they are on (0 when not in the caverns); see main.gd cav_floors
 var last_cav_key := ""         # the map their last floor used, so the next one looks different
+var uuid := ""                 # a guest's own id, the same every time they join (net.gd); "" for the host
+var sleeping := false          # in bed, waiting for the other player
+var dir := 0                   # which way their figure faces (player.gd _dir), sent with where they are
+var remote_cav := 0            # the cavern floor the other player says they're on
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
+
+
+# What's kept of a guest in the host's save, and what's sent between the two games.
+func to_dict() -> Dictionary:
+	var bonds := {}
+	for who in persons:
+		var st: Dictionary = persons[who]
+		bonds[who] = {"met": st.get("met", false), "friendship": st.get("friendship", 0), "next": st.get("next", 0),
+			"intro_due": st.get("intro_due", false), "talked_today": st.get("talked_today", false),
+			"talks_today": st.get("talks_today", 0), "farewell_said": st.get("farewell_said", false)}
+	return {"items": items.duplicate(true), "slots": slots.duplicate(), "selected": selected, "weapon": weapon,
+		"hp": hp, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
+		"events_seen": events_seen.duplicate(), "bonds": bonds}
+
+
+func from_dict(d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	items = (d.get("items", {}) as Dictionary).duplicate(true)
+	var saved_slots: Array = d.get("slots", [])
+	if not saved_slots.is_empty():
+		slots = saved_slots.duplicate()
+	selected = int(d.get("selected", 0))
+	weapon = str(d.get("weapon", ""))
+	hp = int(d.get("hp", hp))
+	energy = int(d.get("energy", energy))
+	appearance = (d.get("appearance", {}) as Dictionary).duplicate(true)
+	partner = str(d.get("partner", ""))
+	events_seen = (d.get("events_seen", []) as Array).duplicate()
+	var bonds: Dictionary = d.get("bonds", {})
+	for who in bonds:
+		if persons.has(who):
+			var st: Dictionary = persons[who]
+			var b: Dictionary = bonds[who]
+			for k in b:
+				st[k] = b[k]
 
 
 static func make(player_id: int, max_hp: int, max_energy: int) -> RefCounted:

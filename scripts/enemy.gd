@@ -106,7 +106,7 @@ func tick(delta: float) -> void:
 	else:
 		modulate = Color.WHITE
 
-	var ppos: Vector2 = world.player.position
+	var ppos: Vector2 = world.enemy_target(self) if world.has_method("enemy_target") else world.player.position   # co-op: the nearest player
 	var to_player: Vector2 = ppos - position
 	var dist: float = to_player.length()
 	var speed: float = _info["speed"]
@@ -161,7 +161,8 @@ func tick(delta: float) -> void:
 	if dist < 11.0 and _bite_time <= 0.0 and _hurt_time <= 0.0:
 		_bite_time = 0.9
 		var damage: int = _info["damage"]
-		world.hurt_player(damage, position)
+		if ppos.distance_to(world.player.position) < 1.0:     # your partner is bitten on their own screen
+			world.hurt_player(damage, position)
 
 
 # How a flier moves: flutters in loose loops round where it started until it sees you, then chases you for good,

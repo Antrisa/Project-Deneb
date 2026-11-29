@@ -11,9 +11,10 @@ extends CanvasLayer
 # pixels like the datapad (2x at 1080p, 3x at 1440p), five percent in from the left (ui/pixel_grid.gd).
 #
 # Settings switches fullscreen and sets the master volume (kept in user://title_settings.cfg, as in the pack's
-# own title scene); Quit asks first. The main game has no multiplayer yet, so Co-op only says so.
+# own title scene); Quit asks first. Co-op hosts your save or joins a friend's (scripts/net.gd).
 # main.gd keeps the game paused while `open` is true and starts play when `play_requested` fires.
 
+const NetLink = preload("res://scripts/net.gd")
 signal play_requested
 
 const PixelGrid = preload("res://ui/pixel_grid.gd")
@@ -360,10 +361,74 @@ func _erase_and_restart() -> void:
 		world._new_game()
 
 
+# Co-op (29 Nov, scripts/net.gd): Host opens your own save to a friend; Join plays on a friend's station.
 func _open_coop() -> void:
 	_begin("Coop", "Co-op")
-	_label("Co-op isn't in this build yet.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button("Back", _back).grab_focus()
+	_label("Play your station with a friend over the internet. With Hamachi, both join the same network first.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button("Host my station", _open_host).grab_focus()
+	_button("Join a friend", _open_join)
+	_button("Back", _back)
+
+
+func _open_host() -> void:
+	_begin("Coop", "Host my station")
+	var where: Array = NetLink.addresses()
+	var text := "Give your friend one of these addresses:\n" + ("\n".join(PackedStringArray(where)) if not where.is_empty() else "(none found: is Hamachi on?)")
+	_label(text).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label("Port %d (UDP). Your save is the station you'll both play." % NetLink.PORT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button("Start hosting", _host_now).grab_focus()
+	_button("Back", _open_coop)
+
+
+func _host_now() -> void:
+	if world == null or world.link == null:
+		return
+	var err: String = world.link.start_host()
+	if err != "":
+		_coop_message(err)
+		return
+	_play()
+	world._toast("Hosting co-op on port %d. Your friend can join now." % NetLink.PORT)
+
+
+func _open_join() -> void:
+	_begin("Coop", "Join a friend")
+	_label("The host's address (with Hamachi it starts 25.):").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var box := LineEdit.new()
+	box.name = "Address"
+	box.placeholder_text = "25.x.x.x"
+	box.text = str(_prefs.get_value("coop", "last_address", ""))
+	box.text_submitted.connect(func(_t): _join_now())
+	_fields.add_child(box)
+	var note := _label("")
+	note.name = "Note"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button("Join", _join_now)
+	_button("Back", _open_coop)
+	box.grab_focus()
+	if world != null and world.link != null and not world.link.status.is_connected(_coop_message):
+		world.link.status.connect(_coop_message)
+
+
+func _join_now() -> void:
+	var box := _fields.get_node_or_null("Address") as LineEdit
+	if box == null or world == null or world.link == null:
+		return
+	_prefs.set_value("coop", "last_address", box.text.strip_edges())
+	_prefs.save(PREFS_PATH)
+	var err: String = world.link.start_join(box.text)
+	if err != "":
+		_coop_message(err)
+
+
+func _coop_message(text: String) -> void:
+	var note := _fields.get_node_or_null("Note") as Label
+	if note == null:
+		note = _label("")
+		note.name = "Note"
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = text
+	_dialog.reset_size.call_deferred()
 
 
 func _open_quit() -> void:

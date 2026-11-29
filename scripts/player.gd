@@ -547,7 +547,9 @@ func _process(delta: float) -> void:
 func _move_player(delta: float) -> void:
 	if scene_walking:
 		return              # a heart-event scene is walking the player (scene_step)
-	if frozen or eating or sitting or remote:
+	if remote:
+		return              # another player's figure: remote_follow moves it
+	if frozen or eating or sitting:
 		_stop_walking()
 		return
 
@@ -768,6 +770,26 @@ func scene_face(dir: int) -> void:
 # One frame of a scene walk toward the next point of the path. Reaching a point doesn't stop the walk cycle (25 Nov):
 # the path is a point per tile, and stopping at each one started the cycle over every tile, so only its first
 # half (one leg, one arm) ever played. The scene calls scene_halt() when the whole path is walked.
+# Another player's figure (co-op): walks to where their game says they are, facing their way. A long way off
+# (a lift, a door, a new area) it just appears there.
+func remote_follow(target: Vector2, dir: int, delta: float) -> void:
+	var gap: float = position.distance_to(target)
+	if gap > 64.0 or gap <= 0.5:
+		position = target
+		_dir = dir
+		_stop_walking()
+		return
+	var start := position
+	position = position.move_toward(target, SPEED * 1.3 * delta)
+	var heading: Vector2 = target - start
+	if absf(heading.x) > absf(heading.y):
+		_dir = 2 if heading.x < 0.0 else 3
+	else:
+		_dir = 1 if heading.y < 0.0 else 0
+	_walk_distance = fmod(_walk_distance + start.distance_to(position), WalkCycle.STRIDE)
+	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(WalkCycle.phase(_walk_distance), _sprite.vframes))
+
+
 func scene_step(target: Vector2, delta: float) -> bool:
 	var heading: Vector2 = target - position
 	if heading.length() <= 0.5:
