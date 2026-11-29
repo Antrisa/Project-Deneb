@@ -1919,6 +1919,7 @@ const SEATS := {
 	"bench_e": [3, [Vector2(18, 24), Vector2(18, 38)], -1],
 	"bench_w": [2, [Vector2(11, 24), Vector2(11, 38)], -1],
 	"waiting_seat_w": [2, [Vector2(12, 15), Vector2(12, 33)], -1],
+	"med_bed": [0, [Vector2(23, 55)], -1],          # on the foot of a medbay bed, facing the room (25 Nov)
 }
 
 

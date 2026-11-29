@@ -177,6 +177,8 @@ func play(id: String) -> void:
 	board_box_top = str(event.get("box", "top")) != "bottom"
 	music_mode = str(event.get("music", ""))
 	amb_mode = str(event.get("ambient", ""))
+	for st in event.get("setup", []):  # set dressing placed under the fade, before the scene shows (Tobbin's 8 chair)
+		await _step(st)
 	if event.has("board"):            # the scene opens on a picture (the prologue)
 		_board_bg.texture = load(str(event["board"]))
 		_board.visible = true
@@ -278,6 +280,7 @@ func _step(s: Array) -> void:
 			if _holo != null:
 				_holo.visible = false      # the scene places her again on the new map
 			world.player.scene_face(int(DIRS.get(str(s[4]), 0)))
+			world.scene_sit_player()           # arrived on a seat (the prologue: you wake on a medbay bed)
 		"walk":
 			_start_walk(str(s[1]), Vector2i(int(s[2]), int(s[3])))
 			await _wait_walkers()
@@ -499,6 +502,8 @@ func _absent(who: String) -> bool:
 func _stand(t: Vector2i) -> Vector2i:
 	if _standable(t):
 		return t
+	if world.has_method("seat_for") and not world.seat_for(world.current_area, t).is_empty():
+		return t                         # a seat's own row (a medbay bed, an armchair): sit there, don't move off it
 	for r in range(1, 4):
 		for off in [Vector2i(0, -r), Vector2i(-r, 0), Vector2i(r, 0), Vector2i(0, r),
 				Vector2i(-r, -r), Vector2i(r, -r), Vector2i(-r, r), Vector2i(r, r)]:

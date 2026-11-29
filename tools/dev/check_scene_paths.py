@@ -2,7 +2,8 @@
 start and each walk's end is on open floor (else says where the game will nudge them), and every walk has a way
 round the furniture (the game walks a straight line, through things, when it finds none). Written 24 Nov for the
 mess hall, common room and shops rebuilt in tools/public_rooms.py.
-    python3 tools/dev/check_scene_paths.py [map ...]      (default: mess common bram weaver armoury)"""
+    python3 tools/dev/check_scene_paths.py [map ...]      (default: mess common bram weaver armoury)
+    Heart events and story scenes both."""
 import json, re, sys
 from collections import deque
 src = open('scripts/map_data.gd', encoding='utf-8').read()
@@ -14,11 +15,16 @@ for key in ROOMS:
         a = src.index('"%s": [' % tag, i); return json.loads(re.sub(r',\s*\]$', ']', src[a + len(tag) + 4:src.index(']', a) + 1]))
     maps[key] = (rows('floor'), rows('obj'))
 WALK = set('.shafkoteuj')
+# a seat's own row is a place to be put (cutscene.gd _stand, 25 Nov: you sit there), though it is no floor to walk
+SEAT_KINDS = set(re.findall(r'^\t"(\w+)": \[\d', open('scripts/main.gd').read().split('const SEATS', 1)[1].split('}', 1)[0], re.M))
+AREA_PROPS = json.loads(re.search(r'^const AREA_PROPS = (.*)$', src, re.M).group(1))
+SEAT_TILES = {(k, x, p[2] + p[4] - 1) for k in ROOMS for p in AREA_PROPS.get(k, []) if p[0] in SEAT_KINDS
+              for x in range(p[1], p[1] + p[3])}
 def open_(key, x, y):
     F, O = maps[key]
     return 0 <= y < len(F) and 0 <= x < len(F[0]) and F[y][x] in WALK and O[y][x] != 'x'
 def stand(key, t):
-    if open_(key, *t): return t
+    if open_(key, *t) or (key, *t) in SEAT_TILES: return t
     for r in range(1, 4):
         for ox, oy in ((0, -r), (-r, 0), (r, 0), (0, r), (-r, -r), (r, -r), (-r, r), (r, r)):
             if open_(key, t[0] + ox, t[1] + oy): return (t[0] + ox, t[1] + oy)
@@ -36,7 +42,7 @@ def path(key, a, b):
             n = (c[0] + dx, c[1] + dy)
             if n not in prev and open_(key, *n): prev[n] = c; q.append(n)
     return None
-s = open('scripts/heart_events.gd').read()
+s = open('scripts/heart_events.gd').read() + open('scripts/story_scenes.gd').read()
 starts = [(m.start(), m.group(1)) for m in re.finditer(r'^\t"(\w+)": \{', s, re.M)]
 tok = re.compile(r'"area": "(?P<area>\w+)"|\["go", "(?P<go>\w+)", (?P<gx>-?\d+), (?P<gy>-?\d+)'
                  r'|"player": \[(?P<px>-?\d+), (?P<py>-?\d+)'

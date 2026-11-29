@@ -5,7 +5,7 @@ import sys, os, math
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lit_props import Lit, R, FRAME, BRASS, RUB, DARKM, CREAM, GLOW, TEALG, CYAN, LEAF, TOM, PIPE
+from lit_props import Lit, R, FRAME, BRASS, RUB, DARKM, CREAM, GLOW, TEALG, CYAN, LEAF, TOM, PIPE, RED
 
 WOOD = R("ffdc9e", "eeb066", "c8803f", "975634", "663626", "432226")
 STEW = R("ffd09a", "f59a4a", "cc6430", "8e3e2a")
@@ -543,13 +543,1050 @@ def lumen_fern_glow():
     return out
 
 
+# ---- the medbay (25 Nov) -----------------------------------------------------------------------------------------
+CLINIC = R("ffffff", "eef3f0", "cfdad6", "a2b2b6", "717e8e", "4a5068")
+MINT = R("e8fff4", "a8ecd0", "6cc8b0", "45988e", "2e6a6e", "20485a")
+GLASS = R("f4ffff", "c8eef4", "8cc8d8", "6096b4", "3e6688")
+VIALS = [R("ffe0f0", "ff8ac0", "d0508e", "8a3060"), R("e0f8ff", "7ad8ff", "389cd8", "24609a"),
+         R("f0ffd0", "b6ec6a", "72b83e", "467832"), R("fff0c8", "ffc85a", "e08a30", "9a5428"),
+         R("f0e0ff", "c09cf4", "8a62d0", "5a3e98")]
+
+
+def _cross(img, cx, cy, r=3):
+    """A red cross on a white plate."""
+    img[cy - r - 1:cy + r + 2, cx - r - 1:cx + r + 2, :3] = _c(CLINIC, 0)
+    img[cy + r + 1, cx - r - 1:cx + r + 2, :3] = _c(CLINIC, 3); img[cy - r - 1:cy + r + 2, cx + r + 1, :3] = _c(CLINIC, 3)
+    img[cy - r:cy + r + 1, cx - 1:cx + 2, :3] = _c(RED, 1)
+    img[cy - 1:cy + 2, cx - r:cx + r + 1, :3] = _c(RED, 1)
+    img[cy - r, cx - 1:cx + 2, :3] = _c(RED, 0); img[cy - 1, cx - r:cx - 1, :3] = _c(RED, 0)
+    img[cy + r, cx - 1:cx + 2, :3] = _c(RED, 2); img[cy + 1, cx + 2:cx + r + 1, :3] = _c(RED, 2)
+
+
+def _beat(img, x0, x1, y, col):
+    """A heartbeat trace across a little screen."""
+    pts = {3: -3, 4: 2, 5: -1}
+    for x in range(x0, x1):
+        k = (x - x0) % 9
+        img[y + pts.get(k, 0), x, :3] = col
+
+
+def med_bed():
+    """A medbay bed, head to the wall: a headboard with a read-out, a white mattress and pillow, a mint blanket
+    folded over the foot, a steel foot rail and castors. Patients sit on the foot of it (main.gd SEATS)."""
+    W, Hh = 46, 74
+    s = Lit(W, Hh)
+    s.face(3, 2, 42, 15, 7, CLINIC)                        # the headboard
+    s.slab(2, 0, 43, 3, 9, CLINIC, 1, 0.4)
+    s.face(6, 5, 39, 12, 7.5, RUB)                         # its read-out panel
+    s.slab(3, 15, 42, 55, 5, FRAME, 1, 0.3)                # the frame under the mattress
+    s.slab(4, 14, 41, 53, 7, CLINIC, 2, 0.25)              # the mattress
+    s.dome(22.5, 21, 16, 5.2, 8, 3.2, R("ffffff", "fbfdfc", "e6eeec", "c4d0d0", "94a2aa"), 0.25, 0.08)      # the pillow
+    s.slab(4, 33, 41, 53, 8, MINT, 2, 0.3)                 # the blanket over the lower half
+    s.slab(4, 33, 41, 37, 8.6, CLINIC, 1, 0.3)             # the sheet turned down over it
+    s.face(3, 54, 42, 63, 6, FRAME)                        # the foot of the bed
+    s.tube([(3, 56), (42, 56)], 1.5, 8, FRAME, 0.9)        # the foot rail
+    for x in (6, 39):
+        s.face(x - 1, 64, x + 1, 69, 2, DARKM)
+        s.dome(x, 70.5, 2.4, 2.2, 1, 1.5, RUB, 0.5)        # castors
+    img = s.render()
+    img[5:13, 6:40, :3] = _c(RUB, 3)                       # the read-out: a green trace and two figures
+    img[5, 6:40, :3] = _c(RUB, 1)
+    _beat(img, 8, 30, 9, _c(LEAF, 1))
+    img[7:9, 33:37, :3] = _c(CYAN, 1); img[10:12, 33:37, :3] = _c(TOM, 1)
+    body(img, 3, 57, 42, 63, FRAME)
+    img[59, 8:38, :3] = _c(FRAME, 4)                       # the foot panel's chart slot
+    img[59:62, 17:28, :3] = _c(CLINIC, 1); img[60, 18:27, :3] = _c(CLINIC, 3)
+    for y in range(40, 53, 4):                             # the blanket's quilting
+        img[y, 6:40, :3] = _c(MINT, 3)
+    return img
+
+
+def bed_monitor():
+    """A drip stand and monitor on castors between the beds: a bag on the hook, a screen with a heartbeat."""
+    s = Lit(24, 54)
+    s.dome(12, 50, 9, 3, 1, 1.5, DARKM, 0.6)              # the base
+    s.slab(11, 6, 13, 49, 4, FRAME, 0, 0.9)               # the pole
+    s.tube([(5, 5), (19, 5)], 1.0, 6, FRAME, 0.9)
+    s.dome(6, 13, 4, 6, 7, 2, GLASS, 0.9)                 # the drip bag
+    s.slab(5, 19, 6, 30, 5, GLASS, 0, 0.5)
+    s.slab(7, 22, 22, 35, 7, CLINIC, 1, 0.4)              # the monitor
+    s.face(7, 36, 22, 39, 6, CLINIC)
+    img = s.render()
+    img[24:34, 9:21, :3] = _c(RUB, 3)
+    img[24, 9:21, :3] = _c(RUB, 1)
+    _beat(img, 9, 21, 29, _c(LEAF, 1))
+    img[32, 10:13, :3] = _c(TOM, 1)
+    body(img, 7, 36, 22, 39, CLINIC)
+    img[19:31, 6, :3] = _c(GLASS, 1)
+    return img
+
+
+def med_cabinet():
+    """Maren's medicine cabinet: glass doors over shelves of bottles and boxes, a red cross on the cornice,
+    drawers below."""
+    W, Hh = 48, 78
+    s = Lit(W, Hh)
+    s.slab(1, 0, 46, 5, 9, CLINIC, 1, 0.4)
+    s.face(2, 6, 45, 74, 6, CLINIC)
+    img = s.render()
+    body(img, 2, 6, 45, 74, CLINIC)
+    for (a, b) in ((5, 23), (25, 43)):                     # the glass doors
+        img[9:47, a:b + 1, :3] = _c(GLASS, 3)
+        img[9, a:b + 1, :3] = _c(CLINIC, 4); img[9:47, a, :3] = _c(CLINIC, 4)
+        img[47, a:b + 1, :3] = _c(CLINIC, 1); img[9:48, b, :3] = _c(CLINIC, 1)
+        g = np.random.default_rng(a)
+        for sy in (20, 33, 46):                            # shelves and what's on them
+            img[sy, a + 1:b, :3] = _c(CLINIC, 2); img[sy - 1, a + 1:b, :3] = _c(CLINIC, 4)
+            x = a + 2
+            while x < b - 2:
+                v = VIALS[int(g.integers(0, len(VIALS)))]
+                w_, h_ = int(g.integers(2, 4)), int(g.integers(5, 10))
+                if x + w_ >= b - 1: break
+                img[sy - 1 - h_:sy - 1, x:x + w_, :3] = _c(v, 2)
+                img[sy - 1 - h_:sy - 1, x, :3] = _c(v, 1)
+                img[sy - 1 - h_, x:x + w_, :3] = _c(v, 0)
+                if h_ > 6: img[sy - 2 - h_, x:x + w_, :3] = _c(CLINIC, 3)       # a cap
+                x += w_ + 1
+        for k in range(4):                                 # a glint down the glass
+            img[11 + k * 2:14 + k * 2, a + 3 + k, :3] = _c(GLASS, 0)
+    for k, y0 in enumerate((51, 62)):                      # drawers
+        panel(img, 5, y0, 23, y0 + 9, CLINIC, 'bar', FRAME)
+        panel(img, 25, y0, 43, y0 + 9, CLINIC, 'bar', FRAME)
+    _cross(img, 24, 3, 2)
+    kick(img, 2, 45, 75, 77)
+    return img
+
+
+def med_scanner():
+    """The diagnostic scanner: a booth of two light pillars under a canopy, a pale back panel, a glowing ring set
+    in the floor plate."""
+    W, Hh = 48, 80
+    s = Lit(W, Hh)
+    s.slab(1, 62, 46, 78, 2, FRAME, 2, 0.4)                # the floor plate
+    s.face(9, 14, 38, 63, 3, GLASS)                        # the back panel
+    for x0 in (2, 38):                                     # the pillars
+        s.face(x0, 12, x0 + 7, 76, 6, CLINIC)
+        s.slab(x0, 9, x0 + 7, 12, 8, CLINIC, 1, 0.4)
+    s.slab(1, 0, 46, 9, 9, CLINIC, 1, 0.5)                # the canopy
+    s.face(2, 10, 45, 14, 8, CLINIC)
+    s.dome(24, 12, 7, 2.4, 8, 1.5, CYAN, 0.9)             # the emitter
+    img = s.render()
+    for x0 in (2, 38):
+        body(img, x0, 13, x0 + 7, 76, CLINIC)
+        img[18:70, x0 + 3:x0 + 5, :3] = _c(CYAN, 1)        # light strips
+        img[18:70:6, x0 + 3:x0 + 5, :3] = _c(CYAN, 0)
+    body(img, 2, 10, 45, 14, CLINIC)
+    img[12, 8:16, :3] = _c(LEAF, 1); img[12, 32:40, :3] = _c(CYAN, 2)
+    yy, xx = np.mgrid[0:Hh, 0:W]
+    d = np.hypot((xx + 0.5 - 24) / 13.0, (yy + 0.5 - 70) / 5.0)
+    ring = (d > 0.78) & (d < 1.0) & (xx > 9) & (xx < 38)
+    img[ring, :3] = _c(CYAN, 1)
+    img[ring & (yy < 70), :3] = _c(CYAN, 0)
+    inner = (d <= 0.78) & (xx > 9) & (xx < 38)
+    img[inner, :3] = (img[inner, :3].astype(int) * 0.6 + np.array([140, 230, 255]) * 0.4).astype(np.uint8)
+    for y in range(20, 62, 6):                             # the scan field between the pillars
+        img[y, 10:38, :3] = _c(CYAN, 1)
+        img[y + 1, 10:38, :3] = _c(GLASS, 2)
+    _cross(img, 24, 4, 3)
+    return img
+
+
+def lab_bench():
+    """The lab bench: a white top with a rack of vials, a burner, a microscope; cupboards under it."""
+    W, Hh = 48, 46
+    s = Lit(W, Hh)
+    s.face(1, 22, 46, 42, 5, CLINIC)
+    s.slab(0, 6, 47, 22, 7, R("f4f6fa", "dfe4ec", "bcc4d2", "8e96ac", "62687e"), 1, 0.5)
+    s.slab(4, 10, 20, 15, 8, FRAME, 1, 0.5)                # the vial rack
+    for k, x in enumerate(range(6, 20, 3)):
+        s.slab(x, 2, x + 1, 11, 9 + k % 2, VIALS[k % len(VIALS)], 0, 0.9)
+    s.dome(28, 15, 3.5, 2, 8, 1, DARKM, 0.5)               # the burner and its flame
+    s.dome(28, 9, 1.6, 3.4, 10, 1, R("ffffff", "c8f0ff", "6ac8ff", "3a7ce0"), 1, 0.3)
+    s.slab(37, 14, 44, 18, 8, IRON, 1, 0.6)                # the microscope
+    s.slab(39, 1, 41, 14, 10, IRON, 0, 0.9)
+    s.tube([(40, 3), (43, 8)], 1.5, 11, IRON, 0.9)
+    s.dome(40.5, 1.5, 2.2, 1.6, 12, 1, RUB, 0.8)
+    img = s.render()
+    body(img, 1, 23, 46, 42, CLINIC)
+    lip(img, 1, 46, 22, CLINIC)
+    doors(img, 4, 26, 43, 40, CLINIC, 2, 'knob')
+    kick(img, 1, 46, 43, 45)
+    return img
+
+
+def supply_counter():
+    """Quill's supply counter: rolls of gauze, boxes of dressings, a tray of vials being sorted, drawers."""
+    W, Hh = 48, 44
+    s = Lit(W, Hh)
+    s.face(1, 18, 46, 40, 5, CLINIC)
+    s.slab(0, 4, 47, 18, 7, MINT, 1, 0.4)
+    for x in (4, 10):
+        s.dome(x + 2, 9, 3, 3, 8, 3, CLINIC, 0.3)          # rolls of gauze
+    s.slab(16, 2, 26, 12, 9, CLINIC, 1, 0.3)               # a box of dressings
+    s.slab(30, 8, 44, 15, 8, FRAME, 1, 0.4)                # the sorting tray
+    for k, x in enumerate(range(32, 43, 3)):
+        s.dome(x + 1, 11, 1.2, 1.2, 9, 1, VIALS[(k + 2) % len(VIALS)], 0.9)
+    img = s.render()
+    body(img, 1, 19, 46, 40, CLINIC)
+    lip(img, 1, 46, 18, CLINIC)
+    for y0 in (22, 31):
+        doors(img, 4, y0, 43, y0 + 7, CLINIC, 3, 'bar')
+    img[5:9, 18:25, :3] = _c(CLINIC, 1)
+    _cross(img, 21, 7, 2)
+    kick(img, 1, 46, 41, 43)
+    return img
+
+
+def doctor_desk():
+    """Maren's desk: a terminal with a patient file up, a stack of charts, a mug of something strong, a small fern."""
+    W, Hh = 72, 54
+    s = Lit(W, Hh)
+    s.face(1, 30, 70, 50, 5, WOOD)
+    s.slab(0, 16, 71, 30, 7, WOOD, 1, 0.35)
+    s.face(24, 2, 47, 16, 9, RUB)                          # the terminal
+    s.slab(23, 0, 48, 2, 10, FRAME, 1, 0.5)
+    s.face(33, 17, 38, 21, 8, FRAME)
+    s.slab(6, 19, 18, 26, 8, CLINIC, 1, 0.3)               # charts
+    s.slab(7, 18, 17, 24, 8.6, MINT, 1, 0.3)
+    s.face(53, 19, 58, 25, 8, CLINIC)                     # the mug
+    s.slab(53, 17, 58, 19, 9, R("8a5a3e", "6e4030", "4e2c26"), 0, 0.6)
+    s.dome(65, 19, 4, 3, 9, 3, LEAF, 0.5)                  # a fern in a pot
+    s.face(63, 21, 67, 25, 8, R("f0b090", "d07a58", "a0523e", "6e3432"))
+    img = s.render()
+    img[3:15, 25:46, :3] = _c(CYAN, 3)                     # the patient file on screen
+    img[3, 25:46, :3] = _c(CYAN, 2)
+    for y in range(5, 14, 2):
+        img[y, 27:27 + (16 if y % 4 == 1 else 10), :3] = _c(CYAN, 1)
+    img[5:9, 39:44, :3] = _c(CLINIC, 1)
+    body(img, 1, 31, 70, 50, WOOD, True, 4)
+    lip(img, 1, 70, 30, WOOD)
+    doors(img, 4, 34, 22, 48, WOOD, 1, 'knob')
+    doors(img, 49, 34, 67, 48, WOOD, 1, 'knob')
+    return img
+
+
+def clinic_floor():
+    """The medbay's floor: big pale tiles, a lit top-left edge, a mint inset where four meet."""
+    T = 24
+    out = np.zeros((144, 144, 4), np.uint8); out[..., 3] = 255
+    g = np.random.default_rng(9)
+    base = [np.array(c, int) for c in (CLINIC[1], CLINIC[2])]
+    for ty in range(6):
+        for tx in range(6):
+            tone = base[0] if (tx + ty) % 2 == 0 else (base[0] * 0.6 + base[1] * 0.4).astype(int)
+            tone = np.clip(tone + int(g.integers(-4, 5)), 0, 255)
+            y0, x0 = ty * T, tx * T
+            out[y0:y0 + T, x0:x0 + T, :3] = tone
+            out[y0 + 1, x0 + 1:x0 + T - 1, :3] = np.clip(tone + 10, 0, 255)
+            out[y0 + 1:y0 + T - 1, x0 + 1, :3] = np.clip(tone + 10, 0, 255)
+            out[y0 + T - 2, x0 + 1:x0 + T - 1, :3] = np.clip(tone - 18, 0, 255)
+            out[y0 + 1:y0 + T - 1, x0 + T - 2, :3] = np.clip(tone - 18, 0, 255)
+            out[y0, x0:x0 + T, :3] = _c(CLINIC, 3); out[y0:y0 + T, x0, :3] = _c(CLINIC, 3)
+            for _ in range(3):                                # faint speckle in the stone
+                x, y = int(g.integers(x0 + 3, x0 + T - 3)), int(g.integers(y0 + 3, y0 + T - 3))
+                out[y, x, :3] = np.clip(tone - 12, 0, 255)
+    for ty in range(0, 6, 2):                                 # a mint inset where four tiles meet
+        for tx in range(0, 6, 2):
+            cy, cx = ty * T + T, tx * T + T
+            for d in range(-3, 4):
+                w = 3 - abs(d)
+                out[(cy + d) % 144, [(cx + k) % 144 for k in range(-w, w + 1)], :3] = _c(MINT, 2)
+            out[(cy - 3) % 144, cx % 144, :3] = _c(MINT, 1); out[(cy + 3) % 144, cx % 144, :3] = _c(MINT, 3)
+    return out
+
+
+
+# ---- Tobbin's furniture workshop (25 Nov) ------------------------------------------------------------------------
+PLASTIC = [R("d8fff4", "7ee8d0", "3cb8a8", "2a7e80", "1e5262"), R("fff0d0", "ffbe6e", "f08a3c", "b0582e", "703428"),
+           R("ffe0ec", "ff98b8", "e05e8a", "a03a68", "642648")]
+BLUEBARK = R("e8f0ff", "b0c4ec", "7a8ec8", "56629e", "3c4270", "2a2c4c")       # the pale blue-grey of Moogli bluebark
+SHEET = R("ffffff", "f6f2ea", "ded6c8", "b4a898", "847a76")
+
+
+def _px(img, ys, xs, col):
+    """Paint and make opaque (painting can run past what the shapes covered)."""
+    img[ys, xs, :3] = col; img[ys, xs, 3] = 255
+
+
+def _board(img, x0, x1, y0, th, ramp, g, ends=(True, True)):
+    """A board on its edge, long way across: a lit top edge, a dark under edge, grain streaks, and end grain
+    showing where an end sticks out (lit on the left end, which faces the light)."""
+    _px(img, slice(y0, y0 + th), slice(x0, x1 + 1), _c(ramp, 2))
+    _px(img, y0, slice(x0, x1 + 1), _c(ramp, 1))
+    _px(img, y0 + th - 1, slice(x0, x1 + 1), _c(ramp, 3 if th > 2 else 2))
+    for _ in range((x1 - x0) // 5):
+        if th < 4: break
+        y = int(g.integers(y0 + 1, y0 + th - 1)); x = int(g.integers(x0 + 2, max(x0 + 3, x1 - 6)))
+        _px(img, y, slice(x, min(x1 - 1, x + int(g.integers(3, 9)))), _c(ramp, 3))
+    if ends[0]:
+        _px(img, slice(y0, y0 + th), slice(x0, x0 + 2), _c(ramp, 0 if ramp is not BLUEBARK else 1))
+        if th >= 4: _px(img, y0 + th // 2, x0 + 1, _c(ramp, 3))
+    if ends[1]:
+        _px(img, slice(y0, y0 + th), x1, _c(ramp, 4))
+
+
+def lumber_rack():
+    """A steel rack of timber and plastic sheet: boards stacked on two arms, the long ones at the back, end grain
+    showing; a bin of off-cuts standing on end below; a paper tag on one board."""
+    W, Hh = 72, 80
+    s = Lit(W, Hh)
+    back = R("6a5a70", "554a60", "443a50", "342c40", "261f30")
+    s.face(5, 4, 66, 72, 1, back)                          # the dark back of the bay
+    for x in (2, 34, 66):                                  # the uprights, punched with holes
+        s.face(x, 3, x + 3, 76, 5, DARKM)
+        s.slab(x, 1, x + 3, 3, 7, DARKM, 1, 0.6)
+    for y in (26, 50):                                     # the arms
+        s.slab(1, y, 70, y + 2, 6, DARKM, 1, 0.8)
+    s.face(4, 60, 30, 76, 4, RUB)                          # the off-cut bin
+    s.slab(3, 57, 31, 60, 6, RUB, 1, 0.6)
+    img = s.render()
+    g = np.random.default_rng(31)
+    for x in (2, 34, 66):
+        for y in range(8, 74, 6):
+            _px(img, y, x + 1, _c(DARKM, 4)); _px(img, y + 1, x + 1, _c(DARKM, 1))
+    for y_arm in (26, 50):                                 # boards stacked on each arm, bottom up
+        top = y_arm
+        for j in range(6):
+            ramp = [WOOD, DARKWOOD, BLUEBARK, WOOD, PLASTIC[j % 3], DARKWOOD][(j + y_arm) % 6]
+            plast = any(ramp is q for q in PLASTIC)
+            th = 2 if plast else int(g.integers(3, 5))
+            x0 = int(g.integers(0, 9)); x1 = int(g.integers(60, 72))
+            _board(img, x0, x1, top - th, th, ramp, g, (x0 > 1, x1 < 71))
+            if plast:                                      # plastic sheet: a gloss streak
+                _px(img, top - th, slice(x0 + 6, x0 + 18), _c(ramp, 0))
+            top -= th
+    for x in (2, 34, 66):                                  # repaint the uprights over the boards' ends
+        _px(img, slice(4, 76), x, _c(DARKM, 1)); _px(img, slice(4, 76), slice(x + 1, x + 3), _c(DARKM, 2))
+        _px(img, slice(4, 76), x + 3, _c(DARKM, 4))
+        for y in range(8, 74, 6):
+            _px(img, y, x + 1, _c(DARKM, 4)); _px(img, y + 1, x + 1, _c(DARKM, 1))
+    for y_arm in (26, 50):
+        _px(img, y_arm, slice(1, 71), _c(DARKM, 0)); _px(img, y_arm + 1, slice(1, 71), _c(DARKM, 2))
+        _px(img, y_arm + 2, slice(1, 71), _c(DARKM, 4))
+    x = 6                                                  # off-cuts standing in the bin, end grain up
+    for k in range(7):
+        w = int(g.integers(2, 5)); h = int(g.integers(8, 17)); ramp = [WOOD, DARKWOOD, BLUEBARK][k % 3]
+        if x + w > 29: break
+        _px(img, slice(60 - h, 60), slice(x, x + w), _c(ramp, 2))
+        _px(img, slice(60 - h, 60), x, _c(ramp, 1)); _px(img, slice(60 - h, 60), x + w - 1, _c(ramp, 3))
+        _px(img, 60 - h, slice(x, x + w), _c(ramp, 0)); _px(img, 61 - h, slice(x, x + w), _c(ramp, 1))
+        x += w + 1
+    body(img, 4, 61, 30, 75, RUB)
+    _px(img, slice(64, 70), slice(9, 25), _c(CREAM, 1))   # the bin's label
+    _px(img, 66, slice(11, 23), _c(CREAM, 3)); _px(img, 68, slice(11, 19), _c(CREAM, 3))
+    for k, x in enumerate((40, 46, 52, 58)):               # longer pieces leaning in the other bay
+        h = 30 - k * 4
+        ramp = [WOOD, BLUEBARK, DARKWOOD, PLASTIC[0]][k]
+        for y in range(76 - h, 76):
+            xx = x + (76 - y) // 6
+            _px(img, y, slice(xx, xx + 3), _c(ramp, 2)); _px(img, y, xx, _c(ramp, 1)); _px(img, y, xx + 2, _c(ramp, 3))
+        _px(img, 76 - h, slice(x + h // 6, x + h // 6 + 3), _c(ramp, 0))
+    _px(img, slice(29, 37), slice(48, 54), _c(CREAM, 0))  # a paper tag on string
+    _px(img, slice(29, 37), 53, _c(CREAM, 2)); _px(img, 36, slice(48, 54), _c(CREAM, 3))
+    _px(img, 31, slice(49, 52), _c(TOM, 2)); _px(img, 33, slice(49, 53), _c(RUB, 1))
+    _px(img, slice(26, 29), 50, _c(CREAM, 3))
+    kick(img, 1, 70, 77, 79)
+    return img
+
+
+PEG = R("fbe8c4", "eccc98", "d0a670", "a47a54", "74523e")
+
+
+def tool_wall():
+    """Tobbin's tool wall: a framed pegboard (every tool has its outline drawn behind it), a hammer, a saw, chisels,
+    screwdrivers, a square, a spirit level, a tape, clamps; a shelf of screw jars, glue pots and a drawer box."""
+    W, Hh = 72, 72
+    s = Lit(W, Hh)
+    s.face(1, 0, 70, 52, 1, WOOD)                          # the frame
+    s.face(4, 3, 67, 49, 2, PEG)                           # the board
+    s.slab(0, 50, 71, 56, 6, WOOD, 1, 0.4)                 # the shelf
+    s.face(1, 57, 70, 61, 5, WOOD)
+    # hammer
+    s.tube([(9, 14), (9, 36)], 1.6, 6, WOOD, 0.4)
+    s.slab(5, 9, 14, 14, 7.5, IRON, 1, 0.9)
+    s.slab(13, 10, 16, 13, 7.5, IRON, 1, 0.9)
+    # hand saw: a tapering blade and a looped handle
+    for y in range(9, 33):
+        for x in range(22, 36 - (y - 9) // 2):
+            s.put(x, y, (0.1, -0.1, 1), 5, IRON, 0.9)
+    s.slab(19, 5, 27, 15, 6.5, DARKWOOD, 1, 0.4)
+    # chisels: wood handles, steel blades
+    for k, x in enumerate(range(40, 57, 4)):
+        s.slab(x, 6, x + 2, 15, 6, (WOOD, DARKWOOD)[k % 2], 1, 0.4)
+        s.slab(x, 16, x + 2, 30 - k * 2, 5.5, IRON, 0, 0.9)
+    # screwdrivers
+    for k, x in enumerate((60, 63)):
+        s.slab(x, 6, x + 2, 14, 6, PLASTIC[k], 1, 0.7)
+        s.slab(x + 1, 15, x + 1, 26, 5.5, IRON, 0, 0.9)
+    # square and spirit level
+    s.slab(6, 39, 30, 41, 5, IRON, 0, 0.9); s.slab(6, 28, 8, 41, 5, IRON, 0, 0.9)
+    s.slab(36, 39, 66, 44, 5.5, PLASTIC[1], 1, 0.6)
+    s.slab(48, 40, 54, 43, 6.5, R("f6ffd0", "c8f070", "88c040", "5a8a34"), 0, 1.0)
+    # a tape measure and a coil of cord
+    s.dome(17, 25, 3.6, 3.6, 5.5, 2.5, R("fff6b0", "ffe060", "e8b030", "a87028", "6e4428"), 0.7)
+    s.ring(64, 33, 2, 4.5, 5.5, PLASTIC[2], 0.8)
+    # jars, glue pots and a little drawer box on the shelf
+    for k, x in enumerate((5, 12)):
+        s.face(x, 42, x + 5, 50, 7, GLASS)
+        s.slab(x, 40, x + 5, 42, 8, PLASTIC[k], 1, 0.7)
+    for k, x in enumerate((48, 54)):
+        s.dome(x, 47, 2.6, 2.6, 7, 3, PLASTIC[(k + 1) % 3], 0.7)
+    s.face(24, 42, 42, 50, 7, BLUEBARK)
+    s.slab(24, 40, 42, 42, 8, BLUEBARK, 1, 0.4)
+    s.face(60, 44, 68, 50, 7, CREAM)                       # a folded rag
+    img = s.render()
+    for y in range(6, 48, 4):                              # pegboard holes where nothing hangs
+        for x in range(7, 65, 4):
+            if s.z[y, x] <= 2.5 and s.z[y + 1, x] <= 2.5 and s.z[y - 1, x - 1] <= 2.5:
+                img[y, x, :3] = _c(PEG, 4); img[y + 1, x, :3] = _c(PEG, 1)
+    for (x0, y0, x1, y1) in ((4, 8, 17, 37), (18, 4, 37, 34), (39, 5, 58, 31)):   # outlines drawn round the tools
+        for x in range(x0, x1 + 1):
+            for y in (y0, y1):
+                if s.z[y, x] <= 2.5: img[y, x, :3] = _c(PEG, 3)
+        for y in range(y0, y1 + 1):
+            for x in (x0, x1):
+                if s.z[y, x] <= 2.5: img[y, x, :3] = _c(PEG, 3)
+    for y in range(10, 33):                                # saw teeth
+        img[y, 35 - (y - 9) // 2, :3] = _c(IRON, 4)
+    img[9:13, 22:25, :3] = _c(DARKWOOD, 4)                 # the hole in the saw's handle
+    for k, x in enumerate((5, 12)):                        # screws in the jars
+        for j in range(5):
+            img[45 + j % 4, x + 1 + (j * 2) % 4, :3] = _c(IRON, 1 + j % 2)
+    panel(img, 25, 43, 32, 49, BLUEBARK, 'knob', BRASS); panel(img, 34, 43, 41, 49, BLUEBARK, 'knob', BRASS)
+    for x0, x1 in ((1, 3), (68, 70)):                      # the frame's sides: lit left, dark right
+        img[0:53, x0, :3] = _c(WOOD, 1); img[0:53, x1, :3] = _c(WOOD, 3)
+    img[0, 1:71, :3] = _c(WOOD, 0); img[1, 3:69, :3] = _c(WOOD, 2)
+    body(img, 1, 57, 70, 61, WOOD)
+    lip(img, 1, 70, 56, WOOD)
+    for x in (6, 64):                                      # the shelf brackets
+        _px(img, slice(62, 70), slice(x, x + 2), _c(DARKM, 2)); _px(img, slice(62, 70), x, _c(DARKM, 1))
+        for k in range(5): _px(img, 62 + k, x + 2 + k // 2, _c(DARKM, 3))
+    return img
+
+
+HAZ = R("fff2a8", "ffd23c", "e09a2a", "9a6428")
+
+
+def plastic_moulder():
+    """The plastic moulder: a hopper with a window full of coloured pellets, a feed pipe, a heated barrel glowing
+    at the nozzle, a pressure gauge, a control box, a hazard stripe, and fresh chair legs in the out-tray."""
+    W, Hh = 48, 80
+    s = Lit(W, Hh)
+    s.face(3, 32, 44, 76, 5, PIPE)                         # the body
+    s.slab(2, 24, 45, 32, 7, PIPE, 1, 0.6)
+    for y in range(6, 23):                                 # the hopper narrowing to the feed
+        inset = (y - 6) // 3
+        for x in range(9 + inset, 32 - inset):
+            nx = 0.5 if x > 29 - inset else (-0.5 if x < 11 + inset else 0)
+            s.put(x, y, (nx, 0.35, 0.85), 9, PIPE, 0.3)
+    s.slab(7, 1, 33, 6, 11, PIPE, 1, 0.7)
+    s.tube([(20, 22), (20, 26)], 2.4, 9, DARKM, 0.9)       # the feed throat
+    s.tube([(36, 30), (36, 20), (40, 16)], 1.5, 8, RUB, 0.6)   # a cable up to the control box
+    s.slab(35, 6, 45, 18, 9, DARKM, 1, 0.6)                # the control box
+    for x in (5, 41):                                      # rivets
+        for y in (35, 73):
+            s.bolt(x, y, 6, IRON)
+    img = s.render()
+    body(img, 3, 33, 44, 76, PIPE)
+    lip(img, 2, 45, 32, PIPE)
+    g = np.random.default_rng(8)                           # the hopper's window of pellets
+    _px(img, slice(8, 16), slice(14, 27), _c(DARKM, 3))
+    for _ in range(46):
+        x, y = int(g.integers(14, 27)), int(g.integers(9, 16))
+        img[y, x, :3] = _c(PLASTIC[int(g.integers(0, 3))], int(g.integers(1, 3)))
+    _px(img, 8, slice(14, 27), _c(PIPE, 5)); _px(img, slice(8, 16), 26, _c(PIPE, 1)); _px(img, 16, slice(14, 27), _c(PIPE, 1))
+    for k in range(3): img[9 + k, 15 + k, :3] = (255, 255, 255)
+    for k in range(-3, 4):                                 # pellets spilling over the hopper rim
+        img[2, 12 + k * 3, :3] = _c(PLASTIC[(k + 3) % 3], 1); img[3, 13 + k * 3, :3] = _c(PLASTIC[k % 3], 2)
+    _px(img, slice(8, 12), slice(37, 44), _c(RUB, 3))     # the control screen and its buttons
+    _px(img, 9, slice(38, 42), _c(LEAF, 1)); _px(img, 10, slice(38, 40), _c(LEAF, 2))
+    for k, c in enumerate((LEAF, HAZ, TOM)):
+        _px(img, slice(14, 16), slice(37 + k * 3, 39 + k * 3), _c(c, 1)); _px(img, 15, 38 + k * 3, _c(c, 3))
+    for y in range(37, 40):                                # the hazard stripe
+        for x in range(4, 44):
+            img[y, x, :3] = _c(HAZ, 1) if ((x + y) // 3) % 2 == 0 else _c(RUB, 2)
+    _px(img, 36, slice(4, 44), _c(PIPE, 4)); _px(img, 40, slice(4, 44), _c(PIPE, 4))
+    yy, xx = np.mgrid[0:Hh, 0:W]                           # the gauge: a cream dial in a dark bezel, needle in the red
+    d = np.hypot(xx + 0.5 - 10.5, yy + 0.5 - 47.5)
+    img[(d < 5.2) & (d >= 4.2), :3] = _c(DARKM, 3)
+    img[(d < 4.2), :3] = _c(CREAM, 1)
+    img[(d < 4.2) & (xx + yy > 59), :3] = _c(CREAM, 2)
+    for k in range(4): img[47 - k, 10 + k, :3] = _c(TOM, 2)
+    img[44, 7:9, :3] = _c(LEAF, 2); img[44, 13:15, :3] = _c(TOM, 1)
+    img[47:49, 10:12, :3] = _c(RUB, 1)
+    for x in range(18, 34):                                # the heated barrel, across the front
+        for y, c in ((49, 0), (50, 1), (51, 1), (52, 2), (53, 3), (54, 4)):
+            img[y, x, :3] = _c(IRON, c)
+        if x % 4 == 0: img[49:55, x, :3] = _c(IRON, 4)     # its heater bands
+    for y, c in ((49, 0), (50, 1), (51, 1), (52, 2), (53, 2), (54, 3)):   # the glowing nozzle
+        img[y, 34:38, :3] = _c(R("fff0c0", "ffb860", "f07030", "a83a28"), c)
+    img[51, 38, :3] = (255, 200, 120); img[51, 39, :3] = (255, 150, 80)
+    for y in range(58, 64):                                # vents
+        if y % 2 == 0: _px(img, y, slice(26, 41), _c(PIPE, 4)); _px(img, y + 1, slice(26, 41), _c(PIPE, 1))
+    _px(img, slice(60, 73), slice(5, 23), _c(DARKM, 3))   # the out-tray, with three fresh legs in it
+    _px(img, 60, slice(5, 23), _c(DARKM, 4)); _px(img, 72, slice(5, 23), _c(DARKM, 1))
+    _px(img, slice(60, 73), 22, _c(DARKM, 1))
+    for k, y in enumerate((63, 66, 69)):
+        c = PLASTIC[k]
+        _px(img, y, slice(7, 20), _c(c, 1)); _px(img, y + 1, slice(7, 20), _c(c, 3)); _px(img, y, 7, _c(c, 0))
+        _px(img, slice(y, y + 2), 19, _c(c, 3))
+    kick(img, 3, 44, 77, 79)
+    return img
+
+
+def carpentry_bench():
+    """Tobbin's bench: a laminated top with bench-dog holes, a wooden-screw vice, a tool tray at the back, a teal
+    chair frame waiting for a leg, a steel pin, shavings; a lower shelf with a toolbox and boards."""
+    W, Hh = 48, 54
+    s = Lit(W, Hh)
+    for x in (2, 41):                                      # chunky legs
+        s.face(x, 24, x + 5, 50, 4, WOOD)
+    s.face(5, 40, 42, 43, 3.5, WOOD)                       # the shelf
+    s.slab(9, 34, 21, 40, 4, TOM, 1, 0.6)                  # a red toolbox on it
+    s.face(9, 38, 21, 40, 4, TOM)
+    s.face(1, 18, 46, 23, 6, WOOD)                         # the apron
+    s.slab(0, 8, 47, 18, 7, WOOD, 1, 0.3)                  # the top
+    s.slab(1, 3, 46, 8, 7.5, DARKWOOD, 1, 0.3)             # the tool tray at the back
+    for k, x in enumerate(range(30, 44, 3)):
+        s.slab(x, 0, x + 1, 5, 9, (WOOD, PLASTIC[0], DARKWOOD, PLASTIC[1], WOOD)[k], 0, 0.6)
+    s.slab(39, 10, 47, 22, 8.5, WOOD, 1, 0.4)              # the vice jaw
+    s.tube([(43, 22), (43, 26)], 1.2, 9, WOOD, 0.4)
+    s.tube([(39, 26), (47, 26)], 0.9, 9, DARKWOOD, 0.6)   # its handle
+    # the chair frame: a seat, a back with two rails, three legs (one missing at the front right)
+    s.slab(6, 9, 24, 15, 9, PLASTIC[0], 1, 0.7)
+    s.slab(6, 1, 24, 3, 11, PLASTIC[0], 1, 0.7)
+    for x in (6, 23):
+        s.slab(x, 3, x + 1, 9, 10.5, PLASTIC[0], 0, 0.7)
+    s.slab(6, 5, 24, 6, 10.8, PLASTIC[0], 0, 0.7)
+    for x in (7, 22):
+        s.slab(x, 15, x + 1, 18, 8.5, PLASTIC[0], 0, 0.6)
+    s.tube([(28, 14), (34, 12)], 1.0, 8, IRON, 1.0)        # the steel pin
+    s.tube([(26, 16), (36, 17)], 0.7, 7.6, R("fff4c0", "ffd860", "e8a030", "a86020"), 0.4)   # a pencil
+    img = s.render()
+    for y in range(9, 18, 3):                              # the laminated top: strip lines
+        img[y, 1:39, :3] = np.minimum(img[y, 1:39, :3], _c(WOOD, 2))
+    for x in range(4, 38, 6):                              # bench-dog holes along the front
+        if s.z[16, x] < 7.2: _px(img, 16, x, _c(WOOD, 5)); _px(img, 17, x, _c(WOOD, 2))
+    g = np.random.default_rng(11)
+    for _ in range(10):                                    # shavings: little lit curls
+        x, y = int(g.integers(2, 38)), int(g.integers(9, 17))
+        if s.z[y, x] < 7.5:
+            _px(img, y, x, _c(R("fff4d8", "ffe0a8", "e8b878", "b88850"), 0)); _px(img, y, x + 1, _c(R("fff4d8", "ffe0a8", "e8b878", "b88850"), 1))
+    for x, y in ((6, 51), (16, 52), (33, 52), (38, 51)):  # and on the floor
+        _px(img, y, slice(x, x + 2), (255, 228, 170)); _px(img, y + 1, x + 1, (232, 184, 120))
+    body(img, 1, 18, 46, 23, WOOD, True, 6)
+    lip(img, 1, 46, 17, WOOD)
+    panel(img, 12, 19, 28, 22, WOOD, 'bar', BRASS)         # a drawer in the apron
+    for x in (2, 41):
+        img[24:51, x, :3] = _c(WOOD, 1); img[24:51, x + 5, :3] = _c(WOOD, 4)
+    _px(img, slice(41, 44), slice(26, 40), _c(BLUEBARK, 2)); _px(img, 41, slice(26, 40), _c(BLUEBARK, 1))   # boards on the shelf
+    _px(img, 38, slice(12, 18), _c(TOM, 0)); _px(img, 36, slice(14, 17), _c(IRON, 1))        # the toolbox's catch
+    return img
+
+
+def saw_table():
+    """The bench saw: a cast-iron table with mitre slots, a fence along its rail, the blade showing through a red
+    throat plate under an orange guard, a dust pipe; a steel cabinet base; cut lengths and a push stick."""
+    W, Hh = 48, 48
+    s = Lit(W, Hh)
+    s.face(4, 20, 43, 44, 4, STEELB)                       # the cabinet base
+    s.face(1, 17, 46, 20, 6, IRON)                         # the table's edge
+    s.tube([(0, 19), (47, 19)], 1.2, 7, IRON, 1.0)         # the fence rail
+    s.slab(0, 4, 47, 17, 7, IRON, 1, 0.8)                  # the table
+    s.slab(28, 3, 31, 17, 8.5, PLASTIC[1], 1, 0.7)         # the rip fence
+    s.slab(14, 8, 25, 13, 7.2, RED, 1, 0.5)                # the throat plate
+    for x in range(16, 24):                                # the blade, its arc showing through
+        h = 3 - abs(x - 19.5) / 2.5
+        s.slab(x, int(10 - h), x, 11, 8 + h, IRON, 0, 1.0)
+    s.slab(15, 1, 24, 6, 11, R("fff0c0", "ffc070", "f08a3c", "b0582e", "703428"), 1, 0.9)   # the guard
+    s.tube([(42, 30), (42, 44)], 2.2, 5, RUB, 0.5)         # the dust pipe
+    s.slab(34, 8, 46, 11, 8, WOOD, 1, 0.3)                 # cut lengths stacked by the fence
+    s.slab(35, 11, 46, 14, 8.6, DARKWOOD, 1, 0.3)
+    s.tube([(4, 7), (11, 13)], 1.0, 8, R("ffe8a0", "ffc860", "d89038", "8a5428"), 0.5)       # a push stick
+    img = s.render()
+    for x in (9, 33):                                      # mitre slots
+        _px(img, slice(5, 17), x, _c(IRON, 5)); _px(img, slice(5, 17), x + 1, _c(IRON, 1))
+    for x in range(16, 24, 2):                             # teeth along the blade's arc
+        h = 3 - abs(x - 19.5) / 2.5
+        img[int(10 - h) - 1, x, :3] = _c(IRON, 0)
+    body(img, 4, 21, 43, 44, STEELB)
+    panel(img, 7, 24, 24, 41, STEELB, 'bar', IRON)         # the cabinet door
+    for y in range(26, 40, 3):                             # a vent grille
+        _px(img, y, slice(28, 38), _c(STEELB, 4)); _px(img, y + 1, slice(28, 38), _c(STEELB, 1))
+    _px(img, slice(26, 30), slice(12, 19), _c(TOM, 1)); _px(img, 29, slice(12, 19), _c(TOM, 3))   # the stop button
+    _px(img, 27, slice(13, 18), _c(TOM, 0))
+    for y in range(4, 17, 4):                              # a ruled scale along the fence rail
+        pass
+    for x in range(2, 46, 3):
+        _px(img, 18, x, _c(IRON, 4))
+    kick(img, 4, 43, 45, 47)
+    g = np.random.default_rng(3)
+    for _ in range(14):                                    # sawdust on the table
+        x, y = int(g.integers(13, 30)), int(g.integers(12, 17))
+        if s.z[y, x] < 7.6: img[y, x, :3] = (246, 220, 170)
+    return img
+
+
+def half_cabinet():
+    """A bluebark cabinet half built: the carcass with shelf-pin holes and a shelf of jars inside, one panelled
+    door hung (the other isn't made yet), a spirit level left on top."""
+    W, Hh = 48, 76
+    s = Lit(W, Hh)
+    s.face(3, 8, 38, 72, 4, BLUEBARK)                      # the carcass
+    s.slab(2, 3, 39, 8, 7, BLUEBARK, 1, 0.35)
+    s.face(7, 12, 34, 68, 1, R("4a4058", "3a3248", "2c2638", "201c2a"))   # the open inside
+    s.slab(7, 38, 34, 40, 3, BLUEBARK, 1, 0.3)             # a shelf, with jars on it
+    for k, x in enumerate((9, 14, 19)):
+        s.face(x, 31, x + 3, 37, 3.5, (GLASS, PLASTIC[1], GLASS)[k])
+    s.face(21, 12, 34, 68, 5, BLUEBARK)                    # the hung door
+    for y in (18, 60):                                     # its hinges
+        s.slab(19, y, 21, y + 3, 6, BRASS, 1, 0.9)
+    s.slab(8, 0, 30, 3, 9, PLASTIC[1], 1, 0.7)             # a spirit level on top
+    img = s.render()
+    body(img, 3, 9, 38, 72, BLUEBARK, True, 4)
+    _px(img, slice(12, 69), slice(7, 21), _c(R("4a4058", "3a3248", "2c2638", "201c2a"), 2))     # the inside again,
+    _px(img, slice(12, 69), 7, _c(R("4a4058", "3a3248", "2c2638", "201c2a"), 3))                # left in shadow
+    for y in range(16, 66, 5):                             # shelf-pin holes
+        _px(img, y, 9, _c(BLUEBARK, 5))
+    _px(img, 38, slice(7, 21), _c(BLUEBARK, 1)); _px(img, 39, slice(7, 21), _c(BLUEBARK, 3))    # the shelf's edge
+    for k, x in enumerate((9, 13, 17)):                    # jars on it
+        c = (GLASS, PLASTIC[1], GLASS)[k]
+        _px(img, slice(31, 38), slice(x, x + 3), _c(c, 2)); _px(img, slice(31, 38), x, _c(c, 1))
+        _px(img, 30, slice(x, x + 3), _c(c, 3 if c is GLASS else 0))
+    panel(img, 21, 12, 34, 68, BLUEBARK)                   # the hung door: a raised panel
+    panel(img, 24, 16, 31, 38, BLUEBARK); panel(img, 24, 42, 31, 64, BLUEBARK, 'knob', BRASS)
+    _px(img, slice(1, 3), slice(17, 21), _c(R("f6ffd0", "c8f070", "88c040", "5a8a34"), 1))     # the level's bubble
+    kick(img, 3, 38, 73, 75)
+    out = np.zeros_like(img)                               # centre the cabinet in its two tiles
+    out[:, 4:W] = img[:, 0:W - 4]
+    return out
+
+
+def chair_stack():
+    """Three moulded plastic chairs stacked, teal under orange under pink: each back has a hand-hole and a gloss
+    streak, the seats' edges stack up at the front, the bottom chair's legs splay a little."""
+    W, Hh = 24, 52
+    s = Lit(W, Hh)
+    order = (0, 1, 2)
+    for k in order:                                        # bottom chair first; each one sits 6 px higher
+        col = PLASTIC[k]
+        dy = -k * 6
+        for y in range(4 + dy + 12, 18 + dy + 12):         # the back, curved across
+            for x in range(3, 21):
+                u = (x + 0.5 - 12) / 9
+                s.put(x, y, (u * 0.6, -0.15, 0.8), 8 + k * 2, col, 0.6)
+        s.slab(3, 30 + dy, 20, 34 + dy, 7 + k * 2, col, 1, 0.7)   # the seat
+        s.face(3, 35 + dy, 20, 36 + dy, 6.5 + k * 2, col)          # its front edge
+    for x, d in ((3, -1), (19, 1)):                        # the bottom chair's legs
+        for y in range(37, 51):
+            xx = x + d * ((y - 37) // 7)
+            s.put(xx, y, (d * 0.3, 0, 1), 4, PLASTIC[0], 0.5); s.put(xx + 1, y, (d * 0.3, 0, 1), 4, PLASTIC[0], 0.5)
+    img = s.render()
+    k = 2                                                  # the top chair's back shows whole
+    col = PLASTIC[k]
+    dy = -k * 6
+    _px(img, slice(8 + dy + 12, 11 + dy + 12), slice(9, 15), _c(col, 4))       # its hand-hole
+    _px(img, 8 + dy + 12, slice(9, 15), _c(col, 5))
+    for j in range(5):                                     # a gloss streak
+        _px(img, 6 + dy + 12 + j, 5 + j // 2, (255, 255, 255) if j < 2 else _c(col, 0))
+    for k in range(3):                                     # each seat's lit front lip
+        _px(img, 35 - k * 6, slice(4, 20), _c(PLASTIC[k], 0))
+    return img
+
+
+def pellet_crates():
+    """Two slatted crates of plastic pellets for the moulder, the front one open and heaped, a scoop in it; a sack
+    slumped beside them."""
+    W, Hh = 48, 46
+    s = Lit(W, Hh)
+    s.face(18, 6, 46, 24, 4, DARKWOOD)                     # the back crate, lid on
+    s.slab(17, 2, 47, 6, 6, DARKWOOD, 1, 0.3)
+    s.dome(8, 33, 7, 9, 3, 6, CREAM, 0.2)                  # a sack
+    s.face(2, 24, 36, 43, 5, WOOD)                         # the front crate
+    s.slab(1, 16, 37, 24, 6, WOOD, 1, 0.3)
+    g = np.random.default_rng(12)
+    for _ in range(70):                                    # its heap of pellets
+        x, y = g.uniform(4, 34), g.uniform(17, 23)
+        hump = 2.5 - abs(x - 19) / 8
+        s.dome(x, y - hump, 1.1, 1.1, 7 + hump, 1, PLASTIC[int(g.integers(0, 3))], 0.9)
+    s.tube([(24, 16), (32, 10)], 1.0, 9, IRON, 0.9)        # the scoop's handle
+    s.dome(23, 18, 3, 2, 8.5, 1.2, IRON, 0.9)
+    img = s.render()
+    for (x0, x1, y0, y1, ramp) in ((18, 46, 7, 24, DARKWOOD), (2, 36, 24, 43, WOOD)):
+        if ramp is DARKWOOD:                               # the back crate shows only above and right of the front one
+            keep = img.copy()
+        body(img, x0, y0, x1, y1, ramp, True, x0)
+        for y in range(y0 + 5, y1, 6):                     # the slats
+            _px(img, y, slice(x0 + 1, x1), _c(ramp, 4)); _px(img, y + 1, slice(x0 + 1, x1), _c(ramp, 1))
+        for x in (x0 + 1, x1 - 3):                         # corner posts
+            _px(img, slice(y0 + 1, y1), x, _c(ramp, 1)); _px(img, slice(y0 + 1, y1), x + 2, _c(ramp, 4))
+        if ramp is DARKWOOD:
+            img[15:25, 0:38] = keep[15:25, 0:38]
+    for k, c in enumerate(PLASTIC):                        # colour dots stencilled on the crates
+        _px(img, slice(32, 35), slice(12 + k * 5, 15 + k * 5), _c(c, 1)); _px(img, 34, slice(12 + k * 5, 15 + k * 5), _c(c, 3))
+    _px(img, slice(10, 13), slice(30, 40), _c(CREAM, 1)); _px(img, 12, slice(30, 40), _c(CREAM, 3))   # a label
+    lip(img, 2, 36, 23, WOOD)
+    _px(img, 30, slice(4, 12), _c(CREAM, 3)); _px(img, slice(26, 30), 8, _c(CREAM, 3))                # the sack's tie
+    return img
+
+
+def sheeted_chair():
+    """A chair under a sheet, for Tobbin's 8: the back pokes up, the hem rests on the floor."""
+    s = Lit(26, 36)
+    for y in range(0, 36):
+        for x in range(0, 26):
+            if y < 14:                                     # the back under the cloth
+                u = (x + 0.5 - 13) / 9.5
+                if abs(u) > 1 or y < 2 + 3 * u * u: continue
+                s.put(x, y, (u * 0.6, -0.2 if y < 5 else 0.1, 1), 8, SHEET, 0.2)
+            else:                                          # the seat and the drape down to the floor
+                t = (y - 14) / 22
+                half = 10 + 3 * t
+                u = (x + 0.5 - 13) / half
+                if abs(u) > 1: continue
+                fold = math.sin(x * 0.9 + t * 2) * 0.25
+                s.put(x, y, (u * 0.5 + fold, 0.25 + t * 0.4, 1), 6 - t * 4, SHEET, 0.1)
+    img = s.render()
+    img[34:36, 2:24:3, :3] = _c(SHEET, 3)                  # the hem
+    return img
+
+
+
+# ---- Tikka's fabrication shop (29 Nov) ---------------------------------------------------------------------------
+GUN = R("dce4f0", "aab6cc", "7c88a4", "56607e", "3c425c", "282c40")       # gunmetal
+HOLO = R("f0ffff", "a8f4ff", "58d8f4", "2c9cc8", "1e6890")
+WIRE = [R("ffd0c0", "ff7a5a", "d0402e", "882a26"), R("d8f0ff", "6ac0ff", "2e80d8", "245a98"),
+        R("fff4c0", "ffd85a", "e0a030", "9a6428"), R("e0ffd0", "8ae06a", "48a83e", "2e7034")]
+
+
+def _rivets(img, xs, ys, ramp):
+    for x in xs:
+        for y in ys:
+            _px(img, y, x, _c(ramp, 0)); _px(img, y + 1, x + 1, _c(ramp, 4)); _px(img, y, x + 1, _c(ramp, 2))
+
+
+def _screen(img, x0, y0, x1, y1, ramp=HOLO, seed=1):
+    """A little lit screen: dark glass, a bright top-left glint, lines of read-out."""
+    _px(img, slice(y0, y1 + 1), slice(x0, x1 + 1), _c(RUB, 3))
+    _px(img, y0, slice(x0, x1 + 1), _c(RUB, 2)); _px(img, slice(y0, y1 + 1), x0, _c(RUB, 2))
+    g = np.random.default_rng(seed)
+    for y in range(y0 + 2, y1, 2):
+        L = int(g.integers(2, max(3, x1 - x0 - 2)))
+        _px(img, y, slice(x0 + 2, x0 + 2 + L), _c(ramp, 1 if y % 4 else 2))
+    _px(img, y0 + 1, x0 + 1, (255, 255, 255))
+
+
+def fabricator():
+    """The fabricator: a glass-walled print chamber on a steel cabinet, the gantry and its glowing head laying down
+    a part (a gear, half printed), a spool of filament on the side, a control screen and a hazard-striped base."""
+    W, Hh = 72, 80
+    s = Lit(W, Hh)
+    s.face(2, 46, 64, 76, 5, GUN)                          # the cabinet
+    s.slab(1, 40, 65, 46, 7, GUN, 1, 0.6)
+    s.face(4, 6, 62, 40, 2, R("504860", "3e3850", "302a40", "221e30"))   # the chamber, dark behind the glass
+    for x in (2, 61):
+        s.face(x, 4, x + 3, 40, 6, GUN)                   # its corner posts
+    s.slab(1, 0, 65, 5, 8, GUN, 1, 0.6)                   # its lid
+    s.slab(7, 34, 59, 39, 3.5, IRON, 1, 0.7)              # the build plate
+    s.tube([(6, 20), (60, 20)], 1.2, 4, IRON, 1.0)        # the gantry rail
+    s.slab(28, 17, 38, 25, 5, DARKM, 1, 0.7)               # the head
+    s.slab(66, 18, 71, 34, 6, DARKM, 1, 0.5)               # the filament spool on its arm
+    s.dome(68.5, 26, 3.2, 6, 7, 2, PLASTIC[1], 0.7)
+    img = s.render()
+    yy, xx = np.mgrid[0:Hh, 0:W]                           # the part: a gear, half printed, seen from above
+    d = np.hypot((xx + 0.5 - 33) / 11.0, (yy + 0.5 - 32) / 4.2)
+    ang = np.arctan2((yy + 0.5 - 32) / 4.2, (xx + 0.5 - 33) / 11.0)
+    teeth = (np.cos(ang * 10) > 0.2)
+    gear = ((d < 0.82) | ((d < 1.0) & teeth)) & (d > 0.32)
+    img[gear, :3] = _c(PLASTIC[1], 1)
+    img[gear & (yy > 32), :3] = _c(PLASTIC[1], 2)
+    img[gear & (d > 0.75) & (yy > 32), :3] = _c(PLASTIC[1], 3)
+    side = np.roll(gear, 2, axis=0) & ~gear & (yy > 31)    # its printed wall, two layers tall
+    img[side, :3] = _c(PLASTIC[1], 3)
+    img[(d <= 0.32) & (d > 0.2), :3] = _c(PLASTIC[1], 3)
+    _px(img, slice(28, 34), slice(32, 35), (255, 236, 180))   # the hot nozzle and its glow on the part
+    _px(img, 33, slice(30, 37), (255, 180, 90)); _px(img, 34, slice(31, 36), _c(PLASTIC[1], 0))
+    for k in range(0, 52, 9):                              # glass: diagonal glints
+        for j in range(5):
+            y, x = 8 + j, 8 + k + j
+            if x < 60: img[y, x, :3] = np.minimum(255, img[y, x, :3].astype(int) + 70)
+    _px(img, 6, slice(4, 62), _c(GUN, 4)); _px(img, slice(6, 40), 4, _c(GLASS, 3))
+    body(img, 2, 47, 64, 76, GUN)
+    lip(img, 1, 65, 46, GUN)
+    _screen(img, 8, 50, 28, 62, HOLO, 4)
+    _px(img, 54, slice(24, 28), _c(LEAF, 1))
+    panel(img, 33, 50, 60, 60, GUN, 'bar', IRON)           # a drawer of spares
+    for y in range(66, 72):                                # the hazard base
+        for x in range(3, 64):
+            img[y, x, :3] = _c(HAZ, 1) if ((x + y) // 3) % 2 == 0 else _c(RUB, 2)
+    _px(img, 65, slice(3, 64), _c(GUN, 4)); _px(img, 72, slice(3, 64), _c(GUN, 1))
+    _rivets(img, (4, 61), (49, 63), GUN)
+    kick(img, 2, 64, 77, 79)
+    return img
+
+
+def parts_shelf():
+    """Steel shelving of labelled parts bins, coils of wire, a motor, a jar of screws, a dented helmet on top."""
+    W, Hh = 72, 80
+    s = Lit(W, Hh)
+    s.face(4, 4, 67, 74, 1, R("5a5070", "463e5c", "36304a", "28243a"))
+    for x in (2, 66):
+        s.face(x, 2, x + 3, 76, 5, GUN)
+    for y in (26, 50, 72):
+        s.slab(1, y, 70, y + 2, 6, GUN, 1, 0.7)
+    s.dome(14, 3, 7, 4, 8, 4, HAZ, 0.8)                    # the helmet on top
+    s.dome(60, 18, 6, 6, 4, 4, IRON, 0.8)                  # a motor on the top shelf
+    s.slab(56, 22, 66, 25, 4, GUN, 1, 0.6)
+    for k, x in enumerate((8, 21)):                        # coils of wire
+        s.ring(x + 5, 42, 2, 6, 5, WIRE[k], 0.8)
+    s.face(42, 36, 52, 49, 4, GLASS)                       # a jar of screws
+    s.slab(42, 34, 52, 36, 5, TOM, 1, 0.8)
+    img = s.render()
+    for x in (2, 66):
+        for y in range(8, 74, 6):
+            _px(img, y, x + 1, _c(GUN, 5)); _px(img, y + 1, x + 1, _c(GUN, 1))
+    bins = R("fff0c0", "ffd060", "e09a30", "a86020", "6a3a20")
+    g = np.random.default_rng(6)
+    for (y0, xs) in ((10, (6, 20, 34)), (58, (6, 20, 34, 48))):   # rows of bins, a label and a part peeking out of each
+        for x in xs:
+            col = [bins, WIRE[1], WIRE[3], PLASTIC[0]][int(g.integers(0, 4))]
+            _px(img, slice(y0 + 4, y0 + 14), slice(x, x + 12), _c(col, 2))
+            _px(img, y0 + 4, slice(x, x + 12), _c(col, 1)); _px(img, slice(y0 + 4, y0 + 14), x + 11, _c(col, 3))
+            _px(img, y0 + 13, slice(x, x + 12), _c(col, 4))
+            _px(img, slice(y0 + 7, y0 + 10), slice(x + 3, x + 9), _c(CREAM, 1)); _px(img, y0 + 8, slice(x + 4, x + 8), _c(RUB, 2))
+            pc = [IRON, BRASS, WIRE[0]][int(g.integers(0, 3))]
+            for j in range(3):
+                _px(img, y0 + 1 + j, slice(x + 2 + j * 3, x + 4 + j * 3), _c(pc, 1 + j % 2))
+    for y in (26, 50, 72):
+        _px(img, y, slice(1, 71), _c(GUN, 0)); _px(img, y + 2, slice(1, 71), _c(GUN, 4))
+    for j in range(6):                                     # screws in the jar
+        _px(img, 40 + j % 3 * 2, 44 + (j * 3) % 7, _c(IRON, 1 + j % 2))
+    kick(img, 1, 70, 77, 79)
+    return img
+
+
+def welding_station():
+    """A welding cart: two gas bottles chained on, the torch hung on its hose, a mask on a hook, a tray of rods,
+    a scorched steel plate with a bright bead along it."""
+    W, Hh = 48, 80
+    s = Lit(W, Hh)
+    s.face(3, 52, 44, 72, 5, GUN)                          # the cart
+    s.slab(2, 46, 45, 52, 7, GUN, 1, 0.6)
+    for k, x in enumerate((8, 22)):                        # the bottles
+        col = (R("f0ffe0", "a0e8a0", "58b868", "347c4a", "22503a"), R("e0ecff", "9ab8ff", "5a78e0", "3a4ea0", "283470"))[k]
+        s.face(x, 10, x + 10, 46, 6, col)
+        s.dome(x + 5, 9, 5, 3, 7, 3, col, 0.7)
+        s.slab(x + 3, 2, x + 7, 6, 9, BRASS, 1, 0.9)       # the valve
+    s.tube([(4, 30), (36, 30)], 0.8, 8, IRON, 1.0)          # the chain
+    s.tube([(13, 4), (13, 0), (38, 0), (40, 10), (40, 28)], 1.2, 9, RUB, 0.5)   # the hose to the torch
+    s.slab(38, 28, 42, 40, 9, GUN, 1, 0.8)                 # the torch
+    s.slab(32, 12, 44, 24, 8, RUB, 1, 0.5)                 # the mask on its hook
+    s.slab(34, 15, 42, 18, 9, R("a0ffa0", "48c060", "2a8040", "1e5030"), 0, 1.0)   # its visor
+    s.slab(4, 54, 30, 58, 7, IRON, 1, 0.7)                 # the plate
+    img = s.render()
+    for k, x in enumerate((8, 22)):
+        col = (R("f0ffe0", "a0e8a0", "58b868", "347c4a", "22503a"), R("e0ecff", "9ab8ff", "5a78e0", "3a4ea0", "283470"))[k]
+        body(img, x, 11, x + 10, 46, col)
+        _px(img, slice(12, 45), x + 2, _c(col, 1))
+        _px(img, slice(24, 30), slice(x + 2, x + 9), _c(CREAM, 1)); _px(img, 26, slice(x + 3, x + 8), _c(RUB, 2))
+    body(img, 3, 53, 44, 72, GUN)
+    lip(img, 2, 45, 52, GUN)
+    _px(img, 55, slice(6, 28), (255, 248, 210)); _px(img, 56, slice(6, 28), (255, 180, 100))   # the weld bead
+    for x in range(8, 28, 3): _px(img, 57, x, _c(GUN, 4))
+    panel(img, 6, 60, 22, 70, GUN, 'bar', IRON)
+    for k in range(6):                                     # a tray of rods
+        _px(img, slice(60, 70), 27 + k * 2, _c(BRASS, 1 + k % 2))
+    _px(img, slice(73, 77), slice(4, 8), _c(RUB, 2)); _px(img, slice(73, 77), slice(39, 43), _c(RUB, 2))   # castors
+    _px(img, 73, slice(4, 8), _c(RUB, 1)); _px(img, 73, slice(39, 43), _c(RUB, 1))
+    return img
+
+
+def robot_frame():
+    """A maintenance bot half built in a gantry: a domed head with one lit eye, its chest open on wires, an arm
+    hung up separately, a hoist chain from the top bar."""
+    W, Hh = 72, 80
+    s = Lit(W, Hh)
+    for x in (2, 66):                                      # the gantry
+        s.face(x, 2, x + 4, 76, 5, HAZ)
+    s.slab(1, 0, 71, 4, 7, HAZ, 1, 0.7)
+    s.tube([(30, 4), (30, 14)], 0.8, 8, IRON, 1.0)         # the hoist chain
+    s.dome(30, 22, 11, 9, 6, 6, GUN, 0.9)                  # the head
+    s.face(16, 30, 44, 58, 5, GUN)                         # the body
+    s.face(22, 34, 38, 52, 2, R("4a4058", "3a3248", "2c2638", "201c2a"))   # the open chest
+    for k, y in enumerate((38, 42, 46)):                   # wires in it
+        s.tube([(23, y), (30, y + 3), (37, y)], 0.9, 3, WIRE[k], 0.7)
+    s.dome(30, 44, 3, 3, 4, 2, CYAN, 1.0, 0.2)             # its core
+    for x in (18, 34):                                     # legs
+        s.face(x, 58, x + 8, 74, 5, GUN)
+        s.slab(x - 1, 72, x + 9, 76, 6, DARKM, 1, 0.5)
+    s.tube([(52, 10), (52, 30), (56, 46)], 3, 6, GUN, 0.9) # the spare arm, hung on a hook
+    s.slab(52, 46, 60, 52, 6.5, DARKM, 1, 0.6)
+    s.tube([(52, 4), (52, 10)], 0.6, 8, IRON, 1.0)
+    img = s.render()
+    _px(img, slice(20, 24), slice(25, 30), _c(CYAN, 1)); _px(img, 21, slice(26, 28), (255, 255, 255))   # the eye
+    _px(img, slice(20, 24), slice(33, 37), _c(RUB, 3))     # the other socket, empty
+    chest = img[34:53, 22:39].copy()
+    body(img, 16, 30, 44, 58, GUN)
+    img[34:53, 22:39] = chest                              # (keep the chest)
+    _px(img, 33, slice(21, 40), _c(GUN, 5)); _px(img, slice(33, 54), 21, _c(GUN, 5))   # the chest's open rim
+    _px(img, 53, slice(21, 40), _c(GUN, 1)); _px(img, slice(33, 54), 39, _c(GUN, 1))
+    _px(img, slice(36, 52), slice(40, 43), _c(GUN, 1))     # the chest plate, swung open on its hinge
+    _px(img, slice(36, 52), 43, _c(GUN, 4))
+    for y in (38, 48): _px(img, y, 40, _c(BRASS, 1))
+    _px(img, slice(30, 33), slice(18, 42), _c(GUN, 3))     # the neck ring
+    _px(img, 30, slice(18, 42), _c(GUN, 1))
+    for x in (2, 66):
+        for y in range(6, 76):
+            if ((y + x) // 4) % 2 == 0: _px(img, y, slice(x, x + 4), _c(RUB, 2))
+        _px(img, slice(4, 76), x, _c(HAZ, 0))
+    _rivets(img, (17, 42), (31, 56), GUN)
+    _px(img, 55, slice(20, 28), _c(HAZ, 1)); _px(img, 55, slice(28, 32), _c(RUB, 2))   # a stencil
+    return img
+
+
+def tinker_bench():
+    """Tikka's bench: a magnifier lamp on its arm, a soldering iron in its stand with a wisp, circuit boards, a
+    little scope screen, a bin of parts, a tiny bot she's fixing; drawers under it."""
+    W, Hh = 72, 56
+    s = Lit(W, Hh)
+    s.face(1, 26, 70, 52, 5, GUN)
+    s.slab(0, 12, 71, 26, 7, R("e8f4ff", "c4d4ec", "98a8c8", "6c7898", "4a5070"), 1, 0.5)   # an anti-static top
+    s.tube([(8, 24), (8, 6), (20, 2)], 1.0, 9, IRON, 0.9)  # the lamp's arm
+    s.dome(22, 4, 6, 3, 10, 2, GUN, 0.8)                   # its head with the magnifier
+    s.slab(24, 14, 42, 21, 7.6, R("c8ffd8", "6ad890", "2e9a5e", "1e6a44"), 1, 0.8)    # a circuit board
+    s.slab(44, 4, 58, 14, 9, DARKM, 1, 0.5)                # the scope
+    s.dome(63, 18, 4, 3, 7.5, 4, GUN, 0.9)                 # the tiny bot
+    s.dome(63, 14, 3, 2.5, 11, 2, GUN, 0.9)
+    s.tube([(12, 18), (19, 21)], 0.9, 8, IRON, 1.0)        # the soldering iron
+    s.slab(9, 16, 13, 20, 8, DARKM, 1, 0.5)
+    s.slab(46, 17, 56, 23, 7.6, HAZ, 1, 0.6)               # a parts bin
+    img = s.render()
+    _screen(img, 46, 6, 56, 12, LEAF and R("e0ffd0", "8ae06a", "48a83e", "2e7034"), 7)
+    for x in range(47, 56):                                # a waveform on the scope
+        img[9 + int(2 * math.sin(x * 1.3)), x, :3] = (200, 255, 180)
+    _px(img, 5, slice(19, 26), (255, 255, 230))           # the lamp's ring of light
+    _px(img, slice(15, 21), slice(26, 41, 3), _c(BRASS, 1))   # traces and chips on the board
+    _px(img, slice(16, 19), slice(30, 35), _c(RUB, 3)); _px(img, slice(16, 19), slice(36, 39), _c(RUB, 3))
+    _px(img, 14, 13, (255, 255, 255)); _px(img, 12, 14, (220, 220, 230))   # a wisp off the iron
+    _px(img, 14, slice(62, 65), _c(CYAN, 1))               # the bot's eye
+    g = np.random.default_rng(9)
+    for _ in range(9):
+        x, y = int(g.integers(47, 56)), int(g.integers(18, 23))
+        img[y, x, :3] = _c([IRON, BRASS, TOM][int(g.integers(0, 3))], 1)
+    body(img, 1, 27, 70, 52, GUN)
+    lip(img, 1, 70, 26, R("e8f4ff", "c4d4ec", "98a8c8", "6c7898", "4a5070"))
+    for x0 in (4, 26, 48):
+        panel(img, x0, 30, x0 + 19, 37, GUN, 'bar', IRON)
+        panel(img, x0, 40, x0 + 19, 48, GUN, 'bar', IRON)
+    _px(img, slice(31, 34), slice(56, 62), _c(CREAM, 1))   # a sticker on a drawer: a little heart
+    _px(img, 32, slice(58, 60), _c(TOM, 1))
+    kick(img, 1, 70, 53, 55)
+    return img
+
+
+def schematic_table():
+    """A holo table: a dark glass top throwing up a turning schematic of a ship's coupling, rings and lines."""
+    W, Hh = 48, 56
+    s = Lit(W, Hh)
+    s.face(10, 36, 37, 52, 4, GUN)                         # the pedestal
+    s.slab(4, 52, 43, 55, 5, DARKM, 1, 0.5)
+    s.face(1, 30, 46, 35, 6, GUN)
+    s.slab(0, 20, 47, 30, 7, R("6a7aa0", "4a5880", "343e62", "242a48"), 1, 0.9)   # the glass top
+    img = s.render()
+    body(img, 10, 37, 37, 52, GUN)
+    body(img, 1, 30, 46, 35, GUN)
+    for x in range(6, 42, 5): _px(img, 32, x, _c(CYAN, 1))     # lights round the rim
+    yy, xx = np.mgrid[0:Hh, 0:W]                           # the projection: a translucent cone of light and the part
+    cone = (yy < 26) & (np.abs(xx + 0.5 - 24) < 4 + (26 - yy) * 0.6) & (yy > 0)
+    a = img[..., 3] == 0
+    img[cone & a] = (88, 216, 244, 70)
+    img[cone & ~a, :3] = (img[cone & ~a, :3].astype(int) * 0.6 + np.array([88, 216, 244]) * 0.4).astype(np.uint8)
+    for r, cy in ((10, 10), (6, 4), (13, 17)):             # rings of the coupling, drawn in light
+        d = np.hypot((xx + 0.5 - 24) / r, (yy + 0.5 - cy) / (r * 0.35))
+        ring = (d > 0.86) & (d < 1.12)
+        img[ring] = (168, 244, 255, 255)
+        img[ring & (yy > cy)] = (88, 216, 244, 255)
+    _px(img, slice(3, 18), 24, (240, 255, 255))
+    for y in range(22, 29):                                # grid lines in the glass
+        if y % 2: _px(img, y, slice(3, 45), _c(R("6a7aa0", "4a5880", "343e62", "242a48"), 1))
+    return img
+
+
+def lathe():
+    """A small metal lathe: the headstock with its dials, a bar of brass in the chuck, the tool post, the tailstock,
+    swarf curling in the tray; on a steel stand with a chip guard."""
+    W, Hh = 72, 54
+    s = Lit(W, Hh)
+    s.face(2, 30, 69, 50, 5, GUN)                          # the stand
+    s.slab(1, 24, 70, 30, 6, GUN, 1, 0.6)
+    s.slab(3, 18, 68, 24, 7, IRON, 1, 0.8)                 # the bed
+    s.face(4, 4, 20, 20, 9, R("f0ffe0", "a0e8a0", "58b868", "347c4a", "22503a"))   # the headstock
+    s.slab(4, 1, 20, 4, 11, R("f0ffe0", "a0e8a0", "58b868", "347c4a", "22503a"), 1, 0.6)
+    s.dome(24, 12, 4, 6, 9, 3, IRON, 0.9)                  # the chuck
+    s.tube([(27, 12), (44, 12)], 1.8, 10, BRASS, 1.0)      # the bar being turned
+    s.slab(36, 14, 44, 20, 9, DARKM, 1, 0.6)               # the tool post
+    s.face(54, 8, 64, 20, 9, R("f0ffe0", "a0e8a0", "58b868", "347c4a", "22503a"))   # the tailstock
+    s.tube([(46, 12), (54, 12)], 1.2, 10, IRON, 1.0)
+    s.tube([(64, 12), (69, 12)], 0.8, 10, IRON, 1.0)       # its hand wheel's spindle
+    img = s.render()
+    green = R("f0ffe0", "a0e8a0", "58b868", "347c4a", "22503a")
+    body(img, 4, 5, 20, 20, green)
+    _px(img, slice(8, 14), slice(7, 13), _c(CREAM, 1))     # the speed dial, and a lever beside it
+    _px(img, 8, slice(7, 13), _c(CREAM, 0)); _px(img, slice(8, 14), 12, _c(CREAM, 3)); _px(img, 13, slice(7, 13), _c(CREAM, 3))
+    for k in range(3): _px(img, 11 - k, 9 + k, _c(RUB, 1))
+    _px(img, slice(7, 16), 16, _c(IRON, 1)); _px(img, slice(7, 9), slice(15, 18), _c(TOM, 1))
+    _px(img, slice(16, 19), slice(6, 18), _c(green, 4))   # a plate
+    body(img, 54, 9, 64, 20, green)
+    body(img, 2, 31, 69, 50, GUN)
+    lip(img, 1, 70, 30, GUN)
+    panel(img, 6, 34, 30, 47, GUN, 'bar', IRON); panel(img, 34, 34, 62, 47, GUN, 'bar', IRON)
+    for x in range(30, 44, 3):                             # swarf curls on the bed
+        _px(img, 22, x, (255, 226, 140)); _px(img, 23, x + 1, (232, 170, 70))
+    for y in range(31, 50):                                # the stand's legs' shadow line
+        _px(img, y, 66, _c(GUN, 4))
+    kick(img, 2, 69, 51, 53)
+    return img
+
+
+def scrap_bin():
+    """A steel bin of offcuts and dead parts with a hazard band: a pipe end, a gear, a tangle of wire, a fan blade."""
+    W, Hh = 48, 46
+    s = Lit(W, Hh)
+    s.face(2, 18, 45, 42, 5, GUN)
+    s.slab(1, 12, 46, 18, 6, GUN, 1, 0.6)
+    s.tube([(8, 12), (16, 2)], 2.2, 9, IRON, 0.9)          # a pipe end sticking up
+    s.ring(26, 10, 2, 6, 8.5, BRASS, 0.9)                  # a gear
+    s.tube([(32, 14), (36, 8), (40, 13), (44, 7)], 0.8, 8, WIRE[0], 0.7)    # wire
+    s.slab(16, 9, 22, 15, 8, PLASTIC[0], 1, 0.6)           # a fan blade
+    img = s.render()
+    body(img, 2, 19, 45, 42, GUN)
+    lip(img, 1, 46, 18, GUN)
+    for y in range(24, 30):
+        for x in range(3, 45):
+            img[y, x, :3] = _c(HAZ, 1) if ((x + y) // 3) % 2 == 0 else _c(RUB, 2)
+    for x in range(20, 34, 4): _px(img, slice(8, 12), x, _c(BRASS, 3))    # the gear's teeth gaps
+    _rivets(img, (4, 42), (21, 38), GUN)
+    _px(img, slice(33, 37), slice(18, 30), _c(CREAM, 1)); _px(img, 35, slice(19, 29), _c(RUB, 2))   # a label: SCRAP
+    kick(img, 2, 45, 43, 45)
+    return img
+
+
 PROPS = (("serving_counter", serving_counter), ("mess_table", mess_table), ("menu_board", menu_board),
          ("fabric_counter", fabric_counter), ("arms_counter", arms_counter), ("side_counter", side_counter),
          ("weapon_rack", weapon_rack), ("altar", altar), ("candle_stand", candle_stand),
          ("anvil", anvil), ("bench_fitting", fitting_stool),
          ("library_shelf", library_shelf), ("archive_shelf", archive_shelf), ("school_desk", school_desk),
          ("reading_table", reading_table), ("lesson_board", lesson_board), ("lumen_fern", lumen_fern),
-         ("lumen_fern_glow", lumen_fern_glow))
+         ("lumen_fern_glow", lumen_fern_glow),
+         ("med_bed", med_bed), ("bed_monitor", bed_monitor), ("med_cabinet", med_cabinet), ("med_scanner", med_scanner),
+         ("lab_bench", lab_bench), ("supply_counter", supply_counter), ("doctor_desk", doctor_desk),
+         ("home/clinic", clinic_floor),
+         ("lumber_rack", lumber_rack), ("tool_wall", tool_wall), ("plastic_moulder", plastic_moulder),
+         ("carpentry_bench", carpentry_bench), ("saw_table", saw_table), ("half_cabinet", half_cabinet),
+         ("chair_stack", chair_stack), ("sheeted_chair", sheeted_chair), ("pellet_crates", pellet_crates),
+         ("fabricator", fabricator), ("parts_shelf", parts_shelf), ("welding_station", welding_station),
+         ("robot_frame", robot_frame), ("tinker_bench", tinker_bench), ("schematic_table", schematic_table),
+         ("lathe", lathe), ("scrap_bin", scrap_bin))
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/r5"
     os.makedirs(out, exist_ok=True)

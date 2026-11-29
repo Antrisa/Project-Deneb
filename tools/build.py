@@ -2678,8 +2678,8 @@ for who, start, end, seat in [
 # Medbay, by the beds either side of where you wake; Stu spends his arrival day at the terminal, where the
 # transport docked, before going home.
 SCHEDULES_ALT_RAW = {
-    "Artie": [("00:00", "main", 136, 51, 26, "u", "idle")],
-    "Ana": [("00:00", "main", 140, 51, 26, "u", "idle")],
+    "Artie": [("00:00", "main", 136, 51, 26, "d", "idle")],     # on the foot of their beds (medbay rebuilt 25 Nov)
+    "Ana": [("00:00", "main", 140, 51, 26, "d", "idle")],
     "Stu": [("00:00", "west", 31, 38, 26, "d", "idle"), ("19:30", *HOME_SPOTS["Stu"], 26, "d", "idle"),
             (BEDTIMES.get("Stu", BEDTIME), *sleep_spot("Stu"), 26, "d", "sleep")],
 }
@@ -3413,9 +3413,9 @@ THINGS = [
     ["board", "Bulletin board", "Read the board", "main", tc(95, 52), 24],
     ["look", "Market stall", "Look", "main", [99 * 16, 76 * 16 + 8], 28],
     ["look", "Market stall", "Look", "main", [78 * 16, 76 * 16 + 8], 28],
-    ["look", "Half-built chair", "Look", "main", tc(38, 55), 22],
+    # (the workshop's "Half-built chair" look spot went with its rebuild, 25 Nov: a half-built cabinet now)
     # (the armoury's "Weapon racks" look spot went with its rebuild, 24 Nov: each rack is its own thing now)
-    ["look", "Medbay beds", "Look", "main", tc(137, 50), 24],
+    # (the medbay's "Medbay beds" look spot went with its rebuild, 25 Nov: each bed has its own look now)
     ["look", "Loom", "Look", "main", tc(149, 50), 24],
     ["look", "Library shelves", "Look", "main", tc(121, 45), 26],
 ]
@@ -3487,9 +3487,6 @@ def hash_seed(*parts):
     return sum((i + 1) * ord(c) for i, c in enumerate("|".join(str(p) for p in parts)))
 
 
-furnish("fab", ["Crate stack", "Recycling bin", "Floor grate", "Floor grate"])
-furnish("furn", ["Wardrobe", "Dresser", "Armchair", "Side table with a lamp"])
-furnish("medbay", ["Side table with a lamp", "Recycling bin", "Armchair"])
 # The main level: trees, flower boxes, barrels and bins along the outer edge of the ring, trees round the square.
 _ring_set = ["Tree in a tub", "Flower box", "Barrel", "Flower box", "Recycling bin", "Tree in a tub", "Crate stack", "Flower box"]
 for k_ in range(48):

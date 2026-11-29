@@ -14,6 +14,15 @@ shift to every schedule stop in these rooms, and the heart events set there were
            crates and a training dummy in front.
   library  Owen's library: bookcases round the walls and the archive in the top corner, the school corner (lesson
            board, three desks) in the middle, reading tables either side, luminescent ferns.
+  medbay   Maren's medbay, four tiles wider than the old room: three beds along the back wall with monitors between
+           them, the lab bench in the middle, Quill's supply counter on the left, and on the right the medicine
+           cabinet, the diagnostic scanner and Maren's desk with a chair for patients, all on the clinic tile (Zachary, 25 Nov: no carpet).
+  furn     Tobbin's furniture workshop, four tiles wider than the old room: the timber rack, the tool wall and the
+           plastic moulder along the back, his bench (where the chair leg snaps, his 2), the bench saw, a cabinet half
+           built, a stack of plastic chairs, crates of pellets. He trades from his stall outside (tools/concourse.py).
+  fab      Tikka's fabrication shop, four tiles wider than the old room: the fabricator, a parts shelf, a welding
+           cart and a maintenance bot half built in its gantry along the back; her tinkering bench in the middle,
+           where she works of an evening with Sesska beside her; the holo table, a lathe and the scrap bin.
   mess   Mess hall: the kitchen in the north-east behind a serving counter (Jasper cooks facing the room),
          two rows of five mess tables with chairs either side, the menu board, a juice dispenser and the tray
          return by the windows on the north wall (a view of the stars).
@@ -26,18 +35,28 @@ from survey import SIZES
 from spaceport import fill
 from residences import Home
 
-ROOM_SHIFT = {"mess": (2, 2), "common": (12, 11), "bram": (2, 2), "weaver": (2, 2), "armoury": (2, 2), "library": (2, 2)}
+ROOM_SHIFT = {"mess": (2, 2), "common": (12, 11), "bram": (2, 2), "weaver": (2, 2), "armoury": (2, 2), "library": (2, 2), "medbay": (2, 2), "furn": (2, 2), "fab": (2, 2)}
 # Spots that don't just move with the old plan but go to a particular new place: (map, old x, old y) -> new x, y.
 # The library (25 Nov): the kids at their school desks, Owen at his shelves, the readers at the reading tables.
 RESPOT = {("library", 7, 9): (8, 12), ("library", 9, 9): (10, 12), ("library", 11, 10): (12, 12),
           ("library", 8, 8): (16, 9), ("library", 8, 10): (15, 13), ("library", 5, 11): (4, 13),
-          ("library", 6, 11): (5, 13), ("library", 12, 12): (14, 13)}
+          ("library", 6, 11): (5, 13), ("library", 12, 12): (14, 13),
+          # the medbay (25 Nov): Maren at her desk, Artie and Ana on the end of their beds, where you wake
+          ("medbay", 7, 4): (14, 7), ("medbay", 2, 3): (4, 4), ("medbay", 6, 3): (9, 4), ("medbay", 3, 3): (7, 5),
+          # the fabrication shop (29 Nov): Tikka at her bench of an evening, Sesska keeping her company
+          ("fab", 5, 5): (8, 5), ("fab", 7, 5): (10, 5)}
 SIZES.update({'serving_counter': (3, 2, 1), 'mess_table': (2, 1, 1), 'menu_board': (2, 3, 1),
               'kitchen_stove': (2, 2, 1), 'kitchen_bot': (1, 2, 1), 'protein_synthesizer': (1, 2, 1),
               'recycler': (2, 2, 1), 'potted_plant': (1, 2, 1), 'chair_s': (1, 2, 0), 'chair_n': (1, 2, 0),
               'fabric_counter': (3, 2, 1), 'arms_counter': (3, 2, 1), 'side_counter': (1, 2, 2), 'weapon_rack': (3, 3, 1),
               'loom': (2, 2, 1), 'altar': (3, 2, 1), 'candle_stand': (1, 2, 1), 'bedside_lamp': (1, 2, 1), 'anvil': (1, 1, 1), 'bench_fitting': (1, 1, 0), 'library_shelf': (3, 3, 1), 'archive_shelf': (3, 3, 1),
-              'school_desk': (1, 1, 1), 'reading_table': (3, 1, 1), 'lesson_board': (2, 3, 1), 'lumen_fern': (1, 2, 1), 'crew_board': (2, 3, 1), 'arcade': (2, 3, 1), 'bookshelf_steel': (2, 3, 1)})
+              'school_desk': (1, 1, 1), 'reading_table': (3, 1, 1), 'lesson_board': (2, 3, 1), 'lumen_fern': (1, 2, 1), 'crew_board': (2, 3, 1), 'arcade': (2, 3, 1), 'bookshelf_steel': (2, 3, 1),
+              'med_bed': (2, 3, 2), 'bed_monitor': (1, 2, 1), 'med_cabinet': (2, 3, 1), 'med_scanner': (2, 3, 1),
+              'lab_bench': (2, 2, 1), 'supply_counter': (2, 2, 1), 'doctor_desk': (3, 2, 1),
+              'lumber_rack': (3, 3, 1), 'tool_wall': (3, 3, 1), 'plastic_moulder': (2, 3, 1), 'carpentry_bench': (2, 2, 1),
+              'saw_table': (2, 2, 1), 'half_cabinet': (2, 3, 1), 'chair_stack': (1, 2, 1), 'pellet_crates': (2, 2, 1),
+              'fabricator': (3, 3, 1), 'parts_shelf': (3, 3, 1), 'welding_station': (2, 3, 1), 'robot_frame': (3, 3, 1),
+              'tinker_bench': (3, 2, 1), 'schematic_table': (2, 2, 1), 'lathe': (3, 2, 1), 'scrap_bin': (2, 2, 1)})
 
 DINING = ('hotel/dining_mineral_mix', None)
 DECK = ('home/deck', None)
@@ -46,6 +65,7 @@ CARPET = ('home/carpet', None)
 SLATE = ('home/slate', None)
 NAVY = ('home/navy', None)
 KITCHEN_TILE = ('hotel/kitchen_ceramic_mix', None)
+CLINIC = ('home/clinic', None)
 
 
 class PublicRoom(Home):
@@ -323,6 +343,63 @@ def build_library(g):
     m.finish()
 
 
+def build_medbay(g):
+    """Maren's medbay (old room 11 x 10, door at x 5), four tiles wider on the east for her desk, the medicine
+    cabinet and the scanner. Three beds head to the back wall, a monitor between each (patients sit on the foot of
+    their bed: Artie and Ana's first days, where you wake in the prologue); the lab bench in the middle (Maren's 8,
+    Quill's 2); Quill's supply counter on the left, where he sorts; Maren's desk on the right."""
+    m = PublicRoom(g, 'medbay', 'Medbay', 11, 10, 5, {'o': CLINIC}, size=(19, 14))
+    r = m.r
+    m.area('Medbay', 3, 3, 15, 10, 'o')
+    for x in (3, 6, 9):
+        m.p('med_bed', x, 2, 'Medbay bed', 'look')                  # residents still sit on it (main.gd SEATS)
+    for x in (5, 8, 11):
+        m.p('bed_monitor', x, 2, 'Bedside monitor', 'look')
+    m.p('med_cabinet', 12, 1, 'Medicine cabinet', 'look')          # set back into the wall a tile
+    m.p('med_scanner', 14, 1, 'Diagnostic scanner', 'look')
+    m.p('supply_counter', 3, 7, 'Supply counter', 'look')
+    m.p('lab_bench', 9, 7, 'Lab bench', 'look')
+    m.p('doctor_desk', 13, 7, "Maren's desk", 'look')
+    m.p('chair_n', 14, 8, "Patient's chair [N]", 'seat', 'Sit')
+    m.p('potted_plant', 12, 8, 'Potted plant')
+    m.finish()
+
+
+def build_furn(g):
+    """Tobbin's furniture workshop (old room 9 x 10, door at x 4), four tiles wider on the east. His bench is where
+    the old plan had him (his 2: he builds at it facing left, you hold the frame from below); the middle is left
+    open for the chair under the sheet (his 8, a cutscene sprite)."""
+    m = PublicRoom(g, 'furn', 'Furniture workshop', 9, 10, 4, {'o': DECK}, size=(17, 14))
+    r = m.r
+    m.area('Furniture workshop', 3, 3, 13, 10, 'o')
+    m.p('lumber_rack', 3, 1, 'Timber rack', 'look')
+    m.p('tool_wall', 7, 1, 'Tool wall', 'look')
+    m.p('plastic_moulder', 11, 1, 'Plastic moulder', 'look')
+    m.p('carpentry_bench', 4, 4, "Tobbin's bench", 'look')
+    m.p('saw_table', 10, 5, 'Bench saw', 'look')
+    m.p('half_cabinet', 12, 7, 'Half-built cabinet', 'look')
+    m.p('chair_stack', 9, 8, 'Stacked chairs', 'look')
+    m.p('pellet_crates', 3, 8, 'Crates of plastic pellets', 'look')
+    m.finish()
+
+
+def build_fab(g):
+    """Tikka's fabrication shop (old room 12 x 10, door at x 4), four tiles wider on the east. She tinkers at her
+    bench of an evening (old spot 5,5) with Sesska at its end (7,5), both moved to the bench (RESPOT)."""
+    m = PublicRoom(g, 'fab', 'Fabrication shop', 12, 10, 4, {'o': SLATE}, size=(20, 14))
+    r = m.r
+    m.area('Fabrication shop', 3, 3, 16, 10, 'o')
+    m.p('fabricator', 3, 1, 'Fabricator', 'look')
+    m.p('parts_shelf', 7, 1, 'Parts shelf', 'look')
+    m.p('welding_station', 11, 1, 'Welding cart', 'look')
+    m.p('robot_frame', 14, 1, 'Half-built maintenance bot', 'look')
+    m.p('tinker_bench', 7, 5, "Tikka's bench", 'look')
+    m.p('schematic_table', 12, 6, 'Holo table', 'look')
+    m.p('lathe', 13, 8, 'Lathe', 'look')
+    m.p('scrap_bin', 3, 8, 'Scrap bin', 'look')
+    m.finish()
+
+
 def build(g):
     saved = survey.WALKABLE
     survey.WALKABLE = '.shafkoteuj'
@@ -332,4 +409,7 @@ def build(g):
     build_weaver(g)
     build_armoury(g)
     build_library(g)
+    build_medbay(g)
+    build_furn(g)
+    build_fab(g)
     survey.WALKABLE = saved
