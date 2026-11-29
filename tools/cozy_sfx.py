@@ -19,7 +19,7 @@ colour, so repeats never sound the same (main.gd plays a random take of name_1..
   page_turn_1..3     the journal and books: one page turning over
   furnace_load_1..2  ore tipped in, then the flame catching
   furnace_fire.ogg   a seamless crackling loop played near a lit furnace
-  step_base_1..6     the one footstep: a light, gritty tap, like a shoe on a packed path
+  (step_base moved to tools/el_sounds.py on 29 Nov: Zachary's new pick, a soft brushed-cymbal step)
 
 Output: 44.1 kHz mono Ogg Vorbis in audio/.
 Usage: python3 -I tools/cozy_sfx.py [GAME_DIR] [NAME ...]   (default: all)
@@ -320,7 +320,7 @@ SOUNDS = {  # name: (maker, takes)
     "click": (click, 3), "ui_select": (ui_select, 3), "page_tick": (page_tick, 4), "hotbar": (hotbar, 3),
     "inv_pick": (inv_pick, 3), "inv_drop": (inv_drop, 3), "datapad_open": (datapad_open, 1),
     "talk": (talk, 4), "type_tick": (type_tick, 3), "drink": (drink, 2), "letter_open": (letter_open, 2), "page_turn": (page_turn, 3),
-    "furnace_load": (furnace_load, 2), "furnace_fire": (furnace_fire, 0), "step_base": (step_base, 6),
+    "furnace_load": (furnace_load, 2), "furnace_fire": (furnace_fire, 0),
 }
 
 
