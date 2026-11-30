@@ -420,12 +420,13 @@ func _paint() -> void:
 func _paint_free() -> void:
 	var s := screen
 	var reach: Array = linked()
-	# every other link as faint dots; the jumps you can make from here as green dashes crawling out from your ship,
-	# brighter and thicker for the one pointed at or picked (FTL's beacon map)
+	# every jump on the map as a white segmented line, so you can plan a route (30 Nov, Zachary, after FTL's beacon
+	# map); the jumps you can make from here in green, crawling out from your ship, brighter and thicker for the one
+	# pointed at or picked
 	for i in range(route.size()):
 		for j in route[i]["links"]:
 			if int(j) > i and not (i == at and reach.has(int(j))) and not (int(j) == at and reach.has(i)):
-				_dashed(stop_pos(i), stop_pos(int(j)), Color(0.75, 0.8, 0.78, 0.2), 1.0, 1.0, 4.0, 7.0)
+				_dashed(stop_pos(i), stop_pos(int(j)), Color(0.94, 0.93, 0.9, 0.62), 1.5, 4.0, 3.0, 8.0)
 	if moving == 0.0:
 		for i in reach:
 			var to: Vector2 = stop_pos(int(i))
