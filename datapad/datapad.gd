@@ -17,7 +17,7 @@ signal discard_requested(item_id: String, amount: int)
 signal quit_requested
 signal resume_requested
 signal slots_swapped(a: int, b: int)
-signal storage_moved(item_id: String, to_chest: bool)
+signal storage_moved(item_id: String, to_chest: bool, amount: int)   # amount -1: the whole stack
 # A little interface sound for a press that doesn't already make one (25 Nov): page turns, picking an item up and
 # putting it down in the bag, hotbar slots, choosing things in a list. Page changes click through menu_changed.
 signal ui_sound(sound_name: String)
@@ -307,7 +307,7 @@ func set_storage(chest_list: Array, bag_list: Array) -> void:
 	storage_chest = chest_list.duplicate(true)
 	storage_bag = bag_list.duplicate(true)
 	storage_page_bag = clampi(storage_page_bag, 0, maxi(0, ceili(storage_bag.size()/4.0)-1))
-	storage_page_chest = clampi(storage_page_chest, 0, maxi(0, ceili(storage_chest.size()/4.0)-1))
+	storage_page_chest = clampi(storage_page_chest, 0, maxi(0, ceili(storage_chest.size()/float(CHEST_COLS*CHEST_ROWS))-1))
 	if page == "Storage": refresh()
 
 var _recap_t := 0.0
@@ -435,7 +435,7 @@ func refresh() -> void:
 	for h in hits:
 		if h[0] == _focus_id or h[0] == _hover_id:
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
-	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping"] and geode_finds.is_empty(): _page_tip()
+	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -1396,28 +1396,64 @@ func _calendar() -> void:
 	for i in wrapped.size():
 		_txt(bx+8,by+24+i*16,str(wrapped[i]),"label",IVORY)
 
-func _storage() -> void:
-	_heading(storage_name,"STORAGE")
-	_txt(70,146,"YOUR BAG","micro",MUTED)
-	_txt(392,146,"IN THE CHEST","micro",MUTED)
-	_storage_column(storage_bag,storage_page_bag,69,"store","Store","store_pages")
-	_storage_column(storage_chest,storage_page_chest,391,"take","Take","take_pages")
+# A chest (30 Nov, Stardew-style): what's in it as a grid on top, your pack below. Click a stack to move all of it
+# across; Shift-click moves half. Hover for its card. "Add matching" puts in everything you carry that the chest
+# already holds. The hotel desk's storage and pantry use this too.
+const CHEST_COLS := 12
+const CHEST_ROWS := 3
 
-func _storage_column(list: Array, current: int, x: int, action: String, label: String, pager: String) -> void:
-	_pager(pager,x,350,list.size(),current,305)
-	if list.is_empty():
-		_txt(x+4,170,"Nothing here","body",MUTED)
-		return
-	var first:=current*4
-	for i in range(first,mini(first+4,list.size())):
-		var v:Array=list[i]
-		var y:=166+(i-first)*45
-		_rect(x,y,305,40,"#f0eee7")
-		_bevel(x,y,305,40,"#fffdf5","#d8d1c3")
-		_img(str(v[0]),x+9,y+3,33,33)
-		_txt(x+50,y+9,str(catalog[v[0]][0]) if catalog.has(v[0]) else str(v[0]),"strong")
-		_right(x+226,y+10,"x"+str(int(v[1])),"label",MUTED)
-		_btn(action+"/"+str(i),x+232,y+7,64,25,label,true)
+func _storage() -> void:
+	_heading(storage_name,"")
+	_rect(76,129,108,7,"#f8f7f1")
+	var per:=CHEST_COLS*CHEST_ROWS
+	var pages:=maxi(1,ceili(storage_chest.size()/float(per)))
+	storage_page_chest=clampi(storage_page_chest,0,pages-1)
+	_txt(66,130,"IN THE CHEST","micro",MUTED)
+	_txt(142,130,"CLICK: MOVE THE STACK    SHIFT-CLICK: HALF","micro",MUTED)
+	if pages>1:
+		_btn("take_pages/prev",604,127,28,17,"<",false,storage_page_chest>0)
+		_txt(640,130,"%d/%d"%[storage_page_chest+1,pages],"micro",MUTED)
+		_btn("take_pages/next",672,127,28,17,">",false,storage_page_chest+1<pages)
+	for k in per:
+		var i:=storage_page_chest*per+k
+		var x:=66+(k%CHEST_COLS)*53
+		var y:=146+floori(k/float(CHEST_COLS))*42
+		var has:=i<storage_chest.size()
+		_img("slot_rest" if has else "slot_empty",x,y,50,40)
+		if not has: continue
+		var v:Array=storage_chest[i]
+		_img(str(v[0]),x+10,y+5,30,30)
+		if int(v[1])>1: _stack_count(x+47,y+27,int(v[1]))
+		_hit("take/"+str(i),x,y,50,40)
+	if storage_chest.is_empty():
+		_txt(70,158,"Empty. Click something in your pack to put it in.","label",MUTED)
+	# your pack
+	_rect(66,273,636,1,RULE)
+	_txt(66,278,"YOUR PACK","micro",MUTED)
+	var matching:=false
+	for e in storage_chest:
+		if int(item_counts.get(str(e[0]),0))>0: matching=true
+	_btn("storeall",580,275,120,17,"Add matching",false,matching)
+	for k in 24:
+		var x:=66+(k%12)*53
+		var y:=292+floori(k/12.0)*42
+		var id:=_bag_item(k)
+		_img("slot_empty" if id=="" else "slot_rest",x,y,50,40)
+		if k<8 and hints: _txt(x+3,y+1,str(k+1),"micro",MUTED)
+		if id=="": continue
+		_img(id,x+10,y+5,30,30)
+		var n:=int(item_counts.get(id,0))
+		if n>1: _stack_count(x+47,y+27,n)
+		_hit("storeslot/"+str(k),x,y,50,40)
+
+func _storage_tip(id: String, n: int, where: String) -> void:
+	if id=="" or not catalog.has(id): return
+	var obj:Array=catalog[id]
+	var rows:Array=[["title",str(obj[0])],["sub",str(obj[2]).to_upper()]]
+	if str(obj[3])!="": rows.append(["text",str(obj[3]),TIP_DIM])
+	rows.append(["rule"])
+	rows.append(["pair",where,str(n),TIP_TEXT])
+	_tip(rows,220)
 
 # The day summary (30 Nov, after Stardew's): what the shipping crate and the hotel made overnight, a line per kind
 # (shop sales aren't counted), each with a + that opens what made it up on the right. The hotel's line opens on
@@ -1942,11 +1978,20 @@ func _activate(id: String) -> void:
 			else: _geode_next()
 			return
 		"store_pages":storage_page_bag=clampi(storage_page_bag+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_bag.size()/4.0)-1))
-		"take_pages":storage_page_chest=clampi(storage_page_chest+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_chest.size()/4.0)-1))
-		"store","take":
-			var lst:Array=storage_bag if pair[0]=="store" else storage_chest
+		"take_pages":storage_page_chest=clampi(storage_page_chest+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_chest.size()/float(CHEST_COLS*CHEST_ROWS))-1))
+		"take":
 			var si:=arg.to_int()
-			if si>=0 and si<lst.size():storage_moved.emit(str(lst[si][0]),pair[0]=="store")
+			if si>=0 and si<storage_chest.size():
+				var have:=int(storage_chest[si][1])
+				storage_moved.emit(str(storage_chest[si][0]),false,maxi(1,have/2) if Input.is_key_pressed(KEY_SHIFT) and have>1 else -1)
+		"storeslot":
+			var sid:=_bag_item(arg.to_int())
+			if sid!="":
+				var have2:=int(item_counts.get(sid,0))
+				storage_moved.emit(sid,true,maxi(1,have2/2) if Input.is_key_pressed(KEY_SHIFT) and have2>1 else -1)
+		"storeall":
+			for e in storage_chest.duplicate():
+				if int(item_counts.get(str(e[0]),0))>0: storage_moved.emit(str(e[0]),true,-1)
 		"materials": material_page+=1 if arg=="next" else -1
 		"recipe":
 			recipe_index=arg.to_int()
@@ -1990,7 +2035,7 @@ func _activate(id: String) -> void:
 # Which sound a press makes, worked out before it happens (a bag slot picks up or puts down depending on _held).
 # Presses that open a page, use or craft something, or move things to a chest are left to the game, which plays
 # its own sound for those.
-const QUIET_PRESSES := ["open","resume","settings","emote","back","advance","use","craft","store","take","shop",
+const QUIET_PRESSES := ["open","resume","settings","emote","back","advance","use","craft","store","take","storeslot","storeall","shop",
 		"quest_map","trash","quit","gear","relictab"]
 func _press_sound(what: String, arg: String) -> String:
 	if QUIET_PRESSES.has(what): return ""
@@ -2359,6 +2404,12 @@ func _page_tip() -> void:
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
 	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
 	elif page=="Shipping" and kind=="shipslot": _ship_tip(arg.to_int())
+	elif page=="Storage" and kind=="take":
+		var ti:=arg.to_int()
+		if ti<storage_chest.size(): _storage_tip(str(storage_chest[ti][0]),int(storage_chest[ti][1]),"IN THE CHEST")
+	elif page=="Storage" and kind=="storeslot":
+		var bid:=_bag_item(arg.to_int())
+		_storage_tip(bid,int(item_counts.get(bid,0)),"IN YOUR PACK")
 
 func _item_tip(id:String) -> void:
 	if id=="" or not catalog.has(id): return

@@ -5815,21 +5815,28 @@ func chest_items(key: String) -> Dictionary:
 
 
 # Move a whole stack between the bag and a chest.
-func chest_move(key: String, item: String, to_chest: bool) -> void:
+# amount: how many to move (-1, or more than there are: all of them; Shift-click on the chest page moves half)
+func chest_move(key: String, item: String, to_chest: bool, amount: int = -1) -> void:
 	if key == "" or (not placed_nodes.has(key) and not key in [HotelScript.PANTRY, HotelScript.DESK_STORE]):   # or the hotel's
 		return
 	var c: Dictionary = chest_items(key).duplicate()
 	if to_chest:
 		var n: int = _count(item)
+		if amount > 0:
+			n = mini(n, amount)
 		if n <= 0:
 			return
 		_give(item, -n)
 		c[item] = int(c.get(item, 0)) + n
 	else:
 		var n: int = int(c.get(item, 0))
+		if amount > 0:
+			n = mini(n, amount)
 		if n <= 0:
 			return
-		c.erase(item)
+		c[item] = int(c[item]) - n
+		if int(c[item]) <= 0:
+			c.erase(item)
 		_give(item, n)
 	chests[key] = c
 
