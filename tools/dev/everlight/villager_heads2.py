@@ -111,19 +111,20 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
     out = rec.copy()
     if stretch:
         don = _stretch(don, stretch)
+    rec0 = rec.copy()
     for row in range(rec.shape[0] // FH):
         fr = {}
         for col in range(4):
             fr[col] = (out[row * FH:(row + 1) * FH, col * FW:(col + 1) * FW],
                        don[row * FH:(row + 1) * FH, col * FW:(col + 1) * FW])
         # chins from the front view (the back view has no face)
-        cr = chin(face(fr[0][0], skin_r, hairline_r[0]))
+        cr = chin(face(rec0[row * FH:(row + 1) * FH, 0:FW], skin_r, hairline_r[0], bottom=21))
         def dface(col, D):
             ref = don[0:FH, col * FW:(col + 1) * FW]
             if don_faces is None:
                 # the standing frame's face, found by colour, moved with the walking frame's bob (a walking
                 # frame's own face can't always be found: an arm or the hair crosses it)
-                m0 = face(ref, skin_d, hairline_d[col])
+                m0 = face(ref, skin_d, hairline_d[col], bottom=20)   # (an open collar's skin is not face)
                 b = _bob(D, ref)
                 m = np.zeros((FH, FW), bool)
                 if b >= 0:
@@ -138,21 +139,35 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
                     m[y + b, x0:x1 + 1] = True
             return m & (D[..., 3] > 0)
         cd = chin(dface(0, fr[0][1]))
-        # (a hand-drawn face mask's chin is its last row)
+        if cr is None or cd is None:
+            continue
+        # chin on chin, so the neck is the base resident's own length; if the donor's head is then shorter than
+        # the base resident's, its hair is made that many rows taller (rows near the crown doubled), so the
+        # villager keeps the base resident's height too
+        dy = cr - cd
+        need = (_toprow(fr[0][1]) + dy) - _toprow(rec0[row * FH:(row + 1) * FH, 0:FW])
+        if need < 0:
+            dy -= need                            # a taller donor head sits a row lower instead of standing out
+        if need > 0:
+            for col in range(4):
+                D = fr[col][1].copy()
+                for k in range(need):
+                    d = _toprow(D) + 3 + k
+                    D[0:d] = D[1:d + 1].copy()
+                fr[col] = (fr[col][0], D)
         for col in range(4):
             R, D = fr[col]
             ref = 0 if col == 1 else col
             if col != 1:
-                fmr = face(fr[col][0], skin_r, hairline_r[col]); fmd = dface(col, D)
+                fmr = face(rec0[row * FH:(row + 1) * FH, col * FW:(col + 1) * FW], skin_r, hairline_r[col], bottom=21)
+                fmd = dface(col, D)
                 cr_, cd_ = chin(fmr), chin(fmd)
             else:
                 fmd = np.zeros((FH, FW), bool)
                 cr_, cd_ = cr, cd
             if cr_ is None or cd_ is None:
                 continue
-            # one shift for every view of this row (a per-view chin put the side heads two rows high): the
-            # front view's top of head on the recipient's, so the villager keeps the base resident's height
-            dy = _toprow(fr[0][0]) - _toprow(fr[0][1])
+            # (one shift, dy, for every view of the row: a per-view chin put the side heads two rows high)
             last = cd_ + neck_rows                # the donor's head and a little neck
             hair, skin = set(), set()
             for y in range(last + 1):
@@ -175,22 +190,26 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
             # only its neck stays (and the outline beside it)
             top_keep = cd_ + dy + 1 + neck_rows
             R[0:top_keep] = 0
-            if col != 1:
-                # the neck's width just under the old chin; above it, only that column of neck is kept
-                orig = rec[row * FH:(row + 1) * FH, col * FW:(col + 1) * FW]
-                nx = [x for y in range(cr_ + 1, min(FH, cr_ + 3)) for x in range(FW)
-                      if orig[y, x, 3] and skin_r(tuple(int(v) for v in orig[y, x, :3]))]
-                n0, n1 = (min(nx), max(nx)) if nx else (FW, -1)
-                for y in range(top_keep, min(FH, cr_ + 1)):
-                    for x in range(FW):
-                        if x < n0 or x > n1:
-                            R[y, x] = 0
-                    if n1 >= n0:                  # its outline either side
-                        for x in (n0 - 1, n1 + 1):
-                            if 0 <= x < FW:
-                                R[y, x, :3] = outline_col; R[y, x, 3] = 255
-                        for x in range(n0, n1 + 1):   # neck skin, from the row just below the chin
-                            R[y, x] = orig[min(FH - 1, cr_ + 1), x]
+            if col != 1 or True:
+                # between the new chin and the old one: a neck, drawn in the new skin under the middle of the new
+                # chin, and nothing else (the old jaw and its dark chin shadow made the head look as if it floated)
+                cx = [x for x in range(FW) if fmd[cd_, x]] if (col != 1 and cd_ < FH) else []
+                mid = (min(cx) + max(cx)) // 2 if cx else (FW // 2 if col < 2 else (FW // 2 + (2 if col == 2 else -2)))
+                half = 2
+                for y in range(top_keep, min(FH, cr_ + 2)):
+                    # stop where the body (its collar) begins: a row of the recipient wider than a neck
+                    row_px = [x for x in range(FW) if R[y, x, 3]]
+                    if y > cr_ and row_px and max(row_px) - min(row_px) > 8:
+                        break
+                    R[y] = 0
+                    for x in range(mid - half, mid + half + 1):
+                        R[y, x, :3] = skin_ramp[0] if y == top_keep else skin_ramp[1]; R[y, x, 3] = 255
+                    for x in (mid - half - 1, mid + half + 1):
+                        R[y, x, :3] = outline_col; R[y, x, 3] = 255
+            for y in range(top_keep, min(FH, top_keep + 6)):   # stray one-row lines left from the old hair
+                for x in range(FW):
+                    if R[y, x, 3] and not R[y - 1, x, 3] and (y + 1 >= FH or not R[y + 1, x, 3]):
+                        R[y, x] = 0
             for y in range(last + 1):
                 ty = y + dy
                 if not 0 <= ty < FH:

@@ -366,8 +366,14 @@ def ilvessa():
             return None                           # outlines, her blue eyes
         hairy = (s_ < 0.13 and v > 0.7) or (near(h, 280, 345) and s_ >= 0.15)
         if hairy:
+            if fy >= 25:
+                return 'skin' if s_ >= 0.13 else None
             if fy >= 22:
-                return 'skin' if not (s_ < 0.13) else None
+                # the bob's ends lie on her shoulders: with her new head they are part of her coat, but her neck stays
+                neck = {0: (9, 14), 1: (9, 14), 2: (8, 12), 3: (11, 15)}[col]
+                if neck[0] <= fx <= neck[1] and fy <= 24:
+                    return 'skin' if s_ >= 0.13 else None
+                return 'coat'
             box = FACE.get(col)
             if box and box[0] <= fx <= box[1] and box[2] <= fy <= box[3]:
                 return 'skin' if s_ >= 0.13 else None
