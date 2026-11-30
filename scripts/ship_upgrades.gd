@@ -2,7 +2,8 @@ extends CanvasLayer
 # The ship screen (23 Nov 2026; mock-up upgrades_systems_x2.png / upgrades_hull_x2.png, approved by Zachary: "I like
 # the pre upgrade before you set out. Should have a ship selector menu when you get multiple ships so you can
 # upgrade each"). Opens from Freya's workbench in the Shuttle Bay, from the crew board there (on the Crew tab, with
-# hirelings), or from the jump map as a field refit (no switching ships or hiring out there).
+# hirelings), or out on a flight as a field refit (no switching ships or hiring out there): the jump map's Upgrade
+# ship button, and the same button on the window after a fight or a stop where nothing attacks (30 Nov).
 #   Systems      - each system's level, bought with Scrip and salvage (ShipData.SYSTEM_UPGRADES, system_cost)
 #   Hull & tank  - reactor bars, hull plating, the fuel tank (opens rings 4 and 5), the tether (crewed ships)
 #   Crew         - who flies with you on a crewed ship: Freya and Ana at 6 hearts, hired crew, and the board

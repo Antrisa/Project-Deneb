@@ -112,6 +112,14 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		_continue()
 	elif id == "solo":
 		world.ask_fly_solo()             # leave the co-op run (asked first)
+	elif id == "upgrade" and _can_upgrade():
+		world.ship_upgrades.open_at("field")     # over this window; leaving it brings you back here
+
+
+# FTL's Ship button (Zachary, 30 Nov): upgrade the ship out here whenever nothing's about to attack. That's the
+# window after a fight (the salvage) and any stop's outcome that doesn't end in one.
+func _can_upgrade() -> bool:
+	return world.ship_upgrades != null and showing_window and not outcome.is_empty() and str(outcome.get("fight", "")) == ""
 
 
 func _choose(i: int) -> void:
@@ -230,6 +238,8 @@ func _paint() -> void:
 			s.text_fit(gx, y + (gi % rows) * LINE, wide * 0.5 - 16.0 if gains.size() > 6 else wide - 22.0, str(g[0]), "label", Color(g[1]).darkened(0.35))
 		_status("Click Continue.")
 		s.shift(s.bottom_right())
+		if _can_upgrade():
+			s.button("upgrade", Rect2(513, 388, 106, 22), "Upgrade ship", false, "label", true)
 		s.solid_button("continue", Rect2(625, 388, 82, 22), "Continue")
 		s.shift(Vector2.ZERO)
 

@@ -460,8 +460,10 @@ func _paint_side(n: int) -> void:
 		s.button("beacon", Rect2(488, 227, 108, 18), "Ollo trader" if trader_here() else "Call trader: 1 fuel", false, "micro", can_beacon())
 	else:
 		s.text(488, 231, "SCRIP %d" % int(world.credits), "micro", INK)
-	if free:
-		s.button("refit", Rect2(600, 227, 108, 18), "Refit ship", false, "micro", moving == 0.0)
+	# FTL's Ship button (Zachary, 30 Nov: "in the run you should be able to upgrade ship like in FTL when at an empty
+	# beacon or after a fight"): the upgrade screen, with what you carry, whenever you're on the map between stops.
+	# On the story flights too (it was free flights only).
+	s.button("refit", Rect2(600, 227, 108, 18), "Upgrade ship", false, "micro", moving == 0.0)
 	for i in range(KEY_KINDS.size()):
 		var kind2: Dictionary = ShipData.STOP_KINDS[KEY_KINDS[i]]
 		var x: float = 488.0 + (i % 2) * 110.0

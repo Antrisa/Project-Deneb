@@ -3146,6 +3146,7 @@ func open_run(stops: Array, run_seed: int) -> void:
 		_say("Sara", [
 			"Free flight. Today's stops are on your map, rings one to %s. Further out stays shut until you've a bigger tank." % ["one", "two", "three", "four", "five"][_rings_open() - 1],
 			"Each jump follows a gold line and uses one fuel cell. You choose the way.",
+			"Upgrade ship on the map fits anything you can pay for out here, the same as Freya's bench. It's there after a fight too.",
 			"[happy] And whenever you've had enough, fold home. It's free outside a fight, and you keep what you found.",
 		])
 
@@ -3164,6 +3165,7 @@ func coop_act(what: String, act_seed: int = 0, sync: Dictionary = {}) -> void:
 		run_rng.seed = act_seed
 		ship_event.close()             # whatever was still up on this game
 		ship_store.close()
+		_close_field_refit()
 		ship_map.visible = true
 		if fuel <= 0:
 			_toast("No fuel: you ride your partner's fold wake.")
@@ -3346,6 +3348,7 @@ func _coop_fight_try() -> void:
 	if base.has("seed"):
 		run_rng.seed = int(base["seed"])     # so the salvage afterwards is rolled the same on both games
 	run_enemy = str(base["enemy"])
+	_close_field_refit()               # (your partner's game started this fight while you were upgrading)
 	if base.has("nest_stage"):
 		nest_stage = int(base["nest_stage"])       # the Nest raid: which of its fights this is, as the host has it
 	battle.start(_my_fight(base), _fight_after(str(base.get("after", "run"))), ship_hull)
@@ -6691,6 +6694,12 @@ func clock_text(total_minutes: int) -> String:
 	return "%d:%02d %s" % [hour12, t % 60, "am" if hour24 < 12 else "pm"]
 
 
+# The upgrade screen opened out on a flight (the Upgrade ship button) comes down when something happens under it.
+func _close_field_refit() -> void:
+	if ship_upgrades != null and ship_upgrades.open and str(ship_upgrades.where) == "field":
+		ship_upgrades.close()
+
+
 # Any of the ship's screens is up: you're out on a flight.
 func _in_space() -> bool:
 	return (ship_map != null and ship_map.open) or (battle != null and battle.open) \
@@ -6724,6 +6733,7 @@ func _night_fold() -> void:
 	ship_map.close()
 	ship_event.close()
 	ship_store.close()
+	_close_field_refit()
 	run_stops = []
 	space_clock = 0.0
 	space_hailed = 0
