@@ -264,6 +264,8 @@ func show_page(key: String) -> void:
 	_pressed_item=""
 	_held=-1
 	if key!="Shop": geode_finds=[]
+	if page=="Relics" and key!="Relics": _relic_mark_seen()     # the stars you've seen full stop flaring
+	if key=="Relics" and page!="Relics": _rel_t=0.0
 	page = key
 	_focus_id = ""
 	_hover_id = ""
@@ -376,6 +378,7 @@ func notify_player(message: String) -> void:
 	refresh()
 
 func _process(delta: float) -> void:
+	if page=="Relics": _reliquary_tick(delta)
 	if page=="Shop": _geode_tick(delta)
 	if page=="Recap": _recap_tick(delta)
 	if _toast_seconds > 0:
@@ -408,12 +411,13 @@ func refresh() -> void:
 		if page == "Dialogue": _dialog()
 		if page == "Pause": _pause_menu()
 		if page == "Emotes": _emotes()
+	elif page=="Relics":
+		_reliquary()             # the Custodians' own screen, not the datapad's (30 Nov)
 	else:
 		_shell()
 		match page:
 			"Inventory": _inventory()
 			"Skills": _skills_page()
-			"Relics": _relic_page()
 			"Fish": _fish_page()
 			"Crafting": _craft()
 			"Map": _map_page()
@@ -436,9 +440,9 @@ func refresh() -> void:
 		_img(_bag_item(_held),int(_mouse_ui.x)-14,int(_mouse_ui.y)-14,29,29)
 	if _overlay!="": _overlay_draw()
 	for h in hits:
-		if h[0] == _focus_id or h[0] == _hover_id:
+		if h[0] == _focus_id or (h[0] == _hover_id and page != "Relics"):     # the Reliquary has its own glow
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
-	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage","Skills"] and geode_finds.is_empty(): _page_tip()
+	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage","Skills","Relics"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -522,6 +526,8 @@ func _paint_native() -> void:
 				# pack's sample art with the same name (laser, ration, quartz), so the game's own icons show.
 				var tx: Texture2D=extra_textures.get(c[1],Art.TEXTURES.get(c[1]))
 				_raster.draw_texture_rect(tx,Rect2(c[2],c[3],c[4],c[5]),false,Color(c[6]))
+			"l": _raster.draw_line(c[1],c[2],Color(c[3]),float(c[4]))
+			"p": _raster.draw_colored_polygon(c[1],Color(c[2]))
 			"t":
 				var x: int=c[1]
 				var value: String=c[3]
@@ -1969,7 +1975,7 @@ func _activate(id: String) -> void:
 			if not perk_offer_data.is_empty():
 				perk_chosen.emit(str(perk_offer_data.get("skill","")),arg)
 			return
-		"skillrow","skillpip": pass
+		"skillrow","skillpip","relicstar","relicbundle": pass
 		"relic_pages":
 			relic_index=clampi((floori(relic_index/4.0)+(1 if arg=="next" else -1))*4,0,custodians.size()-1)
 			bundle_index=0
@@ -2173,7 +2179,7 @@ func _press_sound(what: String, arg: String) -> String:
 		"shipslot","shipundo","shipall": return ""     # the game plays the crate's own sound
 		"hotrow": return "hotbar"
 		"perkpick","perkoffer": return ""
-		"skillrow","skillpip": return ""
+		"skillrow","skillpip","relicstar","relicbundle": return ""
 		"qty": return "" if arg=="go" else "click"
 	return "ui_select"
 
@@ -2523,6 +2529,8 @@ func _page_tip() -> void:
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
 	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
 	elif page=="Shipping" and kind=="shipslot": _ship_tip(arg.to_int())
+	elif page=="Relics" and kind=="relicstar": _relic_star_tip(arg.get_slice(":",0).to_int(),arg.get_slice(":",1).to_int())
+	elif page=="Relics" and kind=="relicbundle": _relic_bundle_tip(arg.to_int())
 	elif page=="Skills" and kind=="skillrow": _skill_tip(arg.to_int(),0)
 	elif page=="Skills" and kind=="skillpip": _skill_tip(arg.get_slice(":",0).to_int(),arg.get_slice(":",1).to_int())
 	elif page=="Storage" and kind=="take":
@@ -3067,3 +3075,237 @@ func _ship_tip(k: int) -> void:
 	else:
 		rows.append(["text","Bram doesn't buy this",TIP_BAD])
 	_tip(rows,200)
+
+# ---------------------------------------------------------------- the Reliquary (30 Nov)
+# Zachary: "not the terran datapad style but a more magical kind of purple and sparkely, looking kind of alien";
+# he picked mock-ups A and C together (docs/mockups/relic_AC.png). The Custodians' own screen, flush to the window's
+# edges: a violet lattice under a starfield, a glowing frame with gold filigree inside it, glyphs by the title. The
+# Custodians are crystal tabs down the left (three small stars: their bundles done; the ones not found yet "still
+# asleep"). The one picked: its crystal, name, how many are mended and what it says. Each bundle is a panel with
+# what it mends and a constellation of its items: a star lights gold once that item is all given, a line lights once
+# both its ends are, and a finished bundle's panel glows gold. Stars just completed flare the first time you look.
+# Point at a star for its card. No circles anywhere (Zachary's rule): diamonds, octagons and four-point stars.
+const REL_VIOLET := "#c9a8ff"
+const REL_GOLD := "#e8c77a"
+const REL_PALE := "#ffe9b8"
+const REL_INK := "#f2e8ff"
+const REL_SOFT := "#cbb8f2"
+const REL_DIM := "#8f7fc8"
+const REL_STARS := {1: [Vector2(0.5, 0.5)], 2: [Vector2(0.28, 0.25), Vector2(0.72, 0.78)],
+	3: [Vector2(0.22, 0.12), Vector2(0.8, 0.45), Vector2(0.32, 0.9)],
+	4: [Vector2(0.2, 0.1), Vector2(0.78, 0.2), Vector2(0.85, 0.82), Vector2(0.28, 0.9)],
+	5: [Vector2(0.18, 0.08), Vector2(0.72, 0.12), Vector2(0.9, 0.58), Vector2(0.5, 0.95), Vector2(0.12, 0.62)],
+	6: [Vector2(0.18, 0.08), Vector2(0.72, 0.12), Vector2(0.9, 0.58), Vector2(0.5, 0.95), Vector2(0.12, 0.62), Vector2(0.48, 0.48)]}
+var custodian_total := 6
+var _rel_t := 0.0
+var _rel_acc := 0.0
+var _rel_seen: Dictionary = {}      # "custodian/bundle/item" stars already seen full (so the new ones flare)
+
+func _line(x1: float, y1: float, x2: float, y2: float, col: String, w: float = 1.0) -> void:
+	commands.append(["l", Vector2(x1, y1), Vector2(x2, y2), col, w])
+func _poly(pts: PackedVector2Array, col: String) -> void:
+	commands.append(["p", pts, col])
+func _octa(x0: float, y0: float, x1: float, y1: float, c: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0+c, y0), Vector2(x1-c, y0), Vector2(x1, y0+c), Vector2(x1, y1-c), Vector2(x1-c, y1),
+		Vector2(x0+c, y1), Vector2(x0, y1-c), Vector2(x0, y0+c)])
+func _loop_line(pts: PackedVector2Array, col: String, w: float = 1.0) -> void:
+	for i in pts.size():
+		_line(pts[i].x, pts[i].y, pts[(i+1) % pts.size()].x, pts[(i+1) % pts.size()].y, col, w)
+# a glowing outline: a wide faint line under a thin bright one
+func _glow_loop(pts: PackedVector2Array, col: String, w: float = 1.2) -> void:
+	_loop_line(pts, col.substr(0, 7) + "30", w + 5.0)
+	_loop_line(pts, col.substr(0, 7) + "55", w + 2.0)
+	_loop_line(pts, col, w)
+# a four-point star of radius r
+func _star4(x: float, y: float, r: float, col: String) -> void:
+	var k := r * 0.22
+	_poly(PackedVector2Array([Vector2(x, y-r), Vector2(x+k, y-k), Vector2(x+r, y), Vector2(x+k, y+k), Vector2(x, y+r),
+		Vector2(x-k, y+k), Vector2(x-r, y), Vector2(x-k, y-k)]), col)
+func _alpha(col: String, a: float) -> String:
+	return col.substr(0, 7) + "%02x" % clampi(int(a * 255.0), 0, 255)
+
+func _reliquary_tick(delta: float) -> void:
+	_rel_t += delta
+	_rel_acc += delta
+	if _rel_acc >= 0.06:            # the twinkle: about 16 frames a second is plenty
+		_rel_acc = 0.0
+		refresh()
+
+func _relic_mark_seen() -> void:
+	for c in custodians:
+		for b in c.bundles:
+			for it in b.items:
+				if int(it[2]) >= int(it[1]): _rel_seen["%s/%s/%s" % [str(c.get("id", c.name)), str(b.name), str(it[0])]] = true
+
+func _reliquary() -> void:
+	var bx := float(_bounds.position.x)
+	var by := float(_bounds.position.y)
+	var bw := float(_bounds.size.x)
+	var bh := float(_bounds.size.y)
+	# the sky: a violet fall from top to bottom, the lattice, dust and twinkling stars
+	for i in 24:
+		var t := i / 23.0
+		_rect(bx, by + bh * i / 24.0, bw, bh / 24.0 + 1, "#%02x%02x%02xff" % [int(16 + 22 * t), int(9 + 10 * t), int(36 + 40 * t)])
+	var k := -bh
+	while k < bw:
+		_line(bx + k, by, bx + k + bh, by + bh, "#a078ff12")
+		_line(bx + k + bh, by, bx + k, by + bh, "#a078ff12")
+		k += 24.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 240:
+		_rect(bx + rng.randf() * bw, by + rng.randf() * bh, 1, 1, _alpha("#d2c8ff", rng.randf_range(0.2, 0.6)))
+	for i in 46:
+		var sx := bx + rng.randf() * bw
+		var sy := by + rng.randf() * bh
+		var sr: float = [1.4, 1.6, 2.0, 2.6, 3.6, 5.0][rng.randi() % 6]
+		var tw := 0.55 + 0.45 * sin(_rel_t * rng.randf_range(1.2, 3.0) + rng.randf() * 6.28)
+		var sc: String = ["#ffffff", "#ffe9b8", "#d8c2ff", "#9fe8ff"][rng.randi() % 4]
+		if sr > 3.0: _star4(sx, sy, sr * 2.2, _alpha(sc, 0.12 * tw))
+		_star4(sx, sy, sr, _alpha(sc, 0.9 * tw))
+	# the frame: glowing violet at the window's edge, gold filigree inside it
+	_glow_loop(_octa(bx + 3, by + 3, bx + bw - 3, by + bh - 3, 18), REL_VIOLET, 1.2)
+	_loop_line(_octa(bx + 9, by + 9, bx + bw - 9, by + bh - 9, 15), _alpha(REL_GOLD, 0.8), 1.0)
+	_star4(bx + bw / 2, by + 9, 6, REL_PALE)
+	_star4(bx + bw / 2, by + bh - 9, 6, REL_PALE)
+	# the title, its glyphs
+	_txt(32, 20, "THE RELIQUARY", "title", REL_INK)
+	var g := RandomNumberGenerator.new()
+	g.seed = 5
+	for i in 16:
+		var gx := 222.0 + i * 12.0
+		for s in 3:
+			_line(gx + [0, 5, 10][g.randi() % 3], 26 + [0, 6, 12][g.randi() % 3], gx + [0, 5, 10][g.randi() % 3], 26 + [0, 6, 12][g.randi() % 3], "#9b7ae0a0", 1.2)
+	_txt(33, 50, "WHAT THE CUSTODIANS ASK OF YOU", "micro", REL_GOLD)
+	_btn("back", 680, 392, 58, 19, "Close")
+	if custodians.is_empty():
+		_wrap(40, 90, 300, "Nothing here yet. Tar'Besh, at the museum on the Survey Level, wants to see you.", "body", REL_SOFT, 16)
+		return
+	relic_index = clampi(relic_index, 0, custodians.size() - 1)
+	# the Custodians, down the left
+	for i in maxi(custodian_total, custodians.size()):
+		var y := 70.0 + i * 52.0
+		var on := i == relic_index
+		var tab := PackedVector2Array([Vector2(28, y), Vector2(172, y), Vector2(184, y + 20), Vector2(172, y + 45), Vector2(28, y + 45)])
+		_poly(tab, "#3b2275e6" if on else "#21143fe6")
+		if on: _glow_loop(tab, REL_PALE, 1.0)
+		else: _loop_line(tab, "#5b3fa0", 1.0)
+		if i >= custodians.size():
+			_txt(44, y + 14, ". . . still asleep", "label", "#6d5a99")
+			continue
+		var c: Dictionary = custodians[i]
+		var face := "crystal_" + str(c.get("id", ""))
+		if extra_textures.has(face): _img(face, 34, y + 6, 24, 33)
+		var nm := str(c.name).trim_prefix("The ").get_slice(" of ", 0)      # "Sovereign", "Chancellor"...
+		_txt(64, y + 4, _clip(nm, 94, "strong"), "strong", REL_INK)
+		_txt(64, y + 27, _clip(str(c.wing).to_upper(), 94, "micro"), "micro", "#b9a3e8")
+		var done := 0
+		for bdl in c.bundles:
+			if str(bdl.get("state", "open")) == "done": done += 1
+		for s in 3:       # its bundles done: three small stars down the tab's point
+			_star4(167, y + 11 + s * 11, 3.4, REL_PALE if s < done else "#4b3d85")
+		_hit("relic/" + str(i), 28, y, 156, 45)
+	# the one picked
+	var cur: Dictionary = custodians[relic_index]
+	var cid := str(cur.get("id", cur.name))
+	if extra_textures.has("crystal_" + cid): _img("crystal_" + cid, 208, 64, 44, 61)
+	_txt(264, 63, str(cur.name), "mid", "#ffffff")
+	var mended := 0
+	for bd in cur.bundles:
+		if str(bd.get("state", "open")) == "done": mended += 1
+	_txt(265, 91, "%s   -   %d OF %d MENDED" % [str(cur.wing).to_upper(), mended, cur.bundles.size()], "micro", REL_GOLD)
+	var hello := str(cur.get("hello", ""))
+	if hello != "":
+		var hl := _wrap_lines("\"" + hello + "\"", 460, "label")
+		for li in mini(2, hl.size()): _txt(265, 106 + li * 14, str(hl[li]), "label", "#d9c8ff")
+	# the bundles: a panel each, with its constellation
+	var bundles: Array = cur.bundles
+	var n := bundles.size()
+	var pw := (528.0 - (n - 1) * 8.0) / maxf(1.0, n)
+	for bi in n:
+		var b: Dictionary = bundles[bi]
+		var x0 := 208.0 + bi * (pw + 8.0)
+		var x1 := x0 + pw
+		var y0 := 144.0
+		var y1 := 384.0
+		var finished := str(b.get("state", "open")) == "done"
+		var due := str(b.get("state", "open")) == "due"
+		_poly(_octa(x0, y0, x1, y1, 10), "#1c1240c0")
+		if finished: _glow_loop(_octa(x0, y0, x1, y1, 10), "#ffe3a8", 1.0)
+		else: _loop_line(_octa(x0, y0, x1, y1, 10), "#7d5cc4", 1.0)
+		var tl := _wrap_lines(str(b.name), int(pw - 20), "strong")
+		for li in mini(2, tl.size()): _txt(x0 + 11, y0 + 7 + li * 17, str(tl[li]), "strong", "#ffffff")
+		var ty := y0 + 9 + mini(2, tl.size()) * 17
+		_txt(x0 + 11, ty, "MENDED" if finished else ("MENDED TONIGHT" if due else "IT MENDS"), "micro", REL_GOLD if finished or due else "#a690e0")
+		var rl := _wrap_lines(str(b.reward), int(pw - 22), "label")
+		for li in mini(2, rl.size()):
+			var rline := str(rl[li])
+			if li == 1 and rl.size() > 2: rline = _clip(rline + " " + str(rl[2]), int(pw - 22), "label")   # the rest on its card
+			_txt(x0 + 11, ty + 14 + li * 13, rline, "label", REL_SOFT)
+		_hit("relicbundle/" + str(bi), x0, y0, pw, ty + 42 - y0)
+		# the constellation
+		var items: Array = b.items
+		var shape: Array = REL_STARS.get(clampi(items.size(), 1, 6), REL_STARS[3])
+		var area := Rect2(x0 + 26, ty + 62, pw - 52, y1 - (ty + 62) - 36)
+		var pts: Array = []
+		for s in mini(items.size(), shape.size()):
+			pts.append(area.position + area.size * (shape[s] as Vector2))
+		var full: Array = []
+		for s in pts.size(): full.append(int(items[s][2]) >= int(items[s][1]))
+		var links := pts.size() if pts.size() >= 3 else pts.size() - 1
+		for s in maxi(0, links):
+			var a: Vector2 = pts[s]
+			var e: Vector2 = pts[(s + 1) % pts.size()]
+			var lit: bool = full[s] and full[(s + 1) % pts.size()]
+			if lit: _line(a.x, a.y, e.x, e.y, _alpha(REL_GOLD, 0.3), 4.0)
+			_line(a.x, a.y, e.x, e.y, REL_GOLD if lit else "#4b3d85d0", 1.2)
+		for s in pts.size():
+			var p: Vector2 = pts[s]
+			var it: Array = items[s]
+			var lit2: bool = full[s]
+			var key := "%s/%s/%s" % [cid, str(b.name), str(it[0])]
+			var fresh := lit2 and not _rel_seen.has(key)
+			var pulse := 1.0 + (0.35 * maxf(0.0, sin(_rel_t * 5.0)) if fresh else 0.0)
+			if lit2:
+				_star4(p.x, p.y, 26.0 * pulse, _alpha(REL_PALE, 0.18))
+				_star4(p.x, p.y, 20.0 * pulse, _alpha(REL_PALE, 0.85))
+			else:
+				_star4(p.x, p.y, 17.0, "#5a49a090")
+			_poly(PackedVector2Array([Vector2(p.x, p.y - 12), Vector2(p.x + 12, p.y), Vector2(p.x, p.y + 12), Vector2(p.x - 12, p.y)]),
+				"#6a4fc0" if lit2 else "#2b1f5c")
+			var id := str(it[4]) if it.size() > 4 else ""
+			if id != "" and (catalog.has(id) or extra_textures.has(id)):
+				_img(id, p.x - 8, p.y - 8, 16, 16, "#ffffff" if lit2 else "#ffffff78")
+			else:
+				_star4(p.x, p.y, 5.0, REL_PALE if lit2 else REL_DIM)
+			# its name and count, on a dark plate so the lines don't run through them
+			var nm2 := _clip(str(it[0]), int(pw * 0.62), "label")
+			var cnt := "%d / %d" % [mini(int(it[2]), int(it[1])), int(it[1])]
+			var plate := maxf(_width(nm2, "label"), _width(cnt, "micro")) + 6.0
+			_rect(p.x - plate / 2.0, p.y + 14, plate, 29, "#1c1240d8")
+			_txt(p.x - _width(nm2, "label") / 2.0, p.y + 14, nm2, "label", REL_PALE if lit2 else "#b3a1e6")
+			_txt(p.x - _width(cnt, "micro") / 2.0, p.y + 28, cnt, "micro", REL_PALE if lit2 else REL_DIM)
+			_hit("relicstar/%d:%d" % [bi, s], p.x - 16, p.y - 16, 32, 32)
+
+func _relic_bundle_tip(bi: int) -> void:
+	if custodians.is_empty(): return
+	var cur: Dictionary = custodians[clampi(relic_index, 0, custodians.size() - 1)]
+	if bi < 0 or bi >= cur.bundles.size(): return
+	var b: Dictionary = cur.bundles[bi]
+	_tip([["title", str(b.name)], ["sub", "WHAT IT MENDS"], ["text", str(b.reward), TIP_TEXT]], 240)
+
+func _relic_star_tip(bi: int, s: int) -> void:
+	if custodians.is_empty(): return
+	var cur: Dictionary = custodians[clampi(relic_index, 0, custodians.size() - 1)]
+	if bi < 0 or bi >= cur.bundles.size(): return
+	var items: Array = cur.bundles[bi].items
+	if s < 0 or s >= items.size(): return
+	var it: Array = items[s]
+	var need := int(it[1])
+	var given := mini(int(it[2]), need)
+	var rows: Array = [["title", str(it[0])], ["sub", str(cur.bundles[bi].name).to_upper()], ["rule"],
+		["pair", "GIVEN", "%d of %d" % [given, need], TIP_GOOD if given >= need else TIP_TEXT]]
+	if given < need:
+		rows.append(["pair", "YOU HAVE", str(int(it[3])), TIP_GOOD if int(it[3]) >= need - given else TIP_TEXT])
+		rows.append(["text", "Give it at the Custodian's crystal.", TIP_DIM])
+	_tip(rows, 220)

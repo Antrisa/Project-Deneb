@@ -9262,12 +9262,14 @@ func reliquary_list() -> Array:
 			for item in b["items"]:
 				var given: int = int(relic_given.get("%s/%s/%s" % [cid, str(b["id"]), str(item)], 0))
 				var nm: String = str(ItemData.ITEMS[item]["name"]) if ItemData.ITEMS.has(item) else str(item)
-				items.append([nm, int(b["items"][item]), given, _count(str(item))])
+				items.append([nm, int(b["items"][item]), given, _count(str(item)), str(item)])   # the item id last (its picture)
 			for kind in b.get("kills", {}):
 				var nm2: String = str(MOB_NAMES.get(kind, [kind, kind])[1]).capitalize() + " beaten"
-				items.append([nm2, int(b["kills"][kind]), mini(int(hunt_kills.get(kind, 0)), int(b["kills"][kind])), 0])
+				items.append([nm2, int(b["kills"][kind]), mini(int(hunt_kills.get(kind, 0)), int(b["kills"][kind])), 0, ""])
 			bundles.append({"name": b["name"], "items": items, "reward": b["reward"], "state": bundle_state(str(cid), str(b["id"]))})
-		out.append({"name": c["name"], "wing": c["wing"], "bundles": bundles, "complete": custodian_complete(str(cid))})
+		# id, voice and its first words: the Reliquary screen shows its crystal and what it says (30 Nov)
+		out.append({"name": c["name"], "wing": c["wing"], "bundles": bundles, "complete": custodian_complete(str(cid)),
+			"id": str(cid), "voice": str(c.get("voice", "")), "hello": str((c.get("hello", [""]) as Array)[0]) if not (c.get("hello", []) as Array).is_empty() else ""})
 	return out
 
 

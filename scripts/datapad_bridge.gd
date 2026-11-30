@@ -15,6 +15,7 @@ const ShopData = preload("res://scripts/shop_data.gd")
 const PerkData = preload("res://scripts/perk_data.gd")
 const MapDataRef = preload("res://scripts/map_data.gd")
 const SkillDataRef = preload("res://scripts/skill_data.gd")
+const CustodianDataRef = preload("res://scripts/custodian_data.gd")
 const HEART_POINTS := 100          # friendship points per heart (main.gd FRIEND_PER_HEART, 22 Nov)
 const SEASONS := [["Spring", 28], ["Summer", 31], ["Autumn", 31], ["Winter", 31]]   # NPC master doc, section 2
 
@@ -235,6 +236,8 @@ func sync(modal: bool) -> void:
 			changed = true
 	# The Relics page: the Custodians' bundles (main.gd reliquary_list, 24 Nov)
 	var relics: Array = world.reliquary_list()
+	for c in relics:
+		_crystal_face(str(c.get("id", "")), str(c.get("voice", "")))
 	if relics != _sent.get("relics"):
 		_sent["relics"] = relics
 		pad.set_relics(relics)
@@ -1011,3 +1014,22 @@ func _on_discard(id: String, amount: int) -> void:
 func _on_quit() -> void:
 	world._save_game()
 	get_tree().quit()
+
+
+# The Reliquary's crystals (30 Nov): each Custodian's portrait cut to the crystal itself (art/portrait_<voice>.png is
+# 128 x 128 with a round backdrop; the crystal stands in its middle, x 28-100, y 14-114).
+func _crystal_face(cid: String, voice: String) -> void:
+	var key := "crystal_" + cid
+	if cid == "" or pad.extra_textures.has(key):
+		return
+	pad.custodian_total = CustodianDataRef.ORDER.size()
+	var path := "res://art/portrait_%s.png" % voice.to_lower()
+	if not ResourceLoader.exists(path):
+		return
+	var img: Image = (load(path) as Texture2D).get_image()
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	pad.extra_textures[key] = ImageTexture.create_from_image(img.get_region(Rect2i(28, 14, 72, 100)))
