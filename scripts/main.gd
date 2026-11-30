@@ -7690,6 +7690,10 @@ func send_mail(id: String, days: int = 1) -> void:
 
 # The morning post: every letter due by today goes in your mailbox. Returns how many came.
 func _deliver_mail() -> int:
+	if events_seen.has("tidelight_arrival"):           # Everlight's villagers write after you first land
+		send_mail("el_ilvessa_welcome", 0)
+		send_mail("el_corvin_wares", 2)
+		send_mail("el_wren_map", 4)
 	if FestivalData.on_day(day + 1) == "fishing_derby" and events_seen.has("tidelight_arrival"):
 		send_mail("derby_invite", 0)        # Moro: the derby is tomorrow (once you've been to Everlight)
 	if _sea_open() and not _flag("fishing_taught"):
@@ -9119,11 +9123,14 @@ func _custodian_fix(what: String) -> void:
 			_sync_cradles()
 		"timber_trade":
 			story_flags["timber_trade"] = true      # Okko ships duskwood to the station: Tobbin's wood line (29 Nov)
+			send_mail("el_okko_timber", 0)
 		"nightfall_quiet":
 			story_flags["nightfall_quiet"] = true   # half the Nightfall creatures stop coming back
+			send_mail("el_garo_hunt", 0)
 		"warden_home":
 			story_flags["warden_home"] = true
 			story_flags["ward_lamps"] = true        # the ward posts are lit along Nightfall's paths
+			send_mail("el_tavrin_ward", 0)
 			send_mail("tarbesh_warden", 0)
 			_sync_cradles()
 		"storm_ends":

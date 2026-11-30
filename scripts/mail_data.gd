@@ -559,6 +559,69 @@ const LETTERS := {
 		"sign": "Odile Venn, master of the Halfway",
 		"gift": {"nebula_grape_seeds": 5},
 	},
+	# Everlight Falls (30 Nov; scripts/main.gd _deliver_mail and _custodian_fix): after you first land, Ilvessa
+	# (the next morning), Corvin (three mornings on) and Wren (five); after each of the Warden's bundles, Okko
+	# (Kindling), Garo (The Hunt) and Tav'rin (The Ward). They come by the shuttle's mailbag.
+	"el_ilvessa_welcome": {
+		"from": "Elder Ilvessa",
+		"title": "From Everlight Falls",
+		"body": [
+			"{name},",
+			"The village has talked of nothing but you since you landed. Forgive us if we stared. It has been a long time since anyone came down out of the sky on purpose.",
+			"My door is open. There is a notice board in my house; the village pins up what it needs. Take a note when you are passing.",
+		],
+		"sign": "Ilvessa, for Everlight Falls",
+	},
+	"el_corvin_wares": {
+		"from": "Corvin",
+		"title": "Open for business",
+		"body": [
+			"Dear off-worlder,",
+			"My stall is the one with the good lamps. Duskwood plans, flower seeds, and one rare thing out of Nightfall every week, never the same twice.",
+			"Here's a taste. Sun-lilies grow on your side of the sky too, I'm told. Plant them, then come and buy more.",
+		],
+		"sign": "Corvin, Everlight's only merchant (and best)",
+		"gift": {"sun_lily_seeds": 3},
+	},
+	"el_wren_map": {
+		"from": "Wren",
+		"title": "You're on the map",
+		"body": [
+			"I drew the shuttle pad onto my map of the valley last night. It's the first new thing on it in years.",
+			"If you ever want to walk the Upper Lake, take the north-west trail past the falls. Watch the third step. Everyone falls down the third step.",
+		],
+		"sign": "Wren",
+	},
+	"el_okko_timber": {
+		"from": "Okko",
+		"title": "Timber",
+		"body": [
+			"The first crate of duskwood went up on the shuttle today. Your Tobbin wrote back. He has very small handwriting and a great many questions.",
+			"Here's a few lengths for yourself. Measure four times.",
+		],
+		"sign": "Okko",
+		"gift": {"hardwood": 6},
+	},
+	"el_garo_hunt": {
+		"from": "Old Garo",
+		"title": "Quieter nights",
+		"body": [
+			"I slept last night. All of it. First time since the storm.",
+			"You thinned them out properly. Don't let it go to your head; the gloamhound had a brother. Probably.",
+			"Take this. Moss from my window box. It keeps the crawlers off, or I tell myself it does.",
+		],
+		"sign": "Garo",
+		"gift": {"glow_moss": 4},
+	},
+	"el_tavrin_ward": {
+		"from": "Tav'rin",
+		"title": "THE LAMPS ARE LIT",
+		"body": [
+			"The ward lamps are lit all down the Nightfall paths. I walked the whole way to the clearing and back and nothing bit me. NOTHING.",
+			"Moro says I can go in on my own now. He said it like it hurt him. I'm going on Saturday.",
+		],
+		"sign": "Tav'rin (hunter)",
+	},
 	# The Fishing Derby (Summer 14, Everlight Falls; scripts/festival_data.gd): Moro's notice the morning before (sent
 	# once you've been to Everlight), and a note the morning after you've fished it.
 	"derby_invite": {
