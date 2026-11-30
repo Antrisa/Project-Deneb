@@ -432,6 +432,11 @@ func _paint_free() -> void:
 		for i in reach:
 			var to: Vector2 = stop_pos(int(i))
 			var hot_line: bool = int(i) == target or s.hovering(Rect2(to - Vector2(9, 9), Vector2(18, 18)))
+			if bool(route[int(i)].get("seen", false)):
+				# been there already (30 Nov, Zachary: dark, so you don't jump back by accident): a dim grey line
+				_dashed(stop_pos(at), to, Color(0.6, 0.62, 0.6, 0.75 if hot_line else 0.4), 1.5 if hot_line else 1.0,
+						4.0, 3.0, 8.0)
+				continue
 			_dashed(stop_pos(at), to, JUMP_GREEN if hot_line else Color(JUMP_GREEN, 0.7), 2.0 if hot_line else 1.5,
 					4.0, 3.0, 8.0, pulse * 0.8)
 	else:
@@ -443,13 +448,17 @@ func _paint_free() -> void:
 		var here: Vector2 = stop_pos(i)
 		var rad: float = 7.5 if str(stop["kind"]) == "special" else 5.6
 		var col: Color = kind["color"]
-		if bool(stop.get("seen", false)):
-			col = col.darkened(0.45)
+		var seen: bool = bool(stop.get("seen", false)) and i != at
+		if seen:
+			col = col.darkened(0.7)      # been there: dark, no pulse
 		_diamond(here, rad + 1.0, Color("20262a"))
 		_diamond(here, rad, col)
 		var hot := Rect2(here - Vector2(9, 9), Vector2(18, 18))
 		if reach.has(i) and moving == 0.0:
-			_diamond_ring(here, rad + 4.0 + sin(pulse * 5.0), GOLD, 1.5)
+			if seen:
+				_diamond_ring(here, rad + 4.0, Color(0.55, 0.57, 0.55, 0.6), 1.0)
+			else:
+				_diamond_ring(here, rad + 4.0 + sin(pulse * 5.0), GOLD, 1.5)
 			s.hit("stop/%d" % i, hot)
 			if s.hovering(hot):
 				named = i
@@ -462,7 +471,9 @@ func _paint_free() -> void:
 			var here2: Vector2 = stop_pos(i)
 			# above the stop, or below it when that would sit on the Landing
 			var y: float = here2.y - 23.0 if here2.distance_to(CENTER) > 40.0 * zoom else here2.y + 12.0
-			s.text_center(here2.x, y, str(route[i]["name"]).to_upper(), "micro", NAME_ON_MAP)
+			var been2: bool = bool(route[i].get("seen", false)) and i != at
+			s.text_center(here2.x, y, str(route[i]["name"]).to_upper() + ("  -  VISITED" if been2 else ""), "micro",
+					Color("9a9a90") if been2 else NAME_ON_MAP)
 	if _coop():
 		world.link.draw_cursor(s)
 
