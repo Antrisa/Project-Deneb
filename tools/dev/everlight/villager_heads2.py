@@ -4,8 +4,9 @@
 
 Zachary, 30 Nov: Corvin and Ilvessa needed their own hairstyles so they wouldn't be mistaken for Quill and Evarra,
 and hand-placed hair came out "all glitched". So, like their bodies, their heads now come from the game's artist:
-    Corvin    Owen's head (neat side-swept waves): his hair burgundy, his skin Corvin's teal, Quill's pointed ears
-    Ilvessa   Ana's head (swept over to one side, short at the nape): her hair cream, her skin mauve
+    Corvin    Artie's head (tousled waves): his hair burgundy, his skin Corvin's teal, Quill's pointed ears
+    Ilvessa   Owen's head (neat, soft waves close to the head): the hair cream, the skin mauve, pointed ears
+(Tried and dropped: Ana's fringe falls across her face; Freya's head is smaller and needed stretching.)
 Every pixel of a donor head is the artist's; only colours change, each shade moved to the same step of the new ramp,
 so the shading and outlines stay as drawn. The face is found as the bright skin joined to the middle of the head below
 the hairline, with the holes in it (eyes, brows, mouth) filled; the rest of the head is hair. Each frame's head sits
@@ -74,6 +75,19 @@ def _bob(f, ref):
     return best
 
 
+def _stretch(sheet, n):
+    """Makes each frame's hair n rows taller: rows 3 and 4 below the top of the head are doubled (pure hair in
+    every view), and everything above them moves up. The face and everything below stay where they are."""
+    a = sheet.copy()
+    for row in range(a.shape[0] // FH):
+        for col in range(4):
+            f = a[row * FH:(row + 1) * FH, col * FW:(col + 1) * FW]
+            for k in range(n):
+                d = _toprow(f) + 3 + k
+                f[0:d] = f[1:d + 1].copy()       # rows above d move up one; row d is doubled
+    return a
+
+
 def _toprow(f):
     ys = np.nonzero(f[..., 3].any(axis=1))[0]
     return int(ys.min()) if len(ys) else 0
@@ -90,11 +104,13 @@ def to_ramp(c, ramp, lo, hi):
 
 
 def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin_ramp, neck_rows=2, ears=None,
-               ear_skin=None, outline_v=0.17, face_hue=lambda h: h <= 45 or h >= 340, don_faces=None):
+               ear_skin=None, outline_v=0.17, outline_col=(30, 14, 24), stretch=None, dark_lines_to_skin=False, dark_to=None, face_hue=lambda h: h <= 45 or h >= 340, don_faces=None):
     """don_faces: {col: {row: (x0, x1)}}: the donor's face drawn by hand for its standing frames, where its hair
     falls across the face and the colours can't tell the two apart (Ana's fringe). Walking frames follow the bob."""
     """Puts the donor's head on the recipient. hairline_*: {view col: first row the face can start}."""
     out = rec.copy()
+    if stretch:
+        don = _stretch(don, stretch)
     for row in range(rec.shape[0] // FH):
         fr = {}
         for col in range(4):
@@ -160,11 +176,21 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
             top_keep = cd_ + dy + 1 + neck_rows
             R[0:top_keep] = 0
             if col != 1:
+                # the neck's width just under the old chin; above it, only that column of neck is kept
+                orig = rec[row * FH:(row + 1) * FH, col * FW:(col + 1) * FW]
+                nx = [x for y in range(cr_ + 1, min(FH, cr_ + 3)) for x in range(FW)
+                      if orig[y, x, 3] and skin_r(tuple(int(v) for v in orig[y, x, :3]))]
+                n0, n1 = (min(nx), max(nx)) if nx else (FW, -1)
                 for y in range(top_keep, min(FH, cr_ + 1)):
                     for x in range(FW):
-                        near_neck = any(0 <= x + d < FW and fmr[y, x + d] for d in (-1, 0, 1))
-                        if not near_neck:
+                        if x < n0 or x > n1:
                             R[y, x] = 0
+                    if n1 >= n0:                  # its outline either side
+                        for x in (n0 - 1, n1 + 1):
+                            if 0 <= x < FW:
+                                R[y, x, :3] = outline_col; R[y, x, 3] = 255
+                        for x in range(n0, n1 + 1):   # neck skin, from the row just below the chin
+                            R[y, x] = orig[min(FH - 1, cr_ + 1), x]
             for y in range(last + 1):
                 ty = y + dy
                 if not 0 <= ty < FH:
@@ -180,6 +206,10 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
                     elif in_face:
                         if v >= 0.45 and face_hue(h):
                             nc = to_ramp(c, skin_ramp, min(sl), max(sl))
+                        elif dark_lines_to_skin and 0.2 <= v < 0.45 and (h <= 40 or h >= 340):
+                            nc = dark_to or skin_ramp[0]   # the donor's brown eyes and ear lines, darkened for the new skin
+                        elif v > 0.8 and s < 0.3:
+                            nc = (236, 234, 226)      # the whites of the eyes
                         else:
                             nc = c                    # eyes, brows and lashes stay as the artist drew them
                     else:
@@ -216,7 +246,15 @@ ANA_FACES = {0: _ANA_DOWN, 1: {}, 2: _ANA_LEFT, 3: {y: (FW - 1 - b, FW - 1 - a) 
 
 # Freya's face, by hand (her hair's orange shades are the same colours as her skin), for Ilvessa
 _FREYA_DOWN = {9: (12, 16), 10: (12, 17), 11: (10, 17), 12: (8, 17), 13: (8, 17), 14: (8, 17), 15: (9, 17), 16: (10, 16),
-               17: (9, 15), 18: (11, 14), 19: (10, 14)}
+               17: (9, 15)}                     # (18-19 are her neck)
 _FREYA_LEFT = {10: (5, 9), 11: (5, 7), 12: (5, 6), 13: (5, 6), 14: (5, 9), 15: (5, 10), 16: (5, 9), 17: (6, 9)}
 FREYA_FACES = {0: _FREYA_DOWN, 1: {}, 2: _FREYA_LEFT,
                3: {y: (FW - 1 - b, FW - 1 - a) for y, (a, b) in _FREYA_LEFT.items()}}
+
+# Artie's face, by hand (his hair's warm shades are close to his skin), for Corvin
+_ARTIE_DOWN = {10: (13, 15), 11: (12, 16), 12: (11, 17), 13: (7, 17), 14: (7, 17), 15: (7, 16), 16: (6, 17), 17: (6, 16),
+               18: (8, 16), 19: (9, 15)}
+_ARTIE_LEFT = {11: (7, 8), 12: (6, 7), 13: (6, 11), 14: (6, 11), 15: (6, 11), 16: (6, 14), 17: (6, 13), 18: (7, 12),
+               19: (7, 12)}
+ARTIE_FACES = {0: _ARTIE_DOWN, 1: {}, 2: _ARTIE_LEFT,
+               3: {y: (FW - 1 - b, FW - 1 - a) for y, (a, b) in _ARTIE_LEFT.items()}}

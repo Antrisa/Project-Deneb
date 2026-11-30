@@ -376,19 +376,18 @@ def ilvessa():
             return 'coat'
         return None
     sheet = rekey_px(Image.open(os.path.join(ART, 'npc_evarra.png')), {'skin': mauve, 'hair': cream, 'coat': navy}, which)
-    # her own head (30 Nov): Freya's, drawn by the game's artist: her long curls cream, the goggles turned to rolls
-    # of hair pinned on top (villager_heads2.py), so she can't be mistaken for Evarra
+    # her own head (30 Nov): Owen's, drawn by the game's artist, its soft waves cream, the skin mauve
+    # (villager_heads2.py), so she can't be mistaken for Evarra
     import villager_heads2 as VH2
     hair = [(96, 70, 60), (150, 128, 102), (190, 170, 138), (220, 206, 176), (240, 232, 208), (252, 248, 234)]
-    don = np.array(Image.open(os.path.join(ART, 'npc_freya.png')).convert('RGBA'))
+    don = np.array(Image.open(os.path.join(ART, 'npc_owen.png')).convert('RGBA'))
     quill = np.array(Image.open(os.path.join(ART, 'npc_quill.png')).convert('RGBA'))
     sheet = Image.fromarray(VH2.transplant(
         np.array(sheet), don,
         lambda c: (320 <= VH2.hsv(c)[0] or VH2.hsv(c)[0] <= 10) and VH2.hsv(c)[1] > 0.2 and VH2.hsv(c)[2] > 0.55,
-        lambda c: 8 <= VH2.hsv(c)[0] <= 31 and VH2.hsv(c)[2] > 0.62 and VH2.hsv(c)[1] > 0.2,
-        {c: 9 for c in range(4)}, {c: 10 for c in range(4)}, hair, mauve, neck_rows=0, ears=quill,
-        ear_skin=lambda c: 140 <= VH2.hsv(c)[0] <= 200 and VH2.hsv(c)[1] > 0.1 and VH2.hsv(c)[2] > 0.3,
-        face_hue=lambda h: h <= 35 or h >= 345, don_faces=VH2.FREYA_FACES)).copy()
+        lambda c: 12 <= VH2.hsv(c)[0] <= 35 and VH2.hsv(c)[2] > 0.75,
+        {c: 9 for c in range(4)}, {c: 10 for c in range(4)}, hair, mauve, neck_rows=0,
+        outline_col=(56, 31, 42), dark_lines_to_skin=True)).copy()     # (her hair covers her ears)
     key, cord = (230, 196, 90), (70, 52, 40)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
@@ -437,19 +436,20 @@ def corvin():
         (lambda h, s, v: near(h, 15, 50) and v > 0.5, lambda h, s, v: (346, 0.5, v * 0.5), (0.40, 1.0)),  # shirt -> maroon coat
     ]
     sheet = remap(Image.open(os.path.join(ART, 'npc_quill.png')), sheet_rules, 48)
-    # his own head (30 Nov): Owen's, drawn by the game's artist, his side-swept waves burgundy, his skin teal, with
+    # his own head (30 Nov): Artie's, drawn by the game's artist, his tousled waves burgundy, his skin teal, with
     # Quill's pointed ears (villager_heads2.py), so he can't be mistaken for Quill
     import villager_heads2 as VH2
     burgundy = [(40, 14, 26), (64, 24, 40), (90, 36, 54), (118, 52, 70), (148, 74, 90), (176, 100, 112)]
     teal = [(64, 137, 132), (97, 153, 149), (98, 191, 185), (158, 220, 216), (196, 238, 234)]
-    don = np.array(Image.open(os.path.join(ART, 'npc_owen.png')).convert('RGBA'))
+    don = np.array(Image.open(os.path.join(ART, 'npc_artie.png')).convert('RGBA'))
     quill = np.array(Image.open(os.path.join(ART, 'npc_quill.png')).convert('RGBA'))
     sheet = Image.fromarray(VH2.transplant(
         np.array(sheet), don,
-        lambda c: 150 <= VH2.hsv(c)[0] <= 200 and VH2.hsv(c)[2] > 0.55,
-        lambda c: 12 <= VH2.hsv(c)[0] <= 35 and VH2.hsv(c)[2] > 0.75,
+        lambda c: 150 <= VH2.hsv(c)[0] <= 200 and VH2.hsv(c)[2] > 0.55, None,
         {c: 9 for c in range(4)}, {c: 10 for c in range(4)}, burgundy, teal, neck_rows=0, ears=quill,
-        ear_skin=lambda c: 140 <= VH2.hsv(c)[0] <= 200 and VH2.hsv(c)[1] > 0.1 and VH2.hsv(c)[2] > 0.3)).copy()
+        ear_skin=lambda c: 140 <= VH2.hsv(c)[0] <= 200 and VH2.hsv(c)[1] > 0.1 and VH2.hsv(c)[2] > 0.3,
+        outline_col=(30, 14, 24), don_faces=VH2.ARTIE_FACES, face_hue=lambda h: 10 <= h <= 35,
+        dark_lines_to_skin=True, dark_to=(30, 34, 44))).copy()
     gold = (236, 200, 90)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
