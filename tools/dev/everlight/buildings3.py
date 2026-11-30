@@ -388,6 +388,39 @@ def okko_house():
         bevel(s, g['cx'] + 20, g['gy0'] + 4, g['cx'] + 44, g['gy0'] + 6, DARKWOOD, True)
     return cottage(192, LOGS, 'logs', ROOF_MOSS, SHUT_GREEN, porch=False, chimney='right', big_chimney=True, seed=12, extras=ex, dress_kw=dict(ivy_side=None, side_bushes=False, mail=True, seed=12), wing='left')
 
+def faceted_rock(s, shape, ramp, seed=0, cw=16, ch=11):
+    """A boulder of facets (30 Nov): the shape split into stones with straight and 45-degree edges, each lit from the
+    top left, a dark crevice round each, a lit rim on the next one, and the whole outlined in the darkest colour."""
+    m = s.mask(shape)
+    ys, xs = np.nonzero(m)
+    if not len(ys):
+        return
+    rng = np.random.default_rng(seed)
+    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+    pts = [(y + rng.integers(-3, 4), x + (i % 2) * cw // 2 + rng.integers(-4, 5), rng.integers(cw - 3, cw + 5), rng.integers(ch - 2, ch + 3))
+           for i, y in enumerate(range(y0 - ch, y1 + ch, ch)) for x in range(x0 - cw, x1 + cw, cw)]
+    best = np.full(m.shape, 1e9); cid = np.zeros(m.shape, int); lit = np.zeros(m.shape)
+    yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+    for i, (py, px, w, h) in enumerate(pts):
+        ax = np.abs(xx - px) / (w / 2.0); ay = np.abs(yy - py) / (h / 2.0)
+        d = np.maximum(np.maximum(ax, ay), (ax + ay) * 0.72)
+        sel = (d < best) & m
+        best[sel] = d[sel]; cid[sel] = i
+        lit[sel] = (-(xx[sel] - px) / (w / 2.0) * 0.45 - (yy[sel] - py) / (h / 2.0) * 0.75)
+    # the whole boulder is lit from the top left too
+    glob = -((xx - x0) / max(1, x1 - x0) - 0.5) * 0.8 - ((yy - y0) / max(1, y1 - y0) - 0.5) * 1.2
+    tone = 2.6 + lit * 1.2 + glob + rng.uniform(-0.5, 0.5, size=len(pts) + 1)[cid]
+    t = np.clip(np.round(tone), 1, len(ramp) - 1).astype(int)
+    crev = m & ((cid != np.roll(cid, -1, 1)) | (cid != np.roll(cid, -1, 0)))
+    rim = m & ~crev & (np.roll(crev, 1, 0) | np.roll(crev, 1, 1))
+    t[rim] = np.minimum(t[rim] + 1, len(ramp) - 1)
+    t[crev] = 0
+    col = np.array(ramp)[t]
+    s.a[m, :3] = col[m]; s.a[m, 3] = 255
+    ring = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+    s.a[ring, :3] = ramp[0]
+
+
 def garo_house():
     def ex(g):
         s = g['s']
@@ -405,12 +438,11 @@ def garo_house():
         bevel(s, sx, g['gy1'] - 40, sx + 2, g['gy1'], DARKWOOD, True)
         tex(s, CRYS, P([(sx - 2, g['gy1'] - 40), (sx + 1, g['gy1'] - 47), (sx + 4, g['gy1'] - 40)]), pat_flat(3), k=1)
         by = g['gy1'] + 6
-        BOULDER = [(32, 28, 44), (80, 74, 90), (120, 112, 120), (160, 152, 152), (208, 200, 192)]
-        tex(s, BOULDER, P([(0, by), (0, by - 40), (12, by - 58), (38, by - 64), (52, by - 50), (56, by)]), pat_flat(2), k=12)
-        tex(s, BOULDER, P([(5, by - 40), (15, by - 55), (36, by - 61), (26, by - 46)]), pat_flat(3), k=1, line=False)
-        s.px([(8, by - 42), (16, by - 54), (24, by - 58)], BOULDER[4])
-        s.px([(22 + j, by - 34 + j) for j in range(14)], BOULDER[1]); s.px([(23 + j, by - 34 + j) for j in range(14)], BOULDER[3])
+        BOULDER = [(32, 28, 44), (62, 56, 70), (92, 86, 98), (124, 118, 126), (160, 154, 156), (200, 194, 188)]
+        faceted_rock(s, P([(0, by), (0, by - 40), (12, by - 58), (38, by - 64), (52, by - 50), (56, by)]), BOULDER, seed=5)
         tex(s, ROOF_TURF, P([(12, by - 58), (18, by - 64), (36, by - 66), (46, by - 60), (40, by - 57)]), pat_flat(2), k=2)
+        for i in range(8):                                    # a few blades over the turf's edge
+            s.px([(14 + i * 4, by - 57), (14 + i * 4, by - 56 + (i % 2))], ROOF_TURF[1])
     return cottage(186, STONE, 'stone', ROOF_TURF, SHUT_BLUE, porch=False, chimney='right', upper_windows=1, seed=13, extras=ex, tile=(8, 6), dress_kw=dict(ivy_side='right', side_bushes=False, mail=False, seed=13))
 
 def bow_house():
@@ -652,6 +684,15 @@ def roof(s, Lo, Ro, Lc, Rc, y0, RT, yE, ramp, tile=(10, 7), seed=0):
     bevel(s, Lc - 1, y0 - 3, Rc + 1, y0 + 1, ramp, True); outline_box(s, Lc - 1, y0 - 3, Rc + 1, y0 + 1, ramp[0])
     for x in range(Lc + 3, Rc - 1, 7):
         s.px([(x, y0 - 2), (x, y0 - 1)], ramp[1]); s.px([(x + 1, y0 - 2)], ramp[4])
+    # (30 Nov) the hips read as roof, not a glass box: the west hip catches the low sun, the east hip is in shade,
+    # and the corners where they meet the front slope are ridges (a lit line on the west, a dark one on the east)
+    westm = s.mask(P([(Lc, y0), (Lc, yE), (Lo, yE), (Lo, y0 + (Lc - Lo))])) & (s.a[..., 3] > 0)
+    eastm = s.mask(P([(Rc, y0), (Rc, yE), (Ro, yE), (Ro, y0 + (Ro - Rc))])) & (s.a[..., 3] > 0)
+    westm[:, Lc:] = False; eastm[:, :Rc + 1] = False
+    s.a[westm, :3] = np.clip(s.a[westm, :3].astype(float) * 1.12 + 6, 0, 255).astype(np.uint8)
+    s.a[eastm, :3] = np.clip(s.a[eastm, :3].astype(float) * 0.74, 0, 255).astype(np.uint8)
+    s.rect(Lc, y0 + 1, Lc, yE - 1, ramp[4]); s.rect(Lc + 1, y0 + 1, Lc + 1, yE - 1, ramp[2])
+    s.rect(Rc, y0 + 1, Rc, yE - 1, ramp[0]); s.rect(Rc - 1, y0 + 1, Rc - 1, yE - 1, ramp[2])
     rnd = random.Random(seed)
     for _ in range((Ro - Lo) // 5):                     # moss clumps settle in the lower, shaded rows
         x = rnd.randint(Lo + 6, Ro - 6); y = rnd.randint(y0 + (yE - y0) // 2, yE - 3)
@@ -819,9 +860,13 @@ def cottage(w=192, wall=WALL_SAGE, wall_pat='boards', roof_ramp=ROOF_RED, shut=S
 
     roof(s, Lo, Ro, Lc, Rc, y0, RT, yE, roof_ramp, tile, seed)
     if chimney:
-        # re-draw the chimney's lower part over the roof, then its shadow on the roof
-        _tex_plain(s, STONE, R(chx, y0 + 4, chx + cw_, y0 + 30), pat_stones2(seed + 1), k=3)
-        darken(s, s.mask(R(chx + cw_ - 3, y0 + 4, chx + cw_, y0 + 30)) & (s.a[..., 3] > 0), 0.75)
+        # the chimney drawn whole again over the roof (only its lower part used to be, so it read as two with a gap),
+        # its cap on top, then its shadow on the roof
+        _tex_plain(s, STONE, R(chx, y0 - 20, chx + cw_, y0 + 30), pat_stones2(seed + 1), k=3)
+        darken(s, s.mask(R(chx + cw_ - 3, y0 - 20, chx + cw_, y0 + 30)) & (s.a[..., 3] > 0), 0.75)
+        bevel(s, chx - 2, y0 - 25, chx + cw_ + 2, y0 - 20, STONE, True)
+        outline_box(s, chx - 2, y0 - 25, chx + cw_ + 2, y0 - 20, STONE[0])
+        s.rect(chx + 2, y0 - 24, chx + cw_ - 2, y0 - 22, (30, 24, 30))
         s.rect(chx - 1, y0 + 31, chx + cw_ + 1, y0 + 32, roof_ramp[0])
         chimney_shadow(s, chx + cw_ + 2, y0 + 2, y0 + 34, 12)
     # dormers on the long roof top
