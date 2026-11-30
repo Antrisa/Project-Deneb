@@ -2544,8 +2544,9 @@ func _shop_row(i: int, v: Array, x: int, y: int, w: int) -> void:
 	if not needs.is_empty():
 		# what it takes: each ingredient's picture, what you have of what's needed, and a tick or a cross
 		var nx:=tx
+		var stock:Dictionary=extra.get("have",item_counts)     # a row can count from elsewhere (the hotel pantry)
 		for m in needs:
-			var held:=int(item_counts.get(str(m),0))
+			var held:=int(stock.get(str(m),0))
 			var ok:=held>=int(needs[m])
 			var cell:="%d/%d"%[held,int(needs[m])]
 			if nx+30+_width(cell,"micro")>bx: break
@@ -2601,8 +2602,10 @@ func _shop_tip(i: int) -> void:
 		tip.append(["text",str(catalog[id][3]),TIP_DIM])
 	if not needs.is_empty():
 		tip.append(["rule"])
+		if extra.has("have_label"): tip.append(["sub",str(extra["have_label"]).to_upper()])
+		var stock:Dictionary=extra.get("have",item_counts)
 		for m in needs:
-			var held:=int(item_counts.get(str(m),0))
+			var held:=int(stock.get(str(m),0))
 			var need:=int(needs[m])
 			tip.append(["mat",str(m),str(catalog[m][0]) if catalog.has(m) else str(m).capitalize(),"%d / %d"%[held,need],TIP_GOOD if held>=need else TIP_BAD])
 	tip.append(["rule"])

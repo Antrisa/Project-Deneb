@@ -14,6 +14,10 @@ extends Node
 #     left says its grade and stars, how its space, comfort and decoration rate ("Cramped" to "Very spacious"), and
 #     what's holding it back, as in RimWorld.
 #   - Esc or Q, or Done, goes back to the desk. Building by hand (main.gd _build) still works.
+#   - Blueprint (30 Nov; "Plan" on the desk, or B here): lay out walls and doors for free, as see-through blue
+#     outlines, and see the rooms they'd make graded before building anything. Right-click erases. "Build plan" puts
+#     down every planned piece you have or can make, from your pack and then the desk; what's left stays planned.
+#     The plan is saved with the hotel (hotel.gd plan).
 # The world side (the tiles, the see-through piece under the pointer, the rooms' floors) is drawn in world space on
 # a layer that follows the camera; the panels are a ShipScreen page (ui/ship_screen.gd), like the ship screens.
 
@@ -31,7 +35,7 @@ const SPACE_WORDS := [[1.0, "Very spacious"], [0.8, "Spacious"], [0.6, "Roomy"],
 	[0.0, "Cramped"]]
 const COMFORT_WORDS := [[1.0, "Luxurious"], [0.75, "Cosy"], [0.5, "Comfortable"], [0.25, "Plain"], [0.0, "Uncomfortable"]]
 const DECOR_WORDS := [[1.0, "Stunning"], [0.8, "Great"], [0.6, "Nice"], [0.4, "Decent"], [0.2, "Plain"], [0.0, "Shabby"]]
-const UI_TOP := 42.0                 # page pixels the bar along the top covers (_paint)
+const UI_TOP := 70.0                 # page pixels the bars along the top cover (_paint; the blueprint bar too)
 const UI_BOTTOM := 116.0             # ... and the pieces along the bottom (_paint_palette)
 const TIER_COLOR := {"Luxurious": Color("b8862a"), "Comfortable": Color("4f8a5d"), "Decent": Color("595e55"),
 	"Shabby": Color("a4472f")}
@@ -54,6 +58,8 @@ var _rooms_t := 0.0
 var _msg := ""
 var _msg_t := 0.0
 var _tex := {}
+var blueprint := false
+const PLAN := Color(0.45, 0.7, 1.0)
 
 
 func _ready() -> void:
@@ -79,10 +85,11 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- opening and closing
 
-func start() -> void:
+func start(plan_mode := false) -> void:
 	if open or world.current_area != "hotel":
 		return
 	open = true
+	blueprint = plan_mode
 	if world.datapad != null:
 		world.datapad.open_page("HUD")          # the desk's page closes
 	cam = Camera2D.new()
@@ -91,7 +98,7 @@ func start() -> void:
 	_zoom_step = 1
 	_apply_zoom()
 	cam.make_current()
-	if not HotelScript.FURNITURE.has(piece) or not _offered(piece):
+	if not HotelScript.FURNITURE.has(piece) or not _offered(piece) or (blueprint and not _plannable(piece)):
 		piece = "hotel_wall"
 	_refresh_rooms()
 	_over.visible = true
@@ -191,6 +198,9 @@ func handle_input(event: InputEvent) -> void:
 		_cycle(-1 if k != null and k.shift_pressed else 1)
 		return
 	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_B:
+		_toggle_blueprint()
+		return
 	if key != null and key.pressed and not key.echo:
 		var n: int = -1
 		if key.physical_keycode >= KEY_1 and key.physical_keycode <= KEY_9:
@@ -212,11 +222,20 @@ func _click(id: String, _at: Vector2, button: int) -> void:
 		return
 	if id == "done":
 		close()
+	elif id == "blueprint":
+		_toggle_blueprint()
+	elif id == "buildplan":
+		_build_plan()
 	elif id.begins_with("piece:"):
 		piece = id.substr(6)
 		world.sfx("hotbar", 1.0, -4.0)
 	elif id == "":
-		if button == MOUSE_BUTTON_LEFT:
+		if blueprint:
+			if button == MOUSE_BUTTON_LEFT:
+				_plan_at(_hover)
+			elif button == MOUSE_BUTTON_RIGHT:
+				_unplan_at(_hover)
+		elif button == MOUSE_BUTTON_LEFT:
 			_place(_hover)
 		elif button == MOUSE_BUTTON_RIGHT:
 			_pick_up(_hover)
@@ -380,12 +399,76 @@ func _pick_up(t: Vector2i) -> void:
 	_refresh_rooms()
 
 
+# ---------------------------------------------------------------- the blueprint (30 Nov)
+
+func _plannable(id: String) -> bool:
+	var spec: Dictionary = HotelScript.FURNITURE.get(id, {})
+	return bool(spec.get("wall", false)) or bool(spec.get("door", false))
+
+
+func _toggle_blueprint() -> void:
+	blueprint = not blueprint
+	if blueprint and not _plannable(piece):
+		piece = "hotel_wall"
+	_say("Blueprint: plan walls and doors for free" if blueprint else "Building")
+	world.sfx("click")
+
+
+func _plan_at(t: Vector2i) -> void:
+	if not _plannable(piece):
+		world.sfx("deny")
+		_say("Blueprints are for walls and doors")
+		return
+	var why: String = world.place_blocked(piece, t)
+	if why != "":
+		world.sfx("deny")
+		_say(why)
+		return
+	world.hotel.plan[t] = piece
+	world.sfx("click", 1.2, -6.0)
+	_refresh_rooms()
+
+
+func _unplan_at(t: Vector2i) -> void:
+	if world.hotel.plan.erase(t):
+		world.sfx("click", 0.9, -6.0)
+		_refresh_rooms()
+
+
+# Every planned piece that you have, or can make, goes down; the rest stay planned.
+func _build_plan() -> void:
+	var plan: Dictionary = world.hotel.plan
+	var built := 0
+	var why_not := ""
+	for t in plan.keys():
+		var id: String = str(plan[t])
+		if world.place_blocked(id, t) != "":
+			plan.erase(t)              # something's there now: drop it from the plan
+			continue
+		var why: String = _use_one(id)
+		if why != "":
+			why_not = why
+			continue
+		world.place_piece(id, t)
+		plan.erase(t)
+		built += 1
+	if built > 0:
+		world.sfx("crate_hit", 1.0, -4.0)
+	elif why_not != "":
+		world.sfx("deny")
+	if plan.is_empty():
+		_say("Built %d piece%s. The plan is done" % [built, "" if built == 1 else "s"])
+	else:
+		_say("Built %d; %d still planned. %s" % [built, plan.size(), why_not])
+	_refresh_rooms()
+
+
 # ---------------------------------------------------------------- the rooms
 
 func _refresh_rooms() -> void:
 	_rooms_t = ROOMS_EVERY
 	_rooms.clear()
-	var list: Array = world.hotel.rooms()
+	var list: Array = world.hotel.rooms(true)      # with the blueprint's walls and doors, so a plan shows its rooms
 	for i in list.size():
 		var room: Dictionary = list[i]
 		_rooms.append({"room": room, "grade": world.hotel.grade(room), "n": i + 1})
@@ -417,6 +500,15 @@ func _draw_world() -> void:
 		col.a = 0.32 if not lit.is_empty() and lit["n"] == e["n"] else 0.14     # the room under the pointer, brighter
 		for t in e["room"]["tiles"]:
 			g.draw_rect(Rect2(Vector2(t) * TILE, Vector2(TILE, TILE)), col)
+	# the blueprint: planned walls as blue outlines, planned doors as a blue doorway
+	for t in world.hotel.plan:
+		var r := Rect2(Vector2(t) * TILE, Vector2(TILE, TILE))
+		if str(world.hotel.plan[t]) == "hotel_door":
+			g.draw_rect(r.grow(-3.0), Color(PLAN, 0.25))
+			g.draw_rect(r.grow(-3.0), Color(PLAN, 0.9), false, 1.0)
+		else:
+			g.draw_rect(r, Color(PLAN, 0.3 if blueprint else 0.18))
+			g.draw_rect(r, Color(PLAN, 0.85 if blueprint else 0.5), false, 1.0)
 	if _over_ui:
 		return
 	# a few tiles of grid round the pointer
@@ -438,8 +530,10 @@ func _draw_world() -> void:
 		return
 	var w: int = int(spec["w"])
 	var h: int = int(spec["h"])
-	var fits: bool = world.place_blocked(piece, _hover) == "" and (_have(piece) > 0 or _can_make(piece))
-	var tint: Color = FITS if fits else BLOCKED
+	var fits: bool = world.place_blocked(piece, _hover) == "" and (blueprint or _have(piece) > 0 or _can_make(piece))
+	if blueprint:
+		fits = fits and _plannable(piece)
+	var tint: Color = (PLAN if blueprint else FITS) if fits else BLOCKED
 	g.draw_rect(Rect2(Vector2(_hover) * TILE, Vector2(w, h) * TILE), Color(tint, 0.25))
 	g.draw_rect(Rect2(Vector2(_hover) * TILE, Vector2(w, h) * TILE), Color(tint, 0.8), false, 1.0)
 	var tex := _art(str(spec["art"]))
@@ -463,10 +557,31 @@ func _paint() -> void:
 	var bar := Rect2(roundf(page.x / 2.0 - 280.0), 8, 560, 26)
 	screen.frame(bar, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
 	screen.hit("panel", bar)
-	screen.text(bar.position.x + 10, bar.position.y + 6, "Build", "strong", ShipScreen.INK)
-	screen.text(bar.position.x + 62, bar.position.y + 9,
-		"CLICK: PLACE    RIGHT-CLICK: PICK UP    WASD: MOVE    WHEEL: ZOOM    TAB: NEXT PIECE", "micro", ShipScreen.MUTED)
+	screen.text(bar.position.x + 10, bar.position.y + 6, "Blueprint" if blueprint else "Build", "strong",
+			Color("3f6fa8") if blueprint else ShipScreen.INK)
+	var keys: String = "CLICK: PLAN (FREE)    RIGHT-CLICK: ERASE    B: BUILD" if blueprint \
+			else "CLICK: PLACE    RIGHT-CLICK: PICK UP    B: BLUEPRINT    TAB: NEXT"
+	screen.text(bar.position.x + 92, bar.position.y + 9, keys, "micro", ShipScreen.MUTED)
 	screen.button("done", Rect2(bar.end.x - 62, bar.position.y + 3, 56, 20), "Done", false, "label")
+	# the blueprint's own bar, under the top one: what's planned and building it
+	if blueprint or not world.hotel.plan.is_empty():
+		var walls := 0
+		var doors := 0
+		for t in world.hotel.plan:
+			if str(world.hotel.plan[t]) == "hotel_door":
+				doors += 1
+			else:
+				walls += 1
+		var pb := Rect2(bar.position.x, bar.end.y + 4, 560, 24)
+		screen.frame(pb, Color("e6eef6"), Color("9db4cc"), Color("f7fbff"), Color("c9d6e3"))
+		screen.hit("panel", pb)
+		screen.text(pb.position.x + 10, pb.position.y + 5,
+				"Planned: %d wall%s, %d door%s" % [walls, "" if walls == 1 else "s", doors, "" if doors == 1 else "s"],
+				"label", Color("3f6fa8"))
+		screen.button("blueprint", Rect2(pb.end.x - 232, pb.position.y + 2, 100, 20),
+				"Stop planning" if blueprint else "Blueprint", blueprint, "label")
+		screen.button("buildplan", Rect2(pb.end.x - 126, pb.position.y + 2, 120, 20), "Build plan", false, "label",
+				not world.hotel.plan.is_empty())
 	_paint_palette(page)
 	if _msg_t > 0.0 and _msg != "":
 		var w: float = screen.width(_msg, "label") + 20.0

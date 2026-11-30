@@ -119,6 +119,7 @@ var _news := ""
 var stage := 0                      # 0 before S.A.R.A.'s call, 1 after it (guests from first_guests_day)
 var first_guests_day := -1          # the Friday the first transport arrives
 var room_open: Dictionary = {}      # room id -> false when closed (rooms are open by default)
+var plan: Dictionary = {}           # the blueprint (30 Nov): tile -> "hotel_wall" or "hotel_door", planned but not built
 var lunch_dish := ""                # what the kitchen bot cooks for the guests; "" for nothing (rations)
 var lunch_today: Dictionary = {}    # how today's lunch went: {"dish", "served", "short"}
 var _call_due := false
@@ -339,8 +340,17 @@ func kitchen_tabs() -> Array:
 		var have: int = lunches_in(pantry, dish)
 		var serving: bool = dish == lunch_dish
 		var right: String = "Pantry: enough" if have >= lunches else "Pantry: %d of %d" % [have, lunches]
-		rows.append([dish, _item_name(dish), "Needs " + ", ".join(parts), right,
-			[["lunch/" + dish, "Serving" if serving else "Serve", not serving]], [lunch_score(dish), 2]])
+		# (30 Nov) the row shows each ingredient for that many lunches against the pantry, with ticks and crosses
+		# (ready-made ones in the pantry count first, so only the rest need cooking)
+		var to_cook: int = maxi(0, maxi(1, lunches) - int(pantry.get(dish, 0)))
+		var need_all: Dictionary = {}
+		if to_cook > 0:
+			for item in recipe_needs(dish):
+				need_all[str(item)] = int(recipe_needs(dish)[item]) * to_cook
+		var line: String = "Needs " + ", ".join(parts) if to_cook > 0 else "%d ready-made in the pantry" % int(pantry.get(dish, 0))
+		rows.append([dish, _item_name(dish), line, right,
+			[["lunch/" + dish, "Serving" if serving else "Serve", not serving]], [lunch_score(dish), 2],
+			{"needs": need_all, "have": pantry, "have_label": "In the pantry / to cook %d" % to_cook}])
 	if known_dishes().is_empty():
 		rows.append(["ration", "No recipes yet", "Jasper sells recipes at the mess hall. Until then, guests eat ration packs", "", []])
 	rows.append(["ration", "No lunch", "Ration packs: no lunch stars, and the guests notice", "Serving" if lunch_dish == "" else "",
@@ -458,9 +468,16 @@ func _sara_call() -> void:
 # ---------------------------------------------------------------- rooms
 
 # Every closed room in the guest wings: [{"id", "tiles": {Vector2i: true}, "doors": [Vector2i], "things": [item]}].
-func rooms() -> Array:
+# with_plan: count the blueprint's walls and doors too, to see the rooms a plan would make (build mode)
+func rooms(with_plan := false) -> Array:
 	var walls := {}
 	var doors := {}
+	if with_plan:
+		for t in plan:
+			if str(plan[t]) == "hotel_door":
+				doors[t] = true
+			else:
+				walls[t] = true
 	for e in world.placed:
 		if str(e["area"]) != "hotel":
 			continue
@@ -632,7 +649,8 @@ func desk_tabs() -> Array:
 	for id in desk:
 		stored += int(desk[id])
 	rows.insert(0, ["hotel_door", "Build and furnish", "Build from here, with your pack and the desk",
-		"Desk: %d thing%s" % [stored, "" if stored == 1 else "s"], [["build/open", "Build", true], ["deskstore/open", "Storage", true]]])
+		"Desk: %d thing%s" % [stored, "" if stored == 1 else "s"], [["build/open", "Build", true], ["build/plan", "Plan", true],
+		["deskstore/open", "Storage", true]]])
 	var about: Array = [
 		["guest_bed", "%d room%s ready for guests" % [ready, "" if ready == 1 else "s"],
 			_arrival_text(), "", []],
@@ -661,8 +679,9 @@ func desk_tabs() -> Array:
 	for p in station_fun():
 		fun.append(["potted_plant" if bool(p[2]) else "hotel_wall", "%s: %s" % [str(p[0]), ("%.2f" % float(p[1])) if bool(p[2]) else "not yet"],
 			str(p[3]), "Open" if bool(p[2]) else "", []])
+	var lunch: Array = kitchen_tabs()[0][1]      # the lunch, as at the kitchen's stoves (30 Nov: the desk's Lunch tab)
 	if guests.is_empty():
-		return [["Rooms", rows], ["Hotel", about], ["Things to do", fun]]
+		return [["Rooms", rows], ["Hotel", about], ["Lunch", lunch], ["Things to do", fun]]
 	# who's staying (30 Nov): each guest's name, race, room and mood
 	var number := {}
 	for i in list.size():
@@ -674,7 +693,7 @@ func desk_tabs() -> Array:
 		who.append(["guest_bed", str(g["name"]), "%s, room %s. %s today" % [str(g["race"]),
 			str(room_n) if room_n > 0 else "gone", str(g["mood"])], "", [], [float(g.get("score", 0.0)), 5],
 			{"mood": str(g["mood"])}])     # a mood face on the row (datapad, 30 Nov)
-	return [["Rooms", rows], ["Hotel", about], ["Things to do", fun], ["Guests", who]]
+	return [["Rooms", rows], ["Hotel", about], ["Lunch", lunch], ["Things to do", fun], ["Guests", who]]
 
 
 func _arrival_text() -> String:
@@ -690,7 +709,7 @@ func _arrival_text() -> String:
 
 func on_action(verb: String, id: String) -> void:
 	if verb == "build":
-		world.hotel_builder.start()
+		world.hotel_builder.start(id == "plan")      # "plan": straight into the blueprint
 	elif verb == "deskstore":
 		world._open_chest(DESK_STORE, "Desk storage")
 	elif verb == "room":
@@ -753,6 +772,10 @@ func save(cfg: ConfigFile) -> void:
 	cfg.set_value("hotel", "stage", stage)
 	cfg.set_value("hotel", "first_guests_day", first_guests_day)
 	cfg.set_value("hotel", "room_open", room_open)
+	var plan_list: Array = []
+	for t in plan:
+		plan_list.append([int(t.x), int(t.y), str(plan[t])])
+	cfg.set_value("hotel", "plan", plan_list)
 	cfg.set_value("hotel", "lunch_dish", lunch_dish)
 	cfg.set_value("hotel", "lunch_today", lunch_today)
 
@@ -765,6 +788,12 @@ func load_from(cfg: ConfigFile) -> void:
 	first_guests_day = int(cfg.get_value("hotel", "first_guests_day", -1))
 	var saved = cfg.get_value("hotel", "room_open", {})
 	room_open = saved if saved is Dictionary else {}
+	plan = {}
+	var saved_plan = cfg.get_value("hotel", "plan", [])
+	if saved_plan is Array:
+		for e in saved_plan:
+			if e is Array and (e as Array).size() == 3:
+				plan[Vector2i(int(e[0]), int(e[1]))] = str(e[2])
 	lunch_dish = str(cfg.get_value("hotel", "lunch_dish", ""))
 	var saved_lunch = cfg.get_value("hotel", "lunch_today", {})
 	lunch_today = saved_lunch if saved_lunch is Dictionary else {}
