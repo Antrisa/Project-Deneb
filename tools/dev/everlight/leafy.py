@@ -20,8 +20,8 @@ L3 = np.array([-0.62, -0.60, 0.50])
 L3 = L3 / np.linalg.norm(L3)
 
 # leaf ramps: [outline, gap, shadow, mid, lit, highlight, sunset rim]
-DUSK = [(12, 26, 26), (18, 44, 40), (24, 78, 64), (36, 112, 78), (66, 148, 82), (138, 190, 92), (238, 200, 112)]
-TEAL = [(10, 24, 30), (14, 44, 50), (20, 82, 86), (30, 118, 110), (58, 156, 128), (124, 204, 154), (236, 206, 130)]
+DUSK = [(8, 20, 22), (12, 34, 34), (26, 80, 60), (44, 122, 72), (86, 164, 78), (164, 210, 96), (246, 206, 116)]
+TEAL = [(6, 18, 26), (10, 34, 42), (20, 86, 88), (30, 126, 114), (62, 168, 132), (140, 220, 160), (244, 210, 134)]
 NIGHT = [(8, 10, 28), (16, 22, 52), (28, 40, 86), (42, 64, 120), (70, 100, 158), (126, 150, 206), (196, 156, 244)]
 BLOSSOM = [(60, 20, 40), (110, 40, 70), (168, 70, 104), (214, 110, 142), (240, 160, 182), (255, 214, 226), (255, 230, 200)]
 AMBER = [(40, 16, 10), (86, 34, 16), (146, 62, 22), (198, 102, 30), (232, 150, 44), (252, 206, 90), (255, 232, 160)]
@@ -84,7 +84,7 @@ def leaf_mass(img, mask, cx, cy, rx, ry, ramp, rnd, sparse_bottom=0.0, dx=6, dy=
     for row, y in enumerate(range(y0, y1 + 1, dy)):
         off = (row % 2) * (dx // 2)
         for x in range(xs.min() - 3 + off, xs.max() + 1, dx):
-            jx, jy = x + rnd.randint(-1, 1), y + rnd.randint(-1, 0)
+            jx, jy = x + rnd.randint(-2, 2), y + rnd.randint(-1, 1)
             px, py = min(W - 1, max(0, jx + 3)), min(H - 1, max(0, jy + 2))
             if not mask[py, px]:
                 continue
@@ -118,7 +118,7 @@ def _trunk(img, cx, top, base, half, bark, rnd, roots=True, limbs=True):
             img[y, x] = (*bark[t], 255)
     for y in range(top, base + 1):
         f = max(0.0, (y - (base - 12)) / 12.0)
-        hw = half + int(5 * f * f) + (1 if (y // 9) % 3 == 0 else 0)
+        hw = half + int(8 * f * f) + (1 if (y // 9) % 3 == 0 else 0)
         for x in range(cx - hw, cx + hw + 1):
             u = (x - (cx - hw)) / max(1, 2 * hw)
             t = 5 if u < 0.14 else 4 if u < 0.36 else 3 if u < 0.62 else 2 if u < 0.84 else 1
@@ -147,7 +147,7 @@ def _trunk(img, cx, top, base, half, bark, rnd, roots=True, limbs=True):
                     put(x + w, y, 4 if w < 0 else 3 if w == 0 else 2)
 
 
-def oak(w=96, h=150, ramp=DUSK, bark=BARK, seed=0, crown_frac=0.66):
+def oak(w=96, h=150, ramp=DUSK, bark=BARK, seed=0, crown_frac=0.72):
     rnd = random.Random(seed)
     img = np.zeros((h, w, 4), np.uint8)
     base = h - 6
@@ -155,8 +155,8 @@ def oak(w=96, h=150, ramp=DUSK, bark=BARK, seed=0, crown_frac=0.66):
     ry = int(h * crown_frac / 2)
     cy = ry + 2
     rx = int(w * 0.44)
-    top_trunk = cy + int(ry * 0.35)
-    _trunk(img, cx, top_trunk, base, max(3, w // 12), bark, rnd)
+    top_trunk = cy + int(ry * 0.25)
+    _trunk(img, cx, top_trunk, base, max(3, w // 9), bark, rnd)
     crown = np.zeros((h, w, 4), np.uint8)
     m = _egg(w, h, cx, cy, int(rx * 0.86), int(ry * 0.9))
     for k in range(9):                              # lobes round the edge: a lumpy, leafy outline

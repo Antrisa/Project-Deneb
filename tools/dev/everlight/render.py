@@ -396,7 +396,7 @@ def forest(layer, cls, seed, night=False, hide=None, night_mix=None):
             # 29 Nov: volumetric trees (trees2.py); most are firs, some broadleaves near the forest's edge
             import trees2 as T2
             kind = 2 if pals[p] is S.NIGHT_PINE else (1 if pals[p] is S.PINE_WARM else 0)
-            cache[v] = (T2.round_tree if sd >= 4 else T2.conifer)(w, h, kind, seed=sd)
+            cache[v] = (T2.round_tree if sd >= 2 else T2.conifer)(w, h, kind, seed=sd)
         return cache[v]
     step = 18
     f = cls == 0

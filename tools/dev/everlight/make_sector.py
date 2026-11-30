@@ -7,6 +7,7 @@ from scipy import ndimage as nd
 import render as R
 import ground_sd
 import ground_sd2 as G2
+import ground_sd3                            # 29 Nov: dense grass tufts, mottled dirt, pebbles
 import sprites as S
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
