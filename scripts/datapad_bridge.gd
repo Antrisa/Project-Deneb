@@ -147,6 +147,7 @@ func setup(game) -> bool:
 	pad.quit_requested.connect(_on_quit)
 	pad.slots_swapped.connect(_on_slots_swapped)
 	pad.ship_action.connect(_on_ship_action)
+	pad.volume_changed.connect(func(which: String, v: float) -> void: world.set_volume(which, v))
 	pad.perk_chosen.connect(_on_perk_chosen)
 	pad.perk_offer.connect(func(skill: String) -> void: offer_perk(skill))
 	pad.hotbar_row.connect(func(step: int) -> void: world.next_hotbar_row(step))
@@ -887,9 +888,22 @@ func _plain(tex: Texture2D) -> Image:
 func _on_menu_changed(page_name: String) -> void:
 	if page_name == "Map":
 		_sector_refresh()
+	if page_name == "Inventory":
+		var lv := 0
+		for sk in SkillDataRef.ORDER:
+			lv += int(world.skill_level(sk))
+		var eats := {}
+		for id in world.items:
+			if str(ItemData.ITEMS.get(id, {}).get("use", "")) == "eat":
+				eats[str(id)] = true
+		pad.player_stats = {"hearts": int(world._max_hp()), "energy": int(world._max_energy()),
+			"defence": int(world.shops.defence()) if world.shops != null else 0, "skills": lv, "eats": eats}
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:
 		pad.crew = _crew()
 		pad.known_gifts = _known_gifts()   # what you've learned of their tastes (main.gd gift_tastes_known)
+	if page_name == "System":
+		pad.volumes = world.volumes.duplicate()
+		pad.refresh()
 	if page_name == "Skills":
 		pad.skills = _skills()
 		pad.refresh()

@@ -4667,7 +4667,51 @@ func _do_freya_repair() -> void:
 
 # ---------------------------------------------------------------- sounds
 
+# ---------------------------------------------------------------- volume (30 Nov; the datapad's Settings page)
+# Master, Music and Sounds, each 0..1, saved in user://settings.cfg (not the save game: they're yours, not the
+# station's). Music and Sounds are their own buses under Master, made here.
+const SETTINGS_PATH := "user://settings.cfg"
+var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0}
+
+
+func _setup_buses() -> void:
+	for bus_name in ["Music", "Sounds"]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			var idx: int = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		for k in volumes:
+			volumes[k] = clampf(float(cfg.get_value("volume", k, volumes[k])), 0.0, 1.0)
+	for k in volumes:
+		_apply_volume(k)
+
+
+func set_volume(which: String, value: float) -> void:
+	if not volumes.has(which):
+		return
+	volumes[which] = clampf(value, 0.0, 1.0)
+	_apply_volume(which)
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	for k in volumes:
+		cfg.set_value("volume", k, volumes[k])
+	cfg.save(SETTINGS_PATH)
+
+
+func _apply_volume(which: String) -> void:
+	var idx: int = AudioServer.get_bus_index({"master": "Master", "music": "Music", "sounds": "Sounds"}[which])
+	if idx == -1:
+		return
+	var v: float = float(volumes[which])
+	AudioServer.set_bus_mute(idx, v <= 0.001)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.001)))
+
+
 func _setup_sounds() -> void:
+	_setup_buses()
 	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS:
 		var stream = _sound_stream(sound_name)
 		if stream == null:
@@ -4677,15 +4721,18 @@ func _setup_sounds() -> void:
 			for k in 3:
 				var sp := AudioStreamPlayer.new()
 				sp.stream = stream
+				sp.bus = "Sounds"
 				add_child(sp)
 				pool.append(sp)
 			sounds[sound_name] = pool
 		else:
 			var p := AudioStreamPlayer.new()
 			p.stream = stream
+			p.bus = "Sounds"
 			add_child(p)
 			sounds[sound_name] = p
 	music = AudioStreamPlayer.new()
+	music.bus = "Music"                  # the music director's own players follow this bus
 	add_child(music)
 	music_director = MusicDirector.new()
 	add_child(music_director)

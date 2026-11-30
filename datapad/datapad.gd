@@ -22,6 +22,7 @@ signal storage_moved(item_id: String, to_chest: bool, amount: int)   # amount -1
 # putting it down in the bag, hotbar slots, choosing things in a list. Page changes click through menu_changed.
 signal ui_sound(sound_name: String)
 signal ship_action(action: String)
+signal volume_changed(which: String, value: float)   # the Settings page's volumes (30 Nov)
 signal perk_chosen(skill: String, perk_id: String)   # the level 5 / 10 choice (30 Nov)
 signal perk_offer(skill: String)                     # "Choose a perk" on the Skills tab      # the shipping crate's screen: "ship/<bag slot>", "undo", "all" (30 Nov)
 signal hotbar_row(step: int)            # the hotbar's row button: show the next (1) or last (-1) row of the pack
@@ -761,22 +762,29 @@ func _inventory() -> void:
 	if items.size()>24 and not by_slot:
 		_btn("bag/prev",260,275,60,18,"Previous",false,bag_page>0)
 		_btn("bag/next",328,275,60,18,"Next",false,(bag_page+1)*24<items.size())
+	# (30 Nov) the picked item in one line (its card shows when you point at it), its buttons, and your stats
 	var detail_y := 293 if items.size()>24 else 284
 	_rect(66,detail_y-4,325,1,RULE)
 	if item_selection!="":
 		var obj:Array=catalog[item_selection]
-		_img("slot_selected",66,detail_y+5,37,36)
-		_img(item_selection,70,detail_y+8,29,29)
-		_txt(112,detail_y,str(obj[2]).to_upper(),"micro",MUTED)
-		_txt(111,detail_y+11,obj[0],"strong")
-		var lines := _wrap_lines(obj[3],278,"body")
-		for i in mini(2,lines.size()):
-			_txt(112,detail_y+29+13*i,lines[i],"body",MUTED)
-		_btn("equip",66,349,134,22,"Pin to slot "+str(active_slot+1),true)
-		if item_selection in ["ration","stamina","healing"]:
-			_btn("use",206,349,84,22,"Use item")
+		_img(item_selection,66,detail_y+1,22,22)
+		_txt(93,detail_y-1,_clip(str(obj[0]),170,"strong"),"strong")
+		_txt(93,detail_y+16,str(obj[2]).to_upper(),"micro",MUTED)
+		_btn("equip",270,detail_y+2,120,20,"Pin to slot "+str(active_slot+1),true)
+		if item_selection in ["ration","stamina","healing"] or bool(player_stats.get("eats",{}).get(item_selection,false)):
+			_btn("use",200,detail_y+2,64,20,"Use")
 	else:
-		_txt(66,detail_y+7,"No items in this group","body",MUTED)
+		_txt(66,detail_y+3,"No items in this group","body",MUTED)
+	var sy := detail_y+32
+	_rect(66,sy,325,40,"#efece4")
+	_bevel(66,sy,325,40,"#fffdf5","#d8d1c3")
+	var stats:=[["i_heart","HEARTS",str(player_stats.get("hearts",max_health))],["i_bolt","ENERGY",str(player_stats.get("energy",max_energy))],
+		["i_armor","DEFENCE",str(player_stats.get("defence",0))],["i_skills","SKILL LEVELS",str(player_stats.get("skills",0))]]
+	for si in stats.size():
+		var x := 74+si*80
+		_img(str(stats[si][0]),x,sy+12,14,14,OCHRE)
+		_txt(x+19,sy+5,str(stats[si][1]),"micro",MUTED)
+		_txt(x+19,sy+18,str(stats[si][2]),"strong")
 	_gear_side()
 	if _held>=0 and _bag_item(_held)!="":
 		_txt(66,121,"Click a slot to put it there; right-click to put it back","micro",OCHRE)
@@ -1391,28 +1399,65 @@ func _quest_place(job:Array) -> int:
 		if places[i][0]==target:return i
 	return -1
 
+# Settings (30 Nov): display, the three volumes and quitting on the left; every control on the right, paged
+# (everything added on 30 Nov included: hotbar rows, blueprint, half stacks...).
+var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0}
+var controls_page := 0
+const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold to walk slowly"],
+	["Right-click", "Talk, use, pick up"], ["Enter", "Talk and use, by keyboard"], ["Space / F", "Use the tool or item held"],
+	["1 - 8", "Pick a hotbar slot"], ["R", "Next row of your pack on the hotbar"], ["Shift+R", "The row before"],
+	["Tab / I", "Open the datapad"], ["J", "Quests"], ["V", "Emotes"], ["M", "Music on or off"],
+	["Esc / Q", "Back, or the station menu"], ["Wheel", "Turn a list's pages"], ["Shift-click", "Move half a stack (chests)"],
+	["B", "Blueprint, in hotel build mode"]]
+const CONTROLS_PAD := [["Select", "Open datapad"], ["Y", "Open emotes"], ["Start", "Station menu / back"], ["B", "Back"],
+	["D-pad", "Move focus"], ["A", "Activate selection"]]
+const CONTROL_ROWS := 10
+
 func _system() -> void:
 	_tab_titles("Settings","Controls",402)
-	_txt(69,145,"DISPLAY","micro",MUTED)
+	_txt(69,140,"DISPLAY","micro",MUTED)
 	for i in 2:
-		var y:=164+i*49
+		var y:=154+i*30
 		var enabled:=hints if i==0 else scenery
 		var id:="hints" if i==0 else "scenery"
-		_txt(69,y+3,"Control hints" if i==0 else "Orbital clock icon","strong")
-		_btn("opt/"+id,295,y,70,26,"On" if enabled else "Off",enabled)
-		_rect(69,y+35,296,1,RULE)
-	_txt(69,279,"GAME SESSION","micro",MUTED)
-	_btn("quit",69,306,157,31,"Quit game")
-	_btn("controls/Keys",402,143,112,22,"Keyboard",control_scheme=="Keys")
-	_btn("controls/Pad",519,143,112,22,"Controller",control_scheme=="Pad")
-	var keys:=["1-8","Tab","V","Esc","Arrows","Enter"] if control_scheme=="Keys" else ["Select","Y","Start","B","D-pad","A"]
-	var actions:=["Select hotbar slot","Open datapad","Open emotes","Back / station menu","Move focus","Activate selection"] if control_scheme=="Keys" else ["Open datapad","Open emotes","Station menu / back","Back","Move focus","Activate selection"]
-	for i in keys.size():
-		var y:=181+30*i
-		_rect(402,y,65,21,"#e7e3d8")
-		_bevel(402,y,65,21,"#fffaf1","#c6bba8")
-		_txt(434-_width(keys[i],"label")/2,y+1,keys[i],"label")
-		_txt(478,y,actions[i],"body")
+		_txt(69,y+2,"Control hints" if i==0 else "Orbital clock icon","strong")
+		_btn("opt/"+id,305,y,60,22,"On" if enabled else "Off",enabled)
+		_rect(69,y+26,296,1,RULE)
+	_txt(69,220,"SOUND","micro",MUTED)
+	var labels:={"master":"Master","music":"Music","sounds":"Sounds"}
+	var vi:=0
+	for k in ["master","music","sounds"]:
+		var y2:=234+vi*26
+		_txt(69,y2+1,labels[k],"strong")
+		var v:=float(volumes.get(k,1.0))
+		_btn("vol/%s:down" % k,150,y2,22,20,"-",false,v>0.001)
+		for seg in 10:
+			var on:=seg<roundi(v*10.0)
+			_rect(176+seg*13,y2+4,11,12,TEAL if on else "#d6d3c5")
+			_bevel(176+seg*13,y2+4,11,12,"#9fc4b4" if on else "#fffdf5","#4e6a5f" if on else "#b8b2a2")
+			_hit("vol/%s:%d" % [k,seg+1],176+seg*13,y2+2,13,16)
+		_btn("vol/%s:up" % k,308,y2,22,20,"+",false,v<0.999)
+		_right(365,y2+3,"%d%%" % roundi(v*100.0),"label",MUTED)
+		vi+=1
+	_txt(69,318,"GAME SESSION","micro",MUTED)
+	_btn("quit",69,334,157,28,"Quit game")
+	_btn("controls/Keys",402,140,112,22,"Keyboard",control_scheme=="Keys")
+	_btn("controls/Pad",519,140,112,22,"Controller",control_scheme=="Pad")
+	var list:Array=CONTROLS_KEYS if control_scheme=="Keys" else CONTROLS_PAD
+	var pages:=maxi(1,ceili(list.size()/float(CONTROL_ROWS)))
+	controls_page=clampi(controls_page,0,pages-1)
+	for r in range(controls_page*CONTROL_ROWS,mini(list.size(),(controls_page+1)*CONTROL_ROWS)):
+		var y3:=170+(r-controls_page*CONTROL_ROWS)*19
+		var key:=str(list[r][0])
+		var kw:=76     # one width, so what each does lines up
+		_rect(402,y3,kw,17,"#e7e3d8")
+		_bevel(402,y3,kw,17,"#fffaf1","#c6bba8")
+		_txt(402+(kw-_width(key,"label"))/2,y3-1,key,"label")
+		_txt(410+kw,y3-1,_clip(str(list[r][1]),288-kw,"label"),"label",INK)
+	if pages>1:
+		_btn("controls_pages/prev",402,364,28,17,"<",false,controls_page>0)
+		_txt(438,367,"%d/%d"%[controls_page+1,pages],"micro",MUTED)
+		_btn("controls_pages/next",470,364,28,17,">",false,controls_page+1<pages)
 
 # Echo Landing (23 Nov): a tab per kind of business (Buy, Sell, Crack, Cook), four rows a page, up to two buttons
 # a row. scripts/shops.gd builds the rows and acts on the buttons (shop_action), then sends the rows again.
@@ -2132,7 +2177,20 @@ func _activate(id: String) -> void:
 					_map_parent="Journal"
 					show_page("Map")
 					return
-		"controls": control_scheme=arg
+		"controls":
+			control_scheme=arg
+			controls_page=0
+		"controls_pages": controls_page+=1 if arg=="next" else -1
+		"vol":
+			var which:=arg.get_slice(":",0)
+			var how:=arg.get_slice(":",1)
+			var v:=float(volumes.get(which,1.0))
+			if how=="down": v-=0.1
+			elif how=="up": v+=0.1
+			else: v=how.to_int()/10.0
+			v=clampf(snappedf(v,0.1),0.0,1.0)
+			volumes[which]=v
+			volume_changed.emit(which,v)
 		"gifts": gift_page+=1 if arg=="next" else -1
 		"crew": crew_index=arg.to_int();gift_page=0
 		"job": job_index=arg.to_int()
@@ -2168,7 +2226,7 @@ func _press_sound(what: String, arg: String) -> String:
 			return "inv_pick" if _bag_item(arg.to_int())!="" else ""
 		"slot":
 			return "inv_drop" if page=="Inventory" and _held>=0 else "hotbar"
-		"filter","recipe_filter","shoptab","controls","opt","track","equip","locate","shoprow":
+		"filter","recipe_filter","shoptab","controls","opt","track","equip","locate","shoprow","vol":
 			return "click"
 		"geode": return ""
 		"shipslot","shipundo","shipall": return ""     # the game plays the crate's own sound
@@ -3094,6 +3152,7 @@ const REL_STARS := {1: [Vector2(0.5, 0.5)], 2: [Vector2(0.28, 0.25), Vector2(0.7
 	5: [Vector2(0.18, 0.08), Vector2(0.72, 0.12), Vector2(0.9, 0.58), Vector2(0.5, 0.95), Vector2(0.12, 0.62)],
 	6: [Vector2(0.18, 0.08), Vector2(0.72, 0.12), Vector2(0.9, 0.58), Vector2(0.5, 0.95), Vector2(0.12, 0.62), Vector2(0.48, 0.48)]}
 var custodian_total := 6
+var player_stats: Dictionary = {}    # the Inventory's strip (30 Nov): hearts, energy, defence, skills; "eats": usable items
 var _rel_t := 0.0
 var _rel_acc := 0.0
 var _rel_seen: Dictionary = {}      # "custodian/bundle/item" stars already seen full (so the new ones flare)
