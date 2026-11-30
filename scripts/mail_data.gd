@@ -250,6 +250,28 @@ const LETTERS := {
 		],
 		"sign": "Tar'Besh, curator",
 	},
+	# The morning after the Chancellor's Structural Framing bundle (main.gd _custodian_fix "hotel_wing", 30 Nov).
+	"sara_east_wing": {
+		"from": "S.A.R.A.",
+		"title": "The east wing",
+		"body": [
+			"Good morning. Something braced the hotel's east wing overnight. Every beam is straight, every seal holds, and none of my drones were asked.",
+			"The crates are cleared from its doorway. It is yours to build in: walls, doors and beds, the same as the west wing.",
+			"More rooms, more guests. I have already drafted a welcome card. Several, actually.",
+		],
+		"sign": "S.A.R.A.",
+	},
+	# The morning after the Forgemaster's FTL Drive Core bundle (main.gd _custodian_fix "shipyard", 30 Nov).
+	"freya_dry_dock": {
+		"from": "Freya",
+		"title": "We have a dry dock",
+		"body": [
+			"I came in this morning and the old cradle at the back of the Bay was standing up straight. Gantry, clamps, the lot. It hasn't done that in a hundred years.",
+			"With a proper dock I can take your ships further than I dared on the bench: more shield and engine bars, a bigger reactor, thicker plating.",
+			"It'll cost you titanium and cobalt on top of the usual. Come and see me at the bench.",
+		],
+		"sign": "Freya",
+	},
 	# The morning after the Shepherd's lullaby ends the Great Storm (main.gd _custodian_fix "storm_ends", 24 Nov).
 	"sara_tidelight": {
 		"from": "S.A.R.A.",

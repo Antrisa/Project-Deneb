@@ -384,7 +384,7 @@ func _system_offers() -> Array:
 		if not (d["systems"] as Dictionary).has(key):
 			continue
 		var lv: int = int(d["systems"][key][0])
-		if lv >= int(ShipData.SYSTEM_UPGRADES[key][0]):
+		if lv >= ShipData.system_max(key, world._flag("shipyard")):
 			continue
 		var cost: Array = ShipData.system_cost(key, lv + 1)
 		var parts := 0

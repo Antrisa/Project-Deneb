@@ -717,9 +717,26 @@ const SYSTEM_ABOUT := {
 const REACTOR_MAX_ADD := 6                   # reactor bars you can add
 const HULL_STEP := 2                         # hull added per plating level
 const HULL_LEVELS := 4
+# The dry dock (30 Nov): the Forgemaster of Keels' FTL Drive Core bundle (story flag "shipyard") gives the Shuttle
+# Bay a dry dock, where Freya refits past the old limits: these are added to the tops above.
+const DOCK_SYSTEM_ADD := {"shields": 2, "engines": 2, "weapons": 2, "life": 1, "pilot": 1, "drones": 1, "pods": 1, "medbay": 1}
+const DOCK_REACTOR_ADD := 4
+const DOCK_HULL_ADD := 3
 const TANK_LEVELS := 2                       # each opens one more ring on runs, and one more fuel at launch
 const TANK_COSTS := [[250, {"helium_3": 2, "hull_plate": 2}], [400, {"helium_3": 3, "hull_plate": 3, "cobalt_60": 1}]]
 const TETHER_COST := [180, {"coil_wire": 4, "circuit_board": 1}]
+
+
+static func system_max(key: String, dock: bool) -> int:
+	return int(SYSTEM_UPGRADES[key][0]) + (int(DOCK_SYSTEM_ADD.get(key, 0)) if dock else 0)
+
+
+static func reactor_max_add(dock: bool) -> int:
+	return REACTOR_MAX_ADD + (DOCK_REACTOR_ADD if dock else 0)
+
+
+static func hull_levels(dock: bool) -> int:
+	return HULL_LEVELS + (DOCK_HULL_ADD if dock else 0)
 
 
 # What a system upgrade to `level` costs: [Scrip, {item: count}].
@@ -734,7 +751,8 @@ static func system_cost(key: String, level: int) -> Array:
 		3: items = {"circuit_board": 1}
 		4: items = {"circuit_board": 1, "coil_wire": 2}
 		5: items = {"circuit_board": 2, "rare_earths": 1}
-		_: items = {"circuit_board": 2, "cobalt_60": 1}
+		6: items = {"circuit_board": 2, "cobalt_60": 1}
+		_: items = {"circuit_board": 2, "cobalt_60": 2, "titanium_bar": 2}     # dry-dock levels
 	return [scrip, items]
 
 
@@ -742,10 +760,14 @@ static func reactor_cost(added: int) -> Array:      # the cost of the (added+1)t
 	var items := {"coil_wire": 1, "lithium_cell": 1}
 	if added >= 2:
 		items["circuit_board"] = 1
+	if added >= REACTOR_MAX_ADD:
+		items["titanium_bar"] = 2              # dry-dock bars
 	return [40 + 15 * added, items]
 
 
 static func hull_cost(level: int) -> Array:         # level 0 -> 1 is the first plating upgrade
+	if level >= HULL_LEVELS:
+		return [50 + 20 * level, {"hull_plate": 2 + level / 2, "titanium_bar": 2}]     # dry-dock plating
 	return [50 + 20 * level, {"hull_plate": 2 + level / 2}]
 
 

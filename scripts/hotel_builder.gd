@@ -490,6 +490,10 @@ func _draw_world() -> void:
 	# the guest wings, where closed rooms count as guest rooms
 	for z in MapData.AREAS["hotel"]["zones"]:
 		if HotelScript.GUEST_WINGS.has(str(z[0])):
+			if str(z[0]) == "East guest wing" and world.wing_sealed:
+				var sealed := Rect2(Vector2(int(z[1]), int(z[2])) * TILE, Vector2(int(z[3]) - int(z[1]) + 1, int(z[4]) - int(z[2]) + 1) * TILE)
+				g.draw_rect(sealed, Color(0, 0, 0, 0.35))
+				continue                     # sealed: shaded, and nothing can be built in it
 			var r := Rect2(Vector2(int(z[1]), int(z[2])) * TILE, Vector2(int(z[3]) - int(z[1]) + 1, int(z[4]) - int(z[2]) + 1) * TILE)
 			g.draw_rect(r, Color(1, 1, 1, 0.35), false, 1.0)
 	# each room's floor, washed in its grade's colour

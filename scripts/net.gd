@@ -523,6 +523,8 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	_last[what] = d.duplicate(true)
 	if what == "farm" and world.farm_view != null:
 		world.farm_view.sync_crops()
+	if what == "story_flags" and world.wing_sealed and changed.has("hotel_wing"):
+		world._sync_hotel_wing()             # your partner's bundle unsealed the hotel's east wing (30 Nov)
 	if what == "machines":                   # a furnace you built at home lights or goes out with what's in it
 		for k in changed:
 			world._furnace_look(str(k))

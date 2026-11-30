@@ -150,12 +150,13 @@ func _rows() -> Array:
 	var out: Array = []
 	var d: Dictionary = world._ship_def(view_ship)
 	var u: Dictionary = world._ups(view_ship)
+	var dock: bool = world._flag("shipyard")       # the dry dock raises the tops (ShipData.DOCK_*)
 	if TABS[tab] == "Systems":
 		for key in SYS_ORDER:
 			if not (d["systems"] as Dictionary).has(key):
 				continue
 			var lv: int = int(d["systems"][key][0])
-			var mx: int = int(ShipData.SYSTEM_UPGRADES[key][0])
+			var mx: int = ShipData.system_max(key, dock)
 			out.append({"key": key, "kind": "sys", "label": str(ShipData.SYSTEM_LABELS[key]), "level": lv, "max": mx,
 				"next": "+1 bar: " + str(ShipData.SYSTEM_EFFECTS[key]), "cost": ShipData.system_cost(key, lv + 1) if lv < mx else [],
 				"about": str(ShipData.SYSTEM_ABOUT[key])})
@@ -163,12 +164,13 @@ func _rows() -> Array:
 		var base: Dictionary = ShipData.SHIP_DEFS[view_ship]
 		var radd: int = int(u["reactor"])
 		out.append({"key": "reactor", "kind": "reactor", "label": "Reactor", "level": int(d["reactor"]),
-			"max": int(base["reactor"]) + ShipData.REACTOR_MAX_ADD, "next": "+1 power to share between systems",
-			"cost": ShipData.reactor_cost(radd) if radd < ShipData.REACTOR_MAX_ADD else [],
+			"max": int(base["reactor"]) + ShipData.reactor_max_add(dock), "next": "+1 power to share between systems",
+			"cost": ShipData.reactor_cost(radd) if radd < ShipData.reactor_max_add(dock) else [],
 			"about": "The reactor's bars are the power you move between systems in a fight."})
 		var hl: int = int(u["hull"])
-		out.append({"key": "hull", "kind": "hull", "label": "Hull plating", "level": hl, "max": ShipData.HULL_LEVELS,
-			"next": "+%d hull (now %d)" % [ShipData.HULL_STEP, int(d["hull"])], "cost": ShipData.hull_cost(hl) if hl < ShipData.HULL_LEVELS else [],
+		var hmax: int = ShipData.hull_levels(dock)
+		out.append({"key": "hull", "kind": "hull", "label": "Hull plating", "level": hl, "max": hmax,
+			"next": "+%d hull (now %d)" % [ShipData.HULL_STEP, int(d["hull"])], "cost": ShipData.hull_cost(hl) if hl < hmax else [],
 			"about": "Thicker plating: more hull before she breaks. Freya patches it back to the new top after runs."})
 		var tl: int = int(u["tank"])
 		out.append({"key": "tank", "kind": "tank", "label": "Fuel tank", "level": 3 + tl, "max": 5,
@@ -229,7 +231,12 @@ func _buy(i: int) -> void:
 	var r: Dictionary = rows[i]
 	var cost: Array = r["cost"]
 	if not _can_pay(cost):
-		status = _missing(cost) if not cost.is_empty() else "That's as far as it goes."
+		if not cost.is_empty():
+			status = _missing(cost)
+		elif str(r["kind"]) in ["sys", "reactor", "hull"] and not world._flag("shipyard"):
+			status = "That's as far as Freya can take it without a dry dock."
+		else:
+			status = "That's as far as it goes."
 		world.sfx("deny")
 		return
 	world._money(-_scrip(cost), "Ship upgrades")
@@ -287,7 +294,7 @@ func _hire(i: int) -> void:
 
 func _paint() -> void:
 	var s := screen
-	s.case_fill({"bench": "Freya's bench", "board": "Crew board", "field": "Field refit", "restore": "Covered fighter"}.get(where, "Ship"))
+	s.case_fill({"bench": "Freya's bench: dry dock" if world._flag("shipyard") else "Freya's bench", "board": "Crew board", "field": "Field refit", "restore": "Covered fighter"}.get(where, "Ship"))
 	s.shift(((s.page - ShipScreen.DESIGN) / 2.0).floor() + Vector2(0, -16))
 	if where == "restore":
 		_paint_restore()

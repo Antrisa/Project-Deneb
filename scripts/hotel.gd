@@ -533,6 +533,8 @@ func _in_wings(tiles: Dictionary) -> bool:
 	for z in MapData.AREAS["hotel"]["zones"]:
 		if not GUEST_WINGS.has(str(z[0])):
 			continue
+		if str(z[0]) == "East guest wing" and world.wing_sealed:
+			continue                         # sealed until the Chancellor's framing bundle (main.gd _sync_hotel_wing)
 		var inside := true
 		for t in tiles:
 			if t.x < int(z[1]) or t.x > int(z[3]) or t.y < int(z[2]) or t.y > int(z[4]):

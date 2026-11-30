@@ -876,6 +876,7 @@ func _ready() -> void:
 	_sync_station()
 	_sync_cradles()
 	_sync_forage()
+	_sync_hotel_wing()
 	_deliver_mail()
 	wreck_sprite.frame = repair_stage
 	_go_home()
@@ -1355,6 +1356,7 @@ func solid_at(p: Vector2) -> bool:
 	if portals.has(portal_key) and portals[portal_key].opening < 0.95: return true
 	for d in inner_doors:
 		if d.area == current_area and d.blocks() and d.tiles.has(Vector2i(tx,ty)): return true
+	if wing_sealed and current_area == "hotel" and EAST_WING_DOOR.has_point(Vector2i(tx, ty)): return true
 	var fch: String = frow[tx]
 	if MapData.SOLID_FLOOR.contains(fch):
 		return true
@@ -2628,6 +2630,10 @@ func _interact(t: Dictionary) -> void:
 			"Tar'Besh insists the old crystals in his Sanctum could mend anything. I keep telling him they're rocks."], Callable(), "", Callable(), "Not now", "Sara")
 	elif kind == "sealed":
 		repair_view.open_at(str(t["repair"]))
+	elif kind == "wing_seal":
+		_say("Sara", ["[sad] The east wing's frame buckled in the crash. Until it's braced, nobody sleeps in there.",
+			"Iron, brick and glass would do it. Tar'Besh says one of his crystals keeps asking for exactly that. I've stopped arguing with him."],
+			Callable(), "", Callable(), "Not now", "Sara")
 	elif kind == "placed":
 		_use_placed(t)
 	elif kind == "festival":
@@ -5315,6 +5321,8 @@ func place_blocked(item: String, t0: Vector2i) -> String:
 	for dy in int(spec["h"]):
 		for dx in int(spec["w"]):
 			var tt := t0 + Vector2i(dx, dy)
+			if current_area == "hotel" and in_sealed_wing(tt):
+				return "The east wing is sealed. The Chancellor of Hearths can open it"
 			var on_tile: Array = under.get(tt, [])
 			for on in on_tile:
 				if rug == _is_rug(str(on)):
@@ -6373,6 +6381,58 @@ func _sync_station() -> void:
 				area_sprites.remove_at(j)
 		sprite.queue_free()
 		wreck_props.remove_at(i)
+
+
+# The hotel's east guest wing (30 Nov, Zachary: "Seal the east wing until then"): crates and a warning sign across
+# its doorway, its doorway solid, and nothing built in it, until the Chancellor of Hearths' Structural Framing
+# bundle sets the story flag hotel_wing. Its rooms don't count as guest rooms until then (hotel.gd _in_wings).
+const EAST_WING := Rect2i(64, 63, 53, 24)            # tiles 64..116 x 63..86: map_data.gd's zone "East guest wing"
+const EAST_WING_DOOR := Rect2i(89, 61, 3, 2)         # its doorway off the guest corridor (tools/spaceport.py)
+var wing_sealed := true
+var wing_seal_props: Array = []
+
+
+func east_wing_open() -> bool:
+	return _flag("hotel_wing")
+
+
+func in_sealed_wing(t: Vector2i) -> bool:
+	return wing_sealed and EAST_WING.has_point(t)
+
+
+func _spawn_wing_seal() -> void:
+	for p in [["cargo", 89, 61, 2, 2, "Sealed: east wing"], ["hazard_sign", 91, 61, 1, 2, "Sealed: east wing"]]:
+		_spawn_prop(p, "hotel")
+		wing_seal_props.append(area_sprites[area_sprites.size() - 1][0])
+	things.append({"kind": "wing_seal", "name": "Sealed: east wing", "hint": "Look", "area": "hotel",
+		"pos": Vector2(90.5 * TILE, 62.0 * TILE), "radius": 34.0, "who": ""})
+
+
+func _sync_hotel_wing() -> void:
+	if not east_wing_open():
+		# saves from before the seal that already built in the east wing keep it open
+		for key in placed_nodes:
+			var info: Dictionary = placed_nodes[key]
+			if str(info["thing"]["area"]) != "hotel":
+				continue
+			for tt in info["tiles"]:
+				if EAST_WING.has_point(tt):
+					story_flags["hotel_wing"] = true
+					break
+			if east_wing_open():
+				break
+	wing_sealed = not east_wing_open()
+	if wing_sealed:
+		return
+	for sprite in wing_seal_props:
+		for j in range(area_sprites.size() - 1, -1, -1):
+			if area_sprites[j][0] == sprite:
+				area_sprites.remove_at(j)
+		sprite.queue_free()
+	wing_seal_props.clear()
+	for i in range(things.size() - 1, -1, -1):
+		if str(things[i]["kind"]) == "wing_seal":
+			things.remove_at(i)
 
 
 # A repair S.A.R.A. could start today, if she hasn't brought one up yet today.
@@ -8199,6 +8259,7 @@ func _spawn_concourse() -> void:
 		for p in MapData.AREA_PROPS[area_name]:
 			_spawn_prop(p,area_name)
 	_spawn_prop(["crew_board", CREW_BOARD.x, CREW_BOARD.y, 2, 3, "Crew board"], "bay")   # Eshu's crew board (art 23 Nov)
+	_spawn_wing_seal()
 	# What the museum's cases hold (Tar'Besh's own pieces to start with); donations add more with show_exhibit().
 	for i in MapData.MUSEUM_SLOTS.size():
 		var slot: Array = MapData.MUSEUM_SLOTS[i]
@@ -9323,12 +9384,19 @@ func _custodian_fix(what: String) -> void:
 			story_flags["storm_ends"] = true
 			send_mail("sara_tidelight", 0)
 			_sync_cradles()
+		"hotel_wing":
+			story_flags["hotel_wing"] = true      # the hotel's east guest wing opens (30 Nov)
+			_sync_hotel_wing()
+			send_mail("sara_east_wing", 0)
+		"shipyard":
+			story_flags["shipyard"] = true        # the dry dock: higher upgrade tops at Freya's bench (ShipData.DOCK_*)
+			send_mail("freya_dry_dock", 0)
 		"orchard":
 			story_flags["orchard"] = true
 			for sapling in ["moon_peach_sapling", "star_apple_sapling", "sun_fig_sapling"]:
 				_give(sapling, 2)
 		_:
-			# sprinklers, orchard, hotel_wing, kiosks, gates, shipyard, storm_plating, braced, primed, blast,
+			# sprinklers, orchard, kiosks, gates, storm_plating, braced, primed, blast,
 			# storm_ends: what reads each flag is in docs/story/CUSTODIANS.md
 			story_flags[what] = true
 

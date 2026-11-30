@@ -42,7 +42,7 @@ const CUSTODIANS := {
 		"done": ["[happy] Warm rooms and open doors. Now THAT is hospitality."],
 		"bundles": [
 			{"id": "framing", "name": "Structural Framing", "items": {"iron_bar": 10, "brick": 10, "glass_pane": 4},
-				"fixes": "hotel_wing", "reward": "The hotel's second wing: four more guest suites."},
+				"fixes": "hotel_wing", "reward": "The hotel's east guest wing, braced and unsealed: room to build more guest rooms."},
 			{"id": "hearth", "name": "Hearth & Lighting Grid", "items": {"thermal_quartz": 6, "lithium_cell": 3, "copper_bar": 5},
 				"fixes": "kiosks", "reward": "The Spaceport's empty kiosks, lit and stocked again."},
 			{"id": "comforts", "name": "Hospitality Comforts", "items": {"woven_scarf": 2, "guest_bed": 2, "moon_wheat_bread": 3},
@@ -59,7 +59,7 @@ const CUSTODIANS := {
 			{"id": "gantry", "name": "Hull & Gantry Alloy", "items": {"iron_bar": 15, "titanium_bar": 8, "scrap": 10},
 				"fixes": "suite", "reward": "The Shipwright's Suite in the Shuttle Bay, opened up for Freya and Tikka."},
 			{"id": "ftl", "name": "FTL Drive Core", "items": {"lithium_cell": 4, "precision_lens": 2, "circuit_board": 2},
-				"fixes": "shipyard", "reward": "A shipyard in the Shuttle Bay: new ships to buy."},
+				"fixes": "shipyard", "reward": "A dry dock in the Shuttle Bay: Freya refits your ships past their old limits."},
 			{"id": "plating", "name": "Storm Plating", "items": {"cobalt_60": 5, "high_density_core": 2, "chitin": 5},
 				"fixes": "storm_plating", "reward": "Storm plating for your ship: it can fly into the great storm in Collective space."},
 		],

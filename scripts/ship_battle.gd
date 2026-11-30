@@ -3941,7 +3941,10 @@ func _paint_reactor() -> void:
 	var spare: int = spare_power()
 	s.text_right(r.end.x - 8, r.position.y + 7, "%d FREE / %d" % [spare, reactor], "micro", MUTED)
 	for i in range(reactor):
+		# one column up to 9 bars; past that (the dry dock's reactors) two thin ones, so the stack stays in the panel
 		var unit := Rect2(62, 368 - i * 6, 13, 4)
+		if reactor > 9:
+			unit = Rect2(62 + (i / 9) * 7, 368 - (i % 9) * 6, 6, 4)
 		s.rect(unit, ShipScreen.PIP_ON if i < spare else ShipScreen.PIP_OFF)
 	for k in range(bar_sys.size()):
 		var key: String = bar_sys[k]
