@@ -27,6 +27,12 @@ const VALUE := {
 	# crops and cooking (Jasper)
 	"crater_potato": 18, "moon_wheat": 10, "star_tomato": 30, "flour": 10, "milk_powder": 3,
 	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 80, "station_breakfast": 70,
+	# the hotel kitchen (29 Nov): the new vegetables, synth-steak from the protein synthesizer, and the French dishes
+	"void_onion": 20, "moon_leek": 26, "dust_carrot": 14, "sky_bean": 22, "star_aubergine": 34, "ion_pepper": 30,
+	"synth_steak": 70, "croissant": 55, "french_onion_soup": 95, "quiche_aux_poireaux": 105, "ratatouille": 130,
+	"creme_brulee": 85, "cassoulet": 175, "bouillabaisse": 190, "space_bourguignon": 320,
+	# Moro's fish (until there's fishing) and Rusk's cooking wine
+	"cave_trout": 30, "thermal_crayfish": 40, "cooking_wine": 12,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
 	# them (nobody buys it at full value but the shipping crate: Bram's cousins on the trade lanes)
 	"ice": 6, "nebula_grape": 45, "nebula_wine": 350,
@@ -49,11 +55,14 @@ const BUYS := {
 		"titanium_bar", "hull_plate", "coil_wire", "glass_pane", "refined_silicon", "brick", "magnet", "motor",
 		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60"],
 	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "flour", "moon_wheat_bread", "crater_potato_mash",
-		"star_tomato_soup", "mess_hall_stew", "station_breakfast"],
+		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
+		"star_aubergine", "ion_pepper", "synth_steak", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
+		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon"],
 	"Sesska": ["chitin", "hide"],
 	"Rusk": ["ice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
 	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk"],
+	"Moro": ["cave_trout", "thermal_crayfish"],
 	"Job": ["quartz", "thermal_quartz", "moon_opal", "crater_garnet", "void_sapphire", "lunar_agate", "anorthosite",
 		"moon_olivine", "regolith_jasper", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel",
 		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode"],
@@ -64,11 +73,14 @@ const BUYS := {
 # Recipes are "recipe:<dish>": buying one teaches it (shops.gd known_recipes) instead of giving an item.
 const STOCK := {
 	"Bram": [["crater_potato_seeds", 8, ""], ["moon_wheat_seeds", 4, ""], ["star_tomato_seeds", 70, ""],
+		# the hotel kitchen's vegetables (29 Nov)
+		["dust_carrot_seeds", 7, ""], ["void_onion_seeds", 10, ""], ["moon_leek_seeds", 14, ""],
+		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
 		["ration", 15, ""], ["hydro_bed", 350, ""]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
 		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
-		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""],
+		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
 		["garden_cordial", 50, "later"], ["comet_float", 60, "later"]],
 	"Jasper": [["ration", 12, ""], ["moon_wheat_bread", 48, ""], ["crater_potato_mash", 69, ""],
 		["star_tomato_soup", 100, ""], ["station_breakfast", 105, ""], ["mess_hall_stew", 120, ""],
@@ -91,10 +103,11 @@ const STOCK := {
 		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 60, "tobbin_wood"]],
 	# Everlight Falls (29 Nov, docs: echo-landing-everlight-cast). Okko: axes and wood at the saw shed. Corvin: only
 	# things made or grown on Everlight (his duskwood furniture recipes come when crafting them is built). Moro:
-	# tea at the stream bar (bait and tackle when fishing is).
+	# tea at the stream bar (bait and tackle when fishing is). Until then he sells the cave fish the bouillabaisse
+	# needs (29 Nov).
 	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""]],
 	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""]],
-	"Moro": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""]],
+	"Moro": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["cave_trout", 75, ""], ["thermal_crayfish", 100, ""]],
 }
 
 # The shops' names on the screen, and a line from the keeper when it opens.
@@ -144,16 +157,27 @@ const DRINK_EFFECTS := {
 }
 
 # ---------------------------------------------------------------- cooking
-# Cooked at the kitchenette in your apartment, once you know the recipe. "hotel" dishes need the hotel kitchen.
+# Cooked at the kitchenette in your apartment, once you know the recipe. The hotel kitchen cooks the same recipes
+# for the guests' lunch, from its pantry (scripts/hotel.gd).
 const COOKING := [
 	{"makes": "moon_wheat_bread", "needs": {"moon_wheat": 3}},
 	{"makes": "crater_potato_mash", "needs": {"crater_potato": 2, "milk_powder": 1}},
 	{"makes": "star_tomato_soup", "needs": {"star_tomato": 2, "milk_powder": 1}},
 	{"makes": "mess_hall_stew", "needs": {"crater_potato": 2, "star_tomato": 1, "moon_wheat": 1}},
 	{"makes": "station_breakfast", "needs": {"moon_wheat_bread": 1, "crater_potato": 1, "milk_powder": 1}},
+	# The hotel's French dishes (29 Nov; Jasper sells the recipes once the hotel is open). Zachary: "the recipes dont
+	# have to be that detailed", so three or four things each and no garlic. The meat is synth-steak from the
+	# protein synthesizer; the fish are Moro's; the wine is Rusk's.
+	{"makes": "croissant", "needs": {"flour": 2, "milk_powder": 1}},
+	{"makes": "french_onion_soup", "needs": {"void_onion": 2, "moon_wheat_bread": 1}},
+	{"makes": "quiche_aux_poireaux", "needs": {"moon_leek": 2, "flour": 1, "milk_powder": 1}},
+	{"makes": "ratatouille", "needs": {"star_aubergine": 1, "ion_pepper": 1, "star_tomato": 1}},
+	{"makes": "creme_brulee", "needs": {"milk_powder": 2, "sun_fig": 1}},
+	{"makes": "cassoulet", "needs": {"sky_bean": 2, "synth_steak": 1, "void_onion": 1}},
+	{"makes": "bouillabaisse", "needs": {"cave_trout": 1, "thermal_crayfish": 1, "star_tomato": 1}},
+	{"makes": "space_bourguignon", "needs": {"synth_steak": 2, "dust_carrot": 1, "cooking_wine": 1}},
 ]
-# The French recipes' dishes are listed (with what they will need) in the price sheet; they join COOKING with
-# the hotel kitchen, once their ingredients (onions, leeks, beef, wine, fish) are in the game.
+# The French dishes' names, for the recipe rows before you know them.
 const RECIPE_NAMES := {
 	"croissant": "Croissants", "french_onion_soup": "French onion soup", "quiche_aux_poireaux": "Quiche aux poireaux",
 	"ratatouille": "Ratatouille", "creme_brulee": "Crème brûlée", "cassoulet": "Cassoulet",

@@ -103,15 +103,19 @@ func unlocked(rule: String) -> bool:
 			return true
 		"flown":
 			return int(world.flights) >= 1
-		"hotel_kitchen":
-			return world.station_fixed.has("hotel_kitchen")
+		"hotel_kitchen":             # the hotel's kitchen opens with S.A.R.A.'s call (scripts/hotel.gd stage 1)
+			return _hotel_kitchen()
 		"hotel_kitchen_8_hearts":
-			return world.station_fixed.has("hotel_kitchen") and _hearts("Jasper") >= 8
+			return _hotel_kitchen() and _hearts("Jasper") >= 8
 		"sesska_silk":                # Sesska's 6: she spins the North Cave's glow-spider silk
 			return world._flag("sesska_cavern_silk")
 		"tobbin_wood":                # Tobbin's 4: the garden dome's first limb
 			return world._flag("tobbin_first_wood")
 	return false                   # "later": its system isn't in the game yet
+
+
+func _hotel_kitchen() -> bool:
+	return (world.hotel != null and int(world.hotel.stage) >= 1) or world.station_fixed.has("hotel_kitchen")
 
 
 func _hearts(who: String) -> int:

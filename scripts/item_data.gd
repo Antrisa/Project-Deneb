@@ -365,6 +365,47 @@ const ITEMS = {
 			"desc": "A duskwood shoot in a ball of Everlight soil. Plant it in dug soil at home: in two weeks it's a tree you can tap for resin."},
 	"ward_post": {"name": "Ward post", "icon": 161, "use": "",
 			"desc": "A duskwood post with a lantern of night moss, bound in shade silk. The Warden wants six along the paths."},
+	# The hotel kitchen's ingredients (29 Nov, Zachary: no garlic, simple recipes, and a protein synthesizer fed
+	# with plankton for the expensive dishes). Icons 165-182 (tools/dev/kitchen_icons.py). Seeds at Bram's.
+	"void_onion_seeds": {"name": "Void onion seeds", "icon": 165, "use": "plant", "crop": "void_onion",
+			"desc": "Plant on a dug tile. Ready in 5 watered days."},
+	"moon_leek_seeds": {"name": "Moon leek seeds", "icon": 166, "use": "plant", "crop": "moon_leek",
+			"desc": "Plant on a dug tile. Ready in 6 watered days."},
+	"dust_carrot_seeds": {"name": "Dust carrot seeds", "icon": 167, "use": "plant", "crop": "dust_carrot",
+			"desc": "Plant on a dug tile. Ready in 4 watered days."},
+	"sky_bean_seeds": {"name": "Sky bean seeds", "icon": 168, "use": "plant", "crop": "sky_bean",
+			"desc": "Plant on a dug tile. Ready in 7 watered days, then beans again every 3."},
+	"star_aubergine_seeds": {"name": "Star aubergine seeds", "icon": 169, "use": "plant", "crop": "star_aubergine",
+			"desc": "Plant on a dug tile. Ready in 8 watered days, then fruits again every 4."},
+	"ion_pepper_seeds": {"name": "Ion pepper seeds", "icon": 170, "use": "plant", "crop": "ion_pepper",
+			"desc": "Plant on a dug tile. Ready in 7 watered days, then fruits again every 3."},
+	"void_onion": {"name": "Void onion", "icon": 171, "use": "",
+			"desc": "Deep violet and sharp enough to make a Moogli cry. French onion soup, cassoulet."},
+	"moon_leek": {"name": "Moon leek", "icon": 172, "use": "",
+			"desc": "Long, pale and mild. The quiche wants two."},
+	"dust_carrot": {"name": "Dust carrot", "icon": 173, "use": "eat", "energy": 12, "heal": 0,
+			"desc": "Orange, crunchy, and grown in what the dome sweepers bring in. Good in a bourguignon."},
+	"sky_bean": {"name": "Sky beans", "icon": 174, "use": "",
+			"desc": "A bundle of long green beans. The heart of a cassoulet."},
+	"star_aubergine": {"name": "Star aubergine", "icon": 175, "use": "",
+			"desc": "Glossy and purple, with a star on its cap. Ratatouille."},
+	"ion_pepper": {"name": "Ion pepper", "icon": 176, "use": "",
+			"desc": "It crackles faintly when you cut it. Ratatouille."},
+	# Moro sells them at Everlight's stream bar until there's fishing
+	"cave_trout": {"name": "Cave trout", "icon": 177, "use": "",
+			"desc": "A pale, silver trout from the cold streams. Bouillabaisse."},
+	"thermal_crayfish": {"name": "Thermal crayfish", "icon": 178, "use": "",
+			"desc": "Red as a coal, from the warm pools. Bouillabaisse."},
+	# Merrow's letter teaches both once S.A.R.A. repairs the hot springs (main.gd _next_day). The vat grows glow
+	# plankton by itself; the synthesizer makes it into synth-steak (main.gd _vat_use, _furnace_use).
+	"plankton_vat": {"name": "Plankton vat", "icon": 179, "use": "build",
+			"desc": "A tank of warm spring water that grows glow plankton. Set it down in the Agri dome or the hotel, and collect 3 plankton each morning."},
+	"protein_synthesizer": {"name": "Protein synthesizer", "icon": 180, "use": "build",
+			"desc": "Set it down, hold glow plankton and use it: 3 plankton make a synth-steak in 12 hours."},
+	"synth_steak": {"name": "Synth-steak", "icon": 181, "use": "",
+			"desc": "Grown from plankton, not farmed, and nobody can taste the difference. Cassoulet and boeuf bourguignon."},
+	"cooking_wine": {"name": "Cooking wine", "icon": 182, "use": "",
+			"desc": "Rusk's rough red, not for drinking. The bourguignon needs a bottle."},
 }
 
 # The relics, and the ones Chernobog ships can drop.
@@ -409,6 +450,12 @@ const FURNACE = {
 	"cobalt_60": {"n": 2, "also": {"basalt_core": 2}, "makes": "high_density_core", "mins": 240},
 }
 
+# The protein synthesizer works the same way (29 Nov, main.gd _furnace_use kind "synth"): hold glow plankton and use
+# it. Its synth-steak is the meat in the hotel kitchen's cassoulet and boeuf bourguignon.
+const SYNTHESIZER = {
+	"bio_plankton": {"n": 3, "makes": "synth_steak", "mins": 720},
+}
+
 # What the Crafting page offers. "needs" is item -> how many. "station" is where it is made (23 Nov): "Manufacturing Hub" at a
 # hub you build; no station = from the Crafting page anywhere. Bars, bricks, glass and the like come from furnaces
 # (FURNACE above), not this page. Ranges and uses follow the items sheet (tools/econ/data.py).
@@ -447,4 +494,9 @@ const RECIPES = [
 	{"makes": "circuit_board", "n": 1, "needs": {"copper_bar": 2, "refined_silicon": 2}, "station": "Manufacturing Hub"},
 	{"makes": "hull_plate", "n": 1, "needs": {"aluminium_bar": 2}, "station": "Manufacturing Hub"},
 	{"makes": "precision_lens", "n": 1, "needs": {"thermal_quartz": 2, "copper_bar": 1, "refined_silicon": 1}, "station": "Manufacturing Hub"},
+	# Merrow's letter teaches them once S.A.R.A. has repaired the hot springs (29 Nov, main.gd _next_day)
+	{"makes": "plankton_vat", "n": 1, "needs": {"titanium_bar": 2, "glass_pane": 2, "resin": 1}, "station": "Manufacturing Hub",
+		"learn": "plankton_vats", "teacher": "Merrow"},
+	{"makes": "protein_synthesizer", "n": 1, "needs": {"iron_bar": 3, "circuit_board": 2, "quartz": 1, "resin": 2},
+		"station": "Manufacturing Hub", "learn": "plankton_vats", "teacher": "Merrow"},
 ]

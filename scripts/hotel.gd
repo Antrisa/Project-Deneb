@@ -120,6 +120,7 @@ func new_day() -> void:
 		stage = 1
 		first_guests_day = int(world.day) + 4
 		_call_due = true
+		world.send_mail("jasper_french", 1)       # his French recipes go on sale with the kitchen (shops.gd unlocked)
 	if stage < 1 or int(world.day) < first_guests_day:
 		return
 	if weekday == 4:
@@ -628,6 +629,11 @@ func debug_kit() -> void:
 		world.shops.known_recipes.append("mess_hall_stew")
 	lunch_dish = "mess_hall_stew"
 	world.chests[PANTRY] = {"crater_potato": 12, "star_tomato": 6, "moon_wheat": 6}
+	# the French kitchen (29 Nov): Jasper's letter, and a vat and a synthesizer with plankton to try them
+	world.send_mail("jasper_french", 1)
+	var french := {"plankton_vat": 1, "protein_synthesizer": 1, "bio_plankton": 6}
+	for item in french:
+		world._give(str(item), int(french[item]))
 	world._toast("Debug: hotel started, it's Thursday (day %d). Build rooms in a guest wing, then F2 to sleep." % int(world.day))
 
 

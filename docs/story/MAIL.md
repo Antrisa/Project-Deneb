@@ -511,3 +511,35 @@ Zachary: "every 5 relics you get something for donations." Not heart events: `ma
 > Keep looking. The cases are patient, and so am I.
 >
 > - Tar'Besh
+
+## The hotel kitchen (29 Nov)
+
+Not heart events: they open the hotel's French cooking (see the hotel design doc, `claude/echo-landing-hotel-design.md`). `jasper_french` comes the morning after S.A.R.A.'s hotel call (`hotel.gd new_day`), when Jasper's French recipes go on sale. `merrow_plankton` comes the morning after S.A.R.A. repairs the hot springs and fish ponds (`main.gd _springs_open`), and teaches the plankton vat and the protein synthesizer. Saves that are already past either point get the letter when they load.
+
+### A proper kitchen (`jasper_french`)
+
+*From Jasper, the morning after S.A.R.A.'s hotel call. Enclosed: Void onion seeds x5, Moon leek seeds x5.*
+
+> {name},
+>
+> S.A.R.A. says the hotel has a real kitchen: two stoves, a cold store and a pantry. I've waited a long time for someone to say that.
+>
+> So the French recipes are on my counter now, croissants to boeuf bourguignon. Bram has the seeds for what they need: onions, leeks, carrots, beans, aubergines and peppers. Here's a start.
+>
+> The fish and the meat are harder. Ask Moro at the falls about fish. The meat, I'm still working on.
+>
+> - Jasper
+
+### Something in the springs (`merrow_plankton`)
+
+*From Merrow, the morning after the hot springs are repaired. Enclosed: Plankton vat x1.*
+
+> {name},
+>
+> The hot springs are running again, and they brought something up from the Merrow Deep: plankton, millions of them, glowing in the warm water.
+>
+> Zaas says it's the best protein on the Landing. I say it's in my filters. So I built a vat to grow it in, and S.A.R.A. found an old design for a synthesizer that turns it into steak. Jasper tried it. He couldn't tell.
+>
+> The plans are on your datapad; both are made at a manufacturing hub. Here's a vat to start you off.
+>
+> - Merrow

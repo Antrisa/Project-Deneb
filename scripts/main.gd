@@ -4757,6 +4757,9 @@ const BASE_PLACEABLE := {
 	"arc_smelter": {"art": "home_furnace", "w": 2, "h": 1, "name": "Furnace", "station": ""},
 	"manufacturing_hub": {"art": "home_hub", "w": 3, "h": 1, "name": "Manufacturing hub", "station": "Manufacturing Hub"},
 	"storage_chest": {"art": "home_chest", "w": 1, "h": 1, "name": "Storage chest", "station": ""},
+	# the hotel kitchen's machines (29 Nov): the vat grows glow plankton, the synthesizer makes it into synth-steak
+	"plankton_vat": {"art": "plankton_vat", "w": 1, "h": 1, "name": "Plankton vat", "station": ""},
+	"protein_synthesizer": {"art": "protein_synthesizer", "w": 1, "h": 1, "name": "Protein synthesizer", "station": ""},
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
 	"toy_rocket": {"art": "toy_rocket", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
 	"nub_drawing": {"art": "nub_drawing", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
@@ -4800,6 +4803,8 @@ func _build(item: String) -> void:
 	_give(item, -1)
 	sfx("crate_hit", 1.1, -6.0)
 	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
+	if item == "plankton_vat":
+		_vat_start(_placed_key(e), current_area, placed_nodes[_placed_key(e)]["thing"]["pos"])
 
 
 func _spawn_placed(e: Dictionary) -> void:
@@ -4855,6 +4860,16 @@ func _use_placed(t: Dictionary) -> void:
 			_furnace_use(key, str(t["area"]), t["pos"])
 		else:
 			_say("Furnace", ["Cold and empty. Hold ore (or stone, sand, salts) and use the furnace to load it."],
+					Callable(self, "_pick_up").bind(key), "Pick it up")
+		return
+	if str(t["item"]) == "plankton_vat":
+		_vat_use(key, str(t["area"]), t["pos"])
+		return
+	if str(t["item"]) == "protein_synthesizer":
+		if machines.has(key) or ItemData.SYNTHESIZER.has(str(slots[selected])):
+			_furnace_use(key, str(t["area"]), t["pos"], "synth")
+		else:
+			_say("Protein synthesizer", ["Its tank is dry. Hold glow plankton and use it: 3 plankton make a synth-steak in 12 hours."],
 					Callable(self, "_pick_up").bind(key), "Pick it up")
 		return
 	if spec.get("decor", false):
@@ -4919,9 +4934,14 @@ func _pick_up(key: String) -> void:
 		_toast("Empty the chest first")
 		return
 	if machines.has(key):
-		sfx("deny")
-		_toast("Wait for the furnace to finish, then take out what's inside")
-		return
+		var m: Dictionary = machines[key]
+		if str(m.get("kind", "")) == "vat" and clock_now() < float(m["ready"]):
+			machines.erase(key)          # a vat's growing batch drains away with the water
+		else:
+			sfx("deny")
+			_toast("Take out what's inside first" if clock_now() >= float(m["ready"]) \
+					else "Wait for the %s to finish, then take out what's inside" % _item_name(item).to_lower())
+			return
 	_remove_placed(key)
 	if link != null:
 		link.send_picked_up(key)
@@ -4973,34 +4993,39 @@ func clock_now() -> float:
 	return float(day) * 1440.0 + minutes
 
 
-func _furnace_use(key: String, area: String, at: Vector2) -> void:
+# kind "furnace" (ItemData.FURNACE) or "synth", the protein synthesizer (ItemData.SYNTHESIZER, 29 Nov): the same
+# hold-it-and-use-it loading, a different table. The vat is different again: it fills itself (_vat_use).
+func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnace") -> void:
+	var synth: bool = kind == "synth"
 	if machines.has(key):
 		var m: Dictionary = machines[key]
 		var left: float = float(m["ready"]) - clock_now()
 		if left > 0.0:
 			sfx("deny")
 			var mins := int(ceil(left))
-			_toast("Cooking %s: %s left" % [_item_name(str(m["makes"])).to_lower(),
+			_toast("%s %s: %s left" % ["Making" if synth else "Cooking", _item_name(str(m["makes"])).to_lower(),
 					("%d min" % mins) if mins < 60 else ("%dh %02dm" % [mins / 60, mins % 60])])
 			return
 		var made: String = str(m["makes"])
+		var n: int = maxi(1, int(m.get("n", 1)))
 		machines.erase(key)
-		_give(made, 1)
+		_give(made, n)
 		sfx("machine_done")
-		_flash(at + Vector2(0, 2), Color(1.0, 0.6, 0.25), 1.6)
+		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0) if synth else Color(1.0, 0.6, 0.25), 1.6)
 		_pop_item(made, at + Vector2(0, -22))
-		_toast("+1 %s  (%d)" % [_item_name(made), _count(made)])
-		if job_quest == 2:
+		_toast("+%d %s  (%d)" % [n, _item_name(made), _count(made)])
+		if job_quest == 2 and not synth:
 			job_quest = 3
 			sfx("quest")
 		_furnace_look(key)
 		return
+	var table: Dictionary = ItemData.SYNTHESIZER if synth else ItemData.FURNACE
 	var in_hand: String = slots[selected]
-	if not ItemData.FURNACE.has(in_hand):
+	if not table.has(in_hand):
 		sfx("deny")
-		_toast("Hold ore, stone, sand or salts to load the furnace")
+		_toast("Hold glow plankton to load the synthesizer" if synth else "Hold ore, stone, sand or salts to load the furnace")
 		return
-	var r: Dictionary = ItemData.FURNACE[in_hand]
+	var r: Dictionary = table[in_hand]
 	var needs := {in_hand: int(r["n"])}
 	var also: Dictionary = r.get("also", {})
 	for id in also:
@@ -5015,17 +5040,50 @@ func _furnace_use(key: String, area: String, at: Vector2) -> void:
 	for id in needs:
 		_give(id, -int(needs[id]))
 	# Tikka's 8 (Smelter Overclock): her regulators on every furnace, so everything smelts in half the time
-	var cook_mins: float = float(r["mins"]) * (0.5 if _flag("perk_smelter_overclock") else 1.0)
-	machines[key] = {"makes": str(r["makes"]), "ready": clock_now() + cook_mins, "area": area, "pos": at}
-	sfx("furnace_load")
-	_flash(at + Vector2(0, 2), Color(1.0, 0.55, 0.2), 1.2)
-	_toast("Smelting %s, ready in %d min" % [_item_name(str(r["makes"])).to_lower(), int(ceil(cook_mins))])
+	var cook_mins: float = float(r["mins"]) * (0.5 if _flag("perk_smelter_overclock") and not synth else 1.0)
+	machines[key] = {"makes": str(r["makes"]), "ready": clock_now() + cook_mins, "area": area, "pos": at, "kind": kind}
+	if synth:
+		sfx("water_pour", 1.2)
+		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0), 1.0)
+	else:
+		sfx("furnace_load")
+		_flash(at + Vector2(0, 2), Color(1.0, 0.55, 0.2), 1.2)
+	var time_text: String = ("%d min" % int(ceil(cook_mins))) if cook_mins < 60.0 else ("%d hours" % int(round(cook_mins / 60.0)))
+	_toast("%s %s, ready in %s" % ["Making" if synth else "Smelting", _item_name(str(r["makes"])).to_lower(), time_text])
 	_furnace_look(key)
+
+
+# The plankton vat (29 Nov) needs nothing loaded: set down, it grows VAT_PLANKTON glow plankton by the next morning,
+# and taking them out starts the next batch. Its batch lives in machines like a furnace's load (kind "vat"), so the
+# finished card shows over it and co-op shares it.
+const VAT_PLANKTON := 3
+
+
+func _vat_start(key: String, area: String, at: Vector2) -> void:
+	machines[key] = {"makes": "bio_plankton", "n": VAT_PLANKTON, "ready": float(day + 1) * 1440.0, "area": area,
+			"pos": at, "kind": "vat"}
+
+
+func _vat_use(key: String, area: String, at: Vector2) -> void:
+	if not machines.has(key):           # (an old or co-op vat with nothing growing: start it)
+		_vat_start(key, area, at)
+	var m: Dictionary = machines[key]
+	if clock_now() < float(m["ready"]):
+		_say("Plankton vat", ["Warm spring water, glowing faintly. The plankton will be ready to scoop out in the morning."],
+				Callable(self, "_pick_up").bind(key), "Pick it up")
+		return
+	var n: int = int(m.get("n", VAT_PLANKTON))
+	_give("bio_plankton", n)
+	sfx("fish_splash")
+	_flash(at + Vector2(0, 2), Color(0.55, 1.0, 0.5), 1.4)
+	_pop_item("bio_plankton", at + Vector2(0, -22))
+	_toast("+%d %s  (%d)" % [n, _item_name("bio_plankton"), _count("bio_plankton")])
+	_vat_start(key, area, at)
 
 
 # A furnace you built shows lit and animated while it cooks, cold when idle.
 func _furnace_look(key: String) -> void:
-	if not placed_nodes.has(key):
+	if not placed_nodes.has(key) or str(placed_nodes[key]["thing"].get("item", "")) != "arc_smelter":
 		return
 	var sprite: Sprite2D = placed_nodes[key]["sprite"]
 	var on: bool = machines.has(key)
@@ -5075,7 +5133,8 @@ func _machines_tick() -> void:
 			machine_icons[key] = s
 	for key in machine_icons.keys():
 		var s: Sprite2D = machine_icons[key]
-		if not machines.has(key):
+		# gone, or started again (a plankton vat refills itself when you empty it)
+		if not machines.has(key) or now < float(machines[key]["ready"]):
 			s.queue_free()
 			machine_icons.erase(key)
 			continue
@@ -5136,6 +5195,8 @@ func _furnace_fire_tick(now: float) -> void:
 	if player != null:
 		for key in machines:
 			var m: Dictionary = machines[key]
+			if str(m.get("kind", "furnace")) != "furnace":       # the synthesizer and the vat don't crackle
+				continue
 			if str(m["area"]) == current_area and now < float(m["ready"]):
 				near = minf(near, (player.position as Vector2).distance_to(m["pos"]))
 	var want := 0.0
@@ -5593,6 +5654,13 @@ func _finish_repairs() -> Array:
 	station_due.clear()
 	_sync_station()
 	return done
+
+
+# The hot springs are repaired (29 Nov): plankton comes up with the water, and Merrow's letter teaches the plankton vat
+# and the protein synthesizer (ItemData.RECIPES "learn": "plankton_vats"). Also run on load, for older saves.
+func _springs_open() -> void:
+	story_flags["plankton_vats"] = true
+	send_mail("merrow_plankton", 1)
 
 
 # Clears the wreckage out of the domes S.A.R.A. has repaired (the sealed doors open by themselves:
@@ -6463,6 +6531,8 @@ func _next_day() -> void:
 	_sync_forage()
 	var post: int = _deliver_mail()
 	var repaired: Array = _finish_repairs()
+	if repaired.has("ponds"):
+		_springs_open()
 	_go_home()
 	_snap_residents()
 	# You wake at home: check its heart events again, as if you'd just arrived.
@@ -6988,6 +7058,11 @@ func _load_game() -> void:
 	seeds_taken_day = int(cfg.get_value("farm", "seeds_taken_day", -1))
 	# Saves from before the welcome visit (23 Nov) are past day one or already have their tools.
 	hotel.load_from(cfg)
+	# saves from before the hotel kitchen's ingredients (29 Nov): the letters that open them
+	if int(hotel.stage) >= 1:
+		send_mail("jasper_french", 1)
+	if station_fixed.has("ponds") and not _flag("plankton_vats"):
+		_springs_open()
 	can_water = maxi(0, int(cfg.get_value("farm", "can_water", CAN_CAPACITY)))
 	welcomed = bool(cfg.get_value("game", "welcomed", day > 1 or int(items.get("hoe", 0)) > 0))
 	var saved_recipes = cfg.get_value("shops", "known_recipes", [])
@@ -7609,6 +7684,13 @@ const CROPS := {
 	"moon_wheat": {"days": 3, "stages": 3, "regrow": 0, "item": "moon_wheat"},
 	"star_tomato": {"days": 6, "stages": 4, "regrow": 3, "item": "star_tomato"},
 	"nebula_grape": {"days": 8, "stages": 5, "regrow": 3, "item": "nebula_grape"},     # Rusk's 8 (art/farm/crops)
+	# the hotel kitchen's vegetables (29 Nov): seeds at Bram's
+	"void_onion": {"days": 5, "stages": 4, "regrow": 0, "item": "void_onion"},
+	"moon_leek": {"days": 6, "stages": 4, "regrow": 0, "item": "moon_leek"},
+	"dust_carrot": {"days": 4, "stages": 4, "regrow": 0, "item": "dust_carrot"},
+	"sky_bean": {"days": 7, "stages": 4, "regrow": 3, "item": "sky_bean"},
+	"star_aubergine": {"days": 8, "stages": 4, "regrow": 4, "item": "star_aubergine"},
+	"ion_pepper": {"days": 7, "stages": 4, "regrow": 3, "item": "ion_pepper"},
 	# fruit trees, from the Sovereign of Hydro-Flora's saplings (24 Nov): art/farm/crops/<id>.png, 48 x 72 a stage
 	"moon_peach_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "moon_peach"},
 	"star_apple_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "star_apple"},

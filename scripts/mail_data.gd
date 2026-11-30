@@ -559,6 +559,33 @@ const LETTERS := {
 		"sign": "Saffi",
 		"gift": {"croissant": 2},
 	},
+	# The hotel kitchen (29 Nov): Jasper the morning after S.A.R.A.'s hotel call (scripts/hotel.gd new_day), when
+	# his French recipes go on sale; Merrow the morning after S.A.R.A. repairs the hot springs (main.gd _next_day),
+	# which teaches the plankton vat and the protein synthesizer.
+	"jasper_french": {
+		"from": "Jasper",
+		"title": "A proper kitchen",
+		"body": [
+			"{name},",
+			"S.A.R.A. says the hotel has a real kitchen: two stoves, a cold store and a pantry. I've waited a long time for someone to say that.",
+			"So the French recipes are on my counter now, croissants to boeuf bourguignon. Bram has the seeds for what they need: onions, leeks, carrots, beans, aubergines and peppers. Here's a start.",
+			"The fish and the meat are harder. Ask Moro at the falls about fish. The meat, I'm still working on.",
+		],
+		"sign": "Jasper",
+		"gift": {"void_onion_seeds": 5, "moon_leek_seeds": 5},
+	},
+	"merrow_plankton": {
+		"from": "Merrow",
+		"title": "Something in the springs",
+		"body": [
+			"{name},",
+			"The hot springs are running again, and they brought something up from the Merrow Deep: plankton, millions of them, glowing in the warm water.",
+			"Zaas says it's the best protein on the Landing. I say it's in my filters. So I built a vat to grow it in, and S.A.R.A. found an old design for a synthesizer that turns it into steak. Jasper tried it. He couldn't tell.",
+			"The plans are on your datapad; both are made at a manufacturing hub. Here's a vat to start you off.",
+		],
+		"sign": "Merrow",
+		"gift": {"plankton_vat": 1},
+	},
 }
 
 const DATED := {"welcome": 1, "sara_storage": 3, "landing_day": 19}
