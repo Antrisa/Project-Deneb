@@ -140,6 +140,8 @@ func setup(game) -> bool:
 	pad.discard_requested.connect(_on_discard)
 	pad.quit_requested.connect(_on_quit)
 	pad.slots_swapped.connect(_on_slots_swapped)
+	pad.ship_action.connect(_on_ship_action)
+	pad.hotbar_row.connect(func(step: int) -> void: world.next_hotbar_row(step))
 	pad.storage_moved.connect(_on_storage_moved)
 	pad.equipment_changed.connect(_on_equipment_changed)
 	if pad.has_signal("ui_sound"):
@@ -185,6 +187,10 @@ func sync(modal: bool) -> void:
 	for id in world.items:
 		if int(world.items[id]) > 0 and ItemData.ITEMS.has(id):
 			counts[id] = int(world.items[id])
+	if int(pad.hotbar_row_at) != int(world.hotbar_row) or int(pad.hotbar_rows) != maxi(1, world.slots.size() / 8):
+		pad.hotbar_row_at = int(world.hotbar_row)
+		pad.hotbar_rows = maxi(1, world.slots.size() / 8)
+		changed = true
 	var quick: Array = world.slots.slice(0, 8)
 	var bag: Array = world.slots.duplicate()
 	if counts != _sent.get("counts") or bag != _sent.get("bag") or int(world.selected) != int(_sent.get("selected", -1)):
@@ -881,6 +887,34 @@ func _on_hotbar_changed(wanted: Array, active: int) -> void:
 		if j != -1:
 			world.swap_slots(i, j)
 	_sent.erase("bag")
+
+
+# ---------------------------------------------------------------- the shipping crate's screen (30 Nov)
+func open_shipping() -> void:
+	if pad == null:
+		return
+	world.sfx("chest_open" if world.sounds.has("chest_open") else "click")
+	pad.show_shipping(world._shipping_value(), str(world.ship_last[0]), int(world.ship_last[1]), _ship_prices())
+
+
+func _ship_prices() -> Dictionary:
+	var out := {}
+	for id in world.items:
+		var each: int = ShopData.value(str(id))
+		if each > 0:
+			out[str(id)] = each
+	return out
+
+
+func _on_ship_action(action: String) -> void:
+	if action.begins_with("ship/"):
+		world.ship_slot(int(action.get_slice("/", 1)))
+	elif action == "undo":
+		world.unship_last()
+	elif action == "all":
+		world._ship_all()
+	_sent.erase("bag")
+	pad.set_shipping(world._shipping_value(), str(world.ship_last[0]), int(world.ship_last[1]), _ship_prices())
 
 
 # An item moved in the bag (picked up and put down on the Inventory page).

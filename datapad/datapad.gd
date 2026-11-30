@@ -21,6 +21,8 @@ signal storage_moved(item_id: String, to_chest: bool)
 # A little interface sound for a press that doesn't already make one (25 Nov): page turns, picking an item up and
 # putting it down in the bag, hotbar slots, choosing things in a list. Page changes click through menu_changed.
 signal ui_sound(sound_name: String)
+signal ship_action(action: String)      # the shipping crate's screen: "ship/<bag slot>", "undo", "all" (30 Nov)
+signal hotbar_row(step: int)            # the hotbar's row button: show the next (1) or last (-1) row of the pack
 signal calendar_turn(offset: int)     # the calendar's < Today > buttons: a season back (-1), on (1), or today's (0)
 
 const Art = preload("res://datapad/art.gd")
@@ -254,7 +256,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar"]:
+	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -422,6 +424,7 @@ func refresh() -> void:
 			"Storage": _storage()
 			"Recap": _recap()
 			"Calendar": _calendar()
+			"Shipping": _shipping()
 	if _toast != "" and page != "Dialogue" and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
 		_rect((768-tw)/2,353,tw,20,DARK)
@@ -432,7 +435,7 @@ func refresh() -> void:
 	for h in hits:
 		if h[0] == _focus_id or h[0] == _hover_id:
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
-	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop"] and geode_finds.is_empty(): _page_tip()
+	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -630,6 +633,7 @@ func _hud() -> void:
 		var inset := (shell_size-grid_size)/2
 		_img("case_beltplate",housing.x,housing.y,shell_size.x,shell_size.y)
 		_belt(housing.x+inset.x,housing.y+inset.y)
+		_row_button(housing.x+shell_size.x+3,housing.y+8)
 		if catalog.has(hotbar[active_slot]):
 			var label:String=catalog[hotbar[active_slot]][0]
 			var width:=_width(label,"label")+20
@@ -1689,7 +1693,7 @@ func _back() -> void:
 		"System":show_page(_system_parent);_system_parent="HUD"
 		"Pause","Emotes":show_page("HUD")
 		"Dialogue": _advance()
-		"Shop","Storage": show_page(_return_page)
+		"Shop","Storage","Shipping": show_page(_return_page)
 		"Recap":
 			show_page(_return_page)
 			recap_closed.emit()
@@ -1839,6 +1843,24 @@ func _activate(id: String) -> void:
 			calendar_turn.emit({"prev":-1,"next":1}.get(arg,0))
 			return
 		"calday": cal_pick=arg.to_int()
+		"shipslot":
+			var sk:=arg.to_int()
+			var sid:=_bag_item(sk)
+			if sid=="": return
+			if int(ship_prices.get(sid,0))<=0:
+				notify_player("Bram doesn't take that.")
+				return
+			ship_action.emit("ship/"+str(sk))
+			return
+		"shipundo":
+			if ship_last!="": ship_action.emit("undo")
+			return
+		"shipall":
+			ship_action.emit("all")
+			return
+		"hotrow":
+			hotbar_row.emit(-1 if arg=="prev" else 1)
+			return
 		"recapcat":
 			var ri:=arg.to_int()
 			recap_open=-1 if recap_open==ri else ri
@@ -1986,6 +2008,8 @@ func _press_sound(what: String, arg: String) -> String:
 		"filter","recipe_filter","shoptab","controls","opt","track","equip","locate","shoprow":
 			return "click"
 		"geode": return ""
+		"shipslot","shipundo","shipall": return ""     # the game plays the crate's own sound
+		"hotrow": return "hotbar"
 		"qty": return "" if arg=="go" else "click"
 	return "ui_select"
 
@@ -2093,7 +2117,7 @@ func _input(event: InputEvent) -> void:
 		if page=="HUD" and event.keycode in [KEY_ENTER,KEY_SPACE] and not hud_use_shortcut:return
 		match event.keycode:
 			KEY_TAB:
-				if _overlay!="" or page in ["Dialogue","Shop","Storage","Recap"]: _back()
+				if _overlay!="" or page in ["Dialogue","Shop","Storage","Recap","Shipping"]: _back()
 				else: show_page("Inventory" if page=="HUD" else "HUD")
 			KEY_ESCAPE: _back()
 			KEY_V:
@@ -2334,6 +2358,7 @@ func _page_tip() -> void:
 	elif page=="Inventory" and kind=="item": _item_tip(arg)
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
 	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
+	elif page=="Shipping" and kind=="shipslot": _ship_tip(arg.to_int())
 
 func _item_tip(id:String) -> void:
 	if id=="" or not catalog.has(id): return
@@ -2769,3 +2794,104 @@ func _drink_timer(x: int, y: int) -> void:
 	_right(x+140,y+2,t,"micro",APRICOT)
 	_rect(x+23,y+16,117,2,"#5b6458")
 	_rect(x+23,y+16,roundi(117.0*drink_left),2,APRICOT)
+
+
+# ---------------------------------------------------------------- the hotbar's rows (30 Nov)
+# Zachary: "hotbar needs a button to switch to next bar so like if your food ... is on the next line in inventory
+# you can switch to that line and eat without opening inventory". Beside the hotbar: which row of the pack it shows
+# (1 to 3), and arrows; click for the next row (or R; Shift+R goes back). main.gd next_hotbar_row turns the rows.
+var hotbar_rows := 3
+var hotbar_row_at := 0
+
+func _row_button(x: int, y: int) -> void:
+	_rect(x,y,24,36,"#394036ed")
+	_outline(x,y,24,36,"#5b6458")
+	# an up and a down chevron, and the row's number between them
+	for i in 4:
+		_rect(x+8+i,y+7-i,1,1,APRICOT);_rect(x+15-i,y+7-i,1,1,APRICOT)
+		_rect(x+8+i,y+28+i,1,1,APRICOT);_rect(x+15-i,y+28+i,1,1,APRICOT)
+	var t:=str(hotbar_row_at+1)
+	_txt(x+12-_width(t,"label")/2,y+9,t,"label",IVORY)
+	_hit("hotrow/prev",x,y,24,16)
+	_hit("hotrow/next",x,y+16,24,20)
+
+
+# ---------------------------------------------------------------- the shipping crate (30 Nov, after Stardew's)
+# Your pack, two rows of twelve: click a stack and all of it goes in the crate. What went in last sits in its own
+# slot above; click it to take it back out (a mistake). Things Bram won't buy are faded. Ship all puts in
+# everything that sells. Bram pays overnight; the day summary shows it.
+var ship_value := 0
+var ship_last := ""
+var ship_last_n := 0
+var ship_prices: Dictionary = {}     # item -> what Bram pays for one
+
+func show_shipping(value: int, last: String, last_n: int, prices: Dictionary) -> void:
+	if page!="Shipping":
+		_return_page = page if (page in TABS or page=="Relics") else "HUD"
+	set_shipping(value,last,last_n,prices)
+	if page!="Shipping": show_page("Shipping")
+
+func set_shipping(value: int, last: String, last_n: int, prices: Dictionary) -> void:
+	ship_value=value
+	ship_last=last
+	ship_last_n=last_n
+	ship_prices=prices.duplicate()
+	if page=="Shipping": refresh()
+
+func _shipping() -> void:
+	_heading("Shipping crate","")
+	_rect(76,129,108,7,"#f8f7f1")
+	# the crate: what went in last, to take back
+	_rect(66,134,212,112,"#f0eee7")
+	_bevel(66,134,212,112,"#fffdf5","#d8d1c3")
+	_txt(76,140,"LAST PUT IN","micro",MUTED)
+	_img("slot_selected" if ship_last!="" else "slot_empty",76,158,62,58)
+	if ship_last!="":
+		_img(ship_last,82,162,50,50)
+		if ship_last_n>1: _stack_count(136,202,ship_last_n)
+		_hit("shipundo",76,158,62,58)
+		var nm:=str(catalog[ship_last][0]) if catalog.has(ship_last) else ship_last.capitalize()
+		_wrap(148,160,124,nm,"label",INK,14)
+		_wrap(148,194,124,"Click it to take it back out","micro",OCHRE,12)
+	else:
+		_wrap(148,170,124,"Empty. Click something in your pack to put it in.","label",MUTED,14)
+	# tonight's worth
+	_rect(290,134,410,112,"#f0eee7")
+	_bevel(290,134,410,112,"#fffdf5","#d8d1c3")
+	_txt(302,140,"IN THE CRATE TONIGHT","micro",MUTED)
+	_img("i_scrip",302,162,16,16,OCHRE)
+	_txt(324,156,"%d scrip" % ship_value,"mid",INK)
+	_wrap(302,190,390,"Bram empties the crate overnight and pays full value. Click a stack in your pack to put all of it in.","label",MUTED,14)
+	var any:=false
+	for k in bag_slots.size():
+		var id:=_bag_item(k)
+		if id!="" and int(ship_prices.get(id,0))>0: any=true
+	_btn("shipall",580,140,110,22,"Ship all",true,any)
+	# the pack
+	_txt(66,256,"YOUR PACK","micro",MUTED)
+	for k in mini(24,maxi(24,bag_slots.size())):
+		var x:=66+(k%12)*53
+		var y:=272+floori(k/12.0)*50
+		var id:=_bag_item(k)
+		_img("slot_empty" if id=="" else "slot_rest",x,y,50,46)
+		if k<8 and hints: _txt(x+3,y+1,str(k+1),"micro",MUTED)
+		if id=="": continue
+		var sells:=int(ship_prices.get(id,0))>0
+		_img(id,x+8,y+5,34,34,"#ffffff" if sells else "#ffffff59")
+		var n:=int(item_counts.get(id,0))
+		if n>1: _stack_count(x+47,y+33,n)
+		_hit("shipslot/"+str(k),x,y,50,46)
+
+func _ship_tip(k: int) -> void:
+	var id:=_bag_item(k)
+	if id=="" or not catalog.has(id): return
+	var each:=int(ship_prices.get(id,0))
+	var n:=int(item_counts.get(id,0))
+	var rows:Array=[["title",str(catalog[id][0])],["sub",str(catalog[id][2]).to_upper()],["rule"]]
+	if each>0:
+		rows.append(["pair","EACH","%d scrip" % each,TIP_TEXT])
+		rows.append(["pair","ALL %d" % n,"%d scrip" % (each*n),TIP_GOOD])
+		rows.append(["text","Click to put them all in",TIP_DIM])
+	else:
+		rows.append(["text","Bram doesn't buy this",TIP_BAD])
+	_tip(rows,200)

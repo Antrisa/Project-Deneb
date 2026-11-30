@@ -909,6 +909,7 @@ func _setup_input() -> void:
 	_add_keys("use", [KEY_SPACE, KEY_F])
 	_add_keys("menu", [KEY_TAB, KEY_I])
 	_add_keys("journal", [KEY_J])
+	_add_keys("next_row", [KEY_R])        # the hotbar shows the pack's next row (Shift+R: the row before), 30 Nov
 	_add_keys("cancel", [KEY_Q, KEY_ESCAPE])
 	_add_keys("new_game", [KEY_F9])
 	_add_keys("music", [KEY_M])
@@ -1215,6 +1216,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			ui.show_menu()
 			sfx("click")
+	elif event.is_action_pressed("next_row"):
+		var k := event as InputEventKey
+		next_hotbar_row(-1 if k != null and k.shift_pressed else 1)
 	elif event.is_action_pressed("journal"):
 		if datapad != null:
 			datapad.open_page("Journal")
@@ -6081,7 +6085,30 @@ func _shipping_value() -> int:
 	return total
 
 
+# The hotbar's rows (30 Nov, Stardew's Ctrl+Tab): the pack's rows of eight turn round, so the next row is on the
+# hotbar. step 1 is the next row, -1 the one before. hotbar_row says which row is showing (for the datapad).
+var hotbar_row := 0
+
+
+func next_hotbar_row(step: int = 1) -> void:
+	var rows: int = slots.size() / 8
+	if rows < 2:
+		return
+	var turned: Array = slots.duplicate()
+	if step > 0:
+		turned = slots.slice(8) + slots.slice(0, 8)
+	else:
+		turned = slots.slice(slots.size() - 8) + slots.slice(0, slots.size() - 8)
+	slots = turned
+	hotbar_row = posmod(hotbar_row + (1 if step > 0 else -1), rows)
+	sfx("hotbar", 1.0, -4.0)
+
+
 func _shipping_crate() -> void:
+	# (30 Nov) the crate's own screen, like Stardew's: drop stacks in, take the last one back out
+	if datapad != null and datapad.has_method("open_shipping"):
+		datapad.open_shipping()
+		return
 	var held: String = slots[selected]
 	if held != "" and ShopData.VALUE.has(held) and _count(held) > 0:
 		_ship(held, _count(held))
@@ -6101,7 +6128,37 @@ func _shipping_crate() -> void:
 func _ship(item: String, n: int) -> void:
 	_give(item, -n)
 	shipping[item] = int(shipping.get(item, 0)) + n
+	ship_last = [item, n]
 	sfx("ship_crate")
+
+
+var ship_last: Array = ["", 0]       # what went in the crate last, so it can be taken back out (until the crate is emptied)
+
+
+# The crate screen's slot k: the whole stack goes in (bar what you're wearing).
+func ship_slot(k: int) -> void:
+	if k < 0 or k >= slots.size():
+		return
+	var item: String = str(slots[k])
+	if item == "" or not ShopData.VALUE.has(item):
+		return
+	var n: int = _count(item) - shops._worn(item)
+	if n > 0:
+		_ship(item, n)
+
+
+# Take the last thing out of the crate again.
+func unship_last() -> void:
+	var item: String = str(ship_last[0])
+	var n: int = mini(int(ship_last[1]), int(shipping.get(item, 0)))
+	ship_last = ["", 0]
+	if item == "" or n <= 0:
+		return
+	shipping[item] = int(shipping[item]) - n
+	if int(shipping[item]) <= 0:
+		shipping.erase(item)
+	_give(item, n)
+	sfx("inv_pick")
 
 
 func _ship_all() -> void:
@@ -6117,6 +6174,7 @@ func _collect_shipping() -> void:
 	var value: int = _shipping_value()
 	# what went in the crate, for the day summary's breakdown (30 Nov): item -> [count, scrip]
 	shipped_today = {}
+	ship_last = ["", 0]
 	for item in shipping:
 		shipped_today[str(item)] = [int(shipping[item]), int(shipping[item]) * ShopData.value(str(item))]
 	shipping = {}
