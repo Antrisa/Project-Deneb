@@ -293,10 +293,11 @@ def moro():
     return sheet, Image.open(os.path.join(ART, 'portrait_moro.png'))
 
 
-# Moro's knit cap (30 Nov, Zachary: match the portrait's mustard watch cap, not Zaas's floppy hat). In every frame
-# the hat comes off (its yellow, the brim beyond his head, the brim's outline left on its own), and a watch cap goes
-# on in its place, sized to his head: a thick folded band low on his brow, a rounded crown with knitted ribs, the
-# corners cut at 45 degrees.
+# Moro's knit cap (30 Nov, Zachary: match the portrait's mustard watch cap, not Zaas's floppy hat). The hat's crown
+# sits on top of his head and its brim droops down past his eyes at the sides, so in every frame: the whole hat
+# comes off (every yellow pixel), and so does the outline that only bordered it; the cap goes on where the crown
+# was, its folded band at the crown's lower edge in the middle of his head (above his eyes), as wide as his head,
+# a rounded crown with knitted ribs, corners cut at 45 degrees. Nothing below the band is touched.
 CAP = [(110, 52, 16), (160, 84, 22), (204, 116, 32), (232, 150, 48), (246, 182, 80), (252, 212, 130)]
 
 
@@ -309,64 +310,71 @@ def _knit_cap(sheet, yellow):
         hat = np.array([[f[y, x, 3] > 0 and tuple(f[y, x, :3]) in ys for x in range(24)] for y in range(48)])
         if not hat.any():
             continue
-        rows = np.nonzero(hat.any(1))[0]
-        H = int(rows.max())
-        crown_w = [x for x in range(24) if hat[H - 2, x]]
-        # the head's width just under the hat
-        fx0 = fx1 = None
-        for y in range(H + 1, min(48, H + 5)):
-            xs = [x for x in range(24) if f[y, x, 3] > 0 and not hat[y, x] and f[y, x, :3].max() >= 90]
-            if len(xs) >= 6:
-                fx0, fx1 = min(xs), max(xs)
-                break
-        if fx0 is None:
+        lit = lambda y, x: 0 <= y < 48 and 0 <= x < 24 and f[y, x, 3] > 0 and not hat[y, x] and f[y, x, :3].max() >= 90
+        # the head's middle columns: where the face is, just under the crown
+        body_cols = [x for x in range(24) if any(lit(y, x) for y in range(48))]
+        hat_cols = [x for x in range(24) if hat[:, x].any()]
+        mid = (min(hat_cols) + max(hat_cols)) // 2
+        # the crown's lower edge in the middle of the head: the lowest hat row over the middle five columns
+        bottom = max(int(np.nonzero(hat[:, x])[0].max()) for x in range(mid - 2, mid + 3) if hat[:, x].any())
+        # the head's width a little under the crown's edge (its widest row there, the tentacles not yet spread)
+        spans = [[x for x in range(24) if lit(y, x)] for y in range(bottom + 1, bottom + 5)]
+        spans = [sp for sp in spans if sp]
+        if not spans:
             continue
-        if fx1 - fx0 > 10:
-            mid = (fx0 + fx1) // 2
-            fx0, fx1 = mid - 5, mid + 5
-        lo, hi = fx0 - 1, fx1 + 1
-        f[:H + 1][hat[:H + 1]] = 0
-        f[:int(rows.min())] = 0
-        for y in range(int(rows.min()), H + 2):     # the brim's outline
+        lo = min(min(sp) for sp in spans) - 1
+        hi = max(max(sp) for sp in spans) + 1
+        if hi - lo > 13:
+            lo, hi = mid - 6, mid + 6
+        if hi - lo < 11:
+            lo, hi = mid - 5, mid + 5
+        # the hat off, and the outline that only bordered it (a dark pixel with nothing lit beside it)
+        dark_by_hat = []
+        for y in range(48):
             for x in range(24):
-                if f[y, x, 3] > 0 and f[y, x, :3].max() < 90 and (y <= H or x < lo or x > hi):
+                if f[y, x, 3] > 0 and not hat[y, x] and f[y, x, :3].max() < 90:
+                    near_hat = any(0 <= y + dy < 48 and 0 <= x + dx < 24 and hat[y + dy, x + dx]
+                                   for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+                    near_lit = any(lit(y + dy, x + dx) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                    if near_hat and not near_lit:
+                        dark_by_hat.append((y, x))
+        f[hat] = 0
+        for y, x in dark_by_hat:
+            f[y, x] = 0
+        # the brim's shading left in lines beside his face: dark pixels outside the head with nothing lit above or below
+        for y in range(bottom + 1, min(48, bottom + 8)):
+            for x in range(24):
+                if (x < lo or x > hi) and f[y, x, 3] > 0 and f[y, x, :3].max() < 90 and not lit(y - 1, x) and not lit(y + 1, x):
                     f[y, x] = 0
-        for y in range(H + 1, min(48, H + 5)):      # and any of it left on its own below
-            for x in range(24):
-                if f[y, x, 3] > 0 and f[y, x, :3].max() < 90 and (x < lo or x > hi):
-                    nb = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx or dy)]
-                    if not any(0 <= xx < 24 and 0 <= yy < 48 and f[yy, xx, 3] > 0 and f[yy, xx, :3].max() >= 90
-                               for xx, yy in nb):
-                        f[y, x] = 0
-        for y in range(H + 1, min(48, H + 5)):      # the brim's lower line, sticking out past his face
-            for x in range(24):
-                if (x < lo - 1 or x > hi + 1) and f[y, x, 3] > 0 and f[y, x, :3].max() < 90:
-                    up = f[y - 1, x]
-                    down = f[y + 1, x] if y + 1 < 48 else up
-                    lit = lambda p: p[3] > 0 and p[:3].max() >= 90
-                    if not (lit(up) and lit(down)) and not (lit(up) or lit(down)):
-                        f[y, x] = 0
-        band0 = H - 1                                # the band: the hat's last two rows, low on the brow, eyes clear
-        top = band0 - 7
-        f[:top] = 0                                  # nothing of the old hat above the cap
-        for y in range(top, band0 + 2):
-            inset = {0: 3, 1: 2, 2: 1}.get(y - top, 0)  # a rounded crown
-            x_a, x_b = lo + inset, hi - inset
-            if y >= band0:
-                x_a, x_b = lo - 1 + (1 if y == band0 + 1 else 0), hi + 1 - (1 if y == band0 + 1 else 0)
-            for x in range(x_a, x_b + 1):
-                if not 0 <= x < 24:
-                    continue
-                edge = x in (x_a, x_b) or y == top or (y == band0 + 1)
+        f[:bottom - 8] = 0                              # nothing of the old hat above the cap
+        # and no specks of it left floating: any little piece not joined to the rest of him
+        from scipy import ndimage as _nd
+        lab, n = _nd.label(f[:, :, 3] > 0, structure=np.ones((3, 3)))
+        if n > 1:
+            sizes = _nd.sum(np.ones_like(lab), lab, range(1, n + 1))
+            keep = 1 + int(np.argmax(sizes))
+            for k in range(1, n + 1):
+                if k != keep and sizes[k - 1] <= 8:
+                    f[lab == k] = 0
+        # the cap: band = the two rows at the crown's lower edge; crown above, eight rows in all with the band
+        band = bottom - 1
+        top = band - 6
+        for y in range(top, band + 2):
+            inset = {0: 3, 1: 2, 2: 1}.get(y - top, 0)
+            xa, xb = lo + inset, hi - inset
+            if y >= band:
+                xa, xb = lo - (1 if y == band else 0), hi + (1 if y == band else 0)
+            for x in range(max(0, xa), min(23, xb) + 1):
+                edge = x in (xa, xb) or y == top or y == band + 1
                 if edge:
                     c = out_c
-                elif y >= band0:
+                elif y == band:
                     c = CAP[2] if x % 2 else CAP[3]
                 else:
-                    lit = 1 if x < (lo + hi) / 2 else 0
-                    c = CAP[3 + lit] if x % 2 else CAP[2 + lit]
-                    if y == top + 1 and x < (lo + hi) / 2:
-                        c = CAP[5]
+                    l = 1 if x < (lo + hi) / 2 else 0
+                    c = CAP[3 + l] if x % 2 else CAP[2 + l]
+                    if y == top + 1:
+                        c = CAP[5] if x < (lo + hi) / 2 else CAP[4]
                 f[y, x, :3] = c
                 f[y, x, 3] = 255
         a[y0:y0 + 48, x0:x0 + 24] = f
