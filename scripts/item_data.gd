@@ -392,9 +392,9 @@ const ITEMS = {
 	"ion_pepper": {"name": "Ion pepper", "icon": 176, "use": "",
 			"desc": "It crackles faintly when you cut it. Ratatouille."},
 	# Moro sells them at Everlight's stream bar until there's fishing
-	"cave_trout": {"name": "Cave trout", "icon": 177, "use": "",
+	"cave_trout": {"name": "Cave trout", "icon": 177, "use": "", "fish": 1,
 			"desc": "A pale, silver trout from the cold streams. Bouillabaisse."},
-	"thermal_crayfish": {"name": "Thermal crayfish", "icon": 178, "use": "",
+	"thermal_crayfish": {"name": "Thermal crayfish", "icon": 178, "use": "", "fish": 1,
 			"desc": "Red as a coal, from the warm pools. Bouillabaisse."},
 	# Merrow's letter teaches both once S.A.R.A. repairs the hot springs (main.gd _next_day). The vat grows glow
 	# plankton by itself; the synthesizer makes it into synth protein (main.gd _vat_use, _furnace_use).
@@ -408,6 +408,33 @@ const ITEMS = {
 			"desc": "Grown from plankton, not farmed, and it cooks up like any meat. Cassoulet, boeuf bourguignon."},
 	"cooking_wine": {"name": "Cooking wine", "icon": 182, "use": "",
 			"desc": "Rusk's rough red, not for drinking. The bourguignon needs a bottle."},
+	# Fishing (29 Nov; scripts/fishing.gd, where each fish lives and how it fights). Moro sells the rod and bait at his
+	# stream bar and buys fish (the cave trout and thermal crayfish, above, bite too); Bram has the rod too, for the station's ponds. Icons 183-194
+	# (tools/dev/everlight/fish_icons.py). "fish" items fight on the line: difficulty 1 (lazy) to 5 (wild).
+	"fishing_rod": {"name": "Fishing rod", "icon": 183, "use": "fish",
+			"desc": "A duskwood rod with a steel reel. Face water and cast; when the float dips, strike, then keep the fish in the green."},
+	"bait": {"name": "Bait", "icon": 184, "use": "",
+			"desc": "A tin of worms. With bait in your pack, fish bite twice as fast (one worm a cast)."},
+	"moon_carp": {"name": "Moon carp", "icon": 185, "use": "", "fish": 2,
+			"desc": "A fat gold carp. The station's ponds were stocked with them long ago."},
+	"ghost_koi": {"name": "Ghost koi", "icon": 186, "use": "", "fish": 4,
+			"desc": "White as paper, with orange patches. You only see it at night."},
+	"blind_cavefish": {"name": "Blind cavefish", "icon": 187, "use": "", "fish": 2,
+			"desc": "It has never seen light. It finds the hook by feel."},
+	"lantern_eel": {"name": "Lantern-eel", "icon": 188, "use": "", "fish": 4,
+			"desc": "A long dark eel with a glowing lure. It lives in the deep water of the underground lake."},
+	"abyssal_king_crab": {"name": "Abyssal king crab", "icon": 189, "use": "", "fish": 5,
+			"desc": "A crab the width of a dinner plate, from the deepest water under the moon."},
+	"ancient_coelacanth": {"name": "Ancient coelacanth", "icon": 190, "use": "", "fish": 5,
+			"desc": "A fish older than the station, older than the Precursors. Ooma would give anything for one."},
+	"dusk_trout": {"name": "Dusk trout", "icon": 191, "use": "", "fish": 2,
+			"desc": "Olive and amber, with a red stripe. Everlight's streams are full of them."},
+	"twilight_perch": {"name": "Twilight perch", "icon": 192, "use": "", "fish": 2,
+			"desc": "A striped violet perch from Everlight's slow water."},
+	"moonscale_char": {"name": "Moonscale char", "icon": 193, "use": "", "fish": 3,
+			"desc": "Silver-blue with pale spots, like a night sky. Only in the cold Upper Lake."},
+	"duskfin": {"name": "Duskfin", "icon": 194, "use": "", "fish": 5,
+			"desc": "A black fish with an amber sail. Moro has seen three in thirty years, all at night on the Upper Lake."},
 }
 
 # The relics, and the ones Chernobog ships can drop.

@@ -33,6 +33,7 @@ const BattleScript = preload("res://scripts/ship_battle.gd")
 const MapScript = preload("res://scripts/ship_map.gd")
 const MusicDirector = preload("res://scripts/music_director.gd")
 const TwilightFx = preload("res://scripts/twilight_fx.gd")      # Everlight Falls' dusk haze and fireflies (29 Nov)
+const Fishing = preload("res://scripts/fishing.gd")             # the rod: cast, bite, reel (30 Nov)
 const EventScript = preload("res://scripts/ship_event.gd")
 const StoreScript = preload("res://scripts/ship_store.gd")
 const SpaceEvents = preload("res://scripts/space_events.gd")
@@ -257,6 +258,8 @@ var area_nodes := {}               # area name -> area node (draws the tiles)
 var area_tops := {}                # area name -> node drawn in front of characters (tops of tall objects)
 var tint: CanvasModulate           # colours the whole scene by time of day
 var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
+var fishing                        # scripts/fishing.gd: the line, the float and the reel bar
+var fish_caught: Dictionary = {}   # fish id -> how many you've caught (saved under fishing/caught)
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
 var top_fx: Node2D                 # animated overlays over the characters (screens)
 var anim: Array = []               # [sprite, area name, frames per second, starting frame]
@@ -771,6 +774,9 @@ func _ready() -> void:
 	twilight = TwilightFx.new()
 	add_child(twilight)
 	twilight.setup(self)
+	fishing = Fishing.new()
+	add_child(fishing)
+	fishing.setup(self)
 
 	_spawn_things()
 	_spawn_enemies()
@@ -984,6 +990,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if datapad != null and datapad.blocking():
 		return                     # a datapad page is open; it takes its own keys
 	if travelling or garden_busy: return
+	if fishing != null and fishing.active() and not (dialogue.active or ui.open):
+		if fishing.handle_input(event):     # the line is out: the keys and buttons are the rod's
+			get_viewport().set_input_as_handled()
+			return
 	if ship_upgrades != null and ship_upgrades.open:
 		if dialogue.active:
 			if event.is_action_pressed("interact") or event.is_action_pressed("use"):
@@ -1364,6 +1374,8 @@ func _player_tile() -> Vector2i:
 
 func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	if seated: _stand_from_seat()
+	if fishing != null and fishing.active():
+		fishing.stop()
 	if current_area != "":
 		area_nodes[current_area].visible = false
 		area_tops[current_area].visible = false
@@ -2802,7 +2814,7 @@ const SHOP_HELLO := {
 	"Tobbin": "Beds, chairs, shelves, lamps. Plastic and steel, but honest. Every piece has a promise in it.",
 	"Okko": "Axes, planks, saplings. Bring me logs and I'll pay fair. Measure four times, cut once.",
 	"Corvin": "[happy] Everything on this table was made or grown on Everlight. Have a look. Touch nothing. Kidding!",
-	"Moro": "Tea's hot. Bait when there's fishing. Sit if you like.",
+	"Moro": "Tea's hot. Rods, bait. I'll take any fish you bring. Sit if you like.",
 }
 
 
@@ -4749,6 +4761,8 @@ func _use_tool() -> void:
 		_swing_hits(item)
 	elif use == "chop":
 		_chop(item)
+	elif use == "fish":
+		fishing.cast()
 	elif use == "eat":
 		_eat(item)
 	elif use in ["hoe", "water", "plant", "place"]:
@@ -6547,7 +6561,9 @@ func _process(delta: float) -> void:
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
 		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
-	player.frozen = paused or seated or travelling or garden_busy or me.sleeping   # (co-op: in bed, waiting for your partner)
+	player.frozen = paused or seated or travelling or garden_busy or me.sleeping or (fishing != null and fishing.active())   # (co-op: in bed, waiting for your partner; the line out)
+	if fishing != null:
+		fishing.update(delta, paused or travelling or garden_busy)
 	tint.color = _light_color()
 	if twilight != null:
 		twilight.update(delta)
@@ -7380,6 +7396,7 @@ func _save_game() -> void:
 	cfg.set_value("ships", "crew_cross", crew_cross)
 	cfg.set_value("museum", "gifts", museum_gifts)
 	cfg.set_value("everlight", "trees_felled", trees_felled)
+	cfg.set_value("fishing", "caught", fish_caught)
 	cfg.set_value("museum", "thanked", museum_thanked)
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
@@ -7544,6 +7561,8 @@ func _load_game() -> void:
 	nest_done = bool(cfg.get_value("ship", "nest_done", false))
 	var saved_relics = cfg.get_value("museum", "relics_found", [])
 	relics_found = saved_relics if saved_relics is Array else []
+	var saved_caught = cfg.get_value("fishing", "caught", {})
+	fish_caught = saved_caught if saved_caught is Dictionary else {}
 	var saved_felled = cfg.get_value("everlight", "trees_felled", {})
 	trees_felled = saved_felled if saved_felled is Dictionary else {}
 	_show_trees()

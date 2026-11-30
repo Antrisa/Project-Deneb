@@ -46,6 +46,11 @@ const VALUE := {
 	# Everlight Falls (29 Nov): its wood, forage and Nightfall's drops (Okko and Corvin)
 	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 20, "ember_aster": 15,
 	"bio_plankton": 18, "shade_silk": 20,
+	# fish (Moro, 29 Nov); the rod and bait are worth little second-hand
+	"fishing_rod": 100, "bait": 1,
+	"moon_carp": 40, "ghost_koi": 160, "blind_cavefish": 45, "lantern_eel": 190,
+	"abyssal_king_crab": 320, "ancient_coelacanth": 800, "dusk_trout": 40, "twilight_perch": 45, "moonscale_char": 95,
+	"duskfin": 450,
 }
 
 # Who pays full value for what. Bram is the general dealer: he buys anything in VALUE, at BRAM_RATE.
@@ -62,7 +67,8 @@ const BUYS := {
 	"Rusk": ["ice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
 	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk"],
-	"Moro": ["cave_trout", "thermal_crayfish"],
+	"Moro": ["cave_trout", "thermal_crayfish", "moon_carp", "ghost_koi", "blind_cavefish", "lantern_eel",
+		"abyssal_king_crab", "ancient_coelacanth", "dusk_trout", "twilight_perch", "moonscale_char", "duskfin"],
 	"Job": ["quartz", "thermal_quartz", "moon_opal", "crater_garnet", "void_sapphire", "lunar_agate", "anorthosite",
 		"moon_olivine", "regolith_jasper", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel",
 		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode"],
@@ -76,7 +82,7 @@ const STOCK := {
 		# the hotel kitchen's vegetables (29 Nov)
 		["dust_carrot_seeds", 7, ""], ["void_onion_seeds", 10, ""], ["moon_leek_seeds", 14, ""],
 		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
-		["ration", 15, ""], ["hydro_bed", 350, ""]],
+		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, ""], ["bait", 6, ""]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
 		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
@@ -103,11 +109,12 @@ const STOCK := {
 		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 60, "tobbin_wood"]],
 	# Everlight Falls (29 Nov, docs: echo-landing-everlight-cast). Okko: axes and wood at the saw shed. Corvin: only
 	# things made or grown on Everlight (his duskwood furniture recipes come when crafting them is built). Moro:
-	# tea at the stream bar (bait and tackle when fishing is). Until then he sells the cave fish the bouillabaisse
-	# needs (29 Nov).
+	# tea at the stream bar, the rod and bait, and he buys every fish (29 Nov). He still sells the cave trout and
+	# thermal crayfish the bouillabaisse needs, for anyone who'd rather not fish.
 	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""]],
 	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""]],
-	"Moro": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["cave_trout", 75, ""], ["thermal_crayfish", 100, ""]],
+	"Moro": [["fishing_rod", 300, ""], ["bait", 4, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
+		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""]],
 }
 
 # The shops' names on the screen, and a line from the keeper when it opens.
