@@ -6,8 +6,12 @@ extends Node2D
 #   2. Wait: a few seconds; with bait in your pack, half as long (one worm a cast). Nibbles twitch the float, so watch:
 #      use the rod now and you reel in empty.
 #   3. Bite: the float goes under, "!" over your head. Use the rod within a second to hook it, or it's gone.
-#   4. Reel: hold use (or the left button) to lift the green bar, let go to let it sink. Keep the fish inside it and
-#      the meter fills; let it slip out and the meter drains. Full: caught. Empty: it got away.
+#   4. Reel (Zachary, 30 Nov: "a quicktime event with circles where a bar rotates around like a clock"): a dial with
+#      a red ring, a yellow band and a small green zone. A hand sweeps round it; press use (or click) as it passes
+#      the green. Each green is a hit, and the green moves somewhere else on the ring; yellow is close, and costs
+#      nothing; red snaps a strand of the line. Land the fish's number of greens before three strands go.
+#      Rarer fish (a higher "fish" fight) have a smaller green and yellow, a faster hand, and need more greens; the
+#      wildest turn the hand back the other way after each hit. The numbers are in DIAL.
 # Which fish depends on the water (WATERS, FISH), the hour (some only bite at night) and, at the underground lake,
 # how deep the float lands. Each fish's fight is its "fish" value in item_data.gd (1 lazy .. 5 wild).
 # Moro buys every fish; Bram and Moro sell rods and bait (shop_data.gd).
@@ -42,16 +46,24 @@ var float_at := Vector2.ZERO           # where the float lands
 var fish := ""
 var fight := 1
 var ripples: Array = []                # [position, age]
-# the reel bar (fractions of the bar's height, 0 = bottom)
-var zone := 0.0
-var zone_v := 0.0
-var zone_h := 0.3
-var fish_y := 0.5
-var fish_to := 0.5
-var fish_timer := 0.0
-var meter := 0.3
-var reel_sound_t := 0.0
-var strain_t := 0.0
+# The dial, by the fish's fight (1 lazy .. 5 wild): [greens to land, green arc, yellow each side (degrees), hand
+# speed (degrees a second)]. Each hit speeds the hand up a little; from fight 4 the hand turns back after a hit.
+const DIAL := {1: [2, 46.0, 34.0, 150.0], 2: [3, 38.0, 30.0, 185.0], 3: [4, 30.0, 26.0, 225.0],
+	4: [5, 24.0, 22.0, 265.0], 5: [6, 18.0, 18.0, 310.0]}
+const STRANDS := 3                     # reds you can afford: the line has three strands
+const PRESS_GAP := 0.22                # seconds after a press before the next one counts (no mashing)
+var hand := 0.0                        # degrees clockwise from twelve o'clock
+var hand_dir := 1.0
+var hand_speed := 150.0
+var green_at := 0.0                    # the middle of the green zone, degrees
+var green_w := 40.0
+var yellow_w := 30.0
+var greens_needed := 2
+var greens := 0
+var strands := STRANDS
+var press_cool := 0.0
+var flash := 0.0                       # the ring lights up after a press
+var flash_col := Color.WHITE
 
 var ui_layer: CanvasLayer
 var ui: Node2D
@@ -248,70 +260,74 @@ func handle_input(event: InputEvent) -> bool:
 	elif state == BITE:
 		if hit:
 			_start_reel()
-	# REEL: the button is held, not pressed; _reel reads it
+	elif state == REEL:
+		if hit and press_cool <= 0.0:
+			_press()
 	return true
 
 
 func _start_reel() -> void:
 	state = REEL
 	t = 0.0
-	zone_h = clampf(0.36 - fight * 0.035, 0.18, 0.34)
-	zone = 0.0
-	zone_v = 0.0
-	fish_y = 0.25
-	fish_to = 0.5
-	fish_timer = 0.0
-	meter = 0.3
-	reel_sound_t = 0.0
-	strain_t = 0.0
+	var d: Array = DIAL[clampi(fight, 1, 5)]
+	greens_needed = int(d[0])
+	green_w = float(d[1])
+	yellow_w = float(d[2])
+	hand_speed = float(d[3])
+	hand = 0.0
+	hand_dir = 1.0
+	greens = 0
+	strands = STRANDS
+	press_cool = 0.3
+	flash = 0.0
+	_move_green()
 	ui.visible = true
 
 
-func _holding() -> bool:
-	return Input.is_action_pressed("use") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+# The green goes somewhere new: at least a third of a turn ahead of the hand, so there's time to see it coming.
+func _move_green() -> void:
+	green_at = fposmod(hand + hand_dir * randf_range(120.0, 300.0), 360.0)
+
+
+# How far the hand is from the middle of the green, in degrees (0 .. 180).
+func _off_green() -> float:
+	var d := absf(fposmod(hand - green_at + 180.0, 360.0) - 180.0)
+	return d
 
 
 func _reel(delta: float) -> void:
-	# the green bar: lifted while held, sinks when let go, bounces a little off the bottom
-	zone_v += (2.4 if _holding() else -2.0) * delta
-	zone_v = clampf(zone_v, -1.3, 1.3)
-	zone += zone_v * delta
-	if zone < 0.0:
-		zone = 0.0
-		zone_v = -zone_v * 0.3
-	if zone > 1.0 - zone_h:
-		zone = 1.0 - zone_h
-		zone_v = 0.0
-	# the fish: darts to a new depth every so often, faster and more often the harder it fights
-	fish_timer -= delta
-	if fish_timer <= 0.0:
-		fish_to = randf_range(0.05, 0.95)
-		fish_timer = randf_range(0.35, 1.7 - fight * 0.22)
-	var speed := 0.22 + fight * 0.17
-	if fight >= 4 and randf() < 0.01 * fight:
-		fish_to = clampf(fish_y + randf_range(-0.4, 0.4), 0.05, 0.95)   # a sudden dash
-	fish_y = move_toward(fish_y, fish_to, speed * delta)
-	var inside := fish_y >= zone and fish_y <= zone + zone_h
-	if inside:
-		meter += 0.3 * delta
-		reel_sound_t -= delta
-		if reel_sound_t <= 0.0:
-			main.sfx("fish_reel", randf_range(0.95, 1.05), -3.0)
-			reel_sound_t = 0.95
+	hand = fposmod(hand + hand_dir * hand_speed * delta, 360.0)
+	press_cool = maxf(0.0, press_cool - delta)
+	flash = maxf(0.0, flash - delta)
+	ui.queue_redraw()
+
+
+func _press() -> void:
+	press_cool = PRESS_GAP
+	flash = 0.25
+	var off := _off_green()
+	if off <= green_w * 0.5:
+		greens += 1
+		flash_col = Color(0.55, 1.0, 0.5)
+		main.sfx("fish_reel", 1.0 + greens * 0.05, -2.0)
+		if greens >= greens_needed:
+			_caught()
+			return
+		hand_speed *= 1.06
+		if fight >= 4:
+			hand_dir = -hand_dir
+		_move_green()
+	elif off <= green_w * 0.5 + yellow_w:
+		flash_col = Color(1.0, 0.85, 0.35)
+		main.sfx("fish_reel", 0.8, -8.0)            # close: the fish holds, nothing gained
 	else:
-		meter -= (0.15 + 0.035 * fight) * delta
-		strain_t -= delta
-		if strain_t <= 0.0:
-			main.sfx("fish_strain", randf_range(0.95, 1.05), -4.0)
-			strain_t = 1.3
-	if meter >= 1.0:
-		_caught()
-	elif meter <= 0.0:
-		main.sfx("fish_escape")
-		main._toast("It got away.")
-		stop()
-	else:
-		ui.queue_redraw()
+		strands -= 1
+		flash_col = Color(1.0, 0.35, 0.3)
+		main.sfx("fish_strain", randf_range(0.95, 1.05), -2.0)
+		if strands <= 0:
+			main.sfx("fish_escape")
+			main._toast("The line snapped. It got away.")
+			stop()
 
 
 func _caught() -> void:
@@ -378,33 +394,51 @@ func _draw() -> void:
 	draw_rect(Rect2(fp.x - 1.5, fp.y - 2.5, 3, 1), Color(0.98, 0.96, 0.92))
 
 
+# The dial (circles by Zachary's request, the one place the game draws them): the ring is red all round, with the
+# yellow band and the green zone laid over it, the hand from the middle, the fish in the middle, the greens to go
+# as pips underneath and the line's strands above.
 func _draw_ui() -> void:
 	var vs: Vector2 = get_viewport().get_visible_rect().size
-	var W := 22.0
-	var H := 120.0
-	var x0 := vs.x * 0.5 + 40.0
-	var y0 := vs.y * 0.5 - H * 0.5 - 10.0
+	var R := 38.0                              # the ring's middle radius
+	var W := 11.0                              # its width
+	var c := Vector2(vs.x * 0.5 + 78.0, vs.y * 0.5 - 18.0)
 	var dark := Color(0.12, 0.07, 0.09)
-	# the frame: a wooden case, the water inside, the meter to its right
-	ui.draw_rect(Rect2(x0 - 4, y0 - 4, W + 18, H + 8), dark)
-	ui.draw_rect(Rect2(x0 - 3, y0 - 3, W + 16, H + 6), Color(0.48, 0.31, 0.18))
-	ui.draw_rect(Rect2(x0 - 2, y0 - 2, W + 14, H + 4), Color(0.62, 0.42, 0.24))
-	ui.draw_rect(Rect2(x0, y0, W, H), Color(0.13, 0.25, 0.38))
-	for i in 6:                                # darker bands with depth
-		ui.draw_rect(Rect2(x0, y0 + H * i / 6.0, W, 2), Color(0.17, 0.31, 0.45))
-	var zy := y0 + H * (1.0 - zone - zone_h)
-	var inside := fish_y >= zone and fish_y <= zone + zone_h
-	ui.draw_rect(Rect2(x0 + 1, zy, W - 2, H * zone_h), Color(0.35, 0.8, 0.35, 0.85 if inside else 0.6))
-	ui.draw_rect(Rect2(x0 + 1, zy, W - 2, 1), Color(0.75, 1.0, 0.7))
-	ui.draw_rect(Rect2(x0 + 1, zy + H * zone_h - 1, W - 2, 1), Color(0.18, 0.5, 0.2))
-	# the fish: its own icon
+	var wood := Color(0.62, 0.42, 0.24)
+	ui.draw_circle(c, R + W * 0.5 + 6.0, dark)
+	ui.draw_circle(c, R + W * 0.5 + 4.0, wood)
+	ui.draw_circle(c, R + W * 0.5 + 1.0, dark)
+	ui.draw_arc(c, R, 0.0, TAU, 96, Color(0.78, 0.2, 0.2), W, true)
+	_arc(c, R, W, green_at, green_w + yellow_w * 2.0, Color(0.95, 0.78, 0.25))
+	_arc(c, R, W, green_at, green_w, Color(0.35, 0.82, 0.35))
+	if flash > 0.0:                            # the ring lights up in the colour you hit
+		ui.draw_arc(c, R + W * 0.5 + 2.5, 0.0, TAU, 96, Color(flash_col, flash / 0.25), 3.0, true)
+	ui.draw_circle(c, R - W * 0.5 - 1.0, Color(0.13, 0.25, 0.38))
+	# the fish in the middle
 	var icon: int = int(ItemData.ITEMS[fish]["icon"]) if ItemData.ITEMS.has(fish) else 0
 	var ih: float = main.items_tex.get_height()
-	var fy := y0 + H * (1.0 - fish_y) - 8.0
-	ui.draw_texture_rect_region(main.items_tex, Rect2(x0 + W * 0.5 - 8.0, fy, 16, 16), Rect2(icon * ih, 0, ih, ih))
-	# the meter: fills green, turns amber when low
-	var mx := x0 + W + 5.0
-	ui.draw_rect(Rect2(mx, y0, 6, H), dark)
-	var mh := H * clampf(meter, 0.0, 1.0)
-	var mc := Color(0.4, 0.85, 0.35) if meter > 0.35 else Color(0.95, 0.65, 0.2)
-	ui.draw_rect(Rect2(mx + 1, y0 + H - mh, 4, mh), mc)
+	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 12.0, c.y - 12.0, 24, 24), Rect2(icon * ih, 0, ih, ih))
+	# the hand: from the middle out past the ring, like a clock's
+	var a := deg_to_rad(hand - 90.0)
+	var dir := Vector2(cos(a), sin(a))
+	ui.draw_line(c + dir * (R - W * 0.5 - 4.0), c + dir * (R + W * 0.5 + 3.0), dark, 5.0, true)
+	ui.draw_line(c + dir * (R - W * 0.5 - 3.0), c + dir * (R + W * 0.5 + 2.0), Color(0.98, 0.96, 0.9), 3.0, true)
+	# greens to go: a pip each, filled as you land them
+	var pw := 8.0
+	var px := c.x - (greens_needed * (pw + 3.0) - 3.0) * 0.5
+	var py := c.y + R + W * 0.5 + 10.0
+	for i in greens_needed:
+		ui.draw_rect(Rect2(px + i * (pw + 3.0) - 1, py - 1, pw + 2, pw + 2), dark)
+		ui.draw_rect(Rect2(px + i * (pw + 3.0), py, pw, pw), Color(0.4, 0.85, 0.35) if i < greens else Color(0.22, 0.28, 0.24))
+	# the line's strands: one gone for each red
+	var sx := c.x - (STRANDS * 10.0 - 4.0) * 0.5
+	var sy := c.y - R - W * 0.5 - 16.0
+	for i in STRANDS:
+		ui.draw_rect(Rect2(sx + i * 10.0 - 1, sy - 1, 8, 6), dark)
+		ui.draw_rect(Rect2(sx + i * 10.0, sy, 6, 4), Color(0.9, 0.92, 0.96) if i < strands else Color(0.45, 0.2, 0.2))
+
+
+# One coloured stretch of the ring, centred on at (degrees clockwise from twelve), span degrees wide.
+func _arc(c: Vector2, r: float, w: float, at: float, span: float, col: Color) -> void:
+	var a0 := deg_to_rad(at - span * 0.5 - 90.0)
+	var a1 := deg_to_rad(at + span * 0.5 - 90.0)
+	ui.draw_arc(c, r, a0, a1, maxi(4, int(span / 4.0)), col, w, true)
