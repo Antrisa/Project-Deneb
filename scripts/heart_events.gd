@@ -1390,7 +1390,8 @@ const EVENTS := {
 			["face", "Quill", "player"], ["face", "player", "Quill"],
 			["say", "Quill", ["[surprised] Oh! You came. I was... reading. The same page. For about an hour."]],
 			["emote", "player", "surprise"],
-			["walk", "player", 15, 13], ["face", "player", "r"], ["face", "Quill", "l"],
+			# he gets up from the ferns to meet you (the staging check: someone besides you moves)
+			["walk", "Quill", 16, 14], ["walk", "player", 15, 14], ["face", "player", "r"], ["face", "Quill", "l"],
 			["pose", "Quill", "talk"],
 			["say", "Quill", ["I've spent years studying biology—how hearts beat, how cells mend, how different species adapt to new worlds.",
 				"Yet every time you walk into the Medbay, my own pulse forgets every textbook rule I've ever memorized."]],
