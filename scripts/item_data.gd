@@ -7,7 +7,7 @@ extends RefCounted
 
 const ITEMS = {
 	"laser": {"name": "Mining laser", "icon": 0, "use": "mine",
-			"desc": "Job's spare. Select it on the hotbar and hold Space (or the left button) on a vein or rock. Harder ore takes longer, and every cut tires you."},
+			"desc": "Job's spare. Select it on the hotbar and hold Space (or the left button) on a vein or rock. Harder ore takes longer, and every cut tires you. One zap frees anything you've set down, back into your pack."},
 	"spear": {"name": "Zaa'sh spear", "icon": 1, "use": "weapon",
 			"desc": "It stabs: far and narrow. It was Vzz'ket's clutch-brother's. Bring it back clean."},
 	"sword": {"name": "Zaa'sh sword", "icon": 2, "use": "weapon",

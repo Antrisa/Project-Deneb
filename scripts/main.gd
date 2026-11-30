@@ -4616,6 +4616,12 @@ func _use_tool() -> void:
 		# Cut the vein under the mouse pointer if it is in reach, otherwise the nearest one.
 		var vein = _thing_under_mouse()
 		if vein == null or vein["kind"] != "ore" or not _in_reach(vein):
+			# 30 Nov (Zachary): the laser frees something you set down (furniture, a wall, a machine) from the tile
+			# you're working, and it goes back in your pack, so you can move things about
+			var set_down: String = _placed_at(farm_target()) if current_area in BUILD_AREAS else ""
+			if set_down != "":
+				_laser_pick_up(set_down, item)
+				return
 			vein = _nearest_of_kind("ore")
 		if vein != null:
 			_start_cut(vein)
@@ -5000,6 +5006,31 @@ func place_blocked(item: String, t0: Vector2i) -> String:
 					or solid_at(Vector2(tt.x * TILE + 8, tt.y * TILE + 8)):
 				return no_room
 	return ""
+
+
+# What you set down covering tile t here (a placed key), or "": furniture before the rug under it.
+func _placed_at(t: Vector2i) -> String:
+	var found := ""
+	for key in placed_nodes:
+		var info: Dictionary = placed_nodes[key]
+		if str(info["thing"]["area"]) != current_area or not (info["tiles"] as Array).has(t):
+			continue
+		if found == "" or _is_rug(str(placed_nodes[found]["thing"]["item"])):
+			found = str(key)
+	return found
+
+
+# One zap of the laser at something you set down: it comes free and goes back in your pack (_pick_up keeps its
+# rules: a chest has to be empty, a furnace or synthesizer done). No energy: moving furniture isn't mining.
+func _laser_pick_up(key: String, laser: String) -> void:
+	if swing_cd > 0.0:
+		return
+	swing_cd = 0.4
+	var at: Vector2 = placed_nodes[key]["thing"]["pos"]
+	player.fire_laser(at, _item_icon(laser), _tool_art(laser))
+	sfx("zap", 1.25, -6.0)
+	_flash(at, Color(1.0, 0.75, 0.4), 1.0)
+	_pick_up(key)
 
 
 # A rug: walked over, and not a door.
