@@ -171,7 +171,10 @@ PAL_KEYS = 'Oabcdehijk'
 
 
 def _rows(txt):
-    return [r for r in txt.split('\n') if r != '' and len(r) >= 20]
+    """The art's rows: every line between the opening and closing quotes (trailing spaces may have been trimmed,
+    and a row of nothing but spaces still counts as a row)."""
+    lines = txt.split('\n')
+    return lines[1:-1] if len(lines) > 2 else lines
 
 
 def paste(frame, art, pal, top, dy=0, mirror=False):
@@ -214,7 +217,94 @@ def apply(sheet_img, views, pal, top, below=None):
         for r in range(rows):
             f = a[r * 48:(r + 1) * 48, col * 24:(col + 1) * 24]
             d = bob(a, col, r)
+            t = top[view] if isinstance(top, dict) else top
             if below is not None:
-                f[max(0, d):top + d, :] = 0          # the base's hat brim above the new head goes
-            paste(f, art, pal, top, d, mirror)
+                f[max(0, d):t + d, :] = 0            # the base's hat brim above the new head goes
+            paste(f, art, pal, t, d, mirror)
     return Image.fromarray(a).copy()
+
+
+# ---------------------------------------------------------------- Tav'rin: a young lizard's head, his pale crest
+# swept back (rows 1..17; his body, the orange jacket, starts below)
+TAV_DOWN = """
+..........OOO...........
+........OOkjjO..OO......
+.......OkjjiihOOjkO.....
+......OjjiihhOOkjiiO....
+.....OOiihhOOccccOOhO...
+....OddcOOccccccccbbO...
+...OddcccccccccccccbbO..
+...OdccccccccccccccbbO..
+...OdcOOccccccccOOcbbO..
+...OdOWPOccccccOWPObbO..
+...OcOPPOccccccOPPObbO..
+...OccrcccccccccccrcbO..
+...ObcccccmmmmmmcccbbO..
+....ObcccccccccccccbO...
+.....ObbcccccccccbbO....
+......OOObbbbbbbOOO.....
+........OOOOOOOOO.......
+"""
+TAV_UP = """
+..........OOO...........
+........OOkjjO..OO......
+.......OkjjiihOOjkO.....
+......OjjiihhOOkjiiO....
+.....OOiihhOOiihhhhO....
+....OddOOhhOOhhcccbbO...
+...OddccOOOOccccccbbO...
+...OdcccccccccccccbbbO..
+...OdcccccccccccccccbO..
+...OdcccccccccccccccbO..
+...OccccccccccccccccbO..
+...OcccccccccccccccbbO..
+...ObcccccccccccccbbbO..
+....ObcccccccccccccbO...
+.....ObbcccccccccbbO....
+......OOObbbbbbbOOO.....
+........OOOOOOOOO.......
+"""
+TAV_LEFT = """
+.............OOO........
+...........OOkjjO.OO....
+..........OkjjiihOjkO...
+.........OjjiihhOkjiiO..
+........OOiihhOOiihhhO..
+.......OcccOOOOccchhhO..
+.....OOccccccccccccbbO..
+....OdccccccccccccccbO..
+...OddcOOOccccccccccbO..
+..OddcOWPOcccccccccbbO..
+.OdccccOOccccccccccbbO..
+.OccccccccrcccccccbbO...
+.OmmmmccccccccccccbbO...
+..OcccccccccccccbbbO....
+...OObbbbbcccccbbO......
+.....OOOOObbbbbbO.......
+..........OOOOOO........
+"""
+
+# ---------------------------------------------------------------- Wren's hood, bunched round her neck (rows 19..25)
+WREN_HOOD_DOWN = """
+                        
+    OhhO        OhhO    
+   OhiiO        OiihO   
+   OhiO          OihO   
+    OO            OO    
+"""
+WREN_HOOD_UP = """
+     OOOOOOOOOOOOOO     
+    OhiijjjjjjjiihhO    
+    OhiijjjjjjjiihhO    
+    OhhiiiiiiiiihhhO    
+     OhhiiiiiiiihhO     
+      OOhhhhhhhhOO      
+        OOOOOOOO        
+"""
+WREN_HOOD_LEFT = """
+             OOOOO      
+            OhiijiO     
+            OhiiihO     
+            OhhihO      
+             OOOO       
+"""

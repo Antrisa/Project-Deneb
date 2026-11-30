@@ -124,6 +124,10 @@ def wren():
         if col != 1:                              # the blue streak in her headfur
             put(sheet, [(bx0 + 8, by0 + 6), (bx0 + 9, by0 + 6), (bx0 + 10, by0 + 5), (bx0 + 9, by0 + 7)], (70, 120, 200))
             put(sheet, [(bx0 + 10, by0 + 6)], (120, 170, 230))
+    import villager_heads as VH                   # her olive hood, bunched round her neck
+    hood = {'O': (40, 42, 20), 'h': (72, 82, 32), 'i': (102, 114, 46), 'j': (132, 144, 62)}
+    sheet = VH.apply(sheet, {'down': VH.WREN_HOOD_DOWN, 'up': VH.WREN_HOOD_UP, 'left': VH.WREN_HOOD_LEFT}, hood,
+                     {'down': 19, 'up': 18, 'left': 19})
     port = remap(Image.open(os.path.join(ART, 'portrait_saffi.png')), rules)
     for k in range(port.width // 192):
         ox = k * 192
@@ -144,6 +148,11 @@ def tavrin():
         (lambda h, s, v: near(h, 0, 30) and s <= 0.45, lambda h, s, v: (28, min(1, s * 1.25), v * 1.05)),  # leather -> bronze
     ]
     sheet = remap(Image.open(os.path.join(ART, 'npc_vzzket.png')), rules)
+    import villager_heads as VH                   # his own head: a young lizard's face, the pale crest swept back
+    pal = {'O': (28, 40, 34), 'a': (52, 92, 72), 'b': (80, 128, 96), 'c': (112, 160, 122), 'd': (148, 190, 148),
+           'e': (186, 216, 176), 'h': (150, 170, 140), 'i': (190, 204, 170), 'j': (222, 230, 202), 'k': (246, 248, 228),
+           'W': (236, 246, 236), 'P': (24, 30, 30), 'r': (226, 140, 118), 'm': (44, 66, 52)}
+    sheet = VH.apply(sheet, {'down': VH.TAV_DOWN, 'up': VH.TAV_UP, 'left': VH.TAV_LEFT}, pal, 1, below=True)
     shaft, tip = (146, 104, 64), (206, 212, 224)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
@@ -279,6 +288,23 @@ def ilvessa():
         (lambda h, s, v: near(h, 320, 350) and v <= 0.5, lambda h, s, v: (232, 0.45, v * 0.75)),              # its shadows
     ]
     sheet = remap(Image.open(os.path.join(ART, 'npc_evarra.png')), rules)
+    # her hair a clean cream (the portrait), not Evarra's lilac with its blue lights: only in the head band of a frame
+    cream = [(150, 120, 96), (196, 170, 140), (226, 208, 180), (246, 236, 214)]
+    def creamy(h, s_, v):
+        c = cream[min(3, int(v * 4.2) - 1 if v > 0.3 else 0)]
+        return tuple(x * 360 if i == 0 else x for i, x in enumerate(hsv(c)))
+    sheet = remap(sheet, [
+        (lambda h, s_, v: near(h, 200, 265) and v > 0.25, lambda h, s_, v: creamy(h, s_, max(0.55, v)), (0.0, 0.46)),
+        (lambda h, s_, v: s_ < 0.32 and v > 0.5, lambda h, s_, v: creamy(h, s_, v), (0.0, 0.46)),
+    ], 48)
+    import villager_heads as VH                   # and up in a bun
+    a_ = np.array(sheet)
+    tops = {}
+    for view, col in (('down', 0), ('up', 1), ('left', 2)):
+        ys = np.nonzero(a_[:48, col * 24:(col + 1) * 24, 3].any(axis=1))[0]
+        tops[view] = max(0, ys.min() - 4)
+    pal = {'O': (90, 66, 56), 'h': (176, 148, 116), 'i': (214, 192, 160), 'j': (238, 224, 198), 'k': (252, 244, 226)}
+    sheet = VH.apply(sheet, {'down': VH.ILV_BUN_DOWN, 'up': VH.ILV_BUN_DOWN, 'left': VH.ILV_BUN_LEFT}, pal, tops)
     key, cord = (230, 196, 90), (70, 52, 40)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
