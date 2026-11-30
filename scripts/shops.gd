@@ -60,6 +60,8 @@ func open(who: String) -> void:
 		tabs.append(["Pads", world.concierge_rows()])      # S.A.R.A.'s 8 (main.gd sara_send)
 	elif who == "Hotel":
 		tabs = world.hotel.desk_tabs()      # the management desk (scripts/hotel.gd)
+	elif who == "Kitchen":
+		tabs = world.hotel.kitchen_tabs()   # the hotel kitchen's stoves: the guests' lunch (scripts/hotel.gd)
 	elif who == "Job":
 		tabs.append(["Crack", _crack_rows()])
 		tabs.append(["Sell", _sell_rows(who)])
@@ -69,9 +71,10 @@ func open(who: String) -> void:
 			tabs.append(["Sell", _sell_rows(who)])
 		if who == "Tikka":
 			tabs.append(["Upgrade", _upgrade_rows()])
-	var title: String = {"Cook": "Your kitchenette", "Hotel": "Hotel management", "Concierge": "S.A.R.A.'s pads"}.get(who,
+	var title: String = {"Cook": "Your kitchenette", "Hotel": "Hotel management", "Concierge": "S.A.R.A.'s pads",
+			"Kitchen": "Hotel kitchen"}.get(who,
 			str(ShopData.TITLES.get(who, who)))
-	var keeper: String = "Sara" if who in ["Hotel", "Concierge"] else who
+	var keeper: String = "Sara" if who in ["Hotel", "Concierge", "Kitchen"] else who
 	world.datapad.pad.shop_portrait = world.datapad.portrait_key(keeper) if who != "Cook" else ""
 	var hello: String = str(world.SHOP_HELLO.get(who, ""))
 	if who == "Hotel":
@@ -80,6 +83,8 @@ func open(who: String) -> void:
 		hello = "Recipes you know, and what each one needs."
 	elif who == "Concierge":
 		hello = "Pick a pad and I'll fold you there. Mind the step."
+	elif who == "Kitchen":
+		hello = "Pick the guests' lunch. My kitchen bot cooks it from the pantry first thing each guest day, so stock it by Thursday night."
 	world.datapad.pad.shop_greeting = hello.substr(hello.find("]") + 1).strip_edges() if hello.begins_with("[") else hello
 	world.datapad.pad.show_shop(title, tabs, reopening)
 	if str(world.datapad.pad.page) != "Shop":
@@ -240,7 +245,7 @@ func on_action(action: String) -> void:
 		"crackall": _crack(id, world._count(id))
 		"cook1": _cook(id, 1)
 		"cook5": _cook(id, 5)
-		"room": world.hotel.on_action(verb, id)
+		"room", "lunch": world.hotel.on_action(verb, id)
 		"upgrade": _upgrade(id)
 		"pad":
 			shop = ""

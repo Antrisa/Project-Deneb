@@ -1443,6 +1443,9 @@ func _recap() -> void:
 		for m in ["Ecstatic","Happy","Neutral","Angry"]:
 			if int(moods.get(m,0))>0: parts.append("%d %s" % [int(moods[m]),m.to_lower()])
 		_txt(71,262,"THE HOTEL TONIGHT","micro",MUTED)
+		# how today's lunch went (Echo Landing, 29 Nov: scripts/hotel.gd night_pay "lunch_text")
+		if str(recap_hotel.get("lunch_text",""))!="":
+			_right(694,262,str(recap_hotel["lunch_text"]).to_upper(),"micro",OCHRE if bool(recap_hotel.get("lunch_short",false)) else MUTED)
 		_txt(71,278,"Guests: "+", ".join(parts),"body")
 		_right(694,278,"+%d scrip" % int(recap_hotel.get("pay",0)),"strong",INK)
 		var before:float=float(recap_hotel.get("from",0.0));var after:float=float(recap_hotel.get("to",0.0))

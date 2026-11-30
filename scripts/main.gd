@@ -1579,6 +1579,13 @@ func _spawn_things() -> void:
 			"pos": Vector2(float(pos[0]), float(pos[1])), "radius": float(item[5]), "who": "",
 		})
 
+	# The hotel kitchen's pantry shelves (29 Nov): with the cold store, the pantry the guests' lunch is cooked from
+	# (scripts/hotel.gd PANTRY). The map has the shelves but no thing for them.
+	for hp in MapData.AREA_PROPS.get("hotel", []):
+		if str(hp[5]) == "Pantry shelves":
+			things.append({"kind": "look", "name": "Pantry shelves", "hint": "Look", "area": "hotel",
+				"pos": Vector2(int(hp[1]) * TILE + int(hp[3]) * 8, (int(hp[2]) + int(hp[4])) * TILE - 8), "radius": 26.0, "who": ""})
+
 	# Eshu's crew board in the Shuttle Bay's booth (23 Nov), with a board picture standing there (CREW_BOARD).
 	things.append({"kind": "look", "name": "Crew board", "hint": "Read the board", "area": "bay",
 		"pos": Vector2(CREW_BOARD.x * 16 + 16, (CREW_BOARD.y + 3) * 16), "radius": 24.0, "who": ""})
@@ -2478,6 +2485,10 @@ func _interact(t: Dictionary) -> void:
 		shops.open("Cook")
 	elif current_area == "hotel" and str(t["name"]) in ["Your desk", "Hotel plans"] and hotel.stage > 0:
 		shops.open("Hotel")         # the management desk (scripts/hotel.gd)
+	elif current_area == "hotel" and str(t["name"]) == "Stove and sink" and hotel.stage > 0:
+		shops.open("Kitchen")       # the guests' lunch (scripts/hotel.gd kitchen_tabs)
+	elif current_area == "hotel" and str(t["name"]) in ["Pantry shelves", "Cold store"] and hotel.stage > 0:
+		_open_chest(HotelScript.PANTRY, "Hotel pantry")     # what the kitchen bot cooks lunch from
 	elif kind == "game":
 		var company := _activity_near(t.pos,48.0,["chess","hologame"])
 		if not company.is_empty():
@@ -4865,11 +4876,11 @@ func _open_station() -> void:
 		datapad.open_page("Crafting")
 
 
-func _open_chest(key: String) -> void:
+func _open_chest(key: String, title: String = "Storage chest") -> void:
 	open_chest = key
 	sfx("chest_open")
 	if datapad != null:
-		datapad.open_storage("Storage chest")
+		datapad.open_storage(title)
 	else:
 		_toast("The chest needs the datapad (datapad/ folder)")
 
@@ -5204,7 +5215,7 @@ func chest_items(key: String) -> Dictionary:
 
 # Move a whole stack between the bag and a chest.
 func chest_move(key: String, item: String, to_chest: bool) -> void:
-	if key == "" or not placed_nodes.has(key):
+	if key == "" or (not placed_nodes.has(key) and key != HotelScript.PANTRY):     # or the hotel's pantry
 		return
 	var c: Dictionary = chest_items(key).duplicate()
 	if to_chest:
