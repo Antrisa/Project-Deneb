@@ -412,6 +412,10 @@ func _ambient_now() -> String:
 	var place := _place_now()
 	if place == "creator":
 		return ""
+	# The Reliquary, the Custodians' screen: its own slow glow of glass tones while it's open (30 Nov, Zachary:
+	# "some magical ambiance for the relics"), in place of wherever you're standing.
+	if world.datapad != null and world.datapad.pad != null and str(world.datapad.pad.page) == "Relics":
+		return "amb_reliquary"
 	if world.battle != null and world.battle.open:
 		return "amb_ship"                # inside your ship in a fight: engine throb and console blips (29 Nov)
 	if place == "space" or place == "battle":

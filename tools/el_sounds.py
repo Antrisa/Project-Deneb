@@ -1655,6 +1655,30 @@ def amb_festival(rng):
     return loopify(y, L)
 
 
+
+def amb_reliquary(rng):
+    """The Reliquary's air: a slow violet glow of glass tones drifting in and out over a deep hum, with far twinkles
+    (40 s loop). E minor add 9, the Custodians' chord, so custodian_call and the star chimes sit inside it."""
+    L, x = 40.0, 4.0
+    d = L + x
+    t = t_(d)
+    low = lp(osc(NOTE(40), d) + 0.6 * osc(NOTE(47) * (1 + 0.002 * np.sin(2 * np.pi * 0.05 * t)), d), 400)
+    low *= 0.8 + 0.2 * slow_noise(rng, d, 0.08)
+    y = low * 0.05
+    for n, g in ((64, 1.0), (71, 0.8), (76, 0.7), (78, 0.5), (83, 0.45), (88, 0.3)):     # each tone breathes on its own
+        f = NOTE(n) * (1 + 0.0015 * np.sin(2 * np.pi * rng.uniform(0.1, 0.3) * t + rng.uniform(0, 6)))
+        swell = (0.5 + 0.5 * slow_noise(rng, d, rng.uniform(0.08, 0.16))) ** 2
+        y += (osc(f, d) + 0.15 * osc(2 * f, d)) * swell * g * 0.22
+    air = bp(noise(d, rng), 6000, 11000) * (0.5 + 0.5 * slow_noise(rng, d, 0.2)) ** 3
+    y += air * 0.012
+    def twinkle(r):
+        notes = [int(r.choice([88, 90, 95, 100, 102])) for _ in range(r.integers(1, 4))]
+        tw = mix(*[(bell(NOTE(n), 0.9, 0.3, 0.12, attack=0.01), i * r.uniform(0.12, 0.22), 1.0) for i, n in enumerate(notes)])
+        return reverb(tw, r, size=2.4, wet=0.9, damp=5000)
+    y += _rare_events(rng, d, L, 4.5, twinkle, 0.12)
+    return loopify(y, L)
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -1742,7 +1766,7 @@ GROUPS = {
         "reliquary_open": (reliquary_open, 1, 0.35, -25.0), "relic_place": (relic_place, 3, 0.35, -24.0),
         "constellation_done": (constellation_done, 1, 0.4, -21.5), "fest_open": (fest_open, 1, 0.25, -20.5),
         "fest_fanfare": (fest_fanfare, 1, 0.3, -20.0), "derby_horn": (derby_horn, 1, 0.25, -22.0),
-        "amb_festival": (amb_festival, 0, 0.0, -36.0),
+        "amb_festival": (amb_festival, 0, 0.0, -36.0), "amb_reliquary": (amb_reliquary, 0, 0.0, -34.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),
