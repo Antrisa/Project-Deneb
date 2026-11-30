@@ -75,6 +75,11 @@ var strands := STRANDS
 var press_cool := 0.0
 var flash := 0.0                       # the ring lights up after a press
 var flash_col := Color.WHITE
+var hop := 0.0                         # the fish jumps when you land a green
+var shake := 0.0                       # the window jolts when you hit red
+var end_t := 0.0                       # the window stays up a moment after: "CAUGHT!" or "IT GOT AWAY"
+var end_text := ""
+var known_fish := false                # caught one before: its name shows on the window
 
 var ui_layer: CanvasLayer
 var ui: Node2D
@@ -98,6 +103,7 @@ func active() -> bool:
 
 func stop() -> void:
 	state = IDLE
+	end_t = 0.0
 	ui.visible = false
 	ripples.clear()
 	queue_redraw()
@@ -210,7 +216,15 @@ func update(delta: float, paused: bool) -> void:
 			stop()
 			return
 	elif state == REEL:
-		_reel(delta)
+		if end_t > 0.0:
+			end_t -= delta
+			hop = maxf(0.0, hop - delta)
+			ui.queue_redraw()
+			if end_t <= 0.0:
+				stop()
+				return
+		else:
+			_reel(delta)
 	queue_redraw()
 
 
@@ -280,7 +294,7 @@ func handle_input(event: InputEvent) -> bool:
 		if hit:
 			_start_reel()
 	elif state == REEL:
-		if hit and press_cool <= 0.0:
+		if hit and press_cool <= 0.0 and end_t <= 0.0:
 			_press()
 	return true
 
@@ -299,6 +313,10 @@ func _start_reel() -> void:
 	strands = STRANDS
 	press_cool = 0.3
 	flash = 0.0
+	hop = 0.0
+	shake = 0.0
+	end_t = 0.0
+	known_fish = int(main.fish_caught.get(fish, 0)) > 0
 	_move_green()
 	ui.visible = true
 
@@ -318,6 +336,8 @@ func _reel(delta: float) -> void:
 	hand = fposmod(hand + hand_dir * hand_speed * delta, 360.0)
 	press_cool = maxf(0.0, press_cool - delta)
 	flash = maxf(0.0, flash - delta)
+	hop = maxf(0.0, hop - delta)
+	shake = maxf(0.0, shake - delta)
 	ui.queue_redraw()
 
 
@@ -327,6 +347,7 @@ func _press() -> void:
 	var off := _off_green()
 	if off <= green_w * 0.5:
 		greens += 1
+		hop = 0.3
 		flash_col = Color(0.55, 1.0, 0.5)
 		main.sfx("fish_reel", 1.0 + greens * 0.05, -2.0)
 		if greens >= greens_needed:
@@ -341,12 +362,14 @@ func _press() -> void:
 		main.sfx("fish_reel", 0.8, -8.0)            # close: the fish holds, nothing gained
 	else:
 		strands -= 1
+		shake = 0.2
 		flash_col = Color(1.0, 0.35, 0.3)
 		main.sfx("fish_strain", randf_range(0.95, 1.05), -2.0)
 		if strands <= 0:
 			main.sfx("fish_escape")
 			main._toast("The line snapped. It got away.")
-			stop()
+			end_t = 0.9
+			end_text = "IT GOT AWAY"
 
 
 func _caught() -> void:
@@ -363,7 +386,10 @@ func _caught() -> void:
 		main._toast("You caught a %s." % nm.to_lower())
 	else:
 		main._toast("Just some %s." % nm.to_lower())
-	stop()
+	known_fish = true
+	hop = 0.45
+	end_t = 0.9
+	end_text = "CAUGHT!"
 
 
 # ---------------------------------------------------------------- drawing
@@ -414,16 +440,48 @@ func _draw() -> void:
 
 
 # The dial pops up in its own window beside you (Zachary, 30 Nov: "kinda like stardew where a window pops up for
-# the minigame"): a duskwood frame with chamfered corners, the line's strands along the top, the dial in the middle
-# and the greens to go along the bottom. It grows in over a fifth of a second. Circles by Zachary's request: the
-# dial is the one place the game draws them.
-const PANEL := Vector2(104, 124)
+# the minigame"), styled like the rest of the Terran datapad ("make it fit the UI of the rest of game"): an ivory
+# plate in a copper frame with 45-degree corners, the fish's name (or ??? until you've caught one) and the line's
+# three strands along the top, and a dark scope screen with corner brackets holding the dial. The greens to go sit
+# along the bottom. To make it cute: the fish bobs and breathes bubbles, hops and sparkles when you land a green,
+# the window jolts on a red, and it stays up a moment to say CAUGHT! or IT GOT AWAY. It grows in over a fifth of a
+# second. Circles by Zachary's request: the dial is the one place the game draws them.
+const PANEL := Vector2(112, 134)
+const COPPER_DARK := Color("#7a3f24")
+const COPPER := Color("#c66d3c")
+const COPPER_LIT := Color("#eaa673")
+const PLATE := Color("#f2efe7")
+const PLATE_RULE := Color("#cbc7ba")
+const INK := Color("#373b36")
+const OCHRE := Color("#a45736")
+const TEAL := Color("#69877d")
+const SCREEN := Color("#4b574d")
+const SCREEN_DOT := Color("#5d6a5f")
+const RING_RED := Color("#c3554a")
+const RING_YELLOW := Color("#d8aa3f")
+const RING_GREEN := Color("#7cb663")
+const NEEDLE := Color("#ac5c36")
+const Pad = preload("res://datapad/art.gd")
 
 
 func _octagon(c: Vector2, half: Vector2, cut: float) -> PackedVector2Array:
 	return PackedVector2Array([c + Vector2(-half.x + cut, -half.y), c + Vector2(half.x - cut, -half.y),
 		c + Vector2(half.x, -half.y + cut), c + Vector2(half.x, half.y - cut), c + Vector2(half.x - cut, half.y),
 		c + Vector2(-half.x + cut, half.y), c + Vector2(-half.x, half.y - cut), c + Vector2(-half.x, -half.y + cut)])
+
+
+# The datapad's own small pixel font (datapad/art/f_micro.png), upper case. Returns the text's width.
+func _micro(at: Vector2, text: String, col: Color, measure_only := false) -> float:
+	var f: Dictionary = Pad.FONTS["micro"]
+	var atlas: Texture2D = Pad.TEXTURES["f_micro"]
+	var x := at.x
+	for i in text.length():
+		var idx := clampi(text.unicode_at(i) - 32, 0, 94)
+		if idx != 0 and not measure_only:
+			var area := Rect2((idx % 16) * int(f.cw), floori(idx / 16.0) * int(f.ch), int(f.cw), int(f.ch))
+			ui.draw_texture_rect_region(atlas, Rect2(x, at.y, int(f.cw), int(f.ch)), area, col)
+		x += int(f.advance[idx])
+	return x - at.x
 
 
 # Where the window goes (Zachary, 30 Nov: "i want to see the person fishing"): beside you on screen, on the side
@@ -452,52 +510,100 @@ func _panel_centre() -> Vector2:
 func _draw_ui() -> void:
 	var grow := clampf(t / 0.2, 0.0, 1.0)
 	var k := 0.6 + 0.4 * (1.0 - pow(1.0 - grow, 3.0))     # eases in from 60% size
-	ui.draw_set_transform(_panel_centre(), 0.0, Vector2(k, k))
-	var dark := Color(0.12, 0.07, 0.09)
+	var jolt := Vector2(roundf(sin(shake * 90.0) * 2.0), 0) if shake > 0.0 else Vector2.ZERO
+	ui.draw_set_transform(_panel_centre() + jolt, 0.0, Vector2(k, k))
 	var half := PANEL * 0.5
-	# the frame: outline, duskwood, a lit top edge, then the dark water inside
-	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half + Vector2(2, 2), 10.0), dark)
-	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half, 9.0), Color(0.56, 0.36, 0.2))
-	ui.draw_colored_polygon(_octagon(Vector2(0, -1), half - Vector2(2, 3), 8.0), Color(0.68, 0.46, 0.27))
-	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(6, 6), 6.0), dark)
-	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(7, 7), 5.0), Color(0.11, 0.2, 0.3))
-	for cx in [-half.x + 5.0, half.x - 6.0]:                 # brass pins in the corners
-		for cy in [-half.y + 5.0, half.y - 6.0]:
-			ui.draw_rect(Rect2(cx - 1, cy - 1, 3, 3), dark)
-			ui.draw_rect(Rect2(cx - 1, cy - 1, 2, 2), Color(0.92, 0.76, 0.4))
+	# the plate: copper frame (dark edge, copper, a lit inner line), ivory inside, a thin rule, a tab on top
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half + Vector2(1, 1), 8.0), COPPER_DARK)
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half, 7.0), COPPER)
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(2, 2), 6.0), COPPER_LIT)
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(3, 3), 5.0), PLATE)
+	ui.draw_rect(Rect2(-14, -half.y - 1, 28, 2), COPPER_LIT)
+	ui.draw_rect(Rect2(half.x - 30, half.y - 6, 16, 1), PLATE_RULE)
+	# header: the fish's name (??? until you've caught one), and the line's three strands
+	var name_text: String = main._item_name(fish).to_upper() if known_fish else "???"
+	while name_text.length() > 4 and _micro(Vector2.ZERO, name_text, INK, true) > PANEL.x - 40.0:
+		name_text = name_text.substr(0, name_text.length() - 2) + "."     # long names lose their tail
+	_micro(Vector2(-half.x + 8, -half.y + 4), name_text, OCHRE)
+	for i in STRANDS:
+		var sx := half.x - 9.0 - (STRANDS - i) * 7.0
+		var ok := i < strands
+		ui.draw_rect(Rect2(sx, -half.y + 9, 5, 2), TEAL if ok else PLATE_RULE)
+		if ok:
+			ui.draw_rect(Rect2(sx, -half.y + 8, 5, 1), Color("#9fbcae"))
+	# the scope screen: dark, a dot grid, ivory corner brackets
+	var scr := Rect2(-half.x + 7, -half.y + 20, PANEL.x - 14, PANEL.y - 42)
+	ui.draw_rect(scr.grow(1), PLATE_RULE)
+	ui.draw_rect(scr, SCREEN)
+	var gx := scr.position.x + 3.0
+	while gx < scr.end.x:
+		var gy := scr.position.y + 3.0
+		while gy < scr.end.y:
+			ui.draw_rect(Rect2(gx, gy, 1, 1), SCREEN_DOT)
+			gy += 5.0
+		gx += 5.0
+	var l := scr.position.x + 2.0
+	var r := scr.end.x - 3.0
+	var tp := scr.position.y + 2.0
+	var bt := scr.end.y - 3.0
+	for hz in [Rect2(l, tp, 4, 1), Rect2(r - 3, tp, 4, 1), Rect2(l, bt, 4, 1), Rect2(r - 3, bt, 4, 1),
+			Rect2(l, tp, 1, 4), Rect2(r, tp, 1, 4), Rect2(l, bt - 3, 1, 4), Rect2(r, bt - 3, 1, 4)]:
+		ui.draw_rect(hz, PLATE)
+	# the dial
+	var c := scr.get_center()
 	var R := 31.0                              # the ring's middle radius
-	var W := 10.0                              # its width
-	var c := Vector2(0, 1)
-	ui.draw_circle(c, R + W * 0.5 + 3.0, dark)
-	ui.draw_arc(c, R, 0.0, TAU, 96, Color(0.78, 0.2, 0.2), W, true)
-	_arc(c, R, W, green_at, green_w + yellow_w * 2.0, Color(0.95, 0.78, 0.25))
-	_arc(c, R, W, green_at, green_w, Color(0.35, 0.82, 0.35))
+	var W := 9.0                               # its width
+	ui.draw_circle(c, R + W * 0.5 + 2.0, Color("#2e3530"))
+	ui.draw_arc(c, R, 0.0, TAU, 96, RING_RED, W, true)
+	_arc(c, R, W, green_at, green_w + yellow_w * 2.0, RING_YELLOW)
+	_arc(c, R, W, green_at, green_w, RING_GREEN)
+	_arc(c, R + W * 0.5 - 1.0, 2.0, green_at, green_w - 2.0, Color("#b9e39a"))   # a lit edge on the green
 	if flash > 0.0:                            # the ring lights up in the colour you hit
-		ui.draw_arc(c, R + W * 0.5 + 1.5, 0.0, TAU, 96, Color(flash_col, flash / 0.25), 2.0, true)
-	ui.draw_circle(c, R - W * 0.5 - 1.0, dark)
-	ui.draw_circle(c, R - W * 0.5 - 2.0, Color(0.14, 0.28, 0.42))
-	# the fish in the middle
+		ui.draw_arc(c, R + W * 0.5 + 1.0, 0.0, TAU, 96, Color(flash_col, flash / 0.25), 2.0, true)
+	ui.draw_circle(c, R - W * 0.5, Color("#2e3530"))
+	ui.draw_circle(c, R - W * 0.5 - 1.0, Color("#3f5a5e"))
+	# the fish: bobbing, hopping when you land a green, a few bubbles rising off it
+	var bob_y := roundf(sin(t * 4.0) * 1.0) - roundf(sin(clampf(hop / 0.3, 0.0, 1.0) * PI) * 5.0)
 	var icon: int = int(ItemData.ITEMS[fish]["icon"]) if ItemData.ITEMS.has(fish) else 0
 	var ih: float = main.items_tex.get_height()
-	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 11.0, c.y - 11.0, 22, 22), Rect2(icon * ih, 0, ih, ih))
-	# the hand: from the middle out past the ring, like a clock's
-	var a := deg_to_rad(hand - 90.0)
-	var dir := Vector2(cos(a), sin(a))
-	ui.draw_line(c + dir * (R - W * 0.5 - 4.0), c + dir * (R + W * 0.5 + 3.0), dark, 5.0, true)
-	ui.draw_line(c + dir * (R - W * 0.5 - 3.0), c + dir * (R + W * 0.5 + 2.0), Color(0.98, 0.96, 0.9), 3.0, true)
-	# the line's strands along the top: one goes dark for each red
-	var sx := -(STRANDS * 10.0 - 4.0) * 0.5
-	var sy := -half.y + 10.0
-	for i in STRANDS:
-		ui.draw_rect(Rect2(sx + i * 10.0 - 1, sy - 1, 8, 6), dark)
-		ui.draw_rect(Rect2(sx + i * 10.0, sy, 6, 4), Color(0.9, 0.92, 0.96) if i < strands else Color(0.45, 0.2, 0.2))
-	# greens to go along the bottom: a pip each, filled as you land them
+	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 11.0, c.y - 12.0 + bob_y, 22, 22), Rect2(icon * ih, 0, ih, ih))
+	for b in 3:
+		var life := fmod(t * 0.9 + b * 0.33, 1.0)
+		var bx := c.x + 6.0 + b * 3.0 - roundf(sin(life * 6.0 + b) * 1.5)
+		var by := c.y - 8.0 - life * 16.0
+		ui.draw_rect(Rect2(roundf(bx), roundf(by), 2 if b != 1 else 1, 2 if b != 1 else 1), Color(0.85, 0.95, 1.0, 1.0 - life))
+	if hop > 0.0:                              # a sparkle when you land a green
+		var sp := 9.0 + (0.3 - minf(hop, 0.3)) * 20.0
+		for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var at: Vector2 = c + Vector2(0, -2) + d * sp
+			ui.draw_rect(Rect2(at.x - 1, at.y, 3, 1), PLATE)
+			ui.draw_rect(Rect2(at.x, at.y - 1, 1, 3), PLATE)
+	# the needle: from the hub out past the ring, copper with an ivory tip, on a little round hub
+	if end_t <= 0.0:
+		var a := deg_to_rad(hand - 90.0)
+		var dir := Vector2(cos(a), sin(a))
+		ui.draw_line(c + dir * (R - W * 0.5 - 3.0), c + dir * (R + W * 0.5 + 2.0), Color("#2e3530"), 5.0, true)
+		ui.draw_line(c + dir * (R - W * 0.5 - 2.0), c + dir * (R + W * 0.5 + 1.0), NEEDLE, 3.0, true)
+		ui.draw_line(c + dir * (R + W * 0.5 - 2.0), c + dir * (R + W * 0.5 + 1.0), PLATE, 3.0, true)
+	# greens to go, along the bottom: chamfered pips, teal once landed
 	var pw := 7.0
 	var px := -(greens_needed * (pw + 3.0) - 3.0) * 0.5
 	var py := half.y - 17.0
 	for i in greens_needed:
-		ui.draw_rect(Rect2(px + i * (pw + 3.0) - 1, py - 1, pw + 2, pw + 2), dark)
-		ui.draw_rect(Rect2(px + i * (pw + 3.0), py, pw, pw), Color(0.4, 0.85, 0.35) if i < greens else Color(0.22, 0.28, 0.24))
+		var at := Vector2(px + i * (pw + 3.0) + pw * 0.5, py + pw * 0.5)
+		var got := i < greens
+		ui.draw_colored_polygon(_octagon(at, Vector2(pw * 0.5 + 1, pw * 0.5 + 1), 2.0), COPPER_DARK if got else PLATE_RULE)
+		ui.draw_colored_polygon(_octagon(at, Vector2(pw * 0.5, pw * 0.5), 2.0), TEAL if got else Color("#e4e1d6"))
+		if got:
+			ui.draw_rect(Rect2(at.x - 2, at.y - 2, 2, 1), Color("#b7d1c5"))
+	# the end: a banner across the screen
+	if end_t > 0.0 and end_text != "":
+		var w := _micro(Vector2.ZERO, end_text, INK, true)
+		var caught := end_text == "CAUGHT!"
+		var band := Rect2(scr.position.x, c.y + 18.0, scr.size.x, 13)
+		ui.draw_rect(band, COPPER_DARK)
+		ui.draw_rect(band.grow(-1), COPPER if caught else Color("#7d756a"))
+		_micro(Vector2(roundf(c.x - w * 0.5), band.position.y + 1), end_text, PLATE)
 	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
