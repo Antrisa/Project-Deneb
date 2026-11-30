@@ -282,6 +282,7 @@ var twilight                       # scripts/twilight_fx.gd: Everlight's haze, f
 var fishing                        # scripts/fishing.gd: the line, the float and the reel bar
 var fish_caught: Dictionary = {}   # fish id -> how many you've caught (saved under fishing/caught)
 var skill_xp: Dictionary = {}      # skill id -> experience (scripts/skill_data.gd; saved under skills/xp)
+var skill_perks: Dictionary = {}   # skill id -> [level-5 perk, level-10 perk] chosen (saved under skills/perks; 30 Nov)
 var gift_known: Dictionary = {}    # who -> {"love": [item ids you've seen them love], ...} (saved under gifts/known)
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
 var top_fx: Node2D                 # animated overlays over the characters (screens)
@@ -5003,7 +5004,7 @@ func _chop(item: String) -> void:
 	swing_cd = 0.45
 	player.show_tool(_item_icon(item))
 	sfx("tool_swing", randf_range(0.9, 1.05), -4.0)
-	energy = maxi(0, energy - 2)
+	energy = maxi(0, energy - (0 if has_perk("lumberjack") else 2))
 	var t = _thing_under_mouse()
 	if t == null or t["kind"] != "tree" or not _in_reach(t):
 		t = _nearest_of_kind("tree")
@@ -5027,6 +5028,8 @@ func _chop(item: String) -> void:
 	_show_trees()
 	sfx("tree_fall", randf_range(0.95, 1.05))
 	var wood: int = randi_range(3, 5) + (1 if _skill_extra("foraging") else 0)
+	if has_perk("forester"):
+		wood = int(ceil(wood * 1.25))
 	_give("hardwood", wood)
 	add_skill_xp("foraging", SkillData.XP["tree"])
 	var got: Array = ["+%d %s" % [wood, _item_name("hardwood")]]
@@ -6055,7 +6058,8 @@ const GUARDIAN_HP := 2
 
 
 func _max_hp() -> int:
-	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0) + skill_level("combat") / 2   # a heart every second Combat level
+	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0) + skill_level("combat") / 2 \
+			+ (2 if has_perk("tough") else 0) + (3 if has_perk("survivor") else 0)   # a heart every second Combat level
 
 
 # Job's 8, Bedrock Strength: mining costs a fifth less energy. Energy is whole points, so the fifth saved on each
@@ -6065,8 +6069,9 @@ var _mining_saved := 0.0
 
 func _mining_energy() -> int:
 	var cost: int = shops.tool_energy(CUT_ENERGY)
-	if _flag("perk_bedrock_strength"):
-		_mining_saved += cost * 0.2
+	var save: float = (0.2 if _flag("perk_bedrock_strength") else 0.0) + (0.25 if has_perk("steady_hands") else 0.0)
+	if save > 0.0:
+		_mining_saved += cost * save
 		if _mining_saved >= 1.0:
 			_mining_saved -= 1.0
 			cost -= 1
@@ -6096,7 +6101,7 @@ func _bars_value() -> int:
 func _shipping_value() -> int:
 	var total := 0
 	for item in shipping:
-		total += int(shipping[item]) * ShopData.value(str(item))
+		total += int(shipping[item]) * ship_each(str(item))
 	return total
 
 
@@ -6191,7 +6196,7 @@ func _collect_shipping() -> void:
 	shipped_today = {}
 	ship_last = ["", 0]
 	for item in shipping:
-		shipped_today[str(item)] = [int(shipping[item]), int(shipping[item]) * ShopData.value(str(item))]
+		shipped_today[str(item)] = [int(shipping[item]), int(shipping[item]) * ship_each(str(item))]
 	shipping = {}
 	if value > 0:
 		_money(value, "Shipped to Bram")
@@ -6547,7 +6552,9 @@ func _swing_hits(kind: String) -> void:
 		if v.length() <= reach and absf(dir.angle_to(v)) <= half_angle:
 			# Tav'rin's 8, Hunter's Nerve: Nightfall's creatures take half again as much
 			var nerve: bool = _flag("perk_hunters_nerve") and str(en.kind) in HUNT_KINDS
-			en.hurt(WEAPON_DAMAGE + (WEAPON_DAMAGE / 2 if nerve else 0), dir)
+			var dmg: float = WEAPON_DAMAGE * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
+			var whole: int = int(dmg) + (1 if randf() < dmg - int(dmg) else 0)     # Fighter, Brute: a quarter more
+			en.hurt(whole + (WEAPON_DAMAGE / 2 if nerve else 0), dir)
 
 
 func enemy_died(en) -> void:
@@ -6642,6 +6649,8 @@ func _eat(item: String) -> void:
 	if _flag("perk_family_table") and _cooked(item):
 		heal = int(ceil(heal * 1.25))                  # Jasper & Evarra's 10: cooked meals do a quarter more
 		gives_energy = int(ceil(gives_energy * 1.25))
+	if has_perk("medic"):
+		heal = int(ceil(heal * 1.5))      # the Combat perk Medic
 	hp = mini(_max_hp(), hp + heal)
 	energy = mini(_max_energy(), energy + gives_energy)
 	sfx(_eat_sound(item))
@@ -7826,6 +7835,7 @@ func _save_game() -> void:
 	cfg.set_value("everlight", "trees_felled", trees_felled)
 	cfg.set_value("fishing", "caught", fish_caught)
 	cfg.set_value("skills", "xp", skill_xp)
+	cfg.set_value("skills", "perks", skill_perks)
 	cfg.set_value("gifts", "known", gift_known)
 	cfg.set_value("museum", "thanked", museum_thanked)
 	cfg.set_value("ship", "missiles", missiles)
@@ -8000,6 +8010,8 @@ func _load_game() -> void:
 	gift_known = saved_known if saved_known is Dictionary else {}
 	var saved_skills = cfg.get_value("skills", "xp", {})
 	skill_xp = saved_skills if saved_skills is Dictionary else {}
+	var saved_perks = cfg.get_value("skills", "perks", {})
+	skill_perks = saved_perks if saved_perks is Dictionary else {}
 	var saved_caught = cfg.get_value("fishing", "caught", {})
 	fish_caught = saved_caught if saved_caught is Dictionary else {}
 	var saved_felled = cfg.get_value("everlight", "trees_felled", {})
@@ -8780,9 +8792,83 @@ func _skill_perk_line(skill: String, lvl: int) -> String:
 	return "%d%% chance of an extra piece." % roundi(lvl * SkillData.CHANCE_PER_LEVEL * 100.0)
 
 
-# Farming, mining and foraging: a chance, rising with the level, of one more.
+# Farming, mining and foraging: a chance, rising with the level, of one more (and the perks that add to it).
 func _skill_extra(skill: String) -> bool:
-	return randf() < skill_level(skill) * SkillData.CHANCE_PER_LEVEL
+	var chance: float = skill_level(skill) * SkillData.CHANCE_PER_LEVEL
+	match skill:
+		"farming": chance += (0.10 if has_perk("gardener") else 0.0) + (0.15 if has_perk("green_thumb") else 0.0)
+		"mining": chance += 0.10 if has_perk("prospector") else 0.0
+		"foraging": chance += (0.10 if has_perk("gatherer") else 0.0) + (0.25 if has_perk("abundance") else 0.0)
+	return randf() < chance
+
+
+# ---------------------------------------------------------------- skill perks at 5 and 10 (30 Nov)
+func has_perk(id: String) -> bool:
+	for sk in skill_perks:
+		if (skill_perks[sk] as Array).has(id):
+			return true
+	return false
+
+
+# The next perk choice waiting: [skill, 5 or 10], or [] when there's none.
+func pending_perk() -> Array:
+	for sk in SkillData.ORDER:
+		var chosen: Array = skill_perks.get(sk, [])
+		var lvl: int = skill_level(sk)
+		if lvl >= 5 and chosen.size() < 1:
+			return [sk, 5]
+		if lvl >= 10 and chosen.size() < 2:
+			return [sk, 10]
+	return []
+
+
+func choose_perk(skill: String, id: String) -> void:
+	var p: Array = pending_perk_for(skill)
+	if p.is_empty():
+		return
+	var chosen: Array = skill_perks.get(skill, []).duplicate()
+	if not SkillData.perk_options(skill, int(p[1]), chosen).has(id):
+		return
+	chosen.append(id)
+	skill_perks[skill] = chosen
+	sfx("recipe_new")
+	_toast("%s: %s" % [str(SkillData.PERK[id][0]), str(SkillData.PERK[id][1])])
+
+
+# This skill's waiting choice: [skill, 5 or 10], or [].
+func pending_perk_for(skill: String) -> Array:
+	var chosen: Array = skill_perks.get(skill, [])
+	var lvl: int = skill_level(skill)
+	if lvl >= 5 and chosen.size() < 1:
+		return [skill, 5]
+	if lvl >= 10 and chosen.size() < 2:
+		return [skill, 10]
+	return []
+
+
+# What the crate pays for one, with the shipping perks (Grower, Smith, Fisher...).
+func ship_each(item: String) -> int:
+	var base: int = ShopData.value(item)
+	if base <= 0:
+		return 0
+	var bonus := 0.0
+	var cat: String = ship_category(item)
+	var cooked: bool = not ShopData.cooking_for(item).is_empty()
+	if cat == "Farming" and not item in ["nebula_wine", "flour"]:
+		bonus += (0.10 if has_perk("grower") else 0.0) + (0.15 if has_perk("merchant") else 0.0)
+	if has_perk("artisan") and (item in ["nebula_wine", "flour"] or cooked):
+		bonus += 0.40
+	if has_perk("smith") and item.ends_with("_bar"):
+		bonus += 0.50
+	if has_perk("gemologist") and item in ShopData.BUYS.get("Job", []):
+		bonus += 0.30
+	if cat == "Foraging" and not item in ["hardwood", "resin"]:
+		bonus += 0.40 if has_perk("botanist") else 0.0
+	if has_perk("woodworker") and item in ["hardwood", "resin", "real_wood"]:
+		bonus += 0.50
+	if cat == "Fishing":
+		bonus += (0.25 if has_perk("fisher") else 0.0) + (0.25 if has_perk("angler") else 0.0)
+	return roundi(base * (1.0 + bonus))
 
 
 func _try_harvest() -> bool:
@@ -8804,6 +8890,11 @@ func _try_harvest() -> bool:
 		player_did("pickup", [got], int(player._dir))
 	var n := 2 if _skill_extra("farming") else 1
 	_give(got, n)
+	if has_perk("seed_saver") and randf() < 0.25:
+		for sd in ItemData.ITEMS:
+			if str(ItemData.ITEMS[sd].get("crop", "")) == got:
+				_give(str(sd), 1)        # Seed saver: a seed back
+				break
 	sfx("harvest")
 	_toast("+%d %s" % [n, _item_name(got)])
 	add_skill_xp("farming", SkillData.XP["harvest"])

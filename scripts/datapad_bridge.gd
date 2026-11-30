@@ -146,6 +146,8 @@ func setup(game) -> bool:
 	pad.quit_requested.connect(_on_quit)
 	pad.slots_swapped.connect(_on_slots_swapped)
 	pad.ship_action.connect(_on_ship_action)
+	pad.perk_chosen.connect(_on_perk_chosen)
+	pad.perk_offer.connect(func(skill: String) -> void: offer_perk(skill))
 	pad.hotbar_row.connect(func(step: int) -> void: world.next_hotbar_row(step))
 	pad.storage_moved.connect(_on_storage_moved)
 	pad.equipment_changed.connect(_on_equipment_changed)
@@ -811,8 +813,14 @@ func _skills() -> Array:
 			into = xp - prev
 			goal = int(SkillDataRef.LEVELS[lvl]) - prev
 		var own: String = str(info.get("pad_icon", ""))
+		# (30 Nov) the perks chosen at 5 and 10 ([name, what it does]), and a choice waiting (5 or 10, or 0)
+		var perks: Array = []
+		for id in world.skill_perks.get(sk, []):
+			perks.append(SkillDataRef.PERK.get(str(id), [str(id), ""]))
+		var waiting: Array = world.pending_perk_for(sk)
 		out.append({"icon": own if own != "" else "i_skill_" + sk, "name": str(info["name"]), "level": lvl, "xp": into, "goal": goal,
-			"description": desc})
+			"description": desc, "id": sk, "perks": perks, "pending": int(waiting[1]) if not waiting.is_empty() else 0,
+			"total": xp})
 	return out
 
 
@@ -932,7 +940,7 @@ func open_shipping() -> void:
 func _ship_prices() -> Dictionary:
 	var out := {}
 	for id in world.items:
-		var each: int = ShopData.value(str(id))
+		var each: int = world.ship_each(str(id))      # with the skill perks
 		if each > 0:
 			out[str(id)] = each
 	return out
@@ -958,6 +966,32 @@ func _on_slots_swapped(a: int, b: int) -> void:
 
 func _on_recap_closed() -> void:
 	world.ui.recap_open = false
+	offer_perk()
+
+
+# A perk choice waiting (a skill reached 5 or 10): the choice page, after the day summary or from the Skills tab.
+func offer_perk(skill: String = "") -> void:
+	var p: Array = world.pending_perk() if skill == "" else world.pending_perk_for(skill)
+	if p.is_empty() or pad == null:
+		return
+	var sk: String = str(p[0])
+	var tier: int = int(p[1])
+	var opts: Array = []
+	for id in SkillDataRef.perk_options(sk, tier, world.skill_perks.get(sk, [])):
+		opts.append([str(id), str(SkillDataRef.PERK[id][0]), str(SkillDataRef.PERK[id][1])])
+	var info: Dictionary = SkillDataRef.SKILLS[sk]
+	var own: String = str(info.get("pad_icon", ""))
+	pad.show_perk_choice({"skill": sk, "name": str(info["name"]), "level": tier, "icon": own if own != "" else "i_skill_" + sk,
+		"options": opts})
+
+
+func _on_perk_chosen(skill: String, id: String) -> void:
+	world.choose_perk(skill, id)
+	pad.skills = _skills()
+	if not world.pending_perk().is_empty():
+		offer_perk()                      # another waiting (two skills crossed a line the same day)
+	else:
+		pad.show_page(str(pad._return_page))     # back to the Skills tab, or the game
 
 
 func _on_emote(id: String) -> void:

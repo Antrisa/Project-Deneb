@@ -414,6 +414,7 @@ const THRIFTY_CHANCE := 0.15
 
 func maybe_geode(area: String) -> void:
 	var chance: float = ShopData.GEODE_CHANCE * (1.5 if world._flag("perk_bedrock_strength") else 1.0)   # Job's 8
+	chance *= (2.0 if world.has_perk("geologist") else 1.0) * (2.0 if world.has_perk("excavator") else 1.0)
 	if (area == "mine" or area == "tunnels") and _rng.randf() < chance:
 		world._give("geode", 1)
 		world._toast("A geode fell out of the rock! Job cracks them open.")
@@ -469,6 +470,8 @@ func damage_taken(amount: int) -> int:
 		block = minf(0.75, block + (1.0 - float(ShopData.DRINK_EFFECTS[drink][3])))
 	if world._flag("perk_chivalric_guard"):
 		block = 1.0 - (1.0 - block) * 0.8     # Ix'ali's 8: a fifth less of what gets through
+	if world.has_perk("defender"):
+		block = 1.0 - (1.0 - block) * 0.8     # the Combat perk Defender: a fifth less of what gets through
 	var left := 0
 	for i in amount:
 		if _rng.randf() >= block:

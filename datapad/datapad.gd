@@ -21,7 +21,9 @@ signal storage_moved(item_id: String, to_chest: bool, amount: int)   # amount -1
 # A little interface sound for a press that doesn't already make one (25 Nov): page turns, picking an item up and
 # putting it down in the bag, hotbar slots, choosing things in a list. Page changes click through menu_changed.
 signal ui_sound(sound_name: String)
-signal ship_action(action: String)      # the shipping crate's screen: "ship/<bag slot>", "undo", "all" (30 Nov)
+signal ship_action(action: String)
+signal perk_chosen(skill: String, perk_id: String)   # the level 5 / 10 choice (30 Nov)
+signal perk_offer(skill: String)                     # "Choose a perk" on the Skills tab      # the shipping crate's screen: "ship/<bag slot>", "undo", "all" (30 Nov)
 signal hotbar_row(step: int)            # the hotbar's row button: show the next (1) or last (-1) row of the pack
 signal calendar_turn(offset: int)     # the calendar's < Today > buttons: a season back (-1), on (1), or today's (0)
 
@@ -256,7 +258,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping"]:
+	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -425,6 +427,7 @@ func refresh() -> void:
 			"Recap": _recap()
 			"Calendar": _calendar()
 			"Shipping": _shipping()
+			"Perk": _perk_page()
 	if _toast != "" and page != "Dialogue" and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
 		_rect((768-tw)/2,353,tw,20,DARK)
@@ -435,7 +438,7 @@ func refresh() -> void:
 	for h in hits:
 		if h[0] == _focus_id or h[0] == _hover_id:
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
-	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage"] and geode_finds.is_empty(): _page_tip()
+	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage","Skills"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -897,44 +900,107 @@ func _toggle_relics() -> void:
 		_relic_parent=page
 		show_page("Relics")
 
+# Skills (30 Nov, Stardew-style): all five at once. Each row: the skill's icon and name, ten pips for its levels (5
+# and 10 bigger: those are where you pick a perk), the experience toward the next level, and the perks chosen.
+# Point at a row for its card: what each level gives, the perks, and the experience. A waiting choice shows a
+# "Choose a perk" button on its row.
 func _skills_page() -> void:
-	_tab_titles("Skills","Experience",415)
+	_txt(66,96,"Skills","title")
+	_rect(76,129,108,7,"#f8f7f1")
 	if skills.is_empty():
 		_txt(69,153,"No skills recorded","body",MUTED)
 		return
-	skill_index=clampi(skill_index,0,skills.size()-1)
-	var first:=floori(skill_index/4.0)*4
-	for i in range(first,mini(first+4,skills.size())):
-		var entry:Dictionary=skills[i]
-		var x:=69+(i%2)*157
-		var y:=146+floori((i-first)/2.0)*96
-		var on:=i==skill_index
-		_rect(x,y,148,84,"#eddbc7" if on else "#eae9df")
-		_bevel(x,y,148,84,"#fffdf6","#c9c0ae")
-		if on:_rect(x,y,3,84,ORANGE)
-		_img(entry.icon,x+10,y+10,20,20,OCHRE if on else MUTED)
-		_txt(x+38,y+10,entry.name,"strong")
-		_txt(x+11,y+44,"LEVEL %d" % int(entry.level),"micro",MUTED)
-		var ratio:=clampf(float(entry.xp)/maxi(1,int(entry.goal)),0,1)
-		_rect(x+11,y+61,125,6,"#d3cfc0")
-		_rect(x+11,y+61,roundi(125*ratio),6,"#688674")
-		_hit("skill/"+str(i),x,y,148,84)
-	_pager("skill_pages",69,349,skills.size(),floori(first/4.0),305)
-	var chosen:Dictionary=skills[skill_index]
-	var goal:=maxi(1,int(chosen.goal))
-	var current:=clampi(int(chosen.xp),0,goal)
-	_img("skill_display",414,146,68,61)
-	_img(chosen.icon,429,159,37,36,"#e2e9d4")
-	_txt(496,150,"LEVEL "+str(chosen.level),"micro",MUTED)
-	_txt(495,168,chosen.name,"mid")
-	_wrap(415,225,277,chosen.description,"body",INK,17)
-	_rect(415,281,282,1,RULE)
-	_txt(415,292,"NEXT LEVEL","micro",MUTED)
-	_right(697,288,"%d / %d XP"%[current,goal],"label",INK)
-	_rect(415,312,282,10,"#d6d3c5")
-	_rect(415,312,roundi(282.0*current/goal),10,"#64836f")
-	_txt(415,333,"%d XP to level %d"%[goal-current,int(chosen.level)+1],"body",MUTED)
+	for i in skills.size():
+		var sk:Dictionary=skills[i]
+		var y:=134+i*48
+		var on:=_hover_id=="skillrow/"+str(i)
+		_rect(66,y,634,44,"#f2ddc8" if on else "#f0eee7")
+		_bevel(66,y,634,44,"#fffdf5","#d7c4ae" if on else "#d8d1c3")
+		_img(str(sk.icon),74,y+8,28,28,OCHRE)
+		_txt(110,y+4,str(sk.name),"strong")
+		_txt(110,y+25,"LEVEL %d" % int(sk.level),"micro",MUTED)
+		# the ten levels
+		var lvl:=int(sk.level)
+		for k in 10:
+			var big:=k==4 or k==9
+			var px:=186+k*22
+			var w:=14 if big else 10
+			var py:=y+(9 if big else 11)
+			_rect(px,py,w,w,"#c9a24a" if (k<lvl and big) else (TEAL if k<lvl else "#d6d3c5"))
+			_bevel(px,py,w,w,"#fffdf5" if k>=lvl else "#9fc4b4","#b8b2a2" if k>=lvl else "#4e6a5f")
+			_hit("skillpip/%d:%d" % [i,k+1],px-2,py-2,w+4,w+4)
+		# the experience toward the next level
+		var goal:=maxi(1,int(sk.goal))
+		var into:=clampi(int(sk.xp),0,goal)
+		_rect(186,y+31,212,4,"#d6d3c5")
+		_rect(186,y+31,roundi(212.0*into/goal),4,"#64836f")
+		_txt(404,y+27,("MASTERED" if lvl>=10 else "%d / %d XP" % [into,goal]),"micro",MUTED)
+		# the perks chosen, or the choice waiting
+		var px2:=480
+		for pk in sk.get("perks",[]):
+			var name_text:=str(pk[0])
+			var bw:=_width(name_text,"label")+14
+			_rect(px2,y+12,bw,19,"#e6dcc6")
+			_outline(px2,y+12,bw,19,"#c9a24a")
+			_txt(px2+7,y+12,name_text,"label",INK)
+			px2+=bw+4
+		if int(sk.get("pending",0))>0:
+			_btn("perkoffer/"+str(sk.get("id","")),maxi(px2,566),y+11,128,22,"Choose a perk",true)
+		_hit("skillrow/"+str(i),66,y,634,44)
 
+func _skill_tip(i: int, at_level: int) -> void:
+	if i<0 or i>=skills.size(): return
+	var sk:Dictionary=skills[i]
+	var rows:Array=[["title",str(sk.name)],["sub","LEVEL %d OF 10" % int(sk.level)],["text",str(sk.description),TIP_TEXT]]
+	if at_level>0:
+		rows.append(["rule"])
+		var got:=int(sk.level)>=at_level
+		rows.append(["pair","LEVEL %d" % at_level,"Reached" if got else "%d XP in all" % [0,100,380,770,1300,2150,3300,4800,6900,10000,15000][at_level],TIP_GOOD if got else TIP_DIM])
+		if at_level==5 or at_level==10:
+			rows.append(["text","Pick one of two perks at this level.",APRICOT])
+	var perks:Array=sk.get("perks",[])
+	if not perks.is_empty():
+		rows.append(["rule"])
+		for pk in perks:
+			rows.append(["sub",str(pk[0]).to_upper(),APRICOT])
+			rows.append(["text",str(pk[1]),TIP_TEXT])
+	_tip(rows,250)
+
+
+# ---------------------------------------------------------------- choosing a perk (30 Nov, after Stardew's)
+# After the day summary when a skill reached 5 or 10 (or from the Skills tab): two cards side by side, each with the
+# perk's name and what it does, and Choose. Esc leaves it for later; the Skills tab offers it again.
+var perk_offer_data: Dictionary = {}
+
+func show_perk_choice(data: Dictionary) -> void:
+	perk_offer_data=data.duplicate(true)
+	if page!="Perk":
+		_return_page = page if (page in TABS or page=="Relics") else "HUD"
+		show_page("Perk")
+	else: refresh()
+
+func _perk_page() -> void:
+	var d:=perk_offer_data
+	if d.is_empty(): return
+	_img(str(d.get("icon","")),66,100,30,30,OCHRE)
+	_txt(104,96,"%s level %d!" % [str(d.get("name","")),int(d.get("level",5))],"title")
+	_rect(76,129,108,7,"#f8f7f1")
+	_txt(66,138,"CHOOSE A PERK. IT STAYS WITH YOU FOR GOOD.","micro",MUTED)
+	var opts:Array=d.get("options",[])
+	for k in mini(2,opts.size()):
+		var o:Array=opts[k]
+		var x:=66+k*322
+		var on:=_hover_id=="perkpick/"+str(o[0]) or _focus_id=="perkpick/"+str(o[0])
+		_rect(x,156,312,196,"#f2ddc8" if on else "#f0eee7")
+		_bevel(x,156,312,196,"#fffdf5","#c9a24a" if on else "#d8d1c3")
+		_rect(x,156,312,4,"#c9a24a" if on else RULE)
+		_img(str(d.get("icon","")),x+140,172,32,32,OCHRE)
+		_txt(x+156-_width(str(o[1]),"mid")/2,214,str(o[1]),"mid")
+		var lines:=_wrap_lines(str(o[2]),280,"body")
+		for li in lines.size():
+			_txt(x+156-_width(str(lines[li]),"body")/2,248+li*18,str(lines[li]),"body",MUTED)
+		_btn("perkpick/"+str(o[0]),x+96,318,120,24,"Choose",true)
+		_hit("perkpick/"+str(o[0]),x,156,312,196)
 func _toggle_fish() -> void:
 	if page=="Fish":
 		show_page(_fish_parent)
@@ -1768,7 +1834,7 @@ func _back() -> void:
 		"System":show_page(_system_parent);_system_parent="HUD"
 		"Pause","Emotes":show_page("HUD")
 		"Dialogue": _advance()
-		"Shop","Storage","Shipping": show_page(_return_page)
+		"Shop","Storage","Shipping","Perk": show_page(_return_page)
 		"Recap":
 			show_page(_return_page)
 			recap_closed.emit()
@@ -1896,6 +1962,14 @@ func _activate(id: String) -> void:
 		"relic": relic_index=arg.to_int();bundle_index=0
 		"bundle": bundle_index+=1 if arg=="next" else -1
 		"skill_pages":skill_index=clampi((floori(skill_index/4.0)+(1 if arg=="next" else -1))*4,0,skills.size()-1)
+		"perkoffer":
+			perk_offer.emit(arg)
+			return
+		"perkpick":
+			if not perk_offer_data.is_empty():
+				perk_chosen.emit(str(perk_offer_data.get("skill","")),arg)
+			return
+		"skillrow","skillpip": pass
 		"relic_pages":
 			relic_index=clampi((floori(relic_index/4.0)+(1 if arg=="next" else -1))*4,0,custodians.size()-1)
 			bundle_index=0
@@ -2098,6 +2172,8 @@ func _press_sound(what: String, arg: String) -> String:
 		"geode": return ""
 		"shipslot","shipundo","shipall": return ""     # the game plays the crate's own sound
 		"hotrow": return "hotbar"
+		"perkpick","perkoffer": return ""
+		"skillrow","skillpip": return ""
 		"qty": return "" if arg=="go" else "click"
 	return "ui_select"
 
@@ -2205,7 +2281,7 @@ func _input(event: InputEvent) -> void:
 		if page=="HUD" and event.keycode in [KEY_ENTER,KEY_SPACE] and not hud_use_shortcut:return
 		match event.keycode:
 			KEY_TAB:
-				if _overlay!="" or page in ["Dialogue","Shop","Storage","Recap","Shipping"]: _back()
+				if _overlay!="" or page in ["Dialogue","Shop","Storage","Recap","Shipping","Perk"]: _back()
 				else: show_page("Inventory" if page=="HUD" else "HUD")
 			KEY_ESCAPE: _back()
 			KEY_V:
@@ -2447,6 +2523,8 @@ func _page_tip() -> void:
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
 	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
 	elif page=="Shipping" and kind=="shipslot": _ship_tip(arg.to_int())
+	elif page=="Skills" and kind=="skillrow": _skill_tip(arg.to_int(),0)
+	elif page=="Skills" and kind=="skillpip": _skill_tip(arg.get_slice(":",0).to_int(),arg.get_slice(":",1).to_int())
 	elif page=="Storage" and kind=="take":
 		var ti:=arg.to_int()
 		if ti<storage_chest.size(): _storage_tip(str(storage_chest[ti][0]),int(storage_chest[ti][1]),"IN THE CHEST")

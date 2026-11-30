@@ -43,3 +43,60 @@ static func level(xp: int) -> int:
 
 static func fish_xp(fight: int) -> int:
 	return 6 + fight * 6
+
+
+# ---------------------------------------------------------------- perks at levels 5 and 10 (30 Nov)
+# Zachary: "like stardew 10 levels, you get a choice on perks at 5 and 10 for each skill". At level 5 you pick one of
+# two; at level 10 one of the two that follow from your level-5 pick. Chosen ones are main.gd skill_perks
+# (skill -> [level-5 id, level-10 id]). All Claude's placeholders, tunable.
+#   PERKS[skill][5]: [id, id]; PERKS[skill][10]: {level-5 id: [id, id]}; PERK[id]: [name, what it does]
+const PERKS := {
+	"farming": {5: ["grower", "gardener"], 10: {"grower": ["artisan", "merchant"], "gardener": ["green_thumb", "seed_saver"]}},
+	"mining": {5: ["prospector", "geologist"], 10: {"prospector": ["steady_hands", "smith"], "geologist": ["gemologist", "excavator"]}},
+	"foraging": {5: ["gatherer", "forester"], 10: {"gatherer": ["botanist", "abundance"], "forester": ["lumberjack", "woodworker"]}},
+	"fishing": {5: ["fisher", "steady_rod"], 10: {"fisher": ["angler", "treasure_hunter"], "steady_rod": ["patient", "netter"]}},
+	"combat": {5: ["fighter", "tough"], 10: {"fighter": ["brute", "defender"], "tough": ["survivor", "medic"]}},
+}
+const PERK := {
+	"grower": ["Grower", "Crops ship for 10% more."],
+	"gardener": ["Gardener", "A further 10% chance of an extra crop at harvest."],
+	"artisan": ["Artisan", "Wine, flour and cooked dishes ship for 40% more."],
+	"merchant": ["Market gardener", "Crops ship for another 15% (25% in all)."],
+	"green_thumb": ["Green thumb", "Another 15% chance of an extra crop at harvest."],
+	"seed_saver": ["Seed saver", "A quarter of harvests give a seed back."],
+	"prospector": ["Prospector", "A further 10% chance of an extra piece from each cut."],
+	"geologist": ["Geologist", "Geodes turn up twice as often in the mine."],
+	"steady_hands": ["Steady hands", "Cutting rock costs a quarter less energy."],
+	"smith": ["Smith", "Metal bars ship for 50% more."],
+	"gemologist": ["Gemologist", "Gems and minerals ship for 30% more."],
+	"excavator": ["Excavator", "Geodes turn up twice as often again."],
+	"gatherer": ["Gatherer", "A further 10% chance of extra forage."],
+	"forester": ["Forester", "Felled trees give a quarter more wood."],
+	"botanist": ["Botanist", "Forage ships for 40% more."],
+	"abundance": ["Abundance", "Another 25% chance of extra forage."],
+	"lumberjack": ["Lumberjack", "Swinging the axe costs no energy."],
+	"woodworker": ["Woodworker", "Wood and resin ship for 50% more."],
+	"fisher": ["Fisher", "Fish ship for 25% more."],
+	"steady_rod": ["Steady rod", "The dial's green and yellow are 10% wider."],
+	"angler": ["Angler", "Fish ship for another 25% (50% in all)."],
+	"treasure_hunter": ["Treasure hunter", "Treasure chests bite three times as often."],
+	"patient": ["Patient", "The dial's zones are another 10% wider."],
+	"netter": ["Netter", "A quarter of fish come up in twos."],
+	"fighter": ["Fighter", "Your weapon does a quarter more damage."],
+	"tough": ["Tough", "Two more hearts of health."],
+	"brute": ["Brute", "Another quarter more damage (half again in all)."],
+	"defender": ["Defender", "Take a fifth less damage."],
+	"survivor": ["Survivor", "Three more hearts of health."],
+	"medic": ["Medic", "Food and medpacks heal half again as much."],
+}
+
+
+# The two to choose between at this level (5 or 10), given the perks already chosen; [] if none.
+static func perk_options(skill: String, tier: int, chosen: Array) -> Array:
+	if not PERKS.has(skill):
+		return []
+	if tier == 5:
+		return PERKS[skill][5]
+	if chosen.is_empty():
+		return []
+	return PERKS[skill][10].get(str(chosen[0]), [])
