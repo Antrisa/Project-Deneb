@@ -14,6 +14,7 @@ const ItemData = preload("res://scripts/item_data.gd")
 const ShopData = preload("res://scripts/shop_data.gd")
 const PerkData = preload("res://scripts/perk_data.gd")
 const MapDataRef = preload("res://scripts/map_data.gd")
+const SkillDataRef = preload("res://scripts/skill_data.gd")
 const HEART_POINTS := 100          # friendship points per heart (main.gd FRIEND_PER_HEART, 22 Nov)
 const SEASONS := [["Spring", 28], ["Summer", 31], ["Autumn", 31], ["Winter", 31]]   # NPC master doc, section 2
 
@@ -108,7 +109,11 @@ func setup(game) -> bool:
 		var info: Dictionary = ItemData.ITEMS[id]
 		pad.catalog[id] = [str(info["name"]), _category(info), _kind(id, info), str(info.get("desc", ""))]
 		pad.extra_textures[id] = _icon(int(info["icon"]))
-	pad.extra_textures["i_fish"] = _silhouette(int(ItemData.ITEMS["moon_carp"]["icon"]))   # the Fish side tab
+	# the Skills tab's icons: the datapad's own where it has one, else the skill's item as a plain shape
+	for sk in SkillDataRef.SKILLS:
+		var own: String = str(SkillDataRef.SKILLS[sk].get("pad_icon", ""))
+		if own == "":
+			pad.extra_textures["i_skill_" + sk] = _silhouette(int(ItemData.ITEMS[str(SkillDataRef.SKILLS[sk]["icon"])]["icon"]))
 	# The Perks tab's icons (art/perks.png, 24-pixel cells in scripts/perk_data.gd's "icon" order)
 	var perk_sheet: Texture2D = load("res://art/perks.png")
 	for kind in [["perk_", PerkData.PERKS], ["keepsake_", PerkData.KEEPSAKES]]:
@@ -123,7 +128,7 @@ func setup(game) -> bool:
 	pad.gear_types = {}
 	for id in ShopData.WEAR:
 		pad.gear_types[id] = str(ShopData.WEAR[id][0])
-	pad.skills = []                # no skills yet: the page says "No skills recorded"
+	pad.skills = []                # filled from main.gd skill_xp when the Skills tab opens (_skills)
 	pad.crew = []
 	pad.jobs = []
 	pad.places = PLACES.duplicate(true)
@@ -787,6 +792,30 @@ func _silhouette(index: int) -> Texture2D:
 	return ImageTexture.create_from_image(out)
 
 
+# The Skills tab (30 Nov): each skill's level and experience toward the next (scripts/skill_data.gd).
+func _skills() -> Array:
+	var out: Array = []
+	for sk in SkillDataRef.ORDER:
+		var info: Dictionary = SkillDataRef.SKILLS[sk]
+		var xp: int = int(world.skill_xp.get(sk, 0))
+		var lvl: int = SkillDataRef.level(xp)
+		var prev: int = 0 if lvl == 0 else int(SkillDataRef.LEVELS[lvl - 1])
+		var desc: String = str(info["desc"])
+		var into: int
+		var goal: int
+		if lvl >= SkillDataRef.MAX_LEVEL:
+			into = 1
+			goal = 1
+			desc += " Mastered."
+		else:
+			into = xp - prev
+			goal = int(SkillDataRef.LEVELS[lvl]) - prev
+		var own: String = str(info.get("pad_icon", ""))
+		out.append({"icon": own if own != "" else "i_skill_" + sk, "name": str(info["name"]), "level": lvl, "xp": into, "goal": goal,
+			"description": desc})
+	return out
+
+
 # The Fish page (30 Nov): every fish that bites somewhere, in the order the waters list them (scripts/fishing.gd FISH),
 # with how many you've caught, where and when it bites, its fight and its description.
 const WATER_NAMES := {"pond": "the agri and East Dome ponds", "lake": "the underground lake",
@@ -838,6 +867,9 @@ func _on_menu_changed(page_name: String) -> void:
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:
 		pad.crew = _crew()
 		pad.known_gifts = _known_gifts()   # what you've learned of their tastes (main.gd gift_tastes_known)
+	if page_name == "Skills":
+		pad.skills = _skills()
+		pad.refresh()
 	if page_name in ["Fish", "Inventory"]:
 		pad.set_fish_log(_fish_log())
 		pad.jobs = _jobs()

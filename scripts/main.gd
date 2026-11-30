@@ -34,6 +34,7 @@ const MapScript = preload("res://scripts/ship_map.gd")
 const MusicDirector = preload("res://scripts/music_director.gd")
 const TwilightFx = preload("res://scripts/twilight_fx.gd")      # Everlight Falls' dusk haze and fireflies (29 Nov)
 const Fishing = preload("res://scripts/fishing.gd")             # the rod: cast, bite, reel (30 Nov)
+const SkillData = preload("res://scripts/skill_data.gd")         # farming, mining, foraging, fishing, combat (30 Nov)
 const GiftData = preload("res://scripts/gift_data.gd")          # who loves and hates what (30 Nov)
 const EventScript = preload("res://scripts/ship_event.gd")
 const StoreScript = preload("res://scripts/ship_store.gd")
@@ -280,6 +281,7 @@ var tint: CanvasModulate           # colours the whole scene by time of day
 var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
 var fishing                        # scripts/fishing.gd: the line, the float and the reel bar
 var fish_caught: Dictionary = {}   # fish id -> how many you've caught (saved under fishing/caught)
+var skill_xp: Dictionary = {}      # skill id -> experience (scripts/skill_data.gd; saved under skills/xp)
 var gift_known: Dictionary = {}    # who -> {"love": [item ids you've seen them love], ...} (saved under gifts/known)
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
 var top_fx: Node2D                 # animated overlays over the characters (screens)
@@ -5024,8 +5026,9 @@ func _chop(item: String) -> void:
 	trees_felled[_tree_key(e)] = day
 	_show_trees()
 	sfx("tree_fall", randf_range(0.95, 1.05))
-	var wood: int = randi_range(3, 5)
+	var wood: int = randi_range(3, 5) + (1 if _skill_extra("foraging") else 0)
 	_give("hardwood", wood)
+	add_skill_xp("foraging", SkillData.XP["tree"])
 	var got: Array = ["+%d %s" % [wood, _item_name("hardwood")]]
 	if randf() < 0.5:
 		_give("resin", 1)
@@ -5152,7 +5155,10 @@ func _mine(t: Dictionary) -> void:
 					link.floor_changed(_floor_rec())     # (a rock or vein is sent below, after the shaft's chance)
 		else:
 			s.frame = 1
+	if _skill_extra("mining"):
+		amount += 1
 	_give(item, amount)
+	add_skill_xp("mining", SkillData.XP["mine"])
 	energy = maxi(0, energy - _mining_energy())
 	if current_area == "mine" or current_area == "tunnels":
 		shops.maybe_geode(current_area)
@@ -6049,7 +6055,7 @@ const GUARDIAN_HP := 2
 
 
 func _max_hp() -> int:
-	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0)
+	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0) + skill_level("combat") / 2   # a heart every second Combat level
 
 
 # Job's 8, Bedrock Strength: mining costs a fifth less energy. Energy is whole points, so the fifth saved on each
@@ -6555,6 +6561,7 @@ func enemy_died(en) -> void:
 	var epos: Vector2 = en.position
 	_give(drop, 1)
 	_pop_item(drop, epos + Vector2(0, -8))
+	add_skill_xp("combat", SkillData.XP["boss"] if en.kind == "leviathan" else SkillData.XP["kill"])
 	if en.kind == "leviathan":
 		_leviathan_slain()
 	if HUNT_KINDS.has(en.kind):
@@ -7737,6 +7744,7 @@ func _save_game() -> void:
 	cfg.set_value("museum", "gifts", museum_gifts)
 	cfg.set_value("everlight", "trees_felled", trees_felled)
 	cfg.set_value("fishing", "caught", fish_caught)
+	cfg.set_value("skills", "xp", skill_xp)
 	cfg.set_value("gifts", "known", gift_known)
 	cfg.set_value("museum", "thanked", museum_thanked)
 	cfg.set_value("ship", "missiles", missiles)
@@ -7909,6 +7917,8 @@ func _load_game() -> void:
 	relics_found = saved_relics if saved_relics is Array else []
 	var saved_known = cfg.get_value("gifts", "known", {})
 	gift_known = saved_known if saved_known is Dictionary else {}
+	var saved_skills = cfg.get_value("skills", "xp", {})
+	skill_xp = saved_skills if saved_skills is Dictionary else {}
 	var saved_caught = cfg.get_value("fishing", "caught", {})
 	fish_caught = saved_caught if saved_caught is Dictionary else {}
 	var saved_felled = cfg.get_value("everlight", "trees_felled", {})
@@ -8666,6 +8676,34 @@ func _can_capacity() -> int:
 
 
 # E on a ripe crop in front of you (or under the mouse, next to you) picks it.
+# ---------------------------------------------------------------- skills (30 Nov; scripts/skill_data.gd)
+func skill_level(skill: String) -> int:
+	return SkillData.level(int(skill_xp.get(skill, 0)))
+
+
+func add_skill_xp(skill: String, amount: int) -> void:
+	if amount <= 0 or not SkillData.SKILLS.has(skill):
+		return
+	var before := skill_level(skill)
+	skill_xp[skill] = int(skill_xp.get(skill, 0)) + amount
+	var after := skill_level(skill)
+	if after > before:
+		sfx("quest")
+		_toast("%s level %d!  %s" % [str(SkillData.SKILLS[skill]["name"]), after, _skill_perk_line(skill, after)])
+
+
+func _skill_perk_line(skill: String, lvl: int) -> String:
+	match skill:
+		"fishing": return "The dial's zones are %d%% wider." % roundi(lvl * SkillData.FISH_WIDTH_PER_LEVEL * 100.0)
+		"combat": return "+1 heart of health." if lvl % 2 == 0 else "Another level to the next heart."
+	return "%d%% chance of an extra piece." % roundi(lvl * SkillData.CHANCE_PER_LEVEL * 100.0)
+
+
+# Farming, mining and foraging: a chance, rising with the level, of one more.
+func _skill_extra(skill: String) -> bool:
+	return randf() < skill_level(skill) * SkillData.CHANCE_PER_LEVEL
+
+
 func _try_harvest() -> bool:
 	if not farmable(farm_target()): return false
 	var tile: Vector2i = farm_target()
@@ -8683,9 +8721,11 @@ func _try_harvest() -> bool:
 	else:
 		player.show_pickup(_held_item_picture(got))
 		player_did("pickup", [got], int(player._dir))
-	_give(got, 1)
+	var n := 2 if _skill_extra("farming") else 1
+	_give(got, n)
 	sfx("harvest")
-	_toast("+1 %s" % _item_name(got))
+	_toast("+%d %s" % [n, _item_name(got)])
+	add_skill_xp("farming", SkillData.XP["harvest"])
 	if int(c["regrow"]) > 0:
 		t["age"] = int(c["days"]) - int(c["regrow"])   # fruits again after a few more watered days
 	else:
@@ -9228,9 +9268,11 @@ func _forage(t: Dictionary) -> void:
 	if int(forage_taken.get(key, -1)) == day:
 		return
 	forage_taken[key] = day
-	_give(str(t["name"]), 1)
+	var n := 2 if _skill_extra("foraging") else 1
+	_give(str(t["name"]), n)
 	sfx("harvest")
-	_toast("+1 %s" % str(ItemData.ITEMS[str(t["name"])]["name"]) if ItemData.ITEMS.has(str(t["name"])) else "Picked")
+	_toast("+%d %s" % [n, str(ItemData.ITEMS[str(t["name"])]["name"])] if ItemData.ITEMS.has(str(t["name"])) else "Picked")
+	add_skill_xp("foraging", SkillData.XP["forage"])
 	_sync_forage()
 
 

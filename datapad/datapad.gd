@@ -661,7 +661,7 @@ func _shell() -> void:
 	if hints: _txt(171,390,"1-8  QUICK SLOT     TAB  DATAPAD     ESC  BACK","micro",MUTED)
 	_btn("back",642,388,65,19,"Close")
 	_side_tab("relictab",142,"relic","Relics",page=="Relics")
-	_side_tab("fishtab",190,"fish","Fish",page=="Fish")
+	_side_tab("fishtab",190,"fishing","Fish",page=="Fish")
 	if page=="Inventory":
 		_side_tab("trash",263,"trash","Trash",false,item_selection!="")
 

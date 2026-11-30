@@ -331,9 +331,10 @@ func _start_reel() -> void:
 	t = 0.0
 	var d: Array = DIAL[clampi(fight, 1, 5)]
 	var gear: Array = RODS.get(rod, RODS["fishing_rod"])
+	var skill: float = 1.0 + main.skill_level("fishing") * 0.03     # the Fishing skill (skill_data.gd)
 	greens_needed = int(d[0])
-	green_w = float(d[1]) * float(gear[0])
-	yellow_w = float(d[2]) * float(gear[0])
+	green_w = float(d[1]) * float(gear[0]) * skill
+	yellow_w = float(d[2]) * float(gear[0]) * skill
 	hand_speed = float(d[3]) * float(gear[1])
 	max_strands = int(gear[2])
 	hand = 0.0
@@ -404,8 +405,10 @@ func _caught() -> void:
 	hop = 0.45
 	end_t = 0.9
 	if fish == TREASURE:
+		main.add_skill_xp("fishing", 20)
 		_open_treasure()
 		return
+	main.add_skill_xp("fishing", 6 + fight * 6 if ItemData.ITEMS[fish].has("fish") else 3)
 	var first: bool = int(main.fish_caught.get(fish, 0)) == 0 and ItemData.ITEMS[fish].has("fish")
 	main.fish_caught[fish] = int(main.fish_caught.get(fish, 0)) + 1
 	main._give(fish, 1)
