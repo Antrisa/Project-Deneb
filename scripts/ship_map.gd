@@ -237,6 +237,11 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 			if cb.is_valid():
 				cb.call()
 		return
+	if id.begins_with("shut/"):
+		# a stop on a ring your tank can't reach yet: S.A.R.A. says so (30 Nov)
+		if moving == 0.0:
+			world.out_of_range(int(id.get_slice("/", 1)))
+		return
 	if id.begins_with("stop/"):
 		# free flight: click a linked stop to pick it, click it again (or Jump, or E) to go
 		var i: int = int(id.get_slice("/", 1))
@@ -337,10 +342,8 @@ func _paint() -> void:
 				s.line(_at(a.lerp(b, float(j) / dashes)), _at(a.lerp(b, (j + 0.55) / dashes)), Color(0.9, 0.89, 0.82, 0.5), 1.2)
 	_loop(ShipData.MAP_EDGE, Color(0.78, 0.82, 0.77, 0.67), 1.2)
 	s.polygon(_hexagon(CENTER, 20.0 * zoom), Color("3d4946"))
-	# the rough rings; rings shut on this run dimmer
-	for ring in range(1, ShipData.MAP_RINGS.size()):
-		var open_ring: bool = not free or ring <= max_ring
-		_loop(ShipData.MAP_RINGS[ring], Color(0.59, 0.65, 0.6, 0.68) if open_ring else Color(0.43, 0.47, 0.44, 0.32), 1.0)
+	# (30 Nov, Zachary: no ring outlines; the rings still place the stops. A shut ring shows only as dim stops, and
+	# clicking one says why you can't go yet.)
 	for k in ShipData.ZONES.size():
 		var z: Dictionary = ShipData.ZONES[k]
 		var mid: float = 270.0 + 90.0 * k
@@ -354,7 +357,13 @@ func _paint() -> void:
 		var p: Vector2 = _at(ShipData.map_point(float(d[1]), int(d[0]), float(d[2])))
 		if free:
 			if int(d[0]) > max_ring:
-				_diamond(p, 2.4, Color(0.32, 0.35, 0.35))
+				var shut := Rect2(p - Vector2(7, 7), Vector2(14, 14))
+				var pointed: bool = moving == 0.0 and s.hovering(shut)
+				_diamond(p, 3.2 if pointed else 2.4, Color(0.5, 0.53, 0.52) if pointed else Color(0.32, 0.35, 0.35))
+				if moving == 0.0:
+					s.hit("shut/%d" % int(d[0]), shut)
+				if pointed:
+					s.text_center(p.x, p.y - 16.0, "RING %d  -  OUT OF RANGE" % int(d[0]), "micro", Color("c9c3b3"))
 			continue
 		var near := false
 		for i in range(route.size()):

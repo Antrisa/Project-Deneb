@@ -3145,7 +3145,7 @@ func open_run(stops: Array, run_seed: int) -> void:
 		said_run_hint = true
 		_say("Sara", [
 			"Free flight. Today's stops are on your map, rings one to %s. Further out stays shut until you've a bigger tank." % ["one", "two", "three", "four", "five"][_rings_open() - 1],
-			"Each jump follows a gold line and uses one fuel cell. You choose the way.",
+			"Each jump follows a green line and uses one fuel cell. You choose the way.",
 			"Upgrade ship on the map fits anything you can pay for out here, the same as Freya's bench. It's there after a fight too.",
 			"[happy] And whenever you've had enough, fold home. It's free outside a fight, and you keep what you found.",
 		])
@@ -3683,6 +3683,18 @@ func _rings_open() -> int:
 	if link != null and link.coop_run and int(link.run_rings) > 0:
 		return int(link.run_rings)     # a co-op run goes as far out as the smaller of your two tanks reaches
 	return own_rings()
+
+
+# Clicking a stop on a ring past your range on the jump map (30 Nov, Zachary: "a dialogue popup trying to get to
+# the further ring without the fuel upgrade that you cant go that far yet").
+func out_of_range(ring: int) -> void:
+	var word: String = ["one", "two", "three", "four", "five"][clampi(ring, 1, 5) - 1]
+	if link != null and link.coop_run and own_rings() >= ring:
+		_say("Sara", ["That's ring %s. Your tank would make it, but your partner's won't get there and back yet." % word,
+			"A co-op run only goes as far out as the smaller tank reaches."])
+		return
+	_say("Sara", ["That's ring %s. Your tank won't get us out there and back yet." % word,
+		"A bigger fuel tank opens the next ring: at Freya's bench, or with Upgrade ship here on the map."])
 
 
 # ... with your own ship's tank.
