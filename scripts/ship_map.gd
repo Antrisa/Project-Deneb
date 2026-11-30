@@ -272,6 +272,27 @@ func _diamond_ring(c: Vector2, r: float, col: Color, thick: float = 1.0) -> void
 		screen.line(pts[k], pts[(k + 1) % 4], col, thick)
 
 
+# A segmented line, FTL-style (30 Nov, Zachary: "segmated lines like FTL for jumping to each point"): dashes of
+# `dash` px with `gap` px between, trimmed back `trim` px at both ends so it stops short of the stops' diamonds.
+# `march` (0..1) slides the dashes along from a toward b, so the routes you can take crawl out from your ship.
+const JUMP_GREEN := Color("72d46a")
+func _dashed(a: Vector2, b: Vector2, col: Color, thick: float = 1.5, dash: float = 4.0, gap: float = 3.0,
+		trim: float = 8.0, march: float = 0.0) -> void:
+	var length: float = a.distance_to(b) - 2.0 * trim
+	if length <= 1.0:
+		return
+	var dir: Vector2 = (b - a).normalized()
+	var start: Vector2 = a + dir * trim
+	var step: float = dash + gap
+	var d: float = fposmod(march, 1.0) * step - step
+	while d < length:
+		var from: float = maxf(d, 0.0)
+		var to: float = minf(d + dash, length)
+		if to > from:
+			screen.line((start + dir * from).round(), (start + dir * to).round(), col, thick)
+		d += step
+
+
 func _loop(points: Array, col: Color, thick: float = 1.0) -> void:
 	for k in points.size():
 		screen.line(_at(points[k]), _at(points[(k + 1) % points.size()]), col, thick)
@@ -349,11 +370,16 @@ func _paint() -> void:
 	if free:
 		_paint_free()
 	elif show_route:
+		# the set route: legs flown in faint grey dashes, the next leg in marching green, the rest dim green
 		var prev: Vector2 = CENTER
 		for i in range(route.size()):
 			var here: Vector2 = stop_pos(i)
-			var done: bool = i <= at
-			s.line(prev, here, GOLD if done else Color(0.98, 0.86, 0.35, 0.45), 2.0 if done else 1.0)
+			if i <= at:
+				_dashed(prev, here, Color(0.7, 0.74, 0.7, 0.45), 1.0, 3.0, 3.0, 7.0)
+			elif i == n and moving == 0.0:
+				_dashed(prev, here, JUMP_GREEN, 1.5, 4.0, 3.0, 8.0, pulse * 0.8)
+			else:
+				_dashed(prev, here, Color(JUMP_GREEN, 0.35), 1.0, 3.0, 4.0, 8.0)
 			prev = here
 		for i in range(route.size()):
 			var stop: Dictionary = route[i]
@@ -385,12 +411,20 @@ func _paint() -> void:
 func _paint_free() -> void:
 	var s := screen
 	var reach: Array = linked()
+	# every other link as faint dots; the jumps you can make from here as green dashes crawling out from your ship,
+	# brighter and thicker for the one pointed at or picked (FTL's beacon map)
 	for i in range(route.size()):
 		for j in route[i]["links"]:
-			if int(j) > i:
-				s.line(stop_pos(i), stop_pos(int(j)), Color(0.75, 0.8, 0.78, 0.22), 1.0)
-	for i in reach:
-		s.line(stop_pos(at), stop_pos(int(i)), Color(0.98, 0.86, 0.35, 0.7), 1.5)
+			if int(j) > i and not (i == at and reach.has(int(j))) and not (int(j) == at and reach.has(i)):
+				_dashed(stop_pos(i), stop_pos(int(j)), Color(0.75, 0.8, 0.78, 0.2), 1.0, 1.0, 4.0, 7.0)
+	if moving == 0.0:
+		for i in reach:
+			var to: Vector2 = stop_pos(int(i))
+			var hot_line: bool = int(i) == target or s.hovering(Rect2(to - Vector2(9, 9), Vector2(18, 18)))
+			_dashed(stop_pos(at), to, JUMP_GREEN if hot_line else Color(JUMP_GREEN, 0.7), 2.0 if hot_line else 1.5,
+					4.0, 3.0, 8.0, pulse * 0.8)
+	else:
+		_dashed(stop_pos(at), stop_pos(move_index), Color(JUMP_GREEN, 0.5), 1.0, 4.0, 3.0, 8.0)
 	var named := -1
 	for i in range(route.size()):
 		var stop: Dictionary = route[i]
