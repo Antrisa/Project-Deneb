@@ -2821,7 +2821,7 @@ const SHOP_HELLO := {
 	"Job": "[happy] Got geodes? I'll crack them for you. And I'll buy any pretty rocks you don't want.",
 	"Tobbin": "Beds, chairs, shelves, lamps. Plastic and steel, but honest. Every piece has a promise in it.",
 	"Okko": "Axes, planks, saplings. Bring me logs and I'll pay fair. Measure four times, cut once.",
-	"Corvin": "[happy] Everything on this table was made or grown on Everlight. Have a look. Touch nothing. Kidding!",
+	"Corvin": "[happy] Everything here was made or grown on Everlight. Plans for the furniture, lamps, seeds. And this week's piece from Nightfall, if you're quick.",
 	"Moro": "Tea's hot. Rods, bait. I'll take any fish you bring. Sit if you like.",
 }
 
@@ -8171,6 +8171,9 @@ const CROPS := {
 	"sun_fig_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "sun_fig"},
 	# from Everlight Falls (29 Nov): a duskwood sapling grows into a tree you tap for resin
 	"duskwood_tree": {"days": 14, "stages": 4, "regrow": 3, "item": "resin"},
+	# Corvin's seeds (30 Nov): Everlight's flowers, on the farm (art/farm/crops, 4 frames: 3 stages and the bloom)
+	"sun_lily": {"days": 5, "stages": 3, "regrow": 0, "item": "sun_lily"},
+	"ember_aster": {"days": 6, "stages": 3, "regrow": 3, "item": "ember_aster"},
 }
 
 

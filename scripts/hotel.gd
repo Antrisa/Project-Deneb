@@ -59,6 +59,24 @@ const FURNITURE := {
 	"berry_rug": {"art": "rug_berry", "w": 3, "h": 2, "name": "Berry rug", "station": "", "decor": true, "beauty": 0.3, "walk": true},
 	# Tobbin's 8 (24 Nov): his first real-wood chair, and the ones you make once he's taught you
 	"heirloom_chair": {"art": "heirloom_chair", "w": 1, "h": 2, "name": "Heirloom chair", "station": "", "decor": true, "comfort": 0.3, "beauty": 0.3},
+	# Corvin's goods from Everlight (30 Nov; art from tools/dev/everlight/corvin_goods.py)
+	"dusk_table": {"art": "dusk_table", "w": 2, "h": 2, "name": "Duskwood table", "station": "", "decor": true, "beauty": 0.2},
+	"dusk_chair": {"art": "dusk_chair", "w": 1, "h": 2, "name": "Duskwood chair", "station": "", "decor": true, "comfort": 0.2},
+	"dusk_bed": {"art": "dusk_bed", "w": 2, "h": 3, "name": "Cabin bed", "station": "", "decor": true, "bed": true, "comfort": 0.7},
+	"dusk_wardrobe": {"art": "dusk_wardrobe", "w": 2, "h": 3, "name": "Duskwood wardrobe", "station": "", "decor": true, "comfort": 0.15, "beauty": 0.15},
+	"dusk_bench": {"art": "dusk_bench", "w": 2, "h": 1, "name": "Duskwood bench", "station": "", "decor": true, "comfort": 0.15},
+	"lantern_post": {"art": "lantern_post", "w": 1, "h": 2, "name": "Lantern post", "station": "", "decor": true, "beauty": 0.2},
+	"moss_lamp": {"art": "moss_lamp", "w": 1, "h": 2, "name": "Glow-moss lamp", "station": "", "decor": true, "comfort": 0.1, "beauty": 0.2},
+	"crystal_lamp": {"art": "crystal_lamp", "w": 1, "h": 2, "name": "Crystal lamp", "station": "", "decor": true, "beauty": 0.35},
+	"ward_lamp": {"art": "ward_lamp", "w": 1, "h": 2, "name": "Ward-lamp replica", "station": "", "decor": true, "beauty": 0.3},
+	"flower_frame": {"art": "flower_frame", "w": 1, "h": 1, "name": "Pressed-flower frame", "station": "", "decor": true, "beauty": 0.2},
+	"silk_curtains": {"art": "silk_curtains", "w": 2, "h": 2, "name": "Shade-silk curtains", "station": "", "decor": true, "comfort": 0.2, "beauty": 0.2},
+	"everlight_painting": {"art": "everlight_painting", "w": 2, "h": 2, "name": "Everlight landscape", "station": "", "decor": true, "beauty": 0.4},
+	"firefly_jar": {"art": "firefly_jar", "w": 1, "h": 1, "name": "Firefly jar", "station": "", "decor": true, "beauty": 0.15},
+	"wind_chime": {"art": "wind_chime", "w": 1, "h": 2, "name": "Crystal wind chime", "station": "", "decor": true, "beauty": 0.25},
+	"nightwood_carving": {"art": "nightwood_carving", "w": 1, "h": 2, "name": "Nightwood carving", "station": "", "decor": true, "beauty": 0.5},
+	"glowmoth_case": {"art": "glowmoth_case", "w": 2, "h": 2, "name": "Glowmoth case", "station": "", "decor": true, "beauty": 0.5},
+	"singing_crystal": {"art": "singing_crystal", "w": 1, "h": 2, "name": "Singing crystal", "station": "", "decor": true, "beauty": 0.6},
 }
 
 const ROOM_MAX := 2.5

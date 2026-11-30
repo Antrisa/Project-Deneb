@@ -46,6 +46,11 @@ const VALUE := {
 	# Everlight Falls (29 Nov): its wood, forage and Nightfall's drops (Okko and Corvin)
 	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 20, "ember_aster": 15,
 	"bio_plankton": 18, "shade_silk": 20,
+	# Corvin's goods (30 Nov): what they fetch if you sell them on
+	"dusk_table": 120, "dusk_chair": 50, "dusk_bed": 180, "dusk_wardrobe": 160, "dusk_bench": 80, "lantern_post": 70,
+	"moss_lamp": 90, "crystal_lamp": 140, "ward_lamp": 150, "flower_frame": 70, "silk_curtains": 160,
+	"everlight_painting": 180, "firefly_jar": 50, "wind_chime": 90, "nightwood_carving": 480, "glowmoth_case": 360,
+	"singing_crystal": 560, "gloam_pearl": 600, "sun_lily_seeds": 12, "ember_aster_seeds": 16,
 	# fish (Moro, 29 Nov); the rod and bait are worth little second-hand
 	"fishing_rod": 100, "bait": 1,
 	"moon_carp": 40, "ghost_koi": 160, "blind_cavefish": 45, "lantern_eel": 190,
@@ -112,7 +117,16 @@ const STOCK := {
 	# tea at the stream bar, the rod and bait, and he buys every fish (29 Nov). He still sells the cave trout and
 	# thermal crayfish the bouillabaisse needs, for anyone who'd rather not fish.
 	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""]],
-	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""]],
+	# Corvin (30 Nov, Zachary: "sounds right"): plans that teach Everlight furniture, lights and decor; a few pieces
+	# ready-made; Everlight's flower seeds; and one rare piece from Nightfall, a different one each week
+	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""],
+		["sun_lily_seeds", 30, ""], ["ember_aster_seeds", 40, ""],
+		["plan:plan_dusk_dining", 250, ""], ["plan:plan_dusk_storage", 300, ""], ["plan:plan_dusk_bed", 350, ""],
+		["plan:plan_lantern_post", 150, ""], ["plan:plan_moss_lamp", 200, ""], ["plan:plan_crystal_lamp", 400, ""],
+		["plan:plan_flower_frame", 150, ""], ["plan:plan_ward_lamp", 500, "ward"], ["plan:plan_silk_curtains", 300, "hunt"],
+		["firefly_jar", 120, ""], ["wind_chime", 220, ""], ["everlight_painting", 450, ""],
+		["nightwood_carving", 1200, "week:0"], ["glowmoth_case", 900, "week:1"], ["gloam_pearl", 1500, "week:2"],
+		["singing_crystal", 1400, "week:3"]],
 	"Moro": [["fishing_rod", 300, ""], ["bait", 4, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
 		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""]],
 }

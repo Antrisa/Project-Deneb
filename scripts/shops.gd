@@ -111,6 +111,12 @@ func unlocked(rule: String) -> bool:
 			return world._flag("sesska_cavern_silk")
 		"tobbin_wood":                # Tobbin's 4: the garden dome's first limb
 			return world._flag("tobbin_first_wood")
+		"ward":                       # the Warden's last bundle: the ward lamps are lit along Nightfall's paths
+			return world._flag("ward_lamps")
+		"hunt":                       # the Warden's Hunt bundle is done
+			return world.bundles_done.has("warden/hunt")
+	if rule.begins_with("week:"):     # Corvin's rare piece: one of four, turn and turn about, a new one each week
+		return ((int(world.day) - 1) / 7) % 4 == int(rule.trim_prefix("week:"))
 	return false                   # "later": its system isn't in the game yet
 
 
@@ -139,6 +145,17 @@ func _buy_rows(who: String) -> Array:
 			var known: bool = known_recipes.has(dish)
 			rows.append([dish, "Recipe: " + _name(dish), "You know it" if known else _needs_text(dish), "%d scrip" % price,
 				[["learn/" + dish, "Known" if known else "Learn", not known and cash >= price]]])
+		elif id.begins_with("plan:"):
+			# a plan (Corvin, 30 Nov): buying it teaches crafting recipes (ItemData.RECIPES "learn": the flag)
+			var flag := id.trim_prefix("plan:")
+			var makes: Array = _plan_makes(flag)
+			if makes.is_empty():
+				continue
+			var known: bool = world._flag(flag)
+			var names: Array = makes.map(func(m): return _name(str(m)))
+			rows.append([str(makes[0]), "Plans: " + " and ".join(names),
+				"You know how to make %s" % ("them" if makes.size() > 1 else "it") if known else "Teaches the recipe. Craft it at a workbench",
+				"%d scrip" % price, [["plan/" + flag, "Known" if known else "Learn", not known and cash >= price]]])
 		elif ItemData.ITEMS.has(id):
 			var buttons: Array = [["buy1/" + id, "Buy", cash >= price]]
 			if not ItemData.ITEMS[id].has("wear") and id != "hydro_bed":
@@ -243,6 +260,7 @@ func on_action(action: String) -> void:
 		"buy1": _buy(id, 1)
 		"buy5": _buy(id, 5)
 		"learn": _learn(id)
+		"plan": _learn_plan(id)
 		"sell1": _sell(id, 1)
 		"sellall": _sell(id, world._count(id) - _worn(id))
 		"crack1": _crack(id, 1)
@@ -295,6 +313,30 @@ func _learn(dish: String) -> void:
 	known_recipes.append(dish)
 	world.sfx("recipe_new")
 	world._toast("Learned: %s. Cook it at your kitchenette." % _name(dish))
+
+
+# What a plan teaches: every recipe that needs its flag.
+func _plan_makes(flag: String) -> Array:
+	var out: Array = []
+	for r in ItemData.RECIPES:
+		if str(r.get("learn", "")) == flag:
+			out.append(str(r["makes"]))
+	return out
+
+
+func _learn_plan(flag: String) -> void:
+	var price := _price("plan:" + flag)
+	if price < 0 or world._flag(flag):
+		return
+	if int(world.credits) < price:
+		world.sfx("deny")
+		world._toast("Not enough scrip.")
+		return
+	world._money(-price, "Shopping")
+	world.story_flags[flag] = true
+	world.sfx("recipe_new")
+	var names: Array = _plan_makes(flag).map(func(m): return _name(str(m)))
+	world._toast("Learned to make: %s. Craft at a workbench." % ", ".join(names))
 
 
 func _sell(id: String, n: int) -> void:
