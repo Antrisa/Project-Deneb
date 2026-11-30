@@ -2797,7 +2797,10 @@ func _pose_of(c: Dictionary, ship: Dictionary, fires: Dictionary) -> Array:
 		# a shoot-out: the little blaster, at whoever they're fighting (Zachary, 22 Nov)
 		return ["shoot", int(t * 5.0) % 4, float(c.get("foe_x", 0.0)) < (c["pos"] as Vector2).x]
 	var room: Dictionary = _room(ship["rooms"], str(c["room"]))
-	var at_home: bool = (is_same(ship, me_ship) and my_crew.has(c)) or (is_same(ship, foe) and not my_crew.has(c))
+	# at home: your crew on your ship, their crew on theirs. (Their crew's entries have a "home" room; yours and
+	# your partner's don't, so a partner's boarder on the enemy ship reads as a boarder, not as one of theirs.)
+	var theirs: bool = c.has("home")
+	var at_home: bool = (not theirs and is_same(ship, me_ship)) or (theirs and is_same(ship, foe))
 	if fires.has(str(c["room"])) and at_home:
 		var mid: Vector2 = (room.get("rect", Rect2()) as Rect2).get_center()
 		return ["extinguish", int(t * 8.0) % 4, mid.x < (c["pos"] as Vector2).x - 1.0]
