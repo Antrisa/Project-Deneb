@@ -135,6 +135,8 @@ func setup(game) -> bool:
 	pad.equipment_changed.connect(_on_equipment_changed)
 	if pad.has_signal("ui_sound"):
 		pad.ui_sound.connect(_on_ui_sound)
+	if pad.has_signal("calendar_turn"):
+		pad.calendar_turn.connect(_on_calendar_turn)
 	return true
 
 
@@ -428,6 +430,124 @@ func _crew() -> Array:
 			if face != null:
 				pad.extra_textures[key] = face
 	return out
+
+
+# ---------------------------------------------------------------- the station calendar (29 Nov)
+# The community board's calendar opens the datapad's Calendar page on today's season: birthdays (RESIDENTS) with
+# the resident's own head from their walking sheet, festivals (scripts/festival_data.gd), and the day's goings-on
+# (scripts/station_calendar.gd events_for: visitors, days off, what's in the sky). < and > turn the seasons.
+const StationCalendar = preload("res://scripts/station_calendar.gd")
+const Festivals = preload("res://scripts/festival_data.gd")
+const NpcDataRef = preload("res://scripts/npc_data.gd")
+var _cal_season := 0          # the season shown: 0 Spring .. 3 Winter
+var _cal_year := 0            # the year shown, from 0
+
+
+func open_calendar(today: int) -> void:
+	if pad == null:
+		return
+	_cal_to(today)
+	pad.cal_pick = 0
+	pad.show_page("Calendar")
+
+
+func _cal_to(day: int) -> void:
+	var d: int = maxi(day, 1) - 1
+	_cal_year = d / 121
+	var left: int = d % 121
+	_cal_season = 0
+	for i in SEASONS.size():
+		if left < int(SEASONS[i][1]):
+			_cal_season = i
+			break
+		left -= int(SEASONS[i][1])
+	_cal_fill()
+
+
+func _on_calendar_turn(offset: int) -> void:
+	if offset == 0:
+		_cal_to(int(world.day))
+	else:
+		_cal_season += offset
+		if _cal_season < 0:
+			if _cal_year == 0:
+				_cal_season = 0
+			else:
+				_cal_season = 3
+				_cal_year -= 1
+		elif _cal_season > 3:
+			_cal_season = 0
+			_cal_year += 1
+		_cal_fill()
+	pad.refresh()
+
+
+func _cal_fill() -> void:
+	var season_name: String = SEASONS[_cal_season][0]
+	var length: int = int(SEASONS[_cal_season][1])
+	var start: int = _cal_year * 121 + 1
+	for i in _cal_season:
+		start += int(SEASONS[i][1])
+	var today: int = int(world.day)
+	var days := {}
+	for date in range(1, length + 1):
+		var day: int = start + date - 1
+		var heads: Array = []
+		var lines: Array = []
+		for who in RESIDENTS:
+			if str(RESIDENTS[who][2]) == "%s %d" % [season_name, date]:
+				lines.append("%s's birthday" % who)
+				var key: String = _head_icon(who)
+				if key != "":
+					heads.append(key)
+		var fest: String = Festivals.on_day(day)
+		var sky := false
+		for line in StationCalendar.events_for(day):
+			if str(line).begins_with("18:00"):
+				continue                          # the community dinner is every day
+			if str(line).ends_with("Observation Lounge") or str(line).ends_with("Shuttle Bay"):
+				sky = true
+			lines.append(str(line))
+		days[date] = {"heads": heads, "festival": fest != "", "sky": sky, "lines": lines}
+	pad.calendar = {
+		"season": season_name, "year": _cal_year + 1, "first": (start - 1) % 7, "length": length,
+		"today": (today - start + 1) if (today >= start and today < start + length) else 0, "days": days,
+	}
+
+
+# A resident's head and shoulders from the first (front-facing) frame of their walking sheet, for the calendar
+# ("cal_<who>", 24 x 22 pixels, registered once). "" if they have no sheet.
+func _head_icon(who: String) -> String:
+	var key: String = "cal_" + who
+	if pad.extra_textures.has(key):
+		return key
+	if not NpcDataRef.PEOPLE.has(who):
+		return ""
+	var path: String = "res://art/npc_%s.png" % str(NpcDataRef.PEOPLE[who]["id"])
+	if not ResourceLoader.exists(path):
+		return ""
+	var img: Image = (load(path) as Texture2D).get_image()
+	if img == null:
+		return ""
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var fw: int = img.get_width() / 4                # four facings across, frames down
+	var fh: int = fw * 2
+	var top: int = 0
+	while top < fh - 22:
+		var seen := false
+		for x in fw:
+			if img.get_pixel(x, top).a > 0.1:
+				seen = true
+				break
+		if seen:
+			break
+		top += 1
+	var head := Image.create_empty(24, 22, false, Image.FORMAT_RGBA8)
+	head.blit_rect(img, Rect2i((fw - 24) / 2, top, 24, 22), Vector2i.ZERO)
+	pad.extra_textures[key] = ImageTexture.create_from_image(head)
+	return key
 
 
 # The datapad id of a resident's face ("p_<who>"), registering it the first time. "" if they have no portrait.

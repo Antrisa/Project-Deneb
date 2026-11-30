@@ -21,6 +21,7 @@ signal storage_moved(item_id: String, to_chest: bool)
 # A little interface sound for a press that doesn't already make one (25 Nov): page turns, picking an item up and
 # putting it down in the bag, hotbar slots, choosing things in a list. Page changes click through menu_changed.
 signal ui_sound(sound_name: String)
+signal calendar_turn(offset: int)     # the calendar's < Today > buttons: a season back (-1), on (1), or today's (0)
 
 const Art = preload("res://datapad/art.gd")
 const Sample = preload("res://datapad/catalog.gd")
@@ -176,6 +177,11 @@ var _font: Font
 var _font_bold: Font
 const EMOTES := ["surprise","question","love","joy","sad","frustrated","hello","ready","no","wait","help","follow","cute"]
 var _system_parent := "HUD"
+# The station calendar (Echo Landing, 29 Nov), filled by scripts/datapad_bridge.gd open_calendar(): {"season",
+# "year", "first" (the weekday, 0 Monday, of its day 1), "length", "today" (today's date in it, or 0), "days": date
+# -> {"heads": [texture ids], "festival": bool, "sky": bool, "lines": [what's on]}}. Point at a day for its lines.
+var calendar: Dictionary = {}
+var cal_pick := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -244,7 +250,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes"]:
+	if key != "HUD" and key!="Relics" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -349,6 +355,7 @@ func refresh() -> void:
 			"Shop": _shop()
 			"Storage": _storage()
 			"Recap": _recap()
+			"Calendar": _calendar()
 	if _toast != "" and page != "Dialogue" and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
 		_rect((768-tw)/2,353,tw,20,DARK)
@@ -1275,6 +1282,92 @@ func _system() -> void:
 
 # Echo Landing (23 Nov): a tab per kind of business (Buy, Sell, Crack, Cook), four rows a page, up to two buttons
 # a row. scripts/shops.gd builds the rows and acts on the buttons (shop_action), then sends the rows again.
+# The station calendar (29 Nov), as in Stardew Valley: the season's days in a grid under the weekdays, today
+# marked, each resident's face on their birthday, a pennant on a festival, a little star on a sky event. Point at
+# (or pick) a day and a card says what's on.
+const CAL_X := 69
+const CAL_Y := 150
+const CAL_W := 89
+func _calendar() -> void:
+	if calendar.is_empty():
+		return
+	_txt(68,97,str(calendar.get("season","")),"title")
+	_txt(70+_width(str(calendar.get("season","")),"title")+10,109,"YEAR %d" % int(calendar.get("year",1)),"micro",MUTED)
+	_btn("cal/prev",546,101,30,21,"<")
+	_btn("cal/today",581,101,74,21,"Today",false,int(calendar.get("today",0))==0)
+	_btn("cal/next",660,101,30,21,">")
+	_rect(69,128,627,1,RULE)
+	var first:int=int(calendar.get("first",0))
+	var length:int=int(calendar.get("length",28))
+	var rows:int=ceili((first+length)/7.0)
+	var ch:int=mini(54,222/rows)                 # four weeks: tall rows; five or six: shorter
+	var names:=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
+	for c in 7:
+		var n:String=names[c]
+		_txt(CAL_X+c*CAL_W+(CAL_W-2-_width(n,"label"))/2,133,n,"label",OCHRE if c>=5 else MUTED)
+	var days:Dictionary=calendar.get("days",{})
+	var today:int=int(calendar.get("today",0))
+	for cell in rows*7:
+		var date:=cell-first+1
+		var x:=CAL_X+(cell%7)*CAL_W
+		var y:=CAL_Y+(cell/7)*ch
+		if date<1 or date>length:
+			_rect(x,y,CAL_W-2,ch-2,"#e7e3d9")
+			continue
+		var info:Dictionary=days.get(date,{})
+		var is_today:=date==today
+		_rect(x,y,CAL_W-2,ch-2,"#f6e2cb" if is_today else ("#f3e9dc" if info.get("festival",false) else "#f0eee7"))
+		_bevel(x,y,CAL_W-2,ch-2,"#fffdf5","#d8d1c3")
+		_txt(x+5,y+2,str(date),"label",OCHRE if is_today else INK)
+		if info.get("sky",false):                       # a small star: something to see from the lounge or the bay
+			_stars(x+CAL_W-15,y+5,1.0,1,"#d9a441")
+		if info.get("festival",false):                  # a pennant on a pole
+			var fx:=x+7
+			var fy:=y+ch-24
+			_rect(fx-1,fy,1,20,"#8a7766")
+			_rect(fx,fy,1,20,"#5b4a3e")
+			_rect(fx-2,fy+19,5,1,"#5b4a3e")
+			for k in 8:
+				var run:=14-int(abs(k-3.5)*3.5)
+				_rect(fx+1,fy+1+k,run,1,"#c9788a" if k<2 else ("#a8586c" if k<6 else "#7e3f52"))
+		var heads:Array=info.get("heads",[])
+		for h in heads.size():                           # whoever's birthday it is, a face in the corner
+			var hx:=x+CAL_W-28-h*25
+			_img(str(heads[h]),hx,y+ch-26,24,22)
+		if is_today:
+			_outline(x,y,CAL_W-2,ch-2,ORANGE)
+			_outline(x+1,y+1,CAL_W-4,ch-4,ORANGE)
+		_hit("calday/"+str(date),x,y,CAL_W-2,ch-2)
+	# the card for the day pointed at (or picked, or today)
+	var shown:=0
+	for id in [_hover_id,_focus_id]:
+		if str(id).begins_with("calday/"):
+			shown=str(id).trim_prefix("calday/").to_int()
+			break
+	if shown==0: shown=cal_pick
+	if shown==0: return
+	var info2:Dictionary=days.get(shown,{})
+	var lines:Array=info2.get("lines",[])
+	var title:="%s %d, %s" % [str(calendar.get("season","")),shown,names[(first+shown-1)%7]]
+	var w:=_width(title,"strong")+16
+	var wrapped:Array=[]
+	for ln in lines:
+		for part in _wrap_lines(str(ln),260,"label"): wrapped.append(part)
+	if wrapped.is_empty(): wrapped.append("Nothing on.")
+	for ln in wrapped: w=maxi(w,_width(str(ln),"label")+16)
+	var h:=26+wrapped.size()*16
+	var cell2:=shown-1+first
+	var cx:=CAL_X+(cell2%7)*CAL_W
+	var cy:=CAL_Y+(cell2/7)*ch
+	var bx:=cx+CAL_W+2 if cx+CAL_W+2+w<=700 else cx-w-4
+	var by:=clampi(cy,96,384-h)
+	_rect(bx+3,by+3,w,h,"#25292633")
+	_rect(bx,by,w,h,DARK)
+	_outline(bx,by,w,h,"#5b6458")
+	_txt(bx+8,by+5,title,"strong",APRICOT)
+	for i in wrapped.size():
+		_txt(bx+8,by+24+i*16,str(wrapped[i]),"label",IVORY)
+
 func _shop() -> void:
 	_heading(shop_name,str(station_scrip)+" SCRIP")
 	for t in shop_tabs.size():
@@ -1661,6 +1754,11 @@ func _activate(id: String) -> void:
 			return
 		"back": _back();return
 		"advance": _advance();return
+		"cal":
+			cal_pick=0
+			calendar_turn.emit({"prev":-1,"next":1}.get(arg,0))
+			return
+		"calday": cal_pick=arg.to_int()
 		"slot":
 			if page=="Inventory" and _held>=0:
 				_move_held(arg.to_int())

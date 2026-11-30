@@ -2552,7 +2552,11 @@ func _interact(t: Dictionary) -> void:
 		var sign_name: String = t["name"]
 		_say("Sign", [sign_name])
 	elif kind == "calendar":
-		station_calendar.show_day(day)
+		# the datapad's Calendar page (29 Nov: Stardew's, with birthdays and festivals); the old window if it's missing
+		if datapad != null and datapad.pad != null:
+			datapad.open_calendar(day)
+		else:
+			station_calendar.show_day(day)
 	elif kind == "board":
 		_read_board()
 	elif kind == "wreck":
