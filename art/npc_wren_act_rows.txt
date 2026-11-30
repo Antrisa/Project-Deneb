@@ -1,0 +1,9 @@
+sketch d
+sketch u
+sketch l
+sketch r
+eat d
+eat u
+eat l
+eat r
+sleep d

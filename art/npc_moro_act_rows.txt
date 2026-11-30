@@ -1,0 +1,13 @@
+pour d
+pour u
+pour l
+pour r
+fish d
+fish u
+fish l
+fish r
+eat d
+eat u
+eat l
+eat r
+sleep d

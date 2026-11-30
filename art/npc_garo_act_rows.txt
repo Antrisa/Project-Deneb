@@ -1,0 +1,9 @@
+watch d
+watch u
+watch l
+watch r
+eat d
+eat u
+eat l
+eat r
+sleep d

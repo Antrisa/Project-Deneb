@@ -382,7 +382,19 @@ def build(g):
             sx, sy = stand(area, x, y, who)
             rows.append((when, area, sx, sy, 26, face, act))
         return rows
+
+    # what they do at each stop: a row of their action sheet (tools/dev/everlight/villager_actions.py)
+    JOB = {'Okko': 'chop', 'Moro': 'pour', 'Wren': 'sketch', "Tav'rin": 'drill', 'Garo': 'watch', 'Ilvessa': 'write',
+           'Corvin': 'arrange'}
+    STREAM = {(43, 61), (42, 58), (39, 60)}       # fishing spots on the stream
+
+    def action(who, stop):
+        when, (area, (x, y)), face, act = stop
+        if who in ('Moro', "Tav'rin") and (x, y) in STREAM:
+            return 'fish'
+        return {'work': JOB[who], 'eat': 'eat'}.get(act)
     sched = {who: resolve(who, stops) for who, stops in week.items()}
+    g['EVERLIGHT_ACTIONS'] = {who: [action(who, st) for st in stops] for who, stops in week.items()}
     special = {}
     for who, variants in days.items():
         for when, bed, stops in variants:
@@ -390,7 +402,7 @@ def build(g):
                 # Saturday night round the fire: their usual day until supper, then the fire until late
                 stops = [st for st in week[who] if st[0] < "18:00"] + [("18:00", seat[who], "u", "eat"),
                                                                       ("19:30", seat[who], "u", "idle"), ("22:30", inside(who), "u", "idle")]
-            v = {"when": when, "stops": [r + ("",) for r in resolve(who, stops)]}
+            v = {"when": when, "stops": [r + (action(who, st) or "",) for r, st in zip(resolve(who, stops), stops)]}
             if bed:
                 v["bed"] = bed
             special.setdefault(who, []).append(v)

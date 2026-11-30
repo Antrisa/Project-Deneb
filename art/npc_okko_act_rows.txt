@@ -1,0 +1,9 @@
+chop d
+chop u
+chop l
+chop r
+eat d
+eat u
+eat l
+eat r
+sleep d

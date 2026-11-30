@@ -1,0 +1,13 @@
+drill d
+drill u
+drill l
+drill r
+fish d
+fish u
+fish l
+fish r
+eat d
+eat u
+eat l
+eat r
+sleep d

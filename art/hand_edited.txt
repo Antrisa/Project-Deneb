@@ -599,3 +599,17 @@ npc_ilvessa.png
 portrait_ilvessa.png
 npc_corvin.png
 portrait_corvin.png
+npc_okko_act.png
+npc_okko_act_rows.txt
+npc_moro_act.png
+npc_moro_act_rows.txt
+npc_wren_act.png
+npc_wren_act_rows.txt
+npc_tavrin_act.png
+npc_tavrin_act_rows.txt
+npc_garo_act.png
+npc_garo_act_rows.txt
+npc_ilvessa_act.png
+npc_ilvessa_act_rows.txt
+npc_corvin_act.png
+npc_corvin_act_rows.txt

@@ -195,21 +195,26 @@ def okko():
     return sheet, port
 
 
-def scyldar(skin_h, skin_s, skin_v, hat_h, hat_s, hat_v, cloth_h):
+def scyldar(skin_h, skin_s, skin_v, hat_h, hat_s, hat_v, cloth_h, cloth_s=0.8, cloth_v=1.0):
     """Zaas re-keyed: her teal skin, her straw hat and her brown overalls each get a new colour."""
     return [
         (lambda h, s, v: v < 0.24, lambda h, s, v: (h, s, v)),
         (lambda h, s, v: near(h, 150, 200) and s > 0.12, lambda h, s, v: (skin_h, s * skin_s, v * skin_v)),   # skin
         (lambda h, s, v: near(h, 14, 34) and s > 0.5 and v > 0.68, lambda h, s, v: (hat_h, s * hat_s, v * hat_v)),  # hat
-        (lambda h, s, v: near(h, 355, 20), lambda h, s, v: (cloth_h, s * 0.8, v)),                     # overalls
+        (lambda h, s, v: near(h, 355, 20), lambda h, s, v: (cloth_h, s * cloth_s, v * cloth_v)),        # overalls
         (lambda h, s, v: near(h, 190, 240), lambda h, s, v: (h, s, v)),
     ]
 
 
 def moro():
     # slate-blue skin, a yellow oilskin hat, navy overalls
-    rules = scyldar(4, 1.45, 1.18, 38, 1.1, 1.0, 195)
+    rules = scyldar(4, 1.45, 1.18, 38, 1.1, 1.0, 200, 0.35, 0.62)
     sheet = remap(Image.open(os.path.join(ART, 'npc_zaas.png')), rules)
+    import villager_heads as VH                   # his own head: a red Scyldar in a knit beanie
+    pal = {'O': (40, 14, 20), 'a': (90, 24, 30), 'b': (150, 44, 44), 'c': (200, 72, 62), 'd': (228, 108, 90),
+           'e': (246, 150, 128), 'h': (150, 90, 20), 'i': (220, 148, 40), 'j': (244, 184, 70), 'k': (252, 220, 130),
+           'W': (240, 236, 224), 'P': (30, 20, 30), 'w': (196, 120, 110), 'K': (170, 90, 20), 'L': (240, 170, 60)}
+    sheet = VH.apply(sheet, {'down': VH.MORO_DOWN, 'up': VH.MORO_UP, 'left': VH.MORO_LEFT}, pal, 3)
     port = remap(Image.open(os.path.join(ART, 'portrait_zaas.png')), rules)
     rod = (150, 112, 70)
     for col, row, x0, y0 in cells(sheet):
@@ -224,6 +229,11 @@ def garo():
     # pale, greyed old skin, a battered dark leather explorer's hat, dun clothes
     rules = scyldar(282, 0.62, 1.28, 282, 0.35, 0.78, 345)
     sheet = remap(Image.open(os.path.join(ART, 'npc_zaas.png')), rules)
+    import villager_heads as VH                   # no hat: his tall lilac mantle, one eye clouded
+    pal = {'O': (40, 24, 56), 'a': (70, 46, 96), 'b': (120, 86, 150), 'c': (162, 124, 190), 'd': (196, 164, 218),
+           'e': (224, 200, 236), 'W': (240, 236, 224), 'P': (30, 20, 30), 'w': (140, 104, 170), 'C': (200, 206, 220),
+           'K': (200, 150, 90), 'L': (240, 206, 140), 'h': (0, 0, 0), 'i': (0, 0, 0), 'j': (0, 0, 0), 'k': (0, 0, 0)}
+    sheet = VH.apply(sheet, {'down': VH.GARO_DOWN, 'up': VH.GARO_UP, 'left': VH.GARO_LEFT}, pal, 3)
     port = remap(Image.open(os.path.join(ART, 'portrait_zaas.png')), rules)
     staff, shard = (104, 76, 62), (190, 150, 250)
     for col, row, x0, y0 in cells(sheet):

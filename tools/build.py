@@ -2763,6 +2763,7 @@ ACTIONS = {
     "Tar'Besh": ['study', 'eat', 'ponder', 'rest'],
     "Vzz'ket": ['guard', 'eat', 'guard', 'walk_stop', 'guard'],
 }
+ACTIONS.update(EVERLIGHT_ACTIONS)            # Everlight's villagers (tools/everlight.py, their own action sheets)
 # Arrival sheets also include poses used outside the regular route. Preserve their published row order.
 ARRIVAL_ACTION_ROWS = {
     'Artie': ['knots d', 'read u', 'campfire d', 'eat d', 'rest d', 'eat u', 'recover u'],
