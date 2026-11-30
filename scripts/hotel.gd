@@ -18,7 +18,8 @@ extends Node
 #     out of 5. The score sets the guest's mood, the mood sets their pay for the night (MOOD_PAY), and the night's
 #     moods move the hotel's star rating (MOOD_RATING). The pay goes in the day's account as "Hotel guests", and the
 #     day summary shows the moods and the rating (datapad recap).
-#   - Until activities (stage 4) exist, the lounge as it is gives ACTIVITIES_FOR_NOW.
+#   - Things to do (stage 4, 30 Nov) is activity_stars(): the lounge's furniture (up to 0.4) and the station's places a
+#     guest can enjoy (up to 0.6: Rusk's bar, the hot springs, the museum, the garden dome, Everlight Falls).
 # Stage 3 (29 Nov): lunch. Zachary: "you select a recipe in the kitchen and it will tell you how many guests are
 # coming and how many ingredients you need."
 #   - The stoves in the hotel kitchen open the Kitchen page (kitchen_tabs): every dish you know how to cook
@@ -102,7 +103,11 @@ const PANTRY := "hotel:pantry"      # the kitchen's store, in main.gd chests (sa
 const DESK_STORE := "hotel:desk"    # the desk's own storage: materials and pieces for build mode (scripts/hotel_builder.gd)
 const LUNCH_MAX := 1.5
 const TOP_DISH := "space_bourguignon"   # the whole 1.5 stars (Zachary: "beuf borgingion best dish in the game")
-const ACTIVITIES_FOR_NOW := 0.5     # until activities (stage 4): the lounge as it is
+# Stage 4 (30 Nov): things to do, up to 1 star. The lounge up to LOUNGE_MAX for the furniture in it, the rest from
+# places on the station a guest can enjoy (station_fun).
+const LOUNGE := "Lounge"            # the hotel zone (map_data.gd) whose furniture counts
+const LOUNGE_MAX := 0.4
+const LOUNGE_FULL := 3.0            # comfort + beauty points of lounge furniture that earn all of LOUNGE_MAX
 const GuestsScript = preload("res://scripts/hotel_guests.gd")   # the guests you see walking about (30 Nov)
 
 var world                           # main.gd
@@ -363,8 +368,51 @@ static func _item_name(id: String) -> String:
 	return str(ItemData.ITEMS.get(id, {}).get("name", id))
 
 
+# Things to do (stage 4, 30 Nov; it was a stand-in 0.5): the lounge's furniture, then the station's places.
 func activity_stars() -> float:
-	return ACTIVITIES_FOR_NOW
+	var total: float = lounge_stars()
+	for p in station_fun():
+		if bool(p[2]):
+			total += float(p[1])
+	return snappedf(minf(total, 1.0), 0.01)
+
+
+# Every piece of hotel furniture set down in the lounge, but walls, doors and beds: its comfort and beauty.
+func lounge_points() -> float:
+	var r := Rect2i()
+	for z in MapData.AREAS["hotel"]["zones"]:
+		if str(z[0]) == LOUNGE:
+			r = Rect2i(int(z[1]), int(z[2]), int(z[3]) - int(z[1]) + 1, int(z[4]) - int(z[2]) + 1)
+	var points := 0.0
+	for e in world.placed:
+		var spec: Dictionary = FURNITURE.get(str(e["item"]), {})
+		if str(e["area"]) != "hotel" or spec.is_empty() or spec.get("wall", false) or spec.get("door", false) \
+				or spec.get("bed", false):
+			continue
+		if r.has_point(Vector2i(int(e["x"]), int(e["y"]))):
+			points += float(spec.get("comfort", 0.0)) + float(spec.get("beauty", 0.0))
+	return points
+
+
+func lounge_stars() -> float:
+	return minf(LOUNGE_MAX, lounge_points() / LOUNGE_FULL * LOUNGE_MAX)
+
+
+# The places on the station a guest can enjoy: [name, stars, open, how it opens or what's there]. Up to 0.6 in all.
+# Rusk's bar is there from the start; the rest open as the story and the station's repairs go on.
+func station_fun() -> Array:
+	var relics: int = world.museum_gifts.size()
+	return [
+		["Rusk's bar", 0.1, true, "Open from the start"],
+		["The hot springs", 0.15, world.station_fixed.has("ponds"),
+			"Repaired" if world.station_fixed.has("ponds") else "S.A.R.A. can repair them once the Leviathan is gone"],
+		["The museum", snappedf(minf(0.15, 0.01 * relics), 0.01), relics > 0,
+			"%d relic%s on show (0.01 each, up to 15)" % [relics, "" if relics == 1 else "s"]],
+		["The garden dome", 0.1, world._flag("east_dome"),
+			"Open" if world._flag("east_dome") else "The Harbinger's blast brings the sea to it"],
+		["Everlight Falls", 0.1, world._flag("gates") and world._flag("storm_ends"),
+			"By shuttle from Gate 2" if world._flag("gates") and world._flag("storm_ends") else "The shuttle at Gate 2 opens later in the story"],
+	]
 
 
 # main.gd _end_day, before the day's account is added up: pay for tonight if guests are staying, move the rating,
@@ -588,7 +636,9 @@ func desk_tabs() -> Array:
 		["guest_bed", "%d room%s ready for guests" % [ready, "" if ready == 1 else "s"],
 			_arrival_text(), "", []],
 		["hotel_wall", "How rooms are graded (2.5 stars)", "Size up to 0.5, comfort up to 1, decoration up to 1", "", []],
-		["potted_plant", "A guest's day (5 stars)", "Room 2.5, lunch 1.5, activities 1. Activities come soon", "", []],
+		["potted_plant", "A guest's day (5 stars)", "Room 2.5, lunch 1.5, things to do 1", "", []],
+		["guest_armchair", "Things to do", "Lounge %.2f of %.1f, the station %.2f of 0.6" % [lounge_stars(), LOUNGE_MAX,
+			activity_stars() - lounge_stars()], "", [], [activity_stars(), 1]],
 		["ration" if lunch_dish == "" else lunch_dish, "Lunch: " + ("ration packs" if lunch_dish == "" else _item_name(lunch_dish).to_lower()),
 			"Pick it at a stove in the hotel kitchen, and stock the pantry", "", [], [lunch_score(lunch_dish), 2]],
 	]
@@ -604,8 +654,14 @@ func desk_tabs() -> Array:
 				parts.append("%d %s" % [int(counts[m]), str(m).to_lower()])
 		about.insert(1, ["guest_bed", "%d guest%s staying" % [guests.size(), "" if guests.size() == 1 else "s"],
 			"Today: " + ", ".join(parts), "", []])
+	var fun: Array = [["guest_armchair", "The lounge: %.2f of %.1f" % [lounge_stars(), LOUNGE_MAX],
+		"Furniture: %.1f of %.1f points. Armchairs, shelves, plants, rugs" % [lounge_points(), LOUNGE_FULL],
+		"", [], [lounge_stars(), LOUNGE_MAX]]]
+	for p in station_fun():
+		fun.append(["potted_plant" if bool(p[2]) else "hotel_wall", "%s: %s" % [str(p[0]), ("%.2f" % float(p[1])) if bool(p[2]) else "not yet"],
+			str(p[3]), "Open" if bool(p[2]) else "", []])
 	if guests.is_empty():
-		return [["Rooms", rows], ["Hotel", about]]
+		return [["Rooms", rows], ["Hotel", about], ["Things to do", fun]]
 	# who's staying (30 Nov): each guest's name, race, room and mood
 	var number := {}
 	for i in list.size():
@@ -616,7 +672,7 @@ func desk_tabs() -> Array:
 		var room_n: int = int(number.get(str(g["room"]), 0))
 		who.append(["guest_bed", str(g["name"]), "%s, room %s. %s today" % [str(g["race"]),
 			str(room_n) if room_n > 0 else "gone", str(g["mood"])], "", [], [float(g.get("score", 0.0)), 5]])
-	return [["Rooms", rows], ["Hotel", about], ["Guests", who]]
+	return [["Rooms", rows], ["Hotel", about], ["Things to do", fun], ["Guests", who]]
 
 
 func _arrival_text() -> String:

@@ -482,6 +482,7 @@ func _paint() -> void:
 func _paint_room_info(page: Vector2) -> void:
 	var e: Dictionary = _hovered_room()
 	if e.is_empty():
+		_paint_lounge_info(page)
 		return
 	var gr: Dictionary = e["grade"]
 	var room: Dictionary = e["room"]
@@ -517,6 +518,41 @@ func _paint_room_info(page: Vector2) -> void:
 		note = "Closed at the desk: no guests this weekend"
 	var good: bool = note == "Guests will love it"
 	screen.text_fit(x, r.end.y - 18, r.size.x - 20, note.to_upper(), "micro", Color("4f8a5d") if good else ShipScreen.OCHRE)
+
+
+# Pointing at the lounge (stage 4, 30 Nov): a panel like a room's, for things to do. The lounge's furniture, then
+# each place on the station and whether it's open yet (hotel.gd activity_stars).
+func _paint_lounge_info(page: Vector2) -> void:
+	if _over_ui or not _in_zone(HotelScript.LOUNGE, _hover):
+		return
+	var places: Array = world.hotel.station_fun()
+	var r := Rect2(12, page.y - 108 - 8 - (74 + 15 * places.size()), 268, 74 + 15 * places.size())
+	screen.frame(r, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
+	screen.hit("panel", r)
+	var x: float = r.position.x + 10
+	screen.text(x, r.position.y + 6, "Lounge: things to do", "strong", ShipScreen.INK)
+	screen.text_right(r.end.x - 10, r.position.y + 9, "%.2f OF 1 STAR" % float(world.hotel.activity_stars()), "micro", ShipScreen.MUTED)
+	screen.rect(Rect2(r.position.x + 6, r.position.y + 25, r.size.x - 12, 1), ShipScreen.RULE)
+	var share: float = float(world.hotel.lounge_stars()) / HotelScript.LOUNGE_MAX
+	screen.text(x, r.position.y + 31, "Furniture", "label", ShipScreen.MUTED)
+	screen.text(x + 64, r.position.y + 31, _word(share, DECOR_WORDS), "label", _share_color(share))
+	screen.text_right(r.end.x - 10, r.position.y + 34, "%.1f / %.1f PTS   %.2f / %.1f" % [float(world.hotel.lounge_points()),
+		HotelScript.LOUNGE_FULL, float(world.hotel.lounge_stars()), HotelScript.LOUNGE_MAX], "micro", ShipScreen.MUTED)
+	var y: float = r.position.y + 50
+	for p in places:
+		var on: bool = bool(p[2])
+		screen.text(x, y, str(p[0]), "label", ShipScreen.INK if on else Color("a8a69e"))
+		screen.text_right(r.end.x - 10, y + 3, ("+%.2f" % float(p[1])) if on else "NOT YET", "micro",
+			Color("4f8a5d") if on else Color("a8a69e"))
+		y += 15
+	screen.text_fit(x, r.end.y - 14, r.size.x - 20, "ARMCHAIRS, SHELVES, PLANTS AND RUGS IN HERE COUNT", "micro", ShipScreen.MUTED)
+
+
+func _in_zone(zone_name: String, t: Vector2i) -> bool:
+	for z in MapData.AREAS["hotel"]["zones"]:
+		if str(z[0]) == zone_name and t.x >= int(z[1]) and t.x <= int(z[3]) and t.y >= int(z[2]) and t.y <= int(z[4]):
+			return true
+	return false
 
 
 # The room whose floor is under the pointer ({} if none, or the pointer is on a panel).

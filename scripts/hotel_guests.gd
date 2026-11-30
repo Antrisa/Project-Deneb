@@ -270,6 +270,10 @@ func _praise(part: String, _g: Dictionary) -> String:
 			var dish: String = str(ItemData.ITEMS.get(hotel.lunch_dish, {}).get("name", "lunch")).to_lower()
 			return "That %s at lunch! Whoever your cook is, keep them." % dish
 		"fun":
+			if world.station_fixed.has("ponds"):
+				return "The hot springs! I'm going back tomorrow, and the day after."
+			if hotel.lounge_stars() >= hotel.LOUNGE_MAX * 0.75:
+				return "I could sit in that lounge all day. I nearly did."
 			return "There's always something going on. I haven't been bored once."
 	return "My room's lovely. I could live in it."
 
@@ -281,6 +285,8 @@ func _gripe(part: String, g: Dictionary, cross: bool) -> String:
 				return "Lunch was a ration pack. A RATION PACK." if cross else "Lunch was a ration pack, which was... a choice."
 			return "Lunch was filling, I'll give it that." if not cross else "Lunch was grim. Does anyone here cook?"
 		"fun":
+			if hotel.lounge_stars() < 0.1:
+				return "The lounge is empty. There's nowhere to sit but the floor." if cross else "The lounge could do with some chairs."
 			return "There's nothing to do once lunch is over." if cross else "I wish there were more to do in the afternoons."
 	var room: Dictionary = {}
 	for r in hotel.rooms():
