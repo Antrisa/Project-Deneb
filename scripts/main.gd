@@ -5287,8 +5287,27 @@ func _spawn_placed(e: Dictionary) -> void:
 	placed_nodes[_placed_key(e)] = {"sprite": sprite, "thing": th, "tiles": tiles}
 	if str(e["item"]) == "arc_smelter":
 		_furnace_look(_placed_key(e))
-	if str(e["item"]) == "hotel_wall":
+	if str(e["item"]) == "hotel_door":
+		_hotel_door_spawn(_placed_key(e), area, Vector2i(x, y))
+	if str(e["item"]) == "hotel_wall" or str(e["item"]) == "hotel_door":
 		_hotel_wall_looks(area)
+
+
+# Hotel doors (30 Nov; Zachary: "the guest door is a open arch with no door"): a sliding door like the homes' inner
+# doors (scripts/inner_door.gd), opening as you, a resident or a guest comes near and shutting behind them. The
+# placed piece's own picture (the empty frame) is hidden under it. Which way it faces follows its walls
+# (_hotel_wall_looks).
+func _hotel_door_spawn(key: String, area: String, t: Vector2i) -> void:
+	var info: Dictionary = placed_nodes[key]
+	(info["sprite"] as Sprite2D).self_modulate.a = 0.0
+	var door = preload("res://scripts/inner_door.gd").new()
+	door.setup([area, t.x, t.y, 1, 1, "S", "", ""])
+	door.hotel = true
+	door.visible = area == current_area
+	actors.add_child(door)
+	area_sprites.append([door, area])
+	inner_doors.append(door)
+	info["door"] = door
 
 
 # Hotel walls join up, seen from above: a wall with another wall just below it shows only its top (a cap with trim
@@ -5296,15 +5315,33 @@ func _spawn_placed(e: Dictionary) -> void:
 # keeps them standing on their tile. Called whenever a hotel wall is set down or picked up.
 func _hotel_wall_looks(area: String) -> void:
 	var walls := {}
+	var doors := {}
 	for e in placed:
-		if str(e["area"]) == area and str(e["item"]) == "hotel_wall":
+		if str(e["area"]) != area:
+			continue
+		if str(e["item"]) == "hotel_wall":
 			walls[Vector2i(int(e["x"]), int(e["y"]))] = _placed_key(e)
+		elif str(e["item"]) == "hotel_door":
+			doors[Vector2i(int(e["x"]), int(e["y"]))] = _placed_key(e)
+	# A door in a wall running across faces you ("S"). In a wall running up and down it's seen from above, side on
+	# ("E"), and the wall carries on past it: the piece above it keeps its top rather than showing a face.
+	var side := {}
+	for t in doors:
+		var down_wall: bool = (walls.has(t + Vector2i(0, -1)) or walls.has(t + Vector2i(0, 1))) \
+				and not (walls.has(t + Vector2i(-1, 0)) or walls.has(t + Vector2i(1, 0)))
+		if down_wall:
+			side[t] = true
+		var info: Dictionary = placed_nodes.get(doors[t], {})
+		if info.has("door") and info["door"].facing != ("E" if down_wall else "S"):
+			info["door"].facing = "E" if down_wall else "S"
+			info["door"].queue_redraw()
 	var face: Texture2D = load("res://art/lunar/hotel_wall_piece.png")
 	var cap: Texture2D = load("res://art/lunar/hotel_wall_cap.png")
 	for t in walls:
 		var info: Dictionary = placed_nodes.get(walls[t], {})
 		if info.has("sprite"):
-			(info["sprite"] as Sprite2D).texture = cap if walls.has(t + Vector2i(0, 1)) else face
+			var below: Vector2i = t + Vector2i(0, 1)
+			(info["sprite"] as Sprite2D).texture = cap if walls.has(below) or side.has(below) else face
 
 
 func _use_placed(t: Dictionary) -> void:
@@ -5365,6 +5402,11 @@ func _remove_placed(key: String) -> void:
 	var item: String = str(th["item"])
 	var sprite: Sprite2D = info["sprite"]
 	area_sprites = area_sprites.filter(func(pair): return pair[0] != sprite)
+	if info.has("door"):                       # a hotel door's sliding door goes with it
+		var door = info["door"]
+		area_sprites = area_sprites.filter(func(pair): return pair[0] != door)
+		inner_doors.erase(door)
+		door.queue_free()
 	anim_props = anim_props.filter(func(a): return a[0] != sprite)
 	prop_glows = prop_glows.filter(func(g): return g.get_parent() != sprite)
 	sprite.queue_free()
@@ -5378,7 +5420,7 @@ func _remove_placed(key: String) -> void:
 	placed_nodes.erase(key)
 	placed = placed.filter(func(e): return _placed_key(e) != key)
 	chests.erase(key)
-	if item == "hotel_wall":
+	if item == "hotel_wall" or item == "hotel_door":
 		_hotel_wall_looks(area)
 
 
@@ -9459,6 +9501,9 @@ func _update_inner_doors(delta: float) -> void:
 		var want: bool = player_near and not d.locked
 		for r in residents:
 			if r.area == current_area and r.position.distance_to(c) < reach: want = true
+		for w in hotel.people.walkers:           # and the hotel's guests (30 Nov)
+			var g = w["r"]
+			if is_instance_valid(g) and g.area == current_area and g.position.distance_to(c) < reach: want = true
 		if player_near and d.locked and not d.has_meta("warned"):
 			d.set_meta("warned", true)
 			if d.room_owner.begins_with("repair:"):

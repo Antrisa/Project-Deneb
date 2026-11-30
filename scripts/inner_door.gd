@@ -11,6 +11,7 @@ const SIDE_FRAME = preload("res://art/lunar/inner_door_side_frame.png")
 const SIDE_LEAF = preload("res://art/lunar/inner_door_side_leaf.png")
 const ACCESS_READY = preload("res://art/lunar/door_access_ready.png")
 const ACCESS_LOCKED = preload("res://art/lunar/door_access_locked.png")
+const HOTEL_WALL = preload("res://art/lunar/hotel_wall_piece.png")
 
 var area := ""
 var tiles: Array[Vector2i] = []
@@ -24,6 +25,7 @@ var locked := false:
 			queue_redraw()
 var opening := 0.0           # 0 shut, 1 open
 var size_px := Vector2.ZERO
+var hotel := false           # a door the player set in the hotel's own walls (main._hotel_door_spawn), which stand taller
 
 func setup(e: Array) -> void:
 	area = e[0]; facing = e[5]; room_owner = e[6]; room = e[7]
@@ -58,6 +60,21 @@ func _draw() -> void:
 		# Fills the wall face exactly, from its foot (the bottom of the door tile) up to its lip.
 		draw_texture_rect(FRONT_FRAME, Rect2(-2, -16, 20, 32), false)
 		draw_texture_rect(light, Rect2(6, -15, 4, 2), false)
+		if hotel:
+			# The hotel's walls stand 8 units taller than the frame: their top band carries on over the door.
+			draw_texture_rect_region(HOTEL_WALL, Rect2(0, -24, 16, 8), Rect2(0, 0, 24, 12))
+	elif hotel:
+		# One tile of a hotel side wall, seen from above: the housing fills the tile, its ends kept whole and its
+		# straight sides shortened, and the panel rises into it at its true size (homes' side doors are two tiles).
+		var shown := roundf(12.0 * (1.0 - opening))
+		if shown > 0.0:
+			draw_texture_rect_region(SIDE_LEAF, Rect2(3, 2, 10, shown),
+				Rect2(0, SIDE_LEAF.get_height() - shown * 1.5, SIDE_LEAF.get_width(), shown * 1.5))
+		var fh: float = SIDE_FRAME.get_height()
+		draw_texture_rect_region(SIDE_FRAME, Rect2(0, 0, 16, 4), Rect2(0, 0, 24, 6))
+		draw_texture_rect_region(SIDE_FRAME, Rect2(0, 4, 16, 8), Rect2(0, 6, 24, 12))
+		draw_texture_rect_region(SIDE_FRAME, Rect2(0, 12, 16, 4), Rect2(0, fh - 6, 24, 6))
+		draw_texture_rect(light, Rect2(6, 0.5, 4, 2), false)
 	else:
 		# The panel rises into the housing. Only its visible portion is drawn.
 		# Fills the gap in the wall's top exactly: the full width of the wall, down to where the next wall's
