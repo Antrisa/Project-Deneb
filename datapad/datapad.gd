@@ -351,7 +351,7 @@ func _recap_tick(delta: float) -> void:
 			if k>0.0 and k<1.0: counting=true
 		if counting and _tally_t-_tally_tick>=0.07:
 			_tally_tick=_tally_t
-			ui_sound.emit("type_tick")
+			ui_sound.emit("money_tally")
 		refresh()
 		return
 	if recap_hotel.is_empty() or _recap_t>1.6 or recap_open<0 or recap_open>=recap_cats.size() or not bool(recap_cats[recap_open].get("hotel",false)): return

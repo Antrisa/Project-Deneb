@@ -364,7 +364,7 @@ func _place(t: Vector2i) -> void:
 		_say(why)
 		return
 	world.place_piece(piece, t)
-	world.sfx("crate_hit", 1.1, -6.0)
+	world.sfx("build_place", randf_range(0.95, 1.05))
 	_refresh_rooms()
 
 
@@ -453,7 +453,7 @@ func _build_plan() -> void:
 		plan.erase(t)
 		built += 1
 	if built > 0:
-		world.sfx("crate_hit", 1.0, -4.0)
+		world.sfx("build_place")
 	elif why_not != "":
 		world.sfx("deny")
 	if plan.is_empty():

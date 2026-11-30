@@ -181,7 +181,11 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 	"fish_cast", "fish_plop", "fish_nibble", "fish_bite", "fish_reel", "fish_strain", "fish_catch", "fish_escape", "fish_splash",
 	# Everlight Falls (29 Nov, tools/el_sounds.py group everlight): the shuttle setting down, the ward lamps lighting,
 	# and Nightfall's spooky noises (_place_loops_tick)
-	"shuttle_land", "ward_light", "spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock"]
+	"shuttle_land", "ward_light", "spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock",
+	# 30 Nov (tools/el_sounds.py groups extras and ui): skills, fishing's dial and odd catches, gift reactions,
+	# setting pieces down, friendship going up, the reactor's power bars and the day summary's count
+	"level_up", "perk_pick", "dial_hit", "line_snap", "fish_treasure", "fish_junk", "gift_love", "gift_like", "gift_dislike",
+	"build_place", "heart_up", "power_bar", "money_tally"]
 # Space-battle sounds (tools/dev/ship_sounds.py). Each gets a few players so quick repeats overlap.
 const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", "sh_dart", "sh_shield", "sh_hull", "sh_hit",
 	"sh_miss", "sh_explode", "sh_fire", "sh_alarm", "sh_vent", "sh_fold", "sh_ready", "sh_blaster", "sh_pod", "sh_door"]
@@ -1821,6 +1825,8 @@ func _add_friendship(who: String, points: int) -> void:
 	var now: int = int(st["friendship"])
 	var cap: int = (PARTNER_CAP if who == partner else HEART_CAP) * FRIEND_PER_HEART
 	st["friendship"] = clampi(now + points, 0, maxi(cap, now))
+	if int(st["friendship"]) / FRIEND_PER_HEART > now / FRIEND_PER_HEART:
+		get_tree().create_timer(0.6).timeout.connect(func(): sfx("heart_up", 1.0, -3.0))     # a new heart (30 Nov)
 
 
 # ---------------------------------------------------------------- gifts (30 Nov)
@@ -1868,7 +1874,12 @@ func _try_gift(who: String) -> bool:
 	if not st["talked_today"]:          # a gift says hello too
 		st["talked_today"] = true
 	_add_friendship(who, pts)
-	sfx("gift")
+	match tier:                               # how it went down (30 Nov); a neutral gift keeps the plain gift sound
+		"love": sfx("gift_love")
+		"like": sfx("gift_like")
+		"dislike": sfx("gift_dislike")
+		"hate": sfx("gift_dislike", 0.84)
+		_: sfx("gift")
 	_emote(who, {"love": &"love", "like": &"joy", "neutral": &"hello", "dislike": &"sad", "hate": &"frustrated"}[tier])
 	var line: String = (GiftData.LINES["birthday"] as Array).pick_random() if birthday and pts > 0 else (GiftData.LINES[tier] as Array).pick_random()
 	_toast("%s  %s%d friendship (%d hearts)" % [who, "+" if pts >= 0 else "", pts, _hearts(who)])
@@ -5225,7 +5236,7 @@ func _build(item: String) -> void:
 		return
 	var key: String = place_piece(item, t0)
 	_give(item, -1)
-	sfx("crate_hit", 1.1, -6.0)
+	sfx("build_place", randf_range(0.95, 1.05))
 	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
 	if item == "plankton_vat":
 		_vat_start(key, current_area, placed_nodes[key]["thing"]["pos"])
@@ -8781,7 +8792,7 @@ func add_skill_xp(skill: String, amount: int) -> void:
 	skill_xp[skill] = int(skill_xp.get(skill, 0)) + amount
 	var after := skill_level(skill)
 	if after > before:
-		sfx("quest")
+		sfx("level_up")
 		_toast("%s level %d!  %s" % [str(SkillData.SKILLS[skill]["name"]), after, _skill_perk_line(skill, after)])
 
 
@@ -8831,7 +8842,7 @@ func choose_perk(skill: String, id: String) -> void:
 		return
 	chosen.append(id)
 	skill_perks[skill] = chosen
-	sfx("recipe_new")
+	sfx("perk_pick")
 	_toast("%s: %s" % [str(SkillData.PERK[id][0]), str(SkillData.PERK[id][1])])
 
 

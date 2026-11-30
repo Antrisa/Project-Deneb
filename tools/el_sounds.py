@@ -20,7 +20,7 @@ Each new sound matches the loudness of the file it replaced (LOUD below), so the
 Usage (from anywhere; needs numpy, scipy, ffmpeg):
   python3 -I tools/el_sounds.py [GAME_DIR] [NAME or GROUP ...]          write audio/<name>_<k>.ogg (default: all)
   python3 -I tools/el_sounds.py [GAME_DIR] GROUP --demo OUT.mp3          one demo of a group, every take in a row
-Groups: ship, home, combat, prologue, ambient, steps, ui, fishing, everlight (default), and world_alt (only when named).
+Groups: ship, home, combat, prologue, ambient, steps, ui, fishing, everlight, extras (default), and world_alt (only when named).
 Writing a name first deletes that name's old files in audio/ (.wav, .ogg and takes); git keeps them.
 """
 import os, re, sys
@@ -1467,6 +1467,98 @@ def amb_nightfall_deep(rng):
     return loopify(y, L)
 
 
+
+# ================================================================ skills, fishing extras, gifts, building (30 Nov)
+def level_up(rng):
+    """A skill levels up: a bright rising run (G C E G) into a held C chord with a sparkle."""
+    seq = [(67, 0.0), (72, 0.08), (76, 0.16), (79, 0.24), (84, 0.36)]
+    parts = [(marimba(NOTE(n), 0.5, 0.13), o, 0.7) for n, o in seq]
+    parts += [(chord([72, 76, 79, 84], 1.1, 0.4, maker=lambda f: bell(f, 1.1, 0.4, 0.25)), 0.36, 0.45)]
+    parts += [(bell(NOTE(n), 0.5, 0.12, 0.15), 0.5 + i * 0.05, 0.15) for i, n in enumerate([91, 96, 100])]
+    return mix(*parts)
+
+
+def perk_pick(rng):
+    """Choosing a perk: a soft stamp and a warm, settled two-note chime (C then G above)."""
+    stamp = mix((boom(170, 100, 0.12, 0.025), 0, 0.8), (puff(rng, 0.04, 400, 2000, 0.008), 0, 0.4))
+    return mix((stamp, 0, 0.7), (bell(NOTE(72), 0.9, 0.3, 0.25), 0.05, 0.7), (bell(NOTE(79), 1.1, 0.4, 0.25), 0.17, 0.7),
+               (tone(NOTE(60), 0.9, 0.35, 0.03), 0.05, 0.3))
+
+
+def dial_hit(rng):
+    """Fishing dial, a green: a bright little 'ding' with a click of the reel (pitched up with each hit)."""
+    return mix((bell(NOTE(88), 0.3, 0.07, 0.3), 0, 0.9), (knock(rng, 2400, 0.03, 0.004), 0, 0.3))
+
+
+def line_snap(rng):
+    """A strand of the line snapping: a sharp 'twang' that drops."""
+    d = 0.22
+    t = t_(d)
+    f = sweep(rng.uniform(1300, 1500), 500, d, 5) * (1 + 0.05 * np.sin(2 * np.pi * 45 * t))
+    tw = (osc(f, d) + 0.4 * osc(2.01 * f, d)) * env_exp(d, 0.05, 0.001)
+    return mix((lp(tw, 5000), 0, 0.8), (puff(rng, 0.02, 2500, 8000, 0.003, 0.0002), 0, 0.6))
+
+
+def fish_treasure(rng):
+    """A chest on the line: a splash, the lid creaking open and a shower of sparkles and coins."""
+    d = 0.3
+    creak = sweep_bp(noise(d, rng) + 0.5 * osc(sweep(300, 420, d, 1), d), 500, 900, q=4.0) * np.sin(np.pi * t_(d) / d) * 0.6
+    sp = [(bell(NOTE(rng.choice([84, 88, 91, 96, 100])), 0.6, 0.16, 0.25), 0.5 + k * 0.05 + rng.uniform(0, 0.02), 0.3) for k in range(9)]
+    return mix((_splash(rng, 0.5, 1.0), 0, 0.7), (creak, 0.25, 0.8), (chord([72, 79, 84], 1.0, 0.35), 0.5, 0.4), *sp)
+
+
+def fish_junk(rng):
+    """Just junk: a soggy plop, a drip and a little shrug of two falling notes."""
+    return mix((_splash(rng, 0.35, 0.5), 0, 0.6), (_bloop(260, 150, 0.16, 0.05), 0.02, 0.8),
+               (marimba(NOTE(64), 0.3, 0.09), 0.3, 0.5), (marimba(NOTE(60), 0.4, 0.12), 0.43, 0.5))
+
+
+def gift_love(rng):
+    """They love it: a delighted rising sparkle that blooms into a warm chord."""
+    run = [(bell(NOTE(n), 0.5, 0.14, 0.25), i * 0.05, 0.55) for i, n in enumerate([76, 79, 84, 88, 91])]
+    return mix(*run, (chord([72, 76, 79, 84], 1.2, 0.45), 0.25, 0.4), (bell(NOTE(96), 0.8, 0.25, 0.15), 0.3, 0.25))
+
+
+def gift_like(rng):
+    """They like it: two happy mallet notes going up."""
+    return mix((marimba(NOTE(76), 0.4, 0.12), 0, 0.8), (marimba(NOTE(81), 0.6, 0.16), 0.1, 0.8), (bell(NOTE(88), 0.5, 0.15, 0.15), 0.1, 0.2))
+
+
+def gift_dislike(rng):
+    """They don't like it: two soft notes sagging down, a little wobbly. Gentle, not a buzzer."""
+    def sag(n, d):
+        t = t_(d)
+        f = NOTE(n) * (1 - 0.03 * t / d) * (1 + 0.006 * np.sin(2 * np.pi * 6 * t))
+        return lp(osc(f, d) + 0.3 * osc(2 * f, d), 1800) * env_exp(d, d / 3, 0.008)
+    return mix((sag(67, 0.3), 0, 0.8), (sag(63, 0.45), 0.16, 0.8))
+
+
+def build_place(rng):
+    """Setting a piece of furniture or a wall down: a snug padded thunk and a tiny settle."""
+    return mix((boom(180, 100, 0.14, 0.03), 0, 0.6), (puff(rng, 0.05, 300, 1600, 0.01), 0, 1.2),
+               (knock(rng, rng.uniform(420, 480), 0.1, 0.02), 0.01, 1.4), (knock(rng, 700, 0.05, 0.01), 0.09, 0.4))
+
+
+def build_remove(rng):
+    """Picking a piece back up: a quick upward 'fwip' and a light knock."""
+    d = 0.12
+    return mix((whoosh(rng, d, 900, 3500, peak=0.5), 0, 0.6), (osc(sweep(300, 600, d, 3), d) * env_exp(d, 0.03, 0.004), 0, 0.5),
+               (knock(rng, 520, 0.08, 0.015), 0.02, 0.4))
+
+
+def room_done(rng):
+    """A room finished: three quick hammer taps and a proud little three-note flourish."""
+    taps = [(knock(rng, rng.uniform(600, 700), 0.07, 0.015), i * 0.09, 0.5) for i in range(3)]
+    fl = [(marimba(NOTE(n), 0.5, 0.14), 0.32 + i * 0.09, 0.7) for i, n in enumerate([72, 79, 84])]
+    return mix(*taps, *fl, (bell(NOTE(88), 0.8, 0.25, 0.2), 0.5, 0.3))
+
+
+def guest_bell(rng):
+    """The hotel's desk bell: one bright, friendly 'ting'."""
+    f = NOTE(93)
+    return mix((tone(f, 1.0, 0.3, 0.002, harm=((1, 1.0), (2.76, 0.3), (5.4, 0.12))), 0, 0.9), (knock(rng, 1800, 0.03, 0.004), 0, 0.3))
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -1544,6 +1636,13 @@ GROUPS = {
         "amb_upper_lake": (amb_upper_lake, 0, 0.0, -36.0), "amb_nightfall": (amb_nightfall, 0, 0.0, -35.0),
         "amb_nightfall_deep": (amb_nightfall_deep, 0, 0.0, -35.0), "spooky_creak": (spooky_creak, 3, 0.0, -31.0),
         "spooky_whisper": (spooky_whisper, 3, 0.0, -33.0), "spooky_call": (spooky_call, 2, 0.0, -31.0), "spooky_knock": (spooky_knock, 2, 0.0, -30.0),
+    },
+    "extras": {
+        "level_up": (level_up, 1, 0.3, -20.5), "perk_pick": (perk_pick, 1, 0.3, -22.0), "dial_hit": (dial_hit, 1, 0.1, -26.0),
+        "line_snap": (line_snap, 2, 0.1, -24.0), "fish_treasure": (fish_treasure, 1, 0.25, -21.0), "fish_junk": (fish_junk, 1, 0.15, -24.0),
+        "gift_love": (gift_love, 1, 0.3, -21.5), "gift_like": (gift_like, 1, 0.25, -22.5), "gift_dislike": (gift_dislike, 1, 0.2, -24.0),
+        "build_place": (build_place, 3, 0.08, -24.0), "build_remove": (build_remove, 2, 0.05, -27.0), "room_done": (room_done, 1, 0.25, -21.5),
+        "guest_bell": (guest_bell, 1, 0.25, -25.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),

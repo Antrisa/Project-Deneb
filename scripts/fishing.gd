@@ -387,7 +387,8 @@ func _press() -> void:
 		greens += 1
 		hop = 0.3
 		flash_col = Color(0.55, 1.0, 0.5)
-		main.sfx("fish_reel", 1.0 + greens * 0.05, -2.0)
+		main.sfx("fish_reel", 1.0 + greens * 0.05, -6.0)
+		main.sfx("dial_hit", 1.0 + (greens - 1) * 0.06)       # a green: a ding, a step higher each time (30 Nov)
 		if greens >= greens_needed:
 			_caught()
 			return
@@ -402,7 +403,8 @@ func _press() -> void:
 		strands -= 1
 		shake = 0.2
 		flash_col = Color(1.0, 0.35, 0.3)
-		main.sfx("fish_strain", randf_range(0.95, 1.05), -2.0)
+		main.sfx("fish_strain", randf_range(0.95, 1.05), -5.0)
+		main.sfx("line_snap", randf_range(0.95, 1.05))        # a strand goes (30 Nov)
 		if strands <= 0:
 			main.sfx("fish_escape")
 			main._toast("The line snapped. It got away.")
@@ -426,7 +428,7 @@ func _caught() -> void:
 	if main.has_perk("netter") and ItemData.ITEMS[fish].has("fish") and randf() < 0.25:
 		main._give(fish, 1)                 # the Fishing perk Netter: two on the line
 		main.fish_caught[fish] = int(main.fish_caught[fish]) + 1
-	main.sfx("fish_catch")
+	main.sfx("fish_catch" if ItemData.ITEMS[fish].has("fish") else "fish_junk")     # junk gets its own shrug (30 Nov)
 	main.sfx("fish_splash", 1.0, -4.0)
 	main._pop_item(fish, main.player.position + Vector2(0, -30))
 	var nm: String = main._item_name(fish)
@@ -441,8 +443,7 @@ func _caught() -> void:
 
 # A chest on the line: two different things from LOOT and a little scrip, popped over your head.
 func _open_treasure() -> void:
-	main.sfx("fish_catch")
-	main.sfx("coin", 1.1, -3.0)
+	main.sfx("fish_treasure")
 	var pool: Array = LOOT.duplicate()
 	var got: Array = []
 	for n in 2:

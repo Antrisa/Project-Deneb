@@ -850,7 +850,7 @@ func _add_power(key: String) -> void:
 		world.sfx("deny")
 		return
 	s["power"] = int(s["power"]) + 1
-	world.sfx("click", 1.3, -6.0)
+	world.sfx("power_bar", 1.0 + int(s["power"]) * 0.06, -3.0)     # each bar a little higher (30 Nov)
 
 
 func _remove_power(key: String) -> void:
@@ -858,7 +858,7 @@ func _remove_power(key: String) -> void:
 	if int(s["power"]) <= 0:
 		return
 	s["power"] = int(s["power"]) - 1
-	world.sfx("click", 0.9, -6.0)
+	world.sfx("power_bar", 0.8, -5.0)
 
 
 func _clip_power(systems: Dictionary) -> void:
