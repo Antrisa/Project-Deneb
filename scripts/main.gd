@@ -555,6 +555,9 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 				fig.play_eating(look, _held_item_picture(str(args[0])))
 		"pickup":
 			fig.show_pickup(_held_item_picture(str(args[0])))
+		"set_overhead":
+			var held := str(args[0])
+			fig.set_overhead(held, _held_item_picture(held) if held != "" and ItemData.ITEMS.has(held) else null)
 		"splash":
 			if _with_me(ps):                         # the water from their can
 				var splash := preload("res://scripts/watering_effect.gd").new()
@@ -6730,6 +6733,26 @@ func _eat(item: String) -> void:
 		_toast("%s: %s" % [_item_name(item), str(info.get("desc", "")).get_slice(". ", 0).trim_suffix(".")])
 
 
+# Holding the selected item up over your head, as in Stardew (30 Nov): everything but tools, weapons and
+# things you place (furniture, decor, hotel pieces, chests, machines). Seeds and food are held up too. Put
+# away while carrying a crate, sitting, asleep, fishing, eating or in a cutscene.
+const NOT_OVERHEAD := ["mine", "weapon", "chop", "fish", "hoe", "water", "build", "place"]
+
+func _update_overhead() -> void:
+	if player == null:
+		return
+	var item := ""
+	var busy: bool = player.carrying or player.sitting or player.eating or seated or me.sleeping or travelling \
+		or (cutscene != null and cutscene.running) or (fishing != null and fishing.active())
+	if not busy and selected >= 0 and selected < slots.size():
+		var it := str(slots[selected])
+		if it != "" and int(items.get(it, 0)) > 0 and ItemData.ITEMS.has(it) and not PLACEABLE.has(it):
+			if not NOT_OVERHEAD.has(str(ItemData.ITEMS[it].get("use", ""))):
+				item = it
+	if item != player.overhead_item:
+		player.set_overhead(item, _held_item_picture(item) if item != "" else null)
+
+
 # Meals and hand-picked crops use their inventory icon cropped to its painted pixels.
 # Returning null for the ration selects its hand-drawn picture (player_eating/ration_6.png).
 func _held_item_picture(item: String) -> Texture2D:
@@ -6960,6 +6983,7 @@ func _process(delta: float) -> void:
 	if derby_on and not (paused or travelling):
 		_derby_tick(delta)
 	player.trail_mult = TRAILBLAZER_SPEED if (_flag("perk_trailblazer") and _in_everlight()) else 1.0
+	_update_overhead()
 	tint.color = _light_color()
 	if twilight != null:
 		twilight.update(delta)

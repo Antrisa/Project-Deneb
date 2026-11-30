@@ -42,7 +42,7 @@ const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons
 	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
 	"starter_two_guns"]
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
-	"splash"]
+	"splash", "set_overhead"]
 
 signal status(text: String)
 

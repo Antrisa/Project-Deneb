@@ -21,6 +21,11 @@ var _laser_told := 0.0             # seconds until the held laser is told to you
 var _remote_laser: Array = []      # a remote figure's laser: [target, icon, tool id], fired again each frame
 var _remote_laser_time := 0.0      # for this long after their game last said so
 var carrying := false
+# Holding the selected hotbar item up over your head, as in Stardew (30 Nov; Zachary: "most things except
+# furniture should follow the above head", seeds and food too; co-op players see what each other holds).
+# main.gd _update_overhead picks the item; tools, weapons and anything you place are never held up.
+var overhead_item := ""
+var _overhead: Sprite2D
 
 var _sprite: Sprite2D
 var _action_body: Sprite2D
@@ -111,6 +116,11 @@ func _ready() -> void:
 	_crate.position = Vector2(-8, -44)
 	_crate.visible = false
 	add_child(_crate)
+
+	# The selected item held up over the head (set_overhead).
+	_overhead = Sprite2D.new()
+	_overhead.visible = false
+	add_child(_overhead)
 
 	# The swing effect for weapons. art/slash.png: frame 0 sword arc, frame 1 spear thrust.
 	_slash = Sprite2D.new()
@@ -435,6 +445,21 @@ func _animate_attack() -> void:
 	_refresh_body_pose()
 
 
+# Holds item up over the head in the carry pose ("" puts it away). picture is its held picture
+# (main.gd _held_item_picture); null with an item uses the ration's hand-drawn picture.
+func set_overhead(item: String, picture: Texture2D = null) -> void:
+	if item != overhead_item:
+		_tell("set_overhead", [item])
+	overhead_item = item
+	if item != "":
+		if picture == null:
+			picture = load(EAT_FOOD)
+		_overhead.texture = picture
+		var size := picture.get_size()
+		_overhead.scale = Vector2.ONE * Poses.ART_SCALE * minf(1.0, minf(14.0 / size.x, 14.0 / size.y))
+	_refresh_body_pose()
+
+
 func set_carrying(value: bool) -> void:
 	if value != carrying:
 		_tell("set_carrying", [value])
@@ -660,6 +685,8 @@ func _refresh_body_pose() -> void:
 		dir = _held_facing
 		if _action_body.vframes == Poses.LEGACY_COUNT:
 			row = Poses.LEGACY_ROWS[row]
+	elif can_pose and overhead_item != "":
+		row = _sprite.frame_coords.y        # the carry rows follow the walking legs
 	_action_body.visible = row >= 0
 	_sprite.visible = visible_body and row < 0
 	if row >= 0:
@@ -672,6 +699,13 @@ func _refresh_body_pose() -> void:
 		_water_arm.transform = _action_body.transform
 		_water_arm.modulate = _action_body.modulate
 		_water_arm.frame_coords = Vector2i(dir, water_index)
+	if _overhead != null:
+		var holding := overhead_item != "" and not carrying and not eating and row >= 0 and row <= 4 and _held_time <= 0.0
+		_overhead.visible = holding
+		if holding:
+			var lift := Poses.ART_SCALE if row in [1, 2] else (-Poses.ART_SCALE if row in [3, 4] and dir < 2 else 0.0)
+			_overhead.position = Vector2(0.0, EAT_HELD_Y + lift)
+			_overhead.z_index = 0
 	if carrying and _crate != null:
 		# walking toward or away from the camera the body drops a pixel on the contact steps and
 		# rises one on the passing steps (tools/fix_player_walk.py); from the side it only drops
