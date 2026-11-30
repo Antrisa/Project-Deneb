@@ -66,6 +66,7 @@ var crew: Array = Sample.CREW.duplicate(true)
 var jobs: Array = Sample.JOBS.duplicate(true)
 var places: Array = Sample.PLACES.duplicate(true)
 var item_counts: Dictionary = {}
+var item_bars: Dictionary = {}     # item id -> 0..1: how much is left in it (the watering can's water), drawn on its hotbar slot
 var hotbar: Array = ["","","","","","","",""]
 var active_slot := 0
 var health := 10
@@ -512,6 +513,13 @@ func _belt(x,y,small=false) -> void:
 			_img(id,xx+(side-26)/2,y+(side-26)/2,26,26)
 			if int(item_counts.get(id,0))>1:
 				_stack_count(xx+side-3,y+side-12,int(item_counts[id]))
+			if item_bars.has(id):
+				# how much is left in it (Zachary, 29 Nov: the watering can's water): a bar along the foot of the slot
+				var bar_w:int=side-10
+				var filled:int=int(round(bar_w*clampf(float(item_bars[id]),0.0,1.0)))
+				_rect(xx+4,y+side-8,bar_w+2,5,"#2c3330")
+				_rect(xx+5,y+side-7,bar_w,3,"#59645e")
+				_rect(xx+5,y+side-7,filled,3,"#5fb4e6")
 		if hints: _txt(xx+3,y+1,str((i+1)%10),"micro",OCHRE if selected else MUTED)
 		_hit("slot/"+str(i),xx,y,side,side)
 func _hud() -> void:

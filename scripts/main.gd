@@ -295,7 +295,7 @@ const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5,
 # actor's floor, so the cavern code works on whichever floor the player it's running for is on.
 var cav_floors := {}
 const NO_FLOOR := {"n": 0, "key": "", "rocks": 0, "rocks_left": 0, "shaft": false, "sprites": [], "enemies": [], "nodes": [], "who": [],
-	"seed": 0, "broken": [], "shaft_at": Vector2i(-1, -1), "dead": []}
+	"seed": 0, "broken": [], "shaft_at": Vector2i(-1, -1), "dead": [], "hits": {}}
 # (co-op: a floor is made from its seed, so both games make the same one; broken lists the rocks and veins gone,
 # shaft_at where the way down is, dead the creatures killed (by their place in the floor's list); scripts/net.gd)
 var cav_floor: int:                 # the floor the actor is on, 0 when not in the caverns
@@ -460,8 +460,8 @@ func _place_others(delta: float) -> void:
 		var ps = players[id]
 		if ps == me or ps.avatar == null:
 			continue
-		ps.avatar.visible = ps.area == current_area
-		ps.avatar.remote_follow(ps.pos, int(ps.dir), delta)
+		ps.avatar.visible = _with_me(ps)
+		ps.avatar.remote_follow(ps.pos, int(ps.dir), bool(ps.moving), delta)
 
 
 # Player 2's apartment opens once co-op is on (hosting or joined), and stays open in the save.
@@ -471,19 +471,168 @@ func unlock_coop_door() -> void:
 			door_locks[t["key"]] = false
 
 
+# Is this other player where you are: the same area, and in the caverns the same floor? (Two floors can use the
+# same map at once, one on each game, so the area's name alone isn't enough down there.)
+func _with_me(ps) -> bool:
+	return str(ps.area) == current_area and maxi(int(ps.remote_cav), int(ps.cav_floor)) == int(me.cav_floor)
+
+
+# Is your co-op partner in the area on this screen?
+func _partner_here() -> bool:
+	for id in players:
+		if players[id] != me and _with_me(players[id]):
+			return true
+	return false
+
+
 # The cave creature's target (scripts/enemy.gd): the nearest player in its area, you or your co-op partner.
 func enemy_target(en) -> Vector2:
 	var best: Vector2 = player.position
 	var best_d: float = en.position.distance_to(best) if en.area == current_area else INF
 	for id in players:
 		var ps = players[id]
-		if ps == me or ps.area != en.area:
+		if ps == me or ps.area != en.area or not _with_me(ps):
 			continue
 		var d: float = en.position.distance_to(ps.pos)
 		if d < best_d:
 			best_d = d
 			best = ps.pos
 	return best
+
+
+# Co-op: your figure used a tool, swung, ate, sat ... (scripts/player.gd _tell). Your partner's copy of you does it.
+func player_did(what: String, args: Array, dir: int) -> void:
+	if link != null:
+		link.send_act(what, args, dir)
+
+
+# Co-op: your partner's figure does what they just did on their own game.
+func partner_did(ps, what: String, args: Array, dir: int) -> void:
+	var fig = ps.avatar
+	if fig == null:
+		return
+	fig._dir = clampi(dir, 0, 3)
+	match what:
+		"eat":
+			if maker != null:
+				var look: Dictionary = ps.appearance if not ps.appearance.is_empty() else maker.defaults()
+				fig.play_eating(look, _held_item_picture(str(args[0])))
+		"pickup":
+			fig.show_pickup(_held_item_picture(str(args[0])))
+		"splash":
+			if _with_me(ps):                         # the water from their can
+				var splash := preload("res://scripts/watering_effect.gd").new()
+				splash.position = args[0]
+				splash.spout = fig.watering_spout
+				actors.add_child(splash)
+		"show_emote":
+			fig.show_emote(StringName(str(args[0])))
+		_:
+			fig.callv(what, args)
+
+
+# Co-op: shared progress has just arrived from your partner's game (scripts/net.gd VALUES). What's drawn from it
+# is drawn again.
+func shared_value_set(what: String) -> void:
+	match what:
+		"repair_stage":
+			wreck_sprite.frame = repair_stage
+		"station_fixed":
+			_sync_station()
+		"custodians_found", "bundles_done":
+			_sync_cradles()
+		"forage_taken":
+			_sync_forage()
+		"museum_gifts":
+			_show_museum_gifts()
+
+
+# Co-op: veins and rocks in the mine and the North Cave are the same for both players. index -> cuts left.
+func apply_node_hits(by_index: Dictionary) -> void:
+	for i in by_index:
+		var index := int(i)
+		if index < 0 or index >= cav_static_nodes:
+			continue
+		var node: Dictionary = ore_nodes[index]
+		var left := int(by_index[i])
+		if left < int(node["hits"]):
+			node["hits"] = left
+			if left <= 0:
+				var s: Sprite2D = node["sprite"]
+				s.frame = 1
+
+
+# The veins and rocks already cut today (for a guest who arrives part-way through the day).
+func static_node_hits() -> Dictionary:
+	var out := {}
+	for i in cav_static_nodes:
+		var node: Dictionary = ore_nodes[i]
+		if int(node["hits"]) < _node_hits(str(node["item"])):
+			out[i] = int(node["hits"])
+	return out
+
+
+# Co-op: every creature has a name both games know it by: "s3" for the station's own (in MapData's order),
+# "c12:4" for the fifth creature of cavern floor 12.
+func enemy_id(en) -> String:
+	return str(en.get_meta("net_id", ""))
+
+
+func _enemy_by_id(id: String):
+	for en in enemies:
+		if str(en.get_meta("net_id", "")) == id:
+			return en
+	return null
+
+
+# You hit a creature (scripts/enemy.gd hurt): your partner's copy of it takes the same blow.
+func enemy_was_hit(en, amount: int, push: Vector2) -> void:
+	if link != null:
+		link.send_enemy_hit(enemy_id(en), amount, push)
+
+
+# Your partner hit a creature on their game.
+func partner_hit_enemy(id: String, amount: int, push: Vector2) -> void:
+	var en = _enemy_by_id(id)
+	if en != null:
+		en.hurt_by_partner(amount, push)
+
+
+# A creature's health as your partner's game has it (0: beaten), when you arrive part-way through the day.
+func partner_set_enemy(id: String, hp_left: int) -> void:
+	var en = _enemy_by_id(id)
+	if en == null:
+		return
+	en.hp = mini(int(en.hp), hp_left)
+	if hp_left <= 0:
+		en.alive = false
+		en.visible = false
+
+
+# The station's creatures that are hurt or beaten today: name -> health left.
+func static_enemy_hp() -> Dictionary:
+	var out := {}
+	for en in enemies:
+		var id: String = enemy_id(en)
+		if not id.begins_with("s"):
+			continue
+		if not en.alive:
+			out[id] = 0
+		elif int(en.hp) < en.full_hp():
+			out[id] = int(en.hp)
+	return out
+
+
+# Co-op: your partner set something down at home, or picked it up.
+func partner_placed(e: Dictionary) -> void:
+	if not PLACEABLE.has(str(e.get("item", ""))) or placed_nodes.has(_placed_key(e)):
+		return
+	placed.append(e)
+	_spawn_placed(e)
+
+
+func partner_picked_up(key: String) -> void:
+	_remove_placed(key)
 
 
 # Make (or remove) another player's figure. Its look is their character screen choice.
@@ -4410,6 +4559,10 @@ func _update_cut(delta: float, paused: bool) -> void:
 		cut_bar.visible = false
 		return
 	var node: Dictionary = ore_nodes[int(t["node"])]
+	if int(node["hits"]) <= 0:
+		cutting = null                 # (co-op: your partner finished it while you were cutting)
+		cut_bar.visible = false
+		return
 	var need: float = _cut_seconds(node["item"])
 	cut_time += delta
 	cut_buzz -= delta
@@ -4437,6 +4590,12 @@ func _mine(t: Dictionary) -> void:
 	if item == "geode":
 		item = "cavern_geode"            # Job cracks it open at his bench (scripts/shops.gd, Zachary 23 Nov)
 	node["hits"] = int(node["hits"]) - 1
+	if link != null:
+		if int(t["node"]) < cav_static_nodes:
+			link.send_node(int(t["node"]), int(node["hits"]))        # the mine and the North Cave: cut for both players
+		elif bool(node.get("cav", false)) and cav_floor > 0 and int(node["hits"]) > 0:
+			_floor_rec()["hits"][node["tile"]] = int(node["hits"])    # a cavern vein part cut
+			link.floor_changed(_floor_rec())
 	if int(node["hits"]) <= 0:
 		var s: Sprite2D = node["sprite"]
 		if bool(node.get("boulder", false)) or bool(node.get("cav", false)):
@@ -4520,6 +4679,8 @@ func _build(item: String) -> void:
 	var e := {"item": item, "area": current_area, "x": t0.x, "y": t0.y}
 	placed.append(e)
 	_spawn_placed(e)
+	if link != null:
+		link.send_placed(e)
 	_give(item, -1)
 	sfx("crate_hit", 1.1, -6.0)
 	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
@@ -4608,20 +4769,13 @@ func _open_chest(key: String) -> void:
 		_toast("The chest needs the datapad (datapad/ folder)")
 
 
-func _pick_up(key: String) -> void:
+# Takes a placed thing off the map: its picture, its tiles and its entry. (The item goes to whoever picked it up.)
+func _remove_placed(key: String) -> void:
 	if not placed_nodes.has(key):
 		return
 	var info: Dictionary = placed_nodes[key]
 	var th: Dictionary = info["thing"]
 	var item: String = str(th["item"])
-	if item == "storage_chest" and not chest_items(key).is_empty():
-		sfx("deny")
-		_toast("Empty the chest first")
-		return
-	if machines.has(key):
-		sfx("deny")
-		_toast("Wait for the furnace to finish, then take out what's inside")
-		return
 	var sprite: Sprite2D = info["sprite"]
 	area_sprites = area_sprites.filter(func(pair): return pair[0] != sprite)
 	anim_props = anim_props.filter(func(a): return a[0] != sprite)
@@ -4636,6 +4790,25 @@ func _pick_up(key: String) -> void:
 	chests.erase(key)
 	if item == "hotel_wall":
 		_hotel_wall_looks(area)
+
+
+func _pick_up(key: String) -> void:
+	if not placed_nodes.has(key):
+		return
+	var info: Dictionary = placed_nodes[key]
+	var th: Dictionary = info["thing"]
+	var item: String = str(th["item"])
+	if item == "storage_chest" and not chest_items(key).is_empty():
+		sfx("deny")
+		_toast("Empty the chest first")
+		return
+	if machines.has(key):
+		sfx("deny")
+		_toast("Wait for the furnace to finish, then take out what's inside")
+		return
+	_remove_placed(key)
+	if link != null:
+		link.send_picked_up(key)
 	_give(item, 1)
 	sfx("item_pickup")
 	_toast("Picked up: %s" % _item_name(item))
@@ -4768,13 +4941,20 @@ func _machines_tick() -> void:
 			var info: Dictionary = ItemData.ITEMS.get(str(m["makes"]), {})
 			if info.is_empty():
 				continue
+			# a white card with the finished item on it, so it shows against any wall (Zachary, 29 Nov, as in Stardew)
 			var s := Sprite2D.new()
-			s.texture = items_tex
-			s.region_enabled = true
-			var sz: float = items_tex.get_height()
-			s.region_rect = Rect2(int(info["icon"]) * sz, 0, sz, sz)
-			s.scale = Vector2.ONE * (14.0 / sz)
+			s.texture = _done_card()
+			s.scale = Vector2.ONE * ART
 			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var icon := Sprite2D.new()
+			icon.texture = items_tex
+			icon.region_enabled = true
+			var sz: float = items_tex.get_height()
+			icon.region_rect = Rect2(int(info["icon"]) * sz, 0, sz, sz)
+			icon.scale = Vector2.ONE * (14.0 / sz) / ART
+			icon.position = Vector2(0, -3)             # the card's square, above its little pointer
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			s.add_child(icon)
 			top_fx.add_child(s)
 			machine_icons[key] = s
 	for key in machine_icons.keys():
@@ -4786,7 +4966,40 @@ func _machines_tick() -> void:
 		var m: Dictionary = machines[key]
 		var p: Vector2 = m["pos"]
 		s.visible = str(m["area"]) == current_area
-		s.position = p + Vector2(0, -34 + sin(Time.get_ticks_msec() / 260.0) * 1.5)
+		s.position = p + Vector2(0, -36 + sin(Time.get_ticks_msec() / 260.0) * 1.5)
+
+
+# The white card behind a finished item: a square with cut corners (no circles), a dark edge, a shaded foot and a
+# small pointer down to the machine. Drawn once, in code, on the 24-pixel art grid (shown at two-thirds).
+var _done_card_tex: Texture2D
+
+
+func _done_card() -> Texture2D:
+	if _done_card_tex != null:
+		return _done_card_tex
+	var w := 27
+	var box := 27
+	var h := box + 6
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var edge := Color("4a3a32")
+	var paper := Color("fffaf0")
+	var shade := Color("e6dcc6")
+	for y in box:
+		for x in w:
+			# corners cut at 45 degrees, two pixels deep
+			var cut: int = mini(x, w - 1 - x) + mini(y, box - 1 - y)
+			if cut < 2:
+				continue
+			var rim: bool = x == 0 or y == 0 or x == w - 1 or y == box - 1 or cut == 2
+			img.set_pixel(x, y, edge if rim else (shade if y >= box - 4 else paper))
+	for i in 6:                                   # the pointer: a wedge narrowing to the middle
+		var half: int = 5 - i
+		for x in range(w / 2 - half, w / 2 + half + 1):
+			var rim2: bool = x == w / 2 - half or x == w / 2 + half or i == 5
+			img.set_pixel(x, box - 1 + i, edge if rim2 else shade)
+	_done_card_tex = ImageTexture.create_from_image(img)
+	return _done_card_tex
 
 
 # A furnace that's smelting crackles (25 Nov, Zachary: the furnace sound "needs replacing"; a cosy fire like
@@ -4958,6 +5171,13 @@ func _add_boulder(node_area: String, tile: Vector2i, band: String) -> void:
 	_floor_rec()["nodes"].append(index)
 
 
+func _has_laser() -> bool:
+	for id in items:
+		if int(items[id]) > 0 and ItemData.ITEMS.has(id) and str(ItemData.ITEMS[id].get("use", "")) == "mine":
+			return true
+	return false
+
+
 func _node_hits(item: String) -> int:
 	return 1 if item == "stone" else NODE_HITS     # a rock breaks in one cut; a vein gives NODE_HITS
 
@@ -4974,6 +5194,10 @@ func _reset_nodes() -> void:
 # ---------------------------------------------------------------- Job's quest and the weapon
 
 func _job_quest_talk() -> void:
+	if job_quest >= 1 and link != null and link.together() and not _has_laser():
+		# co-op: the quest is shared, so whoever didn't take the laser from Job gets his other spare
+		_give("laser", 1)
+		_toast("Job hands you his other spare laser.")
 	if job_quest == 0:
 		_say("Job", [
 			"[happy] Say, you lookin' for work? I got more rock than I got hands.",
@@ -5383,6 +5607,7 @@ func _spawn_enemies() -> void:
 		en.setup(self, kind, enemy_area, Vector2(int(e[2]) * TILE + 8, int(e[3]) * TILE + 12))
 		if e.size() > 4 and bool(e[4]):
 			en.set_meta("thin", true)
+		en.set_meta("net_id", "s%d" % enemies.size())       # co-op: the same name on both games (enemy_id)
 		en.visible = false
 		actors.add_child(en)
 		enemies.append(en)
@@ -5439,7 +5664,7 @@ func enemy_died(en) -> void:
 
 
 func hurt_player(amount: int, from: Vector2) -> void:
-	if hurt_cd > 0.0 or dialogue.active or ui.open or (datapad != null and datapad.blocking()):
+	if hurt_cd > 0.0 or dialogue.active or ui.open or (datapad != null and datapad.blocking()) or me.busy:
 		return
 	hurt_cd = 0.9
 	amount = shops.damage_taken(amount)      # armour and the Anchor tonic can turn a bite aside
@@ -5514,6 +5739,8 @@ func _eat(item: String) -> void:
 	var animated := false
 	if gives_energy > 0 and creator != null:
 		animated = player.play_eating(appearance if not appearance.is_empty() else maker.defaults(), _held_item_picture(item))
+		if animated:
+			player_did("eat", [item], 0)
 	if not animated:
 		player.show_tool(_item_icon(item))
 	if bool(info.get("drink", false)):
@@ -5814,9 +6041,10 @@ func _process(delta: float) -> void:
 		for r in residents:
 			r.tick(delta, minutes)
 		_sara_rest_tick()
-	if not here_busy:
+	if not here_busy or _partner_here():     # (co-op: the creatures don't stop for your menu while your partner is here)
 		for en in enemies.duplicate():       # a bite can end the day and clear a cavern floor mid-loop
 			en.tick(delta)
+	if not here_busy:
 		hurt_cd = maxf(0.0, hurt_cd - delta)
 		swing_cd = maxf(0.0, swing_cd - delta)
 
@@ -7384,6 +7612,7 @@ func _farm_use(use: String, item: String) -> void:
 		if animated:
 			splash.spout = player.watering_spout
 		actors.add_child(splash)
+		player_did("splash", [splash.position], int(player._dir))
 	if farm_view != null: farm_view.sync_crops()
 
 
@@ -7423,6 +7652,14 @@ func _held_can() -> String:
 	return ""
 
 
+# How full the watering can is, 0 to 1, by the can's item id (for the bar on its hotbar slot); {} with no can.
+func item_bars() -> Dictionary:
+	var c := _held_can()
+	if c == "":
+		return {}
+	return {c: clampf(float(can_water) / float(maxi(1, _can_capacity())), 0.0, 1.0)}
+
+
 func _can_capacity() -> int:
 	var c := _held_can()
 	return int(CAN_BY_TIER.get(int(ItemData.ITEMS[c].get("tier", 1)) if c != "" else 1, CAN_CAPACITY))
@@ -7445,6 +7682,7 @@ func _try_harvest() -> bool:
 		player.tool_action("scythe", "scythe")
 	else:
 		player.show_pickup(_held_item_picture(got))
+		player_did("pickup", [got], int(player._dir))
 	_give(got, 1)
 	sfx("harvest")
 	_toast("+1 %s" % _item_name(got))
@@ -7499,7 +7737,17 @@ func _refill_can(t: Dictionary) -> void:
 	effect.position = t.pos + Vector2(0, -12)
 	actors.add_child(effect)
 	sfx("can_refill")
-	await get_tree().create_timer(0.8).timeout
+	# You hold the can out under the tap while it fills (Zachary, 29 Nov: "no animation for filling up water can"),
+	# and the water bar on its hotbar slot climbs as it does.
+	var can: String = _held_can()
+	var from: int = can_water
+	var full: int = _can_capacity()
+	player.face(t.pos + Vector2(0, 8))
+	for i in 8:
+		if i % 4 == 0:
+			player.tool_action(_tool_art(can), "fill")       # the pose lasts 0.42 s: held twice over the 0.8 s
+		await get_tree().create_timer(0.1).timeout
+		can_water = from + int(round(float(full - from) * float(i + 1) / 8.0))
 	if is_instance_valid(effect):      # the splash frees itself when its drops have landed (it did before 0.8 s,
 		effect.queue_free()            # and freeing it again stopped this, leaving you frozen: 25 Nov)
 	can_water = _can_capacity()
@@ -8024,13 +8272,14 @@ const MOB_NAMES := {"bug": ["bug", "bugs"], "lizard": ["rock lizard", "rock liza
 	"spore_crawler": ["spore crawler", "spore crawlers"], "vent_crab": ["vent crab", "vent crabs"]}
 
 
-func _cav_mob_kinds(n: int) -> Array:
+# (Drawn from the floor's own seed, so both co-op games get the same creatures, and the radar's word holds.)
+func _cav_mob_kinds(n: int, floor_seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = floor_seed
 	var kinds: Array = CAV_MOBS[_cav_band(n)]
 	var out: Array = []
 	for i in mini(3 + n / 8, 8):
-		out.append(kinds[randi() % kinds.size()])
-	if int(cav_next.get("floor", -1)) == n:
-		return cav_next["kinds"]       # (drawn after the randoms above, so co-op floors made from one seed still match)
+		out.append(kinds[rng.randi() % kinds.size()])
 	return out
 
 
@@ -8041,7 +8290,10 @@ func _radar_ping(below: int) -> void:
 		if not leviathan_slain:
 			_toast("S.A.R.A.: below you is the Leviathan. Something that big doesn't need a motion sensor.")
 		return
-	cav_next = {"floor": below, "kinds": _cav_mob_kinds(below)}
+	# the floor below is made from a seed chosen now (your partner's, if they're already down there)
+	var theirs: Dictionary = link.partner_floor(below) if link != null else {}
+	var next_seed: int = int(theirs["seed"]) if not theirs.is_empty() else (int(cav_next["seed"]) if int(cav_next.get("floor", -1)) == below else randi())
+	cav_next = {"floor": below, "seed": next_seed, "kinds": _cav_mob_kinds(below, next_seed)}
 	var counts := {}
 	for k in cav_next["kinds"]:
 		counts[str(k)] = int(counts.get(str(k), 0)) + 1
@@ -8117,7 +8369,13 @@ func _enter_cavern(n: int) -> void:
 		var rec := NO_FLOOR.duplicate(true)
 		rec["n"] = n
 		rec["key"] = pick
-		rec["seed"] = int(partner["seed"]) if not partner.is_empty() else randi()
+		if not partner.is_empty():
+			rec["seed"] = int(partner["seed"])
+		elif int(cav_next.get("floor", -1)) == n and cav_next.has("seed"):
+			rec["seed"] = int(cav_next["seed"])       # the one the radar looked at
+			cav_next = {}
+		else:
+			rec["seed"] = randi()
 		cav_floors[n] = rec
 	cav_floor = n
 	cav_floors[n]["who"].append(actor.id)
@@ -8167,7 +8425,7 @@ func _enter_cavern(n: int) -> void:
 func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clear: Dictionary = {}) -> void:
 	var spots: Array = info["spots"].filter(func(sp): return not keep_clear.has(Vector2i(int(sp[0]), int(sp[1]))))
 	spots.shuffle()
-	var mob_kinds: Array = _cav_mob_kinds(n)
+	var mob_kinds: Array = _cav_mob_kinds(n, int(_floor_rec()["seed"]))
 	var mobs: int = mob_kinds.size()
 	var veins: int = randi_range(6, 10)
 	cav_rocks = randi_range(40, 55)
@@ -8191,6 +8449,7 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 			en.setup(self, str(mob_kinds[i]), key, Vector2(tile.x * TILE + 8, tile.y * TILE + 12))
 			en.boost(float(power[0]), int(power[1]), float(power[2]))
 			en.set_meta("cav_i", cav_enemies.size())
+			en.set_meta("net_id", "c%d:%d" % [n, cav_enemies.size()])
 			actors.add_child(en)
 			enemies.append(en)
 			cav_enemies.append(en)
@@ -8302,6 +8561,16 @@ func apply_partner_floor(n: int, info: Dictionary) -> void:
 			if not bool(node.get("boulder", false)):
 				rec["rocks_left"] = int(rec["rocks_left"]) - 1
 			break
+	var part: Dictionary = info.get("hits", {})
+	for tile in part:                  # veins they've part cut: no more left in them here than there
+		for t in things:
+			if str(t.get("kind", "")) != "ore" or str(t.get("area", "")) != key or not t.has("node"):
+				continue
+			var vein: Dictionary = ore_nodes[int(t["node"])]
+			if vein.get("tile") == tile:
+				vein["hits"] = mini(int(vein["hits"]), int(part[tile]))
+				rec["hits"][tile] = int(vein["hits"])
+				break
 	var at: Vector2i = info["shaft_at"]
 	if at != Vector2i(-1, -1) and not bool(rec["shaft"]):
 		_make_shaft(at)
@@ -8375,6 +8644,8 @@ func _wake_leviathan(key: String) -> void:
 	var en = EnemyScript.new()
 	en.setup(self, "leviathan", key, Vector2(int(spot[0]) * TILE + 8, int(spot[1]) * TILE + 12))
 	en.boost(1.0, 0, 4.0)
+	en.set_meta("cav_i", cav_enemies.size())
+	en.set_meta("net_id", "c%d:%d" % [cav_floor, cav_enemies.size()])
 	actors.add_child(en)
 	enemies.append(en)
 	cav_enemies.append(en)

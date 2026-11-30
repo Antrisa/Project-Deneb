@@ -186,6 +186,12 @@ func sync(modal: bool) -> void:
 		if not bool(_sent.get("gear", false)) and world.shops != null:
 			_sent["gear"] = true
 			pad.set_equipment(world.shops.wearing)
+	# How full the watering can is, as a bar on its hotbar slot (main.gd item_bars).
+	var bars: Dictionary = world.item_bars() if world.has_method("item_bars") else {}
+	if var_to_str(bars) != str(_sent.get("bars", "")):
+		_sent["bars"] = var_to_str(bars)
+		pad.item_bars = bars
+		pad.refresh()
 	if str(pad.page) == "Map":
 		var spot := [str(world.current_area), world.player_tile(), int(world.minutes)]
 		if spot != _sent.get("map_spot"):

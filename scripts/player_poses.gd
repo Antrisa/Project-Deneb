@@ -93,6 +93,8 @@ static func tool_row(kind: String, t: float, rows: int = COUNT) -> int:
 			if t < 0.14 or t >= 0.92: return WATER_GATHER
 			if t < 0.29 or t >= 0.79: return WATER_RAISE
 			return WATER_READY if t < 0.46 else POUR
+		"fill":
+			return WATER_GATHER if rows >= COUNT else GRIP      # the can held out in both hands, at the tap
 		"scythe":
 			if t < 0.28: return WINDUP
 			if t < 0.53: return SWEEP

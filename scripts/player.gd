@@ -15,6 +15,10 @@ var speed_mult := 1.0               # drinks: Spacer fizz is faster, Anchor toni
 var world            # set by main.gd before entering the tree
 var frozen := false
 var remote := false    # another player's figure on this screen (co-op): no camera, and the keys don't move it
+var _quiet := 0        # > 0 while one action runs inside another, so only the outer one is told to your partner
+var _laser_told := 0.0             # seconds until the held laser is told to your partner again
+var _remote_laser: Array = []      # a remote figure's laser: [target, icon, tool id], fired again each frame
+var _remote_laser_time := 0.0      # for this long after their game last said so
 var carrying := false
 
 var _sprite: Sprite2D
@@ -200,6 +204,7 @@ func set_sheet(tex: Texture2D, actions: Texture2D = null) -> void:
 
 # Holds an item out for a moment. icon is its position in art/items.png.
 func show_tool(icon: int) -> void:
+	_tell("show_tool", [icon])
 	var spots: Array = [Vector2(6, -9), Vector2(6, -13), Vector2(-9, -12), Vector2(9, -12)]
 	_tool.region_rect = _icon_rect(icon)
 	_tool.position = spots[_dir]
@@ -221,6 +226,7 @@ func knock(push: Vector2) -> void:
 
 # Blinks red for a moment after being hurt.
 func flash() -> void:
+	_tell("flash", [])
 	_flash_time = 0.6
 
 
@@ -236,6 +242,15 @@ func face(target: Vector2) -> void:
 
 # Draws the mining laser's beam from the player to a point in the world for a moment.
 func fire_laser(target: Vector2, icon: int, tool_id: String = "") -> void:
+	if not remote and _laser_told <= 0.0:
+		_laser_told = 0.08             # it's called every frame while you cut: your partner hears of it 12 times a second
+		_tell("laser", [target, icon, tool_id])
+	_quiet += 1
+	_fire_laser(target, icon, tool_id)
+	_quiet -= 1
+
+
+func _fire_laser(target: Vector2, icon: int, tool_id: String) -> void:
 	face(target + Vector2(0, 8))
 	if tool_id != "" and tool_action(tool_id, "laser", target):
 		return
@@ -259,6 +274,7 @@ func fire_laser(target: Vector2, icon: int, tool_id: String = "") -> void:
 
 # Held tool art has its grip in the centre of the texture.
 func tool_action(tool_id: String, kind: String, beam_to: Vector2 = Vector2.INF) -> bool:
+	_tell("tool_action", [tool_id, kind, beam_to])
 	var path := "res://art/tools/%s/%s.png" % [tool_id, HELD_VIEWS[_dir]]
 	if not ResourceLoader.exists(path):
 		return false
@@ -292,7 +308,7 @@ func _start_held(picture: Texture2D, kind: String, duration: float) -> void:
 		_held.scale *= minf(1.0, minf(14.0 / size.x, 14.0 / size.y))
 	_held.visible = true
 	_behind(_held, _held_facing == 1 and kind != "pickup")
-	if kind == "water" and _held_facing != 1:
+	if kind in ["water", "fill"] and _held_facing != 1:
 		move_child(_water_arm, -1)
 	_animate_held()
 	_refresh_body_pose()
@@ -334,6 +350,10 @@ func _animate_held() -> void:
 			elif _held_facing >= 2:
 				var tilt := smoothstep(0.06, 0.27, t) * (1.0 - smoothstep(0.76, 0.99, t))
 				_held.rotation = 0.68 * tilt * side
+		"fill":
+			# filling the can at the tap (29 Nov): held out level in both hands, dipping a little as it gets heavier
+			_held.offset = -Poses.CAN_RIM[_held_facing] if rows == Poses.COUNT else Vector2.ZERO
+			_held.position.y += roundf(1.5 * t)
 		"scythe":
 			var sweep := -0.86 + 2.71 * smoothstep(0.20, 0.62, t) - 0.78 * smoothstep(0.78, 1.0, t)
 			_held.rotation = sweep * (-side if _held_facing == 1 else side)
@@ -361,6 +381,7 @@ func _behind(item: Node, yes: bool) -> void:
 
 # Shows the weapon swing in the direction the player is facing.
 func swing(kind: String) -> void:
+	_tell("swing", [kind])
 	_attack_kind = kind
 	_attack_dir = facing()
 	_attack_time = ATTACK_LEN
@@ -414,6 +435,8 @@ func _animate_attack() -> void:
 
 
 func set_carrying(value: bool) -> void:
+	if value != carrying:
+		_tell("set_carrying", [value])
 	carrying = value
 	_crate.visible = value
 	_refresh_body_pose()
@@ -483,6 +506,7 @@ func front_sheet() -> Texture2D:
 # A bubble over the player's head (overhead_emotes/), picked on the datapad's emote page (V).
 var _emote = null
 func show_emote(id: StringName) -> void:
+	_tell("show_emote", [String(id)])
 	if _emote == null:
 		if not ResourceLoader.exists("res://overhead_emotes/overhead_emote.tscn"):
 			return
@@ -506,6 +530,10 @@ func _eating_done() -> void:
 
 
 func _process(delta: float) -> void:
+	_laser_told = maxf(0.0, _laser_told - delta)
+	if remote and _remote_laser_time > 0.0:
+		_remote_laser_time -= delta
+		_fire_laser(_remote_laser[0], int(_remote_laser[1]), str(_remote_laser[2]))
 	if _slash_time > 0.0:
 		_slash_time -= delta
 		if _slash_time <= 0.0:
@@ -637,7 +665,7 @@ func _refresh_body_pose() -> void:
 		_action_body.frame_coords = Vector2i(dir, row)
 		_action_body.position = _sprite.position
 		_action_body.modulate = _sprite.modulate
-	var water_index := Poses.WATER_ROWS.find(row) if _held_kind == "water" else -1
+	var water_index := Poses.WATER_ROWS.find(row) if _held_kind in ["water", "fill"] else -1
 	_water_arm.visible = water_index >= 0 and dir != 1 and _water_arm.texture != null
 	if _water_arm.visible:
 		_water_arm.transform = _action_body.transform
@@ -673,6 +701,7 @@ var _sit_sprite: Sprite2D
 
 
 func set_sitting(value: bool, direction: int = 0, hip: Vector2 = Vector2.ZERO, hide_below: float = INF) -> void:
+	_tell("set_sitting", [value, direction, hip, hide_below])
 	sitting = value
 	_dir = direction
 	if value:
@@ -770,26 +799,6 @@ func scene_face(dir: int) -> void:
 # One frame of a scene walk toward the next point of the path. Reaching a point doesn't stop the walk cycle (25 Nov):
 # the path is a point per tile, and stopping at each one started the cycle over every tile, so only its first
 # half (one leg, one arm) ever played. The scene calls scene_halt() when the whole path is walked.
-# Another player's figure (co-op): walks to where their game says they are, facing their way. A long way off
-# (a lift, a door, a new area) it just appears there.
-func remote_follow(target: Vector2, dir: int, delta: float) -> void:
-	var gap: float = position.distance_to(target)
-	if gap > 64.0 or gap <= 0.5:
-		position = target
-		_dir = dir
-		_stop_walking()
-		return
-	var start := position
-	position = position.move_toward(target, SPEED * 1.3 * delta)
-	var heading: Vector2 = target - start
-	if absf(heading.x) > absf(heading.y):
-		_dir = 2 if heading.x < 0.0 else 3
-	else:
-		_dir = 1 if heading.y < 0.0 else 0
-	_walk_distance = fmod(_walk_distance + start.distance_to(position), WalkCycle.STRIDE)
-	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(WalkCycle.phase(_walk_distance), _sprite.vframes))
-
-
 func scene_step(target: Vector2, delta: float) -> bool:
 	var heading: Vector2 = target - position
 	if heading.length() <= 0.5:
@@ -808,3 +817,51 @@ func scene_step(target: Vector2, delta: float) -> bool:
 		world.sfx(world.step_sound(), randf_range(0.94, 1.06), -11.0)   # the same footsteps as walking about
 	_last_phase = beat
 	return false
+
+
+# ---------------------------------------------------------------- co-op (scripts/net.gd)
+
+# What your figure does is shown on your partner's screen too (main.gd player_did): the tool or weapon, which way
+# you face, and what it's aimed at.
+func _tell(what: String, args: Array) -> void:
+	if remote or _quiet > 0 or world == null or not world.has_method("player_did"):
+		return
+	world.player_did(what, args, _dir)
+
+
+# Walking now (for your partner's copy of you).
+func is_walking() -> bool:
+	return _last_phase != -1
+
+
+# Another player's figure: follows where their game says they are (ten times a second), smoothly, and keeps the
+# walk cycle going for as long as they are walking. It used to hurry to each point and stop there, which started
+# the cycle over ten times a second, so only its first half ever played (Zachary, 29 Nov). A long way off (a lift,
+# a door, a new area) it just appears there.
+func remote_follow(target: Vector2, dir: int, moving: bool, delta: float) -> void:
+	var start := position
+	var gap: float = position.distance_to(target)
+	if gap > 64.0:
+		position = target
+		start = target
+	elif gap > 0.01:
+		# closes a tenth of the gap each hundredth of a second, never slower than a stroll: at a walk it trails
+		# about a third of a tile behind and never catches up between updates
+		position = position.move_toward(target, maxf(WALK_SPEED, gap * 10.0) * delta)
+	if (_held_time > 0.0 and _held_kind != "pickup") or _attack_time > 0.0 or eating or sitting:
+		return                        # feet planted while they use a tool, swing, eat or sit
+	_dir = dir
+	var moved: float = start.distance_to(position)
+	if moving or moved > 0.05:
+		_walk_distance = fmod(_walk_distance + maxf(moved, SPEED * delta * 0.5), WalkCycle.STRIDE)
+		_last_phase = WalkCycle.phase(_walk_distance)
+		_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(_last_phase, _sprite.vframes))
+	else:
+		_stop_walking()
+
+
+# Another player's figure holds the mining laser on a vein: fired again every frame, as their own game does,
+# for a fifth of a second after it last said so.
+func remote_laser(target: Vector2, icon: int, tool_id: String) -> void:
+	_remote_laser = [target, icon, tool_id]
+	_remote_laser_time = 0.22

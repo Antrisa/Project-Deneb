@@ -21,10 +21,21 @@ extends Node
 const PORT := 24680
 const POSE_EVERY := 0.1
 const SYNC_EVERY := 0.25
-const BLOCK_EVERY := 10.0
+const BLOCK_EVERY := 3.0
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
-const SHARED := ["farm", "chests", "shipping", "story_flags"]
+const SHARED := ["farm", "chests", "shipping", "story_flags", "machines"]
+# Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
+# caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
+# guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here yet:
+# each player's hull and fuel come with co-op battles.)
+const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav_lift", "cav_deepest", "leviathan_slain",
+	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
+	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
+	"door_locks", "mail_waiting", "mail_days", "mail_due", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
+	"nest_done", "shops.known_recipes"]
+const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
+	"splash"]
 
 signal status(text: String)
 
@@ -40,6 +51,8 @@ var _sync_t := 0.0
 var _block_t := 0.0
 var _last := {}                  # shared dictionaries as last sent or received: name -> deep copy
 var _last_credits := 0
+var _last_values := {}           # VALUES as last sent or received: name -> its text (var_to_str)
+var _last_pos := Vector2.ZERO    # where your figure was at the last update (to tell whether you're walking)
 var _watching := false
 var _seated := false             # guest: playing on the host's station (after the reload), not still at the title
 var remote_floors := {}          # cavern floor -> {"key", "seed", "broken", "shaft_at", "dead"} from the other player
@@ -238,6 +251,7 @@ func _hello(uuid: String) -> void:
 	ps.from_dict(world.coop_saved.get(uuid, {}))
 	world._save_game()
 	var text := FileAccess.get_file_as_string(world.save_path)
+	_watch()                         # from this save on, every change to what's shared is sent once they're in
 	_welcome.rpc_id(id, text, ps.to_dict())
 
 
@@ -280,6 +294,8 @@ func take_guest_seat() -> void:
 	world.players = {1: host_ps, g.id: g}
 	world.me = g
 	world.actor = g
+	if world.shops != null:
+		world.shops.wearing = (g.wearing as Dictionary).duplicate()      # your gear, not the host's
 	world._sync_slots()
 	world._make_avatar(host_ps)
 	world.unlock_coop_door()
@@ -300,7 +316,7 @@ func _ready_now(look: Dictionary) -> void:
 	ready_peers[id] = true
 	print("[coop] guest %d is in" % id)
 	_set_look(id, look)
-	_watch()
+	_day_so_far.rpc_id(id, world.static_node_hits(), world.static_enemy_hp())
 	world._toast("Your co-op partner has arrived.")
 
 
@@ -342,9 +358,14 @@ func _process(delta: float) -> void:
 	if _pose_t <= 0.0:
 		_pose_t = POSE_EVERY
 		var me = world.me
+		var here: Vector2 = world.player.position
+		var moving: bool = world.player.is_walking() and here.distance_to(_last_pos) > 0.3
+		_last_pos = here
 		for id in _others():
-			_pose.rpc_id(id, world.current_area, world.player.position, int(world.player._dir), me.busy or me.sleeping,
+			_pose.rpc_id(id, world.current_area, here, int(world.player._dir), moving, me.busy or me.sleeping,
 				int(me.cav_floor), int(world.day), float(world.minutes))
+		if mode == "host":
+			_send_enemy_places()
 	_sync_t -= delta
 	if _sync_t <= 0.0:
 		_sync_t = SYNC_EVERY
@@ -361,11 +382,11 @@ func _process(delta: float) -> void:
 		_block_t -= delta
 		if _block_t <= 0.0:
 			_block_t = BLOCK_EVERY
-			_block.rpc_id(1, world.me.to_dict())
+			_block.rpc_id(1, _my_block())
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _pose(area: String, pos: Vector2, dir: int, busy: bool, cav: int, day: int, minutes: float) -> void:
+func _pose(area: String, pos: Vector2, dir: int, moving: bool, busy: bool, cav: int, day: int, minutes: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not world.players.has(id):
 		return
@@ -373,6 +394,7 @@ func _pose(area: String, pos: Vector2, dir: int, busy: bool, cav: int, day: int,
 	ps.area = area
 	ps.pos = pos
 	ps.dir = dir
+	ps.moving = moving
 	ps.busy = busy
 	ps.remote_cav = cav
 	if mode == "guest" and id == 1 and day == int(world.day):
@@ -393,6 +415,15 @@ func _watch() -> void:
 	_last_credits = int(world.credits)
 	for what in SHARED:
 		_last[what] = (world.get(what) as Dictionary).duplicate(true)
+	for what in VALUES:
+		_last_values[what] = var_to_str(_shared(what))
+
+
+# A shared value by name ("shops.known_recipes" is the shops' own).
+func _shared(what: String) -> Variant:
+	if what.begins_with("shops."):
+		return world.shops.get(what.substr(6))
+	return world.get(what)
 
 
 func _send_changes() -> void:
@@ -419,12 +450,31 @@ func _send_changes() -> void:
 		for id in _others():
 			_changes.rpc_id(id, what, changed, removed)
 		_last[what] = now.duplicate(true)
+	for what in VALUES:
+		var value: Variant = _shared(what)
+		var text := var_to_str(value)
+		if text != str(_last_values.get(what, "")):
+			_last_values[what] = text
+			for id in _others():
+				_value.rpc_id(id, what, value)
 
 
 @rpc("any_peer", "reliable")
 func _credits(delta: int) -> void:
 	world.credits += delta
 	_last_credits += delta
+
+
+@rpc("any_peer", "reliable")
+func _value(what: String, value: Variant) -> void:
+	if not VALUES.has(what):
+		return
+	if what.begins_with("shops."):
+		world.shops.set(what.substr(6), value)
+	else:
+		world.set(what, value)
+	_last_values[what] = var_to_str(_shared(what))
+	world.shared_value_set(what)
 
 
 @rpc("any_peer", "reliable")
@@ -439,6 +489,11 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	_last[what] = d.duplicate(true)
 	if what == "farm" and world.farm_view != null:
 		world.farm_view.sync_crops()
+	if what == "machines":                   # a furnace you built at home lights or goes out with what's in it
+		for k in changed:
+			world._furnace_look(str(k))
+		for k in removed:
+			world._furnace_look(str(k))
 
 
 # ---------------------------------------------------------------- cavern floors
@@ -457,15 +512,26 @@ func partner_floor(n: int) -> Dictionary:
 func floor_changed(rec: Dictionary) -> void:
 	if not together():
 		return
+	# (kept here too, so if you climb out and back while your partner is still down there, you get the floor as
+	# you both left it, your own cuts included)
+	remote_floors[int(rec["n"])] = {"key": str(rec["key"]), "seed": int(rec["seed"]), "broken": rec["broken"].duplicate(),
+		"shaft_at": rec["shaft_at"], "dead": rec["dead"].duplicate(), "hits": rec["hits"].duplicate()}
 	for id in _others():
-		_floor.rpc_id(id, int(rec["n"]), str(rec["key"]), int(rec["seed"]), rec["broken"], rec["shaft_at"], rec["dead"])
+		_floor.rpc_id(id, int(rec["n"]), str(rec["key"]), int(rec["seed"]), rec["broken"], rec["shaft_at"], rec["dead"], rec["hits"])
 
 
 @rpc("any_peer", "reliable")
-func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vector2i, dead: Array) -> void:
-	var info := {"key": key, "seed": floor_seed, "broken": broken, "shaft_at": shaft_at, "dead": dead}
+func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vector2i, dead: Array, hits: Dictionary) -> void:
+	var info := {"key": key, "seed": floor_seed, "broken": broken, "shaft_at": shaft_at, "dead": dead, "hits": hits}
 	remote_floors[n] = info
 	world.apply_partner_floor(n, info)
+
+
+# Guest: your own things as they stand, for the host to keep (what you wear lives in the shops' script).
+func _my_block() -> Dictionary:
+	if world.shops != null:
+		world.me.wearing = (world.shops.wearing as Dictionary).duplicate()
+	return world.me.to_dict()
 
 
 # ---------------------------------------------------------------- bedtime
@@ -474,7 +540,8 @@ func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vecto
 func going_to_bed() -> void:
 	world.me.sleeping = true
 	if mode == "guest":
-		_sleeping.rpc_id(1, world.me.to_dict())
+		_send_changes()              # anything just changed reaches the host before the day can end
+		_sleeping.rpc_id(1, _my_block())
 		world._toast("Waiting for your partner to go to bed ...")
 	else:
 		if not host_sleep_check():
@@ -509,12 +576,13 @@ func after_day_end() -> void:
 		world.players[id].sleeping = false
 	if mode != "host":
 		return
+	world._save_game()               # exactly as things stand now, so the watch below starts from what's sent
 	var text := FileAccess.get_file_as_string(world.save_path)
 	for id in ready_peers.keys():
 		if world.players.has(id):
 			ready_peers.erase(id)             # until their game has reloaded with the new morning
 			_morning.rpc_id(id, text, world.players[id].to_dict())
-	_watching = false
+	_watch()
 
 
 # ---------------------------------------------------------------- co-op ship runs (29 Nov)
@@ -648,3 +716,121 @@ func send_free_flights() -> void:
 @rpc("any_peer", "reliable")
 func _free_flights() -> void:
 	world.debug_free_flights(false)
+
+
+# ---------------------------------------------------------------- what your partner's figure does
+
+# Your figure used a tool, swung, ate, sat ... (main.gd player_did): your partner's copy of you does the same.
+func send_act(what: String, args: Array, dir: int) -> void:
+	if not together():
+		return
+	for id in _others():
+		if what == "laser":
+			_laser.rpc_id(id, args[0], int(args[1]), str(args[2]))
+		else:
+			_did.rpc_id(id, what, args, dir)
+
+
+@rpc("any_peer", "reliable")
+func _did(what: String, args: Array, dir: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if ACTS.has(what) and world.players.has(id):
+		world.partner_did(world.players[id], what, args, dir)
+
+
+@rpc("any_peer", "unreliable")
+func _laser(target: Vector2, icon: int, tool_id: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if world.players.has(id) and world.players[id].avatar != null:
+		world.players[id].avatar.remote_laser(target, icon, tool_id)
+
+
+# ---------------------------------------------------------------- veins, rocks and creatures on the station
+
+# A vein or rock in the mine or the North Cave was cut (main.gd _mine): it's cut on your partner's game too.
+func send_node(index: int, hits: int) -> void:
+	if together():
+		for id in _others():
+			_node.rpc_id(id, index, hits)
+
+
+@rpc("any_peer", "reliable")
+func _node(index: int, hits: int) -> void:
+	world.apply_node_hits({index: hits})
+
+
+# Host to a guest who has just arrived (or woken on a new morning): the veins already cut today and the
+# creatures already hurt or beaten.
+@rpc("authority", "reliable")
+func _day_so_far(nodes: Dictionary, foes: Dictionary) -> void:
+	world.apply_node_hits(nodes)
+	for id in foes:
+		world.partner_set_enemy(str(id), int(foes[id]))
+
+
+# You hit a creature (scripts/enemy.gd hurt): the same blow lands on your partner's copy of it.
+func send_enemy_hit(id: String, amount: int, push: Vector2) -> void:
+	if together() and id != "":
+		for peer in _others():
+			_enemy_hit.rpc_id(peer, id, amount, push)
+
+
+@rpc("any_peer", "reliable")
+func _enemy_hit(id: String, amount: int, push: Vector2) -> void:
+	world.partner_hit_enemy(id, amount, push)
+
+
+# Host, ten times a second: where the creatures are in the area you and a guest are both in, so they see each one
+# where you do. (In an area only one of you is in, that player's game moves them.)
+func _send_enemy_places() -> void:
+	for peer in _others():
+		if not world.players.has(peer) or not world._with_me(world.players[peer]):
+			continue
+		var ids: Array = []
+		var places := PackedVector2Array()
+		for en in world.enemies:
+			if en.alive and str(en.area) == str(world.current_area):
+				var id: String = world.enemy_id(en)
+				if id != "":
+					ids.append(id)
+					places.append(en.position)
+		if not ids.is_empty():
+			_enemy_places.rpc_id(peer, str(world.current_area), ids, places)
+
+
+@rpc("authority", "unreliable_ordered")
+func _enemy_places(area: String, ids: Array, places: PackedVector2Array) -> void:
+	if area != str(world.current_area):
+		return
+	var by_id := {}
+	for en in world.enemies:
+		if str(en.area) == area:
+			by_id[world.enemy_id(en)] = en
+	for i in mini(ids.size(), places.size()):
+		var en = by_id.get(str(ids[i]))
+		if en != null:
+			en.follow_host(places[i])
+
+
+# ---------------------------------------------------------------- furniture set down at home
+
+func send_placed(e: Dictionary) -> void:
+	if together():
+		for id in _others():
+			_placed.rpc_id(id, e)
+
+
+@rpc("any_peer", "reliable")
+func _placed(e: Dictionary) -> void:
+	world.partner_placed(e)
+
+
+func send_picked_up(key: String) -> void:
+	if together():
+		for id in _others():
+			_picked_up.rpc_id(id, key)
+
+
+@rpc("any_peer", "reliable")
+func _picked_up(key: String) -> void:
+	world.partner_picked_up(key)

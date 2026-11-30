@@ -35,6 +35,8 @@ var last_cav_key := ""         # the map their last floor used, so the next one 
 var uuid := ""                 # a guest's own id, the same every time they join (net.gd); "" for the host
 var sleeping := false          # in bed, waiting for the other player
 var dir := 0                   # which way their figure faces (player.gd _dir), sent with where they are
+var moving := false            # walking now, by their game (keeps the walk cycle going on your screen)
+var wearing := {}              # a guest's gear (scripts/shops.gd wearing), kept with their own things
 var remote_cav := 0            # the cavern floor the other player says they're on
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
@@ -50,7 +52,7 @@ func to_dict() -> Dictionary:
 			"talks_today": st.get("talks_today", 0), "farewell_said": st.get("farewell_said", false)}
 	return {"items": items.duplicate(true), "slots": slots.duplicate(), "selected": selected, "weapon": weapon,
 		"hp": hp, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
-		"events_seen": events_seen.duplicate(), "bonds": bonds}
+		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -67,6 +69,7 @@ func from_dict(d: Dictionary) -> void:
 	appearance = (d.get("appearance", {}) as Dictionary).duplicate(true)
 	partner = str(d.get("partner", ""))
 	events_seen = (d.get("events_seen", []) as Array).duplicate()
+	wearing = (d.get("wearing", {}) as Dictionary).duplicate()
 	var bonds: Dictionary = d.get("bonds", {})
 	for who in bonds:
 		if persons.has(who):

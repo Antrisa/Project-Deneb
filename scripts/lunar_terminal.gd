@@ -1,35 +1,41 @@
 extends Sprite2D
+# A terminal (art/lunar/terminal.png, with its own painted, moving screen). The message pad by your front door is
+# one: while a letter waits, its screen shows an envelope that blinks amber.
+#
+# 29 Nov (Zachary: the "mail box has a white screen on it"): this used to draw a screen of its own over every
+# terminal, 22 x 29 pixels with an icon, made for older art. The terminals' shader (shaders/mess_lights.gdshader)
+# paints plain drawn shapes white, so it showed as a white block over the painted screen. Now nothing is drawn
+# over a terminal's own screen except the message pad's envelope, on a child the shader doesn't touch, and only
+# while mail waits.
 var title := ""
 var phase := 0.0
 var mail_world = null          # main.gd, for the message pad by your front door: its screen lights up when mail waits
+var _over: Node2D
+
+# The painted screen, in the art's own pixels from the picture's top-left corner.
+const SCREEN := Rect2(4, 8, 17, 15)
+
+
+func _ready() -> void:
+	_over = Node2D.new()
+	_over.draw.connect(_paint)
+	add_child(_over)
+
+
 func _process(delta: float) -> void:
 	if visible:
 		phase += delta
-		queue_redraw()
-func _draw() -> void:
-	if texture == null: return
-	var y: float = -texture.get_height()+7
-	var ink := Color("79dfd0")
-	draw_rect(Rect2(5,y,22,29),Color("163742"))
-	var mid := Vector2(16,y+8)
-	if "Medbay" in title:
-		draw_rect(Rect2(mid-Vector2(2,5),Vector2(4,10)),ink)
-		draw_rect(Rect2(mid-Vector2(5,2),Vector2(10,4)),ink)
-	elif "Manufacturing" in title:
-		draw_arc(mid,5,0,TAU,8,ink,2)
-		draw_line(mid-Vector2(7,0),mid+Vector2(7,0),ink,1)
-	elif "Message" in title:
-		# your mailbox (23 Nov): an envelope on the screen, blinking amber while a letter waits
-		if mail_world != null and not mail_world.mail_waiting.is_empty() and fmod(phase, 1.0) < 0.6:
-			ink = Color("f2c94c")
-		draw_rect(Rect2(mid - Vector2(7, 4), Vector2(14, 9)), ink, false, 1)
-		draw_line(mid - Vector2(7, 4), mid + Vector2(0, 1), ink, 1)
-		draw_line(mid + Vector2(7, -4), mid + Vector2(0, 1), ink, 1)
-	elif "Community" in title:
-		draw_rect(Rect2(mid-Vector2(6,5),Vector2(12,10)),ink,false,1)
-		draw_line(mid-Vector2(0,5),mid+Vector2(0,5),ink,1)
-	else:
-		draw_arc(mid,6,0,PI,8,ink,2)
-		draw_line(mid-Vector2(6,0),mid+Vector2(6,0),ink,1)
-	for i in range(3):draw_rect(Rect2(8,y+17+i*4,16-i*3,2),ink.darkened(0.2))
-	draw_line(Vector2(6,y+fmod(phase*10,28)),Vector2(26,y+fmod(phase*10,28)),Color(0.7,1,1,0.15),1)
+		if _over != null and mail_world != null:
+			_over.queue_redraw()
+
+
+func _paint() -> void:
+	if texture == null or mail_world == null or not ("Message" in title) or mail_world.mail_waiting.is_empty():
+		return
+	var top: float = -texture.get_height()
+	var ink := Color("f2c94c") if fmod(phase, 1.0) < 0.6 else Color("79dfd0")
+	_over.draw_rect(Rect2(SCREEN.position + Vector2(0, top), SCREEN.size), Color("163742"))
+	var mid: Vector2 = SCREEN.position + Vector2(0, top) + Vector2(8.5, 7.5)
+	_over.draw_rect(Rect2(mid - Vector2(6, 4), Vector2(12, 8)), ink, false, 1)
+	_over.draw_line(mid + Vector2(-6, -4), mid + Vector2(0, 1), ink, 1)
+	_over.draw_line(mid + Vector2(6, -4), mid + Vector2(0, 1), ink, 1)

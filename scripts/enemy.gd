@@ -53,6 +53,8 @@ var _jitter := 0.0           # time left before it picks a new zigzag heading
 var _aggro := false          # a flier that has seen you chases you until you leave the floor
 var _chasing := false        # it has seen you (for the sound it makes when it first does)
 var _voice_wait := 0.0       # seconds before it may skitter or howl again
+var _host_at := Vector2.ZERO # co-op guest: where the host's game has it
+var _host_time := 0.0        # seconds that place is good for (0: this game moves it itself)
 const WalkCycle := preload("res://scripts/walk_cycle.gd")
 
 
@@ -153,7 +155,18 @@ func tick(delta: float) -> void:
 				_wander = Vector2.from_angle(randf() * TAU) * speed * 0.5
 		move = _wander
 
-	_step(move * delta)
+	if _host_time > 0.0:
+		# co-op guest: go where the host has it, not where this game would send it
+		_host_time -= delta
+		var gap: Vector2 = _host_at - position
+		if gap.length() > 96.0:
+			position = _host_at
+			move = Vector2.ZERO
+		else:
+			move = gap.normalized() * minf(maxf(speed, gap.length() * 8.0), gap.length() / maxf(delta, 0.001))
+			position += move * delta
+	else:
+		_step(move * delta)
 	if VOICES.has(kind):
 		var sees: bool = dist < sight
 		_voice_wait -= delta
@@ -252,9 +265,34 @@ func _voice(what: String, volume_db: float = 0.0) -> void:
 
 
 # Called by main.gd when a weapon swing lands. push is the direction of the blow.
+func full_hp() -> int:
+	return int(_info["hp"])
+
+
+# Co-op: your partner hit it on their game. The same blow here; the drop and the kill are theirs.
+func hurt_by_partner(amount: int, push: Vector2) -> void:
+	if not alive:
+		return
+	hp -= amount
+	_hurt_time = 0.25
+	_knock = push * 140.0
+	if hp <= 0:
+		alive = false
+		visible = false
+
+
+# Co-op guest: the host's game says where it is (ten times a second while you're both in its area), so you both
+# see it in the same place. It still bites you here if it reaches you.
+func follow_host(at: Vector2) -> void:
+	_host_at = at
+	_host_time = 0.35
+
+
 func hurt(amount: int, push: Vector2) -> void:
 	if not alive:
 		return
+	if world.has_method("enemy_was_hit"):
+		world.enemy_was_hit(self, amount, push)      # co-op: the same blow on your partner's copy of it
 	hp -= amount
 	_hurt_time = 0.25
 	_knock = push * 140.0
