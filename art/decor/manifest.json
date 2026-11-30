@@ -1,0 +1,1524 @@
+[
+ {
+  "id": "deck_plating",
+  "name": "Deck plating",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "deck_plating.png",
+   "deck_plating_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "grated_deck",
+  "name": "Grated deck",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "grated_deck.png",
+   "grated_deck_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "regolith_pavers",
+  "name": "Regolith pavers",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "regolith_pavers.png",
+   "regolith_pavers_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "crater_cobbles",
+  "name": "Crater cobbles",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "crater_cobbles.png",
+   "crater_cobbles_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "brick_path",
+  "name": "Brick path",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "brick_path.png",
+   "brick_path_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "basketweave_brick",
+  "name": "Basketweave brick",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "basketweave_brick.png",
+   "basketweave_brick_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "parquet",
+  "name": "Parquet",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "parquet.png",
+   "parquet_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "duskwood_boards",
+  "name": "Duskwood boards",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "duskwood_boards.png",
+   "duskwood_boards_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "moss_tiles",
+  "name": "Moss tiles",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "moss_tiles.png",
+   "moss_tiles_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "marble",
+  "name": "Marble",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "marble.png",
+   "marble_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "checker_tile",
+  "name": "Checker tile",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "checker_tile.png",
+   "checker_tile_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "diamond_tile",
+  "name": "Diamond tile",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "diamond_tile.png",
+   "diamond_tile_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "gravel_bed",
+  "name": "Gravel bed",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "gravel_bed.png",
+   "gravel_bed_b.png"
+  ],
+  "floor": true
+ },
+ {
+  "id": "glow_strip_path",
+  "name": "Glow-strip path",
+  "category": "flooring",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "glow_strip_path.png",
+   "glow_strip_path_strip.png"
+  ],
+  "floor": true,
+  "anim_frames": 4
+ },
+ {
+  "id": "guard_rail",
+  "name": "Guard rail",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "guard_rail.png",
+   "guard_rail_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "glass_panel",
+  "name": "Glass panel",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "glass_panel.png",
+   "glass_panel_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "steel_fence",
+  "name": "Steel fence",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "steel_fence.png",
+   "steel_fence_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "duskwood_fence",
+  "name": "Duskwood fence",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "duskwood_fence.png",
+   "duskwood_fence_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "low_planter_wall",
+  "name": "Low planter wall",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "low_planter_wall.png",
+   "low_planter_wall_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "hedge",
+  "name": "Hedge",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "hedge.png",
+   "hedge_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "hazard_barrier",
+  "name": "Hazard barrier",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "hazard_barrier.png",
+   "hazard_barrier_strip.png"
+  ],
+  "fence": true,
+  "note": "strip: alone, joined east, joined west, joined both ways (rows; north-south runs are posts stacked)"
+ },
+ {
+  "id": "steel_gate",
+  "name": "Steel gate",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "steel_gate.png",
+   "steel_gate_strip.png"
+  ],
+  "gate": true,
+  "note": "strip: closed, open"
+ },
+ {
+  "id": "duskwood_gate",
+  "name": "Duskwood gate",
+  "category": "fences",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "duskwood_gate.png",
+   "duskwood_gate_strip.png"
+  ],
+  "gate": true,
+  "note": "strip: closed, open"
+ },
+ {
+  "id": "floor_lamp",
+  "name": "Floor lamp",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "floor_lamp.png",
+   "floor_lamp_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   11
+  ]
+ },
+ {
+  "id": "lumen_post",
+  "name": "Lumen post",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "lumen_post.png",
+   "lumen_post_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   9
+  ]
+ },
+ {
+  "id": "glow_lantern",
+  "name": "Glow-lantern",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "glow_lantern.png",
+   "glow_lantern_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   28
+  ]
+ },
+ {
+  "id": "firefly_jar",
+  "name": "Everlight firefly jar",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "firefly_jar.png",
+   "firefly_jar_strip.png",
+   "firefly_jar_glow.png"
+  ],
+  "anim_frames": 4,
+  "light": true,
+  "glow_centre": [
+   12,
+   34
+  ]
+ },
+ {
+  "id": "wall_lamp",
+  "name": "Wall lamp",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "wall_lamp.png",
+   "wall_lamp_glow.png"
+  ],
+  "wall": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   12
+  ]
+ },
+ {
+  "id": "string_lights",
+  "name": "String lights",
+  "category": "lighting",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "string_lights.png",
+   "string_lights_strip.png",
+   "string_lights_glow.png"
+  ],
+  "wall": true,
+  "anim_frames": 2,
+  "light": true,
+  "glow_centre": [
+   24,
+   10
+  ]
+ },
+ {
+  "id": "hazard_beacon",
+  "name": "Hazard beacon",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "hazard_beacon.png",
+   "hazard_beacon_strip.png",
+   "hazard_beacon_glow.png"
+  ],
+  "anim_frames": 2,
+  "light": true,
+  "glow_centre": [
+   12,
+   29
+  ]
+ },
+ {
+  "id": "quartz_crystal_lamp",
+  "name": "Quartz crystal lamp",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "quartz_crystal_lamp.png",
+   "quartz_crystal_lamp_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   26
+  ]
+ },
+ {
+  "id": "glow_moss_sconce",
+  "name": "Glow-moss sconce",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "glow_moss_sconce.png",
+   "glow_moss_sconce_glow.png"
+  ],
+  "wall": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   12
+  ]
+ },
+ {
+  "id": "desk_lamp",
+  "name": "Desk lamp",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "desk_lamp.png",
+   "desk_lamp_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   17,
+   25
+  ]
+ },
+ {
+  "id": "moogli_paper_lantern",
+  "name": "Moogli paper lantern",
+  "category": "lighting",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "moogli_paper_lantern.png",
+   "moogli_paper_lantern_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "neon_sign",
+  "name": "Neon sign",
+  "category": "lighting",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "neon_sign.png",
+   "neon_sign_strip.png",
+   "neon_sign_glow.png"
+  ],
+  "wall": true,
+  "anim_frames": 2,
+  "light": true,
+  "glow_centre": [
+   24,
+   12
+  ]
+ },
+ {
+  "id": "patio_chair",
+  "name": "Patio chair",
+  "category": "seating",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "patio_chair.png",
+   "patio_chair_up.png",
+   "patio_chair_left.png",
+   "patio_chair_right.png"
+  ],
+  "seat": true,
+  "facings": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ]
+ },
+ {
+  "id": "bistro_chair",
+  "name": "Bistro chair",
+  "category": "seating",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "bistro_chair.png",
+   "bistro_chair_up.png",
+   "bistro_chair_left.png",
+   "bistro_chair_right.png"
+  ],
+  "seat": true,
+  "facings": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ]
+ },
+ {
+  "id": "park_bench",
+  "name": "Park bench",
+  "category": "seating",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "park_bench.png",
+   "park_bench_up.png",
+   "park_bench_left.png",
+   "park_bench_right.png"
+  ],
+  "seat": true,
+  "facings": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ],
+  "note": "left/right are 24x72 (the bench turned, 1x2)"
+ },
+ {
+  "id": "duskwood_bench",
+  "name": "Duskwood bench",
+  "category": "seating",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "duskwood_bench.png",
+   "duskwood_bench_up.png",
+   "duskwood_bench_left.png",
+   "duskwood_bench_right.png"
+  ],
+  "seat": true,
+  "facings": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ],
+  "note": "left/right are 24x72 (the bench turned, 1x2)"
+ },
+ {
+  "id": "picnic_bench",
+  "name": "Picnic bench",
+  "category": "seating",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "picnic_bench.png",
+   "picnic_bench_up.png",
+   "picnic_bench_left.png",
+   "picnic_bench_right.png"
+  ],
+  "seat": true,
+  "facings": [
+   "down",
+   "up",
+   "left",
+   "right"
+  ],
+  "note": "left/right are 24x72 (the bench turned, 1x2)"
+ },
+ {
+  "id": "stool",
+  "name": "Stool",
+  "category": "seating",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "stool.png"
+  ],
+  "seat": true
+ },
+ {
+  "id": "crate_seat",
+  "name": "Crate seat",
+  "category": "seating",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "crate_seat.png"
+  ],
+  "seat": true
+ },
+ {
+  "id": "floor_cushion",
+  "name": "Floor cushion",
+  "category": "seating",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "floor_cushion.png"
+  ],
+  "seat": true
+ },
+ {
+  "id": "patio_table",
+  "name": "Patio table",
+  "category": "tables",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "patio_table.png"
+  ]
+ },
+ {
+  "id": "bistro_table",
+  "name": "Bistro table",
+  "category": "tables",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "bistro_table.png"
+  ]
+ },
+ {
+  "id": "picnic_table",
+  "name": "Picnic table",
+  "category": "tables",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "picnic_table.png"
+  ]
+ },
+ {
+  "id": "coffee_table",
+  "name": "Coffee table",
+  "category": "tables",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "coffee_table.png"
+  ]
+ },
+ {
+  "id": "work_table",
+  "name": "Work table",
+  "category": "tables",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "work_table.png"
+  ]
+ },
+ {
+  "id": "deck_lounger",
+  "name": "Deck lounger",
+  "category": "seating",
+  "footprint": [
+   1,
+   2
+  ],
+  "files": [
+   "deck_lounger.png",
+   "deck_lounger_side.png"
+  ],
+  "seat": true,
+  "note": "main sprite runs up and down (head at the top); _side is the turned 2x1 version"
+ },
+ {
+  "id": "potted_fern",
+  "name": "Potted fern",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "potted_fern.png"
+  ]
+ },
+ {
+  "id": "potted_sunflower",
+  "name": "Potted sunflower",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "potted_sunflower.png"
+  ]
+ },
+ {
+  "id": "glow_moss_pot",
+  "name": "Glow-moss pot",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "glow_moss_pot.png",
+   "glow_moss_pot_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   30
+  ]
+ },
+ {
+  "id": "dwarf_star_apple_tub",
+  "name": "Dwarf Star-apple tub",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "dwarf_star_apple_tub.png"
+  ],
+  "tall": true,
+  "overhang": true
+ },
+ {
+  "id": "sun_lily_planter",
+  "name": "Sun-lily planter",
+  "category": "plants",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "sun_lily_planter.png"
+  ]
+ },
+ {
+  "id": "ember_aster_planter",
+  "name": "Ember aster planter",
+  "category": "plants",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "ember_aster_planter.png"
+  ]
+ },
+ {
+  "id": "herb_trough",
+  "name": "Herb trough",
+  "category": "plants",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "herb_trough.png"
+  ]
+ },
+ {
+  "id": "hanging_basket",
+  "name": "Hanging basket",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "hanging_basket.png"
+  ],
+  "wall": true
+ },
+ {
+  "id": "moon_cactus_pot",
+  "name": "Moon cactus pot",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "moon_cactus_pot.png"
+  ]
+ },
+ {
+  "id": "duskwood_bonsai",
+  "name": "Duskwood bonsai",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "duskwood_bonsai.png"
+  ]
+ },
+ {
+  "id": "vine_trellis",
+  "name": "Vine trellis",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "vine_trellis.png"
+  ]
+ },
+ {
+  "id": "flower_box",
+  "name": "Flower box",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "flower_box.png"
+  ],
+  "wall": true
+ },
+ {
+  "id": "hydro_tower",
+  "name": "Hydro tower",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "hydro_tower.png",
+   "hydro_tower_strip.png"
+  ],
+  "tall": true,
+  "anim_frames": 3
+ },
+ {
+  "id": "tree_in_tub",
+  "name": "Tree in a tub",
+  "category": "plants",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "tree_in_tub.png"
+  ],
+  "tall": true,
+  "overhang": true
+ },
+ {
+  "id": "lumen_fungus",
+  "name": "Lumen fungus",
+  "category": "big",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "lumen_fungus.png",
+   "lumen_fungus_glow.png"
+  ],
+  "tall": true,
+  "overhang": true,
+  "light": true,
+  "glow_centre": [
+   24,
+   20
+  ]
+ },
+ {
+  "id": "crystal_spire",
+  "name": "Crystal spire",
+  "category": "big",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "crystal_spire.png",
+   "crystal_spire_glow.png"
+  ],
+  "tall": true,
+  "overhang": true,
+  "light": true,
+  "glow_centre": [
+   16,
+   34
+  ]
+ },
+ {
+  "id": "duskwood_tree",
+  "name": "Grown Duskwood tree",
+  "category": "big",
+  "footprint": [
+   2,
+   2
+  ],
+  "files": [
+   "duskwood_tree.png"
+  ],
+  "tall": true,
+  "overhang": true
+ },
+ {
+  "id": "geode_cluster",
+  "name": "Geode cluster",
+  "category": "big",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "geode_cluster.png"
+  ]
+ },
+ {
+  "id": "meteorite_chunk",
+  "name": "Meteorite chunk",
+  "category": "big",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "meteorite_chunk.png"
+  ]
+ },
+ {
+  "id": "kelp_column",
+  "name": "Kelp column",
+  "category": "big",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "kelp_column.png",
+   "kelp_column_strip.png",
+   "kelp_column_glow.png"
+  ],
+  "tall": true,
+  "anim_frames": 4,
+  "light": true,
+  "glow_centre": [
+   12,
+   34
+  ]
+ },
+ {
+  "id": "custodian_sovereign",
+  "name": "Statue: Sovereign of Hydro-Flora",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "custodian_sovereign.png",
+   "custodian_sovereign_glow.png"
+  ],
+  "unique": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "custodian_chancellor",
+  "name": "Statue: Chancellor of Hearths",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "custodian_chancellor.png",
+   "custodian_chancellor_glow.png"
+  ],
+  "unique": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "custodian_forgemaster",
+  "name": "Statue: Forgemaster of Keels",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "custodian_forgemaster.png",
+   "custodian_forgemaster_glow.png"
+  ],
+  "unique": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "custodian_harbinger",
+  "name": "Statue: the Harbinger",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "custodian_harbinger.png",
+   "custodian_harbinger_glow.png"
+  ],
+  "unique": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "custodian_shepherd",
+  "name": "Statue: Shepherd of Storms",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "custodian_shepherd.png",
+   "custodian_shepherd_glow.png"
+  ],
+  "unique": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "custodian_warden",
+  "name": "Statue: the Warden",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "custodian_warden.png",
+   "custodian_warden_glow.png"
+  ],
+  "unique": true,
+  "light": true,
+  "glow_centre": [
+   12,
+   20
+  ]
+ },
+ {
+  "id": "ship_model",
+  "name": "Ship model",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "ship_model.png"
+  ]
+ },
+ {
+  "id": "relic_case",
+  "name": "Relic case",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "relic_case.png"
+  ]
+ },
+ {
+  "id": "trophy_plinth",
+  "name": "Trophy plinth (Leviathan scale)",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "trophy_plinth.png"
+  ],
+  "unique": true
+ },
+ {
+  "id": "spear_rack",
+  "name": "Spear rack",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "spear_rack.png"
+  ]
+ },
+ {
+  "id": "armour_stand",
+  "name": "Armour stand",
+  "category": "statues",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "armour_stand.png"
+  ]
+ },
+ {
+  "id": "fountain_kit",
+  "name": "Fountain kit",
+  "category": "animated",
+  "footprint": [
+   2,
+   2
+  ],
+  "files": [
+   "fountain_kit.png",
+   "fountain_kit_strip.png"
+  ],
+  "anim_frames": 3
+ },
+ {
+  "id": "water_wall",
+  "name": "Water wall",
+  "category": "animated",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "water_wall.png",
+   "water_wall_strip.png"
+  ],
+  "wall": true,
+  "anim_frames": 3
+ },
+ {
+  "id": "floor_aquarium",
+  "name": "Floor aquarium",
+  "category": "animated",
+  "footprint": [
+   2,
+   1
+  ],
+  "files": [
+   "floor_aquarium.png",
+   "floor_aquarium_strip.png",
+   "floor_aquarium_glow.png"
+  ],
+  "anim_frames": 4,
+  "light": true,
+  "glow_centre": [
+   24,
+   16
+  ]
+ },
+ {
+  "id": "glow_moss_terrarium",
+  "name": "Glow-moss terrarium",
+  "category": "animated",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "glow_moss_terrarium.png",
+   "glow_moss_terrarium_strip.png",
+   "glow_moss_terrarium_glow.png"
+  ],
+  "anim_frames": 2,
+  "light": true,
+  "glow_centre": [
+   12,
+   28
+  ]
+ },
+ {
+  "id": "holo_projector",
+  "name": "Holo-projector",
+  "category": "animated",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "holo_projector.png",
+   "holo_projector_strip.png",
+   "holo_projector_glow.png"
+  ],
+  "anim_frames": 4,
+  "light": true,
+  "glow_centre": [
+   12,
+   16
+  ]
+ },
+ {
+  "id": "chime_mobile",
+  "name": "Chime mobile",
+  "category": "animated",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "chime_mobile.png",
+   "chime_mobile_strip.png"
+  ],
+  "anim_frames": 3
+ },
+ {
+  "id": "arcade_cabinet",
+  "name": "Arcade cabinet",
+  "category": "animated",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "arcade_cabinet.png",
+   "arcade_cabinet_strip.png",
+   "arcade_cabinet_glow.png"
+  ],
+  "anim_frames": 4,
+  "light": true,
+  "glow_centre": [
+   12,
+   16
+  ]
+ },
+ {
+  "id": "jukebox",
+  "name": "Jukebox",
+  "category": "animated",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "jukebox.png",
+   "jukebox_strip.png",
+   "jukebox_glow.png"
+  ],
+  "anim_frames": 3,
+  "light": true,
+  "glow_centre": [
+   12,
+   16
+  ]
+ },
+ {
+  "id": "crate_stack",
+  "name": "Crate stack",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "crate_stack.png"
+  ]
+ },
+ {
+  "id": "barrel",
+  "name": "Barrel",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "barrel.png"
+  ]
+ },
+ {
+  "id": "tool_rack",
+  "name": "Tool rack",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "tool_rack.png"
+  ]
+ },
+ {
+  "id": "notice_board",
+  "name": "Notice board",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "notice_board.png"
+  ],
+  "note": "right-click to write on it"
+ },
+ {
+  "id": "rug",
+  "name": "Rug",
+  "category": "clutter",
+  "footprint": [
+   3,
+   2
+  ],
+  "files": [
+   "rug.png",
+   "rug_b.png",
+   "rug_c.png"
+  ],
+  "walkable": true,
+  "note": "three patterns: berry diamonds, teal stripes, moon-opal violet"
+ },
+ {
+  "id": "banner",
+  "name": "Banner",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "banner.png"
+  ],
+  "wall": true
+ },
+ {
+  "id": "poster",
+  "name": "Poster",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "poster.png",
+   "poster_b.png",
+   "poster_c.png"
+  ],
+  "wall": true
+ },
+ {
+  "id": "recycling_bin",
+  "name": "Recycling bin",
+  "category": "clutter",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "recycling_bin.png"
+  ]
+ },
+ {
+  "id": "landing_day_moon_banner",
+  "name": "Landing Day moon banner",
+  "category": "festival",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "landing_day_moon_banner.png"
+  ]
+ },
+ {
+  "id": "refugee_night_lantern",
+  "name": "Refugee Night lantern",
+  "category": "festival",
+  "footprint": [
+   1,
+   1
+  ],
+  "files": [
+   "refugee_night_lantern.png",
+   "refugee_night_lantern_glow.png"
+  ],
+  "light": true,
+  "glow_centre": [
+   12,
+   22
+  ]
+ }
+]
