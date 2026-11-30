@@ -653,7 +653,7 @@ func _jobs() -> Array:
 		var who: Array = QUEST_GIVER.get(title, ["Station", "Town square"])
 		_giver_face(str(who[0]))
 		var objective: String = "Done" if done else str(lines[1] if lines.size() > 1 else lines[0])
-		out.append([title, who[0], str(lines[0]), objective, "", {"place": who[1]}])
+		out.append([title, who[0], str(lines[0]), objective, "", {"place": who[1], "lines": lines, "done": done}])
 	return out
 
 

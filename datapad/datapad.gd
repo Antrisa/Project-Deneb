@@ -1233,50 +1233,89 @@ func _sector_page() -> void:
 	_rect(209,343,6,5,"#c74b3c")
 	_txt(221,340,"YOU","micro","#e4e8d9")
 
+# Quests (30 Nov): ten to a page on the left, open ones first and finished ones after, faded with a tick; each row
+# has who asked, the quest and where it stands. The one picked shows in full on the right: every line of it, where to
+# go, and Track and View on map.
+const QUEST_ROWS := 10
+
 func _journal() -> void:
-	_tab_titles("Quests","Objective",319)
+	_txt(66,96,"Quests","title")
+	_rect(76,129,108,7,"#f8f7f1")
 	if jobs.is_empty():
-		_txt(69,153,"No active quests","body",MUTED)
+		_txt(69,153,"No quests yet","body",MUTED)
 		return
+	var open_n:=0
+	for jb in jobs:
+		if not _job_done(jb): open_n+=1
+	_txt(66,130,"%d OPEN    %d DONE" % [open_n,jobs.size()-open_n],"micro",MUTED)
 	job_index=clampi(job_index,0,jobs.size()-1)
-	var first:=floori(job_index/4.0)*4
-	_txt(69,140,"%d ACTIVE" % jobs.size(),"micro",MUTED)
-	for i in range(first,mini(first+4,jobs.size())):
+	var order:=_job_order()
+	var at:=order.find(job_index)
+	var pages:=maxi(1,ceili(order.size()/float(QUEST_ROWS)))
+	var pg:=clampi(floori(at/float(QUEST_ROWS)),0,pages-1)
+	if pages>1:
+		_btn("jobs_pages/prev",278,127,28,17,"<",false,pg>0)
+		_txt(314,130,"%d/%d"%[pg+1,pages],"micro",MUTED)
+		_btn("jobs_pages/next",332,127,28,17,">",false,pg+1<pages)
+	for r in range(pg*QUEST_ROWS,mini(order.size(),(pg+1)*QUEST_ROWS)):
+		var i:int=order[r]
 		var job:Array=jobs[i]
-		var y:=158+44*(i-first)
-		var selected:=i==job_index
-		_rect(69,y,219,39,"#efdbc4" if selected else "#eeede4")
-		_bevel(69,y,219,39,"#fffaf2","#d1c6b4")
-		if selected:_rect(69,y,3,39,ORANGE)
-		_img("i_journal",78,y+10,17,17,OCHRE if selected else MUTED)
-		_txt(103,y+2,job[0],"strong")
-		var subtitle:=str(job[1]).to_upper()
-		if tracked==i:subtitle+=" / TRACKED"
-		_txt(104,y+22,subtitle,"micro",MUTED)
-		_hit("job/"+str(i),69,y,219,39)
-	_pager("jobs_pages",69,348,jobs.size(),floori(first/4.0),219)
+		var done:=_job_done(job)
+		var y:=146+(r-pg*QUEST_ROWS)*23
+		var on:=i==job_index
+		_rect(66,y,294,21,"#f2ddc8" if on else ("#e9e7df" if done else "#f0eee7"))
+		_bevel(66,y,294,21,"#fffdf5","#d7c4ae" if on else "#d8d1c3")
+		if on: _rect(66,y,3,21,ORANGE)
+		var face:="p_"+str(job[1])
+		if extra_textures.has(face) or Art.TEXTURES.has(face): _img(face,70,y+1,20,19,"#ffffff" if not done else "#ffffff88")
+		else: _img("i_journal",73,y+3,14,14,MUTED)
+		_txt(95,y+1,_clip(str(job[0]),238,"label"),"label",MUTED if done else INK)
+		if done:
+			_mark(340,y+8,true)
+		elif tracked==i:
+			_rect(340,y+7,7,7,ORANGE)
+		_hit("job/"+str(i),66,y,294,21)
+	# the one picked
 	var j:Array=jobs[job_index]
 	var info:Dictionary=j[5] if j.size()>5 else {}
-	var giver:String=j[1]
+	var giver:String=str(j[1])
 	var image_id:="p_"+giver
 	if not Art.TEXTURES.has(image_id) and not extra_textures.has(image_id):image_id="i_crew"
-	_img("crew_photo",320,146,52,53)
-	_img(image_id,322,148,48,48,"#ffffff" if image_id!="i_crew" else "#c7cbbd")
-	_txt(383,146,"REQUEST FROM "+giver.to_upper(),"micro",MUTED)
-	_txt(382,165,j[0],"mid")
-	_wrap(320,208,372,j[2],"body",INK,16)
-	_rect(320,252,377,1,RULE)
-	_txt(320,259,"OBJECTIVE","micro",MUTED)
-	_txt(320,274,j[3],"strong")
-	var item:String=j[4]
-	if item!="" and info.has("needed"):
-		var required:=maxi(1,int(info.needed))
-		var held:=maxi(0,int(item_counts.get(item,0)))
-		_txt(320,299,"%d / %d in pack"%[held,required],"label",TEAL if held>=required else MUTED)
-	elif info.has("place"):
-		_txt(320,299,info.place,"label",MUTED)
-	_btn("track",320,337,173,26,"Untrack quest" if tracked==job_index else "Track quest",true)
-	if _quest_place(j)>=0:_btn("quest_map",503,337,194,26,"View on map")
+	_rect(372,132,328,244,"#f0eee7")
+	_bevel(372,132,328,244,"#fffdf5","#d8d1c3")
+	_img("crew_photo",382,140,52,53)
+	_img(image_id,384,142,48,48,"#ffffff" if image_id!="i_crew" else "#c7cbbd")
+	_txt(444,142,("DONE  -  " if _job_done(j) else "")+"FROM "+giver.to_upper(),"micro",TEAL if _job_done(j) else MUTED)
+	var tl:Array=_wrap_lines(str(j[0]),246,"strong")
+	for t in mini(2,tl.size()): _txt(444,156+t*17,str(tl[t]),"strong")
+	var lines:Array=info.get("lines",[str(j[2])])
+	var y2:=202
+	for ln in lines:
+		for part in _wrap_lines(str(ln),306,"label"):
+			if y2>316: break
+			_txt(382,y2,str(part),"label",INK)
+			y2+=15
+		y2+=4
+	if info.has("place"):
+		_rect(382,322,308,1,RULE)
+		_img("i_map",382,327,12,12,OCHRE)
+		_txt(398,325,str(info.place),"label",MUTED)
+	if not _job_done(j):
+		_btn("track",382,345,140,24,"Untrack" if tracked==job_index else "Track",true)
+	if _quest_place(j)>=0:_btn("quest_map",530,345,160,24,"View on map")
+
+func _job_done(job: Array) -> bool:
+	var info:Dictionary=job[5] if job.size()>5 and job[5] is Dictionary else {}
+	return bool(info.get("done",false))
+
+# The quests in the order the list shows them: open ones first, then the finished.
+func _job_order() -> Array:
+	var open_list:Array=[]
+	var done_list:Array=[]
+	for i in jobs.size():
+		if _job_done(jobs[i]): done_list.append(i)
+		else: open_list.append(i)
+	return open_list+done_list
 
 func _quest_place(job:Array) -> int:
 	if job.size()<=5:return -1
@@ -1948,7 +1987,11 @@ func _activate(id: String) -> void:
 					"short": notify_player("Not enough materials")
 					_: notify_player("Not learned yet")
 		"cbag": pass
-		"jobs_pages":job_index=clampi((floori(job_index/4.0)+(1 if arg=="next" else -1))*4,0,jobs.size()-1)
+		"jobs_pages":
+			var order:=_job_order()
+			var at:=maxi(0,order.find(job_index))
+			var to:=clampi((floori(at/float(QUEST_ROWS))+(1 if arg=="next" else -1))*QUEST_ROWS,0,order.size()-1)
+			if not order.is_empty(): job_index=order[to]
 		"crew_pages": crew_page+=1 if arg=="next" else -1
 		"crewrow": crew_index=arg.to_int()
 		"shop_pages":
