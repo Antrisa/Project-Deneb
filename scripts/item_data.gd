@@ -478,6 +478,38 @@ const ITEMS = {
 			"desc": "Silver-blue with pale spots, like a night sky. Only in the cold Upper Lake."},
 	"duskfin": {"name": "Duskfin", "icon": 194, "use": "", "fish": 5,
 			"desc": "A black fish with an amber sail. Moro has seen three in thirty years, all at night on the Upper Lake."},
+	# Seasonal fish (30 Nov, Zachary: "maybe just 2 season varieties, spring summer, fall-winter"): each water has one
+	# for the warm half of the year and one for the cold half (scripts/fishing.gd). Icons by
+	# tools/dev/everlight/fish_season.py.
+	"lily_sunfish": {"name": "Lily sunfish", "icon": 215, "use": "", "fish": 1,
+			"desc": "A round little fish that suns itself under the pond lilies. Spring and summer, in the ponds."},
+	"frostfin_dace": {"name": "Frostfin dace", "icon": 216, "use": "", "fish": 2,
+			"desc": "Silver, with fins like thin ice. Autumn and winter, in the ponds."},
+	"glow_tetra": {"name": "Glow tetra", "icon": 217, "use": "", "fish": 2,
+			"desc": "A tiny fish with a stripe that glows in the dark lake. Schools of them come up in spring and summer."},
+	"rime_sculpin": {"name": "Rime sculpin", "icon": 218, "use": "", "fish": 3,
+			"desc": "Big head, frosty spots, and a bad attitude. The underground lake, autumn and winter."},
+	"amber_darter": {"name": "Amber darter", "icon": 219, "use": "", "fish": 2,
+			"desc": "Quick as a spark in the shallows. Everlight's streams, spring and summer."},
+	"dusk_salmon": {"name": "Dusk salmon", "icon": 220, "use": "", "fish": 4,
+			"desc": "They run up Everlight's streams when the year turns cold. Moro waits all summer for them."},
+	"sunscale_pike": {"name": "Sunscale pike", "icon": 221, "use": "", "fish": 4,
+			"desc": "A long green hunter with gold spots. The Upper Lake, spring and summer."},
+	"rimefin_cisco": {"name": "Rimefin cisco", "icon": 222, "use": "", "fish": 3,
+			"desc": "A silver lake fish with white-tipped fins. The Upper Lake, autumn and winter."},
+	# Moro's fish dishes (30 Nov): recipes from his stream bar, cooked at your kitchenette
+	"smoked_trout": {"name": "Smoked dusk trout", "icon": 223, "use": "eat", "energy": 90, "heal": 3,
+			"desc": "Smoked over duskwood the stream-bar way. +90 energy, 3 hearts."},
+	"perch_chowder": {"name": "Perch chowder", "icon": 224, "use": "eat", "energy": 110, "heal": 4,
+			"desc": "Creamy, with potato and flakes of twilight perch. +110 energy, 4 hearts."},
+	"carp_cakes": {"name": "Carp cakes", "icon": 225, "use": "eat", "energy": 80, "heal": 3,
+			"desc": "Golden fried patties of moon carp. +80 energy, 3 hearts."},
+	"plank_salmon": {"name": "Plank-roast salmon", "icon": 226, "use": "eat", "energy": 160, "heal": 6,
+			"desc": "Dusk salmon roasted on a duskwood plank. +160 energy, 6 hearts."},
+	"pike_pie": {"name": "Pike pie", "icon": 227, "use": "eat", "energy": 150, "heal": 5,
+			"desc": "Sunscale pike under a lattice crust. +150 energy, 5 hearts."},
+	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
+			"desc": "A glass tank on a duskwood stand, with three little fish. Guests could watch it for hours. Set it down in the hotel."},
 }
 
 # The relics, and the ones Chernobog ships can drop.

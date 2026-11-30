@@ -108,6 +108,7 @@ func setup(game) -> bool:
 		var info: Dictionary = ItemData.ITEMS[id]
 		pad.catalog[id] = [str(info["name"]), _category(info), _kind(id, info), str(info.get("desc", ""))]
 		pad.extra_textures[id] = _icon(int(info["icon"]))
+	pad.extra_textures["i_fish"] = _silhouette(int(ItemData.ITEMS["moon_carp"]["icon"]))   # the Fish side tab
 	# The Perks tab's icons (art/perks.png, 24-pixel cells in scripts/perk_data.gd's "icon" order)
 	var perk_sheet: Texture2D = load("res://art/perks.png")
 	for kind in [["perk_", PerkData.PERKS], ["keepsake_", PerkData.KEEPSAKES]]:
@@ -768,6 +769,55 @@ func _sector_picture(key: String, rows: Array, objs: Array, px: Vector2i) -> Ima
 	return tiles
 
 
+# An item's icon as a plain white shape, for the datapad's tinted side-tab icons.
+func _silhouette(index: int) -> Texture2D:
+	var img: Image = _plain(world.items_tex)
+	var cell: int = img.get_height()
+	var out: Image = img.get_region(Rect2i(index * cell, 0, cell, cell))
+	for y in cell:
+		for x in cell:
+			var a: float = out.get_pixel(x, y).a
+			out.set_pixel(x, y, Color(1, 1, 1, 1.0 if a > 0.5 else 0.0))
+	return ImageTexture.create_from_image(out)
+
+
+# The Fish page (30 Nov): every fish that bites somewhere, in the order the waters list them (scripts/fishing.gd FISH),
+# with how many you've caught, where and when it bites, its fight and its description.
+const WATER_NAMES := {"pond": "the agri and East Dome ponds", "lake": "the underground lake",
+	"stream": "Everlight's streams and Timber Reach", "upper": "the Upper Lake"}
+const WHEN_NAMES := {"": "Any time", "night": "At night (8 pm to 6 am)", "deep": "Any time, in deep open water",
+	"warm": "Spring and summer", "cold": "Autumn and winter"}
+
+
+func _fish_log() -> Array:
+	var FishingRef = load("res://scripts/fishing.gd")
+	var order: Array = []
+	var where: Dictionary = {}
+	var when: Dictionary = {}
+	for water in FishingRef.FISH:
+		for f in FishingRef.FISH[water]:
+			var id: String = str(f[0])
+			if not ItemData.ITEMS.has(id):
+				continue
+			if not where.has(id):
+				order.append(id)
+				where[id] = []
+				when[id] = []
+			var place: String = str(WATER_NAMES.get(water, water))
+			if not (where[id] as Array).has(place):
+				where[id].append(place)
+			var w: String = str(WHEN_NAMES.get(str(f[2]), str(f[2])))
+			if not (when[id] as Array).has(w):
+				when[id].append(w)
+	var out: Array = []
+	for id in order:
+		var info: Dictionary = ItemData.ITEMS[id]
+		var places: String = ", ".join(where[id])
+		out.append([id, str(info["name"]), int(world.fish_caught.get(id, 0)), places.substr(0, 1).to_upper() + places.substr(1),
+			"; ".join(when[id]), int(info.get("fish", 1)), str(info.get("desc", ""))])
+	return out
+
+
 func _plain(tex: Texture2D) -> Image:
 	var img: Image = tex.get_image()
 	if img.is_compressed():
@@ -782,6 +832,8 @@ func _on_menu_changed(page_name: String) -> void:
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:
 		pad.crew = _crew()
 		pad.known_gifts = _known_gifts()   # what you've learned of their tastes (main.gd gift_tastes_known)
+	if page_name in ["Fish", "Inventory"]:
+		pad.set_fish_log(_fish_log())
 		pad.jobs = _jobs()
 		if world.player != null and world.player.has_method("front_sheet"):
 			set_player_picture(world.player.front_sheet())

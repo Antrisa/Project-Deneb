@@ -33,6 +33,10 @@ const VALUE := {
 	"creme_brulee": 70, "cassoulet": 170, "bouillabaisse": 190, "space_bourguignon": 260,
 	# Moro's fish (until there's fishing) and Rusk's cooking wine
 	"cave_trout": 30, "thermal_crayfish": 40, "cooking_wine": 12,
+	# the seasonal fish and Moro's fish dishes (30 Nov), and the fish tank
+	"lily_sunfish": 25, "frostfin_dace": 40, "glow_tetra": 45, "rime_sculpin": 80, "amber_darter": 40,
+	"dusk_salmon": 140, "sunscale_pike": 130, "rimefin_cisco": 75,
+	"smoked_trout": 110, "perch_chowder": 120, "carp_cakes": 90, "plank_salmon": 260, "pike_pie": 240, "fish_tank": 260,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
 	# them (nobody buys it at full value but the shipping crate: Bram's cousins on the trade lanes)
 	"ice": 6, "nebula_grape": 45, "nebula_wine": 350,
@@ -73,7 +77,9 @@ const BUYS := {
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
 	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk"],
 	"Moro": ["cave_trout", "thermal_crayfish", "moon_carp", "ghost_koi", "blind_cavefish", "lantern_eel",
-		"abyssal_king_crab", "ancient_coelacanth", "dusk_trout", "twilight_perch", "moonscale_char", "duskfin"],
+		"abyssal_king_crab", "ancient_coelacanth", "dusk_trout", "twilight_perch", "moonscale_char", "duskfin",
+		"lily_sunfish", "frostfin_dace", "glow_tetra", "rime_sculpin", "amber_darter", "dusk_salmon", "sunscale_pike",
+		"rimefin_cisco"],
 	"Job": ["quartz", "thermal_quartz", "moon_opal", "crater_garnet", "void_sapphire", "lunar_agate", "anorthosite",
 		"moon_olivine", "regolith_jasper", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel",
 		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode"],
@@ -111,7 +117,11 @@ const STOCK := {
 	# ready-made, at about two and a half times what it costs to craft; real-wood planks after his 4
 	"Tobbin": [["guest_bed", 120, ""], ["fine_guest_bed", 300, ""], ["guest_armchair", 90, ""], ["guest_dresser", 160, ""],
 		["guest_wardrobe", 230, ""], ["guest_desk", 160, ""], ["bedside_lamp", 75, ""], ["guest_bookshelf", 180, ""],
-		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 60, "tobbin_wood"]],
+		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 60, "tobbin_wood"],
+		# his wood furniture line (30 Nov): once Okko's duskwood reaches the station (the Warden's Kindling bundle),
+		# Tobbin makes Everlight's duskwood pieces too, and sells the wood itself
+		["dusk_table", 260, "timber"], ["dusk_chair", 110, "timber"], ["dusk_bench", 180, "timber"],
+		["dusk_bed", 400, "timber"], ["dusk_wardrobe", 360, "timber"], ["hardwood", 45, "timber"]],
 	# Everlight Falls (29 Nov, docs: echo-landing-everlight-cast). Okko: axes and wood at the saw shed. Corvin: only
 	# things made or grown on Everlight (his duskwood furniture recipes come when crafting them is built). Moro:
 	# tea at the stream bar, the rod and bait, and he buys every fish (29 Nov). He still sells the cave trout and
@@ -128,7 +138,10 @@ const STOCK := {
 		["nightwood_carving", 1200, "week:0"], ["glowmoth_case", 900, "week:1"], ["gloam_pearl", 1500, "week:2"],
 		["singing_crystal", 1400, "week:3"]],
 	"Moro": [["fishing_rod", 300, ""], ["bait", 4, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
-		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""]],
+		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""],
+		# his fish recipes and a fish tank for the hotel (30 Nov)
+		["recipe:smoked_trout", 150, ""], ["recipe:carp_cakes", 150, ""], ["recipe:perch_chowder", 200, ""],
+		["recipe:pike_pie", 300, ""], ["recipe:plank_salmon", 350, ""], ["fish_tank", 650, ""]],
 }
 
 # The shops' names on the screen, and a line from the keeper when it opens.
@@ -197,12 +210,20 @@ const COOKING := [
 	{"makes": "cassoulet", "needs": {"sky_bean": 1, "synth_protein": 1, "void_onion": 1}},
 	{"makes": "bouillabaisse", "needs": {"cave_trout": 1, "thermal_crayfish": 1, "star_tomato": 1}},
 	{"makes": "space_bourguignon", "needs": {"synth_protein": 1, "dust_carrot": 1, "cooking_wine": 1}},
+	# Moro's fish dishes (30 Nov; he sells the recipes at the stream bar)
+	{"makes": "smoked_trout", "needs": {"dusk_trout": 1, "hardwood": 1}},
+	{"makes": "carp_cakes", "needs": {"moon_carp": 1, "flour": 1}},
+	{"makes": "perch_chowder", "needs": {"twilight_perch": 1, "crater_potato": 1, "milk_powder": 1}},
+	{"makes": "pike_pie", "needs": {"sunscale_pike": 1, "flour": 1, "milk_powder": 1}},
+	{"makes": "plank_salmon", "needs": {"dusk_salmon": 1, "hardwood": 1}},
 ]
 # The French dishes' names, for the recipe rows before you know them.
 const RECIPE_NAMES := {
 	"croissant": "Croissants", "french_onion_soup": "French onion soup", "quiche_aux_poireaux": "Quiche aux poireaux",
 	"ratatouille": "Ratatouille", "creme_brulee": "Crème brûlée", "cassoulet": "Cassoulet",
 	"bouillabaisse": "Bouillabaisse", "space_bourguignon": "Boeuf bourguignon",
+	"smoked_trout": "Smoked dusk trout", "carp_cakes": "Carp cakes", "perch_chowder": "Perch chowder",
+	"pike_pie": "Pike pie", "plank_salmon": "Plank-roast salmon",
 }
 
 # ---------------------------------------------------------------- wearables

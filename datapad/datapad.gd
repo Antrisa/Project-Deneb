@@ -37,7 +37,7 @@ const APRICOT := "#deaa80"
 const DARK := "#363d36"
 const TEAL := "#69877d"
 const TABS := ["Inventory","Crafting","Skills","Crew","Map","Journal","System"]
-const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"mod_requests","System":"mod_preferences","Relics":"mod_custodians"}
+const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"mod_requests","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner"}
 const TAB_NAMES := ["Inventory","Crafting","Skills","NPC relations","Map","Quests","Settings"]
 const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"]
 # Weapons and tools live on the quick slots (the hotbar), so the gear page has no slots for them (22 Nov).
@@ -54,6 +54,9 @@ var skills: Array = Sample.SKILLS.duplicate(true)
 var skill_index := 0
 var custodians: Array = []     # the Custodians you've found and their bundles (main.gd reliquary_list, by the bridge)
 var relic_index := 0
+var fish_log: Array = []                 # the Fish page (30 Nov): [id, name, caught, where, when, fight, desc]
+var fish_index := 0
+var _fish_parent := "Inventory"
 var bundle_index := 0
 var _relic_parent := "Inventory"
 var _overlay := ""
@@ -251,7 +254,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar"]:
+	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -266,13 +269,13 @@ func show_page(key: String) -> void:
 	menu_changed.emit(page)
 
 func show_dialogue(speaker: String, message: String, portrait_key: String = "") -> void:
-	_return_page = page if (page in TABS or page=="Relics") else "HUD"
+	_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
 	dialogue = {"speaker":speaker,"lines":_dialogue_pages(message),"index":0,"portrait":portrait_key}
 	show_page("Dialogue")
 
 func show_shop(merchant: String, tabs: Array, keep_place := false) -> void:
 	if page!="Shop":
-		_return_page = page if (page in TABS or page=="Relics") else "HUD"
+		_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
 	shop_name = merchant
 	shop_tabs = tabs.duplicate(true)
 	if not keep_place:
@@ -291,7 +294,7 @@ func _shop_rows() -> Array:
 	return shop_tabs[shop_tab][1]
 
 func show_storage(title: String, chest_list: Array, bag_list: Array) -> void:
-	_return_page = page if (page in TABS or page=="Relics") else "HUD"
+	_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
 	storage_name = title
 	storage_page_bag = 0
 	storage_page_chest = 0
@@ -359,7 +362,7 @@ func show_recap(day_label: String, earned: int, spent: int) -> void:
 	recap_open=-1
 	for i in recap_cats.size():
 		if bool(recap_cats[i].get("hotel",false)): recap_open=i     # a hotel night: open the hotel's line
-	_return_page = page if (page in TABS or page=="Relics") else "HUD"
+	_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
 	recap = {"day":day_label,"earned":earned,"spent":spent}
 	show_page("Recap")
 
@@ -407,6 +410,7 @@ func refresh() -> void:
 			"Inventory": _inventory()
 			"Skills": _skills_page()
 			"Relics": _relic_page()
+			"Fish": _fish_page()
 			"Crafting": _craft()
 			"Map": _map_page()
 			"Journal": _journal()
@@ -653,6 +657,7 @@ func _shell() -> void:
 	if hints: _txt(171,390,"1-8  QUICK SLOT     TAB  DATAPAD     ESC  BACK","micro",MUTED)
 	_btn("back",642,388,65,19,"Close")
 	_side_tab("relictab",142,"relic","Relics",page=="Relics")
+	_side_tab("fishtab",190,"fish","Fish",page=="Fish")
 	if page=="Inventory":
 		_side_tab("trash",263,"trash","Trash",false,item_selection!="")
 
@@ -925,6 +930,55 @@ func _skills_page() -> void:
 	_rect(415,312,282,10,"#d6d3c5")
 	_rect(415,312,roundi(282.0*current/goal),10,"#64836f")
 	_txt(415,333,"%d XP to level %d"%[goal-current,int(chosen.level)+1],"body",MUTED)
+
+func _toggle_fish() -> void:
+	if page=="Fish":
+		show_page(_fish_parent)
+	else:
+		_fish_parent=page if page!="Relics" else _relic_parent
+		show_page("Fish")
+
+# The fish log (30 Nov): every fish in a grid, dark until you've caught one; where and when each bites on the right.
+func _fish_page() -> void:
+	_tab_titles("Fish log","Details",420)
+	if fish_log.is_empty():
+		_txt(69,153,"No fish known","body",MUTED)
+		return
+	fish_index=clampi(fish_index,0,fish_log.size()-1)
+	var caught:=0
+	for f in fish_log:
+		if int(f[2])>0:caught+=1
+	_txt(69,137,"%d / %d CAUGHT" % [caught,fish_log.size()],"micro",MUTED)
+	for i in fish_log.size():
+		var f:Array=fish_log[i]
+		var x:=69+(i%8)*40
+		var y:=152+floori(i/8.0)*44
+		var on:=i==fish_index
+		_rect(x,y,36,40,"#eddbc7" if on else "#eae9df")
+		_bevel(x,y,36,40,"#fffdf6","#c9c0ae")
+		if on:_rect(x,y+37,36,3,ORANGE)
+		_img(str(f[0]),x+3,y+4,30,30,"#ffffff" if int(f[2])>0 else "#3b3833")
+		_hit("fish/"+str(i),x,y,36,40)
+	var sel:Array=fish_log[fish_index]
+	var known:=int(sel[2])>0
+	_img("crew_photo",420,146,52,53)
+	_img(str(sel[0]),424,150,44,44,"#ffffff" if known else "#3b3833")
+	_txt(484,148,str(sel[1]) if known else "???","mid")
+	_txt(485,172,("CAUGHT %d" % int(sel[2])) if known else "NOT CAUGHT YET","micro",TEAL if known else MUTED)
+	_txt(485,186,"FIGHT","micro",MUTED)
+	_stars(520,186,float(sel[5]),5)
+	_rect(420,210,277,1,RULE)
+	_txt(420,218,"WHERE","micro",MUTED)
+	_wrap(420,232,277,str(sel[3]),"label",INK,14)
+	_txt(420,266,"WHEN","micro",MUTED)
+	_wrap(420,280,277,str(sel[4]),"label",INK,14)
+	if known:
+		_rect(420,312,277,1,RULE)
+		_wrap(420,320,277,str(sel[6]),"label",MUTED,14)
+
+func set_fish_log(list: Array) -> void:
+	fish_log=list.duplicate(true)
+	if page=="Fish":refresh()
 
 func _relic_page() -> void:
 	# The Custodians' bundles (24 Nov, docs/story/CUSTODIANS.md). Each item row: [name, needed, given, in your pack].
@@ -1630,6 +1684,7 @@ func _back() -> void:
 	match page:
 		"Map": show_page(_map_parent);_map_parent="HUD"
 		"Relics": show_page(_relic_parent)
+		"Fish": show_page(_fish_parent)
 		"HUD": show_page("Pause")
 		"System":show_page(_system_parent);_system_parent="HUD"
 		"Pause","Emotes":show_page("HUD")
@@ -1748,6 +1803,8 @@ func _activate(id: String) -> void:
 			show_page(arg)
 			return
 		"relictab": _toggle_relics();return
+		"fishtab": _toggle_fish();return
+		"fish": fish_index=arg.to_int()
 		"trash":
 			_held=-1
 			if page=="Inventory" and catalog.has(item_selection):_open_overlay("trash",item_selection)

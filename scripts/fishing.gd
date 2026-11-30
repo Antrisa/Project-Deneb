@@ -20,16 +20,27 @@ const TILE := 16
 const WATER := "Y"                     # the floor letter for water (map_data.gd)
 const WATERS := {"agri": "pond", "east": "pond", "lake": "lake", "tidelight": "stream", "timber": "stream",
 	"upperlake": "upper"}
-# [item, weight, when]: when is "" (any time), "night" (20:00-06:00) or "deep" (the float out in open water)
+# [item, weight, when]: when is "" (any time), "night" (20:00-06:00), "deep" (the float out in open water), "warm"
+# (spring and summer) or "cold" (autumn and winter). Zachary, 30 Nov: "different fish for each season, maybe just 2
+# season varieties, spring summer, fall-winter": each water has one of each.
 const FISH := {
-	"pond": [["cave_trout", 40.0, ""], ["moon_carp", 30.0, ""], ["thermal_crayfish", 20.0, ""], ["ghost_koi", 7.0, "night"]],
+	"pond": [["cave_trout", 40.0, ""], ["moon_carp", 30.0, ""], ["thermal_crayfish", 20.0, ""], ["ghost_koi", 7.0, "night"],
+		["lily_sunfish", 30.0, "warm"], ["frostfin_dace", 30.0, "cold"]],
 	"lake": [["cave_trout", 25.0, ""], ["blind_cavefish", 30.0, ""], ["thermal_crayfish", 20.0, ""],
-		["lantern_eel", 12.0, "deep"], ["abyssal_king_crab", 5.0, "deep"], ["ancient_coelacanth", 1.2, "deep"]],
-	"stream": [["dusk_trout", 50.0, ""], ["twilight_perch", 35.0, ""], ["thermal_crayfish", 10.0, ""]],
-	"upper": [["dusk_trout", 25.0, ""], ["twilight_perch", 25.0, ""], ["moonscale_char", 35.0, ""], ["duskfin", 4.0, "night"]],
+		["lantern_eel", 12.0, "deep"], ["abyssal_king_crab", 5.0, "deep"], ["ancient_coelacanth", 1.2, "deep"],
+		["glow_tetra", 22.0, "warm"], ["rime_sculpin", 16.0, "cold"]],
+	"stream": [["dusk_trout", 50.0, ""], ["twilight_perch", 35.0, ""], ["thermal_crayfish", 10.0, ""],
+		["amber_darter", 30.0, "warm"], ["dusk_salmon", 18.0, "cold"]],
+	"upper": [["dusk_trout", 25.0, ""], ["twilight_perch", 25.0, ""], ["moonscale_char", 35.0, ""], ["duskfin", 4.0, "night"],
+		["sunscale_pike", 16.0, "warm"], ["rimefin_cisco", 26.0, "cold"]],
 }
+const WARM := ["Spring", "Summer"]
 const JUNK := {"pond": "scrap", "lake": "scrap", "stream": "hardwood", "upper": "hardwood"}
 const JUNK_CHANCE := 0.07
+
+const BridgeScript = preload("res://scripts/datapad_bridge.gd")
+const ItemData = preload("res://scripts/item_data.gd")
+const MapData = preload("res://scripts/map_data.gd")
 
 enum { IDLE, CAST, WAIT, BITE, REEL }
 
@@ -219,6 +230,7 @@ func _pick_fish() -> String:
 		return JUNK[water]
 	var hour: int = int(main.minutes) / 60 % 24
 	var night: bool = hour >= 20 or hour < 6
+	var warm: bool = warm_now(main.day)
 	var pool: Array = []
 	var total := 0.0
 	for f in FISH[water]:
@@ -226,6 +238,8 @@ func _pick_fish() -> String:
 		if when == "night" and not night:
 			continue
 		if when == "deep" and not deep:
+			continue
+		if (when == "warm" and not warm) or (when == "cold" and warm):
 			continue
 		if not ItemData.ITEMS.has(f[0]):
 			continue
@@ -237,6 +251,11 @@ func _pick_fish() -> String:
 		if r <= 0.0:
 			return f[0]
 	return pool[0][0] if not pool.is_empty() else JUNK[water]
+
+
+# Spring and summer are the warm half of the year; autumn and winter the cold half.
+static func warm_now(d: int) -> bool:
+	return str(BridgeScript.season_date(d)[0]) in WARM
 
 
 # Use pressed while fishing (or any key: nothing else happens while the line is out). True when it was ours.

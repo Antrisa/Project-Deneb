@@ -636,3 +636,4 @@ log_seat_s.png
 log_seat_n.png
 stump_e.png
 stump_w.png
+fish_tank.png

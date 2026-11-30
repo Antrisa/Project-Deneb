@@ -20,7 +20,7 @@ const GROUPS := {
 	"@flower": ["sun_lily", "ember_aster"],
 	"@dish": ["moon_wheat_bread", "crater_potato_mash", "star_tomato_soup", "mess_hall_stew", "station_breakfast",
 		"croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille", "creme_brulee", "cassoulet",
-		"bouillabaisse", "space_bourguignon"],
+		"bouillabaisse", "space_bourguignon", "smoked_trout", "carp_cakes", "perch_chowder", "pike_pie", "plank_salmon"],
 	"@drink": ["house_tea", "iced_moon_tea", "ginger_brew", "spacer_fizz", "night_watch", "anchor_tonic",
 		"captains_reserve", "garden_cordial", "comet_float", "nebula_wine"],
 	"@gem": ["moon_opal", "crater_garnet", "void_sapphire", "fire_opal", "spinel", "gloam_pearl"],

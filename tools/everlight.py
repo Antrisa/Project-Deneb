@@ -315,6 +315,8 @@ def build(g):
                    {(xx, yy) for p_ in rooms[k].props for xx in range(p_[1], p_[1] + p_[3]) for yy in range(p_[2], p_[2] + p_[4] + 1)}
 
     def stand(area, x, y, who):
+        if area.endswith('!'):                               # a spot on the station, in today's coordinates (build.py moved)
+            return x, y
         if area == 'tidelight' and (x, y) in FIRE_SEATS:      # a seat at the campfire: theirs, exactly
             assert taken.get((area, x, y), who) == who, ('two on one fire seat', who, x, y)
             taken[(area, x, y)] = who
@@ -389,6 +391,39 @@ def build(g):
         "Garo": [({"days": [5]}, "23:00", None)],
         "Ilvessa": [({"days": [5]}, "23:00", None)],
     }
+    # ---- once the story opens things up (30 Nov; docs: echo-landing-everlight-cast, "Later")
+    # The shuttle: they wait on the apron, then are at the station's Gate 2 (people take the shuttle off-screen, as
+    # the game has no shuttle ride for residents), and the same back. Station spots are in today's coordinates ("!").
+    APRON = out(LANDING[0] + 3, LANDING[1] - 1)
+    days["Tav'rin"].append((
+        # The Ward done (the Warden goes home): on Saturdays Tav'rin takes the shuttle to spar with Vzz'ket at the
+        # cavern gate, eats with him in the mess, and is back for the fire
+        {"days": [5], "flags": ["warden_home"]}, "23:00",
+        [("07:00", inside("Tav'rin", 'table'), "d", "eat"), ("08:30", APRON, "u", "idle"),
+         ("09:00", ('west!', (23, 29)), "r", "idle"), ("09:30", ('mine!', (10, 27)), "l", "work"),
+         ("13:00", ('mess!', (15, 11)), "u", "eat"), ("14:00", ('mine!', (10, 27)), "l", "work"),
+         ("16:30", ('west!', (23, 29)), "l", "idle"), ("17:00", APRON, "d", "idle"),
+         ("18:00", seat["Tav'rin"], "d", "eat"), ("19:30", seat["Tav'rin"], "d", "idle"), ("22:30", inside("Tav'rin"), "u", "idle")]))
+    days["Okko"].append((
+        # Okko's timber reaches the station (the Warden's Kindling bundle): on Saturdays he takes the shuttle and spends
+        # the day at Tobbin's workshop on the Promenade, talking wood
+        {"days": [5], "flags": ["timber_trade"]}, "23:00",
+        [("07:00", inside('Okko', 'table'), "u", "eat"), ("08:00", APRON, "u", "idle"),
+         ("08:30", ('west!', (25, 29)), "r", "idle"), ("09:00", ('main!', (103, 118)), "l", "idle"),
+         ("12:00", ('mess!', (14, 12)), "u", "eat"), ("13:00", ('main!', (103, 118)), "l", "idle"),
+         ("16:30", ('west!', (25, 29)), "l", "idle"), ("17:00", APRON, "d", "idle"),
+         ("18:00", seat['Okko'], "l", "eat"), ("19:30", seat['Okko'], "l", "idle"), ("22:30", inside('Okko'), "u", "idle")]))
+    # The ward lamps lit along Nightfall's paths: on weekday evenings Tav'rin drills and old Garo keeps watch in the
+    # Warden's clearing, after supper at the fire
+    CLEAR = WARDEN
+    days["Tav'rin"].append((
+        {"days": [0, 1, 2, 3, 4], "flags": ["ward_lamps"]}, None,
+        [st for st in week["Tav'rin"] if st[0] < "19:00"] +
+        [("19:00", ('nightfall', (CLEAR[0] - 4, CLEAR[1] + 4)), "r", "work"), ("21:30", inside("Tav'rin"), "u", "idle")]))
+    days["Garo"].append((
+        {"days": [0, 1, 2, 3, 4, 6], "flags": ["ward_lamps"]}, None,
+        [st for st in week['Garo'] if st[0] < "19:00"] +
+        [("19:00", ('nightfall', (CLEAR[0] + 3, CLEAR[1] + 4)), "l", "work"), ("21:15", inside('Garo'), "u", "idle")]))
 
     def resolve(who, stops):
         rows = []

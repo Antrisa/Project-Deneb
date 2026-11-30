@@ -3786,11 +3786,18 @@ def walk_length(src, dst):
     raise AssertionError(("no way between", src, dst))
 
 
+def _on_everlight(a):
+    return a in ("tidelight", "upperlake", "timber", "nightfall") or a.startswith("el_")
+
+
 LONGEST_WALK = ["", 0]
 for who, rows in every_day():
     for i, e in enumerate(rows):
         prev = rows[i - 1]
-        steps = walk_length((prev[1], prev[2], prev[3]), (e[1], e[2], e[3]))
+        if _on_everlight(prev[1]) != _on_everlight(e[1]):
+            steps = 0                   # the shuttle between Everlight and the station (30 Nov): no walk to time
+        else:
+            steps = walk_length((prev[1], prev[2], prev[3]), (e[1], e[2], e[3]))
         if steps > LONGEST_WALK[1]:
             LONGEST_WALK = [who, steps]
         if e[6] == "eat" and i > 0:
