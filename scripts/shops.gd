@@ -250,6 +250,10 @@ func on_action(action: String) -> void:
 		"cook1": _cook(id, 1)
 		"cook5": _cook(id, 5)
 		"room", "lunch": world.hotel.on_action(verb, id)
+		"build", "deskstore":
+			shop = ""                          # the desk's page gives way to build mode, or the desk's storage
+			world.hotel.on_action(verb, id)
+			return
 		"upgrade": _upgrade(id)
 		"pad":
 			shop = ""

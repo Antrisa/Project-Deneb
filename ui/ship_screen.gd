@@ -155,6 +155,12 @@ func _gui_input(event: InputEvent) -> void:
 			on_click.call(hover_id, mouse, press.button_index)
 
 
+# A point in this control's own space (the screen's 640 x 360) as a page position: lets a screen pin page drawing
+# to something in the world (scripts/hotel_builder.gd's room boxes).
+func page_from_local(p: Vector2) -> Vector2:
+	return _layout.affine_inverse() * p
+
+
 func hit_at(p: Vector2) -> String:
 	for j in range(hits.size() - 1, -1, -1):
 		if (hits[j][1] as Rect2).has_point(p):

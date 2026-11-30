@@ -173,7 +173,8 @@ func sync(modal: bool) -> void:
 	var page_open: bool = blocking()
 	pad.set_process_input(page_open or not modal)
 	# Cutscenes play without the HUD, as in Stardew (24 Nov): just the scene and the talk box.
-	var scene_on: bool = world.cutscene != null and world.cutscene.running
+	var scene_on: bool = (world.cutscene != null and world.cutscene.running) \
+			or (world.hotel_builder != null and world.hotel_builder.open)     # (and building the hotel, 30 Nov)
 	if bool(pad.hud_hidden) != scene_on:
 		pad.hud_hidden = scene_on
 		pad.refresh()

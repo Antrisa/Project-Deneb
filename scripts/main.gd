@@ -60,6 +60,8 @@ const ShopData = preload("res://scripts/shop_data.gd")
 var shops                          # scripts/shops.gd
 const HotelScript = preload("res://scripts/hotel.gd")   # S.A.R.A.'s hotel: guest rooms, grading, the desk (24 Nov)
 var hotel                          # scripts/hotel.gd
+const HotelBuilder = preload("res://scripts/hotel_builder.gd")   # building the hotel from the desk, zoomed out (30 Nov)
+var hotel_builder                  # scripts/hotel_builder.gd
 const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
 var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
 var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
@@ -817,6 +819,9 @@ func _ready() -> void:
 	hotel = HotelScript.new()
 	hotel.setup(self)
 	add_child(hotel)
+	hotel_builder = HotelBuilder.new()
+	hotel_builder.world = self
+	add_child(hotel_builder)
 	if datapad != null and datapad.pad != null:
 		datapad.pad.shop_action.connect(shops.on_action)
 	link = NetScript.new()
@@ -1124,6 +1129,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if repair_view != null and repair_view.open:
 		repair_view.handle_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if hotel_builder != null and hotel_builder.open:
+		hotel_builder.handle_input(event)      # its clicks go to its own page (scripts/hotel_builder.gd)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("new_game"):
@@ -4943,25 +4952,71 @@ func _build(item: String) -> void:
 		return
 	var spec: Dictionary = PLACEABLE[item]
 	var t0: Vector2i = farm_target()
+	var why: String = place_blocked(item, t0)
+	if why != "":
+		sfx("deny")
+		_toast(why)
+		return
+	var key: String = place_piece(item, t0)
+	_give(item, -1)
+	sfx("crate_hit", 1.1, -6.0)
+	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
+	if item == "plankton_vat":
+		_vat_start(key, current_area, placed_nodes[key]["thing"]["pos"])
+
+
+# Why a piece can't be set down here with its top-left tile on t0 ("" if it can): its tiles run right and down from
+# t0, and each must be open floor. Pieces don't stack (a wall over a door was possible before 30 Nov), except that
+# a rug goes under furniture, and furniture onto a rug. Used by _build and the hotel's build mode
+# (scripts/hotel_builder.gd).
+func place_blocked(item: String, t0: Vector2i) -> String:
+	if not PLACEABLE.has(item):
+		return "That can't be set down"
+	var spec: Dictionary = PLACEABLE[item]
 	var here: Vector2i = _player_tile()
+	var under := {}
+	for key in placed_nodes:
+		var info: Dictionary = placed_nodes[key]
+		if str(info["thing"]["area"]) != current_area:
+			continue
+		for tt in info["tiles"]:
+			if not under.has(tt):
+				under[tt] = []
+			under[tt].append(str(info["thing"]["item"]))
+	var rug: bool = _is_rug(item)
+	var no_room := "No room there (it needs %d x %d clear tiles, going right and down)" % [int(spec["w"]), int(spec["h"])]
 	for dy in int(spec["h"]):
 		for dx in int(spec["w"]):
 			var tt := t0 + Vector2i(dx, dy)
+			var on_tile: Array = under.get(tt, [])
+			for on in on_tile:
+				if rug == _is_rug(str(on)):
+					return "Something's already there"
+				if rug and (bool(PLACEABLE[on].get("wall", false)) or bool(PLACEABLE[on].get("door", false))):
+					return "Something's already there"     # a rug slides under furniture, not under a wall or a door
+			if rug and not on_tile.is_empty():
+				continue
 			if tt == here or farm.has(tt) or beds.get(current_area, {}).has(tt) \
 					or solid_at(Vector2(tt.x * TILE + 8, tt.y * TILE + 8)):
-				sfx("deny")
-				_toast("No room there (it needs %d x %d clear tiles, going right)" % [int(spec["w"]), int(spec["h"])])
-				return
+				return no_room
+	return ""
+
+
+# A rug: walked over, and not a door.
+func _is_rug(item: String) -> bool:
+	var spec: Dictionary = PLACEABLE.get(item, {})
+	return bool(spec.get("walk", false)) and not bool(spec.get("door", false))
+
+
+# Sets a piece down here (place_blocked said it fits), tells the other player, and returns its key. Taking the item
+# from wherever it came from is the caller's job.
+func place_piece(item: String, t0: Vector2i) -> String:
 	var e := {"item": item, "area": current_area, "x": t0.x, "y": t0.y}
 	placed.append(e)
 	_spawn_placed(e)
 	if link != null:
 		link.send_placed(e)
-	_give(item, -1)
-	sfx("crate_hit", 1.1, -6.0)
-	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
-	if item == "plankton_vat":
-		_vat_start(_placed_key(e), current_area, placed_nodes[_placed_key(e)]["thing"]["pos"])
+	return _placed_key(e)
 
 
 func _spawn_placed(e: Dictionary) -> void:
@@ -5433,7 +5488,7 @@ func chest_items(key: String) -> Dictionary:
 
 # Move a whole stack between the bag and a chest.
 func chest_move(key: String, item: String, to_chest: bool) -> void:
-	if key == "" or (not placed_nodes.has(key) and key != HotelScript.PANTRY):     # or the hotel's pantry
+	if key == "" or (not placed_nodes.has(key) and not key in [HotelScript.PANTRY, HotelScript.DESK_STORE]):   # or the hotel's
 		return
 	var c: Dictionary = chest_items(key).duplicate()
 	if to_chest:
@@ -6316,10 +6371,10 @@ func _toast(msg: String) -> void:
 func _process(delta: float) -> void:
 	if music_director != null:
 		music_director.update(delta)
-	var paused: bool = (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
+	var paused: bool = (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
-		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
+		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping   # (co-op: in bed, waiting for your partner)
 	tint.color = _light_color()
 	if twilight != null:

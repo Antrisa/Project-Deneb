@@ -30,6 +30,9 @@ extends Node
 #     as the pantry allows, the guests in the best rooms first (_cook_lunch). A served guest's lunch scores
 #     lunch_score(dish), up to 1.5 stars; anyone it can't feed eats a ration pack (0). So the pantry has to be
 #     stocked by Thursday night for Friday. The day summary says how lunch went.
+# Build mode (30 Nov): "Build" on the desk's Rooms tab pulls the camera back over the whole hotel to build and
+#   furnish from there (scripts/hotel_builder.gd), with pieces from your pack and the desk's own storage (DESK_STORE),
+#   or made on the spot from materials. Every closed room shows its grade in a box over it.
 # F2 (debug builds): the hotel test kit (see debug_kit), then F2 again ends the day, to step through a weekend.
 #
 # Not run in Godot yet; written to be checked by Zachary.
@@ -78,6 +81,7 @@ const GUESTS_BY_STARS := [0, 2, 4, 8, 14, 20]              # how many come each 
 const FIVE_STAR_PERK := 1.2         # Stu's 8, Five-Star Partner: base pay x1.2 (your share of the tips)
 const LINENS_COMFORT := 0.2         # Sesska's 8, Void-Silk Linens: every guest bed's room is this much comfier
 const PANTRY := "hotel:pantry"      # the kitchen's store, in main.gd chests (saved and shared like the chests)
+const DESK_STORE := "hotel:desk"    # the desk's own storage: materials and pieces for build mode (scripts/hotel_builder.gd)
 const LUNCH_MAX := 1.5
 const TOP_DISH := "space_bourguignon"   # the whole 1.5 stars (Zachary: "beuf borgingion best dish in the game")
 const ACTIVITIES_FOR_NOW := 0.5     # until activities (stage 4): the lounge as it is
@@ -548,6 +552,13 @@ func desk_tabs() -> Array:
 			[["room/" + id, "Close" if is_open(id) else "Open", bool(g["rentable"])]], [float(g["total"]), 3]])
 	if rows.is_empty():
 		rows.append(["hotel_wall", "No guest rooms yet", "Build in the guest wings: walls on every side, a door, and a bed inside", "", []])
+	# build mode (30 Nov): the whole hotel from here, with what's in your pack and the desk's storage
+	var stored := 0
+	var desk: Dictionary = world.chest_items(DESK_STORE)
+	for id in desk:
+		stored += int(desk[id])
+	rows.insert(0, ["hotel_door", "Build and furnish", "Build from here, with your pack and the desk",
+		"Desk: %d thing%s" % [stored, "" if stored == 1 else "s"], [["build/open", "Build", true], ["deskstore/open", "Storage", true]]])
 	var about: Array = [
 		["guest_bed", "%d room%s ready for guests" % [ready, "" if ready == 1 else "s"],
 			_arrival_text(), "", []],
@@ -583,7 +594,11 @@ func _arrival_text() -> String:
 
 
 func on_action(verb: String, id: String) -> void:
-	if verb == "room":
+	if verb == "build":
+		world.hotel_builder.start()
+	elif verb == "deskstore":
+		world._open_chest(DESK_STORE, "Desk storage")
+	elif verb == "room":
 		toggle(id)
 	elif verb == "lunch":
 		lunch_dish = "" if id == "none" else id
