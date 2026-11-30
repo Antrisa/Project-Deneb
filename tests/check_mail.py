@@ -93,6 +93,11 @@ for ev_id, ev in heart['EVENTS'].items():
             sent.setdefault(s[1], []).append(ev_id)
 for m in re.finditer(r'send_mail\("([^"]+)"', (ROOT / 'scripts/main.gd').read_text()):
     sent.setdefault(m.group(1), []).append('main.gd')
+# letters listed in a main.gd table that _deliver_mail sends from (const ..._MAIL := {...}; Everlight's friends)
+for m in re.finditer(r'const \w+_MAIL := \{(.*?)\}\n', (ROOT / 'scripts/main.gd').read_text(), re.S):
+    for lid in re.findall(r'"(\w+)"', m.group(1)):
+        if lid in LETTERS:
+            sent.setdefault(lid, []).append('main.gd table')
 # a festival's letter, sent the morning after its main event (scripts/festival_data.gd "mail")
 for fid, fest in gd_consts(ROOT / 'scripts/festival_data.gd').get('FESTIVALS', {}).items():
     if fest.get('mail'):

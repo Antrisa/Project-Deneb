@@ -622,6 +622,109 @@ const LETTERS := {
 		],
 		"sign": "Tav'rin (hunter)",
 	},
+	# Everlight's friends (30 Nov, Zachary: no heart events for the other five, "maybe just letters for now"): Okko,
+	# Moro, Garo, Ilvessa and Corvin each write once you reach 4 hearts with them and again at 8, with a gift.
+	"el_okko_4": {
+		"from": "Okko",
+		"title": "Saplings",
+		"body": [
+			"Two duskwood saplings, from the stand behind the saw shed. Plant them somewhere the light is soft.",
+			"A tree is a promise you make to someone you won't meet. That's what my mother said. She also said measure four times. She said a lot of things.",
+		],
+		"sign": "Okko",
+		"gift": {"duskwood_sapling": 2},
+	},
+	"el_okko_8": {
+		"from": "Okko",
+		"title": "An axe of your own",
+		"body": [
+			"I don't lend my axes. Not to anyone. Ask Garo.",
+			"So here's one that isn't mine. Steel head, duskwood haft, balanced on my own finger. It's yours. Look after it and it'll look after you.",
+		],
+		"sign": "Okko",
+		"gift": {"steel_axe": 1},
+	},
+	"el_moro_4": {
+		"from": "Moro",
+		"title": "Bait",
+		"body": [
+			"You fish like you mean it. Not many do.",
+			"Here's some of the good bait. Don't tell Tav'rin. He'll want some.",
+		],
+		"sign": "Moro",
+		"gift": {"glow_bait": 10},
+	},
+	"el_moro_8": {
+		"from": "Moro",
+		"title": "A rod",
+		"body": [
+			"I made two of these the winter after the storm. One for me, one for the boy. The boy uses a spear.",
+			"It's done thirty years of nothing. Time it caught something. Take it.",
+		],
+		"sign": "Moro",
+		"gift": {"duskwood_rod": 1},
+	},
+	"el_garo_4": {
+		"from": "Old Garo",
+		"title": "Medicine",
+		"body": [
+			"You'll get hurt in Nightfall. Everyone does. I did. Twice. Three times. The third doesn't count.",
+			"Keep these on you. Don't be brave. Brave is for people with spare legs.",
+		],
+		"sign": "Garo",
+		"gift": {"medpack": 2},
+	},
+	"el_garo_8": {
+		"from": "Old Garo",
+		"title": "The crystal that listened",
+		"body": [
+			"I've told everyone in this village about the crystal that listened. Nobody believes me. You might.",
+			"I brought one piece of it back. I've never shown anyone. It's yours now. Hold it to your ear on a quiet night.",
+		],
+		"sign": "Garo",
+		"gift": {"void_sapphire": 1},
+	},
+	"el_ilvessa_4": {
+		"from": "Elder Ilvessa",
+		"title": "Tea",
+		"body": [
+			"{name},",
+			"I've noticed you always take a second cup at my table. So: a tin of the house blend. The leaves are from the same bush my mother planted the year we landed.",
+		],
+		"sign": "Ilvessa",
+		"gift": {"house_tea": 3},
+	},
+	"el_ilvessa_8": {
+		"from": "Elder Ilvessa",
+		"title": "For the beacon",
+		"body": [
+			"{name},",
+			"For years I climbed the mast and wondered if anyone was listening. Someone was. You came.",
+			"This pearl was the first thing we found in the Upper Lake. I've kept it by the beacon key ever since. It's time it went to someone who answers.",
+		],
+		"sign": "Ilvessa",
+		"gift": {"gloam_pearl": 1},
+	},
+	"el_corvin_4": {
+		"from": "Corvin",
+		"title": "On the house",
+		"body": [
+			"My best customer! (You're my only customer from off-world. Still counts.)",
+			"A firefly jar, on the house. Don't tell anyone I give things away. It's terrible for business.",
+		],
+		"sign": "Corvin",
+		"gift": {"firefly_jar": 1},
+	},
+	"el_corvin_8": {
+		"from": "Corvin",
+		"title": "Not for sale",
+		"body": [
+			"This painting has hung in my loft for six years. Everyone's tried to buy it. I always said it wasn't for sale.",
+			"It still isn't. It's a present. Hang it somewhere the sun comes up, so it can see what it's missing.",
+		],
+		"sign": "Corvin",
+		"gift": {"everlight_painting": 1},
+	},
 	# The Fishing Derby (Summer 14, Everlight Falls; scripts/festival_data.gd): Moro's notice the morning before (sent
 	# once you've been to Everlight), and a note the morning after you've fished it.
 	"derby_invite": {

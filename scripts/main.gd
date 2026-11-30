@@ -7780,7 +7780,20 @@ func send_mail(id: String, days: int = 1) -> void:
 
 
 # The morning post: every letter due by today goes in your mailbox. Returns how many came.
+# Everlight's five friends (no heart events, by Zachary's choice): a letter with a gift at 4 hearts and at 8.
+const EL_FRIEND_MAIL := {"Okko": ["el_okko_4", "el_okko_8"], "Moro": ["el_moro_4", "el_moro_8"],
+	"Garo": ["el_garo_4", "el_garo_8"], "Ilvessa": ["el_ilvessa_4", "el_ilvessa_8"],
+	"Corvin": ["el_corvin_4", "el_corvin_8"]}
+
+
 func _deliver_mail() -> int:
+	for who in EL_FRIEND_MAIL:                         # Everlight's friends write at 4 and 8 hearts
+		if persons.has(who):
+			var h: int = int(persons[who]["friendship"]) / FRIEND_PER_HEART
+			if h >= 4:
+				send_mail(str(EL_FRIEND_MAIL[who][0]), 0)
+			if h >= 8:
+				send_mail(str(EL_FRIEND_MAIL[who][1]), 0)
 	if events_seen.has("tidelight_arrival"):           # Everlight's villagers write after you first land
 		send_mail("el_ilvessa_welcome", 0)
 		send_mail("el_corvin_wares", 2)
