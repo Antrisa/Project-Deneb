@@ -72,7 +72,12 @@ var ripples: Array = []                # [position, age]
 # speed (degrees a second)]. Each hit speeds the hand up a little; from fight 4 the hand turns back after a hit.
 const DIAL := {1: [2, 46.0, 34.0, 150.0], 2: [3, 38.0, 30.0, 185.0], 3: [4, 30.0, 26.0, 225.0],
 	4: [5, 24.0, 22.0, 265.0], 5: [6, 18.0, 18.0, 310.0]}
-const STRANDS := 3                     # reds you can afford: the line has three strands
+const STRANDS := 3                     # reds you can afford: the line has three strands (four on the crystal rod)
+# The rods (Zachary, 30 Nov: "morro sells better poles and bait"): [green zone x, hand speed x, strands]. Zaas
+# gives you the plain one; Moro sells the others at his stream bar.
+const RODS := {"fishing_rod": [1.0, 1.0, 3], "duskwood_rod": [1.25, 0.92, 3], "crystal_rod": [1.5, 0.85, 4]}
+# The baits, best first: [item, wait x, rare fish weight x, junk chance x]. One is used a cast.
+const BAITS := [["glow_bait", 0.5, 2.0, 0.5], ["bait", 0.5, 1.0, 1.0]]
 const PRESS_GAP := 0.22                # seconds after a press before the next one counts (no mashing)
 var hand := 0.0                        # degrees clockwise from twelve o'clock
 var hand_dir := 1.0
@@ -83,6 +88,9 @@ var yellow_w := 30.0
 var greens_needed := 2
 var greens := 0
 var strands := STRANDS
+var max_strands := STRANDS
+var rod := "fishing_rod"               # the rod you cast with
+var bait_used: Array = []              # the BAITS row used on this cast, or []
 var press_cool := 0.0
 var flash := 0.0                       # the ring lights up after a press
 var flash_col := Color.WHITE
@@ -135,10 +143,15 @@ func cast() -> void:
 		main._toast("You're too tired to cast.")
 		return
 	main.energy = maxi(0, main.energy - 2)
-	var baited := false
-	if main._count("bait") > 0:
-		main._give("bait", -1)
-		baited = true
+	var held: String = main.slots[main.selected] if main.selected >= 0 and main.selected < main.slots.size() else ""
+	rod = held if RODS.has(held) else "fishing_rod"
+	bait_used = []
+	for b in BAITS:
+		if main._count(str(b[0])) > 0:
+			main._give(str(b[0]), -1)
+			bait_used = b
+			break
+	var baited: bool = not bait_used.is_empty()
 	water = WATERS[main.current_area]
 	var tile: Vector2i = spot
 	deep = _water_around(tile) >= 22
@@ -147,7 +160,7 @@ func cast() -> void:
 	main.player.face(float_at)
 	state = CAST
 	t = 0.0
-	wait = randf_range(4.0, 13.0) * (0.5 if baited else 1.0)
+	wait = randf_range(4.0, 13.0) * (float(bait_used[1]) if baited else 1.0)
 	next_nibble = randf_range(1.2, maxf(1.3, wait - 0.8))
 	main.sfx("fish_cast", randf_range(0.95, 1.05))
 
@@ -252,8 +265,9 @@ func _bite() -> void:
 func _pick_fish() -> String:
 	if randf() < TREASURE_CHANCE:
 		return TREASURE
-	if randf() < JUNK_CHANCE:
+	if randf() < JUNK_CHANCE * (float(bait_used[3]) if not bait_used.is_empty() else 1.0):
 		return JUNK[water]
+	var rare_x: float = float(bait_used[2]) if not bait_used.is_empty() else 1.0
 	var hour: int = int(main.minutes) / 60 % 24
 	var night: bool = hour >= 20 or hour < 6
 	var warm: bool = warm_now(main.day)
@@ -269,8 +283,9 @@ func _pick_fish() -> String:
 			continue
 		if not ItemData.ITEMS.has(f[0]):
 			continue
-		pool.append(f)
-		total += float(f[1])
+		var wt: float = float(f[1]) * (rare_x if int(ItemData.ITEMS[f[0]].get("fish", 1)) >= 4 else 1.0)
+		pool.append([f[0], wt, f[2]])
+		total += wt
 	var r := randf() * total
 	for f in pool:
 		r -= float(f[1])
@@ -315,14 +330,16 @@ func _start_reel() -> void:
 	state = REEL
 	t = 0.0
 	var d: Array = DIAL[clampi(fight, 1, 5)]
+	var gear: Array = RODS.get(rod, RODS["fishing_rod"])
 	greens_needed = int(d[0])
-	green_w = float(d[1])
-	yellow_w = float(d[2])
-	hand_speed = float(d[3])
+	green_w = float(d[1]) * float(gear[0])
+	yellow_w = float(d[2]) * float(gear[0])
+	hand_speed = float(d[3]) * float(gear[1])
+	max_strands = int(gear[2])
 	hand = 0.0
 	hand_dir = 1.0
 	greens = 0
-	strands = STRANDS
+	strands = max_strands
 	press_cool = 0.3
 	flash = 0.0
 	hop = 0.0
@@ -568,8 +585,8 @@ func _draw_ui() -> void:
 	while name_text.length() > 4 and _micro(Vector2.ZERO, name_text, INK, true) > PANEL.x - 40.0:
 		name_text = name_text.substr(0, name_text.length() - 2) + "."     # long names lose their tail
 	_micro(Vector2(-half.x + 8, -half.y + 4), name_text, OCHRE)
-	for i in STRANDS:
-		var sx := half.x - 9.0 - (STRANDS - i) * 7.0
+	for i in max_strands:
+		var sx := half.x - 9.0 - (max_strands - i) * 7.0
 		var ok := i < strands
 		ui.draw_rect(Rect2(sx, -half.y + 9, 5, 2), TEAL if ok else PLATE_RULE)
 		if ok:

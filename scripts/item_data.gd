@@ -455,9 +455,15 @@ const ITEMS = {
 	# stream bar and buys fish (the cave trout and thermal crayfish, above, bite too); Bram has the rod too, for the station's ponds. Icons 183-194
 	# (tools/dev/everlight/fish_icons.py). "fish" items fight on the line: difficulty 1 (lazy) to 5 (wild).
 	"fishing_rod": {"name": "Fishing rod", "icon": 183, "use": "fish",
-			"desc": "A duskwood rod with a steel reel. Face water and cast; when the float dips, strike, then keep the fish in the green."},
+			"desc": "Zaas's old rod. Face water and cast; when the float dips, strike, then press as the needle passes the green."},
+	"duskwood_rod": {"name": "Duskwood rod", "icon": 230, "use": "fish",
+			"desc": "Moro's own make, in springy duskwood with a brass reel. A wider green on the dial, and a slower needle."},
+	"crystal_rod": {"name": "Crystal rod", "icon": 231, "use": "fish",
+			"desc": "A blank grown from Nightfall crystal. The widest green, the slowest needle, and a line with four strands."},
 	"bait": {"name": "Bait", "icon": 184, "use": "",
 			"desc": "A tin of worms. With bait in your pack, fish bite twice as fast (one worm a cast)."},
+	"glow_bait": {"name": "Glow bait", "icon": 232, "use": "",
+			"desc": "Worms rolled in glow plankton. Bites come twice as fast, rare fish twice as often, and less junk. Used before plain bait."},
 	"moon_carp": {"name": "Moon carp", "icon": 185, "use": "", "fish": 2,
 			"desc": "A fat gold carp. The station's ponds were stocked with them long ago."},
 	"ghost_koi": {"name": "Ghost koi", "icon": 186, "use": "", "fish": 4,

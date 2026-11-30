@@ -67,6 +67,17 @@ const LETTERS := {
 		],
 		"sign": "S.A.R.A.",
 	},
+	# Zaas, once the sea under the mine is open (30 Nov, Zachary: "zaas can teach you after doing that"): he
+	# teaches you to fish when you next talk to him (main.gd _zaas_teaches_fishing)
+	"zaas_fishing": {
+		"from": "Zaas",
+		"title": "A SEA. I said so.",
+		"body": [
+			"I have been to the bottom of the mine and seen it with my own eyes. Water, as far as the lamp reaches. A sea, under the station. I will accept apologies from Job in writing.",
+			"A sea needs fishermen, and a captain needs a crew. Come and find me. I have something for you that has waited a very long time to get wet.",
+		],
+		"sign": "Captain Zaas",
+	},
 	# ---- from heart events (the next morning)
 	# Freya 2, The Stubborn Heating Pump
 	"freya_pump": {

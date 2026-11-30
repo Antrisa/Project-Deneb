@@ -56,7 +56,7 @@ const VALUE := {
 	"everlight_painting": 180, "firefly_jar": 50, "wind_chime": 90, "nightwood_carving": 480, "glowmoth_case": 360,
 	"singing_crystal": 560, "gloam_pearl": 600, "sun_lily_seeds": 12, "ember_aster_seeds": 16,
 	# fish (Moro, 29 Nov); the rod and bait are worth little second-hand
-	"fishing_rod": 100, "bait": 1,
+	"fishing_rod": 100, "bait": 1, "duskwood_rod": 500, "crystal_rod": 1500, "glow_bait": 5,
 	"moon_carp": 40, "ghost_koi": 160, "blind_cavefish": 45, "lantern_eel": 190,
 	"abyssal_king_crab": 320, "ancient_coelacanth": 800, "dusk_trout": 40, "twilight_perch": 45, "moonscale_char": 95,
 	"duskfin": 450,
@@ -93,7 +93,7 @@ const STOCK := {
 		# the hotel kitchen's vegetables (29 Nov)
 		["dust_carrot_seeds", 7, ""], ["void_onion_seeds", 10, ""], ["moon_leek_seeds", 14, ""],
 		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
-		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, ""], ["bait", 6, ""]],
+		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
 		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
@@ -137,7 +137,9 @@ const STOCK := {
 		["firefly_jar", 120, ""], ["wind_chime", 220, ""], ["everlight_painting", 450, ""],
 		["nightwood_carving", 1200, "week:0"], ["glowmoth_case", 900, "week:1"], ["gloam_pearl", 1500, "week:2"],
 		["singing_crystal", 1400, "week:3"]],
-	"Moro": [["fishing_rod", 300, ""], ["bait", 4, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
+	# rods and bait (30 Nov, Zachary: "morro sells better poles and bait"); the crystal rod after the ward lamps
+	"Moro": [["fishing_rod", 300, ""], ["duskwood_rod", 1500, ""], ["crystal_rod", 4500, "ward"], ["bait", 4, ""],
+		["glow_bait", 15, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
 		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""],
 		# his fish recipes and a fish tank for the hotel (30 Nov)
 		["recipe:smoked_trout", 150, ""], ["recipe:carp_cakes", 150, ""], ["recipe:perch_chowder", 200, ""],

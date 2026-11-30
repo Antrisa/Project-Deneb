@@ -113,6 +113,8 @@ func unlocked(rule: String) -> bool:
 			return world._flag("tobbin_first_wood")
 		"ward":                       # the Warden's last bundle: the ward lamps are lit along Nightfall's paths
 			return world._flag("ward_lamps")
+		"fishing":                    # Zaas has taught you to fish (main.gd _zaas_teaches_fishing)
+			return world._flag("fishing_taught")
 		"timber":                     # the Warden's Kindling bundle: Okko ships duskwood to the station (30 Nov)
 			return world._flag("timber_trade")
 		"hunt":                       # the Warden's Hunt bundle is done

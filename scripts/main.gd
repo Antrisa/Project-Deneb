@@ -2851,6 +2851,8 @@ func _talk(who: String) -> void:
 		pass
 	elif _el_board_delivery(who):
 		pass
+	elif who == "Zaas" and _sea_open() and not _flag("fishing_taught"):
+		_zaas_teaches_fishing()
 	elif _farewell(who):
 		pass
 	elif who == "Tar'Besh" and _first_relic() != "":
@@ -6415,6 +6417,22 @@ func _board_delivery(who: String) -> bool:
 	return true
 
 
+# Zaas teaches you to fish (30 Nov, Zachary: "I dont want to lock fishing to everlight... zaas can teach you after"
+# the sea under the mine): once the sea is open, the next time you talk to him he gives you his old rod and some
+# bait and explains the dial. After that Bram sells rods and bait too; Moro on Everlight sells better ones.
+func _zaas_teaches_fishing() -> void:
+	story_flags["fishing_taught"] = true
+	_give("fishing_rod", 1)
+	_give("bait", 10)
+	sfx("quest")
+	_toast("+1 Fishing rod, +10 Bait")
+	_say("Zaas", ["[love] A sea! Under our very feet! I have waited my whole career to stand on a shore again.",
+		"A captain does not go to sea without a rod. Take mine. It has caught more fish than I have had hot dinners.",
+		"Face the water and cast. Wait for the float to dip, then strike, quick as you like.",
+		"A dial will show you how the fish is fighting. Press as the needle passes the green. Red frays your line; three frays and it's gone.",
+		"[happy] The ponds, the sea below, and they say the streams on that sunset world are full of them. Bram keeps rods and bait. Off-world, the fishermen keep better."])
+
+
 # Everlight's notice board (30 Nov): the same, with its own day's request and its own villagers.
 func _el_board_request() -> Dictionary:
 	return EL_BOARD[(day - 1) % EL_BOARD.size()]
@@ -7590,6 +7608,8 @@ func send_mail(id: String, days: int = 1) -> void:
 
 # The morning post: every letter due by today goes in your mailbox. Returns how many came.
 func _deliver_mail() -> int:
+	if _sea_open() and not _flag("fishing_taught"):
+		send_mail("zaas_fishing", 0)        # Zaas wants to teach you to fish (30 Nov)
 	for id in MailData.DATED:
 		if not mail_days.has(id) and not mail_due.has(id):
 			mail_due[id] = int(MailData.DATED[id])
