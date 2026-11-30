@@ -74,6 +74,11 @@ def _bob(f, ref):
     return best
 
 
+def _toprow(f):
+    ys = np.nonzero(f[..., 3].any(axis=1))[0]
+    return int(ys.min()) if len(ys) else 0
+
+
 def chin(fm):
     ys = np.nonzero(fm.any(axis=1))[0]
     return int(ys.max()) if len(ys) else None
@@ -129,7 +134,9 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
                 cr_, cd_ = cr, cd
             if cr_ is None or cd_ is None:
                 continue
-            dy = cr_ - cd_
+            # one shift for every view of this row (a per-view chin put the side heads two rows high): the
+            # front view's top of head on the recipient's, so the villager keeps the base resident's height
+            dy = _toprow(fr[0][0]) - _toprow(fr[0][1])
             last = cd_ + neck_rows                # the donor's head and a little neck
             hair, skin = set(), set()
             for y in range(last + 1):
@@ -148,7 +155,16 @@ def transplant(rec, don, skin_r, skin_d, hairline_r, hairline_d, hair_ramp, skin
                 hl = sorted(hl)[:-max(1, len(hl) // 8)] + [sorted(hl)[-max(1, len(hl) // 8) - 1]]
             sl = [lum(c) for c in skin if hsv(c)[2] >= 0.45] or [0]
             # the recipient's old head goes, down to its chin
-            R[0:cr_ + 1 + neck_rows] = 0
+            # the recipient's old head goes, down to the bottom of the new one; below that, down to its old chin,
+            # only its neck stays (and the outline beside it)
+            top_keep = cd_ + dy + 1 + neck_rows
+            R[0:top_keep] = 0
+            if col != 1:
+                for y in range(top_keep, min(FH, cr_ + 1)):
+                    for x in range(FW):
+                        near_neck = any(0 <= x + d < FW and fmr[y, x + d] for d in (-1, 0, 1))
+                        if not near_neck:
+                            R[y, x] = 0
             for y in range(last + 1):
                 ty = y + dy
                 if not 0 <= ty < FH:
