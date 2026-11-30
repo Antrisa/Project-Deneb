@@ -281,6 +281,7 @@ def moro():
             return 'hat' if fy < 22 and (near(h, 3, 40)) else 'vest'
         return None
     sheet = rekey_px(Image.open(os.path.join(ART, 'npc_zaas.png')), {'skin': red, 'hat': yellow, 'vest': vest}, which)
+    sheet = _knit_cap(sheet, yellow)
     sweater, rod = (226, 214, 190), (150, 112, 70)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
@@ -290,6 +291,128 @@ def moro():
             for i in range(26):
                 put(sheet, [(min(x0 + 23, bb[2] + 1), bb[3] - 3 - i)], rod)
     return sheet, Image.open(os.path.join(ART, 'portrait_moro.png'))
+
+
+# Moro's knit cap (30 Nov, Zachary: match the portrait's mustard watch cap, not Zaas's floppy hat). In every frame
+# the hat comes off (its yellow, the brim beyond his head, the brim's outline left on its own), and a watch cap goes
+# on in its place, sized to his head: a thick folded band low on his brow, a rounded crown with knitted ribs, the
+# corners cut at 45 degrees.
+CAP = [(110, 52, 16), (160, 84, 22), (204, 116, 32), (232, 150, 48), (246, 182, 80), (252, 212, 130)]
+
+
+def _knit_cap(sheet, yellow):
+    a = np.array(sheet).copy()
+    ys = {tuple(c) for c in yellow}
+    out_c = (70, 32, 12)
+    for col, row, x0, y0 in cells(sheet):
+        f = a[y0:y0 + 48, x0:x0 + 24]
+        hat = np.array([[f[y, x, 3] > 0 and tuple(f[y, x, :3]) in ys for x in range(24)] for y in range(48)])
+        if not hat.any():
+            continue
+        rows = np.nonzero(hat.any(1))[0]
+        H = int(rows.max())
+        crown_w = [x for x in range(24) if hat[H - 2, x]]
+        # the head's width just under the hat
+        fx0 = fx1 = None
+        for y in range(H + 1, min(48, H + 5)):
+            xs = [x for x in range(24) if f[y, x, 3] > 0 and not hat[y, x] and f[y, x, :3].max() >= 90]
+            if len(xs) >= 6:
+                fx0, fx1 = min(xs), max(xs)
+                break
+        if fx0 is None:
+            continue
+        if fx1 - fx0 > 10:
+            mid = (fx0 + fx1) // 2
+            fx0, fx1 = mid - 5, mid + 5
+        lo, hi = fx0 - 1, fx1 + 1
+        f[:H + 1][hat[:H + 1]] = 0
+        f[:int(rows.min())] = 0
+        for y in range(int(rows.min()), H + 2):     # the brim's outline
+            for x in range(24):
+                if f[y, x, 3] > 0 and f[y, x, :3].max() < 90 and (y <= H or x < lo or x > hi):
+                    f[y, x] = 0
+        for y in range(H + 1, min(48, H + 5)):      # and any of it left on its own below
+            for x in range(24):
+                if f[y, x, 3] > 0 and f[y, x, :3].max() < 90 and (x < lo or x > hi):
+                    nb = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx or dy)]
+                    if not any(0 <= xx < 24 and 0 <= yy < 48 and f[yy, xx, 3] > 0 and f[yy, xx, :3].max() >= 90
+                               for xx, yy in nb):
+                        f[y, x] = 0
+        for y in range(H + 1, min(48, H + 5)):      # the brim's lower line, sticking out past his face
+            for x in range(24):
+                if (x < lo - 1 or x > hi + 1) and f[y, x, 3] > 0 and f[y, x, :3].max() < 90:
+                    up = f[y - 1, x]
+                    down = f[y + 1, x] if y + 1 < 48 else up
+                    lit = lambda p: p[3] > 0 and p[:3].max() >= 90
+                    if not (lit(up) and lit(down)) and not (lit(up) or lit(down)):
+                        f[y, x] = 0
+        band0 = H - 1                                # the band: the hat's last two rows, low on the brow, eyes clear
+        top = band0 - 7
+        f[:top] = 0                                  # nothing of the old hat above the cap
+        for y in range(top, band0 + 2):
+            inset = {0: 3, 1: 2, 2: 1}.get(y - top, 0)  # a rounded crown
+            x_a, x_b = lo + inset, hi - inset
+            if y >= band0:
+                x_a, x_b = lo - 1 + (1 if y == band0 + 1 else 0), hi + 1 - (1 if y == band0 + 1 else 0)
+            for x in range(x_a, x_b + 1):
+                if not 0 <= x < 24:
+                    continue
+                edge = x in (x_a, x_b) or y == top or (y == band0 + 1)
+                if edge:
+                    c = out_c
+                elif y >= band0:
+                    c = CAP[2] if x % 2 else CAP[3]
+                else:
+                    lit = 1 if x < (lo + hi) / 2 else 0
+                    c = CAP[3 + lit] if x % 2 else CAP[2 + lit]
+                    if y == top + 1 and x < (lo + hi) / 2:
+                        c = CAP[5]
+                f[y, x, :3] = c
+                f[y, x, 3] = 255
+        a[y0:y0 + 48, x0:x0 + 24] = f
+    return Image.fromarray(a).copy()
+
+
+# Ilvessa's bun (30 Nov, Zachary: match the portrait, where her waves are pinned up in a low bun at the back). From
+# behind, a round knot of her cream hair low on the back of her head; from the side, the same knot standing out
+# behind it; from the front it's hidden. Straight and 45-degree edges, as the game's other small shapes.
+def _bun(sheet, hair, outline):
+    a0 = np.array(sheet)
+    for col, row, x0, y0 in cells(sheet):
+        if col == 0:
+            continue
+        bb = opaque_bbox(sheet, x0, y0, 24, 48)
+        if not bb:
+            continue
+        top = bb[1]
+        yb = top + 7                                   # the knot's top row: low on the back of her head
+        xs = [x for x in range(x0, x0 + 24) if a0[yb + 2, x, 3] > 0]
+        if not xs:
+            continue
+        if col == 1:
+            bx0 = (min(xs) + max(xs)) // 2 - 3
+        elif col == 2:                                 # facing left: the back of her head is on the right
+            bx0 = max(xs) - 4
+        else:
+            bx0 = min(xs) - 2
+        # a rounded knot: 7 x 6, the corners cut two pixels deep, outlined in her darkest hair so it sits in her waves
+        shape = {0: (2, 4), 1: (1, 5), 2: (0, 6), 3: (0, 6), 4: (1, 5), 5: (2, 4)}
+        for dy, (xa, xb) in shape.items():
+            for dx in range(xa, xb + 1):
+                edge = dx in (xa, xb) or dy in (0, 5)
+                if edge:
+                    c = hair[0]
+                elif dy <= 2 and dx <= 3:
+                    c = hair[4]
+                elif dy <= 3:
+                    c = hair[3]
+                else:
+                    c = hair[2]
+                put(sheet, [(bx0 + dx, yb + dy)], c)
+        put(sheet, [(bx0 + 2, yb + 1)], hair[5])
+        for (dx, dy) in ((2, 3), (3, 3), (4, 2)):    # the coil
+            put(sheet, [(bx0 + dx, yb + dy)], hair[1])
+    return sheet
 
 
 def rekey_px(im, ramps, which):
@@ -394,6 +517,7 @@ def ilvessa():
         lambda c: 12 <= VH2.hsv(c)[0] <= 35 and VH2.hsv(c)[2] > 0.75,
         {c: 9 for c in range(4)}, {c: 10 for c in range(4)}, hair, mauve, neck_rows=0,
         outline_col=(56, 31, 42), dark_lines_to_skin=True)).copy()     # (her hair covers her ears)
+    sheet = _bun(sheet, hair, (56, 31, 42))
     key, cord = (230, 196, 90), (70, 52, 40)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
