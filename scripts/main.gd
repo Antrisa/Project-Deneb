@@ -1853,6 +1853,12 @@ func _try_gift(who: String) -> bool:
 	if item == "oath_crest" and _count(item) > 0:
 		_propose(who)                     # an Oath-Crest isn't a gift: it's a proposal (30 Nov)
 		return true
+	if item == "shed_scale" and _count(item) > 0:
+		_break_up(who)                    # nor is a Shed Scale: it ends things (30 Nov)
+		return true
+	if int(persons[who].get("sulk_until", 0)) > day and item != "" and GiftData.giftable(item, ItemData.ITEMS):
+		_say(who, ["[sad] I don't want anything from you right now."])    # a week after a break-up
+		return true
 	if item == "" or _count(item) <= 0 or not GiftData.giftable(item, ItemData.ITEMS):
 		return false
 	if board_taken_day == day and board_done_day != day:          # it's what their request asked for: deliver it
@@ -7981,6 +7987,7 @@ func _save_game() -> void:
 		cfg.set_value(section, "gift_day", int(st.get("gift_day", -1)))
 		cfg.set_value(section, "gift_week", int(st.get("gift_week", -1)))
 		cfg.set_value(section, "gifts_this_week", int(st.get("gifts_this_week", 0)))
+		cfg.set_value(section, "sulk_until", int(st.get("sulk_until", 0)))
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
 	cfg.set_value("home", "placed", placed)
@@ -8121,6 +8128,7 @@ func _load_game() -> void:
 		st["gift_day"] = int(cfg.get_value(section, "gift_day", -1))
 		st["gift_week"] = int(cfg.get_value(section, "gift_week", -1))
 		st["gifts_this_week"] = int(cfg.get_value(section, "gifts_this_week", 0))
+		st["sulk_until"] = int(cfg.get_value(section, "sulk_until", 0))
 		# Saves from before 22 Nov counted 10 points a heart; hearts are 100 points now.
 		var scale_was: int = int(cfg.get_value("game", "hearts_scale", 10))
 		if scale_was != FRIEND_PER_HEART and scale_was > 0:
@@ -9012,6 +9020,46 @@ func _propose(who: String) -> void:
 			"[happy] Three days. That's enough time to tell everyone, and not enough to change your mind."])
 		_toast("You're engaged to %s! The wedding is in %d days." % [who, WEDDING_DELAY])
 		_save_game()
+
+
+# Breaking up (NPC Master 3.5): give your partner (or your spouse) a Shed Scale, the Zaa'sh token of parting. You're
+# asked first. Then it's over: their hearts drop by BREAKUP_HEARTS, they won't take gifts for BREAKUP_SULK days, an
+# engagement is called off, and a spouse moves back to their old home (their married days stop). After that the other
+# candidates can confess again (their 8-heart events, if they haven't played yet, play their confession).
+const BREAKUP_HEARTS := 5
+const BREAKUP_SULK := 7
+
+
+func _break_up(who: String) -> void:
+	if who != partner and who != spouse:
+		_toast("A Shed Scale is for parting with the one you're with.")
+		return
+	var what: String = "your marriage" if who == spouse else "things between you"
+	_say("Shed Scale", ["Give %s the Shed Scale? It ends %s. They'll be hurt, and it can't be taken back." % [who, what]],
+		Callable(self, "_do_break_up").bind(who), "Give it", Callable(), "Keep it")
+
+
+func _do_break_up(who: String) -> void:
+	if _count("shed_scale") <= 0:
+		return
+	_give("shed_scale", -1)
+	var was_spouse: bool = who == spouse
+	partner = ""
+	if was_spouse:
+		story_flags.erase("married_" + _eid(who))
+		spouse = ""
+	wedding_day = 0
+	var st: Dictionary = persons[who]
+	var f: int = int(st["friendship"]) - BREAKUP_HEARTS * FRIEND_PER_HEART
+	st["friendship"] = clampi(f, 0, HEART_CAP * FRIEND_PER_HEART)
+	st["sulk_until"] = day + BREAKUP_SULK
+	sfx("gift_dislike")
+	_say(who, ["[sad] ...A Shed Scale. I know what this means.",
+		"[sad] I'll be all right. Not today. But I will.",
+		"[sad] Please don't come with gifts for a while." + (" I'll move my things back home tonight." if was_spouse else "")])
+	_toast("You and %s have split up." % who)
+	_snap_residents()
+	_save_game()
 
 
 func _wedding_due() -> bool:

@@ -522,6 +522,10 @@ const ITEMS = {
 	# and have seen their 10-heart event; give it to them to propose (main.gd _propose).
 	"oath_crest": {"name": "Oath-Crest", "icon": 234, "use": "",
 			"desc": "A Zaa'sh star of sworn bond, on a cord. Give it to the one you love to ask them to marry you."},
+	# Break-ups (30 Nov; NPC Master 3.5): the Zaa'sh token of parting. Ix'ali's Armoury keeps it while you're dating or
+	# married; give it to your partner to end things (main.gd _break_up).
+	"shed_scale": {"name": "Shed Scale", "icon": 235, "use": "",
+			"desc": "A scale a Zaa'sh has shed and outgrown. Given to the one you're with, it says: this is over."},
 	"derby_trophy": {"name": "Derby trophy", "icon": 233, "use": "build",
 			"desc": "Moro's gold cup, with a little fish on it. Your name is scratched under forty years of his. Set it down in the hotel."},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
