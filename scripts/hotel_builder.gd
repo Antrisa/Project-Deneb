@@ -25,6 +25,8 @@ const TILE := 16
 const ART := 2.0 / 3.0
 const PAN_SPEED := 300.0             # screen units a second, so the view moves at the same pace at any zoom
 const ROOMS_EVERY := 0.5             # seconds between re-reading the rooms (co-op: the other player builds too)
+const UI_TOP := 42.0                 # page pixels the bar along the top covers (_paint)
+const UI_BOTTOM := 116.0             # ... and the pieces along the bottom (_paint_palette)
 const TIER_COLOR := {"Luxurious": Color("b8862a"), "Comfortable": Color("4f8a5d"), "Decent": Color("595e55"),
 	"Shabby": Color("a4472f")}
 const FITS := Color(0.45, 1.0, 0.55)
@@ -88,6 +90,7 @@ func start() -> void:
 	_refresh_rooms()
 	_over.visible = true
 	_hud.visible = true
+	_old_labels(false)                          # the zone name and the ship count would sit over the hotel
 	_msg = ""
 	world.sfx("datapad_open")
 
@@ -102,8 +105,15 @@ func close() -> void:
 	cam = null
 	_over.visible = false
 	_hud.visible = false
+	_old_labels(true)
 	world.sfx("click")
 	world.shops.open_later("Hotel")             # back to the desk
+
+
+# main.gd's own labels (the zone's name, "Ship 0/3") on their layer, hidden while you build.
+func _old_labels(on: bool) -> void:
+	if world.hud_zone != null and world.hud_zone.get_parent() is CanvasLayer:
+		(world.hud_zone.get_parent() as CanvasLayer).visible = on
 
 
 # One screen pixel an art pixel at step 1 (two at step 2), whatever the window's size: sharp, and as much of the
@@ -126,12 +136,20 @@ func _map_size() -> Vector2:
 	return Vector2(str(rows[0]).length() * TILE, rows.size() * TILE)
 
 
+# 30 Nov (Zachary: "i cant pan any further down than this so i can built on the bottom of hotel its covered by the
+# Ui"): the view may run past the hotel's top and bottom edges by as much as the bar and the pieces cover, and a
+# tile more, so every row can be brought into the clear middle of the screen.
 func _clamp_cam() -> void:
 	var view: Vector2 = world.get_viewport().get_visible_rect().size / cam.zoom
 	var size := _map_size()
+	var page_h: float = maxf(1.0, screen.page.y)
+	var under_top: float = view.y * UI_TOP / page_h + TILE          # world units hidden by the bar along the top
+	var under_bottom: float = view.y * UI_BOTTOM / page_h + TILE    # ... and by the pieces along the bottom
 	var p := cam.position
 	p.x = size.x * 0.5 if view.x >= size.x else clampf(p.x, view.x * 0.5, size.x - view.x * 0.5)
-	p.y = size.y * 0.5 if view.y >= size.y else clampf(p.y, view.y * 0.5, size.y - view.y * 0.5)
+	var lo: float = view.y * 0.5 - under_top
+	var hi: float = size.y - view.y * 0.5 + under_bottom
+	p.y = (lo + hi) * 0.5 if lo > hi else clampf(p.y, lo, hi)
 	cam.position = p
 
 
