@@ -11,6 +11,7 @@ const CARRY_SPEED := 50.0
 # and heart-event scenes always walk you at it, so you keep step with whoever you're walking beside.
 const WALK_SPEED := 48.0
 var speed_mult := 1.0               # drinks: Spacer fizz is faster, Anchor tonic slower (scripts/shops.gd)
+var trail_mult := 1.0               # Wren's Trailblazer perk: quicker on Everlight's paths (main.gd sets it)
 
 var world            # set by main.gd before entering the tree
 var frozen := false
@@ -608,7 +609,7 @@ func _move_player(delta: float) -> void:
 	var base: float = CARRY_SPEED if carrying else SPEED
 	if Input.is_action_pressed("walk_slow"):
 		base = minf(base, WALK_SPEED)
-	var speed: float = base * speed_mult
+	var speed: float = base * speed_mult * trail_mult
 	var step: Vector2 = dir * speed * delta
 	var next_x: Vector2 = position + Vector2(step.x, 0)
 	if not _blocked(next_x, faces):

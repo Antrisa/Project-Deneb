@@ -90,8 +90,8 @@ const PERKS := {
 	"well_fed": {"icon": 31, "name": "Well Fed", "from": "Saffi", "works": true,
 		"desc": "Your energy bar is 30 longer."},
 	# Everlight Falls (29 Nov)
-	"trailblazer": {"icon": 43, "name": "Trailblazer", "from": "Wren", "works": false,
-		"desc": "Faster on Everlight's paths, and the map shows where forage grows."},
+	"trailblazer": {"icon": 43, "name": "Trailblazer", "from": "Wren", "works": true,
+		"desc": "A fifth faster on Everlight's ground, and the sector map shows forage that's ready to pick."},
 	"hunters_nerve": {"icon": 44, "name": "Hunter's Nerve", "from": "Tav'rin", "works": true,
 		"desc": "Your weapons hit Nightfall's creatures half again as hard."},
 }

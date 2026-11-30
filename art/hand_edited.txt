@@ -632,3 +632,7 @@ art/lunar/wind_chime.png
 art/lunar/nightwood_carving.png
 art/lunar/glowmoth_case.png
 art/lunar/singing_crystal.png
+log_seat_s.png
+log_seat_n.png
+stump_e.png
+stump_w.png

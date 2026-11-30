@@ -39,6 +39,12 @@ CHAR = {'F': '#', 'k': '#', 'r': '#', 'd': '#', 'w': 'Y', '~': 'Y',
         'g': 'e', 'h': 'e', 'i': 'e', 't': 'e', 'f': 'e', 'p': 'u', '=': 'u', 'b': 'p',
         's': 'k', 'n': 'k', 'm': 'u'}
 
+# The campfire's seats (30 Nov): [prop, x, y, title]. Logs are three tiles wide; the sitters' tiles are below.
+FIRE_PROPS = [('log_seat_s', 67, 69, 'Log bench [N]'), ('log_seat_n', 67, 73, 'Log bench [S]'),
+              ('stump_e', 66, 71, 'Stump [W]'), ('stump_e', 66, 72, 'Stump [W]'),
+              ('stump_w', 70, 71, 'Stump [E]'), ('stump_w', 70, 72, 'Stump [E]')]
+FIRE_SEATS = {(67, 69), (68, 69), (69, 69), (67, 73), (68, 73), (69, 73), (66, 71), (66, 72), (70, 71), (70, 72)}
+SIZES.update({'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1, 0), 'stump_w': (1, 1, 0)})
 LANDING = (19, 69)                                # the foot of the shuttle apron, where the shuttle sets you down
 WARDEN_AREA = 'nightfall'
 WARDEN = (85, 15)                                 # the Warden's crystal, in Nightfall's clearing
@@ -172,6 +178,11 @@ def build(g):
     E.prop('tarp_fighter', 15, 62, 'The shuttle', 'shuttle', 'Fly home')
     fill(E, 36, 31, 38, 33, 'u')
     fill(N, WARDEN[0] - 1, WARDEN[1], WARDEN[0] + 1, WARDEN[1] + 1, '#')     # the Warden crystal's pedestal is solid
+    # The campfire (30 Nov): log benches north and south of the stone ring and two stumps each side, so the village
+    # sits down to supper (main.gd SEATS; art by tools/dev/everlight/fire_seats.py). The ring itself is solid.
+    for name, x, y, title in FIRE_PROPS:
+        E.prop(name, x, y, title, 'seat', 'Sit', door=True)
+    fill(E, 67, 71, 69, 72, '#')
     REACH['tidelight'] = rE = reach(E, LANDING)
     REACH['upperlake'] = rU = reach(U, (25, 60))
     REACH['timber'] = rT = reach(TR, (2, 27))
@@ -179,7 +190,7 @@ def build(g):
     E.keep_clear(LANDING[0] - 2, LANDING[1] - 1, LANDING[0] + 2, LANDING[1])
     for name, hx, hy in HOUSE_SPOTS:
         look(E, rE, HOUSES[name][0], hx, hy, 34)
-    look(E, rE, 'Campfire', 68.5, 69, 34)
+    E.thing('look', 'Campfire', 'Look', 68, 71.5, 30)
     look(E, rE, 'Fishing spot: the stream', 41.5, 57, 40)
     look(E, rE, 'The falls', 38, 30, 60)
     E.t.zones += [["Okko's saw shed", 105, 54, 118, 63], ["Corvin's stall", 60, 57, 73, 66], ["Moro's stream bar", 42, 62, 52, 70],
@@ -304,6 +315,10 @@ def build(g):
                    {(xx, yy) for p_ in rooms[k].props for xx in range(p_[1], p_[1] + p_[3]) for yy in range(p_[2], p_[2] + p_[4] + 1)}
 
     def stand(area, x, y, who):
+        if area == 'tidelight' and (x, y) in FIRE_SEATS:      # a seat at the campfire: theirs, exactly
+            assert taken.get((area, x, y), who) == who, ('two on one fire seat', who, x, y)
+            taken[(area, x, y)] = who
+            return x, y
         T = rooms[area]
         ok = [t for t in REACH[area] if t not in BLOCK[area] and taken.get((area,) + t, who) == who and T.obj[t[1]][t[0]] == ' ']
         t = min(ok, key=lambda t: ((t[0] - x) ** 2 + (t[1] - y) ** 2, t))
@@ -325,10 +340,9 @@ def build(g):
     def out(x, y):
         return 'tidelight', (x, y)
 
-    fire = (68, 69)
-    seat = {who: out(fire[0] + dx, fire[1] + dy) for who, (dx, dy) in zip(
-        ['Wren', 'Okko', 'Moro', 'Garo', 'Ilvessa', 'Corvin', "Tav'rin"],
-        ((-2, 0), (2, 0), (0, 2), (-2, 2), (2, 2), (-1, -2), (1, -2)))}
+    # each villager's own seat at the fire (FIRE_SEATS): the north log faces the camera, the south log its back
+    seat = {who: out(*t) for who, t in {'Corvin': (67, 69), "Tav'rin": (69, 69), 'Wren': (66, 71), 'Garo': (66, 72),
+                                        'Okko': (70, 71), 'Ilvessa': (70, 72), 'Moro': (68, 73)}.items()}
     SAW, STALL, BAR = out(111, 59), front('corvin'), front('bar')
     week = {
         # who: [(time, (area, (x, y)), face, act)]; before the first stop they are where they slept (in bed)
@@ -351,7 +365,7 @@ def build(g):
                    ("19:30", out(47, 70), "u", "idle"), ("21:30", inside('Corvin'), "u", "idle")],
         "Tav'rin": [("07:00", out(58, 59), "r", "work"), ("11:00", out(172, 48), "r", "idle"),
                     ("13:00", inside("Tav'rin", 'table'), "d", "eat"), ("14:00", out(58, 59), "r", "work"),
-                    ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(66, 71), "r", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],
+                    ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(64, 74), "r", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],
     }
     days = {
         # Wren goes walking at weekends: Flower Hill, the northwest islet, Timber Reach; home late
@@ -367,7 +381,7 @@ def build(g):
                                                ("18:00", seat['Moro'], "u", "eat"), ("22:00", inside('Moro'), "u", "idle")])],
         "Tav'rin": [({"days": [5, 6]}, "23:00", [("07:00", out(39, 60), "u", "work"), ("12:30", inside("Tav'rin", 'table'), "d", "eat"),
                                                   ("14:00", out(58, 59), "r", "work"), ("18:00", seat["Tav'rin"], "d", "eat"),
-                                                  ("19:00", out(66, 71), "r", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
+                                                  ("19:00", out(64, 74), "r", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
         # Sunday Corvin counts the week's takings in his loft, then sees what Moro's selling
         "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("13:00", out(49, 69), "u", "eat"),
                                            ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]),

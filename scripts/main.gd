@@ -126,6 +126,25 @@ const JOB_COPPER := 3
 
 # Which song plays where and when: scripts/music_director.gd (songs in audio/music/).
 
+# Everlight's notice board, in Elder Ilvessa's house (30 Nov): one request a day from the villagers, in rotation,
+# separate from the station's board, so you can do one of each. Claude's placeholders.
+const EL_BOARD := [
+	{"who": "Okko", "item": "resin", "n": 3, "pay": 60, "text": "Resin, three lumps, for sealing the saw shed roof before it rains in the sawdust. 60 cr. - Okko",
+			"thanks": "[happy] Good lumps. Measure four times, seal once. Thank you."},
+	{"who": "Moro", "item": "dusk_trout", "n": 2, "pay": 70, "text": "Two dusk trout. Tav'rin ate the last of the pot. 70 cr. - Moro",
+			"thanks": "[happy] Mm. That'll be soup. Don't tell him where it came from."},
+	{"who": "Wren", "item": "sun_lily", "n": 3, "pay": 55, "text": "Three sun-lilies, pressed or fresh: I'm drawing the hill in bloom and I'm short of models. 55 cr. - Wren",
+			"thanks": "[love] They're perfect. You'll be in the corner of the map, I promise. Very small."},
+	{"who": "Garo", "item": "glow_moss", "n": 4, "pay": 80, "text": "FOUR handfuls of night moss from Nightfall. Bring a light. Bring a friend. Better, bring both. 80 cr. - Garo",
+			"thanks": "[happy] Ha! Still all your fingers? Good. Most of my poultices start with moss and end with nobody dying."},
+	{"who": "Ilvessa", "item": "hardwood", "n": 5, "pay": 75, "text": "Five lengths of duskwood, to mend the steps up to the beacon. 75 cr. - Elder Ilvessa",
+			"thanks": "[happy] Thank you. The mast has been climbed on rotten steps for long enough. The village is in your debt."},
+	{"who": "Corvin", "item": "shade_silk", "n": 2, "pay": 120, "text": "Shade silk, two bolts. A buyer wants curtains and I want to sell them. 120 cr. - Corvin",
+			"thanks": "[love] Gorgeous. Truly. I'd charge you for looking at them, but I'm in a good mood."},
+	{"who": "Tav'rin", "item": "chitin", "n": 3, "pay": 65, "text": "3 bug shells. For a new shield. Don't tell Moro. 65 cr. - Tav'rin",
+			"thanks": "[happy] Yes! Now I just need a spear that doesn't bend. And Moro to not find out."},
+]
+
 # Bulletin board requests, one per day in rotation.
 const BOARD := [
 	{"who": "Tikka", "item": "copper_bar", "n": 2, "pay": 50, "text": "WANTED: 2 copper bars for rewiring. 50 cr. - Tikka",
@@ -709,6 +728,8 @@ func _debug_stand_in(shift: bool, ctrl: bool = false) -> void:
 var job_quest := 0                 # 0 not started, 1 mining, 2 smelt a bar, 3 see Vzz'ket, 4 clear the tunnels, 5 done
 var board_taken_day := 0           # the day the player last took a board request
 var board_done_day := 0            # the day the player last finished one
+var el_board_taken_day := 0        # the same for Everlight's notice board, in Ilvessa's house
+var el_board_done_day := 0
 
 
 func _ready() -> void:
@@ -1808,6 +1829,10 @@ func _try_gift(who: String) -> bool:
 		var req: Dictionary = _board_request()
 		if str(req.get("who", "")) == who and str(req.get("item", "")) == item:
 			return false
+	if el_board_taken_day == day and el_board_done_day != day:
+		var el_req: Dictionary = _el_board_request()
+		if str(el_req.get("who", "")) == who and str(el_req.get("item", "")) == item:
+			return false
 	var st: Dictionary = persons[who]
 	var birthday: bool = _special_day(who)
 	var week: int = (day - 1) / 7
@@ -2454,6 +2479,11 @@ const SEATS := {
 	"bench_w": [2, [Vector2(11, 24), Vector2(11, 38)], -1],
 	"waiting_seat_w": [2, [Vector2(12, 15), Vector2(12, 33)], -1],
 	"med_bed": [0, [Vector2(23, 55)], -1],          # on the foot of a medbay bed, facing the room (25 Nov)
+	# Everlight's campfire (30 Nov): log benches three seats long and stumps (tools/dev/everlight/fire_seats.py)
+	"log_seat_s": [0, [Vector2(12, 7), Vector2(36, 7), Vector2(60, 7)], -1],
+	"log_seat_n": [1, [Vector2(12, 7), Vector2(36, 7), Vector2(60, 7)], -1],
+	"stump_e": [3, [Vector2(10, 6)], -1],
+	"stump_w": [2, [Vector2(10, 6)], -1],
 }
 
 
@@ -2605,6 +2635,8 @@ func _interact(t: Dictionary) -> void:
 		pass
 	elif current_area == "bay" and kind == "repair" and t.name == "Freya's workbench" and repair_stage >= REPAIRS.size():
 		ship_upgrades.open_at("bench")
+	elif current_area == "el_ilvessa" and t.name == "Village notice board":
+		_read_el_board()
 	elif current_area == "bay" and t.name == "Crew board":
 		_crew_board()
 	elif current_area == "bay" and kind == "look" and t.name == "Covered fighter" and flights >= 2:
@@ -2811,6 +2843,8 @@ func _talk(who: String) -> void:
 	elif _festival_talk(who):
 		pass                         # a festival's on: their line for the day, and the host starts the main event
 	elif _board_delivery(who):
+		pass
+	elif _el_board_delivery(who):
 		pass
 	elif _farewell(who):
 		pass
@@ -6293,6 +6327,46 @@ func _board_delivery(who: String) -> bool:
 	return true
 
 
+# Everlight's notice board (30 Nov): the same, with its own day's request and its own villagers.
+func _el_board_request() -> Dictionary:
+	return EL_BOARD[(day - 1) % EL_BOARD.size()]
+
+
+func _read_el_board() -> void:
+	var req: Dictionary = _el_board_request()
+	var today: String = "Pinned in Ilvessa's neat hand: Supper at the fire at six. All welcome."
+	if el_board_done_day == day:
+		_say("Village notice board", [today, "Nothing else is pinned up today."])
+	elif el_board_taken_day == day:
+		_say("Village notice board", [today, "You took today's note: %s" % req["text"]])
+	else:
+		_say("Village notice board", [today, req["text"], "Take this note?"], Callable(self, "_take_el_request"), "Take it")
+
+
+func _take_el_request() -> void:
+	el_board_taken_day = day
+	sfx("click")
+	_toast("Note taken. It comes down at the end of the day.")
+
+
+func _el_board_delivery(who: String) -> bool:
+	if el_board_taken_day != day or el_board_done_day == day:
+		return false
+	var req: Dictionary = _el_board_request()
+	var item: String = req["item"]
+	var n: int = req["n"]
+	if str(req["who"]) != who or _count(item) < n:
+		return false
+	_give(item, -n)
+	_money(int(req["pay"]), "Requests")
+	el_board_done_day = day
+	_add_friendship(who, REQUEST_POINTS)
+	sfx("quest")
+	_toast("Request done  +%d cr, +%d friendship" % [int(req["pay"]), REQUEST_POINTS])
+	_say(who, [str(req["thanks"])])
+	return true
+
+
 # What the player is working on, for the line under the clock.
 func _objective() -> String:
 	var parts := PackedStringArray()
@@ -6312,6 +6386,9 @@ func _objective() -> String:
 		var req: Dictionary = _board_request()
 		var item: String = req["item"]
 		parts.append("Board: %d %s for %s" % [int(req["n"]), _item_name(item).to_lower(), req["who"]])
+	if el_board_taken_day == day and el_board_done_day != day:
+		var el_req: Dictionary = _el_board_request()
+		parts.append("Notice: %d %s for %s" % [int(el_req["n"]), _item_name(str(el_req["item"])).to_lower(), el_req["who"]])
 	return "   ".join(parts)
 
 
@@ -6700,6 +6777,7 @@ func _process(delta: float) -> void:
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping or (fishing != null and fishing.active())   # (co-op: in bed, waiting for your partner; the line out)
 	if fishing != null:
 		fishing.update(delta, paused or travelling or garden_busy)
+	player.trail_mult = TRAILBLAZER_SPEED if (_flag("perk_trailblazer") and _in_everlight()) else 1.0
 	tint.color = _light_color()
 	if twilight != null:
 		twilight.update(delta)
@@ -6995,6 +7073,11 @@ func journal() -> Array:
 		out.append(["Today's request", ["Done for today."], true])
 	else:
 		out.append(["Today's request", ["There is a new request on the bulletin board in the town square each day."], false])
+	if el_board_taken_day == day and el_board_done_day != day:
+		var el_req: Dictionary = _el_board_request()
+		out.append(["Everlight's note", ["%s wants %d %s. Bring it to them today." % [el_req["who"], int(el_req["n"]), _item_name(str(el_req["item"])).to_lower()]], false])
+	elif el_board_done_day == day:
+		out.append(["Everlight's note", ["Done for today."], true])
 	return out
 
 
@@ -7489,6 +7572,8 @@ func _save_game() -> void:
 	cfg.set_value("game", "hearts_scale", FRIEND_PER_HEART)
 	cfg.set_value("game", "board_taken_day", board_taken_day)
 	cfg.set_value("game", "board_done_day", board_done_day)
+	cfg.set_value("game", "el_board_taken_day", el_board_taken_day)
+	cfg.set_value("game", "el_board_done_day", el_board_done_day)
 	cfg.set_value("game", "caverns_open", caverns_open)
 	cfg.set_value("mail", "waiting", mail_waiting)
 	cfg.set_value("mail", "days", mail_days)
@@ -7603,6 +7688,8 @@ func _load_game() -> void:
 	partner = str(cfg.get_value("game", "partner", ""))
 	board_taken_day = int(cfg.get_value("game", "board_taken_day", 0))
 	board_done_day = int(cfg.get_value("game", "board_done_day", 0))
+	el_board_taken_day = int(cfg.get_value("game", "el_board_taken_day", 0))
+	el_board_done_day = int(cfg.get_value("game", "el_board_done_day", 0))
 	# Saves from before Vzz'ket's letter (23 Nov): if you had cleared the tunnels, the gate was already open.
 	caverns_open = bool(cfg.get_value("game", "caverns_open", job_quest >= 5))
 	var saved_waiting = cfg.get_value("mail", "waiting", [])
@@ -9012,6 +9099,15 @@ func _shuttle_to(area: String) -> void:
 
 
 const SHUTTLE_GATE := Vector2i(24, 28)    # where the shuttle sets you down in the Spaceport, by Gate 2
+
+
+# Wren's Trailblazer perk (her 6 hearts): a fifth quicker on Everlight's ground, and the sector map marks the
+# forage that's ready to pick.
+const TRAILBLAZER_SPEED := 1.2
+
+
+func _in_everlight() -> bool:
+	return current_area in ["tidelight", "upperlake", "timber", "nightfall"] or current_area.begins_with("el_")
 
 
 func _forage_key(t: Dictionary) -> String:

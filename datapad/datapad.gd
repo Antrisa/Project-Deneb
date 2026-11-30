@@ -106,6 +106,7 @@ var sector_title := ""
 var sector_size := Vector2.ZERO          # the picture's size here, in datapad pixels
 var sector_marks: Array = []             # [position on the picture, label]
 var sector_people: Array = []            # [position, name]
+var sector_forage: Array = []            # [position, item name]: ripe forage, with Wren's Trailblazer perk
 var sector_you := Vector2(-1, -1)
 var mark_index := -1
 var mark_page := 0
@@ -1049,6 +1050,11 @@ func _sector_page() -> void:
 	var my:=by+int((220-sector_size.y)/2.0)
 	_img("sector_map",mx,my,int(sector_size.x),int(sector_size.y))
 	_outline(mx-1,my-1,int(sector_size.x)+2,int(sector_size.y)+2,"#596055")
+	for fi in sector_forage.size():
+		var fa:Vector2=sector_forage[fi][0]
+		_rect(mx+int(fa.x)-2,my+int(fa.y)-2,4,4,"#2f5a2a")
+		_rect(mx+int(fa.x)-1,my+int(fa.y)-1,2,2,"#9fe07a")
+		_hit("forage/"+str(fi),mx+int(fa.x)-3,my+int(fa.y)-3,7,7)
 	for person in sector_people:
 		var at:Vector2=person[0]
 		var guest:bool=person.size()>2 and str(person[2])=="guest"   # the hotel's guests in gold (30 Nov)
@@ -1074,7 +1080,10 @@ func _sector_page() -> void:
 	# the name of the place picked (or the person or place pointed at) over the map
 	var shown:=""
 	var shown_at:=Vector2.ZERO
-	if _hover_id.begins_with("mark/") or _hover_id.begins_with("person/"):
+	if _hover_id.begins_with("forage/"):
+		var fk:=_hover_id.trim_prefix("forage/").to_int()
+		if fk<sector_forage.size(): shown=str(sector_forage[fk][1]); shown_at=sector_forage[fk][0]
+	elif _hover_id.begins_with("mark/") or _hover_id.begins_with("person/"):
 		if _hover_id.begins_with("mark/"):
 			var k:=_hover_id.trim_prefix("mark/").to_int()
 			if k<sector_marks.size(): shown=str(sector_marks[k][1]); shown_at=sector_marks[k][0]

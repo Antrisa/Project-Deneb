@@ -703,6 +703,16 @@ func _sector_refresh() -> void:
 	for g in world.hotel.people.on_map(area):
 		people.append([(g[0] as Vector2) * _sector_tiles_to_map, str(g[1]), "guest"])
 	pad.sector_people = people
+	# Wren's Trailblazer perk: the forage that's ready to pick, as small green dots
+	var forage: Array = []
+	if world._flag("perk_trailblazer"):
+		for t in world.things:
+			if str(t.get("kind", "")) == "forage" and str(t.get("area", "")) == area \
+					and int(world.forage_taken.get(world._forage_key(t), -1)) != int(world.day):
+				var nm: String = str(t["name"])
+				var label: String = str(ItemData.ITEMS[nm]["name"]) if ItemData.ITEMS.has(nm) else nm
+				forage.append([(t["pos"] as Vector2) * _sector_tiles_to_map, label])
+	pad.sector_forage = forage
 
 
 # One label per place: a doorway and a map mark with the same name, or two ends of one wide door, once.
