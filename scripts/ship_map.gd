@@ -329,6 +329,7 @@ func _paint() -> void:
 		for p in ShipData.MAP_ZONES[k]:
 			pts.append(_at(p))
 		s.polygon(pts, Color(ShipData.ZONES[k]["color"], 0.72))
+	# the borders as dark dashes (30 Nov, Zachary: a different colour from the white jump routes)
 	for border in ShipData.MAP_BORDERS:
 		for i in range(1, border.size() - 1):
 			var a: Vector2 = border[i]
@@ -339,7 +340,7 @@ func _paint() -> void:
 				b = b.normalized() * ShipData.map_ray(ShipData.MAP_EDGE, rad_to_deg(b.angle()))
 			var dashes: int = maxi(1, int(_at(a).distance_to(_at(b)) / 5.6))
 			for j in dashes:
-				s.line(_at(a.lerp(b, float(j) / dashes)), _at(a.lerp(b, (j + 0.55) / dashes)), Color(0.9, 0.89, 0.82, 0.5), 1.2)
+				s.line(_at(a.lerp(b, float(j) / dashes)), _at(a.lerp(b, (j + 0.55) / dashes)), Color(0.07, 0.09, 0.1, 0.78), 1.6)
 	_loop(ShipData.MAP_EDGE, Color(0.78, 0.82, 0.77, 0.67), 1.2)
 	s.polygon(_hexagon(CENTER, 20.0 * zoom), Color("3d4946"))
 	# (30 Nov, Zachary: no ring outlines; the rings still place the stops. A shut ring shows only as dim stops, and
