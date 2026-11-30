@@ -122,10 +122,15 @@ func _choose(i: int) -> void:
 	if not world.space_need_met(str(ch.get("needs", ""))):
 		world.sfx("deny")
 		return
-	if world.link != null and world.link.coop_run:
+	if world.link != null and world.link.voting():
 		world.link.vote("choice/%d" % i)     # co-op: it happens once you both vote the same (scripts/net.gd)
 		return
 	choose_now(i)
+
+
+# An event is up with its choice still to make (co-op: main.gd coop_vote_odd checks a partner's vote against it).
+func awaiting_choice() -> bool:
+	return open and showing_window and not event.is_empty() and outcome.is_empty()
 
 
 func choose_now(i: int) -> void:
@@ -205,7 +210,7 @@ func _paint() -> void:
 		y = maxf(y, bottom - 4.0 - mini(4, choices.size()) * ROW)
 		for i in range(mini(4, choices.size())):
 			_paint_choice(i, choices[i], Rect2(left + 9.0, y + i * ROW, wide - 18.0, 24))
-		if world.link != null and world.link.coop_run:
+		if world.link != null and world.link.voting():
 			_status("Vote with a click or keys 1 to %d: it happens once you both pick the same." % mini(4, choices.size()))
 			world.link.draw_cursor(s)
 		else:
@@ -259,7 +264,7 @@ func _paint_choice(i: int, ch: Dictionary, r: Rect2) -> void:
 	if s.hovering(r):
 		s.outline(r, ORANGE)
 	var link = world.link
-	if link != null and link.coop_run:
+	if link != null and link.voting():
 		if link.my_vote() == "choice/%d" % i:
 			s.rect(Rect2(r.position.x, r.position.y, 3, r.size.y), ORANGE)          # your vote
 		if link.partner_vote() == "choice/%d" % i:

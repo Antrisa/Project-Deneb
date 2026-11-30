@@ -8,7 +8,8 @@ extends RefCounted
 # that read and write the actor's copy, so all the single-player code keeps working unchanged.
 #
 # Shared by everyone and still plain variables in main.gd: credits, the day and clock, the farm, chests,
-# machines, story flags, the hangar, recipes, mail. Per-player mail and perks come with relationships (step 4).
+# machines, story flags, recipes, mail. Per-player mail and perks come with relationships (step 4). The hangar
+# is each player's own (29 Nov): the host's is main.gd's plain variables, a guest's is kept here in `ship`.
 
 var id := 1                    # the player's peer id (1 is the host, and the only player in single-player)
 var items := {}                # item id -> how many they carry
@@ -37,7 +38,7 @@ var sleeping := false          # in bed, waiting for the other player
 var dir := 0                   # which way their figure faces (player.gd _dir), sent with where they are
 var moving := false            # walking now, by their game (keeps the walk cycle going on your screen)
 var wearing := {}              # a guest's gear (scripts/shops.gd wearing), kept with their own things
-var ship := {}                 # a guest's own ship: hull, fuel, what's fitted (scripts/net.gd SHIP_OWN)
+var ship := {}                 # a guest's own hangar: ships, upgrades, hull, fuel, guns, crew (scripts/net.gd SHIP_OWN)
 var remote_cav := 0            # the cavern floor the other player says they're on
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]

@@ -167,6 +167,18 @@ func jump() -> void:
 	world.sfx("map_jump")
 
 
+# Co-op: the jump you both voted for (main.gd coop_act). It goes whatever this game's map was doing, so the two
+# games can't come apart here. (Fuel: main.gd _arrive_run takes it; a ship with none rides its partner's wake.)
+func jump_to(i: int) -> void:
+	if not open or i < 0 or i >= route.size():
+		return
+	target = i
+	move_index = i
+	moving = 0.001
+	jumps += 1
+	world.sfx("map_jump")
+
+
 func _process(delta: float) -> void:
 	if not open:
 		return
@@ -471,6 +483,12 @@ func _paint_side(n: int) -> void:
 		hint = "Click a gold-ringed stop to pick it, again (or Jump) to go. Fold home ends the run."
 		if int(world.fuel) <= 0:
 			hint = "Out of fuel. Fold home to end the run."
+		if _coop():
+			hint = "Co-op: click a stop to vote for it. You jump once you both pick the same one."
+			if world.link.apart:
+				hint = "You've come apart. Pick the next stop together and you meet up there."
+			elif int(world.fuel) <= 0:
+				hint = "Out of fuel: you ride your partner's fold wake while they have some."
 	if not show_route:
 		hint = "S.A.R.A. is calling."
 	elif n < 0:

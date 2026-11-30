@@ -27,16 +27,19 @@ const ID_PATH := "user://coop_id.cfg"
 const SHARED := ["farm", "chests", "shipping", "story_flags", "machines"]
 # Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
 # caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
-# guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here yet:
-# each player's hull and fuel come with co-op battles.)
+# guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
+# player has their own hangar, SHIP_OWN below. Eshu's contracts and his hire board are the station's, so shared.)
 const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav_lift", "cav_deepest", "leviathan_slain",
 	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
 	"door_locks", "mail_waiting", "mail_days", "mail_due", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
-	"nest_done", "shops.known_recipes", "ships_owned", "ship_ups", "augments", "contracts", "contracts_done", "covered_stage"]
-# A guest's own ship: its hull, fuel and what's fitted are theirs, kept with their own things in the host's save
-# (the hangar above is shared: ships owned, upgrades, augments, contracts).
-const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts"]
+	"nest_done", "shops.known_recipes", "contracts", "contracts_done", "board_hired"]
+# Each player's own hangar (Zachary, 29 Nov: "owned ships and upgrades should be separate, so we can fly our own
+# ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
+# and guns, Freya's work on their covered fighter, and their crew. The host's are in the save as always; a guest's
+# are kept with their own things in the host's save (PlayerState.ship) and put back when they join.
+const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
+	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross"]
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
 	"splash"]
 
@@ -183,12 +186,27 @@ func _on_connected() -> void:
 	print("[coop] connected to the host")
 	status.emit("Connected. Loading the host's station ...")
 	_hello.rpc_id(1, my_uuid())
+	get_tree().create_timer(15.0).timeout.connect(_no_welcome)
+
+
+# Guest: connected, but the host's station hasn't come after fifteen seconds. Two different versions of the game
+# can't talk to each other (Godot refuses when the two games' messages don't match), and this is what that looks
+# like. (A very slow link looks the same for a while: the station still loads when it arrives.)
+func _no_welcome() -> void:
+	if mode == "guest" and pending.is_empty() and not _seated:
+		print("[coop] connected, but the host's game didn't answer")
+		status.emit("Still waiting for the host's station ... If nothing comes, you're probably on different versions of the game: both download the latest update, then try again.")
 
 
 func _drop_run() -> void:
 	coop_run = false
 	run_ready = {}
 	votes = {}
+	apart = false
+	own_pay = false
+	run_rings = 0
+	_ready_rings = {}
+	_vote_fuel = {}
 
 
 func _on_failed() -> void:
@@ -301,9 +319,15 @@ func take_guest_seat() -> void:
 	world.actor = g
 	if world.shops != null:
 		world.shops.wearing = (g.wearing as Dictionary).duplicate()      # your gear, not the host's
-	for what in SHIP_OWN:                    # your ship as you left it, not the host's
-		if (g.ship as Dictionary).has(what):
-			world.set(what, g.ship[what])
+	# your own hangar as you left it, not the host's. A guest who has no hangar here yet (new, or from before
+	# hangars were each player's own) starts with the first fighter, as the host did.
+	if (g.ship as Dictionary).has("ships_owned"):
+		for what in SHIP_OWN:
+			if (g.ship as Dictionary).has(what):
+				world.set(what, g.ship[what])
+		world.check_hangar()
+	else:
+		world.fresh_hangar()
 	world._sync_slots()
 	world._make_avatar(host_ps)
 	world.unlock_coop_door()
@@ -601,8 +625,13 @@ func after_day_end() -> void:
 # Zachary: at launch control in multiplayer you either fly solo or ready up for a co-op run ("0/2 ready"); once
 # both are ready, both ships go out. On the jump map and in events, clicking votes instead of choosing: you see
 # your partner's pointer and what they voted for, and it happens once you both vote the same, as in the FTL co-op
-# mod. Each game runs the stops from the same stops and seed. (Fights: each ship fights its own copy of the enemy
-# for now; both ships on one battle screen comes next.)
+# mod. Each game runs the stops from the same stops and seed, and fights are fought together (ship_battle.gd).
+# Each player flies their own ship, so:
+# - the run goes as far out as the smaller of the two tanks reaches (run_rings);
+# - each ship burns its own fuel. A ship with none left rides its partner's fold wake; when neither has any,
+#   folding home is all that's left;
+# - if the two games come apart (a fight each on your own, see ship_battle.gd), `apart` is set, and the next stop
+#   you both vote for puts it right: the host's map and where the ships are go out with the act (_act's sync).
 
 const PARTNER_COLOUR := Color("3aa7c9")
 var partner_colour := PARTNER_COLOUR    # (for the map and event window to read)
@@ -612,11 +641,16 @@ var coop_run := false            # out on a co-op run with your partner now
 var votes := {}                  # peer id -> what they clicked: "stop/3", "fold", "choice/1"
 var partner_cursor := Vector2(-99, -99)    # the partner's pointer on the shared screen, in page pixels
 var _cursor_t := 0.0
+var run_rings := 0               # rings open on this co-op run (0: not on one)
+var apart := false               # the two games have come apart on this run; put right at the next stop you both pick
+var own_pay := false             # guest: the host's ship left this fight, so what yours salvages is counted on your game
+var _ready_rings := {}           # host: peer id -> how far out that player's ship reaches (sent as they ready up)
+var _vote_fuel := {}             # host: peer id -> the fuel that ship had when it voted
 
 
 func set_run_ready(on: bool) -> void:
 	if together():
-		_run_ready.rpc(multiplayer.get_unique_id(), on)
+		_run_ready.rpc(multiplayer.get_unique_id(), on, int(world.own_rings()))
 
 
 func am_ready() -> bool:
@@ -624,36 +658,55 @@ func am_ready() -> bool:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _run_ready(id: int, on: bool) -> void:
+func _run_ready(id: int, on: bool, rings: int) -> void:
 	if on:
 		run_ready[id] = true
+		_ready_rings[id] = rings
 	else:
 		run_ready.erase(id)
+		_ready_rings.erase(id)
 	world._toast("Co-op run: %d/2 ready" % run_ready.size())
 	if mode == "host" and run_ready.size() >= 2:
-		var stops: Array = world.make_run_stops()
-		_run_begin.rpc(stops, randi())
+		var reach := 5                   # as far out as the smaller tank reaches
+		for id2 in run_ready:
+			reach = mini(reach, int(_ready_rings.get(id2, 5)))
+		var stops: Array = world.make_run_stops(reach)
+		_run_begin.rpc(stops, randi(), reach)
 
 
 @rpc("authority", "call_local", "reliable")
-func _run_begin(stops: Array, run_seed: int) -> void:
+func _run_begin(stops: Array, run_seed: int, rings: int) -> void:
 	run_ready = {}
+	_ready_rings = {}
 	votes = {}
+	_vote_fuel = {}
+	apart = false
+	own_pay = false
 	coop_run = true
+	run_rings = rings
 	partner_cursor = Vector2(-99, -99)
 	world.open_run(stops, run_seed)
 	world._toast("Co-op run! Click a stop to vote for it; you jump once you both pick the same one.")
+	if int(world.own_rings()) > rings:
+		world._toast("Rings 1 to %d are open: as far as your partner's tank reaches." % rings)
 
 
 func vote(what: String) -> void:
-	_vote.rpc(multiplayer.get_unique_id(), what)
+	_vote.rpc(multiplayer.get_unique_id(), what, int(world.fuel))
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _vote(id: int, what: String) -> void:
+func _vote(id: int, what: String, fuel_left: int) -> void:
 	if not coop_run:
 		return
+	if id != multiplayer.get_unique_id() and not apart and world.coop_vote_odd(what):
+		# they voted on something this game isn't showing: the two games met different things here
+		set_apart("your partner voted \"%s\", which doesn't fit what this game is showing" % what)
+		return
+	if apart and what.begins_with("choice/"):
+		return                       # (apart: an event's choices are each player's own)
 	votes[id] = what
+	_vote_fuel[id] = fuel_left
 	if id != multiplayer.get_unique_id():
 		world.sfx("click", 1.5, -8.0)
 		if what == "fold":
@@ -663,16 +716,66 @@ func _vote(id: int, what: String) -> void:
 	for v in votes.values():
 		if str(v) != what:
 			return
-	_act.rpc(what, randi())
+	if what.begins_with("stop/"):
+		var any_fuel := false
+		for f in _vote_fuel.values():
+			if int(f) > 0:
+				any_fuel = true
+		if not any_fuel:
+			_no_fuel.rpc()
+			return
+		# the host's map and where the ships are go with it: whatever happened to either game since the last
+		# stop, both jump from the same place to the same place
+		_act.rpc(what, randi(), world.coop_sync())
+	else:
+		_act.rpc(what, randi(), {})
 
 
-# (act_seed: both games roll what happens next from the same number, whatever each rolled before)
 @rpc("authority", "call_local", "reliable")
-func _act(what: String, act_seed: int) -> void:
+func _no_fuel() -> void:
 	votes = {}
+	_vote_fuel = {}
+	world.sfx("deny")
+	world._toast("Neither ship has any fuel left. Fold home.")
+
+
+# (act_seed: both games roll what happens next from the same number, whatever each rolled before. sync: with a
+# jump, the host's stops, the stop the ships are at and the events already met, main.gd coop_sync)
+@rpc("authority", "call_local", "reliable")
+func _act(what: String, act_seed: int, sync: Dictionary) -> void:
+	votes = {}
+	_vote_fuel = {}
 	if what == "fold":
 		coop_run = false
-	world.coop_act(what, act_seed)
+	world.coop_act(what, act_seed, sync)
+
+
+# Together on a co-op run: an event's choices are voted on. (A stop to jump to and folding home are always voted
+# on, apart or not: that is how you meet up again.)
+func voting() -> bool:
+	return coop_run and not apart
+
+
+# The two games have come apart on this run: a fight where one stopped hearing from the other, or one met
+# something at a stop that the other didn't. Zachary, 29 Nov: "if there is a problem then we fight on our own and
+# resync at the next beacon". From here each ship flies on alone: its fights are its own, an event's choices are
+# its own to make, and what it earns is counted on its own game. The next stop you both vote for puts it right
+# (_act's sync, main.gd coop_resync).
+func set_apart(why: String) -> void:
+	if coop_run and not apart:
+		_apart.rpc(why)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apart(why: String) -> void:
+	if not coop_run or apart:
+		return
+	apart = true
+	votes = {}
+	_vote_fuel = {}
+	print("[coop] the run has come apart: %s" % why)
+	world._toast("You and your partner have come apart. Carry on alone: you meet up at the next stop you both pick.")
+	world.coop_went_apart()
 
 
 func my_vote() -> String:

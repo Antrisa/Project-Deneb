@@ -1050,6 +1050,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7 and OS.is_debug_build():
 		if (event as InputEventKey).ctrl_pressed:
 			debug_free_flights(true)
+		elif (event as InputEventKey).shift_pressed:
+			debug_other_ship()
 		else:
 			_debug_ship_ready()
 		return
@@ -2981,6 +2983,21 @@ func debug_free_flights(tell_partner: bool) -> void:
 		link.send_free_flights()
 
 
+# Shift+F7 (editor and debug builds): the covered fighter, for this player only, to try a co-op fight with two
+# different ships (Zachary, 29 Nov: "fly our own ships no matter the type"). Press it again for the first fighter.
+func debug_other_ship() -> void:
+	if battle.open or ship_map.open:
+		_toast("Debug: change ships on the station, not out on a run")
+		return
+	if not ships_owned.has("covered_fighter"):
+		ships_owned.append("covered_fighter")
+		covered_stage = COVERED_REPAIRS.size()
+		ship_hulls["covered_fighter"] = int(_ship_def("covered_fighter")["hull"])
+	switch_ship("starter" if active_ship == "covered_fighter" else "covered_fighter")
+	ship_hull = _hull_max()
+	_toast("Debug: you fly %s now. It's yours alone; your partner keeps their own ship." % ("the covered fighter" if active_ship == "covered_fighter" else "your first fighter"))
+
+
 # F6 (editor and debug builds only): the boarding test (Zachary, 22 Nov). The covered fighter with Freya and two
 # hired hands against a Chernobog cutter that boards back. Each press flips the emergency tether on or off. In the
 # real game other ships come from Freya's quest and Eshu's capture contracts.
@@ -3051,9 +3068,10 @@ func _start_run() -> void:
 	open_run(make_run_stops(), 104729 * day + Time.get_ticks_msec())
 
 
-# The day's stops for a run (co-op: the host makes them and sends them to both games, scripts/net.gd).
-func make_run_stops() -> Array:
-	var stops: Array = ShipRuns.make_run(day, ShipData.RING_STOPS, _rings_open(), nest_done, _ooma_out())
+# The day's stops for a run (co-op: the host makes them and sends them to both games, scripts/net.gd; reach is
+# then how far out the smaller of the two tanks goes).
+func make_run_stops(reach: int = 0) -> Array:
+	var stops: Array = ShipRuns.make_run(day, ShipData.RING_STOPS, reach if reach > 0 else _rings_open(), nest_done, _ooma_out())
 	if _flag("perk_pioneer_stabilizer"):
 		for st in stops:
 			if str(st.get("hazard", "")) == "ion_storm":
@@ -3093,11 +3111,21 @@ func open_run(stops: Array, run_seed: int) -> void:
 # Co-op run: you and your partner voted the same (scripts/net.gd _act); both games do it.
 # (act_seed comes with the act from the host's game: both games roll what follows from it, so they meet the same
 # thing at the stop whatever each rolled before.)
-func coop_act(what: String, act_seed: int = 0) -> void:
+# sync (with a jump): the host's map and where the ships are (coop_sync). A guest's game takes it before it jumps,
+# so whatever came apart since the last stop (a fight each on your own, one game a step behind) is put right
+# here: "resync at the next beacon" (Zachary, 29 Nov).
+func coop_act(what: String, act_seed: int = 0, sync: Dictionary = {}) -> void:
 	if what.begins_with("stop/"):
+		if battle.open:
+			return                     # (still in a fight; the stop after this one puts your game right)
+		coop_resync(sync)
 		run_rng.seed = act_seed
-		ship_map.target = int(what.get_slice("/", 1))
-		ship_map.jump()
+		ship_event.close()             # whatever was still up on this game
+		ship_store.close()
+		ship_map.visible = true
+		if fuel <= 0:
+			_toast("No fuel: you ride your partner's fold wake.")
+		ship_map.jump_to(int(what.get_slice("/", 1)))
 	elif what == "fold":
 		if ship_map.on_fold.is_valid():
 			ship_map.on_fold.call()
@@ -3106,6 +3134,58 @@ func coop_act(what: String, act_seed: int = 0) -> void:
 		seed(act_seed)                 # the same outcome on both games
 		ship_event.choose_now(int(what.get_slice("/", 1)))
 		randomize()
+
+
+# Host: the run as it stands, to go out with a jump you both voted for.
+func coop_sync() -> Dictionary:
+	return {"stops": run_stops, "at": run_stop, "used": run_used}
+
+
+# Both games, as the jump starts: together again. A guest's game takes the host's map, the stop the ships are at
+# and the events already met.
+func coop_resync(sync: Dictionary) -> void:
+	coop_fight_base = {}
+	coop_fight_wanted = ""
+	coop_fight_mine = {}
+	_coop_fight_said = false
+	_coop_fight_waited = 0.0
+	if link == null:
+		return
+	var was_apart: bool = link.apart
+	link.apart = false
+	link.own_pay = false
+	if link.is_guest() and not sync.is_empty():
+		var stops: Array = sync.get("stops", [])
+		if not stops.is_empty():
+			run_stops = stops
+			ship_map.route = run_stops
+		run_stop = int(sync.get("at", run_stop))
+		ship_map.at = run_stop
+		var used = sync.get("used", [])
+		run_used = (used as Array).duplicate() if used is Array else []
+	if was_apart:
+		_toast("Back together: you and your partner jump as one again.")
+
+
+# The two games have just come apart (scripts/net.gd _apart): whatever this one was waiting on its partner for, it
+# does alone now.
+func coop_went_apart() -> void:
+	if battle.open:
+		battle.coop_partner_gone("split")
+	elif coop_fight_wanted != "":
+		_coop_fight_try()
+
+
+# A partner's vote that doesn't fit what this game is showing: they voted on an event's choice and there's none
+# to make here, or they voted to jump while this game still waits on a choice. The two games met different things
+# at this stop.
+func coop_vote_odd(what: String) -> bool:
+	if ship_map.moving > 0.0 or battle.open:
+		return false
+	var choosing: bool = ship_event.awaiting_choice()
+	if what.begins_with("choice/"):
+		return not choosing
+	return choosing
 
 
 # Ctrl+F6 (editor and debug builds): a co-op test fight, now, for both ships (Zachary, 29 Nov: quick ways to test
@@ -3130,10 +3210,15 @@ var coop_fight_wanted := ""        # guest: the enemy your own game has reached,
 var coop_fight_mine := {}          # guest: the fight as your own game would have set it up (if you end up alone)
 var _coop_fight_said := false
 var _coop_fight_waited := 0.0
+const COOP_FIGHT_WAIT := 8.0       # guest: seconds to wait for the host's word on a fight before fighting it alone
 
 
 func coop_fight_from_host(base: Dictionary) -> void:
-	if link == null or not link.coop_run:
+	if link == null or not link.coop_run or link.apart:
+		return
+	if battle.open:
+		# you're still in a fight of your own: the two games have come apart. The host fights this one alone.
+		link.set_apart("the guest's game was still in another fight")
 		return
 	coop_fight_base = base
 	if coop_fight_wanted != "":
@@ -3145,6 +3230,9 @@ func coop_fight_from_host(base: Dictionary) -> void:
 
 func _coop_fight_force() -> void:
 	if coop_fight_base.is_empty() or battle.open:
+		return
+	if link == null or not link.coop_run or link.apart:
+		coop_fight_base = {}           # the two games came apart in the meantime: the host fights this one alone
 		return
 	if coop_fight_wanted == "":
 		ship_event.close()
@@ -3160,15 +3248,19 @@ func _coop_fight_try() -> void:
 	var base: Dictionary = coop_fight_base
 	if base.is_empty():
 		_coop_fight_waited += 0.5
-		if link != null and link.coop_run and _coop_fight_waited < 20.0:
+		if link != null and link.coop_run and not link.apart and _coop_fight_waited < COOP_FIGHT_WAIT:
 			if not _coop_fight_said:
 				_coop_fight_said = true
 				_toast("Waiting for your partner's ship ...")
 			get_tree().create_timer(0.5).timeout.connect(_coop_fight_try)
 			return
-		# your partner has left the run (or their game never got here): it's your fight alone
+		# your partner has left the run, the two games have come apart, or the host's game never got here: it's
+		# your fight alone (and if you're still on a co-op run, you meet up at the next beacon)
 		base = coop_fight_mine
 		base.erase("coop")
+		if link != null and link.coop_run and not link.apart:
+			coop_fight_wanted = ""       # (so going apart doesn't start this fight a second time: coop_went_apart)
+			link.set_apart("no word from the host's game about this fight")
 	if base.is_empty():
 		_back_to_map()
 		return
@@ -3177,6 +3269,8 @@ func _coop_fight_try() -> void:
 	coop_fight_mine = {}
 	_coop_fight_said = false
 	_coop_fight_waited = 0.0
+	if link == null or not link.coop_run or link.apart:
+		base.erase("coop")             # (apart: your own copy of the fight, not one shared with the host's game)
 	if base.has("seed"):
 		run_rng.seed = int(base["seed"])     # so the salvage afterwards is rolled the same on both games
 	run_enemy = str(base["enemy"])
@@ -3215,7 +3309,10 @@ func _call_trader() -> void:
 
 # Arrived at a stop on a free flight.
 func _arrive_run(i: int) -> void:
-	if augments.has("fuel_recycler") and run_rng.randf() < 0.2:
+	# (the roll is made whether or not the recycler is fitted: augments are each player's own, and on a co-op run
+	# both games must draw the same numbers from here on)
+	var recycled: bool = run_rng.randf() < 0.2
+	if augments.has("fuel_recycler") and recycled:
 		_toast("The fuel recycler covers that jump.")
 	else:
 		fuel = maxi(0, fuel - 1)
@@ -3336,8 +3433,9 @@ func _run_fight(enemy_id: String) -> void:
 		base["surrender"] = offer
 	if not enemy_id.contains("rabble") and not hard and str(stop.get("kind", "")) != "contract" and run_rng.randf() < 0.5:
 		base["flee"] = true
-	if link != null and link.coop_run:
+	if link != null and link.coop_run and not link.apart:
 		# co-op: one enemy for both ships (scripts/ship_battle.gd). The host's game sets the fight up and sends it.
+		# (Once the two games have come apart, each fights its own until the next stop you both pick.)
 		base["coop"] = true
 		if link.is_host():
 			base["seed"] = randi()
@@ -3475,6 +3573,13 @@ func _home_at_eight() -> void:
 
 # Rings you can reach on a run: three with the starting tank; each fuel tank upgrade adds one.
 func _rings_open() -> int:
+	if link != null and link.coop_run and int(link.run_rings) > 0:
+		return int(link.run_rings)     # a co-op run goes as far out as the smaller of your two tanks reaches
+	return own_rings()
+
+
+# ... with your own ship's tank.
+func own_rings() -> int:
 	return mini(5, ShipRuns.MAX_RING + int(_ups().get("tank", 0)))
 
 
@@ -3486,6 +3591,41 @@ func _ups(id := "") -> Dictionary:
 	if not ship_ups.has(sid):
 		ship_ups[sid] = {"systems": {}, "reactor": 0, "hull": 0, "tank": 0, "tether": false}
 	return ship_ups[sid]
+
+
+# Co-op: each player has their own hangar (scripts/net.gd SHIP_OWN). A guest with none on this station yet starts
+# with the first fighter, sound and fuelled, as the host did; the rest they earn themselves.
+func fresh_hangar() -> void:
+	ships_owned = ["starter"]
+	active_ship = "starter"
+	ship_ups = {}
+	ship_hulls = {}
+	ship_loadouts = {}
+	augments = []
+	covered_stage = 0
+	said_covered = false
+	crew_roster = []
+	crew_taking = {"Freya": false, "Ana": false}
+	crew_cross = {}
+	ship_weapons = (ShipData.STARTER["weapons"] as Array).duplicate()
+	missiles = 0
+	drone_parts = 0
+	fuel = ShipData.FIRST_FLIGHT_FUEL
+	ship_hull = _hull_max()
+
+
+# ... and one that has come back from the host's save: only ships this game knows, one of them flying.
+func check_hangar() -> void:
+	var owned: Array = []
+	for id in ships_owned:
+		if ShipData.SHIP_DEFS.has(str(id)) and not owned.has(str(id)):
+			owned.append(str(id))
+	if owned.is_empty():
+		owned = ["starter"]
+	ships_owned = owned
+	if not ships_owned.has(active_ship):
+		active_ship = str(ships_owned[0])
+	ship_hull = clampi(ship_hull, 0, _hull_max())
 
 
 # The ship as it flies: its definition with its upgrades applied.
@@ -3904,6 +4044,14 @@ func space_need_met(needs: String) -> bool:
 	return false
 
 
+# Co-op run: Scrip found out there is shared money, and both games meet the same things, so it's counted once, on
+# the host's game (it reaches the guest's with the rest of the shared money; the line still shows on both
+# screens). While the two games are apart (a fight each on your own), or after the host's ship has left a fight
+# the guest's went on to win, the guest's game counts what it earns itself.
+func _run_scrip_mine() -> bool:
+	return not (link != null and link.coop_run and link.is_guest() and not link.apart and not link.own_pay)
+
+
 # Applies an event outcome's effects (written as in the event template). Returns what the window shows:
 # {"gains": [[text, colour], ...], "fight": enemy id or ""}.
 func apply_space_effects(effects: Array) -> Dictionary:
@@ -3938,7 +4086,8 @@ func apply_space_effects(effects: Array) -> Dictionary:
 			var relic_id: String = ItemData.relic_named(relic_name)
 			if relic_id != "" and relics_found.has(relic_id):
 				# You found this one before: a trader on the next beacon buys the spare.
-				_money(40, "Sold a spare relic")
+				if _run_scrip_mine():
+					_money(40, "Sold a spare relic")
 				gains.append(["Another %s. A trader buys the spare: +40 Scrip" % relic_name.to_lower(), good])
 			else:
 				if relic_id != "":
@@ -3957,9 +4106,7 @@ func apply_space_effects(effects: Array) -> Dictionary:
 			var amount: int = int(parts[0])
 			var what: String = " ".join(parts.slice(1)).to_lower()
 			if what.begins_with("scrip"):
-				# co-op run: the money is shared, so it's counted once, on the host's game (it reaches yours with
-				# the rest of the shared money); the line still shows on both screens
-				if not (link != null and link.coop_run and link.is_guest()):
+				if _run_scrip_mine():
 					_money(amount, "Out in the zone")
 			elif what.begins_with("fuel"):
 				fuel = maxi(0, fuel + amount)

@@ -255,6 +255,12 @@ var _coop_result := ""           # the result your partner has been told of
 var _coop_paused := false        # the pause your partner has been told of
 var _coop_hold := false          # ... and the hold
 var _foe_turn := 0               # the enemy's volleys so far, to share them between the two ships
+# A problem (Zachary, 29 Nov: "if there is a problem then we fight on our own and resync at the next beacon"):
+# nothing from your partner's game for this long and the fight splits. Each ship fights its own enemy from there.
+const COOP_QUIET := 6.0          # seconds, once their game has joined the fight
+const COOP_QUIET_START := 15.0   # ... before it has (it may still be loading, or reading what led to the fight)
+var _coop_quiet := 0.0           # seconds since your partner's game last said anything
+var _coop_heard := false         # it has said something in this fight
 static var fire_hint_said := false   # Sara explains fire and airlocks the first time your ship burns (once a session)
 
 
@@ -410,9 +416,11 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	_coop_paused = false
 	_coop_hold = false
 	_foe_turn = 0
+	_coop_quiet = 0.0
+	_coop_heard = false
 	if coop:
 		e_pods = false                   # no boarding either way in a co-op fight yet
-		world.link.battle_send("hello", [my_def, true])
+		world.link.battle_send("hello", [my_def, true, str(fight.get("enemy", "")), int(fight.get("seed", 0))])
 	_fit_ships()
 	open = true
 	visible = true
@@ -3906,9 +3914,14 @@ func _paint_status() -> void:
 # - a ship that is beaten or folds away leaves (out), and the other fights on. If the host's ship leaves, the
 #   guest's game runs the enemy from there, from the state it last had.
 # No boarding either way yet (pods are off in a co-op fight). The host answers a surrender offer.
+# Each player flies their own ship, whatever its type: its definition goes across in hello, upgrades and all.
+# If the two games lose each other (nothing heard for COOP_QUIET seconds, or they turn out to be in different
+# fights), the fight splits: each ship fights its own enemy from the state it has, the run is marked apart
+# (scripts/net.gd set_apart), and the next stop you both vote for puts the two games back together.
 #
 # Messages go by scripts/net.gd battle_send and arrive at coop_got:
-#   hello  [def, want one back]          your ship's definition, for your partner's window
+#   hello  [def, want one back, enemy, fight number]   your ship's definition, for your partner's window, and
+#                                        which fight this is (two games in different fights split at once)
 #   me     [state]                       your ship as it stands, eight times a second
 #   foe    [state]                       host: the enemy as it stands
 #   volley [gun, charge]                 host: the enemy fires this gun at the guest's ship
@@ -3935,6 +3948,13 @@ func _coop_frame(delta: float) -> void:
 		coop_partner_gone()
 		return
 	if not partner_in:
+		return
+	# nothing from your partner's game for too long: the fight splits, and you meet up at the next beacon
+	# (scripts/net.gd set_apart, which reaches both games if the link still carries anything)
+	_coop_quiet += minf(delta, 0.25)
+	if result == "" and _coop_quiet > (COOP_QUIET if _coop_heard else COOP_QUIET_START):
+		world.link.set_apart("no word from your partner's game for %d seconds of a fight" % int(_coop_quiet))
+		coop_partner_gone("split")
 		return
 	if paused != _coop_paused:
 		_coop_paused = paused
@@ -4036,8 +4056,15 @@ func _coop_send_fx() -> void:
 func coop_got(what: String, args: Array) -> void:
 	if not open or not coop:
 		return
+	_coop_quiet = 0.0
+	_coop_heard = true
 	match what:
 		"hello":
+			if args.size() >= 4 and (str(args[2]) != str(fight.get("enemy", "")) or int(args[3]) != int(fight.get("seed", 0))):
+				# your partner's game is in a different fight from this one
+				world.link.set_apart("the two games are in different fights (%s here, %s there)" % [str(fight.get("enemy", "")), str(args[2])])
+				coop_partner_gone("split")
+				return
 			var def: Dictionary = args[0]
 			partner_ship = ShipData.build(def)
 			var inside: String = str(def.get("interior", ""))
@@ -4045,7 +4072,7 @@ func coop_got(what: String, args: Array) -> void:
 				"frame": _load_tex(inside.replace("interior", "frame")),
 				"broken": _load_tex(inside.replace("interior.png", "interior_broken.png"))}
 			if bool(args[1]):
-				_coop_send("hello", [fight.get("player_def", ShipData.STARTER), false])
+				_coop_send("hello", [fight.get("player_def", ShipData.STARTER), false, str(fight.get("enemy", "")), int(fight.get("seed", 0))])
 		"me":
 			if not partner_in:
 				return
@@ -4149,7 +4176,10 @@ func coop_partner_gone(why: String = "") -> void:
 	partner_in = false
 	partner_hold = false
 	if result == "":
-		var words: String = {"lost": "Your partner's ship is beaten", "fled": "Your partner has folded away"}.get(why, "Your partner has gone")
+		if world.link != null and world.link.is_guest():
+			world.link.own_pay = true    # the enemy is this game's to run from here, and what it leaves is counted here
+		var words: String = {"lost": "Your partner's ship is beaten", "fled": "Your partner has folded away",
+			"split": "Lost touch: fight on alone"}.get(why, "Your partner has gone")
 		_pop(PARTNER_WIN.get_center(), words, GOLD)
 
 
