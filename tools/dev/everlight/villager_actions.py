@@ -90,15 +90,38 @@ def shift_down(f, d):
 def close_eyes(f):
     """Sleeping: the bright eye whites in the face become a closed lid line."""
     x0, y0, x1, y1 = bbox(f)
-    face = f[y0 + 8:y0 + 26]
+    face = f[y0 + 8:y0 + 19]               # the eyes sit in the upper face, above the muzzle and chest
     rgb = face[..., :3].astype(int)
     white = (rgb.sum(axis=2) > 600) & (np.ptp(rgb, axis=2) < 40) & (face[..., 3] > 0)
+    from scipy import ndimage
+    lab, n = ndimage.label(white)                 # eyes are small spots; a pale muzzle or chest is not
+    for i in range(1, n + 1):
+        if (lab == i).sum() > 6:
+            white[lab == i] = False
     dark = (rgb.sum(axis=2) < 140) & (face[..., 3] > 0)
     near_white = np.zeros_like(white)
     near_white[:, 1:] |= white[:, :-1]; near_white[:, :-1] |= white[:, 1:]
     near_white[1:] |= white[:-1]; near_white[:-1] |= white[1:]
     ys, xs = np.nonzero(white)
     if len(xs) == 0:
+        # dark eyes with no whites (Wren, Tav'rin, Okko...): small dark spots inside the face, not its outline
+        inside = face[..., 3] > 0
+        edge = np.zeros_like(inside)
+        edge[1:] |= ~inside[:-1]; edge[:-1] |= ~inside[1:]; edge[:, 1:] |= ~inside[:, :-1]; edge[:, :-1] |= ~inside[:, 1:]
+        inner = inside & ~ndimage.binary_dilation(edge, iterations=2)
+        lum = rgb.sum(axis=2)
+        cand = inner & (lum < np.percentile(lum[inside], 12))
+        lab, n = ndimage.label(cand)
+        spots = [lab == i for i in range(1, n + 1) if 1 <= (lab == i).sum() <= 5]
+        if not spots:
+            return f
+        skin = np.median(rgb[inner & ~cand], axis=0).astype(np.uint8)
+        for m in spots[:4]:
+            yy, xx = np.nonzero(m)
+            face[m, :3] = skin
+            for x in range(xx.min() - 1, xx.max() + 2):
+                if 0 <= x < face.shape[1] and inside[yy.max(), x]:
+                    face[yy.max(), x, :3] = OUT           # the closed lid
         return f
     skin = np.median(rgb[(face[..., 3] > 0) & ~white & ~dark], axis=0).astype(np.uint8)
     face[white | (dark & near_white), :3] = skin
@@ -277,3 +300,143 @@ if __name__ == '__main__':
                 lines.append(f)
         print(key, len(labels), 'rows')
     open(hand, 'w').write('\n'.join(lines) + '\n')
+
+
+# ---------------------------------------------------------------- heart-event poses (29 Nov): Wren and Tav'rin
+# art/npc_<id>_event.png, the cast's format (scripts/resident.gd EVENT_ROWS): seven rows of four 36 x 48 frames,
+# talk, laugh, sad, jump, gift, bench, wave. Built from their standing poses: arms drawn in their own colours,
+# the head bowed for sad, eyes shut for laughing, a wrapped gift held out (side view), sat on a bench, a wave.
+EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
+RIBBON = [(90, 20, 30), (180, 40, 60), (230, 80, 90), (250, 160, 160)]
+BENCH = [(50, 30, 24), (100, 64, 40), (150, 100, 60), (196, 146, 92)]
+
+
+def _common(f, y0, y1, x0=0, x1=FW):
+    reg = f[y0:y1, x0:x1].reshape(-1, 4)
+    reg = reg[reg[:, 3] > 0][:, :3]
+    s = reg.astype(int).sum(axis=1)
+    reg = reg[(s > 150) & (s < 650)]
+    if len(reg) == 0:
+        return (150, 150, 150)
+    vals, counts = np.unique(reg, axis=0, return_counts=True)
+    return tuple(int(v) for v in vals[counts.argmax()])
+
+
+def _arm(f, sx, sy, ex, ey, sleeve, hand):
+    line(f, sx, sy, ex, ey, sleeve)
+    line(f, sx + 1, sy, ex + 1, ey, sleeve)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            put(f, ex + dx, ey + dy, hand)
+    put(f, ex - 1, ey, OUT); put(f, ex + 2, ey + 1, OUT)
+
+
+def _bow_head(f, neck, d=1):
+    g = f.copy()
+    g[d:neck + d] = f[:neck]
+    g[:d] = 0
+    return g
+
+
+def event_sheet(key, skip_colours=()):
+    sheet = np.array(Image.open(os.path.join(ART, 'npc_%s.png' % key)).convert('RGBA'))
+    front, side = base_frame(sheet, 0), base_frame(sheet, 2)
+    for f in (front, side):
+        erase_colours(f, skip_colours)
+    x0, y0, x1, y1 = bbox(front)
+    neck = y0 + 21
+    hand = _common(front, y0 + 6, y0 + 18)            # fur or skin: the face's main colour
+    sleeve = _common(front, y0 + 24, y0 + 30)         # the top's main colour
+    rows = []
+    # talk: one hand up and open, then the other
+    row = []
+    for k in range(4):
+        f = front.copy()
+        if k in (1, 2):
+            _arm(f, x1 - 2, y0 + 25, x1 + 2, y0 + 22 - (k == 2), sleeve, hand)
+        if k == 3:
+            _arm(f, x0 + 1, y0 + 25, x0 - 3, y0 + 23, sleeve, hand)
+        row.append(f)
+    rows.append(row)
+    # laugh: eyes shut, a bounce
+    row = []
+    for k in range(4):
+        f = close_eyes(front.copy())
+        row.append(shift_down(f, 1) if k % 2 else f)
+    rows.append(row)
+    # sad: the head bowed, a slow breath
+    rows.append([_bow_head(front.copy(), neck, 1 + (k % 2)) for k in range(4)])
+    # jump: up off the ground with both arms high
+    row = []
+    for k, lift in enumerate((0, 3, 5, 2)):
+        f = front.copy()
+        if k:
+            _arm(f, x0 + 1, y0 + 25, x0 - 2, y0 + 15, sleeve, hand)
+            _arm(f, x1 - 2, y0 + 25, x1 + 1, y0 + 15, sleeve, hand)
+        g = np.zeros_like(f)
+        g[:FH - lift] = f[lift:]
+        row.append(g)
+    rows.append(row)
+    # gift: side view, holding out a wrapped present
+    row = []
+    sx0, sy0, sx1, sy1 = bbox(side)
+    for k in range(4):
+        f = side.copy()
+        reach = [0, 1, 2, 2][k]
+        bx = sx0 - 5 - reach
+        box(f, bx, sy0 + 24, bx + 5, sy0 + 29, RIBBON)
+        for y in range(sy0 + 24, sy0 + 30):
+            put(f, bx + 2, y, (250, 220, 120))
+        put(f, bx + 1, sy0 + 23, (250, 220, 120)); put(f, bx + 3, sy0 + 23, (250, 220, 120))
+        _arm(f, sx0 + 4, sy0 + 25, bx + 6, sy0 + 27, sleeve, hand)
+        row.append(f)
+    rows.append(row)
+    # bench: sat on a bench, swinging a foot
+    row = []
+    for k in range(4):
+        f = front.copy()
+        legs = y1 - 5
+        g = np.zeros_like(f)
+        g[4:legs + 4] = f[:legs]                       # the body drops onto the seat; the shins tuck out of sight
+        by = legs + 1
+        for x in range(1, FW - 1):
+            for y in (by, by + 1):
+                if g[y, x, 3] == 0:
+                    put(g, x, y, BENCH[2] if y == by else BENCH[1])
+        for lx in (3, FW - 5):
+            for y in range(by + 2, FH - 1):
+                put(g, lx, y, BENCH[1]); put(g, lx + 1, y, BENCH[0])
+        cx = (x0 + x1) // 2
+        for i, sx in enumerate((cx - 3, cx + 2)):
+            yy = by + 2 + (1 if (k + i) % 2 else 0)
+            put(g, sx, yy, OUT); put(g, sx + 1, yy, OUT)
+        row.append(g)
+    rows.append(row)
+    # wave: a hand up by the head, waving
+    row = []
+    for k in range(4):
+        f = front.copy()
+        _arm(f, x1 - 2, y0 + 25, x1 + 1 + [0, 2, 0, -1][k], y0 + 12, sleeve, hand)
+        row.append(f)
+    rows.append(row)
+    out = np.zeros((FH * len(rows), FW * 4, 4), np.uint8)
+    for r, row in enumerate(rows):
+        for k, fr in enumerate(row):
+            out[r * FH:(r + 1) * FH, k * FW:(k + 1) * FW] = fr
+    Image.fromarray(out).save(os.path.join(ART, 'npc_%s_event.png' % key))
+
+
+def make_events():
+    event_sheet('wren')
+    event_sheet('tavrin', STRIP['tavrin'])
+    hand = os.path.join(ART, 'hand_edited.txt')
+    lines = open(hand).read().splitlines()
+    for f in ('npc_wren_event.png', 'npc_tavrin_event.png'):
+        if f not in lines:
+            lines.append(f)
+    open(hand, 'w').write('\n'.join(lines) + '\n')
+
+
+if __name__ == '__main__':
+    make_events()
+    print('event sheets: wren, tavrin')

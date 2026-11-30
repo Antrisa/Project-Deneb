@@ -89,6 +89,11 @@ const PERKS := {
 		"desc": "On your own ship, your crew hit boarders half again as hard."},
 	"well_fed": {"icon": 31, "name": "Well Fed", "from": "Saffi", "works": true,
 		"desc": "Your energy bar is 30 longer."},
+	# Everlight Falls (29 Nov)
+	"trailblazer": {"icon": 43, "name": "Trailblazer", "from": "Wren", "works": false,
+		"desc": "Faster on Everlight's paths, and the map shows where forage grows."},
+	"hunters_nerve": {"icon": 44, "name": "Hunter's Nerve", "from": "Tav'rin", "works": true,
+		"desc": "Your weapons hit Nightfall's creatures half again as hard."},
 }
 
 const KEEPSAKES := {
@@ -115,6 +120,10 @@ const KEEPSAKES := {
 	# Refugee Night (scripts/story_scenes.gd "refugee_morning", 29 Nov)
 	"halfway_patch": {"icon": 42, "name": "The Halfway's Patch", "from": "Captain Venn",
 		"desc": "Her freighter's crew patch. Every port that takes the Halfway in is given one."},
+	"everlight_map": {"icon": 45, "name": "Map of Everlight Falls", "from": "Wren",
+		"desc": "Every path she ever walked, framed. One corner left blank, for the walk you'll take together."},
+	"first_spear": {"icon": 46, "name": "Tav'rin's First Spear", "from": "Tav'rin",
+		"desc": "The ship-strut spear, its head bound on properly at last. His hunter's mark is carved by the grip."},
 }
 
-const ICON_COUNT := 43
+const ICON_COUNT := 47

@@ -65,6 +65,10 @@ ICONS = [
     "Ana's flight jacket",                                                          # 40 flight_jacket
     "The family photo: Jasper, Evarra and you",                                     # 41 family_photo
     "The Halfway's crew patch: a freighter on green-grey cloth, a gold star",       # 42 halfway_patch
+    "Wren's hiking boot, laced",                                                    # 43 trailblazer
+    "A spearhead, Nightfall-violet at the edge",                                    # 44 hunters_nerve
+    "Wren's map of Everlight Falls, framed, one blank corner",                      # 45 everlight_map
+    "Tav'rin's first spear, mended, its head bound tight",                          # 46 first_spear
 ]
 
 import numpy as np
@@ -759,11 +763,47 @@ def i_patch():
     return c
 
 
+def i_boot():
+    c = Icon()
+    c.add(box(6, 3, 14, 15, 1), R("soil"), spec=C("soil", 4), spec_n=2)          # the shaft
+    c.add(box(6, 14, 20, 20, 2), R("soil"))                                       # the foot
+    c.add(box(5, 19, 21, 21, 0), R("rock"))                                       # the sole
+    c.mark(box(9, 6, 11, 6, 0) | box(9, 9, 11, 9, 0) | box(9, 12, 11, 12, 0), C("berry", 2))   # the laces
+    c.glint(7, 4)
+    return c
+
+
+def i_spearhead():
+    c = Icon()
+    c.add(poly([(12, 1), (18, 11), (12, 18), (6, 11)]), R("rock"), spec=C("rock", 4), spec_n=2)
+    c.add(poly([(12, 4), (15, 11), (12, 15), (9, 11)]), R("violet"))
+    c.add(box(10, 17, 14, 22, 1), R("wood"))                                      # the socket
+    return c
+
+
+def i_map_frame():
+    c = Icon()
+    c.add(box(2, 3, 21, 20, 1), R("wood"), spec=C("wood", 4), spec_n=2)
+    c.add(box(5, 6, 18, 17, 0), R("cream", 2, 5), flat=0.6)
+    c.mark(box(6, 12, 13, 12, 0) | box(9, 8, 9, 16, 0), C("teal", 2))              # a river and a trail
+    c.mark(box(13, 7, 17, 11, 0), C("cream", 4))                                  # the blank corner
+    c.add(el(9, 12, 1.5, 1.5), R("berry"))                                        # you are here
+    return c
+
+
+def i_spear():
+    c = Icon()
+    c.add(box(2, 11, 15, 13, 0), R("wood"))                                       # the shaft, pointing right
+    c.add(poly([(15, 8), (22, 12), (15, 16)]), R("rock"), spec=C("rock", 4), spec_n=2)
+    c.add(box(13, 10, 15, 14, 0), R("leaf"))                                      # the binding
+    return c
+
+
 DRAW = [i_stabilizer, i_wrench, i_chalkboard, i_whisk, i_brioche, i_crown, i_honey, i_souffle, i_place, i_pick,
         i_salve, i_medic_heart, i_helm, i_shield, i_map, i_mug, i_key, i_wings, i_holopad, i_loupe, i_lure,
         i_scope, i_spikes, i_lantern, i_coil, i_pillow, i_stim, i_ledger, i_chisel, i_growlight, i_glove,
         i_stewpot, i_wrench_pendant, i_apron, i_flower_frame, i_oar, i_charm, i_pauldron, i_badge, i_bell,
-        i_jacket, i_photo, i_patch]
+        i_jacket, i_photo, i_patch, i_boot, i_spearhead, i_map_frame, i_spear]
 
 
 def check(img, i):

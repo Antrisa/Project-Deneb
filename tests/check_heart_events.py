@@ -90,7 +90,7 @@ _main_src = (ROOT / 'scripts' / 'main.gd').read_text()
 def _const_names(name):
     m = re.search(r'^const %s := \[(.*?)\]' % name, _main_src, re.S | re.M)
     return re.findall(r'"([a-z_0-9]+)"', m.group(1)) if m else []
-SOUNDS = {s for s in _const_names('SOUND_NAMES') + _const_names('SHIP_SOUNDS')
+SOUNDS = {s for s in _const_names('SOUND_NAMES') + _const_names('SHIP_SOUNDS') + _const_names('CREATURE_SOUNDS')
           if any((ROOT / 'audio' / f).exists() for f in (s + '.ogg', s + '.wav', s + '_1.ogg'))}
 DIRS = {"d", "u", "l", "r"}
 

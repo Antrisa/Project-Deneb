@@ -613,3 +613,5 @@ npc_ilvessa_act.png
 npc_ilvessa_act_rows.txt
 npc_corvin_act.png
 npc_corvin_act_rows.txt
+npc_wren_event.png
+npc_tavrin_event.png

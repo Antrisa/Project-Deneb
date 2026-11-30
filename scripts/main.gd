@@ -5642,7 +5642,9 @@ func _swing_hits(kind: String) -> void:
 		var epos: Vector2 = en.position
 		var v: Vector2 = epos + Vector2(0, -6) - origin
 		if v.length() <= reach and absf(dir.angle_to(v)) <= half_angle:
-			en.hurt(WEAPON_DAMAGE, dir)
+			# Tav'rin's 8, Hunter's Nerve: Nightfall's creatures take half again as much
+			var nerve: bool = _flag("perk_hunters_nerve") and str(en.kind) in HUNT_KINDS
+			en.hurt(WEAPON_DAMAGE + (WEAPON_DAMAGE / 2 if nerve else 0), dir)
 
 
 func enemy_died(en) -> void:
