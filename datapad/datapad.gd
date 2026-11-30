@@ -37,7 +37,7 @@ const APRICOT := "#deaa80"
 const DARK := "#363d36"
 const TEAL := "#69877d"
 const TABS := ["Inventory","Crafting","Skills","Crew","Map","Journal","System"]
-const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"mod_workshop","Skills":"mod_training","Crew":"mod_residents","Map":"mod_navigation","Journal":"mod_requests","System":"mod_preferences","Relics":"mod_custodians"}
+const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"mod_requests","System":"mod_preferences","Relics":"mod_custodians"}
 const TAB_NAMES := ["Inventory","Crafting","Skills","NPC relations","Map","Quests","Settings"]
 const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"]
 # Weapons and tools live on the quick slots (the hotbar), so the gear page has no slots for them (22 Nov).
@@ -366,6 +366,7 @@ func refresh() -> void:
 	for h in hits:
 		if h[0] == _focus_id or h[0] == _hover_id:
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
+	if _overlay=="" and page in ["Crafting","Inventory","Crew"]: _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -968,65 +969,6 @@ func _recipe_indices() -> Array:
 		result.append(i)
 	return result
 
-func _craft() -> void:
-	var shown:=_recipe_indices()
-	_tab_titles("Crafting","Blueprint",351)
-	var x:=69
-	for group in ["All","Pocket","Ready"]:
-		var width:=_width(group,"label")+25
-		_btn("recipe_filter/"+group,x,138,width,21,group,recipe_filter==group)
-		x+=width+4
-	if shown.is_empty():
-		_txt(69,180,"No matching recipes","body",MUTED)
-		return
-	if recipe_index not in shown:
-		recipe_index=shown[0]
-		material_page=0
-	var cursor:=shown.find(recipe_index)
-	var first:=floori(cursor/4.0)*4
-	_pager("recipes_pages",69,348,shown.size(),floori(first/4.0),252)
-	for p in range(first,mini(first+4,shown.size())):
-		var idx:int=shown[p]
-		var recipe:Array=recipes[idx]
-		var row_y:=166+(p-first)*43
-		_rect(69,row_y,253,39,"#eddbc7" if idx==recipe_index else "#edece3")
-		_bevel(69,row_y,253,39,"#fffdf7","#d1c6b3")
-		if idx==recipe_index:_rect(69,row_y,3,39,ORANGE)
-		_img(recipe[0],77,row_y+4,30,30)
-		_txt(113,row_y+2,catalog[recipe[0]][0],"strong")
-		_txt(114,row_y+22,str(recipe[4]).to_upper(),"micro",MUTED)
-		_hit("recipe/"+str(idx),69,row_y,253,39)
-	var r:Array=recipes[recipe_index]
-	_img("blueprint",351,145,77,67)
-	_img(r[0],366,155,48,48)
-	_txt(440,146,str(r[4]).to_upper(),"micro",MUTED)
-	_txt(440,163,catalog[r[0]][0],"mid")
-	_txt(441,192,"Makes %d" % int(r[3]),"body",INK)
-	_txt(352,226,"MATERIALS","micro",MUTED)
-	_right(697,226,"HAVE / NEED","micro",MUTED)
-	var required:=recipe_materials(recipe_index)
-	var materials:=required.keys()
-	var pages:=maxi(1,ceili(materials.size()/3.0))
-	material_page=clampi(material_page,0,pages-1)
-	if pages>1:
-		_btn("materials/prev",473,219,28,18,"<",false,material_page>0)
-		_txt(508,222,"%d/%d"%[material_page+1,pages],"micro",MUTED)
-		_btn("materials/next",547,219,28,18,">",false,material_page+1<pages)
-	var y:=241
-	for id in materials.slice(material_page*3,material_page*3+3):
-		var held:=_material_count(id)
-		var needed:=int(required[id])
-		_rect(351,y+22,346,1,RULE)
-		_img("berry" if id=="produce" else id,351,y,21,21)
-		_txt(380,y+1,"Crops or berries" if id=="produce" else catalog[id][0],"body")
-		_right(697,y+2,"%d / %d"%[held,needed],"label",TEAL if held>=needed else OCHRE)
-		y+=25
-	var available:=not craft_costs(recipe_index).is_empty()
-	var action:="Craft %d" % int(r[3])
-	if not _station_available(recipe_index):action="Requires "+str(r[4])
-	elif not available:action="Missing materials"
-	_btn("craft",351,336,346,27,action,true,available)
-
 func _current_place() -> int:
 	for i in places.size():
 		if str(places[i][0])==location_name:return i
@@ -1213,50 +1155,6 @@ func _quest_place(job:Array) -> int:
 	for i in places.size():
 		if places[i][0]==target:return i
 	return -1
-
-func _crew() -> void:
-	_tab_titles("NPC relations","Resident file",313)
-	if crew.is_empty():
-		_txt(69,155,"No residents met yet","body",MUTED)
-		return
-	crew_index=clampi(crew_index,0,crew.size()-1)
-	var first:=floori(crew_index/4.0)*4
-	for i in range(first,mini(first+4,crew.size())):
-		var c:Array=crew[i]
-		_listrow("crew/"+str(i),69,144+(i-first)*48,213,c[0],str(c[1]).to_upper(),crew_index==i,"p_"+c[0])
-	_pager("crew_pages",69,347,crew.size(),floori(first/4.0),213)
-	var resident:Array=crew[crew_index]
-	var name_text:String=resident[0]
-	var info:Dictionary=resident[4] if resident.size()>4 else {}
-	_img("crew_photo",313,145,78,85)
-	_img("p_"+name_text,315,154,74,70)
-	_txt(405,143,name_text,"mid")
-	_txt(406,171,resident[1],"body")
-	_txt(406,202,"BIRTHDAY","micro",MUTED)
-	_txt(467,199,info.get("birthday","Unknown"),"label")
-	var cap:=10 if info.get("dating",false) else 8
-	var hearts:=clampi(int(resident[3]),0,cap)
-	_txt(405,233,"FRIENDSHIP","micro",MUTED)
-	for i in cap:
-		_img("i_heart",406+i*16,249,14,14,"#b56548" if i<hearts else "#c9c6b8")
-	_right(698,249,"%d / %d"%[hearts,cap],"micro",MUTED)
-	_wrap(313,269,381,resident[2],"body",INK,15)
-	_rect(313,306,385,1,RULE)
-	_txt(313,314,"DISCOVERED GIFTS","micro",MUTED)
-	var known:Dictionary=known_gifts.get(name_text,{})
-	var pages:=maxi(known.get("Loved",[]).size(),known.get("Hated",[]).size())
-	gift_page=clampi(gift_page,0,maxi(0,pages-1))
-	if pages>1:
-		_btn("gifts/prev",591,310,30,18,"<",false,gift_page>0)
-		_txt(627,313,"%d/%d"%[gift_page+1,pages],"micro",MUTED)
-		_btn("gifts/next",668,310,30,18,">",false,gift_page+1<pages)
-	for i in 2:
-		var tone:String=["Loved","Hated"][i]
-		var entries:Array=known.get(tone,[])
-		var value:String="Unknown" if entries.is_empty() else (str(entries[gift_page]) if gift_page<entries.size() else "-")
-		var y:=332+i*18
-		_txt(313,y,tone,"label",OCHRE if i==0 else MUTED)
-		_txt(364,y,value,"body",MUTED if entries.is_empty() else INK)
 
 func _system() -> void:
 	_tab_titles("Settings","Controls",402)
@@ -1796,17 +1694,21 @@ func _activate(id: String) -> void:
 			if catalog.has(item_selection) and int(item_counts.get(item_selection,0))>0:item_used.emit(item_selection)
 		"recipe_filter":
 			recipe_filter=arg
-			material_page=0
-		"recipes_pages":
-			material_page=0
-			var shown:=_recipe_indices()
-			if not shown.is_empty():
-				var first:=floori(shown.find(recipe_index)/4.0)*4
-				recipe_index=shown[clampi(first+(4 if arg=="next" else -4),0,shown.size()-1)]
+			craft_page=0
+		"craft_pages": craft_page+=1 if arg=="next" else -1
+		"craftcell":
+			var ci:=arg.to_int()
+			if ci>=0 and ci<recipes.size():
+				recipe_index=ci
+				match _recipe_state(ci):
+					"ready": craft_requested.emit(ci)
+					"station": notify_player("Needs the "+str(recipes[ci][4]))
+					"short": notify_player("Not enough materials")
+					_: notify_player("Not learned yet")
+		"cbag": pass
 		"jobs_pages":job_index=clampi((floori(job_index/4.0)+(1 if arg=="next" else -1))*4,0,jobs.size()-1)
-		"crew_pages":
-			gift_page=0
-			crew_index=clampi((floori(crew_index/4.0)+(1 if arg=="next" else -1))*4,0,crew.size()-1)
+		"crew_pages": crew_page+=1 if arg=="next" else -1
+		"crewrow": crew_index=arg.to_int()
 		"shop_pages":shop_page=clampi(shop_page+(1 if arg=="next" else -1),0,maxi(0,ceili(_shop_rows().size()/4.0)-1))
 		"store_pages":storage_page_bag=clampi(storage_page_bag+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_bag.size()/4.0)-1))
 		"take_pages":storage_page_chest=clampi(storage_page_chest+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_chest.size()/4.0)-1))
@@ -1862,6 +1764,10 @@ func _press_sound(what: String, arg: String) -> String:
 	if QUIET_PRESSES.has(what): return ""
 	if arg=="next" or arg=="prev": return "page_tick"
 	match what:
+		"craftcell":
+			var ci:=arg.to_int()
+			return "" if ci>=0 and ci<recipes.size() and _recipe_state(ci)=="ready" else "click"
+		"cbag": return ""
 		"bagslot":
 			if _held>=0: return "inv_drop"
 			return "inv_pick" if _bag_item(arg.to_int())!="" else ""
@@ -2022,3 +1928,311 @@ func _input(event: InputEvent) -> void:
 			_:handled=false
 	else:handled=false
 	if handled:get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- Crafting (30 Nov, Stardew-style)
+# Every recipe as an icon in one big grid, your pack underneath. Point at a recipe for what it needs (what you're
+# short of in red); click it to make it. Faded: you can't make it here or now. Dark: not learned yet.
+const CRAFT_COLS := 15
+const CRAFT_ROWS := 3
+const CRAFT_TINT := {"ready":"#ffffff","short":"#ffffff5c","station":"#ffffff5c","unknown":"#2e322dd0"}
+var craft_page := 0
+
+func _recipe_state(i:int) -> String:
+	var station:String=str(recipes[i][4])
+	if station.begins_with("Learn from"): return "unknown"
+	if not _station_available(i): return "station"
+	if craft_costs(i).is_empty(): return "short"
+	return "ready"
+
+# What sits in pack slot k (the game's own slot order, or the sample's items in a row).
+func _pack_item(k:int) -> String:
+	if not bag_slots.is_empty(): return _bag_item(k)
+	var a:Array=[]
+	for id in catalog:
+		if int(item_counts.get(id,0))>0: a.append(str(id))
+	return str(a[k]) if k<a.size() else ""
+
+func _craft() -> void:
+	var shown:=_recipe_indices()
+	_rect(76,129,108,7,"#f8f7f1")      # one full-width panel: hide page_liner's title underline
+	_txt(66,96,"Crafting","title")
+	# the filters, right of the title
+	var fx:=700
+	for group in ["Ready","Pocket","All"]:
+		var fw:=_width(group,"label")+25
+		fx-=fw
+		_btn("recipe_filter/"+group,fx,102,fw,21,group,recipe_filter==group)
+		fx-=4
+	var known:=0
+	var ready_n:=0
+	for i in recipes.size():
+		var st:=_recipe_state(i)
+		if st!="unknown": known+=1
+		if st=="ready": ready_n+=1
+	_txt(66,131,"RECIPES","micro",MUTED)
+	_txt(128,131,"%d KNOWN    %d READY TO MAKE"%[known,ready_n],"micro",TEAL if ready_n>0 else MUTED)
+	var per:=CRAFT_COLS*CRAFT_ROWS
+	var pages:=maxi(1,ceili(shown.size()/float(per)))
+	craft_page=clampi(craft_page,0,pages-1)
+	if pages>1:
+		_btn("craft_pages/prev",604,128,28,17,"<",false,craft_page>0)
+		_txt(640,131,"%d/%d"%[craft_page+1,pages],"micro",MUTED)
+		_btn("craft_pages/next",672,128,28,17,">",false,craft_page+1<pages)
+	# the recipe pointed at lights up the pack slots it would use
+	var wanted:Dictionary={}
+	var tip:=_hover_id if _hover_id!="" else _focus_id
+	if tip.begins_with("craftcell/"):
+		var ti:=tip.trim_prefix("craftcell/").to_int()
+		if ti>=0 and ti<recipes.size() and _recipe_state(ti)!="unknown":
+			for m in recipe_materials(ti):
+				if m=="produce":
+					for crop in produce_items: wanted[str(crop)]=true
+				else: wanted[str(m)]=true
+	for k in per:
+		var at:=craft_page*per+k
+		var x:=66+(k%CRAFT_COLS)*42
+		var y:=148+floori(k/float(CRAFT_COLS))*39
+		if at>=shown.size():
+			_img("slot_empty",x,y,38,36)
+			continue
+		var idx:int=shown[at]
+		var r:Array=recipes[idx]
+		var state:=_recipe_state(idx)
+		_img("slot_rest",x,y,38,36)
+		var tint:String=CRAFT_TINT[state]
+		_img(r[0],x+4,y+2,29,29,tint)
+		if state=="ready":
+			_rect(x+3,y+3,4,4,TEAL)
+		if int(r[3])>1 and state!="unknown":
+			_stack_count(x+35,y+23,int(r[3]))
+		_hit("craftcell/"+str(idx),x,y,38,36)
+	if shown.is_empty():
+		_txt(66,160,"No matching recipes","body",MUTED)
+	# your pack, two rows of twelve
+	_rect(66,272,634,1,RULE)
+	_txt(66,278,"YOUR PACK","micro",MUTED)
+	for k in 24:
+		var x:=66+(k%12)*35
+		var y:=294+floori(k/12.0)*35
+		var id:=_pack_item(k)
+		_img("slot_empty" if id=="" else "slot_rest",x,y,34,32)
+		if id=="":
+			continue
+		if wanted.has(id):
+			_outline(x,y,34,32,OCHRE)
+			_outline(x+1,y+1,32,30,OCHRE)
+		_img(id,x+5,y+4,24,24)
+		var n:=int(item_counts.get(id,0))
+		if n>1: _stack_count(x+32,y+20,n)
+		_hit("cbag/"+str(k),x,y,34,32)
+	# where you are: which benches are in reach
+	_txt(504,278,"STATIONS IN REACH","micro",MUTED)
+	var near:="Any (test build)"
+	if nearby_crafting_stations is Array:
+		near="Pocket recipes only" if (nearby_crafting_stations as Array).is_empty() else ", ".join(nearby_crafting_stations)
+	_wrap(504,294,196,near,"label",INK,15)
+	_wrap(504,334,196,"Point at a recipe to see what it needs. Click it to make it.","label",MUTED,15)
+
+
+# ---------------------------------------------------------------- NPC relations (30 Nov, Stardew-style)
+# Sixteen residents a page in two columns: face, name, hearts, and whether you've talked today. Point at one for
+# their birthday and the gifts you've learned they love, like and hate.
+const CREW_ROWS := 8
+var crew_page := 0
+const HEART_ROWS := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
+
+func _heart(x:int,y:int,col:String) -> void:
+	for r in HEART_ROWS.size():
+		var row:String=HEART_ROWS[r]
+		for c in row.length():
+			if row[c]=="#": _rect(x+c,y+r,1,1,col)
+
+# `shown` hearts in a row: `n` lit, the ones past `cap` locked (a romance before dating), the rest dim.
+func _hearts(x:int,y:int,n:int,cap:int,shown:int,dim:="#cfc8b8",locked:="#a8957c") -> void:
+	for i in shown:
+		_heart(x+i*9,y,"#c0503d" if i<n else (locked if i>=cap else dim))
+
+func _crew_facts(c:Array) -> Dictionary:
+	return c[4] if c.size()>4 and c[4] is Dictionary else {}
+
+func _crew() -> void:
+	_rect(76,129,108,7,"#f8f7f1")
+	_txt(66,96,"NPC relations","title")
+	var per:=CREW_ROWS*2
+	var pages:=maxi(1,ceili(crew.size()/float(per)))
+	crew_page=clampi(crew_page,0,pages-1)
+	# the key, and the pages
+	_rect(330,111,9,9,"#f7f4ec");_outline(330,111,9,9,"#9d927c")
+	_txt(344,109,"TALKED TODAY","micro",MUTED)
+	_stars(420,110,1,1)
+	_txt(432,109,"BIRTHDAY TODAY","micro",MUTED)
+	_txt(518,109,"%d MET"%crew.size(),"micro",MUTED)
+	if pages>1:
+		_btn("crew_pages/prev",604,105,28,17,"<",false,crew_page>0)
+		_txt(640,108,"%d/%d"%[crew_page+1,pages],"micro",MUTED)
+		_btn("crew_pages/next",672,105,28,17,">",false,crew_page+1<pages)
+	if crew.is_empty():
+		_txt(66,150,"No residents met yet","body",MUTED)
+		return
+	for k in per:
+		var i:=crew_page*per+k
+		if i>=crew.size(): break
+		var c:Array=crew[i]
+		var info:=_crew_facts(c)
+		var x:=66+floori(k/float(CREW_ROWS))*320
+		var y:=134+(k%CREW_ROWS)*30
+		var on:=i==crew_index
+		_rect(x,y,314,28,"#f2ddc8" if on else "#f0eee7")
+		_bevel(x,y,314,28,"#fffcf3","#d7c4ae" if on else "#dad4c7")
+		_img("p_"+str(c[0]),x+3,y+2,26,24)
+		_txt(x+34,y,str(c[0]),"label")
+		var sub:=str(c[1])
+		if info.get("romance",false): sub="dating" if info.get("dating",false) else "single"
+		_txt(x+34,y+14,sub.to_upper(),"micro",MUTED)
+		var romance:bool=info.get("romance",false)
+		var cap:=10 if info.get("dating",false) else 8
+		_hearts(x+152,y+11,clampi(int(c[3]),0,cap),cap,10 if romance else 8)
+		_rect(x+254,y+9,10,10,"#f7f4ec")
+		_outline(x+254,y+9,10,10,"#9d927c")
+		if info.get("talked",false):
+			_rect(x+256,y+11,6,6,TEAL)
+		if str(info.get("birthday",""))=="%s %d"%[season,calendar_day]:
+			_stars(x+276,y+10,1,1)
+		_hit("crewrow/"+str(i),x,y,314,28)
+
+
+# ---------------------------------------------------------------- the pointer's card (30 Nov)
+# A dark card by the pointer (or by the slot the keys are on) for whatever it's over on the crafting, inventory and
+# relations pages, in the calendar's style.
+const TIP_TEXT := "#f3efe2"
+const TIP_DIM := "#b9b6a6"
+const TIP_GOOD := "#a9d1bf"
+const TIP_BAD := "#f2937c"
+
+func _page_tip() -> void:
+	if _held>=0: return
+	var id:=_hover_id if _hover_id!="" else _focus_id
+	if id=="": return
+	var kind:=id.get_slice("/",0)
+	var arg:=id.get_slice("/",1)
+	if page=="Crafting" and kind=="craftcell": _recipe_tip(arg.to_int())
+	elif page=="Crafting" and kind=="cbag": _item_tip(_pack_item(arg.to_int()))
+	elif page=="Inventory" and kind=="bagslot": _item_tip(_bag_item(arg.to_int()))
+	elif page=="Inventory" and kind=="item": _item_tip(arg)
+	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
+
+func _item_tip(id:String) -> void:
+	if id=="" or not catalog.has(id): return
+	var obj:Array=catalog[id]
+	_tip([["title",str(obj[0])],["sub",str(obj[2]).to_upper()],["text",str(obj[3])],["rule"],
+		["pair","IN PACK",str(int(item_counts.get(id,0))),TIP_TEXT]],210)
+
+func _recipe_tip(idx:int) -> void:
+	if idx<0 or idx>=recipes.size(): return
+	var r:Array=recipes[idx]
+	var state:=_recipe_state(idx)
+	if state=="unknown":
+		_tip([["title","???"],["sub",str(r[4]).to_upper(),APRICOT],["text","Not learned yet.",TIP_DIM]],200)
+		return
+	var name_text:=str(catalog[r[0]][0]) if catalog.has(r[0]) else str(r[0])
+	if int(r[3])>1: name_text+="  x%d"%int(r[3])
+	var rows:Array=[["title",name_text],["sub",str(r[4]).to_upper()]]
+	if catalog.has(r[0]) and str(catalog[r[0]][3])!="": rows.append(["text",str(catalog[r[0]][3]),TIP_DIM])
+	rows.append(["rule"])
+	var req:=recipe_materials(idx)
+	for m in req:
+		var have:=_material_count(m)
+		var need:=int(req[m])
+		var label:="Crops or berries" if m=="produce" else (str(catalog[m][0]) if catalog.has(m) else str(m).capitalize())
+		rows.append(["mat","berry" if m=="produce" else m,label,"%d / %d"%[have,need],TIP_GOOD if have>=need else TIP_BAD])
+	rows.append(["rule"])
+	match state:
+		"ready": rows.append(["text","Click to craft",TIP_GOOD])
+		"station": rows.append(["text","Needs the "+str(r[4]),TIP_BAD])
+		_: rows.append(["text","Missing materials",TIP_BAD])
+	_tip(rows,230)
+
+func _crew_tip(i:int) -> void:
+	if i<0 or i>=crew.size(): return
+	var c:Array=crew[i]
+	var info:=_crew_facts(c)
+	var cap:=10 if info.get("dating",false) else 8
+	var hearts:=clampi(int(c[3]),0,cap)
+	var bday:=str(info.get("birthday","Unknown"))
+	var today:=bday=="%s %d"%[season,calendar_day]
+	var rows:Array=[["title",str(c[0])],["sub",str(c[1]).to_upper()]]
+	if str(c[2])!="": rows.append(["text",str(c[2]),TIP_DIM])
+	rows.append_array([
+		["hearts",hearts,cap,10 if info.get("romance",false) else 8],
+		["pair","BIRTHDAY",bday+("  - today!" if today else ""),APRICOT if today else TIP_TEXT],
+		["pair","TALKED","Today" if info.get("talked",false) else "Not today",TIP_TEXT],["rule"]])
+	var known:Dictionary=known_gifts.get(str(c[0]),{})
+	var any:=false
+	for tone in [["Loved","LOVES",TIP_GOOD],["Liked","LIKES",TIP_TEXT],["Hated","HATES",TIP_BAD]]:
+		var list:Array=known.get(tone[0],[])
+		any=any or not list.is_empty()
+		rows.append(["pair",tone[1],"???" if list.is_empty() else ", ".join(list),TIP_DIM if list.is_empty() else tone[2]])
+	if not any:
+		rows.append(["rule"])
+		rows.append(["text","Give gifts to learn what they like.",TIP_DIM])
+	_tip(rows,230)
+
+# rows: ["title", text] ["sub", text, colour?] ["text", text, colour?] ["rule"]
+#       ["mat", icon, name, "have / need", colour] ["pair", label, value, colour] ["hearts", lit, cap, shown]
+func _tip(rows:Array,w:int) -> void:
+	var lines:Array=[]
+	for r in rows:
+		match str(r[0]):
+			"title": lines.append([r,20])
+			"sub": lines.append([r,14])
+			"text":
+				for ln in _wrap_lines(str(r[1]),w-16,"label"):
+					lines.append([["line",ln,r[2] if r.size()>2 else TIP_TEXT],16])
+			"rule": lines.append([r,8])
+			"mat": lines.append([r,19])
+			"pair":
+				var vals:=_wrap_lines(str(r[2]),w-80,"label")
+				lines.append([["pair",r[1],vals[0],r[3]],16])
+				for more in vals.slice(1): lines.append([["pair","",more,r[3]],16])
+			"hearts": lines.append([r,16])
+	var h:=10
+	for l in lines: h+=int(l[1])
+	var bx:int
+	var by:int
+	if _hover_id!="":
+		bx=int(_mouse_ui.x)+16
+		if bx+w>712: bx=int(_mouse_ui.x)-w-10
+		by=int(_mouse_ui.y)+10
+	else:
+		bx=700-w
+		by=140
+		for hit in hits:
+			if hit[0]==_focus_id:
+				bx=int(hit[1])+int(hit[3])+4
+				if bx+w>712: bx=int(hit[1])-w-4
+				by=int(hit[2])
+	bx=clampi(bx,56,712-w)
+	by=clampi(by,96,384-h)
+	_rect(bx+3,by+3,w,h,"#25292640")
+	_rect(bx,by,w,h,DARK)
+	_outline(bx,by,w,h,"#5b6458")
+	var y:=by+5
+	for l in lines:
+		var r:Array=l[0]
+		match str(r[0]):
+			"title": _txt(bx+8,y,str(r[1]),"strong",APRICOT)
+			"sub": _txt(bx+8,y,str(r[1]),"micro",r[2] if r.size()>2 else TIP_DIM)
+			"line": _txt(bx+8,y,str(r[1]),"label",r[2])
+			"rule": _rect(bx+8,y+3,w-16,1,"#5b6458")
+			"mat":
+				_img(r[1],bx+8,y+1,16,16)
+				_txt(bx+29,y,str(r[2]),"label",r[4])
+				_right(bx+w-8,y,str(r[3]),"label",r[4])
+			"pair":
+				_txt(bx+8,y+2,str(r[1]),"micro",TIP_DIM)
+				_txt(bx+72,y,str(r[2]),"label",r[3])
+			"hearts":
+				_hearts(bx+8,y+5,int(r[1]),int(r[2]),int(r[3]),"#5d665a","#7c6c58")
+				_right(bx+w-8,y,"%d / %d"%[int(r[1]),int(r[2])],"micro",TIP_DIM)
+		y+=int(l[1])
