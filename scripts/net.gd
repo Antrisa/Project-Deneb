@@ -33,7 +33,10 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
 	"door_locks", "mail_waiting", "mail_days", "mail_due", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
-	"nest_done", "shops.known_recipes"]
+	"nest_done", "shops.known_recipes", "ships_owned", "ship_ups", "augments", "contracts", "contracts_done", "covered_stage"]
+# A guest's own ship: its hull, fuel and what's fitted are theirs, kept with their own things in the host's save
+# (the hangar above is shared: ships owned, upgrades, augments, contracts).
+const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts"]
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
 	"splash"]
 
@@ -228,6 +231,8 @@ func _guest_gone(id: int) -> void:
 	if coop_run:
 		world._toast("You fly on alone.")
 	_drop_run()
+	if world.battle != null and world.battle.open:
+		world.battle.coop_partner_gone()
 	world._toast("Your co-op partner has left.")
 	world._save_game()
 	host_sleep_check()
@@ -296,6 +301,9 @@ func take_guest_seat() -> void:
 	world.actor = g
 	if world.shops != null:
 		world.shops.wearing = (g.wearing as Dictionary).duplicate()      # your gear, not the host's
+	for what in SHIP_OWN:                    # your ship as you left it, not the host's
+		if (g.ship as Dictionary).has(what):
+			world.set(what, g.ship[what])
 	world._sync_slots()
 	world._make_avatar(host_ps)
 	world.unlock_coop_door()
@@ -531,6 +539,10 @@ func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vecto
 func _my_block() -> Dictionary:
 	if world.shops != null:
 		world.me.wearing = (world.shops.wearing as Dictionary).duplicate()
+	var ship := {}
+	for what in SHIP_OWN:
+		ship[what] = world.get(what)
+	world.me.ship = ship
 	return world.me.to_dict()
 
 
@@ -651,15 +663,16 @@ func _vote(id: int, what: String) -> void:
 	for v in votes.values():
 		if str(v) != what:
 			return
-	_act.rpc(what)
+	_act.rpc(what, randi())
 
 
+# (act_seed: both games roll what happens next from the same number, whatever each rolled before)
 @rpc("authority", "call_local", "reliable")
-func _act(what: String) -> void:
+func _act(what: String, act_seed: int) -> void:
 	votes = {}
 	if what == "fold":
 		coop_run = false
-	world.coop_act(what)
+	world.coop_act(what, act_seed)
 
 
 func my_vote() -> String:
@@ -834,3 +847,41 @@ func send_picked_up(key: String) -> void:
 @rpc("any_peer", "reliable")
 func _picked_up(key: String) -> void:
 	world.partner_picked_up(key)
+
+
+# ---------------------------------------------------------------- co-op fights (scripts/ship_battle.gd, its last section)
+
+# Host: a fight on a co-op run is starting. The guest's game starts the same one from this.
+func send_fight(base: Dictionary) -> void:
+	if together():
+		for id in _others():
+			_fight.rpc_id(id, base)
+
+
+@rpc("authority", "reliable")
+func _fight(base: Dictionary) -> void:
+	world.coop_fight_from_host(base)
+
+
+# Between the two games' battles. sure: must arrive, in order (orders, shots, results); otherwise it's a state
+# sent many times a second, where only the newest matters.
+func battle_send(what: String, args: Array, sure: bool = true) -> void:
+	if not together():
+		return
+	for id in _others():
+		if sure:
+			_battle.rpc_id(id, what, args)
+		else:
+			_battle_now.rpc_id(id, what, args)
+
+
+@rpc("any_peer", "reliable")
+func _battle(what: String, args: Array) -> void:
+	if world.battle != null:
+		world.battle.coop_got(what, args)
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _battle_now(what: String, args: Array) -> void:
+	if world.battle != null:
+		world.battle.coop_got(what, args)

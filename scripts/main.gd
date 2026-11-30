@@ -1054,7 +1054,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_debug_ship_ready()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 and OS.is_debug_build():
-		_debug_boarding()
+		if (event as InputEventKey).ctrl_pressed:
+			debug_coop_fight()
+		else:
+			_debug_boarding()
 		return
 	# F3 (editor and debug builds): the Scrip and materials for every station repair, to try them out
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3 and OS.is_debug_build():
@@ -3053,6 +3056,10 @@ func make_run_stops() -> Array:
 
 
 func open_run(stops: Array, run_seed: int) -> void:
+	coop_fight_base = {}               # nothing left over from an earlier run
+	coop_fight_wanted = ""
+	coop_fight_mine = {}
+	_coop_fight_waited = 0.0
 	var full_tank: int = RUN_FUEL + int(_ups().get("tank", 0))
 	if fuel < full_tank:
 		_toast("Freya tops up the tank: %d fuel" % full_tank)
@@ -3073,17 +3080,96 @@ func open_run(stops: Array, run_seed: int) -> void:
 
 
 # Co-op run: you and your partner voted the same (scripts/net.gd _act); both games do it.
-func coop_act(what: String) -> void:
+# (act_seed comes with the act from the host's game: both games roll what follows from it, so they meet the same
+# thing at the stop whatever each rolled before.)
+func coop_act(what: String, act_seed: int = 0) -> void:
 	if what.begins_with("stop/"):
+		run_rng.seed = act_seed
 		ship_map.target = int(what.get_slice("/", 1))
 		ship_map.jump()
 	elif what == "fold":
 		if ship_map.on_fold.is_valid():
 			ship_map.on_fold.call()
 	elif what.begins_with("choice/"):
-		seed(run_rng.randi())          # the same outcome on both games
+		run_rng.seed = act_seed
+		seed(act_seed)                 # the same outcome on both games
 		ship_event.choose_now(int(what.get_slice("/", 1)))
 		randomize()
+
+
+# Ctrl+F6 (editor and debug builds): a co-op test fight, now, for both ships (Zachary, 29 Nov: quick ways to test
+# space). Both of you ready up at launch control first, so you're on a co-op run; then the host presses this on
+# the jump map and a Chernobog raider drops out of fold on you both. (The guest's game follows three seconds on.)
+func debug_coop_fight() -> void:
+	if link == null or not link.coop_run or battle.open:
+		_toast("Debug: start a co-op run first (both ready up at launch control), then press this on the jump map")
+		return
+	if link.is_guest():
+		_toast("Debug: the host presses Ctrl+F6 for the test fight")
+		return
+	ship_event.close()
+	_run_fight(str(ShipRuns.RAIDERS[0]))
+
+
+# ---------------------------------------------------------------- co-op fights (29 Nov, scripts/ship_battle.gd)
+# On a co-op run the host's game sets a fight up (which enemy, whether it will yield or run, the scene) and sends
+# it; the guest's game starts the same fight from that. Whichever game gets there first waits for the other.
+var coop_fight_base := {}          # guest: the fight as the host's game set it up, once it has arrived
+var coop_fight_wanted := ""        # guest: the enemy your own game has reached, waiting for the host's word
+var coop_fight_mine := {}          # guest: the fight as your own game would have set it up (if you end up alone)
+var _coop_fight_said := false
+var _coop_fight_waited := 0.0
+
+
+func coop_fight_from_host(base: Dictionary) -> void:
+	if link == null or not link.coop_run:
+		return
+	coop_fight_base = base
+	if coop_fight_wanted != "":
+		_coop_fight_try()
+	else:
+		# your game isn't there yet (you may still be reading what happened): three seconds, then in you go
+		get_tree().create_timer(3.0).timeout.connect(_coop_fight_force)
+
+
+func _coop_fight_force() -> void:
+	if coop_fight_base.is_empty() or battle.open:
+		return
+	if coop_fight_wanted == "":
+		ship_event.close()
+		ship_map.visible = false
+		coop_fight_wanted = str(coop_fight_base.get("enemy", ""))
+		coop_fight_mine = {}
+	_coop_fight_try()
+
+
+func _coop_fight_try() -> void:
+	if coop_fight_wanted == "" or battle.open:
+		return
+	var base: Dictionary = coop_fight_base
+	if base.is_empty():
+		_coop_fight_waited += 0.5
+		if link != null and link.coop_run and _coop_fight_waited < 20.0:
+			if not _coop_fight_said:
+				_coop_fight_said = true
+				_toast("Waiting for your partner's ship ...")
+			get_tree().create_timer(0.5).timeout.connect(_coop_fight_try)
+			return
+		# your partner has left the run (or their game never got here): it's your fight alone
+		base = coop_fight_mine
+		base.erase("coop")
+	if base.is_empty():
+		_back_to_map()
+		return
+	coop_fight_base = {}
+	coop_fight_wanted = ""
+	coop_fight_mine = {}
+	_coop_fight_said = false
+	_coop_fight_waited = 0.0
+	if base.has("seed"):
+		run_rng.seed = int(base["seed"])     # so the salvage afterwards is rolled the same on both games
+	run_enemy = str(base["enemy"])
+	battle.start(_my_fight(base), Callable(self, "_after_run_fight"), ship_hull)
 
 
 # The ship screen your partner's pointer is on (null when neither the map nor an event is up).
@@ -3239,6 +3325,18 @@ func _run_fight(enemy_id: String) -> void:
 		base["surrender"] = offer
 	if not enemy_id.contains("rabble") and not hard and str(stop.get("kind", "")) != "contract" and run_rng.randf() < 0.5:
 		base["flee"] = true
+	if link != null and link.coop_run:
+		# co-op: one enemy for both ships (scripts/ship_battle.gd). The host's game sets the fight up and sends it.
+		base["coop"] = true
+		if link.is_host():
+			base["seed"] = randi()
+			run_rng.seed = int(base["seed"])
+			link.send_fight(base)
+		else:
+			coop_fight_mine = base
+			coop_fight_wanted = enemy_id
+			_coop_fight_try()
+			return
 	battle.start(_my_fight(base), Callable(self, "_after_run_fight"), ship_hull)
 
 
@@ -3848,7 +3946,10 @@ func apply_space_effects(effects: Array) -> Dictionary:
 			var amount: int = int(parts[0])
 			var what: String = " ".join(parts.slice(1)).to_lower()
 			if what.begins_with("scrip"):
-				_money(amount, "Out in the zone")
+				# co-op run: the money is shared, so it's counted once, on the host's game (it reaches yours with
+				# the rest of the shared money); the line still shows on both screens
+				if not (link != null and link.coop_run and link.is_guest()):
+					_money(amount, "Out in the zone")
 			elif what.begins_with("fuel"):
 				fuel = maxi(0, fuel + amount)
 			elif what.begins_with("hull"):
