@@ -417,7 +417,7 @@ func _draw() -> void:
 # the minigame"): a duskwood frame with chamfered corners, the line's strands along the top, the dial in the middle
 # and the greens to go along the bottom. It grows in over a fifth of a second. Circles by Zachary's request: the
 # dial is the one place the game draws them.
-const PANEL := Vector2(120, 142)
+const PANEL := Vector2(104, 124)
 
 
 func _octagon(c: Vector2, half: Vector2, cut: float) -> PackedVector2Array:
@@ -426,14 +426,26 @@ func _octagon(c: Vector2, half: Vector2, cut: float) -> PackedVector2Array:
 		c + Vector2(-half.x + cut, half.y), c + Vector2(-half.x, half.y - cut), c + Vector2(-half.x, -half.y + cut)])
 
 
-# Where the window goes: beside you on screen, on whichever side has room.
+# Where the window goes (Zachary, 30 Nov: "i want to see the person fishing"): beside you on screen, on the side
+# away from the water, so you, the rod, the line and the float all stay in sight; clear of your sprite and rod at
+# the camera's zoom. Facing up or down, it takes the side with more room. If that side runs off the screen, the
+# other one.
 func _panel_centre() -> Vector2:
 	var vs: Vector2 = get_viewport().get_visible_rect().size
-	var you: Vector2 = get_viewport().get_canvas_transform() * main.player.global_position
-	var x := you.x + 26.0 + PANEL.x * 0.5
-	if x + PANEL.x * 0.5 > vs.x - 8.0:
-		x = you.x - 26.0 - PANEL.x * 0.5
-	var y := clampf(you.y - 24.0, PANEL.y * 0.5 + 8.0, vs.y - PANEL.y * 0.5 - 8.0)
+	var ct: Transform2D = get_viewport().get_canvas_transform()
+	var z: float = ct.get_scale().x
+	var you: Vector2 = ct * main.player.global_position          # your feet, on screen
+	var bob: Vector2 = ct * float_at
+	var side := 1.0 if you.x < vs.x * 0.5 else -1.0
+	if bob.x > you.x + 4.0 * z:
+		side = -1.0
+	elif bob.x < you.x - 4.0 * z:
+		side = 1.0
+	var gap := 18.0 * z + 6.0 + PANEL.x * 0.5                    # half your sprite and the rod, then a margin
+	var x := you.x + side * gap
+	if x - PANEL.x * 0.5 < 4.0 or x + PANEL.x * 0.5 > vs.x - 4.0:
+		x = you.x - side * gap
+	var y := clampf(you.y - 16.0 * z, PANEL.y * 0.5 + 6.0, vs.y - PANEL.y * 0.5 - 6.0)
 	return Vector2(x, y).round()
 
 
@@ -453,9 +465,9 @@ func _draw_ui() -> void:
 		for cy in [-half.y + 5.0, half.y - 6.0]:
 			ui.draw_rect(Rect2(cx - 1, cy - 1, 3, 3), dark)
 			ui.draw_rect(Rect2(cx - 1, cy - 1, 2, 2), Color(0.92, 0.76, 0.4))
-	var R := 36.0                              # the ring's middle radius
-	var W := 11.0                              # its width
-	var c := Vector2(0, 2)
+	var R := 31.0                              # the ring's middle radius
+	var W := 10.0                              # its width
+	var c := Vector2(0, 1)
 	ui.draw_circle(c, R + W * 0.5 + 3.0, dark)
 	ui.draw_arc(c, R, 0.0, TAU, 96, Color(0.78, 0.2, 0.2), W, true)
 	_arc(c, R, W, green_at, green_w + yellow_w * 2.0, Color(0.95, 0.78, 0.25))
@@ -467,7 +479,7 @@ func _draw_ui() -> void:
 	# the fish in the middle
 	var icon: int = int(ItemData.ITEMS[fish]["icon"]) if ItemData.ITEMS.has(fish) else 0
 	var ih: float = main.items_tex.get_height()
-	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 12.0, c.y - 12.0, 24, 24), Rect2(icon * ih, 0, ih, ih))
+	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 11.0, c.y - 11.0, 22, 22), Rect2(icon * ih, 0, ih, ih))
 	# the hand: from the middle out past the ring, like a clock's
 	var a := deg_to_rad(hand - 90.0)
 	var dir := Vector2(cos(a), sin(a))
@@ -475,14 +487,14 @@ func _draw_ui() -> void:
 	ui.draw_line(c + dir * (R - W * 0.5 - 3.0), c + dir * (R + W * 0.5 + 2.0), Color(0.98, 0.96, 0.9), 3.0, true)
 	# the line's strands along the top: one goes dark for each red
 	var sx := -(STRANDS * 10.0 - 4.0) * 0.5
-	var sy := -half.y + 12.0
+	var sy := -half.y + 10.0
 	for i in STRANDS:
 		ui.draw_rect(Rect2(sx + i * 10.0 - 1, sy - 1, 8, 6), dark)
 		ui.draw_rect(Rect2(sx + i * 10.0, sy, 6, 4), Color(0.9, 0.92, 0.96) if i < strands else Color(0.45, 0.2, 0.2))
 	# greens to go along the bottom: a pip each, filled as you land them
 	var pw := 7.0
 	var px := -(greens_needed * (pw + 3.0) - 3.0) * 0.5
-	var py := half.y - 19.0
+	var py := half.y - 17.0
 	for i in greens_needed:
 		ui.draw_rect(Rect2(px + i * (pw + 3.0) - 1, py - 1, pw + 2, pw + 2), dark)
 		ui.draw_rect(Rect2(px + i * (pw + 3.0), py, pw, pw), Color(0.4, 0.85, 0.35) if i < greens else Color(0.22, 0.28, 0.24))
