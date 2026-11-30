@@ -281,7 +281,8 @@ def moro():
             return 'hat' if fy < 22 and (near(h, 3, 40)) else 'vest'
         return None
     sheet = rekey_px(Image.open(os.path.join(ART, 'npc_zaas.png')), {'skin': red, 'hat': yellow, 'vest': vest}, which)
-    sheet = _knit_cap(sheet, yellow)
+    # (a knit cap to match the portrait was tried on 30 Nov, _knit_cap below; Zachary preferred the floppy hat, so
+    # it isn't used: a proper cap needs drawing by hand)
     sweater, rod = (226, 214, 190), (150, 112, 70)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
