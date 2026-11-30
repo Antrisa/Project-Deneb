@@ -423,6 +423,9 @@ func _recipes() -> Array:
 	return out
 
 
+const ROMANCE := ["Jasper", "Evarra", "Freya", "Job", "Quill", "Ix'ali", "Artie", "Stu", "Ana", "Wren", "Tav'rin"]
+
+
 # Residents the player has met, for the NPC relations page.
 func _crew() -> Array:
 	var out: Array = []
@@ -432,7 +435,9 @@ func _crew() -> Array:
 			continue
 		var facts: Array = RESIDENTS.get(who, ["Resident", "", "Unknown"])
 		var hearts: int = int(st.get("friendship", 0)) / HEART_POINTS
-		out.append([who, facts[0], facts[1], hearts, {"birthday": facts[2]}])
+		# romance: the nine who can be dated show ten hearts, the last two locked until you are (NPC master 3.5)
+		out.append([who, facts[0], facts[1], hearts, {"birthday": facts[2], "romance": who in ROMANCE,
+				"dating": str(world.partner) == str(who), "talked": bool(st.get("talked_today", false))}])
 		var key: String = "p_" + str(who)
 		if not pad.extra_textures.has(key) and st.get("portrait") != null:
 			var face: Texture2D = _small_portrait(st["portrait"])
