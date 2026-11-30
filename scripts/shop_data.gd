@@ -27,10 +27,10 @@ const VALUE := {
 	# crops and cooking (Jasper)
 	"crater_potato": 18, "moon_wheat": 10, "star_tomato": 30, "flour": 10, "milk_powder": 3,
 	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 80, "station_breakfast": 70,
-	# the hotel kitchen (29 Nov): the new vegetables, synth-steak from the protein synthesizer, and the French dishes
+	# the hotel kitchen (29 Nov): the new vegetables, synth protein from the protein synthesizer, and the French dishes
 	"void_onion": 20, "moon_leek": 26, "dust_carrot": 14, "sky_bean": 22, "star_aubergine": 34, "ion_pepper": 30,
-	"synth_steak": 70, "croissant": 55, "french_onion_soup": 95, "quiche_aux_poireaux": 105, "ratatouille": 130,
-	"creme_brulee": 85, "cassoulet": 175, "bouillabaisse": 190, "space_bourguignon": 320,
+	"synth_protein": 70, "croissant": 35, "french_onion_soup": 85, "quiche_aux_poireaux": 80, "ratatouille": 130,
+	"creme_brulee": 70, "cassoulet": 170, "bouillabaisse": 190, "space_bourguignon": 260,
 	# Moro's fish (until there's fishing) and Rusk's cooking wine
 	"cave_trout": 30, "thermal_crayfish": 40, "cooking_wine": 12,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
@@ -56,7 +56,7 @@ const BUYS := {
 		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60"],
 	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "flour", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
-		"star_aubergine", "ion_pepper", "synth_steak", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
+		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
 		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon"],
 	"Sesska": ["chitin", "hide"],
 	"Rusk": ["ice"],
@@ -160,22 +160,22 @@ const DRINK_EFFECTS := {
 # Cooked at the kitchenette in your apartment, once you know the recipe. The hotel kitchen cooks the same recipes
 # for the guests' lunch, from its pantry (scripts/hotel.gd).
 const COOKING := [
-	{"makes": "moon_wheat_bread", "needs": {"moon_wheat": 3}},
-	{"makes": "crater_potato_mash", "needs": {"crater_potato": 2, "milk_powder": 1}},
-	{"makes": "star_tomato_soup", "needs": {"star_tomato": 2, "milk_powder": 1}},
-	{"makes": "mess_hall_stew", "needs": {"crater_potato": 2, "star_tomato": 1, "moon_wheat": 1}},
+	# Zachary, 29 Nov: "most recipes should just use one of every ingredient, dont make them too hard to craft"
+	{"makes": "moon_wheat_bread", "needs": {"moon_wheat": 1}},
+	{"makes": "crater_potato_mash", "needs": {"crater_potato": 1, "milk_powder": 1}},
+	{"makes": "star_tomato_soup", "needs": {"star_tomato": 1, "milk_powder": 1}},
+	{"makes": "mess_hall_stew", "needs": {"crater_potato": 1, "star_tomato": 1, "moon_wheat": 1}},
 	{"makes": "station_breakfast", "needs": {"moon_wheat_bread": 1, "crater_potato": 1, "milk_powder": 1}},
-	# The hotel's French dishes (29 Nov; Jasper sells the recipes once the hotel is open). Zachary: "the recipes dont
-	# have to be that detailed", so three or four things each and no garlic. The meat is synth-steak from the
-	# protein synthesizer; the fish are Moro's; the wine is Rusk's.
-	{"makes": "croissant", "needs": {"flour": 2, "milk_powder": 1}},
-	{"makes": "french_onion_soup", "needs": {"void_onion": 2, "moon_wheat_bread": 1}},
-	{"makes": "quiche_aux_poireaux", "needs": {"moon_leek": 2, "flour": 1, "milk_powder": 1}},
+	# The hotel's French dishes (29 Nov; Jasper sells the recipes once the hotel is open), no garlic. The meat is synth
+	# protein from the protein synthesizer; the fish are Moro's; the wine is Rusk's.
+	{"makes": "croissant", "needs": {"flour": 1, "milk_powder": 1}},
+	{"makes": "french_onion_soup", "needs": {"void_onion": 1, "moon_wheat_bread": 1}},
+	{"makes": "quiche_aux_poireaux", "needs": {"moon_leek": 1, "flour": 1, "milk_powder": 1}},
 	{"makes": "ratatouille", "needs": {"star_aubergine": 1, "ion_pepper": 1, "star_tomato": 1}},
-	{"makes": "creme_brulee", "needs": {"milk_powder": 2, "sun_fig": 1}},
-	{"makes": "cassoulet", "needs": {"sky_bean": 2, "synth_steak": 1, "void_onion": 1}},
+	{"makes": "creme_brulee", "needs": {"milk_powder": 1, "sun_fig": 1}},
+	{"makes": "cassoulet", "needs": {"sky_bean": 1, "synth_protein": 1, "void_onion": 1}},
 	{"makes": "bouillabaisse", "needs": {"cave_trout": 1, "thermal_crayfish": 1, "star_tomato": 1}},
-	{"makes": "space_bourguignon", "needs": {"synth_steak": 2, "dust_carrot": 1, "cooking_wine": 1}},
+	{"makes": "space_bourguignon", "needs": {"synth_protein": 1, "dust_carrot": 1, "cooking_wine": 1}},
 ]
 # The French dishes' names, for the recipe rows before you know them.
 const RECIPE_NAMES := {

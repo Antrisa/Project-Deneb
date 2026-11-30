@@ -580,7 +580,7 @@ const LETTERS := {
 		"body": [
 			"{name},",
 			"The hot springs are running again, and they brought something up from the Merrow Deep: plankton, millions of them, glowing in the warm water.",
-			"Zaas says it's the best protein on the Landing. I say it's in my filters. So I built a vat to grow it in, and S.A.R.A. found an old design for a synthesizer that turns it into steak. Jasper tried it. He couldn't tell.",
+			"Zaas says it's the best protein on the Landing. I say it's in my filters. So I built a vat to grow it in, and S.A.R.A. found an old design for a synthesizer that turns it into protein. Jasper cooked with it. He couldn't tell it from beef.",
 			"The plans are on your datapad; both are made at a manufacturing hub. Here's a vat to start you off.",
 		],
 		"sign": "Merrow",

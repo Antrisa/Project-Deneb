@@ -4904,7 +4904,7 @@ const BASE_PLACEABLE := {
 	"arc_smelter": {"art": "home_furnace", "w": 2, "h": 1, "name": "Furnace", "station": ""},
 	"manufacturing_hub": {"art": "home_hub", "w": 3, "h": 1, "name": "Manufacturing hub", "station": "Manufacturing Hub"},
 	"storage_chest": {"art": "home_chest", "w": 1, "h": 1, "name": "Storage chest", "station": ""},
-	# the hotel kitchen's machines (29 Nov): the vat grows glow plankton, the synthesizer makes it into synth-steak
+	# the hotel kitchen's machines (29 Nov): the vat grows glow plankton, the synthesizer makes it into synth protein
 	"plankton_vat": {"art": "plankton_vat", "w": 1, "h": 1, "name": "Plankton vat", "station": ""},
 	"protein_synthesizer": {"art": "protein_synthesizer", "w": 1, "h": 1, "name": "Protein synthesizer", "station": ""},
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
@@ -5016,7 +5016,7 @@ func _use_placed(t: Dictionary) -> void:
 		if machines.has(key) or ItemData.SYNTHESIZER.has(str(slots[selected])):
 			_furnace_use(key, str(t["area"]), t["pos"], "synth")
 		else:
-			_say("Protein synthesizer", ["Its tank is dry. Hold glow plankton and use it: 3 plankton make a synth-steak in 12 hours."],
+			_say("Protein synthesizer", ["Its tank is dry. Hold glow plankton and use it: 3 plankton make a synth protein in 12 hours."],
 					Callable(self, "_pick_up").bind(key), "Pick it up")
 		return
 	if spec.get("decor", false):

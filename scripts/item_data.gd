@@ -397,13 +397,15 @@ const ITEMS = {
 	"thermal_crayfish": {"name": "Thermal crayfish", "icon": 178, "use": "",
 			"desc": "Red as a coal, from the warm pools. Bouillabaisse."},
 	# Merrow's letter teaches both once S.A.R.A. repairs the hot springs (main.gd _next_day). The vat grows glow
-	# plankton by itself; the synthesizer makes it into synth-steak (main.gd _vat_use, _furnace_use).
+	# plankton by itself; the synthesizer makes it into synth protein (main.gd _vat_use, _furnace_use).
 	"plankton_vat": {"name": "Plankton vat", "icon": 179, "use": "build",
 			"desc": "A tank of warm spring water that grows glow plankton. Set it down in the Agri dome or the hotel, and collect 3 plankton each morning."},
 	"protein_synthesizer": {"name": "Protein synthesizer", "icon": 180, "use": "build",
-			"desc": "Set it down, hold glow plankton and use it: 3 plankton make a synth-steak in 12 hours."},
-	"synth_steak": {"name": "Synth-steak", "icon": 181, "use": "",
-			"desc": "Grown from plankton, not farmed, and nobody can taste the difference. Cassoulet and boeuf bourguignon."},
+			"desc": "Set it down, hold glow plankton and use it: 3 plankton make a synth protein in 12 hours."},
+	# Zachary, 29 Nov: "protein synth just makes protein so we can add more meat dishes later": any dish with meat
+	# in it takes one
+	"synth_protein": {"name": "Synth protein", "icon": 181, "use": "",
+			"desc": "Grown from plankton, not farmed, and it cooks up like any meat. Cassoulet, boeuf bourguignon."},
 	"cooking_wine": {"name": "Cooking wine", "icon": 182, "use": "",
 			"desc": "Rusk's rough red, not for drinking. The bourguignon needs a bottle."},
 }
@@ -451,9 +453,9 @@ const FURNACE = {
 }
 
 # The protein synthesizer works the same way (29 Nov, main.gd _furnace_use kind "synth"): hold glow plankton and use
-# it. Its synth-steak is the meat in the hotel kitchen's cassoulet and boeuf bourguignon.
+# it. Its synth protein is the meat in any dish that wants meat (the cassoulet and the boeuf bourguignon, so far).
 const SYNTHESIZER = {
-	"bio_plankton": {"n": 3, "makes": "synth_steak", "mins": 720},
+	"bio_plankton": {"n": 3, "makes": "synth_protein", "mins": 720},
 }
 
 # What the Crafting page offers. "needs" is item -> how many. "station" is where it is made (23 Nov): "Manufacturing Hub" at a

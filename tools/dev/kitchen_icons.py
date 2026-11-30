@@ -1,9 +1,9 @@
 """Item icons for the hotel kitchen's ingredients (29 Nov 2026): the six new crops and their seeds, Moro's cave fish,
-the plankton vat and the protein synthesizer, synth-steak and cooking wine (scripts/item_data.gd icons 165-182).
+the plankton vat and the protein synthesizer, synth protein and cooking wine (scripts/item_data.gd icons 165-182).
 
 The artist's own icons from art/items/ are copied into art/items.png. Two have no icon of their own yet, so this
 draws Claude's stand-ins (both on the Art Fix List):
-  - synth_steak: a marbled steak with a cyan sheen;
+  - synth_protein: a sealed pink block with a cyan label;
   - cooking_wine: the Nebula wine bottle, recoloured red.
 
 Run from the repo root:  python3 -I tools/dev/kitchen_icons.py   (safe to repeat: it rewrites the same slots)
@@ -37,42 +37,39 @@ ICONS = [
     ["thermal_crayfish", "thermal_crayfish"],
     ["plankton_vat", "machine_plankton_vat"],
     ["protein_synthesizer", "machine_protein_synthesizer"],
-    ["synth_steak", None],
+    ["synth_protein", None],
     ["cooking_wine", None],
 ]
 
 
-def synth_steak():
-    """A rounded slab of steak, marbled, with a fat rim along the top and a cyan sheen (it's grown, not farmed)."""
+def synth_protein():
+    """A sealed block of synth protein: pink, with a top face, a cyan label band and the shine of its wrap."""
     img = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
     px = img.load()
-    cx, cy, rx, ry = 11.5, 12.5, 8.6, 6.4
-    inside = {}
-    for y in range(CELL):
-        for x in range(CELL):
-            # a slightly lopsided oval: fuller on the left, like a cut of steak
-            sx = (x - cx) / (rx + (0.8 if x < cx else 0.0))
-            sy = (y - cy) / ry
-            if sx * sx + sy * sy <= 1.0:
-                inside[(x, y)] = True
-    meat, dark, fat, marble, sheen = (176, 58, 66, 255), (128, 38, 48, 255), (236, 196, 176, 255), \
-        (214, 120, 122, 255), (150, 236, 240, 255)
-    for (x, y) in inside:
-        edge = any((x + dx, y + dy) not in inside for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        if edge:
-            px[x, y] = OUTLINE
-        elif (x, y - 1) not in inside or (x, y - 2) not in inside:
-            px[x, y] = fat                                    # the fat rim along the top
-        elif y >= cy + ry - 3.5:
-            px[x, y] = dark                                   # shade along the bottom
-        else:
-            px[x, y] = meat
-    for (x, y) in [(7, 11), (8, 12), (9, 12), (10, 13), (13, 11), (14, 12), (15, 12), (11, 15), (12, 15), (13, 16)]:
-        if inside.get((x, y)) and px[x, y] == meat:
-            px[x, y] = marble
-    for (x, y) in [(6, 10), (7, 10), (16, 14)]:              # the synth sheen
-        if inside.get((x, y)) and px[x, y] in (meat, fat):
-            px[x, y] = sheen
+    x0, x1, y0, y1 = 4, 19, 6, 18                             # the block, outline included
+    top, body, shade = (246, 186, 176, 255), (222, 128, 128, 255), (176, 86, 96, 255)
+    band, band_dark, shine = (120, 222, 230, 255), (58, 150, 170, 255), (255, 250, 240, 255)
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            corner = (x in (x0, x1)) and (y in (y0, y1))
+            if corner:
+                continue
+            edge = x in (x0, x1) or y in (y0, y1) or ((x in (x0 + 1, x1 - 1)) and (y in (y0, y1)))
+            if edge:
+                px[x, y] = OUTLINE
+            elif y <= y0 + 3:
+                px[x, y] = top                                # the top face
+            elif y == y0 + 4:
+                px[x, y] = OUTLINE if x in (x0 + 1, x1 - 1) else shade   # the top edge's shadow
+            elif y >= y1 - 2:
+                px[x, y] = shade
+            else:
+                px[x, y] = body
+    for x in range(x0 + 1, x1):                               # the label band round the middle
+        px[x, 12] = band
+        px[x, 13] = band_dark
+    for (x, y) in [(6, 8), (7, 8), (8, 8), (6, 9), (16, 15), (17, 14)]:   # the wrap's shine
+        px[x, y] = shine
     return img
 
 
@@ -93,7 +90,7 @@ def cooking_wine():
     return out
 
 
-STANDINS = {"synth_steak": synth_steak, "cooking_wine": cooking_wine}
+STANDINS = {"synth_protein": synth_protein, "cooking_wine": cooking_wine}
 
 
 def main():
