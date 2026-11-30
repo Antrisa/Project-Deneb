@@ -241,8 +241,9 @@ func _cook_rows() -> Array:
 		if not known_recipes.has(dish):
 			continue
 		var ok: bool = world._has_all(r["needs"])
-		rows.append([dish, _name(dish), _needs_text(dish), "You have %d" % world._count(dish),
-			[["cook1/" + dish, "Cook", ok], ["cook5/" + dish, "Cook 5", ok and _can_make(r["needs"], 5)]]])
+		rows.append([dish, _name(dish), _needs_text(dish), "",
+			[["cook1/" + dish, "Cook", ok], ["cook5/" + dish, "Cook 5", ok and _can_make(r["needs"], 5)]],
+			null, {"needs": r["needs"]}])     # the ingredients show as ticks and crosses (datapad _shop_row)
 	if rows.is_empty():
 		rows.append(["", "No recipes yet", "Jasper sells them at the mess hall", "", []])
 	return rows
@@ -263,6 +264,15 @@ func on_action(action: String) -> void:
 		"plan": _learn_plan(id)
 		"sell1": _sell(id, 1)
 		"sellall": _sell(id, world._count(id) - _worn(id))
+		"buyn", "selln", "cookn", "crackn":
+			# the quantity picker (30 Nov): "<verb>n/<item>/<how many>"
+			var item: String = id.get_slice("/", 0)
+			var n: int = maxi(1, id.get_slice("/", 1).to_int())
+			match verb:
+				"buyn": _buy(item, n)
+				"selln": _sell(item, n)
+				"cookn": _cook(item, n)
+				"crackn": _crack(item, n)
 		"crack1": _crack(id, 1)
 		"crackall": _crack(id, world._count(id))
 		"cook1": _cook(id, 1)
@@ -354,6 +364,7 @@ func _sell(id: String, n: int) -> void:
 func _crack(id: String, n: int) -> void:
 	var fee: int = int(ShopData.CRACK_FEE.get(id, 0))
 	var found: Dictionary = {}
+	var each: Array = []                 # what came out of each one, for the datapad to open them one at a time
 	var cracked := 0
 	while cracked < n and world._count(id) > 0 and int(world.credits) >= fee:
 		world._give(id, -1)
@@ -361,12 +372,16 @@ func _crack(id: String, n: int) -> void:
 		var roll: Array = roll_geode(id)
 		world._give(str(roll[0]), int(roll[1]))
 		found[roll[0]] = int(found.get(roll[0], 0)) + int(roll[1])
+		each.append([str(roll[0]), int(roll[1])])
 		cracked += 1
 	if cracked == 0:
 		world.sfx("deny")
 		world._toast("Not enough scrip for Job's fee." if world._count(id) > 0 else "You have no geodes.")
 		return
-	world.sfx("geode_crack")
+	if world.datapad != null and world.datapad.pad != null and world.datapad.pad.has_method("show_geodes"):
+		world.datapad.pad.show_geodes(id, each)     # each one shakes, cracks and opens (its own crack sound)
+	else:
+		world.sfx("geode_crack")
 	var parts: Array = []
 	for item in found:
 		parts.append(_counted(str(item), int(found[item])))

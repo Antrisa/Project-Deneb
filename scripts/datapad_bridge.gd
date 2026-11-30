@@ -244,6 +244,19 @@ func sync(modal: bool) -> void:
 	if int(world.credits) != int(_sent.get("credits", -1)):
 		_sent["credits"] = int(world.credits)
 		pad.station_scrip = int(world.credits)
+	# The drink working on you (30 Nov): its name and time left, for the timer under the vitals (in 2% steps)
+	if world.shops != null:
+		var d: String = str(world.shops.drink)
+		var total: float = float(ShopData.DRINK_EFFECTS[d][0]) if ShopData.DRINK_EFFECTS.has(d) else 1.0
+		var left: float = clampf(float(world.shops.drink_left) / total, 0.0, 1.0) if d != "" else 0.0
+		var drink := [d, int(ceil(left * 50.0)), int(ceil(float(world.shops.drink_left)))]
+		if drink != _sent.get("drink"):
+			_sent["drink"] = drink
+			pad.drink_id = d
+			pad.drink_left = left
+			pad.drink_seconds = int(drink[2])
+			if str(pad.page) in ["HUD", "Pause", "Emotes", "Dialogue"]:
+				changed = true
 	# Crafting stations within reach (main.gd nearby_stations): station recipes are only made beside them.
 	var stations: Array = world.nearby_stations()
 	if stations != _sent.get("stations"):

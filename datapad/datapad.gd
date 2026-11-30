@@ -255,6 +255,7 @@ func show_page(key: String) -> void:
 	_overlay=""
 	_pressed_item=""
 	_held=-1
+	if key!="Shop": geode_finds=[]
 	page = key
 	_focus_id = ""
 	_hover_id = ""
@@ -276,8 +277,11 @@ func show_shop(merchant: String, tabs: Array, keep_place := false) -> void:
 	if not keep_place:
 		shop_tab=0
 		shop_page=0
+		shop_sel=-1
+		shop_qty=1
 	shop_tab=clampi(shop_tab,0,maxi(0,shop_tabs.size()-1))
-	shop_page=clampi(shop_page,0,maxi(0,ceili(_shop_rows().size()/4.0)-1))
+	shop_page=clampi(shop_page,0,maxi(0,ceili(_shop_rows().size()/float(SHOP_ROWS))-1))
+	if shop_sel>=_shop_rows().size(): shop_sel=-1
 	if page=="Shop": refresh()
 	else: show_page("Shop")
 
@@ -300,7 +304,14 @@ func set_storage(chest_list: Array, bag_list: Array) -> void:
 	storage_page_chest = clampi(storage_page_chest, 0, maxi(0, ceili(storage_chest.size()/4.0)-1))
 	if page == "Storage": refresh()
 
+var _recap_t := 0.0
+func _recap_tick(delta: float) -> void:
+	if recap_hotel.is_empty() or _recap_t>1.6: return
+	_recap_t+=delta
+	refresh()
+
 func show_recap(day_label: String, earned: int, spent: int) -> void:
+	_recap_t=0.0
 	_return_page = page if (page in TABS or page=="Relics") else "HUD"
 	recap = {"day":day_label,"earned":earned,"spent":spent}
 	show_page("Recap")
@@ -311,6 +322,8 @@ func notify_player(message: String) -> void:
 	refresh()
 
 func _process(delta: float) -> void:
+	if page=="Shop": _geode_tick(delta)
+	if page=="Recap": _recap_tick(delta)
 	if _toast_seconds > 0:
 		_toast_seconds -= delta
 		if _toast_seconds <= 0:
@@ -352,7 +365,9 @@ func refresh() -> void:
 			"Journal": _journal()
 			"Crew": _crew()
 			"System": _system()
-			"Shop": _shop()
+			"Shop":
+				_shop()
+				if not geode_finds.is_empty(): _geode_draw()
 			"Storage": _storage()
 			"Recap": _recap()
 			"Calendar": _calendar()
@@ -366,7 +381,7 @@ func refresh() -> void:
 	for h in hits:
 		if h[0] == _focus_id or h[0] == _hover_id:
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
-	if _overlay=="" and page in ["Crafting","Inventory","Crew"]: _page_tip()
+	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -540,6 +555,7 @@ func _hud() -> void:
 	var percent := ceili(100.0 * energy / max_energy)
 	_vital_bar(left,top+41,"ENERGY","%d%%" % percent,energy,max_energy,_energy_color())
 
+	if drink_id!="": _drink_timer(left+13,top+75)
 	_img("case_clockplate",right+601,top+12,154,63)
 	if scenery:
 		_img(_period(),right+612,top+20,32,27)
@@ -1267,40 +1283,6 @@ func _calendar() -> void:
 	for i in wrapped.size():
 		_txt(bx+8,by+24+i*16,str(wrapped[i]),"label",IVORY)
 
-func _shop() -> void:
-	_heading(shop_name,str(station_scrip)+" SCRIP")
-	for t in shop_tabs.size():
-		_btn("shoptab/"+str(t),69+t*104,139,98,21,str(shop_tabs[t][0]),t==shop_tab)
-	# the keeper: their face and a line, right of the tabs
-	var gx:=69+shop_tabs.size()*104+6
-	if shop_portrait!="" and extra_textures.has(shop_portrait):
-		_img(shop_portrait,gx,134,28,28)
-		gx+=34
-	if shop_greeting!="":
-		var glines:Array=_wrap_lines(shop_greeting,697-gx,"micro")
-		for gl in mini(2,glines.size()):
-			_txt(gx,136+gl*12,str(glines[gl]),"micro",MUTED)
-	var rows:=_shop_rows()
-	_pager("shop_pages",69,350,rows.size(),shop_page,625)
-	if rows.is_empty():
-		_txt(70,180,"Nothing here right now.","body",MUTED)
-	var first:=shop_page*4
-	for i in range(first,mini(first+4,rows.size())):
-		var v:Array=rows[i]
-		var y:=166+(i-first)*45
-		_rect(69,y,627,40,"#f0eee7")
-		_bevel(69,y,627,40,"#fffdf5","#d8d1c3")
-		if catalog.has(str(v[0])) or extra_textures.has(str(v[0])): _img(str(v[0]),80,y+3,33,33)
-		_txt(126,y+3,str(v[1]),"strong")
-		if v.size()>5 and v[5] is Array:
-			# stars after the title: [value, out of], half stars allowed (the hotel's grades and rating)
-			_stars(126+_width(str(v[1]),"strong")+8,y+5,float(v[5][0]),int(v[5][1]))
-		_txt(126,y+22,str(v[2]),"micro",MUTED)
-		_right(476,y+11,str(v[3]),"label",MUTED)
-		var buttons:Array=v[4]
-		for b in buttons.size():
-			var bt:Array=buttons[b]
-			_btn("shop/"+str(bt[0]),486+b*105,y+7,100,25,str(bt[1]),b==0,bool(bt[2]))
 func _storage() -> void:
 	_heading(storage_name,"STORAGE")
 	_txt(70,146,"YOUR BAG","micro",MUTED)
@@ -1345,12 +1327,26 @@ func _recap() -> void:
 		# how today's lunch went (Echo Landing, 29 Nov: scripts/hotel.gd night_pay "lunch_text")
 		if str(recap_hotel.get("lunch_text",""))!="":
 			_right(694,262,str(recap_hotel["lunch_text"]).to_upper(),"micro",OCHRE if bool(recap_hotel.get("lunch_short",false)) else MUTED)
-		_txt(71,278,"Guests: "+", ".join(parts),"body")
+		# (30 Nov) the guests as mood faces with a count each, and the stars climbing (or slipping) to tonight's rating
+		_txt(71,279,"GUESTS","micro",MUTED)
+		var mx:=124
+		for m in ["Ecstatic","Happy","Neutral","Angry"]:
+			if int(moods.get(m,0))>0:
+				_mood_face(mx,281,m)
+				var label:="%d %s" % [int(moods[m]),m.to_lower()]
+				_txt(mx+15,278,label,"label",INK)
+				mx+=_width(label,"label")+26
+		if mx==124: _txt(mx,278,"None tonight","label",MUTED)
 		_right(694,278,"+%d scrip" % int(recap_hotel.get("pay",0)),"strong",INK)
 		var before:float=float(recap_hotel.get("from",0.0));var after:float=float(recap_hotel.get("to",0.0))
+		var k:=clampf((_recap_t-0.3)/1.2,0.0,1.0)
+		var shown:=lerpf(before,after,1.0-pow(1.0-k,3.0))
 		var arrow:="up" if after>before+0.005 else ("down" if after<before-0.005 else "steady")
-		_stars(71,300,after,5)
-		_txt(131,298,"%.1f stars (%s from %.1f)%s" % [after,arrow,before,". The guests have checked out" if bool(recap_hotel.get("left",false)) else ""],"body",MUTED)
+		_stars(71,302,shown,5,OCHRE)
+		var big:=k>=1.0 and absf(after-before)>0.005
+		_txt(131,299,"%.1f stars" % shown,"strong",(TEAL if after>before else "#b23a2e") if big else INK)
+		if k>=1.0:
+			_txt(131+_width("%.1f stars" % shown,"strong")+8,300,"(%s from %.1f)%s" % [arrow,before,". The guests have checked out" if bool(recap_hotel.get("left",false)) else ""],"body",MUTED)
 	_btn("back",502,326 if not recap_hotel.is_empty() else 316,194,29,"Continue",true)
 func _dialog() -> void:
 	hits.clear()
@@ -1709,7 +1705,32 @@ func _activate(id: String) -> void:
 		"jobs_pages":job_index=clampi((floori(job_index/4.0)+(1 if arg=="next" else -1))*4,0,jobs.size()-1)
 		"crew_pages": crew_page+=1 if arg=="next" else -1
 		"crewrow": crew_index=arg.to_int()
-		"shop_pages":shop_page=clampi(shop_page+(1 if arg=="next" else -1),0,maxi(0,ceili(_shop_rows().size()/4.0)-1))
+		"shop_pages":
+			shop_page=clampi(shop_page+(1 if arg=="next" else -1),0,maxi(0,ceili(_shop_rows().size()/float(SHOP_ROWS))-1))
+			shop_sel=-1
+		"shoprow":
+			var si2:=arg.to_int()
+			shop_sel=-1 if shop_sel==si2 else si2
+			shop_qty=1
+		"qty":
+			var rows2:=_shop_rows()
+			if shop_sel>=0 and shop_sel<rows2.size():
+				var bulk2:=_bulk(rows2[shop_sel])
+				var most2:=int(bulk2[1])
+				match arg:
+					"down": shop_qty=maxi(1,shop_qty-1)
+					"up": shop_qty=mini(most2,shop_qty+1)
+					"max": shop_qty=maxi(1,most2)
+					"go":
+						if str(bulk2[0])!="" and most2>=1:
+							shop_action.emit("%s/%s/%d" % [BULK[bulk2[0]],str(rows2[shop_sel][0]),clampi(shop_qty,1,most2)])
+							shop_qty=1
+		"geode":
+			if arg=="skip":
+				geode_finds=[]
+				refresh()
+			else: _geode_next()
+			return
 		"store_pages":storage_page_bag=clampi(storage_page_bag+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_bag.size()/4.0)-1))
 		"take_pages":storage_page_chest=clampi(storage_page_chest+(1 if arg=="next" else -1),0,maxi(0,ceili(storage_chest.size()/4.0)-1))
 		"store","take":
@@ -1753,6 +1774,7 @@ func _activate(id: String) -> void:
 		"shoptab":
 			shop_tab=clampi(arg.to_int(),0,maxi(0,shop_tabs.size()-1))
 			shop_page=0
+			shop_sel=-1
 	refresh()
 
 # Which sound a press makes, worked out before it happens (a bag slot picks up or puts down depending on _held).
@@ -1773,8 +1795,10 @@ func _press_sound(what: String, arg: String) -> String:
 			return "inv_pick" if _bag_item(arg.to_int())!="" else ""
 		"slot":
 			return "inv_drop" if page=="Inventory" and _held>=0 else "hotbar"
-		"filter","recipe_filter","shoptab","controls","opt","track","equip","locate":
+		"filter","recipe_filter","shoptab","controls","opt","track","equip","locate","shoprow":
 			return "click"
+		"geode": return ""
+		"qty": return "" if arg=="go" else "click"
 	return "ui_select"
 
 func _at(p: Vector2) -> String:
@@ -2121,6 +2145,7 @@ func _page_tip() -> void:
 	elif page=="Inventory" and kind=="bagslot": _item_tip(_bag_item(arg.to_int()))
 	elif page=="Inventory" and kind=="item": _item_tip(arg)
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
+	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
 
 func _item_tip(id:String) -> void:
 	if id=="" or not catalog.has(id): return
@@ -2236,3 +2261,320 @@ func _tip(rows:Array,w:int) -> void:
 				_hearts(bx+8,y+5,int(r[1]),int(r[2]),int(r[3]),"#5d665a","#7c6c58")
 				_right(bx+w-8,y,"%d / %d"%[int(r[1]),int(r[2])],"micro",TIP_DIM)
 		y+=int(l[1])
+
+
+# ---------------------------------------------------------------- the shop page (30 Nov, Stardew-style)
+# Every counter, the kitchenette, Job's bench, the hotel desk and kitchen share it. The keeper on the left (face and
+# greeting); on the right the tabs and seven compact rows a page: picture (with how many you have), name, a short
+# line, the price, the buttons. Point at a row for the full card; click a row to pick it, and if it can be bought,
+# sold, cooked or cracked in bulk, a quantity picker shows along the foot.
+# Rows (scripts/shops.gd, scripts/hotel.gd): [picture, name, line, price, [[action, label, enabled]...], stars?,
+# extra?] where stars is [value, out of] and extra a Dictionary: "needs" {item: n} (shown as ticks and crosses),
+# "badge" (a hotel room's tier), "mood" (a guest's mood face).
+const SHOP_ROWS := 7
+const BULK := {"buy1":"buyn","sell1":"selln","cook1":"cookn","crack1":"crackn"}
+const BULK_VERB := {"buy1":"Buy","sell1":"Sell","cook1":"Cook","crack1":"Crack"}
+const TIER_COLOURS := {"Shabby":"#8d7a6a","Decent":"#69877d","Comfortable":"#5f7fa6","Luxurious":"#b3862f"}
+var shop_sel := -1
+var shop_qty := 1
+
+func _clip(s: String, w: int, font: String) -> String:
+	if _width(s,font)<=w: return s
+	while s.length()>1 and _width(s+"..",font)>w: s=s.substr(0,s.length()-1)
+	return s.strip_edges()+".."
+
+func _row_extra(v: Array) -> Dictionary:
+	return v[6] if v.size()>6 and v[6] is Dictionary else {}
+
+# The first number in a price ("25 scrip", "40 scrip each"), or 0.
+func _price_of(v: Array) -> int:
+	var digits:=""
+	for ch in str(v[3]):
+		if ch>="0" and ch<="9": digits+=ch
+		elif digits!="": break
+	return digits.to_int()
+
+# The bulk action a row allows ("buy1" ...) and how many at most, or ["",0].
+func _bulk(v: Array) -> Array:
+	var buttons:Array=v[4]
+	if buttons.size()<2: return ["",0]
+	var first:Array=buttons[0]
+	var verb:=str(first[0]).get_slice("/",0)
+	if not BULK.has(verb) or not bool(first[2]): return ["",0]
+	var id:=str(v[0])
+	var have:=int(item_counts.get(id,0))
+	var each:=_price_of(v)
+	var most:=99
+	match verb:
+		"buy1": most=99 if each<=0 else mini(99,station_scrip/each)
+		"sell1": most=have
+		"crack1": most=mini(have,99 if each<=0 else station_scrip/each)
+		"cook1":
+			var needs:Dictionary=_row_extra(v).get("needs",{})
+			for m in needs:
+				if int(needs[m])>0: most=mini(most,int(item_counts.get(str(m),0))/int(needs[m]))
+	return [verb,maxi(0,most)]
+
+func _shop() -> void:
+	_heading(shop_name,str(station_scrip)+" SCRIP")
+	# the keeper
+	_rect(66,132,132,242,"#f0eee7")
+	_bevel(66,132,132,242,"#fffdf5","#d8d1c3")
+	var gy:=140
+	if shop_portrait!="" and extra_textures.has(shop_portrait):
+		_rect(73,139,118,111,"#e2ddd0")
+		_img(shop_portrait,74,140,116,109)
+		gy=258
+	if shop_greeting!="":
+		var glines:Array=_wrap_lines(shop_greeting,116,"label")
+		for gl in mini((372-gy)/14,glines.size()):
+			_txt(74,gy+gl*14,str(glines[gl]),"label",MUTED)
+	# the tabs and the pages
+	var tx:=210
+	for t in shop_tabs.size():
+		var tw:=maxi(70,_width(str(shop_tabs[t][0]),"label")+24)
+		_btn("shoptab/"+str(t),tx,132,tw,21,str(shop_tabs[t][0]),t==shop_tab)
+		tx+=tw+4
+	var rows:=_shop_rows()
+	var pages:=maxi(1,ceili(rows.size()/float(SHOP_ROWS)))
+	shop_page=clampi(shop_page,0,pages-1)
+	if pages>1:
+		_btn("shop_pages/prev",612,134,28,17,"<",false,shop_page>0)
+		_txt(648,137,"%d/%d"%[shop_page+1,pages],"micro",MUTED)
+		_btn("shop_pages/next",672,134,28,17,">",false,shop_page+1<pages)
+	if rows.is_empty():
+		_txt(212,170,"Nothing here right now.","body",MUTED)
+	var first:=shop_page*SHOP_ROWS
+	for i in range(first,mini(first+SHOP_ROWS,rows.size())):
+		_shop_row(i,rows[i],206,160+(i-first)*28,494)
+	# the foot: a quantity picker for the picked row
+	if shop_sel>=0 and shop_sel<rows.size():
+		var v:Array=rows[shop_sel]
+		var bulk:=_bulk(v)
+		if str(bulk[0])!="" and int(bulk[1])>=1:
+			var most:=int(bulk[1])
+			shop_qty=clampi(shop_qty,1,most)
+			_rect(206,359,494,1,RULE)
+			_txt(208,365,"QUANTITY","micro",MUTED)
+			_btn("qty/down",262,362,22,19,"-",false,shop_qty>1)
+			_rect(288,362,34,19,IVORY);_outline(288,362,34,19,"#aa917c")
+			_txt(305-_width(str(shop_qty),"label")/2,363,str(shop_qty),"label")
+			_btn("qty/up",326,362,22,19,"+",false,shop_qty<most)
+			_btn("qty/max",352,362,40,19,"Max",false,shop_qty<most)
+			var each:=_price_of(v)
+			var label:="%s %d" % [BULK_VERB[bulk[0]],shop_qty]
+			if each>0 and str(bulk[0]) in ["buy1","sell1","crack1"]:
+				label+="  (%s%d scrip)" % ["+" if bulk[0]=="sell1" else "",each*shop_qty]
+			var bw:=_width(label,"label")+26
+			_btn("qty/go",700-bw,361,bw,21,label,true)
+
+func _shop_row(i: int, v: Array, x: int, y: int, w: int) -> void:
+	var id:=str(v[0])
+	var extra:=_row_extra(v)
+	var on:=i==shop_sel
+	_rect(x,y,w,26,"#f2ddc8" if on else "#f0eee7")
+	_bevel(x,y,w,26,"#fffdf5","#d7c4ae" if on else "#d8d1c3")
+	if on: _rect(x,y,3,26,ORANGE)
+	_hit("shoprow/"+str(i),x,y,w,26)
+	if catalog.has(id) or extra_textures.has(id) or Art.TEXTURES.has(id): _img(id,x+5,y+2,22,22)
+	var have:=int(item_counts.get(id,0))
+	if have>0 and catalog.has(id): _stack_count(x+29,y+14,have)
+	# the buttons, from the right edge in
+	var bx:=x+w-4
+	var buttons:Array=v[4]
+	for b in range(buttons.size()-1,-1,-1):
+		var bt:Array=buttons[b]
+		var bw:=maxi(44,_width(str(bt[1]),"label")+14)
+		bx-=bw
+		_btn("shop/"+str(bt[0]),bx,y+3,bw,20,str(bt[1]),b==0,bool(bt[2]))
+		bx-=4
+	# a guest's mood, or the price
+	if extra.has("mood"):
+		_mood_face(bx-14,y+7,str(extra["mood"]))
+		bx-=20
+	var price:=str(v[3])
+	if price!="":
+		_right(bx-4,y+4,price,"label",MUTED)
+		bx-=_width(price,"label")+12
+	var tx:=x+34
+	var room:=bx-tx
+	var title:=_clip(str(v[1]),room,"label")
+	_txt(tx,y,title,"label")
+	var after:=tx+_width(title,"label")+6
+	if v.size()>5 and v[5] is Array and after+60<bx:
+		_stars(after,y+5,float(v[5][0]),int(v[5][1]))
+		after+=int(v[5][1])*11+4
+	if extra.has("badge") and after+60<bx:
+		var tier:=str(extra["badge"])
+		var bw2:=_width(tier.to_upper(),"micro")+8
+		_rect(after,y+3,bw2,11,TIER_COLOURS.get(tier,MUTED))
+		_txt(after+4,y+2,tier.to_upper(),"micro",IVORY)
+	var needs:Dictionary=extra.get("needs",{})
+	if not needs.is_empty():
+		# what it takes: each ingredient's picture, what you have of what's needed, and a tick or a cross
+		var nx:=tx
+		for m in needs:
+			var held:=int(item_counts.get(str(m),0))
+			var ok:=held>=int(needs[m])
+			var cell:="%d/%d"%[held,int(needs[m])]
+			if nx+30+_width(cell,"micro")>bx: break
+			_img(str(m),nx,y+14,11,11)
+			_mark(nx+13,y+17,ok)
+			_txt(nx+20,y+12,cell,"micro",TEAL if ok else "#b23a2e")
+			nx+=26+_width(cell,"micro")
+	else:
+		_txt(tx,y+13,_clip(str(v[2]),room,"micro"),"micro",MUTED)
+
+# A 5 x 5 tick (green) or cross (red), drawn in pixels.
+func _mark(x: int, y: int, ok: bool) -> void:
+	var rows:Array=["....#","...#.","#.#..",".#...","....."] if ok else ["#...#",".#.#.","..#..",".#.#.","#...#"]
+	for r in 5:
+		for c in 5:
+			if str(rows[r])[c]=="#": _rect(x+c,y+r,1,1,TEAL if ok else "#b23a2e")
+
+# A guest's mood as a little pixel face (11 x 11): Angry, Neutral, Happy, Ecstatic.
+const MOOD_COLOURS := {"Angry":"#c0503d","Neutral":"#a39c8c","Happy":"#69877d","Ecstatic":"#c99a2e"}
+const MOOD_MOUTHS := {"Angry":["..###..",".#...#."],"Neutral":["","#######"],"Happy":[".#...#.","..###.."],"Ecstatic":["#######",".#####."]}
+func _mood_face(x: int, y: int, mood: String) -> void:
+	var col:String=MOOD_COLOURS.get(mood,"#a39c8c")
+	var face:=["..#######..",".#.......#.","#.........#","#.........#","#.........#","#.........#","#.........#","#.........#","#.........#",".#.......#.","..#######.."]
+	for r in face.size():
+		var row:String=face[r]
+		for c in row.length():
+			if row[c]=="#": _rect(x+c,y+r,1,1,col)
+	_rect(x+2,y+2,7,7,col)
+	_rect(x+1,y+3,9,5,col)
+	_rect(x+3,y+1,5,9,col)
+	# eyes, brows and mouth in the paper colour
+	_rect(x+3,y+4,1,2,IVORY);_rect(x+7,y+4,1,2,IVORY)
+	if mood=="Angry": _rect(x+2,y+3,2,1,IVORY);_rect(x+7,y+3,2,1,IVORY)
+	var mouth:Array=MOOD_MOUTHS.get(mood,["","#######"])
+	for r in 2:
+		var mrow:String=mouth[r]
+		for c in mrow.length():
+			if mrow[c]=="#": _rect(x+2+c,y+7+r,1,1,IVORY)
+
+func _shop_tip(i: int) -> void:
+	var rows:=_shop_rows()
+	if i<0 or i>=rows.size(): return
+	var v:Array=rows[i]
+	var id:=str(v[0])
+	var extra:=_row_extra(v)
+	var tip:Array=[["title",str(v[1])]]
+	if extra.has("badge"): tip.append(["sub",str(extra["badge"]).to_upper(),APRICOT])
+	if v.size()>5 and v[5] is Array: tip.append(["pair","STARS","%.1f of %d" % [float(v[5][0]),int(v[5][1])],TIP_TEXT])
+	if extra.has("mood"): tip.append(["pair","MOOD",str(extra["mood"]),TIP_TEXT])
+	var needs:Dictionary=extra.get("needs",{})
+	if needs.is_empty() and str(v[2])!="": tip.append(["text",str(v[2]),TIP_TEXT])
+	if catalog.has(id) and str(catalog[id][3])!="" and str(catalog[id][3])!=str(v[2]):
+		tip.append(["text",str(catalog[id][3]),TIP_DIM])
+	if not needs.is_empty():
+		tip.append(["rule"])
+		for m in needs:
+			var held:=int(item_counts.get(str(m),0))
+			var need:=int(needs[m])
+			tip.append(["mat",str(m),str(catalog[m][0]) if catalog.has(m) else str(m).capitalize(),"%d / %d"%[held,need],TIP_GOOD if held>=need else TIP_BAD])
+	tip.append(["rule"])
+	if str(v[3])!="": tip.append(["pair","PRICE" if _price_of(v)>0 else "",str(v[3]),TIP_TEXT])
+	if catalog.has(id): tip.append(["pair","IN PACK",str(int(item_counts.get(id,0))),TIP_TEXT])
+	if tip.back()[0]=="rule": tip.pop_back()
+	_tip(tip,240)
+
+
+# ---------------------------------------------------------------- Job's bench: one geode at a time (30 Nov)
+# shops.gd _crack hands over what came out of each geode; each one shakes, cracks and opens in turn. A click shows
+# the next (or opens this one at once); Skip shows the lot.
+var geode_id := ""
+var geode_finds: Array = []       # [[item, count], ...], one per geode cracked
+var geode_at := 0
+var geode_t := 0.0
+const GEODE_OPEN := 0.9
+
+func show_geodes(id: String, finds: Array) -> void:
+	geode_id=id
+	geode_finds=finds.duplicate(true)
+	geode_at=0
+	geode_t=0.0
+	if page=="Shop": refresh()
+
+func _geode_tick(delta: float) -> void:
+	if geode_finds.is_empty(): return
+	var before:=geode_t
+	geode_t+=delta
+	if before<GEODE_OPEN and geode_t>=GEODE_OPEN: ui_sound.emit("geode_crack")
+	if geode_t<GEODE_OPEN+0.6: refresh()
+
+func _geode_next() -> void:
+	if geode_t<GEODE_OPEN:
+		geode_t=GEODE_OPEN
+		ui_sound.emit("geode_crack")
+	elif geode_at+1<geode_finds.size():
+		geode_at+=1
+		geode_t=0.0
+	else:
+		geode_finds=[]
+	refresh()
+
+func _geode_draw() -> void:
+	hits.clear()
+	_rect(_bounds.position.x,_bounds.position.y,_bounds.size.x,_bounds.size.y,"#272c2999")
+	var bx:=234
+	var by:=126
+	_rect(bx+3,by+3,300,190,"#25292640")
+	_rect(bx,by,300,190,DARK)
+	_outline(bx,by,300,190,"#5b6458")
+	_txt(bx+12,by+8,"JOB'S BENCH","micro",TIP_DIM)
+	_right(bx+288,by+8,"GEODE %d OF %d" % [geode_at+1,geode_finds.size()],"micro",TIP_DIM)
+	var cx:=bx+150
+	var cy:=by+86
+	var find:Array=geode_finds[geode_at]
+	if geode_t<GEODE_OPEN:
+		# the geode shakes harder as Job's hammer goes in, and cracks spread across it
+		var k:=geode_t/GEODE_OPEN
+		var shake:=int(round(sin(geode_t*46.0)*(1.0+3.0*k)))
+		_img(geode_id,cx-28+shake,cy-28,56,56)
+		var cracks:=[[Vector2(0,-1),11],[Vector2(0.8,0.5),9],[Vector2(-0.9,0.3),10],[Vector2(0.3,0.9),8],[Vector2(-0.4,-0.8),8]]
+		for c in mini(cracks.size(),int(k*6.0)):
+			var dir:Vector2=cracks[c][0]
+			for s in int(cracks[c][1]):
+				var p:=Vector2(cx+shake,cy)+dir*s+Vector2(int(s/3)%2,0)
+				_rect(int(p.x),int(p.y),2,2,"#1a1e1b")
+		_txt(cx-_width("Tap, tap...","label")/2,by+150,"Tap, tap...","label",TIP_DIM)
+	else:
+		var k2:=clampf((geode_t-GEODE_OPEN)/0.35,0.0,1.0)
+		var item:=str(find[0])
+		var n:=int(find[1])
+		# a burst of light, then what was inside
+		var glow:=int(40.0*(1.0-k2))
+		if glow>0: _rect(cx-glow,cy-glow,glow*2,glow*2,"#f6e7b833")
+		var isz:=int(lerpf(20.0,48.0,k2))
+		_img(item,cx-isz/2,cy-isz/2-4,isz,isz)
+		if n>1: _stack_count(cx+24,cy+12,n)
+		var name_text:=str(catalog[item][0]) if catalog.has(item) else item.capitalize()
+		if n>1: name_text="%s x%d" % [name_text,n]
+		_txt(cx-_width(name_text,"strong")/2,by+128,name_text,"strong",APRICOT)
+		if catalog.has(item):
+			_txt(cx-_width(str(catalog[item][2]).to_upper(),"micro")/2,by+148,str(catalog[item][2]).to_upper(),"micro",TIP_DIM)
+	var last:=geode_at+1>=geode_finds.size()
+	var label:="Crack it" if geode_t<GEODE_OPEN else ("Done" if last else "Next geode")
+	_btn("geode/next",bx+300-12-96,by+190-30,96,21,label,true)
+	if not last: _btn("geode/skip",bx+12,by+190-30,60,21,"Skip")
+	_hit("geode/next",bx,by+18,300,130)
+
+
+# ---------------------------------------------------------------- a drink at work (30 Nov)
+# Under the vitals plate while a drink lasts: its picture, its name, the time left and a bar running down.
+var drink_id := ""
+var drink_left := 0.0          # 0..1 of the drink's time
+var drink_seconds := 0
+
+func _drink_timer(x: int, y: int) -> void:
+	_rect(x,y,144,20,"#394036ed")
+	_outline(x,y,144,20,"#5b6458")
+	_img(drink_id,x+3,y+2,16,16)
+	var name_text:=str(catalog[drink_id][0]) if catalog.has(drink_id) else drink_id.capitalize()
+	_txt(x+23,y+1,_clip(name_text,80,"label"),"label",IVORY)
+	var t:="%d:%02d" % [drink_seconds/60,drink_seconds%60]
+	_right(x+140,y+2,t,"micro",APRICOT)
+	_rect(x+23,y+16,117,2,"#5b6458")
+	_rect(x+23,y+16,roundi(117.0*drink_left),2,APRICOT)

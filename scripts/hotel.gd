@@ -619,10 +619,11 @@ func desk_tabs() -> Array:
 		if bool(g["rentable"]) and is_open(id):
 			ready += 1
 		var label := "Open" if is_open(id) else "Closed"
-		rows.append(["guest_bed" if bool(g["rentable"]) else "hotel_wall", "Room %d, %s" % [i + 1, str(g["tier"])],
+		rows.append(["guest_bed" if bool(g["rentable"]) else "hotel_wall", "Room %d" % (i + 1),   # the tier shows as a badge beside the stars (30 Nov)
 			"%d tiles. Size %.1f, comfort %.1f, decor %.1f. %s" % [room["tiles"].size(), float(g["size"]), float(g["comfort"]), float(g["decor"]), str(g["note"])],
 			label if bool(g["rentable"]) else "Not rentable",
-			[["room/" + id, "Close" if is_open(id) else "Open", bool(g["rentable"])]], [float(g["total"]), 3]])
+			[["room/" + id, "Close" if is_open(id) else "Open", bool(g["rentable"])]], [float(g["total"]), 3],
+			{"badge": str(g["tier"])} if bool(g["rentable"]) else {}])     # the tier as a badge (datapad, 30 Nov)
 	if rows.is_empty():
 		rows.append(["hotel_wall", "No guest rooms yet", "Build in the guest wings: walls on every side, a door, and a bed inside", "", []])
 	# build mode (30 Nov): the whole hotel from here, with what's in your pack and the desk's storage
@@ -671,7 +672,8 @@ func desk_tabs() -> Array:
 	for g in guests:
 		var room_n: int = int(number.get(str(g["room"]), 0))
 		who.append(["guest_bed", str(g["name"]), "%s, room %s. %s today" % [str(g["race"]),
-			str(room_n) if room_n > 0 else "gone", str(g["mood"])], "", [], [float(g.get("score", 0.0)), 5]])
+			str(room_n) if room_n > 0 else "gone", str(g["mood"])], "", [], [float(g.get("score", 0.0)), 5],
+			{"mood": str(g["mood"])}])     # a mood face on the row (datapad, 30 Nov)
 	return [["Rooms", rows], ["Hotel", about], ["Things to do", fun], ["Guests", who]]
 
 
