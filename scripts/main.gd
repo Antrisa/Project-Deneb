@@ -412,6 +412,7 @@ var bed_prompted := false           # asked "Sleep?" since you got into your bed
 var ore_nodes: Array = []          # ore veins: {item, hits, sprite}
 var ui                             # hotbar and menu (scripts/ui.gd)
 var ledger := {}                   # where today's credits came from and went: source -> amount
+var shipped_today := {}            # last night's crate, for the day summary: item -> [count, scrip]
 
 # ---------------------------------------------------------------- players (co-op, 29 Nov)
 # Each player's own things live in a PlayerState (scripts/player_state.gd). `me` is the player on this screen;
@@ -6114,9 +6115,31 @@ func _ship_all() -> void:
 # Bram's overnight round: called as the day ends, so the money is on that day's recap.
 func _collect_shipping() -> void:
 	var value: int = _shipping_value()
+	# what went in the crate, for the day summary's breakdown (30 Nov): item -> [count, scrip]
+	shipped_today = {}
+	for item in shipping:
+		shipped_today[str(item)] = [int(shipping[item]), int(shipping[item]) * ShopData.value(str(item))]
 	shipping = {}
 	if value > 0:
 		_money(value, "Shipped to Bram")
+
+
+# Which line of the day summary a shipped item counts under (30 Nov, after Stardew's shipping summary):
+# Farming (crops, and wine from them), Foraging (Everlight's wood and wild things), Fishing, Mining (ore, rock,
+# salvage, bars, gems and geodes), or Other (cooking, crafted things, monster drops, furniture).
+func ship_category(item: String) -> String:
+	if item in ["nebula_wine", "flour"]:
+		return "Farming"
+	for seed in ItemData.ITEMS:
+		if str(ItemData.ITEMS[seed].get("crop", "")) == item:
+			return "Farming"
+	if item in ShopData.BUYS.get("Moro", []) and not item in ["fishing_rod", "bait"]:
+		return "Fishing"
+	if item in ShopData.BUYS.get("Okko", []) or item in ShopData.BUYS.get("Corvin", []):
+		return "Foraging"
+	if item in ShopData.BUYS.get("Tikka", []) or item in ShopData.BUYS.get("Job", []):
+		return "Mining"
+	return "Other"
 
 
 # The porch workbench: the Crafting page of the menu.

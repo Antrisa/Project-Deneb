@@ -307,12 +307,16 @@ func set_storage(chest_list: Array, bag_list: Array) -> void:
 
 var _recap_t := 0.0
 func _recap_tick(delta: float) -> void:
-	if recap_hotel.is_empty() or _recap_t>1.6: return
+	if recap_hotel.is_empty() or _recap_t>1.6 or recap_open<0 or recap_open>=recap_cats.size() or not bool(recap_cats[recap_open].get("hotel",false)): return
 	_recap_t+=delta
 	refresh()
 
 func show_recap(day_label: String, earned: int, spent: int) -> void:
 	_recap_t=0.0
+	recap_page=0
+	recap_open=-1
+	for i in recap_cats.size():
+		if bool(recap_cats[i].get("hotel",false)): recap_open=i     # a hotel night: open the hotel's line
 	_return_page = page if (page in TABS or page=="Relics") else "HUD"
 	recap = {"day":day_label,"earned":earned,"spent":spent}
 	show_page("Recap")
@@ -1315,48 +1319,104 @@ func _storage_column(list: Array, current: int, x: int, action: String, label: S
 		_right(x+226,y+10,"x"+str(int(v[1])),"label",MUTED)
 		_btn(action+"/"+str(i),x+232,y+7,64,25,label,true)
 
+# The day summary (30 Nov, after Stardew's): what the shipping crate and the hotel made overnight, a line per kind
+# (shop sales aren't counted), each with a + that opens what made it up on the right. The hotel's line opens on
+# its own after a hotel night: the guests' moods, their pay, and the stars climbing (or slipping) to the new rating.
+var recap_cats: Array = []        # [{"name", "icon", "total", "lines": [[item, count, scrip]], "hotel"?}]
+var recap_open := -1
+var recap_page := 0
+const RECAP_LINES := 8
+
 func _recap() -> void:
 	_heading("Day summary",recap.get("day","").to_upper())
-	_txt(71,150,"STATION ACCOUNT","micro",MUTED)
-	var earned=int(recap.get("earned",0));var spent=int(recap.get("spent",0))
-	var gap:=28 if not recap_hotel.is_empty() else 40
-	for i in 3:
-		var y:=172+gap*i
-		_rect(70,y+gap-9,626,1,RULE)
-		_txt(71,y,["Earned","Spent","Net change"][i],"strong")
-		var val:int=[earned,-spent,earned-spent][i]
-		_right(694,y,("%+d" % val)+" scrip","strong",OCHRE if val<0 else INK)
-	if not recap_hotel.is_empty():
-		# the hotel's night (Echo Landing, 24 Nov): the guests' moods, their pay, and the hotel's stars
-		var moods:Dictionary=recap_hotel.get("moods",{})
-		var parts:Array=[]
-		for m in ["Ecstatic","Happy","Neutral","Angry"]:
-			if int(moods.get(m,0))>0: parts.append("%d %s" % [int(moods[m]),m.to_lower()])
-		_txt(71,262,"THE HOTEL TONIGHT","micro",MUTED)
-		# how today's lunch went (Echo Landing, 29 Nov: scripts/hotel.gd night_pay "lunch_text")
-		if str(recap_hotel.get("lunch_text",""))!="":
-			_right(694,262,str(recap_hotel["lunch_text"]).to_upper(),"micro",OCHRE if bool(recap_hotel.get("lunch_short",false)) else MUTED)
-		# (30 Nov) the guests as mood faces with a count each, and the stars climbing (or slipping) to tonight's rating
-		_txt(71,279,"GUESTS","micro",MUTED)
-		var mx:=124
-		for m in ["Ecstatic","Happy","Neutral","Angry"]:
-			if int(moods.get(m,0))>0:
-				_mood_face(mx,281,m)
-				var label:="%d %s" % [int(moods[m]),m.to_lower()]
-				_txt(mx+15,278,label,"label",INK)
-				mx+=_width(label,"label")+26
-		if mx==124: _txt(mx,278,"None tonight","label",MUTED)
-		_right(694,278,"+%d scrip" % int(recap_hotel.get("pay",0)),"strong",INK)
-		var before:float=float(recap_hotel.get("from",0.0));var after:float=float(recap_hotel.get("to",0.0))
-		var k:=clampf((_recap_t-0.3)/1.2,0.0,1.0)
-		var shown:=lerpf(before,after,1.0-pow(1.0-k,3.0))
+	_rect(76,129,108,7,"#f8f7f1")
+	var total:=0
+	for i in recap_cats.size():
+		var c:Dictionary=recap_cats[i]
+		total+=int(c["total"])
+		var y:=136+i*33
+		var on:=i==recap_open
+		_rect(66,y,300,29,"#f2ddc8" if on else "#f0eee7")
+		_bevel(66,y,300,29,"#fffdf5","#d7c4ae" if on else "#d8d1c3")
+		if on: _rect(66,y,3,29,ORANGE)
+		_img(str(c["icon"]),72,y+3,22,22)
+		_txt(101,y+4,str(c["name"]),"strong")
+		_recap_amount(358,y+5,int(c["total"]))
+		var has_more:=not (c["lines"] as Array).is_empty() or bool(c.get("hotel",false))
+		if has_more:
+			_btn("recapcat/"+str(i),372,y+4,22,21,"-" if on else "+",on)
+	var ty:=136+recap_cats.size()*33+4
+	_rect(66,ty-3,300,1,RULE)
+	_rect(66,ty,300,30,"#eddbc7")
+	_bevel(66,ty,300,30,"#fffdf5","#c9b49c")
+	_img("i_scrip",74,ty+8,14,14,OCHRE)
+	_txt(101,ty+4,"Total","strong")
+	_recap_amount(358,ty+5,total)
+	# the right: what the open line was made of
+	_rect(410,136,290,240,"#f0eee7")
+	_bevel(410,136,290,240,"#fffdf5","#d8d1c3")
+	if recap_open<0 or recap_open>=recap_cats.size():
+		_wrap(422,150,266,"What Bram's crate run and the hotel made overnight. Press + to see what made up each line.","label",MUTED,15)
+		if total==0:
+			_wrap(422,200,266,"Nothing shipped last night. Put things in the shipping crate before bed and Bram pays in the morning.","label",MUTED,15)
+	else:
+		var c2:Dictionary=recap_cats[recap_open]
+		_txt(422,142,str(c2["name"]).to_upper(),"micro",MUTED)
+		_right(690,142,"%d SCRIP" % int(c2["total"]),"micro",MUTED)
+		if bool(c2.get("hotel",false)):
+			_recap_hotel_panel()
+		else:
+			var lines:Array=c2["lines"]
+			var pages:=maxi(1,ceili(lines.size()/float(RECAP_LINES)))
+			recap_page=clampi(recap_page,0,pages-1)
+			for k in range(recap_page*RECAP_LINES,mini(lines.size(),(recap_page+1)*RECAP_LINES)):
+				var ln:Array=lines[k]
+				var y2:=160+(k-recap_page*RECAP_LINES)*22
+				_img(str(ln[0]),422,y2,18,18)
+				var nm:=str(catalog[ln[0]][0]) if catalog.has(ln[0]) else str(ln[0]).capitalize()
+				_txt(446,y2,_clip("%s  x%d" % [nm,int(ln[1])],170,"label"),"label",INK)
+				_right(690,y2,"%d" % int(ln[2]),"label",INK)
+				_rect(422,y2+20,268,1,RULE)
+			if pages>1:
+				_btn("recap_pages/prev",422,343,28,17,"<",false,recap_page>0)
+				_txt(458,346,"%d/%d"%[recap_page+1,pages],"micro",MUTED)
+				_btn("recap_pages/next",490,343,28,17,">",false,recap_page+1<pages)
+	_btn("back",560,343,130,25,"Continue",true)
+
+# A sum in the ledger's style: the number on a recessed strip, right-aligned to `edge`.
+func _recap_amount(edge: int, y: int, amount: int) -> void:
+	var t:=str(amount)
+	var w:=maxi(72,_width(t,"strong")+14)
+	_rect(edge-w,y-2,w,22,"#e6e1d3")
+	_bevel(edge-w,y-2,w,22,"#cfc6b4","#fbf8ef")
+	_right(edge-6,y,t,"strong",INK if amount>0 else MUTED)
+
+func _recap_hotel_panel() -> void:
+	var moods:Dictionary=recap_hotel.get("moods",{})
+	_txt(422,162,"GUESTS","micro",MUTED)
+	var my:=178
+	for m in ["Ecstatic","Happy","Neutral","Angry"]:
+		if int(moods.get(m,0))>0:
+			_mood_face(424,my+3,m)
+			_txt(442,my,"%d %s" % [int(moods[m]),m.to_lower()],"label",INK)
+			my+=19
+	if my==178:
+		_txt(424,my,"None tonight","label",MUTED)
+		my+=19
+	if str(recap_hotel.get("lunch_text",""))!="":
+		_wrap(422,my+4,266,str(recap_hotel["lunch_text"]),"label",OCHRE if bool(recap_hotel.get("lunch_short",false)) else MUTED,14)
+		my+=34
+	var before:float=float(recap_hotel.get("from",0.0));var after:float=float(recap_hotel.get("to",0.0))
+	var k:=clampf((_recap_t-0.3)/1.2,0.0,1.0)
+	var shown:=lerpf(before,after,1.0-pow(1.0-k,3.0))
+	_txt(422,my+6,"RATING","micro",MUTED)
+	_stars(422,my+22,shown,5,OCHRE)
+	var big:=k>=1.0 and absf(after-before)>0.005
+	_txt(482,my+18,"%.1f stars" % shown,"strong",(TEAL if after>before else "#b23a2e") if big else INK)
+	if k>=1.0:
 		var arrow:="up" if after>before+0.005 else ("down" if after<before-0.005 else "steady")
-		_stars(71,302,shown,5,OCHRE)
-		var big:=k>=1.0 and absf(after-before)>0.005
-		_txt(131,299,"%.1f stars" % shown,"strong",(TEAL if after>before else "#b23a2e") if big else INK)
-		if k>=1.0:
-			_txt(131+_width("%.1f stars" % shown,"strong")+8,300,"(%s from %.1f)%s" % [arrow,before,". The guests have checked out" if bool(recap_hotel.get("left",false)) else ""],"body",MUTED)
-	_btn("back",502,326 if not recap_hotel.is_empty() else 316,194,29,"Continue",true)
+		_txt(422,my+40,"%s from %.1f%s" % [arrow.capitalize(),before,". The guests have checked out" if bool(recap_hotel.get("left",false)) else ""],"label",MUTED)
+
 func _dialog() -> void:
 	hits.clear()
 	var bottom := _bounds.end.y - 432
@@ -1666,6 +1726,12 @@ func _activate(id: String) -> void:
 			calendar_turn.emit({"prev":-1,"next":1}.get(arg,0))
 			return
 		"calday": cal_pick=arg.to_int()
+		"recapcat":
+			var ri:=arg.to_int()
+			recap_open=-1 if recap_open==ri else ri
+			recap_page=0
+			if recap_open>=0 and bool(recap_cats[recap_open].get("hotel",false)): _recap_t=0.0
+		"recap_pages": recap_page+=1 if arg=="next" else -1
 		"slot":
 			if page=="Inventory" and _held>=0:
 				_move_held(arg.to_int())

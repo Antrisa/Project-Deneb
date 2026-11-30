@@ -326,6 +326,23 @@ func show_recap(finished_day: int, lines: Array, _net: int, _total: int, _talked
 	var date: Array = season_date(finished_day)
 	world.ui.recap_open = true
 	pad.recap_hotel = world.hotel.last_night if world.hotel != null else {}
+	# (30 Nov, Zachary: Stardew's breakdown, shipping crate and hotel only; shop sales aren't counted)
+	var cats: Array = []
+	for c in [["Farming", "moon_wheat"], ["Foraging", "sun_lily"], ["Fishing", "moon_carp"], ["Mining", "iron_ore"]]:
+		cats.append({"name": c[0], "icon": c[1], "total": 0, "lines": []})
+	var hotel_pay: int = int(pad.recap_hotel.get("pay", 0)) if not pad.recap_hotel.is_empty() else 0
+	cats.append({"name": "Hotel", "icon": "guest_bed", "total": hotel_pay, "lines": [], "hotel": not pad.recap_hotel.is_empty()})
+	cats.append({"name": "Other", "icon": "scrap", "total": 0, "lines": []})
+	var shipped: Dictionary = world.shipped_today
+	for item in shipped:
+		var cat: String = world.ship_category(str(item))
+		for c in cats:
+			if c["name"] == cat:
+				c["total"] = int(c["total"]) + int(shipped[item][1])
+				c["lines"].append([str(item), int(shipped[item][0]), int(shipped[item][1])])
+	for c in cats:
+		(c["lines"] as Array).sort_custom(func(a, b): return int(a[2]) > int(b[2]))
+	pad.recap_cats = cats
 	pad.show_recap("%s %d (day %d)" % [date[0], int(date[1]), finished_day], earned, spent)
 
 
