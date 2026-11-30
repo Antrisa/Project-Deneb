@@ -237,6 +237,11 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 			if cb.is_valid():
 				cb.call()
 		return
+	if id.begins_with("shut/"):
+		# a stop on a ring your tank can't reach yet: S.A.R.A. says so (30 Nov)
+		if moving == 0.0:
+			world.out_of_range(int(id.get_slice("/", 1)))
+		return
 	if id.begins_with("stop/"):
 		# free flight: click a linked stop to pick it, click it again (or Jump, or E) to go
 		var i: int = int(id.get_slice("/", 1))
@@ -272,6 +277,27 @@ func _diamond_ring(c: Vector2, r: float, col: Color, thick: float = 1.0) -> void
 		screen.line(pts[k], pts[(k + 1) % 4], col, thick)
 
 
+# A segmented line, FTL-style (30 Nov, Zachary: "segmated lines like FTL for jumping to each point"): dashes of
+# `dash` px with `gap` px between, trimmed back `trim` px at both ends so it stops short of the stops' diamonds.
+# `march` (0..1) slides the dashes along from a toward b, so the routes you can take crawl out from your ship.
+const JUMP_GREEN := Color("72d46a")
+func _dashed(a: Vector2, b: Vector2, col: Color, thick: float = 1.5, dash: float = 4.0, gap: float = 3.0,
+		trim: float = 8.0, march: float = 0.0) -> void:
+	var length: float = a.distance_to(b) - 2.0 * trim
+	if length <= 1.0:
+		return
+	var dir: Vector2 = (b - a).normalized()
+	var start: Vector2 = a + dir * trim
+	var step: float = dash + gap
+	var d: float = fposmod(march, 1.0) * step - step
+	while d < length:
+		var from: float = maxf(d, 0.0)
+		var to: float = minf(d + dash, length)
+		if to > from:
+			screen.line((start + dir * from).round(), (start + dir * to).round(), col, thick)
+		d += step
+
+
 func _loop(points: Array, col: Color, thick: float = 1.0) -> void:
 	for k in points.size():
 		screen.line(_at(points[k]), _at(points[(k + 1) % points.size()]), col, thick)
@@ -303,6 +329,7 @@ func _paint() -> void:
 		for p in ShipData.MAP_ZONES[k]:
 			pts.append(_at(p))
 		s.polygon(pts, Color(ShipData.ZONES[k]["color"], 0.72))
+	# the borders as dark dashes (30 Nov, Zachary: a different colour from the white jump routes)
 	for border in ShipData.MAP_BORDERS:
 		for i in range(1, border.size() - 1):
 			var a: Vector2 = border[i]
@@ -313,13 +340,11 @@ func _paint() -> void:
 				b = b.normalized() * ShipData.map_ray(ShipData.MAP_EDGE, rad_to_deg(b.angle()))
 			var dashes: int = maxi(1, int(_at(a).distance_to(_at(b)) / 5.6))
 			for j in dashes:
-				s.line(_at(a.lerp(b, float(j) / dashes)), _at(a.lerp(b, (j + 0.55) / dashes)), Color(0.9, 0.89, 0.82, 0.5), 1.2)
+				s.line(_at(a.lerp(b, float(j) / dashes)), _at(a.lerp(b, (j + 0.55) / dashes)), Color(0.07, 0.09, 0.1, 0.78), 1.6)
 	_loop(ShipData.MAP_EDGE, Color(0.78, 0.82, 0.77, 0.67), 1.2)
 	s.polygon(_hexagon(CENTER, 20.0 * zoom), Color("3d4946"))
-	# the rough rings; rings shut on this run dimmer
-	for ring in range(1, ShipData.MAP_RINGS.size()):
-		var open_ring: bool = not free or ring <= max_ring
-		_loop(ShipData.MAP_RINGS[ring], Color(0.59, 0.65, 0.6, 0.68) if open_ring else Color(0.43, 0.47, 0.44, 0.32), 1.0)
+	# (30 Nov, Zachary: no ring outlines; the rings still place the stops. A shut ring shows only as dim stops, and
+	# clicking one says why you can't go yet.)
 	for k in ShipData.ZONES.size():
 		var z: Dictionary = ShipData.ZONES[k]
 		var mid: float = 270.0 + 90.0 * k
@@ -333,7 +358,13 @@ func _paint() -> void:
 		var p: Vector2 = _at(ShipData.map_point(float(d[1]), int(d[0]), float(d[2])))
 		if free:
 			if int(d[0]) > max_ring:
-				_diamond(p, 2.4, Color(0.32, 0.35, 0.35))
+				var shut := Rect2(p - Vector2(7, 7), Vector2(14, 14))
+				var pointed: bool = moving == 0.0 and s.hovering(shut)
+				_diamond(p, 3.2 if pointed else 2.4, Color(0.5, 0.53, 0.52) if pointed else Color(0.32, 0.35, 0.35))
+				if moving == 0.0:
+					s.hit("shut/%d" % int(d[0]), shut)
+				if pointed:
+					s.text_center(p.x, p.y - 16.0, "RING %d  -  OUT OF RANGE" % int(d[0]), "micro", Color("c9c3b3"))
 			continue
 		var near := false
 		for i in range(route.size()):
@@ -349,11 +380,16 @@ func _paint() -> void:
 	if free:
 		_paint_free()
 	elif show_route:
+		# the set route: legs flown in faint grey dashes, the next leg in marching green, the rest dim green
 		var prev: Vector2 = CENTER
 		for i in range(route.size()):
 			var here: Vector2 = stop_pos(i)
-			var done: bool = i <= at
-			s.line(prev, here, GOLD if done else Color(0.98, 0.86, 0.35, 0.45), 2.0 if done else 1.0)
+			if i <= at:
+				_dashed(prev, here, Color(0.7, 0.74, 0.7, 0.45), 1.0, 3.0, 3.0, 7.0)
+			elif i == n and moving == 0.0:
+				_dashed(prev, here, JUMP_GREEN, 1.5, 4.0, 3.0, 8.0, pulse * 0.8)
+			else:
+				_dashed(prev, here, Color(JUMP_GREEN, 0.35), 1.0, 3.0, 4.0, 8.0)
 			prev = here
 		for i in range(route.size()):
 			var stop: Dictionary = route[i]
@@ -385,12 +421,21 @@ func _paint() -> void:
 func _paint_free() -> void:
 	var s := screen
 	var reach: Array = linked()
+	# every jump on the map as a white segmented line, so you can plan a route (30 Nov, Zachary, after FTL's beacon
+	# map); the jumps you can make from here in green, crawling out from your ship, brighter and thicker for the one
+	# pointed at or picked
 	for i in range(route.size()):
 		for j in route[i]["links"]:
-			if int(j) > i:
-				s.line(stop_pos(i), stop_pos(int(j)), Color(0.75, 0.8, 0.78, 0.22), 1.0)
-	for i in reach:
-		s.line(stop_pos(at), stop_pos(int(i)), Color(0.98, 0.86, 0.35, 0.7), 1.5)
+			if int(j) > i and not (i == at and reach.has(int(j))) and not (int(j) == at and reach.has(i)):
+				_dashed(stop_pos(i), stop_pos(int(j)), Color(0.94, 0.93, 0.9, 0.62), 1.5, 4.0, 3.0, 8.0)
+	if moving == 0.0:
+		for i in reach:
+			var to: Vector2 = stop_pos(int(i))
+			var hot_line: bool = int(i) == target or s.hovering(Rect2(to - Vector2(9, 9), Vector2(18, 18)))
+			_dashed(stop_pos(at), to, JUMP_GREEN if hot_line else Color(JUMP_GREEN, 0.7), 2.0 if hot_line else 1.5,
+					4.0, 3.0, 8.0, pulse * 0.8)
+	else:
+		_dashed(stop_pos(at), stop_pos(move_index), Color(JUMP_GREEN, 0.5), 1.0, 4.0, 3.0, 8.0)
 	var named := -1
 	for i in range(route.size()):
 		var stop: Dictionary = route[i]
