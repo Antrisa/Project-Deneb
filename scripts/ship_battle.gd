@@ -174,6 +174,8 @@ var e_hull_max := 0
 var captured := false              # won by downing their crew with the ship still whole
 var surrender_asked := false
 var offer_open := false            # the surrender window is up over the fight (datapad style)
+var offer_vote := ""               # co-op: your answer to the offer ("yes" lets them go, "no" fights on), "" not yet
+var offer_partner := ""            # ... and your partner's
 var e_flee := -1.0                 # their fold drive charging to escape, 0..100 (-1: not trying)
 var hazard := ""                   # "asteroids", "flare", "nebula", "ion_storm" or ""
 var backdrop_tex: Texture2D = null  # the scene behind both ship windows (art/ships/backdrops, fight["backdrop"])
@@ -209,6 +211,11 @@ var e_pod_charge := 0.0
 var pods_flying: Array = []      # {"mine", "t", "from" (ship px on the launching ship), "room", "crew"}
                                  # (co-op, theirs: "side" is the ship it's going to, "me" or "partner")
 var _foe_pods: Array = []        # co-op guest: their pods in flight as the host's game has them: [t, from, room, side]
+# Co-op: shots your partner's game flies and lands, drawn here so you see them cross (they do nothing on this game):
+# the enemy's at your partner's ship, and your partner's at the enemy. {"from_side", "to_side" ("foe" or
+# "partner"), "from", "to" (ship pixels), "t", "kind", "color", "heavy"; a beam also has "dir" and "len"}.
+var ghosts: Array = []
+var partner_hits: Array = []     # shield ripples on your partner's ship (as shield_hits, placed in their window)
 var lost_words: Array = []       # who you lost, for the end of the fight
 var pod_tex: Texture2D
 var pod_rabble_tex: Texture2D
@@ -326,6 +333,8 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	captured = false
 	surrender_asked = false
 	offer_open = false
+	offer_vote = ""
+	offer_partner = ""
 	e_flee = -1.0
 	hazard = str(fight.get("hazard", ""))
 	hazard_t = randf_range(6.0, 10.0)
@@ -419,6 +428,8 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	_coop_quiet = 0.0
 	_coop_heard = false
 	_foe_pods = []
+	ghosts = []
+	partner_hits = []
 	if coop:
 		# boarding in co-op (30 Nov): their pods go for whichever of the two ships carries a crew (_board_sides)
 		e_pods = bool(fight.get("boards", false)) or bool(fight.get("foe_pods", false)) or bool(foe.get("pods", false))
@@ -549,6 +560,9 @@ func _process(delta: float) -> void:
 	for h in shield_hits:
 		h["t"] = float(h["t"]) + delta
 	shield_hits = shield_hits.filter(func(h): return float(h["t"]) < 0.5)
+	for h in partner_hits:
+		h["t"] = float(h["t"]) + delta
+	partner_hits = partner_hits.filter(func(h): return float(h["t"]) < 0.5)
 	for b in blasts:
 		b["t"] = float(b["t"]) + delta
 	blasts = blasts.filter(func(b): return float(b["t"]) < BLAST_FRAME * 6.0)
@@ -572,6 +586,7 @@ func _process(delta: float) -> void:
 		if jump_t >= 0.0:
 			jump_t += delta
 		_move_shots(delta, false)
+		_move_ghosts(delta)
 		if end_timer <= 0.0:
 			_finish()
 		return
@@ -625,6 +640,7 @@ func _tick(delta: float) -> void:
 		w["fired"] = maxf(0.0, float(w.get("fired", 0.0)) - delta)
 	_move_shots(delta, true)
 	_move_beams(delta)
+	_move_ghosts(delta)
 	_move_drone(delta)
 	_move_pods(delta)
 	_tick_fights(delta)
@@ -714,11 +730,14 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 		else:
 			if loaded < stages:
 				continue
+			w["target"] = _enemy_pick_room()
 			if coop and partner_in:
 				# co-op: every volley is fired at both ships at the same time (Zachary, 30 Nov: "to not make
-				# it too easy"). Your partner's game flies its own copy of the volley and lands it.
-				world.link.battle_send("volley", [list.find(w), float(w["charge"])])
-			w["target"] = _enemy_pick_room()
+				# it too easy"). Your partner's game flies its own copy of the volley and lands it; the room
+				# of their ship it goes for is picked here, so the shots drawn here fly to the same room.
+				var theirs: String = _enemy_pick_room(partner_ship) if not partner_ship.is_empty() else ""
+				world.link.battle_send("volley", [list.find(w), float(w["charge"]), theirs, str(w["target"])])
+				_ghost_volley(w, theirs)
 			_fire(w, true)
 		w["charge"] = 0.0
 		w["want"] = stages
@@ -743,9 +762,11 @@ func _loaded(w: Dictionary, data: Dictionary) -> int:
 	return 1 if float(w["charge"]) >= _full_charge(w, data) - 0.0001 else 0
 
 
-func _enemy_pick_room() -> String:
+func _enemy_pick_room(ship: Dictionary = {}) -> String:
+	if ship.is_empty():
+		ship = me_ship                   # (co-op: the host's game also picks for your partner's ship)
 	var bag: Array = []
-	for room in me_ship["rooms"]:
+	for room in ship["rooms"]:
 		var weight: int = {"shields": 3, "weapons": 3, "engines": 2, "life": 1, "pilot": 1, "drones": 1}.get(room["sys"], 1)
 		for i in range(weight):
 			bag.append(room["id"])
@@ -881,6 +902,11 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 	if not at_player and int(data.get("ammo", 0)) > 0:
 		volleys = mini(volleys, int(world.missiles) / int(data["ammo"]))
 		world.missiles = maxi(0, int(world.missiles) - int(data["ammo"]) * volleys)
+	if not at_player and coop and partner_in:
+		# your partner sees these fly from your ship in their window (they're landed by the host's game)
+		var seen: int = 1 if kind == "beam" else int(data["shots"]) * volleys
+		if seen > 0:
+			_coop_send("shot", [str(w["id"]), slot, target, seen])
 	if kind == "beam":
 		# a cut across the target room, tilted a little from up-and-down
 		var dir := Vector2.DOWN.rotated(randf_range(-0.6, 0.6))
@@ -1751,9 +1777,9 @@ func _click(id: String, p: Vector2, button: int) -> void:
 		return
 	if offer_open:
 		if button == MOUSE_BUTTON_LEFT and id == "offer_yes":
-			_accept_surrender()
+			_offer_click(true)
 		elif button == MOUSE_BUTTON_LEFT and id == "offer_no":
-			_decline_surrender()
+			_offer_click(false)
 		return
 	if result != "":
 		return
@@ -1763,6 +1789,10 @@ func _click(id: String, p: Vector2, button: int) -> void:
 		return
 	if id == "jump":
 		_jump()
+		return
+	if id == "solo":
+		if left:
+			world.ask_fly_solo()
 		return
 	if id == "pause":
 		_toggle_pause()
@@ -2219,7 +2249,11 @@ func _tick_space(delta: float) -> void:
 		surrender_asked = true
 		paused = true
 		offer_open = true
+		offer_vote = ""
+		offer_partner = ""
 		world.sfx("hail")
+		if coop and partner_in:
+			_coop_send("offer", ["open", ""])     # the offer goes up on your partner's screen too: you vote on it
 		return
 	if _mirror():
 		pass
@@ -2259,8 +2293,36 @@ func _tick_space(delta: float) -> void:
 					_set_fire(at_player, str(room["id"]), where)
 
 
+# The offer window's two buttons. In a co-op fight a click is a vote (Zachary, 30 Nov): you see what your partner
+# picked, you can change your mind, and it happens once you both pick the same. The host's game settles it.
+func _offer_click(yes: bool) -> void:
+	if coop and partner_in:
+		offer_vote = "yes" if yes else "no"
+		world.sfx("click")
+		_coop_send("offer", ["vote", offer_vote])
+		_offer_settle()
+		return
+	if yes:
+		_accept_surrender()
+	else:
+		_decline_surrender()
+
+
+func _offer_settle() -> void:
+	if not coop_host or not offer_open or offer_vote == "" or offer_vote != offer_partner:
+		return
+	var yes: bool = offer_vote == "yes"
+	_coop_send("offer", ["done", offer_vote])
+	if yes:
+		_accept_surrender()
+	else:
+		_decline_surrender()
+
+
 func _accept_surrender() -> void:
 	offer_open = false
+	offer_vote = ""
+	offer_partner = ""
 	paused = false
 	if result != "":
 		return
@@ -2273,6 +2335,8 @@ func _accept_surrender() -> void:
 
 func _decline_surrender() -> void:
 	offer_open = false
+	offer_vote = ""
+	offer_partner = ""
 	paused = false
 	_pop(_on_page(false, Vector2((foe["size"] as Vector2).x / 2.0, 0)), "Offer refused", GOLD)
 
@@ -2280,7 +2344,8 @@ func _decline_surrender() -> void:
 # The surrender window, over the middle of the page: who, what they offer, and two buttons.
 func _paint_offer() -> void:
 	var s := screen
-	var r := Rect2(((s.page - Vector2(330, 150)) / 2.0).floor(), Vector2(330, 150))
+	var tall: float = 166.0 if coop and partner_in else 150.0      # (room for the line about the votes)
+	var r := Rect2(((s.page - Vector2(330, tall)) / 2.0).floor(), Vector2(330, tall))
 	s.rect(Rect2(Vector2.ZERO, s.page), Color(0.06, 0.08, 0.1, 0.45))
 	s.panel(r, "blaster", "Hail from the %s" % str(foe.get("name", "enemy")).to_lower())
 	var y: float = s.wrap_text(r.position.x + 12, r.position.y + 32, r.size.x - 24, "\"Enough! We yield. Take this and let us go.\"", "label", MUTED, 16.0)
@@ -2289,8 +2354,26 @@ func _paint_offer() -> void:
 		var t: String = str(o)
 		s.text(r.position.x + 16, y, "+ " + t.trim_prefix("+").replace("item: ", "").replace("_", " "), "label", GOOD.darkened(0.35))
 		y += 15.0
-	s.solid_button("offer_yes", Rect2(r.position.x + 12, r.end.y - 34, 150, 24), "Let them go")
-	s.button("offer_no", Rect2(r.end.x - 162, r.end.y - 34, 150, 24), "Fight on", false)
+	var yes_box := Rect2(r.position.x + 12, r.end.y - 34, 150, 24)
+	var no_box := Rect2(r.end.x - 162, r.end.y - 34, 150, 24)
+	s.solid_button("offer_yes", yes_box, "Let them go")
+	s.button("offer_no", no_box, "Fight on", false)
+	if coop and partner_in:
+		# votes: yours is the orange bar on a button's left edge, your partner's the bar on its right in their colour
+		for pair in [["yes", yes_box], ["no", no_box]]:
+			var box: Rect2 = pair[1]
+			if offer_vote == str(pair[0]):
+				s.rect(Rect2(box.position.x, box.position.y, 3, box.size.y), ORANGE)
+			if offer_partner == str(pair[0]):
+				s.rect(Rect2(box.end.x - 3, box.position.y, 3, box.size.y), world.link.partner_colour)
+		var words := "You both vote: it happens once you pick the same."
+		if offer_vote != "" and offer_partner != "" and offer_vote != offer_partner:
+			words = "You disagree. One of you has to change their vote."
+		elif offer_vote != "":
+			words = "Waiting for your partner's vote."
+		elif offer_partner != "":
+			words = "Your partner has voted. Your turn."
+		s.text_center(r.get_center().x, r.end.y - 48, words, "micro", MUTED)
 
 
 # The ship's alarm (23 Nov): a two-tone beep every few seconds while your ship burns, a room's air is thin, or
@@ -3745,41 +3828,80 @@ func _paint_blast() -> void:
 # Shots leave the firing ship's window and come in from the near edge of the target's, as in FTL.
 func _paint_shots() -> void:
 	for sh in shots:
-		var t: float = float(sh["t"])
-		if t < 0.0:
+		if float(sh["t"]) < 0.0:
 			continue
 		var at_player: bool = sh["at_player"]
-		var a: Vector2 = _on_page(not at_player, sh["from"])
-		var b: Vector2 = _on_page(at_player, sh["to"])
-		var out_x: float = (FOE_WIN.position.x + 3.0) if at_player else (MY_WIN.end.x - 3.0)
-		var in_x: float = (MY_WIN.end.x - 3.0) if at_player else (FOE_WIN.position.x + 3.0)
-		var leave := Vector2(out_x, a.y)
-		var enter := Vector2(in_x, lerpf(b.y, a.y, 0.25))
-		var first: float = a.distance_to(leave)
-		var split: float = first / maxf(1.0, first + enter.distance_to(b))
-		var heavy: bool = sh["heavy"]
-		var tail: float = 12.0 if heavy else 8.0
-		var head: Vector2
-		var dir: Vector2
-		if t < split:
-			head = a.lerp(leave, t / maxf(0.001, split))
-			dir = (leave - a).normalized()
-			tail = minf(tail, head.distance_to(a))
-		else:
-			head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
-			dir = (b - enter).normalized()
-			tail = minf(tail, head.distance_to(enter))
-		var col: Color = sh["color"]
-		if str(sh.get("kind", "")) == "missile" and missile_tex != null:
-			# the missile sprite, nose along its path, flame flickering
-			var frame: int = int(Time.get_ticks_msec() / 60) % 3
-			var m: Transform2D = Transform2D(dir.angle(), head) * Transform2D(0.0, Vector2(-14, -4))
-			screen.texture_xf(missile_tex, m, Rect2(frame * 16, 0, 16, 8))
+		_paint_shot(sh, _on_page(not at_player, sh["from"]), _on_page(at_player, sh["to"]),
+				(FOE_WIN.position.x + 3.0) if at_player else (MY_WIN.end.x - 3.0),
+				(MY_WIN.end.x - 3.0) if at_player else (FOE_WIN.position.x + 3.0))
+	# co-op: the shots your partner's game flies (the enemy's at their ship, theirs at the enemy)
+	for g in ghosts:
+		if float(g["t"]) < 0.0 or partner_ship.is_empty():
 			continue
-		# a laser bolt: a soft glow with a bright core
-		screen.line(head - dir * (tail + 2.0), head + dir, Color(col, 0.45), 5.0 if heavy else 4.0)
-		screen.line(head - dir * tail, head, col, 3.0 if heavy else 2.0)
-		screen.line(head - dir * tail * 0.6, head, Color(1, 1, 1, 0.9), 1.0)
+		var at_them: bool = str(g["to_side"]) == "partner"
+		var a: Vector2 = _side_page(str(g["from_side"]), g["from"])
+		var b: Vector2 = _side_page(str(g["to_side"]), g["to"])
+		var out_x: float = (FOE_WIN.position.x + 3.0) if at_them else (PARTNER_WIN.end.x - 3.0)
+		var in_x: float = (PARTNER_WIN.end.x - 3.0) if at_them else (FOE_WIN.position.x + 3.0)
+		if str(g["kind"]) == "beam":
+			_paint_ghost_beam(g, a, out_x, in_x)
+		else:
+			_paint_shot(g, a, b, out_x, in_x)
+
+
+# A beam your partner's game is firing (or the enemy's at your partner): the gun's beam out of its window and in
+# at the other's, cutting across the room, and the scar it leaves.
+func _paint_ghost_beam(g: Dictionary, gun: Vector2, out_x: float, in_x: float) -> void:
+	var t: float = float(g["t"])
+	var col: Color = g["color"]
+	var side: String = str(g["to_side"])
+	var mid: Vector2 = g["to"]
+	var dir: Vector2 = g["dir"]
+	var half: float = float(g["len"]) / 2.0
+	var fade: float = clampf((1.25 - t) / 0.25, 0.0, 1.0) if t > 1.0 else 1.0
+	var a0: Vector2 = _side_page(side, mid - dir * half)
+	var p: Vector2 = _side_page(side, (mid - dir * half).lerp(mid + dir * half, clampf(t, 0.0, 1.0)))
+	screen.line(a0, p, Color(col, 0.5 * fade), 3.0)
+	screen.line(a0, p, Color(1, 0.95, 0.85, 0.7 * fade), 1.0)
+	if t > 1.0:
+		return
+	var wob: float = sin(Time.get_ticks_msec() / 30.0) * 0.5 + 0.5
+	for seg in [[gun, Vector2(out_x, gun.y)], [Vector2(in_x, p.y), p]]:
+		screen.line(seg[0], seg[1], Color(col, 0.35 + 0.15 * wob), 6.0)
+		screen.line(seg[0], seg[1], col, 3.0)
+		screen.line(seg[0], seg[1], Color(1, 1, 1, 0.9), 1.0)
+
+
+# One shot in flight, from a to b on the page: out of the firing ship's window at out_x, in at the other's at in_x.
+func _paint_shot(sh: Dictionary, a: Vector2, b: Vector2, out_x: float, in_x: float) -> void:
+	var t: float = float(sh["t"])
+	var leave := Vector2(out_x, a.y)
+	var enter := Vector2(in_x, lerpf(b.y, a.y, 0.25))
+	var first: float = a.distance_to(leave)
+	var split: float = first / maxf(1.0, first + enter.distance_to(b))
+	var heavy: bool = sh["heavy"]
+	var tail: float = 12.0 if heavy else 8.0
+	var head: Vector2
+	var dir: Vector2
+	if t < split:
+		head = a.lerp(leave, t / maxf(0.001, split))
+		dir = (leave - a).normalized()
+		tail = minf(tail, head.distance_to(a))
+	else:
+		head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
+		dir = (b - enter).normalized()
+		tail = minf(tail, head.distance_to(enter))
+	var col: Color = sh["color"]
+	if str(sh.get("kind", "")) == "missile" and missile_tex != null:
+		# the missile sprite, nose along its path, flame flickering
+		var frame: int = int(Time.get_ticks_msec() / 60) % 3
+		var m: Transform2D = Transform2D(dir.angle(), head) * Transform2D(0.0, Vector2(-14, -4))
+		screen.texture_xf(missile_tex, m, Rect2(frame * 16, 0, 16, 8))
+		return
+	# a laser bolt: a soft glow with a bright core
+	screen.line(head - dir * (tail + 2.0), head + dir, Color(col, 0.45), 5.0 if heavy else 4.0)
+	screen.line(head - dir * tail, head, col, 3.0 if heavy else 2.0)
+	screen.line(head - dir * tail * 0.6, head, Color(1, 1, 1, 0.9), 1.0)
 
 
 # Beams: from the gun, out of its window, in at the near edge of the target's, to the point cutting across the
@@ -4027,7 +4149,7 @@ func _paint_status() -> void:
 # - the pause is shared; a menu, a talk or a surrender offer open on one game holds the other;
 # - a ship that is beaten or folds away leaves (out), and the other fights on. If the host's ship leaves, the
 #   guest's game runs the enemy from there, from the state it last had.
-# The host answers a surrender offer.
+# A surrender offer goes up on both screens and is voted on (offer): it happens once both pick the same.
 # Boarding (30 Nov). Each game keeps its own crew: where they walk, their health, their pod. The host's game keeps
 # the enemy's crew, wherever they are. So:
 # - your boarders walk the enemy ship on your own game and show on your partner's from your state (me); their
@@ -4061,6 +4183,10 @@ func _paint_status() -> void:
 #                                        for you), "boarded" (it has reached that room of yours), "sab" (their
 #                                        boarders wrecked a bar of that room's system), "theirs" (a guest's pod
 #                                        has reached that enemy room)
+#   offer  [what, vote]                  a surrender offer: "open" (host: it's up), "vote" (yes or no), "done"
+#                                        (host: you both voted that)
+#   shot   [weapon, slot, room, count]   your guns have fired at that enemy room (for your partner to see fly)
+#   pfx    [list]                        words, blasts and shield ripples over your own ship, for the partner window
 #   pause  [on]   hold [on]
 #   result [what, hull, words, captured] host: won, escaped or spared
 #   out    [why]                         this ship has left the fight: lost or fled
@@ -4108,8 +4234,7 @@ func _coop_frame(delta: float) -> void:
 		_coop_send("me", [_coop_my_state()], false)
 		if coop_host:
 			_coop_send("foe", [_coop_foe_state()], false)
-	if coop_host:
-		_coop_send_fx()
+	_coop_send_fx()
 
 
 # Your ship, for your partner's window: everything _paint_my_window reads.
@@ -4181,26 +4306,36 @@ func _coop_take_foe(st: Dictionary) -> void:
 # Host: what has just happened over the enemy (words, blasts, shield ripples), for the guest's screen. Places go
 # across in the enemy picture's own pixels, since each screen fits the ships its own way.
 func _coop_send_fx() -> void:
-	var out: Array = []
+	var out: Array = []                  # over the enemy (the host's game only: it lands everything there)
+	var own: Array = []                  # over your own ship, for your partner's window
 	var back: Transform2D = foe_xf.affine_inverse()
+	var back_me: Transform2D = my_xf.affine_inverse()
 	for p in pops:
 		if not p.has("told"):
 			p["told"] = true
 			var at: Vector2 = p["pos"]
-			if FOE_WIN.grow(24.0).has_point(at) and not MY_WIN.has_point(at) and not PARTNER_WIN.has_point(at):
+			if MY_WIN.has_point(at):
+				own.append(["pop", back_me * at, str(p["text"]), p["color"]])
+			elif coop_host and FOE_WIN.grow(24.0).has_point(at) and not PARTNER_WIN.has_point(at):
 				out.append(["pop", back * at, str(p["text"]), p["color"]])
 	for b in blasts:
 		if not b.has("told"):
 			b["told"] = true
-			if FOE_WIN.has_point(b["pos"]):
+			if MY_WIN.has_point(b["pos"]):
+				own.append(["blast", back_me * (b["pos"] as Vector2)])
+			elif coop_host and FOE_WIN.has_point(b["pos"]):
 				out.append(["blast", back * (b["pos"] as Vector2)])
 	for h in shield_hits:
 		if not h.has("told"):
 			h["told"] = true
-			if not bool(h["mine"]):
+			if bool(h["mine"]):
+				own.append(["shield", back_me * (h["pos"] as Vector2)])
+			elif coop_host:
 				out.append(["shield", back * (h["pos"] as Vector2)])
 	if not out.is_empty():
 		_coop_send("fx", [out])
+	if not own.is_empty():
+		_coop_send("pfx", [own])
 
 
 # A message from your partner's game (scripts/net.gd).
@@ -4240,7 +4375,12 @@ func coop_got(what: String, args: Array) -> void:
 			if result == "" and gun >= 0 and gun < e_weapons.size():
 				var w: Dictionary = e_weapons[gun]
 				w["charge"] = float(args[1])
-				w["target"] = _enemy_pick_room()
+				# the room of your ship the host's game picked for it, and the room of the host's ship its own
+				# copy goes for (drawn here, landed there)
+				var mine: String = str(args[2]) if args.size() > 2 else ""
+				w["target"] = mine if not _room(me_ship["rooms"], mine).is_empty() else _enemy_pick_room()
+				if args.size() > 3:
+					_ghost_volley(w, str(args[3]))
 				_fire(w, true)
 		"land":
 			if _mirror() or result != "":
@@ -4301,6 +4441,45 @@ func coop_got(what: String, args: Array) -> void:
 					mc["hp"] = maxf(0.0, float(mc["hp"]) - CREW_HIT * int(args[1]))
 		"aboard":
 			_coop_aboard(str(args[0]), str(args[1]))
+		"pfx":
+			# what has just happened over your partner's ship (hits, misses, shields), for their window here
+			if partner_ship.is_empty():
+				return
+			var pxf: Transform2D = _fit(partner_ship, PARTNER_WIN, false)
+			for item in args[0]:
+				var spot: Vector2 = pxf * (item[1] as Vector2)
+				match str(item[0]):
+					"pop":
+						pops.append({"pos": spot, "text": str(item[2]), "t": 0.0, "color": item[3], "told": true})
+					"blast":
+						blasts.append({"pos": spot, "t": 0.0, "k": absf(pxf.y.y), "told": true})
+					"shield":
+						partner_hits.append({"mine": true, "pos": spot, "t": 0.0, "told": true})
+		"shot":
+			# your partner's guns have fired at the enemy: drawn here from their ship, landed by the host's game
+			_ghost_shots(str(args[0]), "partner", "foe", int(args[1]), str(args[2]), int(args[3]))
+			var gun_kind: String = str(ShipData.WEAPONS.get(str(args[0]), {}).get("type", "laser"))
+			var gun_sound: String = {"missile": "sh_missile", "ion": "sh_ion", "flak": "sh_flak", "poison": "sh_dart", "beam": "sh_beam"}.get(gun_kind, "sh_laser")
+			world.sfx(gun_sound, randf_range(0.95, 1.05), -9.0)
+		"offer":
+			match str(args[0]):
+				"open":
+					# host: they're offering to surrender. The window goes up here too.
+					if result == "":
+						offer_open = true
+						offer_vote = ""
+						offer_partner = ""
+						world.sfx("hail")
+				"vote":
+					offer_partner = str(args[1])
+					world.sfx("click", 1.5, -8.0)
+					_offer_settle()
+				"done":
+					# host: you both answered the same (its result, if they're let go, comes as "result")
+					# ("Offer refused" comes over the enemy with the host's other words, fx)
+					offer_open = false
+					offer_vote = ""
+					offer_partner = ""
 		"pause":
 			paused = bool(args[0])
 			_coop_paused = paused
@@ -4351,12 +4530,13 @@ func coop_partner_gone(why: String = "") -> void:
 		return
 	partner_in = false
 	partner_hold = false
+	offer_partner = ""               # (an offer still up is yours alone to answer now)
 	_coop_boarders_left()
 	if result == "":
 		if world.link != null and world.link.is_guest():
 			world.link.own_pay = true    # the enemy is this game's to run from here, and what it leaves is counted here
 		var words: String = {"lost": "Your partner's ship is beaten", "fled": "Your partner has folded away",
-			"split": "Lost touch: fight on alone"}.get(why, "Your partner has gone")
+			"split": "Lost touch: fight on alone", "solo": "Flying solo: this one's yours"}.get(why, "Your partner has gone")
 		_pop(PARTNER_WIN.get_center(), words, GOLD)
 
 
@@ -4458,6 +4638,50 @@ func _coop_crew_tick(delta: float) -> void:
 		_count_crew(_on_page(false, (foe["size"] as Vector2) / 2.0))
 
 
+# Shots your partner's game flies, drawn on this one (ghosts). wid: the weapon; slot: which gun on the firing
+# ship; room: the room they're going for on the other ship; count: how many leave, one after another.
+func _ghost_shots(wid: String, from_side: String, to_side: String, slot: int, room: String, count: int) -> void:
+	if partner_ship.is_empty() or not ShipData.WEAPONS.has(wid):
+		return
+	var data: Dictionary = ShipData.WEAPONS[wid]
+	var from: Vector2 = _side_center(from_side, "weapons")
+	var mounts: Array = _ship_of(from_side).get("mounts", [])
+	if slot >= 0 and slot < mounts.size():
+		from = mounts[slot]
+	var to: Vector2 = _side_center(to_side, room)
+	var kind: String = str(data.get("type", "laser"))
+	if kind == "beam":
+		ghosts.append({"from_side": from_side, "to_side": to_side, "from": from, "to": to, "t": -0.15, "kind": kind,
+			"color": data["color"], "heavy": false, "dir": Vector2.DOWN.rotated(randf_range(-0.6, 0.6)),
+			"len": float(data.get("length", 40.0))})
+		return
+	for i in range(clampi(count, 1, 12)):
+		ghosts.append({"from_side": from_side, "to_side": to_side, "from": from,
+			"to": to + Vector2(randf_range(-3, 3), randf_range(-3, 3)), "t": -0.3 * i, "kind": kind,
+			"color": data["color"], "heavy": int(data["damage"]) >= 3})
+
+
+# The enemy's volley at your partner's ship, as it leaves this gun (called before _fire empties it).
+func _ghost_volley(w: Dictionary, room: String) -> void:
+	if room == "" or not ShipData.WEAPONS.has(str(w["id"])):
+		return
+	var data: Dictionary = ShipData.WEAPONS[w["id"]]
+	var volleys: int = maxi(1, _loaded(w, data)) if data.has("stages") else 1
+	_ghost_shots(str(w["id"]), "foe", "partner", e_weapons.find(w), room, int(data["shots"]) * volleys)
+
+
+func _move_ghosts(delta: float) -> void:
+	if ghosts.is_empty():
+		return
+	var left: Array = []
+	for g in ghosts:
+		var beam: bool = str(g["kind"]) == "beam"
+		g["t"] = float(g["t"]) + delta / (BEAM_TIME if beam else ShipData.SHOT_TIME)
+		if float(g["t"]) < (1.25 if beam else 1.0):
+			left.append(g)
+	ghosts = left
+
+
 # Boarding news from your partner's game (see "aboard" in the list of messages above).
 func _coop_aboard(what: String, rid: String) -> void:
 	match what:
@@ -4468,7 +4692,7 @@ func _coop_aboard(what: String, rid: String) -> void:
 		"boarded":
 			var where: Vector2 = _on_page(true, _room_center(true, rid))
 			blasts.append({"pos": where, "t": 0.0, "k": _ship_scale(true), "told": true})
-			_pop(where + Vector2(0, -14), "Boarders!", BAD)
+			pops.append({"pos": where + Vector2(0, -14), "text": "Boarders!", "t": 0.0, "color": BAD, "told": true})
 			world.sfx("hit", 0.8)
 		"sab":
 			var sname: String = str(_room(me_ship["rooms"], rid).get("sys", ""))
@@ -4499,6 +4723,8 @@ func _paint_partner_window() -> void:
 		s.text(PARTNER_WIN.position.x + 11, PARTNER_WIN.position.y + 7, "PARTNER", "micro", ShipScreen.SCOPE_TEXT)
 		s.text_center(PARTNER_WIN.get_center().x, PARTNER_WIN.get_center().y - 4,
 				"JOINING THE FIGHT ..." if partner_in else "LEFT THE FIGHT", "micro", ShipScreen.SCOPE_TEXT)
+		if partner_in and result == "":
+			s.button("solo", Rect2(PARTNER_WIN.end.x - 64.0, PARTNER_WIN.position.y + 3.0, 60, 15), "Fly solo", false, "micro", true)
 		return
 	var st: Dictionary = partner
 	var theirs := {"MY_WIN": PARTNER_WIN, "my_xf": _fit(partner_ship, PARTNER_WIN, false), "me_ship": partner_ship,
@@ -4508,7 +4734,7 @@ func _paint_partner_window() -> void:
 		"sys": st["sys"], "weapons": st["w"], "my_fires": st["fires"], "my_air": st["air"], "my_crew": st["crew"],
 		"crew_mode": bool(st["crew_mode"]), "crew_sel": -1, "drone_pos": st["drone"], "drone_room": str(st["drone_room"]),
 		"drone_work": float(st["drone_work"]), "drone_selected": false, "jump_t": float(st["jump_t"]),
-		"lose_t": float(st["lose_t"]), "shake": 0.0, "shield_hits": [],
+		"lose_t": float(st["lose_t"]), "shake": 0.0, "shield_hits": partner_hits,
 		"win_label": "PARTNER    HULL %d/%d    SHIELDS %d" % [int(st["hull"]), int(st["hull_max"]), int(st["layers"])]}
 	var mine := {}
 	for key in PARTNER_SWAP:
@@ -4519,3 +4745,6 @@ func _paint_partner_window() -> void:
 	_painting_partner = false
 	for key in PARTNER_SWAP:
 		set(key, mine[key])
+	# Fly solo (Zachary, 30 Nov: a button to leave the co-op run): the fight splits, each ship with its own enemy
+	if result == "":
+		s.button("solo", Rect2(PARTNER_WIN.end.x - 64.0, PARTNER_WIN.position.y + 3.0, 60, 15), "Fly solo", false, "micro", true)

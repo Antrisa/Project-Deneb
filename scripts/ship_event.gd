@@ -110,6 +110,8 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		_choose(int(id.get_slice("/", 1)))
 	elif id == "continue":
 		_continue()
+	elif id == "solo":
+		world.ask_fly_solo()             # leave the co-op run (asked first)
 
 
 func _choose(i: int) -> void:
@@ -213,6 +215,9 @@ func _paint() -> void:
 		if world.link != null and world.link.voting():
 			_status("Vote with a click or keys 1 to %d: it happens once you both pick the same." % mini(4, choices.size()))
 			world.link.draw_cursor(s)
+			s.shift(s.bottom_right())
+			s.button("solo", Rect2(625, 388, 82, 22), "Fly solo", false, "label", true)
+			s.shift(Vector2.ZERO)
 		else:
 			_status("Choose with a click, or keys 1 to %d." % mini(4, choices.size()))
 	else:

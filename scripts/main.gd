@@ -3075,6 +3075,12 @@ var run_stops: Array = []
 var run_used: Array = []             # events already drawn this run
 var run_rng := RandomNumberGenerator.new()
 var run_stop := -1                   # the stop the ship is at
+# Co-op, a run you fly while your partner is on the station (Zachary, 29 Nov: "the space no longer pauses time";
+# claude/echo-landing-coop.md, section 5): the station's clock keeps running, so S.A.R.A. hails you at 11 pm and
+# at midnight, at 1:00 am the ship folds home by itself, and coming home adds no time.
+var space_clock := 0.0               # game minutes the station's clock has run while you've been out on this flight
+var space_hailed := 0                # the last hour S.A.R.A. hailed you about on this flight (23 or 24)
+var _folding_together := false       # a co-op run's fold home, voted by you both, is being done
 
 
 func _start_run() -> void:
@@ -3141,7 +3147,9 @@ func coop_act(what: String, act_seed: int = 0, sync: Dictionary = {}) -> void:
 		ship_map.jump_to(int(what.get_slice("/", 1)))
 	elif what == "fold":
 		if ship_map.on_fold.is_valid():
+			_folding_together = true       # (you both come home to the Shuttle Bay, not each to your own flat)
 			ship_map.on_fold.call()
+			_folding_together = false
 	elif what.begins_with("choice/"):
 		run_rng.seed = act_seed
 		seed(act_seed)                 # the same outcome on both games
@@ -3180,13 +3188,41 @@ func coop_resync(sync: Dictionary) -> void:
 		_toast("Back together: you and your partner jump as one again.")
 
 
-# The two games have just come apart (scripts/net.gd _apart): whatever this one was waiting on its partner for, it
-# does alone now.
-func coop_went_apart() -> void:
+# The two games have just come apart (scripts/net.gd _apart), or one of you chose to fly solo (_solo): whatever
+# this one was waiting on its partner for, it does alone now.
+func coop_went_apart(why: String = "split") -> void:
 	if battle.open:
-		battle.coop_partner_gone("split")
+		battle.coop_partner_gone(why)
 	elif coop_fight_wanted != "":
 		_coop_fight_try()
+
+
+# Host: your partner's game has reached a fight and is waiting for yours (scripts/net.gd _fight_wanted). If yours
+# is still showing what led to it (an event's outcome, the Nest's next step), it moves on by itself in three
+# seconds, as a guest's game does when the host gets to a fight first.
+func coop_partner_waits() -> void:
+	if battle.open or link == null or not link.coop_run or link.apart:
+		return
+	if ship_event.open and ship_event.showing_window and not ship_event.outcome.is_empty():
+		_toast("Your partner is ready for the fight ...")
+		get_tree().create_timer(3.0).timeout.connect(_coop_push_on)
+
+
+func _coop_push_on() -> void:
+	if battle.open or link == null or not link.coop_run or link.apart:
+		return
+	if ship_event.open and ship_event.showing_window and not ship_event.outcome.is_empty():
+		ship_event._continue()
+
+
+# The Fly solo button on a co-op run (the jump map, an event's choices, a fight; Zachary, 30 Nov): leave your
+# partner and fly the rest of the run on your own. Asked first, since it can't be undone on this run.
+func ask_fly_solo() -> void:
+	if link == null or not link.coop_run or dialogue.active:
+		return
+	_say("Sara", ["Leave the co-op run? You and your partner each fly on alone from here: no more votes, and a fight you're sharing becomes two.",
+		"You can fly together again once you're both back at launch control."],
+		Callable(link, "go_solo"), "Fly solo", Callable(), "Stay together")
 
 
 # A partner's vote that doesn't fit what this game is showing: they voted on an event's choice and there's none
@@ -3287,7 +3323,9 @@ func _coop_fight_try() -> void:
 	if base.has("seed"):
 		run_rng.seed = int(base["seed"])     # so the salvage afterwards is rolled the same on both games
 	run_enemy = str(base["enemy"])
-	battle.start(_my_fight(base), Callable(self, "_after_run_fight"), ship_hull)
+	if base.has("nest_stage"):
+		nest_stage = int(base["nest_stage"])       # the Nest raid: which of its fights this is, as the host has it
+	battle.start(_my_fight(base), _fight_after(str(base.get("after", "run"))), ship_hull)
 
 
 # The ship screen your partner's pointer is on (null when neither the map nor an event is up).
@@ -3446,9 +3484,18 @@ func _run_fight(enemy_id: String) -> void:
 		base["surrender"] = offer
 	if not enemy_id.contains("rabble") and not hard and str(stop.get("kind", "")) != "contract" and run_rng.randf() < 0.5:
 		base["flee"] = true
+	_begin_fight(base, "run")
+
+
+# Starts a fight out on a run. On a co-op run it's one enemy for both ships (scripts/ship_battle.gd): the host's
+# game sets the fight up and sends it, and a guest's game waits for the host's word (_coop_fight_try). (Once the
+# two games have come apart, each fights its own until the next stop you both pick.) after: which of the
+# functions below takes the result, "run" (_after_run_fight) or "nest" (_after_nest_fight); it goes with the
+# fight, so a guest's game pulled into it knows too.
+func _begin_fight(base: Dictionary, after: String) -> void:
+	var enemy_id: String = str(base["enemy"])
+	base["after"] = after
 	if link != null and link.coop_run and not link.apart:
-		# co-op: one enemy for both ships (scripts/ship_battle.gd). The host's game sets the fight up and sends it.
-		# (Once the two games have come apart, each fights its own until the next stop you both pick.)
 		base["coop"] = true
 		base["boards"] = _enemy_boards(enemy_id)     # their pods go for whichever of the two ships has a crew
 		if link.is_host():
@@ -3458,9 +3505,15 @@ func _run_fight(enemy_id: String) -> void:
 		else:
 			coop_fight_mine = base
 			coop_fight_wanted = enemy_id
+			if coop_fight_base.is_empty():
+				link.send_fight_wanted()       # the host's game may still be showing what led to this fight
 			_coop_fight_try()
 			return
-	battle.start(_my_fight(base), Callable(self, "_after_run_fight"), ship_hull)
+	battle.start(_my_fight(base), _fight_after(after), ship_hull)
+
+
+func _fight_after(after: String) -> Callable:
+	return Callable(self, "_after_nest_fight" if after == "nest" else "_after_run_fight")
 
 
 func _after_run_fight(result: String, hull_left: int) -> void:
@@ -3579,10 +3632,24 @@ func _after_salvage(_fight: String) -> void:
 	_back_to_map()
 
 
+# Home from a flight. Time stands still while you're out, and you get home at 8 pm (or when you left, if that was
+# later). In co-op the station's clock keeps running while your partner is on the station; then the flight took
+# what it took and no time is added. (space_clock: under ten minutes counts as the clock having stood still.)
 func _home_at_eight() -> void:
-	minutes = clampf(maxf(minutes, float(RETURN_TIME)), float(DAY_START), DAY_END - 1.0)
+	var ran: float = space_clock
+	space_clock = 0.0
+	space_hailed = 0
+	if ran < 10.0:
+		if link != null and link.is_guest():
+			link.clock_to_eight()      # the host keeps the clock
+		else:
+			home_clock()
 	if link != null:
 		link.leave_run()               # co-op: your partner flies on alone
+
+
+func home_clock() -> void:
+	minutes = clampf(maxf(minutes, float(RETURN_TIME)), float(DAY_START), DAY_END - 1.0)
 
 
 # Rings you can reach on a run: three with the starting tank; each fuel tank upgrade adds one.
@@ -3861,10 +3928,13 @@ func _after_nest_choice(fight: String) -> void:
 	_nest_fight()
 
 
+# (Co-op, 30 Nov: the raid is fought together. Attacking is voted on like any event's choice, and each of its
+# fights is one enemy for both ships, started through _begin_fight. A ship that breaks off is pulled back in for
+# the next fight if its partner wins this one.)
 func _nest_fight() -> void:
 	ship_map.visible = false
 	run_enemy = NEST_FIGHTS[nest_stage]
-	battle.start(_my_fight({"enemy": run_enemy, "story": false, "backdrop": "ringed_planet"}), Callable(self, "_after_nest_fight"), ship_hull)
+	_begin_fight({"enemy": run_enemy, "story": false, "backdrop": "ringed_planet", "nest_stage": nest_stage}, "nest")
 
 
 func _after_nest_fight(result: String, hull_left: int) -> void:
@@ -3912,16 +3982,29 @@ func _fold_home() -> void:
 	ship_store.close()
 	run_stops = []
 	sfx("sh_fold")
+	# Co-op (Zachary, 29 Nov: "when you leave a solo space run it puts you in your house"; 30 Nov: "folding home to
+	# bed"): home from a run you flew alone, the ship docks in the Shuttle Bay without you and S.A.R.A. sets you
+	# down in your own flat, in bed, so there's no walk back before 1:00 am. A co-op run you both voted to fold
+	# comes home to the Shuttle Bay together, as a run alone does.
+	var to_flat: bool = link != null and link.together() and not _folding_together
 	_home_at_eight()
+	if to_flat:
+		_go_home()
 	_snap_residents()
 	var lines: Array = ["[happy] Welcome back. The fold drive's still warm."]
+	if to_flat:
+		lines = ["[happy] Welcome back. I docked her in the Shuttle Bay and brought you in through the agri lock. You're home."]
 	if nest_news:
 		nest_news = false
 		lines = ["[surprised] The Nest? The whole Nest? S.A.R.A.'s had every channel on the station playing it.",
 			"[happy] Welcome home. Nobody's going to call the Chernobog a threat to the Landing for a while."]
+		if to_flat:
+			lines = ["[surprised] The Nest? The whole Nest? Every channel on the station is playing it.",
+				"[happy] I docked her for you and brought you in through the agri lock. You're home."]
 	if ship_hull < _hull_max():
-		lines.append("She's taken some knocks. Come and see me and I'll patch the hull.")
-	_say("Freya", lines)
+		lines.append("She's taken some knocks. Freya can patch the hull when you're up." if to_flat \
+				else "She's taken some knocks. Come and see me and I'll patch the hull.")
+	_say("Sara" if to_flat else "Freya", lines)
 	_save_game()
 
 
@@ -6464,6 +6547,7 @@ func _process(delta: float) -> void:
 	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE
+			_space_clock_tick(delta)
 		_festival_tick()
 		if minutes >= DAY_END:
 			_pass_out()
@@ -6533,10 +6617,52 @@ func clock_text(total_minutes: int) -> String:
 	return "%d:%02d %s" % [hour12, t % 60, "am" if hour24 < 12 else "pm"]
 
 
+# Any of the ship's screens is up: you're out on a flight.
+func _in_space() -> bool:
+	return (ship_map != null and ship_map.open) or (battle != null and battle.open) \
+			or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open)
+
+
+# Out in space while the station's clock runs: count the minutes, and S.A.R.A. hails you at 11 pm and at midnight.
+func _space_clock_tick(delta: float) -> void:
+	if not _in_space():
+		return
+	space_clock += delta / SECONDS_PER_GAME_MINUTE
+	if minutes >= 23.0 * 60.0 and space_hailed < 23:
+		space_hailed = 23
+		sfx("hail")
+		_toast("S.A.R.A.: It's 11 pm on the station. Fold home before 1:00 am, or I bring the ship in myself.")
+	if minutes >= 24.0 * 60.0 and space_hailed < 24:
+		space_hailed = 24
+		sfx("hail")
+		_toast("S.A.R.A.: Midnight. One hour, then I fold you home.")
+
+
+# 1:00 am out in space: the ship folds home on its own. What you'd found and the damage taken are kept; the rest
+# of the flight is lost. (The host's game, or a game alone. A guest's game gets the new morning from the host,
+# which ends its flight the same way.)
+func _night_fold() -> void:
+	if not _in_space():
+		return
+	if battle.open:
+		ship_hull = clampi(int(battle.hull), 1, _hull_max())
+		battle.close()
+	ship_map.close()
+	ship_event.close()
+	ship_store.close()
+	run_stops = []
+	space_clock = 0.0
+	space_hailed = 0
+	if link != null:
+		link.leave_run()
+	_toast("1:00 am: S.A.R.A. folds the ship home.")
+
+
 # Still up at 1:00 am: you pass out where you stand and wake in your own bed.
 func _pass_out() -> void:
 	if link != null and link.is_guest():
 		return                         # the host's 1:00 am ends the day for both
+	_night_fold()
 	sfx("pass_out")
 	var lost: int = mini(credits / 10, 100)
 	_money(-(lost), "Dropped when you passed out")

@@ -778,6 +778,39 @@ func _apart(why: String) -> void:
 	world.coop_went_apart()
 
 
+# The Fly solo button (main.gd ask_fly_solo; Zachary, 30 Nov): the co-op run becomes two runs. Each ship flies on
+# alone from where it is, with no more votes; a fight you share splits, each ship with its own copy of the enemy.
+# It's the way out of anything that leaves you waiting on your partner.
+func go_solo() -> void:
+	if coop_run:
+		_solo.rpc()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _solo() -> void:
+	if not coop_run:
+		return
+	var from: int = multiplayer.get_remote_sender_id()
+	var mine: bool = from == 0 or from == multiplayer.get_unique_id()
+	_drop_run()
+	print("[coop] the co-op run is two solo runs now")
+	world._toast("You fly on alone." if mine else "Your partner has chosen to fly solo. You fly on alone.")
+	world.coop_went_apart("solo")
+
+
+# Guest: home from a run during which the station's clock stood still. The host keeps the clock: it goes to 8 pm
+# there, as it does in a game alone (main.gd _home_at_eight).
+func clock_to_eight() -> void:
+	if mode == "guest" and active():
+		_eight.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _eight() -> void:
+	if mode == "host":
+		world.home_clock()
+
+
 func my_vote() -> String:
 	return str(votes.get(multiplayer.get_unique_id(), ""))
 
@@ -964,6 +997,19 @@ func send_fight(base: Dictionary) -> void:
 @rpc("authority", "reliable")
 func _fight(base: Dictionary) -> void:
 	world.coop_fight_from_host(base)
+
+
+# Guest: your game has reached a fight and waits for the host's word on it. The host's game may still be showing
+# what led to the fight; this moves it on (main.gd coop_partner_waits).
+func send_fight_wanted() -> void:
+	if mode == "guest" and active():
+		_fight_wanted.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _fight_wanted() -> void:
+	if mode == "host":
+		world.coop_partner_waits()
 
 
 # Between the two games' battles. sure: must arrive, in order (orders, shots, results); otherwise it's a state

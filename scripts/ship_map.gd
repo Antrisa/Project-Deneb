@@ -220,6 +220,9 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		if world.ship_upgrades != null and moving == 0.0:
 			world.ship_upgrades.open_at("field")
 		return
+	if id == "solo":
+		world.ask_fly_solo()             # leave the co-op run (asked first)
+		return
 	if id == "beacon":
 		if can_beacon():
 			world._call_trader()
@@ -475,6 +478,9 @@ func _paint_side(n: int) -> void:
 	s.panel(flight, "mark", title if title != "" else "Free flight")
 	if free:
 		s.text(488, 352, "DAY %d   JUMPS %d   RINGS 1-%d OPEN" % [int(world.day), jumps, max_ring], "micro", MUTED)
+		if _coop():
+			# co-op: leave your partner and fly the rest of the run alone (no more votes)
+			s.button("solo", Rect2(488, 362, 100, 16), "Fly solo", false, "micro", moving == 0.0)
 	elif route.size() > 0:
 		s.text(488, 352, "STOP %d OF %d" % [clampi(at + 1, 0, route.size()), route.size()], "micro", MUTED)
 		s.pips(560, 352, route.size(), at + 1, 9.0, 7.0, 3.0)
