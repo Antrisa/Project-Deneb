@@ -260,7 +260,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk"]:
+	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk","Controls"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -433,6 +433,7 @@ func refresh() -> void:
 			"Recap": _recap()
 			"Calendar": _calendar()
 			"Shipping": _shipping()
+			"Controls": _controls_page()
 			"Perk": _perk_page()
 	if _toast != "" and page != "Dialogue" and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
@@ -1402,7 +1403,6 @@ func _quest_place(job:Array) -> int:
 # Settings (30 Nov): display, the three volumes and quitting on the left; every control on the right, paged
 # (everything added on 30 Nov included: hotbar rows, blueprint, half stacks...).
 var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0}
-var controls_page := 0
 const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold to walk slowly"],
 	["Right-click", "Talk, use, pick up"], ["Enter", "Talk and use, by keyboard"], ["Space / F", "Use the tool or item held"],
 	["1 - 8", "Pick a hotbar slot"], ["R", "Next row of your pack on the hotbar"], ["Shift+R", "The row before"],
@@ -1411,7 +1411,6 @@ const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold
 	["B", "Blueprint, in hotel build mode"]]
 const CONTROLS_PAD := [["Select", "Open datapad"], ["Y", "Open emotes"], ["Start", "Station menu / back"], ["B", "Back"],
 	["D-pad", "Move focus"], ["A", "Activate selection"]]
-const CONTROL_ROWS := 10
 
 func _system() -> void:
 	_tab_titles("Settings","Controls",402)
@@ -1441,23 +1440,37 @@ func _system() -> void:
 		vi+=1
 	_txt(69,318,"GAME SESSION","micro",MUTED)
 	_btn("quit",69,334,157,28,"Quit game")
-	_btn("controls/Keys",402,140,112,22,"Keyboard",control_scheme=="Keys")
-	_btn("controls/Pad",519,140,112,22,"Controller",control_scheme=="Pad")
+	# (30 Nov, Zachary: the list's page switch sat too low) the keys you use most here; all of them on their own page
+	_txt(402,140,"MOST USED","micro",MUTED)
+	var most:=[0,2,4,5,6,8,12]
+	for r in most.size():
+		var e:Array=CONTROLS_KEYS[most[r]]
+		var y3:=156+r*22
+		_rect(402,y3,76,18,"#e7e3d8")
+		_bevel(402,y3,76,18,"#fffaf1","#c6bba8")
+		_txt(402+(76-_width(str(e[0]),"label"))/2,y3,str(e[0]),"label")
+		_txt(486,y3,_clip(str(e[1]),210,"label"),"label",INK)
+	_btn("controlspage",402,322,200,26,"All controls",true)
+
+# Controls (30 Nov): its own page from Settings. Every key in two columns, keyboard or controller; Back (or Esc)
+# returns to Settings.
+func _controls_page() -> void:
+	_tab_titles("Controls","",697)
+	_btn("controls/Keys",69,138,112,22,"Keyboard",control_scheme=="Keys")
+	_btn("controls/Pad",186,138,112,22,"Controller",control_scheme=="Pad")
+	_btn("back",577,138,120,22,"Back to settings")
 	var list:Array=CONTROLS_KEYS if control_scheme=="Keys" else CONTROLS_PAD
-	var pages:=maxi(1,ceili(list.size()/float(CONTROL_ROWS)))
-	controls_page=clampi(controls_page,0,pages-1)
-	for r in range(controls_page*CONTROL_ROWS,mini(list.size(),(controls_page+1)*CONTROL_ROWS)):
-		var y3:=170+(r-controls_page*CONTROL_ROWS)*19
+	var per_col:=ceili(list.size()/2.0)
+	for r in list.size():
+		var col:=0 if r<per_col else 1
+		var row:=r if r<per_col else r-per_col
+		var x:=69+col*318
+		var y3:=172+row*24
 		var key:=str(list[r][0])
-		var kw:=76     # one width, so what each does lines up
-		_rect(402,y3,kw,17,"#e7e3d8")
-		_bevel(402,y3,kw,17,"#fffaf1","#c6bba8")
-		_txt(402+(kw-_width(key,"label"))/2,y3-1,key,"label")
-		_txt(410+kw,y3-1,_clip(str(list[r][1]),288-kw,"label"),"label",INK)
-	if pages>1:
-		_btn("controls_pages/prev",402,364,28,17,"<",false,controls_page>0)
-		_txt(438,367,"%d/%d"%[controls_page+1,pages],"micro",MUTED)
-		_btn("controls_pages/next",470,364,28,17,">",false,controls_page+1<pages)
+		_rect(x,y3,84,20,"#e7e3d8")
+		_bevel(x,y3,84,20,"#fffaf1","#c6bba8")
+		_txt(x+(84-_width(key,"label"))/2,y3+1,key,"label")
+		_txt(x+94,y3+1,_clip(str(list[r][1]),214,"label"),"label",INK)
 
 # Echo Landing (23 Nov): a tab per kind of business (Buy, Sell, Crack, Cook), four rows a page, up to two buttons
 # a row. scripts/shops.gd builds the rows and acts on the buttons (shop_action), then sends the rows again.
@@ -1875,6 +1888,7 @@ func _back() -> void:
 	match page:
 		"Map": show_page(_map_parent);_map_parent="HUD"
 		"Relics": show_page(_relic_parent)
+		"Controls": show_page("System")
 		"Fish": show_page(_fish_parent)
 		"HUD": show_page("Pause")
 		"System":show_page(_system_parent);_system_parent="HUD"
@@ -2179,8 +2193,9 @@ func _activate(id: String) -> void:
 					return
 		"controls":
 			control_scheme=arg
-			controls_page=0
-		"controls_pages": controls_page+=1 if arg=="next" else -1
+		"controlspage":
+			show_page("Controls")
+			return
 		"vol":
 			var which:=arg.get_slice(":",0)
 			var how:=arg.get_slice(":",1)
