@@ -3568,13 +3568,68 @@ SCHEDULE_DAYS_RAW["Zaas"].append(
         ("17:00", "tidelight", 24, 66, 26, "d", "idle", "survey"), ("17:30", "west!", 24, 30, 26, "l", "idle", "survey"),
         ("18:00", "main", 126, 75, 26, "d", "eat", "eat"), ("19:15", "lounge", 37, 9, 26, "u", "idle", "stargaze"),
         ("22:30", *HOME_SPOTS["Zaas"], 26, "d", "idle", "rest")]})
+# ---- marriage (30 Nov; scripts/main.gd _marry): once you've married someone (story flag "married_<id>"), your
+# quarters become their home. Each of their days gets a married copy, after all their others so it wins: stops at
+# their old home become breakfast at your table (before noon) or the evening on your sofa, and they sleep in your
+# bed. Wren and Tav'rin move to the station: Wren maps it, Tav'rin spars with Vzz'ket at the cavern gate.
+ROMANCE = ["Freya", "Job", "Artie", "Ana", "Jasper", "Wren", "Evarra", "Quill", "Ix'ali", "Tav'rin", "Stu"]
+SPOUSE_TABLE = ("aptPlayer", 8, 19, "l")       # beside your dining table
+SPOUSE_SOFA = ("aptPlayer", 20, 19, "d")       # between your sofa and the coffee table
+SPOUSE_BED = ["aptPlayer", 4, 5]               # the other side of your bed
+MARRIED_FLAGS = set()
+
+
+def _married_copy(who, when, stops, bed=None):
+    flag = "married_" + who.lower().replace("'", "")
+    MARRIED_FLAGS.add(flag)
+    home = (sleep_spot(who) or [None])[0]
+    rows = []
+    for (hm, a, x, y, r, face_, act, key) in stops:
+        if act == "sleep":
+            continue
+        if a == home:
+            sp = SPOUSE_TABLE if hm < "12:00" else SPOUSE_SOFA
+            rows.append((hm, sp[0], sp[1], sp[2], r, sp[3], "eat" if act == "eat" else "idle", ""))
+        else:
+            rows.append((hm, a, x, y, r, face_, act, key))
+    w = dict(when)
+    w["flags"] = list(when.get("flags", [])) + [flag]
+    v = {"when": w, "stops": rows, "sleep_at": SPOUSE_BED}
+    if bed:
+        v["bed"] = bed
+    return v
+
+
+_EL_MARRIED = {
+    "Wren": [("07:00", *SPOUSE_TABLE[:3], 26, "l", "eat", "eat"), ("08:30", "main!", 101, 70, 26, "u", "work", "sketch"),
+             ("11:00", "main!", 140, 60, 26, "u", "work", "sketch"), ("12:30", "mess!", 18, 12, 26, "u", "eat", "eat"),
+             ("13:30", "lounge!", 30, 10, 26, "u", "work", "sketch"), ("17:00", "main!", 101, 70, 26, "u", "work", "sketch"),
+             ("19:00", *SPOUSE_SOFA[:3], 26, "d", "idle", "")],
+    "Tav'rin": [("07:00", *SPOUSE_TABLE[:3], 26, "l", "eat", "eat"), ("08:30", "mine!", 10, 27, 26, "l", "work", "drill"),
+                ("12:30", "mess!", 15, 11, 26, "u", "eat", "eat"), ("13:30", "mine!", 10, 27, 26, "l", "work", "drill"),
+                ("17:30", "mine!", 10, 27, 26, "l", "work", "drill"), ("19:00", *SPOUSE_SOFA[:3], 26, "d", "idle", "")],
+}
+for who_ in ROMANCE:
+    if who_ in _EL_MARRIED:
+        SCHEDULE_DAYS_RAW.setdefault(who_, []).append(
+            {"when": {"flags": ["married_" + who_.lower().replace("'", "")]}, "stops": _EL_MARRIED[who_],
+             "sleep_at": SPOUSE_BED, "bed": "22:30"})
+        MARRIED_FLAGS.add("married_" + who_.lower().replace("'", ""))
+        continue
+    keys_ = ACTIONS.get(who_, [None] * len(SCHEDULES_RAW[who_]))
+    base_ = [(*row_, keys_[n_] or "") for n_, row_ in enumerate(SCHEDULES_RAW[who_])]
+    copies_ = [_married_copy(who_, {}, base_)]
+    for v_ in SCHEDULE_DAYS_RAW.get(who_, []):
+        copies_.append(_married_copy(who_, v_["when"], v_["stops"], v_.get("bed")))
+    SCHEDULE_DAYS_RAW.setdefault(who_, []).extend(copies_)
+
 SCHEDULE_DAYS = {}
 for who, days_ in SCHEDULE_DAYS_RAW.items():
     SCHEDULE_DAYS[who] = []
     for v_ in days_:
         assert set(v_["when"]) <= {"days", "seasons", "dates", "flags", "not"}, ("unknown key in when", who, v_["when"])
         rows = list(v_["stops"])
-        spot_ = sleep_spot(who)
+        spot_ = v_.get("sleep_at") or sleep_spot(who)
         if spot_ is not None:
             bed_ = v_.get("bed", BEDTIMES.get(who, BEDTIME))
             assert bed_ > rows[-1][0], ("bedtime before their last stop", who, v_["when"])
@@ -3768,6 +3823,8 @@ for (item, a, x, y, *_) in NODES:
 for (kind, a, x, y, *_) in ENEMIES:
     assert (a, x, y) in seen, ("creature on a bad tile", kind, a, x, y)
 spots = {}
+_married_rows = {id(rows_) for who_, days_ in SCHEDULE_DAYS.items() for when_, rows_ in days_
+                 if any(f in MARRIED_FLAGS for f in when_.get("flags", []))}
 for who, rows in every_day():
     for (t_, a, x, y, r, face_, act, row_) in rows:
         if act == "sleep":
@@ -3776,6 +3833,8 @@ for who, rows in every_day():
         else:
             assert (a, x, y) in seen, ("schedule spot not reachable", who, a, x, y)
         assert not any(w[0] == x and w[1] == y for w in A[a].warps), ("schedule spot on a pad", who)
+        if id(rows) in _married_rows:
+            continue                    # only ever one spouse: married days share your quarters' spots
         assert spots.setdefault((a, x, y), who) == who, ("two residents share a spot", who, spots[(a, x, y)], a, x, y)
         if r > 26:
             around = (A[a].obj[y - 1][x], A[a].obj[y + 1][x], A[a].obj[y][x - 1], A[a].obj[y][x + 1])

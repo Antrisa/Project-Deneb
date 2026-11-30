@@ -457,6 +457,8 @@ var energy: int:
 var appearance: Dictionary:         # the player's chosen look; empty until chosen
 	get: return actor.appearance
 	set(v): actor.appearance = v
+var spouse := ""                    # who you married ("" for no one): main.gd _marry (30 Nov)
+var wedding_day := 0                # the day of your wedding once you've proposed, 0 before
 var partner: String:                # who you're dating ("" for no one): set when you accept a confession
 	get: return actor.partner
 	set(v): actor.partner = v
@@ -1848,6 +1850,9 @@ func _try_gift(who: String) -> bool:
 	if not persons.has(who) or not GiftData.TASTES.has(who) or not persons[who]["met"]:
 		return false
 	var item: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
+	if item == "oath_crest" and _count(item) > 0:
+		_propose(who)                     # an Oath-Crest isn't a gift: it's a proposal (30 Nov)
+		return true
 	if item == "" or _count(item) <= 0 or not GiftData.giftable(item, ItemData.ITEMS):
 		return false
 	if board_taken_day == day and board_done_day != day:          # it's what their request asked for: deliver it
@@ -1915,6 +1920,9 @@ func gift_tastes_known(who: String) -> Dictionary:
 # Checked each time you arrive in an area: the first event in HeartEvents.ORDER whose trigger fits plays.
 func _check_heart_events() -> void:
 	if cutscene == null or cutscene.running:
+		return
+	if _wedding_due():
+		cutscene.play("wedding")      # the day of your wedding: the first place you go, the scene takes you there
 		return
 	if fest_state == "on" or _festival_setting_up():
 		return                       # festival day: everyone's busy with it (scripts/festival_data.gd)
@@ -2005,6 +2013,8 @@ func _heart_event_done(id: String) -> void:
 			if not custodians_found.has(cid):
 				custodians_found.append(cid)
 		_save_game()
+	elif id == "wedding":
+		_marry()
 	elif id == "refugee_night":
 		story_flags["refugee_day"] = day        # the Halfway leaves on a later morning (_refugee_morning_due)
 		_end_day()                             # you help until the small hours, then home to bed (under the fade)
@@ -2884,6 +2894,8 @@ func _talk(who: String) -> void:
 		_zaas_teaches_fishing()
 	elif _farewell(who):
 		pass
+	elif who == "Tar'Besh" and _oath_crest_due():
+		_offer_oath_crest()
 	elif who == "Tar'Besh" and _first_relic() != "":
 		_offer_relic("Tar'Besh")
 	elif who == "Tikka" and repair_stage < REPAIRS.size() and not _at_workplace(who):
@@ -7943,6 +7955,8 @@ func _save_game() -> void:
 	cfg.set_value("game", "rusk_cask", rusk_cask)
 	cfg.set_value("game", "events_seen", events_seen)
 	cfg.set_value("game", "partner", partner)
+	cfg.set_value("game", "spouse", spouse)
+	cfg.set_value("game", "wedding_day", wedding_day)
 	cfg.set_value("game", "hearts_scale", FRIEND_PER_HEART)
 	cfg.set_value("game", "board_taken_day", board_taken_day)
 	cfg.set_value("game", "board_done_day", board_done_day)
@@ -8062,6 +8076,8 @@ func _load_game() -> void:
 	var saved_seen = cfg.get_value("game", "events_seen", [])
 	events_seen = saved_seen if saved_seen is Array else []
 	partner = str(cfg.get_value("game", "partner", ""))
+	spouse = str(cfg.get_value("game", "spouse", ""))
+	wedding_day = int(cfg.get_value("game", "wedding_day", 0))
 	board_taken_day = int(cfg.get_value("game", "board_taken_day", 0))
 	board_done_day = int(cfg.get_value("game", "board_done_day", 0))
 	el_board_taken_day = int(cfg.get_value("game", "el_board_taken_day", 0))
@@ -8939,6 +8955,111 @@ func _can_capacity() -> int:
 
 
 # E on a ripe crop in front of you (or under the mouse, next to you) picks it.
+# ---------------------------------------------------------------- marriage (30 Nov; NPC Master 3.5)
+# Once you're dating someone and have seen their 10-heart event, Tar'Besh offers you an Oath-Crest, the Zaa'sh
+# token of a sworn bond (OATH_PRICE). Give it to your partner to propose: they say yes, and the wedding is three
+# mornings later, in the Observation Lounge under the window, with Tar'Besh speaking the oath and a few friends
+# there. The first place you go that morning, the scene takes you to it. Then they move in with you: your quarters
+# (aptPlayer) become their home, with breakfast at your table, evenings on your sofa and a place in your bed, and
+# they keep their working days (build.py: a "married_<id>" copy of each of their days). Wren and Tav'rin move to the
+# station: Wren maps it, Tav'rin spars with Vzz'ket at the cavern gate.
+const ROMANCE := ["Freya", "Job", "Artie", "Ana", "Jasper", "Wren", "Evarra", "Quill", "Ix'ali", "Tav'rin", "Stu"]
+const OATH_PRICE := 2500
+const WEDDING_DELAY := 3
+const WEDDING_GUESTS := ["Jasper", "Ooma", "Stu", "Bram", "Freya", "Zaas", "Evarra"]
+
+
+func _eid(who: String) -> String:
+	return who.to_lower().replace("'", "")
+
+
+func _oath_crest_due() -> bool:
+	return partner != "" and spouse == "" and wedding_day == 0 and ROMANCE.has(partner) \
+		and events_seen.has(_eid(partner) + "_10") and _count("oath_crest") == 0
+
+
+func _offer_oath_crest() -> void:
+	_say("Tar'Besh", ["[surprised] You carry %s's name in your voice. I have heard it, these last weeks." % partner,
+		"Among my people, a bond is sworn on a star of the old crests. I have kept one for a long time, not knowing for whom.",
+		"Give it to %s, and ask. %d scrip, and the promise that you mean it." % [partner, OATH_PRICE]],
+		Callable(self, "_buy_oath_crest"), "Buy it (%d)" % OATH_PRICE)
+
+
+func _buy_oath_crest() -> void:
+	if credits < OATH_PRICE:
+		_toast("Not enough scrip (%d)." % OATH_PRICE)
+		return
+	credits -= OATH_PRICE
+	_give("oath_crest", 1)
+	sfx("coin")
+	_toast("+1 Oath-Crest")
+
+
+func _propose(who: String) -> void:
+	if spouse != "":
+		_toast("You're already married to %s." % spouse)
+	elif who != partner:
+		_toast("An Oath-Crest is for the one you're with.")
+	elif not events_seen.has(_eid(who) + "_10"):
+		_toast("Not yet. (After %s's 10-heart event.)" % who)
+	elif wedding_day != 0:
+		_toast("The wedding's already set, in %d day%s." % [wedding_day - day, "" if wedding_day - day == 1 else "s"])
+	else:
+		_give("oath_crest", -1)
+		wedding_day = day + WEDDING_DELAY
+		sfx("heart_up")
+		_say(who, ["[surprised] Is that... an Oath-Crest?", "[love] Yes. Of course yes. Ask me again so I can say it twice.",
+			"[happy] Three days. That's enough time to tell everyone, and not enough to change your mind."])
+		_toast("You're engaged to %s! The wedding is in %d days." % [who, WEDDING_DELAY])
+		_save_game()
+
+
+func _wedding_due() -> bool:
+	return wedding_day > 0 and day >= wedding_day and spouse == "" and partner != "" \
+		and minutes >= 8 * 60 and fest_state != "on"
+
+
+# The wedding, for whoever your partner is: the Observation Lounge under the window, Tar'Besh speaking the oath.
+func wedding_scene() -> Dictionary:
+	var guests: Array = []
+	for g in WEDDING_GUESTS:
+		if g != partner and persons.has(g) and _arrived(g) and guests.size() < 3:
+			guests.append(g)
+	var cast: Array = [["Tar'Besh", 38, 8, "d"], [partner, 39, 10, "l"]]
+	var seats := [[34, 14], [38, 14], [42, 14]]
+	for i in guests.size():
+		cast.append([guests[i], seats[i][0], seats[i][1], "u"])
+	var steps: Array = [
+		["wait", 0.5],
+		["say", "", ["The Observation Lounge, in the morning. The window is full of stars, and someone has hung lanterns along the rail."]],
+		["emote", partner, "love"],
+		["say", "Tar'Besh", ["We are here because two people have chosen each other, and have said so in front of their friends.",
+			"Among my people, the oath is short. It does not need to be long. It needs to be true."]],
+		["face", "Tar'Besh", partner],
+		["say", "Tar'Besh", ["%s. Will you stand with {name}, in the dark and in the light, until the stars go out?" % partner]],
+		["say", partner, ["[love] I will."]],
+		["face", "Tar'Besh", "player"],
+		["say", "Tar'Besh", ["{name}. Will you stand with %s, in the dark and in the light, until the stars go out?" % partner]],
+		["emote", "player", "love"],
+		["say", "Tar'Besh", ["[happy] Then it is sworn. Wear your star. Go home together."]],
+	]
+	for g in guests:
+		steps.append(["emote", g, "joy"])
+	steps.append(["sfx", "heart_up"])
+	steps.append(["say", partner, ["[love] Home. Our home. I like the sound of that."]])
+	return {"who": partner, "hearts": 10, "title": "The Wedding", "area": "lounge", "player": [37, 10, "r"],
+		"music": "nebula_waltz", "cast": cast, "steps": steps}
+
+
+func _marry() -> void:
+	spouse = partner
+	story_flags["married_" + _eid(spouse)] = true    # their married days (build.py) take over from today
+	_add_friendship(spouse, 100)
+	_toast("You married %s! They're moving into your quarters." % spouse)
+	_snap_residents()
+	_save_game()
+
+
 # ---------------------------------------------------------------- skills (30 Nov; scripts/skill_data.gd)
 func skill_level(skill: String) -> int:
 	return SkillData.level(int(skill_xp.get(skill, 0)))

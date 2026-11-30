@@ -36,7 +36,7 @@ const VALUE := {
 	# the seasonal fish and Moro's fish dishes (30 Nov), and the fish tank
 	"lily_sunfish": 25, "frostfin_dace": 40, "glow_tetra": 45, "rime_sculpin": 80, "amber_darter": 40,
 	"dusk_salmon": 140, "sunscale_pike": 130, "rimefin_cisco": 75,
-	"smoked_trout": 110, "perch_chowder": 120, "carp_cakes": 90, "plank_salmon": 260, "pike_pie": 240, "fish_tank": 260, "derby_trophy": 400,
+	"smoked_trout": 110, "perch_chowder": 120, "carp_cakes": 90, "plank_salmon": 260, "pike_pie": 240, "fish_tank": 260, "oath_crest": 500, "derby_trophy": 400,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
 	# them (nobody buys it at full value but the shipping crate: Bram's cousins on the trade lanes)
 	"ice": 6, "nebula_grape": 45, "nebula_wine": 350,

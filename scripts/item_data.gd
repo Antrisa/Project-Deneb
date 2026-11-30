@@ -518,6 +518,10 @@ const ITEMS = {
 	# icon is drawn on the fishing window and over your head when you land it.
 	"treasure_chest": {"name": "Treasure chest", "icon": 229, "use": "",
 			"desc": "A little sea chest, banded in copper. Something rattles inside."},
+	# Marriage (30 Nov; NPC Master 3.5): the Zaa'sh token of a sworn bond. Tar'Besh sells it once you're dating someone
+	# and have seen their 10-heart event; give it to them to propose (main.gd _propose).
+	"oath_crest": {"name": "Oath-Crest", "icon": 234, "use": "",
+			"desc": "A Zaa'sh star of sworn bond, on a cord. Give it to the one you love to ask them to marry you."},
 	"derby_trophy": {"name": "Derby trophy", "icon": 233, "use": "build",
 			"desc": "Moro's gold cup, with a little fish on it. Your name is scratched under forty years of his. Set it down in the hotel."},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
