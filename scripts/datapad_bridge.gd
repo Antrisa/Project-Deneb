@@ -670,6 +670,9 @@ func _sector_refresh() -> void:
 	for r in world.residents:
 		if str(r.area) == area and not r.away:
 			people.append([Vector2(r.tile.x * 16 + 8, r.tile.y * 16 + 8) * _sector_tiles_to_map, str(r.who)])
+	# the hotel's guests too, in gold (30 Nov)
+	for g in world.hotel.people.on_map(area):
+		people.append([(g[0] as Vector2) * _sector_tiles_to_map, str(g[1]), "guest"])
 	pad.sector_people = people
 
 

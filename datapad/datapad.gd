@@ -1093,8 +1093,9 @@ func _sector_page() -> void:
 	_outline(mx-1,my-1,int(sector_size.x)+2,int(sector_size.y)+2,"#596055")
 	for person in sector_people:
 		var at:Vector2=person[0]
-		_rect(mx+int(at.x)-2,my+int(at.y)-2,5,5,"#2b4f63")
-		_rect(mx+int(at.x)-1,my+int(at.y)-1,3,3,"#8fd6f2")
+		var guest:bool=person.size()>2 and str(person[2])=="guest"   # the hotel's guests in gold (30 Nov)
+		_rect(mx+int(at.x)-2,my+int(at.y)-2,5,5,"#6b4a1e" if guest else "#2b4f63")
+		_rect(mx+int(at.x)-1,my+int(at.y)-1,3,3,"#f0c35a" if guest else "#8fd6f2")
 		_hit("person/"+str(person[1]),mx+int(at.x)-4,my+int(at.y)-4,9,9)
 	for i in sector_marks.size():
 		var at:Vector2=sector_marks[i][0]

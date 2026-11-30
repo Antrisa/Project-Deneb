@@ -85,11 +85,12 @@ const DESK_STORE := "hotel:desk"    # the desk's own storage: materials and piec
 const LUNCH_MAX := 1.5
 const TOP_DISH := "space_bourguignon"   # the whole 1.5 stars (Zachary: "beuf borgingion best dish in the game")
 const ACTIVITIES_FOR_NOW := 0.5     # until activities (stage 4): the lounge as it is
-const RACES := ["Terran", "Moogli", "Zaa'sh", "Vuultam", "Chernobog", "Sesskan"]
+const GuestsScript = preload("res://scripts/hotel_guests.gd")   # the guests you see walking about (30 Nov)
 
 var world                           # main.gd
 var rating := RATING_START          # the hotel's stars, 1 to 5
-var guests: Array = []              # this weekend's: [{"room", "race", "score", "mood"}]
+var guests: Array = []              # this weekend's: [{"room", "look", "race", "name", "score", "mood", "room_stars", "lunch", "fun"}]
+var people                          # scripts/hotel_guests.gd: the guests out walking
 var last_night: Dictionary = {}     # the night just paid, for the day summary: {"moods", "pay", "from", "to", "left"}
 var _news := ""
 var stage := 0                      # 0 before S.A.R.A.'s call, 1 after it (guests from first_guests_day)
@@ -102,6 +103,9 @@ var _call_due := false
 
 func setup(main_world) -> void:
 	world = main_world
+	people = GuestsScript.new()
+	people.setup(world, self)
+	add_child(people)
 
 
 func tick(_delta: float) -> void:
@@ -160,7 +164,8 @@ func _check_in() -> void:
 	ready.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
 	var n: int = mini(ready.size(), guests_for(rating))
 	for i in n:
-		guests.append({"room": str(ready[i][1]), "race": RACES[randi() % RACES.size()], "score": 0.0, "mood": "Neutral"})
+		guests.append({"room": str(ready[i][1]), "score": 0.0, "mood": "Neutral"})
+	people.dress(guests)                    # a look, a race and a name each (scripts/hotel_guests.gd)
 	if n == 0:
 		_news = "The transport docked, but the hotel had no rooms open. Its passengers stayed aboard."
 	else:
@@ -182,6 +187,8 @@ func _score_day() -> void:
 			var gr: Dictionary = grade(by_id[str(g["room"])])
 			room_stars = float(gr["total"]) if bool(gr["rentable"]) else 0.0
 		g["lunch"] = lunch if i < int(lunch_today["served"]) else 0.0
+		g["room_stars"] = room_stars             # the parts, for what they say when you talk to them
+		g["fun"] = activity_stars()
 		var score: float = room_stars + float(g["lunch"]) + activity_stars()
 		g["score"] = score
 		g["mood"] = mood_for(score)
@@ -579,7 +586,19 @@ func desk_tabs() -> Array:
 				parts.append("%d %s" % [int(counts[m]), str(m).to_lower()])
 		about.insert(1, ["guest_bed", "%d guest%s staying" % [guests.size(), "" if guests.size() == 1 else "s"],
 			"Today: " + ", ".join(parts), "", []])
-	return [["Rooms", rows], ["Hotel", about]]
+	if guests.is_empty():
+		return [["Rooms", rows], ["Hotel", about]]
+	# who's staying (30 Nov): each guest's name, race, room and mood
+	var number := {}
+	for i in list.size():
+		number[str(list[i]["id"])] = i + 1
+	var who: Array = []
+	people.dress(guests)
+	for g in guests:
+		var room_n: int = int(number.get(str(g["room"]), 0))
+		who.append(["guest_bed", str(g["name"]), "%s, room %s. %s today" % [str(g["race"]),
+			str(room_n) if room_n > 0 else "gone", str(g["mood"])], "", [], [float(g.get("score", 0.0)), 5]])
+	return [["Rooms", rows], ["Hotel", about], ["Guests", who]]
 
 
 func _arrival_text() -> String:

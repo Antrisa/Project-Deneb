@@ -356,6 +356,7 @@ var warps := {}                    # area name -> {Vector2i tile: [area, x, y]}
 var blocked := {}                  # area name -> {Vector2i tile: true} (tiles people stand on)
 var things: Array = []             # everything you can talk to or use
 var residents: Array = []          # residents who walk around on a schedule
+var placed_solid: Dictionary = {}  # area -> {tile: true} under what you've set down that can't be walked over
 var inner_doors: Array = []        # doors between rooms of one map (scripts/inner_door.gd)
 const FRIEND_PER_HEART := 100      # friendship points per heart (NPC Master 3.1, 22 Nov; was 10 here and 5 on the menu)
 const TALK_POINTS := 20            # the first talk each day
@@ -1730,6 +1731,8 @@ func _snap_residents() -> void:
 			r.schedule = _day_schedule(r.who)
 		r.snap(minutes)
 	_festival_people()
+	if hotel != null and hotel.people != null:
+		hotel.people.refresh()           # the hotel's guests, at their stops for the time (30 Nov)
 
 
 # A resident's day: their usual one (MapData.SCHEDULES), or the last of their MapData.SCHEDULE_DAYS that fits
@@ -2161,6 +2164,9 @@ func _npc_walkable(area_name: String, t: Vector2i, goal_set: Dictionary) -> bool
 	var fixed_here: Dictionary = fixed[area_name]
 	if fixed_here.has(t):
 		return false
+	# What you've set down (hotel walls, furniture, machines): residents and guests walk round it (30 Nov)
+	if placed_solid.get(area_name, {}).has(t):
+		return false
 	# Residents only step on a lift or airlock pad when they mean to use it.
 	var pads: Dictionary = warps[area_name]
 	if pads.has(t) and not goal_set.has(t):
@@ -2571,6 +2577,8 @@ func _interact(t: Dictionary) -> void:
 		_toast("Seated — interact or move to stand")
 	elif kind == "menu_terminal":
 		_say("Mess hall menu", ["Community dinner • 18:00\nWarm meals and a place for everyone.", "Head inside to meet the mess hall crew. Patio seating is open all day."])
+	elif kind == "guest":
+		hotel.people.talk(int(t["guest"]))     # a hotel guest: how their stay is going (scripts/hotel_guests.gd)
 	elif kind == "person":
 		var sleeper = _resident_named(str(t["who"]))
 		if sleeper != null and sleeper._settled and sleeper._act == "sleep":
@@ -5192,6 +5200,9 @@ func _spawn_placed(e: Dictionary) -> void:
 			tiles.append(tt)
 			if not spec.get("walk", false):      # hotel doors and rugs can be walked over
 				blocked[area][tt] = true
+				if not placed_solid.has(area):
+					placed_solid[area] = {}
+				placed_solid[area][tt] = true
 	var th := {"kind": "placed", "name": str(spec["name"]), "hint": "Use", "area": area,
 		"pos": Vector2(x * TILE + w * 8, y * TILE + h * 8), "radius": 26.0 + 8.0 * (w - 1), "who": "", "key": _placed_key(e),
 		"item": str(e["item"])}
@@ -5282,8 +5293,11 @@ func _remove_placed(key: String) -> void:
 	sprite.queue_free()
 	things.erase(th)
 	var area: String = str(th["area"])
-	for tt in info["tiles"]:
-		blocked[area].erase(tt)
+	# A rug never blocked its tiles, and the bed on it still does (30 Nov: a rug can lie under furniture).
+	if not bool(PLACEABLE.get(item, {}).get("walk", false)):
+		for tt in info["tiles"]:
+			blocked[area].erase(tt)
+			placed_solid.get(area, {}).erase(tt)
 	placed_nodes.erase(key)
 	placed = placed.filter(func(e): return _placed_key(e) != key)
 	chests.erase(key)
@@ -6630,6 +6644,7 @@ func _process(delta: float) -> void:
 			_pass_out()
 		for r in residents:
 			r.tick(delta, minutes)
+		hotel.people.tick(delta)
 		_sara_rest_tick()
 	if not here_busy or _partner_here():     # (co-op: the creatures don't stop for your menu while your partner is here)
 		for en in enemies.duplicate():       # a bite can end the day and clear a cavern floor mid-loop
