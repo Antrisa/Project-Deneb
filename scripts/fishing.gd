@@ -12,6 +12,8 @@ extends Node2D
 #      nothing; red snaps a strand of the line. Land the fish's number of greens before three strands go.
 #      Rarer fish (a higher "fish" fight) have a smaller green and yellow, a faster hand, and need more greens; the
 #      wildest turn the hand back the other way after each hit. The numbers are in DIAL.
+# What's on the line stays hidden (a shadow, "???") until it's landed. Now and then it's junk, or a treasure chest
+# that opens for a little loot (TREASURE, LOOT).
 # Which fish depends on the water (WATERS, FISH), the hour (some only bite at night) and, at the underground lake,
 # how deep the float lands. Each fish's fight is its "fish" value in item_data.gd (1 lazy .. 5 wild).
 # Moro buys every fish; Bram and Moro sell rods and bait (shop_data.gd).
@@ -37,6 +39,15 @@ const FISH := {
 const WARM := ["Spring", "Summer"]
 const JUNK := {"pond": "scrap", "lake": "scrap", "stream": "hardwood", "upper": "hardwood"}
 const JUNK_CHANCE := 0.07
+# Treasure (Zachary, 30 Nov: "it could also be trash, or treasure chest"): now and then a chest is on the line
+# instead of a fish. It fights like a middling fish; land it and it opens for what's in LOOT, plus a little scrip.
+const TREASURE := "treasure_chest"
+const TREASURE_CHANCE := 0.05
+const TREASURE_FIGHT := 3
+# [item, fewest, most, weight]: two different draws a chest
+const LOOT := [["bait", 5, 10, 30.0], ["copper_ore", 3, 6, 20.0], ["iron_ore", 3, 6, 18.0], ["quartz", 1, 3, 15.0],
+	["geode", 1, 2, 14.0], ["gold_ore", 2, 4, 8.0], ["moon_opal", 1, 1, 5.0], ["fire_opal", 1, 1, 3.0],
+	["void_sapphire", 1, 1, 2.0], ["gloam_pearl", 1, 1, 1.5]]
 
 const BridgeScript = preload("res://scripts/datapad_bridge.gd")
 const ItemData = preload("res://scripts/item_data.gd")
@@ -79,7 +90,6 @@ var hop := 0.0                         # the fish jumps when you land a green
 var shake := 0.0                       # the window jolts when you hit red
 var end_t := 0.0                       # the window stays up a moment after: "CAUGHT!" or "IT GOT AWAY"
 var end_text := ""
-var known_fish := false                # caught one before: its name shows on the window
 
 var ui_layer: CanvasLayer
 var ui: Node2D
@@ -233,13 +243,15 @@ func _bite() -> void:
 	t = 0.0
 	fish = _pick_fish()
 	var info: Dictionary = ItemData.ITEMS.get(fish, {})
-	fight = int(info.get("fish", 1))
+	fight = TREASURE_FIGHT if fish == TREASURE else int(info.get("fish", 1))
 	main.sfx("fish_bite")
 	main.player.show_emote(&"surprise")
 	ripples.append([float_at, 0.0])
 
 
 func _pick_fish() -> String:
+	if randf() < TREASURE_CHANCE:
+		return TREASURE
 	if randf() < JUNK_CHANCE:
 		return JUNK[water]
 	var hour: int = int(main.minutes) / 60 % 24
@@ -316,7 +328,6 @@ func _start_reel() -> void:
 	hop = 0.0
 	shake = 0.0
 	end_t = 0.0
-	known_fish = int(main.fish_caught.get(fish, 0)) > 0
 	_move_green()
 	ui.visible = true
 
@@ -373,6 +384,11 @@ func _press() -> void:
 
 
 func _caught() -> void:
+	hop = 0.45
+	end_t = 0.9
+	if fish == TREASURE:
+		_open_treasure()
+		return
 	var first: bool = int(main.fish_caught.get(fish, 0)) == 0 and ItemData.ITEMS[fish].has("fish")
 	main.fish_caught[fish] = int(main.fish_caught.get(fish, 0)) + 1
 	main._give(fish, 1)
@@ -386,10 +402,34 @@ func _caught() -> void:
 		main._toast("You caught a %s." % nm.to_lower())
 	else:
 		main._toast("Just some %s." % nm.to_lower())
-	known_fish = true
-	hop = 0.45
-	end_t = 0.9
-	end_text = "CAUGHT!"
+	end_text = "CAUGHT!" if ItemData.ITEMS[fish].has("fish") else "JUST JUNK"
+
+
+# A chest on the line: two different things from LOOT and a little scrip, popped over your head.
+func _open_treasure() -> void:
+	main.sfx("fish_catch")
+	main.sfx("coin", 1.1, -3.0)
+	var pool: Array = LOOT.duplicate()
+	var got: Array = []
+	for n in 2:
+		var total := 0.0
+		for e in pool:
+			total += float(e[3])
+		var r := randf() * total
+		for e in pool:
+			r -= float(e[3])
+			if r <= 0.0:
+				if ItemData.ITEMS.has(str(e[0])):
+					var count := randi_range(int(e[1]), int(e[2]))
+					main._give(str(e[0]), count)
+					got.append("%d %s" % [count, main._item_name(str(e[0])).to_lower()])
+				pool.erase(e)
+				break
+	var scrip := randi_range(4, 16) * 10
+	main._money(scrip, "Fishing")
+	main._pop_item(TREASURE, main.player.position + Vector2(0, -30))
+	main._toast("Treasure! %s and %d scrip." % [" and ".join(got), scrip])
+	end_text = "TREASURE!"
 
 
 # ---------------------------------------------------------------- drawing
@@ -520,8 +560,11 @@ func _draw_ui() -> void:
 	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(3, 3), 5.0), PLATE)
 	ui.draw_rect(Rect2(-14, -half.y - 1, 28, 2), COPPER_LIT)
 	ui.draw_rect(Rect2(half.x - 30, half.y - 6, 16, 1), PLATE_RULE)
-	# header: the fish's name (??? until you've caught one), and the line's three strands
-	var name_text: String = main._item_name(fish).to_upper() if known_fish else "???"
+	# header: ??? until it's landed, then its name, and the line's three strands
+	# what's on the line stays a mystery until it's landed (Zachary, 30 Nov: "dont tell what fish it is before you
+	# catch it"): a shadow in the middle and ??? on top, then the real thing and its name
+	var landed: bool = end_t > 0.0 and end_text != "IT GOT AWAY"
+	var name_text: String = main._item_name(fish).to_upper() if landed else "???"
 	while name_text.length() > 4 and _micro(Vector2.ZERO, name_text, INK, true) > PANEL.x - 40.0:
 		name_text = name_text.substr(0, name_text.length() - 2) + "."     # long names lose their tail
 	_micro(Vector2(-half.x + 8, -half.y + 4), name_text, OCHRE)
@@ -564,9 +607,11 @@ func _draw_ui() -> void:
 	ui.draw_circle(c, R - W * 0.5 - 1.0, Color("#3f5a5e"))
 	# the fish: bobbing, hopping when you land a green, a few bubbles rising off it
 	var bob_y := roundf(sin(t * 4.0) * 1.0) - roundf(sin(clampf(hop / 0.3, 0.0, 1.0) * PI) * 5.0)
-	var icon: int = int(ItemData.ITEMS[fish]["icon"]) if ItemData.ITEMS.has(fish) else 0
+	var shown: String = fish if landed else "moon_carp"
+	var icon: int = int(ItemData.ITEMS[shown]["icon"]) if ItemData.ITEMS.has(shown) else 0
 	var ih: float = main.items_tex.get_height()
-	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 11.0, c.y - 12.0 + bob_y, 22, 22), Rect2(icon * ih, 0, ih, ih))
+	var tint := Color.WHITE if landed else Color(0.13, 0.2, 0.22, 0.9)     # unlanded: just a dark shape under the water
+	ui.draw_texture_rect_region(main.items_tex, Rect2(c.x - 11.0, c.y - 12.0 + bob_y, 22, 22), Rect2(icon * ih, 0, ih, ih), tint)
 	for b in 3:
 		var life := fmod(t * 0.9 + b * 0.33, 1.0)
 		var bx := c.x + 6.0 + b * 3.0 - roundf(sin(life * 6.0 + b) * 1.5)
@@ -599,7 +644,7 @@ func _draw_ui() -> void:
 	# the end: a banner across the screen
 	if end_t > 0.0 and end_text != "":
 		var w := _micro(Vector2.ZERO, end_text, INK, true)
-		var caught := end_text == "CAUGHT!"
+		var caught := end_text in ["CAUGHT!", "TREASURE!"]
 		var band := Rect2(scr.position.x, c.y + 18.0, scr.size.x, 13)
 		ui.draw_rect(band, COPPER_DARK)
 		ui.draw_rect(band.grow(-1), COPPER if caught else Color("#7d756a"))

@@ -508,6 +508,10 @@ const ITEMS = {
 			"desc": "Dusk salmon roasted on a duskwood plank. +160 energy, 6 hearts."},
 	"pike_pie": {"name": "Pike pie", "icon": 227, "use": "eat", "energy": 150, "heal": 5,
 			"desc": "Sunscale pike under a lattice crust. +150 energy, 5 hearts."},
+	# Fished up now and then (scripts/fishing.gd TREASURE): opened on the spot, so it never sits in your pack. Its
+	# icon is drawn on the fishing window and over your head when you land it.
+	"treasure_chest": {"name": "Treasure chest", "icon": 229, "use": "",
+			"desc": "A little sea chest, banded in copper. Something rattles inside."},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
 			"desc": "A glass tank on a duskwood stand, with three little fish. Guests could watch it for hours. Set it down in the hotel."},
 }

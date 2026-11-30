@@ -11,6 +11,7 @@ Writes into art/items.png (24 x 24 each; ids in scripts/item_data.gd):
     221 sunscale pike (upper, warm)    222 rimefin cisco (upper, cold)
     223 smoked dusk trout              224 perch chowder          225 carp cakes
     226 plank-roast salmon             227 pike pie               228 fish tank
+    229 treasure chest (fished up now and then; fishing.gd opens it for what's inside)
 and art/lunar/fish_tank.png (2 x 2 tiles of hotel decor). Fish are drawn with fish_icons.fish(); the dishes match
 the hotel's dish icons (a plate or bowl in three-quarter view). The tank is all straight edges.
 """
@@ -245,6 +246,35 @@ def tank(W=46, H=56):
     return im
 
 
+def chest():
+    """A small sea chest, duskwood with copper bands and a brass lock, a little weed on it. Straight edges only."""
+    im = Image.new('RGBA', (24, 24), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    out_ = (34, 20, 16)
+    copper = [(110, 54, 30), (170, 92, 52), (214, 136, 84), (240, 182, 126)]
+    brass = [(140, 100, 30), (210, 170, 60), (250, 224, 120)]
+    d.rectangle([2, 10, 21, 21], fill=out_)                       # body
+    d.rectangle([3, 11, 20, 20], fill=WOOD[2])
+    for y in (13, 16, 19):
+        d.line([(3, y), (20, y)], fill=WOOD[1])
+    d.rectangle([3, 11, 20, 11], fill=WOOD[3])
+    d.rectangle([18, 11, 20, 20], fill=WOOD[1])
+    d.polygon([(3, 9), (5, 4), (18, 4), (20, 9)], fill=out_)      # the lid, its top cut at 45 degrees
+    d.polygon([(4, 9), (6, 5), (17, 5), (19, 9)], fill=WOOD[3])
+    d.line([(6, 5), (17, 5)], fill=WOOD[4])
+    d.line([(4, 8), (19, 8)], fill=WOOD[2])
+    d.rectangle([2, 9, 21, 10], fill=out_)
+    d.rectangle([3, 9, 20, 9], fill=copper[2])
+    for x in (5, 17):                                             # copper bands over lid and body
+        d.rectangle([x, 5, x + 1, 20], fill=copper[1])
+        d.line([(x, 5), (x, 20)], fill=copper[2])
+    d.rectangle([10, 8, 13, 13], fill=out_)                       # the lock
+    d.rectangle([11, 9, 12, 12], fill=brass[1])
+    d.point((11, 9), fill=brass[2]); d.point((12, 11), fill=brass[0])
+    d.line([(3, 21), (6, 21)], fill=(70, 130, 70)); d.point((4, 20), fill=(110, 170, 90))   # a strand of weed
+    d.point((8, 6), fill=(255, 250, 230)); d.point((9, 6), fill=WOOD[4])
+    return im
+
+
 def tank_icon(big):
     ic = big.resize((20, 24), Image.NEAREST)
     out_ = Image.new('RGBA', (24, 24), (0, 0, 0, 0))
@@ -257,7 +287,7 @@ if __name__ == '__main__':
     items = Image.open(path).convert('RGBA')
     big = tank()
     big.save(os.path.join(ROOT, 'art', 'lunar', 'fish_tank.png'))
-    icons_ = fishes() + dishes() + [tank_icon(big)]
+    icons_ = fishes() + dishes() + [tank_icon(big), chest()]
     need = FIRST + len(icons_)
     if items.width // 24 < need:
         grown = Image.new('RGBA', (need * 24, 24), (0, 0, 0, 0))
