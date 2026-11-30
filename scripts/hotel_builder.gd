@@ -10,8 +10,9 @@ extends Node
 #     storage (hotel.gd DESK_STORE, filled like a chest), and when you have none made it's built on the spot from
 #     its recipe's materials, from your pack and then the desk. A recipe that makes two (walls) leaves the other in
 #     your pack. Right-click a piece to pick it back up into your pack.
-#   - Every closed room with a door shows a little box over it, as in RimWorld: its grade and its stars, or what it
-#     still needs.
+#   - Every closed room with a door has its floor washed in its grade's colour. Point at one and a panel in the lower
+#     left says its grade and stars, how its space, comfort and decoration rate ("Cramped" to "Very spacious"), and
+#     what's holding it back, as in RimWorld.
 #   - Esc or Q, or Done, goes back to the desk. Building by hand (main.gd _build) still works.
 # The world side (the tiles, the see-through piece under the pointer, the rooms' floors) is drawn in world space on
 # a layer that follows the camera; the panels are a ShipScreen page (ui/ship_screen.gd), like the ship screens.
@@ -25,6 +26,11 @@ const TILE := 16
 const ART := 2.0 / 3.0
 const PAN_SPEED := 300.0             # screen units a second, so the view moves at the same pace at any zoom
 const ROOMS_EVERY := 0.5             # seconds between re-reading the rooms (co-op: the other player builds too)
+# The room panel's words (RimWorld's "Cramped" to "Very spacious"): [at least this share of the most, word].
+const SPACE_WORDS := [[1.0, "Very spacious"], [0.8, "Spacious"], [0.6, "Roomy"], [0.4, "Average"], [0.2, "Rather tight"],
+	[0.0, "Cramped"]]
+const COMFORT_WORDS := [[1.0, "Luxurious"], [0.75, "Cosy"], [0.5, "Comfortable"], [0.25, "Plain"], [0.0, "Uncomfortable"]]
+const DECOR_WORDS := [[1.0, "Stunning"], [0.8, "Great"], [0.6, "Nice"], [0.4, "Decent"], [0.2, "Plain"], [0.0, "Shabby"]]
 const UI_TOP := 42.0                 # page pixels the bar along the top covers (_paint)
 const UI_BOTTOM := 116.0             # ... and the pieces along the bottom (_paint_palette)
 const TIER_COLOR := {"Luxurious": Color("b8862a"), "Comfortable": Color("4f8a5d"), "Decent": Color("595e55"),
@@ -43,7 +49,7 @@ var _ghost: Node2D
 var _zoom_step := 1                  # 1: one screen pixel an art pixel; 2: two
 var _hover := Vector2i(-9999, -9999) # the tile under the pointer, in the world
 var _over_ui := false
-var _rooms: Array = []               # [{"room", "grade", "at": world centre, "n": its number}]
+var _rooms: Array = []               # [{"room", "grade", "n": its number, as on the desk's Rooms tab}]
 var _rooms_t := 0.0
 var _msg := ""
 var _msg_t := 0.0
@@ -382,16 +388,7 @@ func _refresh_rooms() -> void:
 	var list: Array = world.hotel.rooms()
 	for i in list.size():
 		var room: Dictionary = list[i]
-		var sum := Vector2.ZERO
-		for t in room["tiles"]:
-			sum += Vector2(t) * TILE + Vector2(8, 8)
-		var at: Vector2 = sum / maxf(1.0, float(room["tiles"].size()))
-		_rooms.append({"room": room, "grade": world.hotel.grade(room), "at": at, "n": i + 1})
-
-
-# A world position on the page (for the room boxes).
-func _page_at(p: Vector2) -> Vector2:
-	return screen.page_from_local(world.get_viewport().get_canvas_transform() * p)
+		_rooms.append({"room": room, "grade": world.hotel.grade(room), "n": i + 1})
 
 
 # ---------------------------------------------------------------- drawing: the world
@@ -413,10 +410,11 @@ func _draw_world() -> void:
 			var r := Rect2(Vector2(int(z[1]), int(z[2])) * TILE, Vector2(int(z[3]) - int(z[1]) + 1, int(z[4]) - int(z[2]) + 1) * TILE)
 			g.draw_rect(r, Color(1, 1, 1, 0.35), false, 1.0)
 	# each room's floor, washed in its grade's colour
+	var lit: Dictionary = _hovered_room()
 	for e in _rooms:
 		var tier: String = str(e["grade"]["tier"])
 		var col: Color = TIER_COLOR.get(tier, Color.WHITE) if bool(e["grade"]["rentable"]) else BLOCKED
-		col.a = 0.16
+		col.a = 0.32 if not lit.is_empty() and lit["n"] == e["n"] else 0.14     # the room under the pointer, brighter
 		for t in e["room"]["tiles"]:
 			g.draw_rect(Rect2(Vector2(t) * TILE, Vector2(TILE, TILE)), col)
 	if _over_ui:
@@ -460,7 +458,7 @@ func _draw_world() -> void:
 
 func _paint() -> void:
 	var page: Vector2 = screen.page
-	_paint_rooms(page)
+	_paint_room_info(page)
 	# the bar along the top: what this is and the keys
 	var bar := Rect2(roundf(page.x / 2.0 - 280.0), 8, 560, 26)
 	screen.frame(bar, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
@@ -477,30 +475,74 @@ func _paint() -> void:
 		screen.text_center(r.get_center().x, r.position.y + 5, _msg, "label", ShipScreen.OCHRE)
 
 
-# RimWorld's room boxes: the grade, and the stars or what it still needs.
-func _paint_rooms(page: Vector2) -> void:
+# 30 Nov (Zachary: "i also cant see behind these room rating windows, i think do it like rimworld, mouse over a room
+# and in the lower left a window appears staing rating a rerasons, space - crampt/spacious decor shabby-great"): the
+# room under the pointer gets a panel in the lower left, above the pieces: its grade and stars, then a word and the
+# points for its space, comfort and decoration, then what's holding it back.
+func _paint_room_info(page: Vector2) -> void:
+	var e: Dictionary = _hovered_room()
+	if e.is_empty():
+		return
+	var gr: Dictionary = e["grade"]
+	var room: Dictionary = e["room"]
+	var r := Rect2(12, page.y - 108 - 8 - 112, 268, 112)
+	screen.frame(r, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
+	screen.hit("panel", r)
+	var x: float = r.position.x + 10
+	var head := "Room %d" % int(e["n"])
+	screen.text(x, r.position.y + 6, head, "strong", ShipScreen.INK)
+	var tier: String = str(gr["tier"]) if bool(gr["rentable"]) else "not a guest room yet"
+	screen.text(x + screen.width(head + "  ", "strong"), r.position.y + 6, tier, "strong",
+			TIER_COLOR.get(str(gr["tier"]), ShipScreen.INK) if bool(gr["rentable"]) else ShipScreen.OCHRE)
+	screen.text_right(r.end.x - 10, r.position.y + 9, "%.1f OF %.1f STARS" % [float(gr["total"]), HotelScript.ROOM_MAX],
+			"micro", ShipScreen.MUTED)
+	screen.rect(Rect2(r.position.x + 6, r.position.y + 25, r.size.x - 12, 1), ShipScreen.RULE)
+	var rows := [
+		["Space", float(gr["size"]), HotelScript.SIZE_MAX, SPACE_WORDS, "%d tiles" % room["tiles"].size()],
+		["Comfort", float(gr["comfort"]), HotelScript.COMFORT_MAX, COMFORT_WORDS, ""],
+		["Decor", float(gr["decor"]), HotelScript.DECOR_MAX, DECOR_WORDS, ""],
+	]
+	var y: float = r.position.y + 31
+	for row in rows:
+		var share: float = clampf(float(row[1]) / float(row[2]), 0.0, 1.0)
+		screen.text(x, y, str(row[0]), "label", ShipScreen.MUTED)
+		screen.text(x + 64, y, _word(share, row[3]), "label", _share_color(share))
+		var pts := "%.2f / %.1f" % [float(row[1]), float(row[2])]
+		if str(row[4]) != "":
+			pts = str(row[4]).to_upper() + "   " + pts
+		screen.text_right(r.end.x - 10, y + 3, pts.to_upper(), "micro", ShipScreen.MUTED)
+		y += 17
+	var note: String = str(gr["note"])
+	if not world.hotel.is_open(str(room["id"])) and bool(gr["rentable"]):
+		note = "Closed at the desk: no guests this weekend"
+	var good: bool = note == "Guests will love it"
+	screen.text_fit(x, r.end.y - 18, r.size.x - 20, note.to_upper(), "micro", Color("4f8a5d") if good else ShipScreen.OCHRE)
+
+
+# The room whose floor is under the pointer ({} if none, or the pointer is on a panel).
+func _hovered_room() -> Dictionary:
+	if _over_ui:
+		return {}
 	for e in _rooms:
-		var gr: Dictionary = e["grade"]
-		var room: Dictionary = e["room"]
-		var head: String = str(gr["tier"]) if bool(gr["rentable"]) else "Not a guest room yet"
-		var sub := ""
-		if room["tiles"].size() < HotelScript.MIN_TILES:
-			sub = "TOO SMALL: %d TILES AT LEAST" % HotelScript.MIN_TILES
-		elif not bool(gr["rentable"]):
-			sub = "NEEDS A BED"
-		else:
-			sub = "ROOM %d   %.1f OF %.1f STARS" % [int(e["n"]), float(gr["total"]), HotelScript.ROOM_MAX]
-			if not world.hotel.is_open(str(room["id"])):
-				sub += "   CLOSED"
-		var w: float = maxf(screen.width(head, "strong"), screen.width(sub, "micro")) + 16.0
-		var c: Vector2 = _page_at(e["at"])
-		var r := Rect2(roundf(c.x - w / 2.0), roundf(c.y - 17.0), w, 34)
-		if r.end.x < 0 or r.end.y < 0 or r.position.x > page.x or r.position.y > page.y:
-			continue
-		screen.frame(r, Color(1.0, 0.99, 0.96, 0.92), Color("bdb4a5"))
-		var col: Color = TIER_COLOR.get(str(gr["tier"]), ShipScreen.INK) if bool(gr["rentable"]) else ShipScreen.OCHRE
-		screen.text_center(r.get_center().x, r.position.y + 4, head, "strong", col)
-		screen.text_center(r.get_center().x, r.position.y + 21, sub, "micro", ShipScreen.MUTED)
+		if (e["room"]["tiles"] as Dictionary).has(_hover):
+			return e
+	return {}
+
+
+# A word for how far along something is (0 to 1), from a ladder of [at least, word], best first.
+static func _word(share: float, ladder: Array) -> String:
+	for step in ladder:
+		if share >= float(step[0]) - 0.001:
+			return str(step[1])
+	return str(ladder.back()[1])
+
+
+static func _share_color(share: float) -> Color:
+	if share < 0.35:
+		return ShipScreen.OCHRE
+	if share < 0.7:
+		return ShipScreen.INK
+	return Color("4f8a5d")
 
 
 # The pieces along the bottom, and a line about the one you're on (or pointing at).
