@@ -2169,7 +2169,7 @@ func _crew_tip(i:int) -> void:
 		["pair","TALKED","Today" if info.get("talked",false) else "Not today",TIP_TEXT],["rule"]])
 	var known:Dictionary=known_gifts.get(str(c[0]),{})
 	var any:=false
-	for tone in [["Loved","LOVES",TIP_GOOD],["Liked","LIKES",TIP_TEXT],["Hated","HATES",TIP_BAD]]:
+	for tone in [["Loved","LOVES",TIP_GOOD],["Liked","LIKES",TIP_TEXT],["Disliked","DISLIKES",TIP_DIM],["Hated","HATES",TIP_BAD]]:
 		var list:Array=known.get(tone[0],[])
 		any=any or not list.is_empty()
 		rows.append(["pair",tone[1],"???" if list.is_empty() else ", ".join(list),TIP_DIM if list.is_empty() else tone[2]])

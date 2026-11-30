@@ -34,6 +34,7 @@ const MapScript = preload("res://scripts/ship_map.gd")
 const MusicDirector = preload("res://scripts/music_director.gd")
 const TwilightFx = preload("res://scripts/twilight_fx.gd")      # Everlight Falls' dusk haze and fireflies (29 Nov)
 const Fishing = preload("res://scripts/fishing.gd")             # the rod: cast, bite, reel (30 Nov)
+const GiftData = preload("res://scripts/gift_data.gd")          # who loves and hates what (30 Nov)
 const EventScript = preload("res://scripts/ship_event.gd")
 const StoreScript = preload("res://scripts/ship_store.gd")
 const SpaceEvents = preload("res://scripts/space_events.gd")
@@ -260,6 +261,7 @@ var tint: CanvasModulate           # colours the whole scene by time of day
 var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
 var fishing                        # scripts/fishing.gd: the line, the float and the reel bar
 var fish_caught: Dictionary = {}   # fish id -> how many you've caught (saved under fishing/caught)
+var gift_known: Dictionary = {}    # who -> {"love": [item ids you've seen them love], ...} (saved under gifts/known)
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
 var top_fx: Node2D                 # animated overlays over the characters (screens)
 var anim: Array = []               # [sprite, area name, frames per second, starting frame]
@@ -1792,6 +1794,69 @@ func _add_friendship(who: String, points: int) -> void:
 	st["friendship"] = clampi(now + points, 0, maxi(cap, now))
 
 
+# ---------------------------------------------------------------- gifts (30 Nov)
+# Hold something and interact with a resident to give it to them (scripts/gift_data.gd: their tastes and the points).
+# One gift a day each and two a week; a birthday gift is worth eight times as much and doesn't count toward the two.
+# If you can't give it (a tool in hand, the day's or week's gift already given), you simply talk instead.
+func _try_gift(who: String) -> bool:
+	if not persons.has(who) or not GiftData.TASTES.has(who) or not persons[who]["met"]:
+		return false
+	var item: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
+	if item == "" or _count(item) <= 0 or not GiftData.giftable(item, ItemData.ITEMS):
+		return false
+	if board_taken_day == day and board_done_day != day:          # it's what their request asked for: deliver it
+		var req: Dictionary = _board_request()
+		if str(req.get("who", "")) == who and str(req.get("item", "")) == item:
+			return false
+	var st: Dictionary = persons[who]
+	var birthday: bool = _special_day(who)
+	var week: int = (day - 1) / 7
+	if int(st.get("gift_day", -1)) == day:
+		_toast("You've already given %s a gift today." % who)
+		return false
+	if not birthday and int(st.get("gift_week", -1)) == week and int(st.get("gifts_this_week", 0)) >= GiftData.PER_WEEK:
+		_toast("You've given %s two gifts this week." % who)
+		return false
+	var tier: String = GiftData.taste(who, item, ItemData.ITEMS)
+	var pts: int = int(GiftData.POINTS[tier]) * (GiftData.BIRTHDAY_TIMES if birthday else 1)
+	_give(item, -1)
+	st["gift_day"] = day
+	if not birthday:
+		if int(st.get("gift_week", -1)) != week:
+			st["gift_week"] = week
+			st["gifts_this_week"] = 0
+		st["gifts_this_week"] = int(st.get("gifts_this_week", 0)) + 1
+	var known: Dictionary = gift_known.get(who, {})
+	var seen: Array = known.get(tier, [])
+	if not seen.has(item):
+		seen.append(item)
+	known[tier] = seen
+	gift_known[who] = known
+	if not st["talked_today"]:          # a gift says hello too
+		st["talked_today"] = true
+	_add_friendship(who, pts)
+	sfx("gift")
+	_emote(who, {"love": &"love", "like": &"joy", "neutral": &"hello", "dislike": &"sad", "hate": &"frustrated"}[tier])
+	var line: String = (GiftData.LINES["birthday"] as Array).pick_random() if birthday and pts > 0 else (GiftData.LINES[tier] as Array).pick_random()
+	_toast("%s  %s%d friendship (%d hearts)" % [who, "+" if pts >= 0 else "", pts, _hearts(who)])
+	_say(who, [line])
+	return true
+
+
+# What you've learned of a resident's tastes, for the datapad's Relations page: {"Loved": [names], ...}.
+func gift_tastes_known(who: String) -> Dictionary:
+	var out := {}
+	var known: Dictionary = gift_known.get(who, {})
+	for pair in [["love", "Loved"], ["like", "Liked"], ["dislike", "Disliked"], ["hate", "Hated"]]:
+		var names: Array = []
+		for id in known.get(pair[0], []):
+			if ItemData.ITEMS.has(str(id)):
+				names.append(_item_name(str(id)))
+		if not names.is_empty():
+			out[pair[1]] = names
+	return out
+
+
 # Checked each time you arrive in an area: the first event in HeartEvents.ORDER whose trigger fits plays.
 func _check_heart_events() -> void:
 	if cutscene == null or cutscene.running:
@@ -2583,7 +2648,7 @@ func _interact(t: Dictionary) -> void:
 		var sleeper = _resident_named(str(t["who"]))
 		if sleeper != null and sleeper._settled and sleeper._act == "sleep":
 			_toast("%s is asleep." % t["who"])
-		else:
+		elif not _try_gift(str(t["who"])):
 			_talk(t["who"])
 	elif kind == "ore":
 		if _can_cut(t):
@@ -7398,6 +7463,9 @@ func _save_game() -> void:
 		cfg.set_value(section, "friendship", st["friendship"])
 		cfg.set_value(section, "next", st["next"])
 		cfg.set_value(section, "intro_due", bool(st.get("intro_due", false)))
+		cfg.set_value(section, "gift_day", int(st.get("gift_day", -1)))
+		cfg.set_value(section, "gift_week", int(st.get("gift_week", -1)))
+		cfg.set_value(section, "gifts_this_week", int(st.get("gifts_this_week", 0)))
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
 	cfg.set_value("home", "placed", placed)
@@ -7434,6 +7502,7 @@ func _save_game() -> void:
 	cfg.set_value("museum", "gifts", museum_gifts)
 	cfg.set_value("everlight", "trees_felled", trees_felled)
 	cfg.set_value("fishing", "caught", fish_caught)
+	cfg.set_value("gifts", "known", gift_known)
 	cfg.set_value("museum", "thanked", museum_thanked)
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
@@ -7528,6 +7597,9 @@ func _load_game() -> void:
 		st["friendship"] = int(cfg.get_value(section, "friendship", 0))
 		st["next"] = int(cfg.get_value(section, "next", 0))
 		st["intro_due"] = bool(cfg.get_value(section, "intro_due", false))
+		st["gift_day"] = int(cfg.get_value(section, "gift_day", -1))
+		st["gift_week"] = int(cfg.get_value(section, "gift_week", -1))
+		st["gifts_this_week"] = int(cfg.get_value(section, "gifts_this_week", 0))
 		# Saves from before 22 Nov counted 10 points a heart; hearts are 100 points now.
 		var scale_was: int = int(cfg.get_value("game", "hearts_scale", 10))
 		if scale_was != FRIEND_PER_HEART and scale_was > 0:
@@ -7598,6 +7670,8 @@ func _load_game() -> void:
 	nest_done = bool(cfg.get_value("ship", "nest_done", false))
 	var saved_relics = cfg.get_value("museum", "relics_found", [])
 	relics_found = saved_relics if saved_relics is Array else []
+	var saved_known = cfg.get_value("gifts", "known", {})
+	gift_known = saved_known if saved_known is Dictionary else {}
 	var saved_caught = cfg.get_value("fishing", "caught", {})
 	fish_caught = saved_caught if saved_caught is Dictionary else {}
 	var saved_felled = cfg.get_value("everlight", "trees_felled", {})

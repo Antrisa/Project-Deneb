@@ -426,6 +426,17 @@ func _recipes() -> Array:
 const ROMANCE := ["Jasper", "Evarra", "Freya", "Job", "Quill", "Ix'ali", "Artie", "Stu", "Ana", "Wren", "Tav'rin"]
 
 
+func _known_gifts() -> Dictionary:
+	var out := {}
+	if not world.has_method("gift_tastes_known"):
+		return out
+	for who in world.persons:
+		var k: Dictionary = world.gift_tastes_known(str(who))
+		if not k.is_empty():
+			out[str(who)] = k
+	return out
+
+
 # Residents the player has met, for the NPC relations page.
 func _crew() -> Array:
 	var out: Array = []
@@ -730,6 +741,7 @@ func _on_menu_changed(page_name: String) -> void:
 		_sector_refresh()
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:
 		pad.crew = _crew()
+		pad.known_gifts = _known_gifts()   # what you've learned of their tastes (main.gd gift_tastes_known)
 		pad.jobs = _jobs()
 		if world.player != null and world.player.has_method("front_sheet"):
 			set_player_picture(world.player.front_sheet())
