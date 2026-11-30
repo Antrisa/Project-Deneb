@@ -413,6 +413,22 @@ def build(g):
          ("12:00", ('mess!', (14, 12)), "u", "eat"), ("13:00", ('main!', (103, 118)), "l", "idle"),
          ("16:30", ('west!', (25, 29)), "l", "idle"), ("17:00", APRON, "d", "idle"),
          ("18:00", seat['Okko'], "l", "eat"), ("19:30", seat['Okko'], "l", "idle"), ("22:30", inside('Okko'), "u", "idle")]))
+    # After the Warden goes home: Corvin keeps a stall on the station's Concourse on Wednesdays (his shop opens
+    # there: main.gd SHOP_AT), and Wren spends Thursdays mapping the station
+    days['Corvin'].append((
+        {"days": [2], "flags": ["warden_home"]}, None,
+        [("07:30", inside('Corvin', 'table'), "u", "eat"), ("08:15", out(24, 68), "u", "idle"),
+         ("08:30", ('west!', (26, 30)), "r", "idle"), ("09:00", ('main!', (120, 80)), "d", "work"),
+         ("12:30", ('mess!', (12, 12)), "u", "eat"), ("13:15", ('main!', (120, 80)), "d", "work"),
+         ("17:00", ('west!', (26, 30)), "l", "idle"), ("17:30", out(24, 68), "d", "idle"),
+         ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]))
+    days['Wren'].append((
+        {"days": [3], "flags": ["warden_home"]}, None,
+        [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(24, 65), "u", "idle"),
+         ("08:30", ('west!', (24, 31)), "r", "idle"), ("09:00", ('main!', (101, 70)), "u", "work"),
+         ("11:00", ('main!', (140, 60)), "u", "work"), ("12:30", ('mess!', (18, 12)), "u", "eat"),
+         ("13:30", ('lounge!', (30, 10)), "u", "work"), ("16:30", ('west!', (24, 31)), "l", "idle"),
+         ("17:00", out(24, 65), "d", "idle"), ("18:00", seat['Wren'], "r", "eat"), ("21:30", inside('Wren'), "u", "idle")]))
     # The ward lamps lit along Nightfall's paths: on weekday evenings Tav'rin drills and old Garo keeps watch in the
     # Warden's clearing, after supper at the fire
     CLEAR = WARDEN

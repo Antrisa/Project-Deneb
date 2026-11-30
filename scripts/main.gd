@@ -2959,7 +2959,7 @@ const SHOP_AT := {
 	"Job": {"mine": [""]},
 	"Tobbin": {"main": ["Tobbin's workshop"]},
 	"Okko": {"tidelight": ["Okko's saw shed"]},
-	"Corvin": {"tidelight": ["Corvin's stall"]},
+	"Corvin": {"tidelight": ["Corvin's stall"], "main": [""]},     # and on the Concourse on Wednesdays (30 Nov)
 	"Moro": {"tidelight": ["Moro's stream bar"]},
 }
 

@@ -3549,6 +3549,25 @@ SCHEDULE_DAYS_RAW = {
 # from their walking frames; "jump" is the arms-up row of their heart-event sheet, hopping (the fitness class).
 CODE_POSES = {"dance": -10, "jump": -11}
 SCHEDULE_DAYS_RAW.update(EVERLIGHT_DAYS)       # Everlight's weekends (tools/everlight.py)
+# Station residents who visit Everlight Falls once the Warden has gone home (30 Nov, docs: echo-landing-everlight-
+# cast "Later"): they take the shuttle from Gate 2 (they wait there, then are on the apron: no walk between them).
+# Artie spends Friday afternoons on Cedar Rise and supper round the village fire; Zaas fishes the Upper Lake on
+# Sundays and has lunch at Moro's stream bar.
+SCHEDULE_DAYS_RAW["Artie"].append(
+    {"when": {"days": [4], "flags": ["warden_home"]}, "bed": "23:30", "stops": [
+        ("08:00", "mess", 10, 9, 26, "u", "eat", "eat"), ("09:00", "lounge", 37, 13, 26, "u", "idle", "read"),
+        ("12:30", "mess", 10, 9, 26, "u", "eat", "eat"), ("14:00", "west!", 23, 30, 26, "r", "idle", "rest"),
+        ("14:30", "tidelight", 24, 67, 26, "u", "idle", "rest"), ("15:00", "tidelight", 60, 45, 26, "u", "idle", "knots"),
+        ("18:00", "tidelight", 68, 69, 26, "d", "eat", "campfire"), ("21:30", "tidelight", 24, 67, 26, "d", "idle", "rest"),
+        ("22:00", "west!", 23, 30, 26, "l", "idle", "rest"), ("22:30", *HOME_SPOTS["Artie"], 26, "d", "idle", "rest")]})
+SCHEDULE_DAYS_RAW["Zaas"].append(
+    {"when": {"days": [6], "flags": ["warden_home"]}, "bed": "23:30", "stops": [
+        ("07:30", "main", 126, 75, 26, "d", "eat", "eat"), ("08:30", "west!", 24, 30, 26, "r", "idle", "survey"),
+        ("09:00", "tidelight", 24, 66, 26, "u", "idle", "survey"), ("10:00", "upperlake", 50, 33, 26, "l", "idle", "observe"),
+        ("12:30", "tidelight", 47, 61, 26, "u", "eat", "eat"), ("13:30", "upperlake", 50, 34, 26, "l", "idle", "observe"),
+        ("17:00", "tidelight", 24, 66, 26, "d", "idle", "survey"), ("17:30", "west!", 24, 30, 26, "l", "idle", "survey"),
+        ("18:00", "main", 126, 75, 26, "d", "eat", "eat"), ("19:15", "lounge", 37, 9, 26, "u", "idle", "stargaze"),
+        ("22:30", *HOME_SPOTS["Zaas"], 26, "d", "idle", "rest")]})
 SCHEDULE_DAYS = {}
 for who, days_ in SCHEDULE_DAYS_RAW.items():
     SCHEDULE_DAYS[who] = []
