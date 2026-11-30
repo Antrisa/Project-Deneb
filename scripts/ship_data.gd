@@ -115,16 +115,19 @@ const TRADE_VALUE := {"scrap": 2, "hull_plate": 25, "coil_wire": 15, "circuit_bo
 # art/ships/starter/hull.png outside, interior.png the cut-away; art/lunar/player_ship.png is its four repair stages
 # for the Shuttle Bay. A single-seat fighter: behind the cockpit are sealed bays only the repair drone gets into,
 # through small hatches (the "doors" below). Other ships are walkable all through.
+# Two guns from the start (Zachary, 30 Nov: the first story fights were too hard with one laser): the Burst laser
+# and a Heavy laser, with a third bar of weapons power and a seventh reactor bar so both can be powered at once.
+# (A laser, not the missile launcher: missiles run out, and there's nowhere to buy more before the second flight.)
 const STARTER := {
 	# airlocks to space, for venting fires (tools/dev/ship_art/kit2x.py pick_airlocks)
 	"airlocks": [[Vector2i(3, 2), Vector2i(3, 3)]],
 	"name": "Your fighter",
 	"art": "res://art/ships/starter/hull.png", "frames": 1, "frame": 0, "size": Vector2(168, 96),
 	"interior": "res://art/ships/starter/interior.png", "art_scale": 2,    # double resolution: story2x.py
-	"hull": 12, "reactor": 6, "drones": 1, "door_level": 1,
-	"weapons": ["burst_laser", ""],          # "" is an empty slot; bigger ships have more slots
+	"hull": 12, "reactor": 7, "drones": 1, "door_level": 1,
+	"weapons": ["burst_laser", "heavy_laser"],   # one per slot ("" is an empty slot; bigger ships have more slots)
 	"mounts": [Vector2(66, 16), Vector2(66, 82)],   # each weapon slot's gun, on the housings near the wing tips
-	"systems": {"shields": [2, 2], "engines": [2, 1], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1], "drones": [1, 1]},
+	"systems": {"shields": [2, 2], "engines": [2, 1], "weapons": [3, 3], "life": [1, 1], "pilot": [1, 1], "drones": [1, 1]},
 	"rooms": [
 		{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2)},
 		{"id": "weapons", "label": "Weapons", "sys": "weapons", "cells": Rect2i(2, 1, 1, 1)},

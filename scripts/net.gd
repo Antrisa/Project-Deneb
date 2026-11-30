@@ -39,7 +39,8 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 # and guns, Freya's work on their covered fighter, and their crew. The host's are in the save as always; a guest's
 # are kept with their own things in the host's save (PlayerState.ship) and put back when they join.
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
-	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross"]
+	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
+	"starter_two_guns"]
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
 	"splash"]
 
@@ -322,6 +323,7 @@ func take_guest_seat() -> void:
 	# your own hangar as you left it, not the host's. A guest who has no hangar here yet (new, or from before
 	# hangars were each player's own) starts with the first fighter, as the host did.
 	if (g.ship as Dictionary).has("ships_owned"):
+		world.starter_two_guns = false       # (a hangar kept from before the second gun gets it now: check_hangar)
 		for what in SHIP_OWN:
 			if (g.ship as Dictionary).has(what):
 				world.set(what, g.ship[what])

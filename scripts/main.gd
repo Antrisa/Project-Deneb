@@ -183,7 +183,8 @@ var artie_found_day := -1
 var fuel := 6
 var missiles := 0
 var drone_parts := 0
-var ship_weapons: Array = ["burst_laser", ""]    # what's fitted in each weapon slot ("" = empty)
+var ship_weapons: Array = ["burst_laser", "heavy_laser"]    # what's fitted in each weapon slot ("" = empty)
+var starter_two_guns := true       # this hangar's first fighter has had its second gun (_second_gun; false in old saves)
 # Ships (23 Nov): the ones you own, the one that flies, and each one's upgrades, hull and guns. ship_hull and
 # ship_weapons are always the flying ship's; the others wait in ship_hulls / ship_loadouts.
 var ships_owned: Array = ["starter"]
@@ -3699,6 +3700,7 @@ func fresh_hangar() -> void:
 	crew_taking = {"Freya": false, "Ana": false}
 	crew_cross = {}
 	ship_weapons = (ShipData.STARTER["weapons"] as Array).duplicate()
+	starter_two_guns = true
 	missiles = 0
 	drone_parts = 0
 	fuel = ShipData.FIRST_FLIGHT_FUEL
@@ -3717,6 +3719,18 @@ func check_hangar() -> void:
 	if not ships_owned.has(active_ship):
 		active_ship = str(ships_owned[0])
 	ship_hull = clampi(ship_hull, 0, _hull_max())
+	_second_gun()
+
+
+# The first fighter starts with two guns now (Zachary, 30 Nov; scripts/ship_data.gd STARTER). A hangar from before
+# that gets the Heavy laser once, in the first fighter's second slot if it's empty. (Once: sell it and it's gone.)
+func _second_gun() -> void:
+	if starter_two_guns:
+		return
+	starter_two_guns = true
+	var guns: Array = ship_weapons if active_ship == "starter" else ship_loadouts.get("starter", [])
+	if guns.size() == 2 and str(guns[1]) == "":
+		guns[1] = "heavy_laser"
 
 
 # The ship as it flies: its definition with its upgrades applied.
@@ -4242,6 +4256,7 @@ func _stop_fight(stop: Dictionary) -> void:
 		"Space pauses the fight. You can give every order while it's paused.",
 		"The bars at the bottom left move power from the reactor to shields, engines, weapons and oxygen.",
 		"Click your Burst laser, then a room on their ship. Hit their Shields room first, then the rest.",
+		"Your Heavy laser hits harder, but any shield stops it. Fire it just after the Burst laser has knocked their shield down.",
 		"Your bays are sealed, so you can't reach them, but your drone can. It's your crew today: click it, then click a bay to send it there.",
 		"Press Space when you're ready.",
 	])
@@ -7369,6 +7384,7 @@ func _save_game() -> void:
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
 	cfg.set_value("ship", "weapons", ship_weapons)
+	cfg.set_value("ship", "two_guns", starter_two_guns)
 	cfg.set_value("ship", "said_goodbye", said_goodbye)
 	cfg.set_value("ship", "ana_found_day", ana_found_day)
 	for id in players:                 # co-op guests' own things (scripts/net.gd), kept for when they come back
@@ -7543,6 +7559,8 @@ func _load_game() -> void:
 		ship_weapons = saved_weapons
 	else:
 		ship_weapons = (ShipData.SHIP_DEFS[active_ship]["weapons"] as Array).duplicate()
+	starter_two_guns = bool(cfg.get_value("ship", "two_guns", false))
+	_second_gun()                  # (a save from before the first fighter had two guns gets the second one here)
 	said_goodbye = bool(cfg.get_value("ship", "said_goodbye", false))
 	ana_found_day = int(cfg.get_value("ship", "ana_found_day", -1))
 	if farm_view != null: farm_view.sync_crops()
