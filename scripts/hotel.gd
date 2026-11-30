@@ -74,6 +74,7 @@ const FURNITURE := {
 	"silk_curtains": {"art": "silk_curtains", "w": 2, "h": 2, "name": "Shade-silk curtains", "station": "", "decor": true, "comfort": 0.2, "beauty": 0.2},
 	"everlight_painting": {"art": "everlight_painting", "w": 2, "h": 2, "name": "Everlight landscape", "station": "", "decor": true, "beauty": 0.4},
 	"firefly_jar": {"art": "firefly_jar", "w": 1, "h": 1, "name": "Firefly jar", "station": "", "decor": true, "beauty": 0.15},
+	"derby_trophy": {"art": "derby_trophy", "w": 1, "h": 1, "name": "Derby trophy", "station": "", "decor": true, "beauty": 0.4},  # the Fishing Derby (30 Nov)
 	"fish_tank": {"art": "fish_tank", "w": 2, "h": 2, "name": "Fish tank", "station": "", "decor": true, "beauty": 0.5},  # Moro sells it (30 Nov)
 	"wind_chime": {"art": "wind_chime", "w": 1, "h": 2, "name": "Crystal wind chime", "station": "", "decor": true, "beauty": 0.25},
 	"nightwood_carving": {"art": "nightwood_carving", "w": 1, "h": 2, "name": "Nightwood carving", "station": "", "decor": true, "beauty": 0.5},

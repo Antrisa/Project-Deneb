@@ -559,6 +559,27 @@ const LETTERS := {
 		"sign": "Odile Venn, master of the Halfway",
 		"gift": {"nebula_grape_seeds": 5},
 	},
+	# The Fishing Derby (Summer 14, Everlight Falls; scripts/festival_data.gd): Moro's notice the morning before (sent
+	# once you've been to Everlight), and a note the morning after you've fished it.
+	"derby_invite": {
+		"from": "Moro",
+		"title": "Derby tomorrow",
+		"body": [
+			"Derby tomorrow, by my bar. From nine.",
+			"Bring a rod. If you haven't got one, I'll lend you one. Bring bait. If you haven't got any, buy Corvin's. He says it's lucky. It's worms.",
+		],
+		"sign": "Moro",
+	},
+	"derby_after": {
+		"from": "Moro",
+		"title": "The derby",
+		"body": [
+			"Good fishing yesterday. Tav'rin has talked about nothing else. He's decided he's going to win next year. He decides that every year.",
+			"Here's some of the good bait. For practice.",
+		],
+		"sign": "Moro",
+		"gift": {"glow_bait": 5},
+	},
 	"landing_day_photo": {
 		"from": "Saffi",
 		"title": "The photo",

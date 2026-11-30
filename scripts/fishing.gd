@@ -100,6 +100,7 @@ var end_t := 0.0                       # the window stays up a moment after: "CA
 var end_text := ""
 
 var ui_layer: CanvasLayer
+var derby_ui: Node2D                   # the Fishing Derby's clock and score, top of the screen (30 Nov)
 var ui: Node2D
 
 
@@ -113,6 +114,10 @@ func setup(owner_main) -> void:
 	ui_layer.add_child(ui)
 	ui.draw.connect(_draw_ui)
 	ui.visible = false
+	derby_ui = Node2D.new()
+	ui_layer.add_child(derby_ui)
+	derby_ui.draw.connect(_draw_derby)
+	derby_ui.visible = false
 
 
 func active() -> bool:
@@ -207,6 +212,9 @@ func _find_water():
 # ---------------------------------------------------------------- each frame
 
 func update(delta: float, paused: bool) -> void:
+	derby_ui.visible = bool(main.derby_on)
+	if derby_ui.visible:
+		derby_ui.queue_redraw()
 	for r in ripples:
 		r[1] += delta
 	ripples = ripples.filter(func(r): return r[1] < 1.2)
@@ -409,6 +417,8 @@ func _caught() -> void:
 		_open_treasure()
 		return
 	main.add_skill_xp("fishing", 6 + fight * 6 if ItemData.ITEMS[fish].has("fish") else 3)
+	if ItemData.ITEMS[fish].has("fish"):
+		main.derby_catch(fight)                  # the Fishing Derby, if it's on
 	var first: bool = int(main.fish_caught.get(fish, 0)) == 0 and ItemData.ITEMS[fish].has("fish")
 	main.fish_caught[fish] = int(main.fish_caught.get(fish, 0)) + 1
 	main._give(fish, 1)
@@ -670,6 +680,33 @@ func _draw_ui() -> void:
 		ui.draw_rect(band.grow(-1), COPPER if caught else Color("#7d756a"))
 		_micro(Vector2(roundf(c.x - w * 0.5), band.position.y + 1), end_text, PLATE)
 	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# The Fishing Derby's plate, top middle of the screen: time left, fish landed, points.
+func _draw_derby() -> void:
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	var c := Vector2(roundf(vs.x * 0.5), 26.0)
+	var half := Vector2(62, 15)
+	derby_ui.draw_colored_polygon(_octagon(c, half + Vector2(1, 1), 6.0), COPPER_DARK)
+	derby_ui.draw_colored_polygon(_octagon(c, half, 5.0), COPPER)
+	derby_ui.draw_colored_polygon(_octagon(c, half - Vector2(2, 2), 4.0), PLATE)
+	var left: int = ceili(float(main.derby_left))
+	var clock := "%d:%02d" % [left / 60, left % 60]
+	_micro_on(derby_ui, c + Vector2(-half.x + 7, -half.y + 1), "FISHING DERBY", OCHRE)
+	_micro_on(derby_ui, c + Vector2(half.x - 7 - 5 * clock.length(), -half.y + 1), clock, RING_RED if left <= 15 else INK)
+	_micro_on(derby_ui, c + Vector2(-half.x + 7, -half.y + 12), "FISH %d   POINTS %d" % [int(main.derby_fish), int(main.derby_score)], TEAL)
+
+
+func _micro_on(node: CanvasItem, at: Vector2, text: String, col: Color) -> void:
+	var f: Dictionary = Pad.FONTS["micro"]
+	var atlas: Texture2D = Pad.TEXTURES["f_micro"]
+	var x := at.x
+	for i in text.length():
+		var idx := clampi(text.unicode_at(i) - 32, 0, 94)
+		if idx != 0:
+			var area := Rect2((idx % 16) * int(f.cw), floori(idx / 16.0) * int(f.ch), int(f.cw), int(f.ch))
+			node.draw_texture_rect_region(atlas, Rect2(x, at.y, int(f.cw), int(f.ch)), area, col)
+		x += int(f.advance[idx])
 
 
 # One coloured stretch of the ring, centred on at (degrees clockwise from twelve), span degrees wide.

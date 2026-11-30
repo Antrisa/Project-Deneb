@@ -6890,6 +6890,8 @@ func _process(delta: float) -> void:
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping or (fishing != null and fishing.active())   # (co-op: in bed, waiting for your partner; the line out)
 	if fishing != null:
 		fishing.update(delta, paused or travelling or garden_busy)
+	if derby_on and not (paused or travelling):
+		_derby_tick(delta)
 	player.trail_mult = TRAILBLAZER_SPEED if (_flag("perk_trailblazer") and _in_everlight()) else 1.0
 	tint.color = _light_color()
 	if twilight != null:
@@ -7430,6 +7432,8 @@ func _festival_start() -> void:
 	var arrive: String = str(f.get("arrive", ""))
 	if cutscene != null and arrive != "" and cutscene.has_scene(arrive):
 		cutscene.play(arrive)
+	else:                                        # no arrival scene (the Fishing Derby): just say how it works
+		_toast("%s: the clock stands still while you're here. Talk to %s when you're ready." % [str(f["name"]).capitalize(), f["host"]])
 
 
 # Everyone on the station at their festival spots while it's on, or out of sight setting up before it starts.
@@ -7513,6 +7517,9 @@ func _festival_ask_main(lines: Array = []) -> void:
 
 func _festival_main() -> void:
 	var f := _fest()
+	if fest_state == "on" and bool(f.get("derby", false)):
+		_derby_start()
+		return
 	if fest_state == "on" and cutscene != null and cutscene.has_scene(str(f.get("main", ""))):
 		cutscene.play(str(f["main"]))
 
@@ -7578,11 +7585,79 @@ func _festival_scene_done(id: String) -> void:
 			_toast("Everyone who came: +%d friendship. The pot was %s." % [int(grade[1]), FestivalData.POT_WORDS.get(str(grade[0]), "")])
 
 
+# ---------------------------------------------------------------- the Fishing Derby (30 Nov)
+# Moro rings the bell and you have DERBY_SECONDS (real time; the clock stands still at a festival) to land the best
+# haul: each fish scores 10 for each point of its fight; junk and treasure score nothing. A fish on the line when
+# time runs out still counts. Then the results against Moro, Tav'rin, Wren and Okko, and the prizes.
+var derby_on := false
+var derby_left := 0.0
+var derby_score := 0
+var derby_fish := 0
+
+
+func _derby_start() -> void:
+	derby_on = true
+	derby_left = FestivalData.DERBY_SECONDS
+	derby_score = 0
+	derby_fish = 0
+	var lent := ""
+	if not Fishing.RODS.keys().any(func(r): return _count(r) > 0):
+		_give("fishing_rod", 1)                 # Moro lends you one, and doesn't ask for it back
+		lent = " Moro hands you a spare rod."
+	sfx("quest")
+	_toast("The derby's on! Two and a half minutes.%s" % lent)
+
+
+func derby_catch(fight: int) -> void:
+	if not derby_on:
+		return
+	derby_fish += 1
+	derby_score += 10 * fight
+
+
+func _derby_tick(delta: float) -> void:
+	derby_left = maxf(0.0, derby_left - delta)
+	if derby_left <= 0.0 and not fishing.active():
+		_derby_end()
+
+
+func _derby_end() -> void:
+	derby_on = false
+	var board: Array = [["You", derby_score]]
+	for r in FestivalData.DERBY_RIVALS:
+		board.append([str(r[0]), randi_range(int(r[1]) / 10, int(r[2]) / 10) * 10])
+	board.sort_custom(func(a, b): return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and str(a[0]) == "You"))
+	var place: int = 0
+	for i in board.size():
+		if str(board[i][0]) == "You":
+			place = i
+	var lines: Array = ["[happy] Rods up! Let's see the baskets.",
+		"%s." % ", ".join(board.map(func(e): return "%s %d" % [str(e[0]), int(e[1])]))]
+	if place < FestivalData.DERBY_PRIZES.size():
+		var prize: Array = FestivalData.DERBY_PRIZES[place]
+		_money(int(prize[0]), "The Fishing Derby")
+		_give(str(prize[1]), int(prize[2]))
+		lines.append(["[love] First! Forty years that cup's had my name on it. Take it. You earned it.",
+			"[happy] Second. Not bad at all. Here, the good bait.",
+			"Third. A respectable basket. Here, for next year."][place])
+		lines.append("(+%d scrip, +%d %s)" % [int(prize[0]), int(prize[2]), _item_name(str(prize[1]))])
+	else:
+		lines.append("Not your year. There's always next summer.")
+	for who in FestivalData.FESTIVALS["fishing_derby"]["spots"]:
+		_add_friendship(str(who), 30)
+	story_flags["fest_fishing_derby"] = true
+	send_mail("derby_after")
+	_festival_end()
+	_snap_residents()
+	_say("Moro", lines)
+
+
 # It's over (the main event, or you walked out): the clock moves on to the end of the festival and everyone goes
 # home. _snap_residents puts them back on their day.
 func _festival_end() -> void:
 	var f := _fest()
 	fest_state = "over"
+	derby_on = false
 	minutes = maxf(minutes, float(f.get("ends", minutes)))
 	for r in residents:
 		if r.in_scene:
@@ -7615,6 +7690,8 @@ func send_mail(id: String, days: int = 1) -> void:
 
 # The morning post: every letter due by today goes in your mailbox. Returns how many came.
 func _deliver_mail() -> int:
+	if FestivalData.on_day(day + 1) == "fishing_derby" and events_seen.has("tidelight_arrival"):
+		send_mail("derby_invite", 0)        # Moro: the derby is tomorrow (once you've been to Everlight)
 	if _sea_open() and not _flag("fishing_taught"):
 		send_mail("zaas_fishing", 0)        # Zaas wants to teach you to fish (30 Nov)
 	for id in MailData.DATED:

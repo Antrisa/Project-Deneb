@@ -430,7 +430,7 @@ for fid, f in FEST['FESTIVALS'].items():
     if not f['opens'] < f['last_entry'] < f['ends'] <= 24 * 60:
         bad(fid, "opens, last_entry and ends must run in order, before midnight")
     if f['host'] not in RESIDENTS: bad(fid, "host %r is not a resident" % f['host'])
-    for key in ('arrive', 'main'):
+    for key in (('arrive',) if f.get('derby') else ('arrive', 'main')):   # the derby has no main-event scene
         if f.get(key) not in SCENES: bad(fid, "%s: no scene %r in story_scenes.gd" % (key, f.get(key)))
         elif SCENES[f[key]]['area'] != f['area']: bad(fid, "%s: the scene isn't in %s" % (key, f['area']))
     if f.get('music') and f['music'] not in SONGS: bad(fid, "music: no song %r" % f['music'])

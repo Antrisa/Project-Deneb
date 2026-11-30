@@ -101,7 +101,48 @@ const FESTIVALS := {
 				"Don't miss the photo. I take it every year, and I am getting rather good at it."],
 		},
 	},
+	# The Everlight Fishing Derby (30 Nov, Zachary: "a fishing contest at everlight falls, once a year"). By the
+	# stream bar; Moro hosts. His bell starts the derby itself: two and a half minutes to land the best haul
+	# (main.gd _derby_start; each fish scores 10 a point of fight). Moro, Tav'rin, Wren and Okko fish too, and the
+	# best haul wins Moro's trophy. "derby": true marks it: there's no main-event scene.
+	"fishing_derby": {
+		"name": "the Fishing Derby", "season": "Summer", "date": 14,
+		"area": "tidelight", "where": "Moro's stream bar",
+		"opens": 540, "last_entry": 900, "ends": 1260,
+		"host": "Moro",
+		"ask": "Ready? When I ring it, you've two and a half minutes. Biggest haul wins. Junk scores nothing, and I'm watching.",
+		"start": "Ring the bell", "derby": true, "arrive": "derby_arrive",
+		"music": "sun_under_the_dome", "mail": "derby_after",
+		"news": "The Fishing Derby at Everlight Falls today, by Moro's stream bar, from 9:00 am.",
+		"props": [
+			["festival_bell", 45, 57, 1, 2, "The derby bell"],
+			["banner_pole", 36, 60, 1, 2, "Derby banner"],
+			["banner_pole", 49, 61, 1, 2, "Derby banner"],
+		],
+		"use": {"The derby bell": "bell"},
+		"spots": {
+			"Moro": [45, 59, "l"], "Tav'rin": [39, 59, "r"], "Wren": [39, 62, "r"], "Okko": [44, 61, "l"],
+			"Garo": [46, 60, "l"], "Ilvessa": [47, 57, "d"], "Corvin": [48, 57, "d"],
+		},
+		"lines": {
+			"Moro": ["Derby day. Once a year the whole village stands on my bank and tells me how to fish."],
+			"Tav'rin": ["[happy] This year I'm beating Moro. I've been practising. In secret. Don't tell Moro.",
+				"...He knows, doesn't he."],
+			"Wren": ["I mapped every pool on this stream last week. For science. Not for the derby. Definitely not for the derby."],
+			"Okko": ["I don't fish. I judge. Measure four times, weigh once."],
+			"Garo": ["Forty years I've watched this. Moro wins. Moro always wins.", "[happy] Surprise me."],
+			"Ilvessa": ["The first derby was the week after the storm cut us off. We had to eat what we caught.",
+				"[happy] Now we only have to brag about it."],
+			"Corvin": ["I'm selling commemorative bait. It's ordinary bait. In a nicer tin."],
+		},
+	},
 }
+
+# The derby's rivals (main.gd _derby_end): [who, lowest score, highest score]. Scores are 10 a point of fight.
+const DERBY_RIVALS := [["Moro", 90, 170], ["Tav'rin", 40, 120], ["Wren", 50, 110], ["Okko", 20, 70]]
+const DERBY_SECONDS := 150.0
+# Prizes by place: [scrip, item, count]
+const DERBY_PRIZES := [[800, "derby_trophy", 1], [300, "glow_bait", 20], [100, "glow_bait", 5]]
 
 # How the pot turns out (Landing Day; Stardew's luau soup): by how filling your dish is (its "energy" in
 # scripts/item_data.gd), and the friendship it brings with everyone who came.

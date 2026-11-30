@@ -807,6 +807,36 @@ const SCENES := {
 	# transport with its drive shot out, and S.A.R.A. talked them in ... The first night, Saffi made soup for forty in
 	# a dented helmet" (docs/story/characters/SAFFI.md). The flag fest_landing_day is set once you've been (main.gd
 	# _festival_scene_done), for the shorter hello from your second year. Lines by Claude.
+	# The Fishing Derby (30 Nov; scripts/festival_data.gd): you walk up to the stream bar on Summer 14. Moro rings
+	# the bell when you talk to him (main.gd _derby_start). fest_fishing_derby is set once you've fished it.
+	"derby_arrive": {
+		"who": "Moro", "hearts": 0, "title": "The Fishing Derby",
+		"area": "tidelight", "player": [46, 61, "u"], "music": "sun_under_the_dome",
+		"cast": [],
+		"steps": [
+			["wait", 0.4],
+			["say", "", ["Bunting over the stream bar, the whole village on the bank, and every rod in Everlight leaning on the rail."]],
+			["emote", "Tav'rin", "hello"],
+			["pose", "Tav'rin", "wave"],
+			["say", "Tav'rin", ["[happy] You came! Good. I need someone to beat who isn't Moro."]],
+			["pose", "Tav'rin", ""],
+			["walk", "Moro", 45, 60],
+			["face", "Moro", "player"],
+			["face", "player", "Moro"],
+			["if", {"flag": "fest_fishing_derby"}, [
+				["say", "Moro", ["Back again. You know how it goes. Say hello, then come and ring the bell with me."]],
+				["emote", "player", "joy"],
+			], [
+				["say", "Moro", ["Derby day. When I ring the bell, everyone fishes. Two and a half minutes.",
+					"Best haul wins my cup. Bigger fish count for more. Junk counts for nothing.",
+					"Say hello. When you're ready, come and find me."]],
+				["emote", "player", "joy"],
+				["emote", "Moro", "joy"],
+			]],
+			["walk", "Moro", 45, 59],
+			["face", "Moro", "l"],
+		],
+	},
 	"landing_day_arrive": {
 		"who": "Saffi", "hearts": 0, "title": "Landing Day",
 		"area": "main", "player": [115, 106, "u"], "music": "echo_landing",
