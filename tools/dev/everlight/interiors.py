@@ -552,12 +552,72 @@ def build(key):
                 assert grid[yy][xx] == '.', ('bed overlaps', key, who, xx, yy)
         bed_list.append([who, x, y])
     L.draw(canvas)
+    canvas = light_pass(canvas, grid, W, H, door, items, key)
     # the cabin beds themselves are props the game draws (so a sleeper lies under the covers)
     grid_s = [''.join(r) for r in grid]
     canvas.convert('RGB').save(os.path.join(OUT, 'int_%s.png' % key))
     L.top.save(os.path.join(OUT, 'int_%s_top.png' % key))
     open(os.path.join(OUT, 'int_%s_tiles.txt' % key), 'w').write('\n'.join(grid_s) + '\n')
     return dict(key=key, title=title, W=W, H=H, door=door, beds=bed_list, looks=looks)
+
+
+WINDOWS = {'el_wren': [2, 6], 'el_okko': [3, 8], 'el_garo': [2], 'el_ilvessa': [3, 9], 'el_bow': [5, 9], 'el_corvin': [6]}
+GLOWS = {'el_wren': [(9, 3)], 'el_okko': [(1.5, 3)], 'el_garo': [(6.5, 3)], 'el_ilvessa': [(1, 3)], 'el_bow': [(8, 3)],
+         'el_corvin': [(4, 3)]}
+
+
+def windows_of(key):
+    return key
+
+
+def light_pass(canvas, grid, W, H, door, items, key):
+    """Depth for a room: ambient occlusion where the floor meets walls and furniture, the low sun coming through the
+    windows in long amber shafts slanting east, and a warm pool round the stove, the fire or the desk lamp."""
+    a = np.array(canvas.convert('RGBA')).astype(np.float32)
+    Hp, Wp = a.shape[:2]
+    Y, X = np.mgrid[0:Hp, 0:Wp]
+    solid = np.zeros((Hp, Wp), bool)
+    for ty, row in enumerate(grid):
+        for tx, ch in enumerate(row):
+            if ch == '#':
+                solid[ty * T:(ty + 1) * T, tx * T:(tx + 1) * T] = True
+    floor = ~solid & (Y >= 3 * T - 2) & (Y < (H - 1) * T) & (X >= T) & (X < (W - 1) * T)
+    # occlusion: distance to the nearest wall or furniture, in art pixels, rounded into bands (no dithering)
+    from scipy import ndimage
+    dist = ndimage.distance_transform_cdt(~solid, metric='chessboard').astype(np.float32)
+    occ = np.select([dist <= 3, dist <= 7, dist <= 12], [0.70, 0.82, 0.92], 1.0)
+    # the floor is darker toward the front of the room, away from the windows
+    depth = 1.0 - 0.10 * np.clip((Y - 3 * T) / max(1, (H - 4) * T), 0, 1)
+    shade = np.where(floor, occ * depth, 1.0)
+    # sun shafts: from each window, down across the floor and leaning east (the sun is low in the west)
+    warm = np.zeros((Hp, Wp), np.float32)
+    for wx in WINDOWS.get(key, []):
+        x0, x1 = wx * T + 9, wx * T + 39
+        for y in range(3 * T, (H - 1) * T):
+            k = y - 3 * T
+            lo, hi = x0 + int(k * 0.55), x1 + int(k * 0.55)
+            fade = 1.0 - k / max(1.0, (H - 4) * T * 1.15)
+            if fade <= 0:
+                break
+            band = 0.30 if (k // 6) % 7 else 0.22
+            warm[y, max(0, lo):min(Wp, hi)] = np.maximum(warm[y, max(0, lo):min(Wp, hi)], band * fade)
+        # the mullions' shadow lines in the shaft
+        for y in range(3 * T, (H - 1) * T):
+            k = y - 3 * T
+            mx = x0 + 15 + int(k * 0.55)
+            if 0 <= mx < Wp:
+                warm[y, mx:mx + 2] *= 0.3
+    for gx, gy in GLOWS.get(key, []):
+        cx, cy = gx * T + T // 2, (gy + 1) * T + 6
+        d = np.maximum(np.abs(X - cx), np.abs(Y - cy) * 1.4) + 0.4 * np.minimum(np.abs(X - cx), np.abs(Y - cy) * 1.4)
+        warm = np.maximum(warm, np.select([d < 22, d < 40, d < 62], [0.34, 0.22, 0.10], 0.0))
+    inside = (X >= T) & (X < (W - 1) * T) & (Y >= 10) & (Y < (H - 1) * T)
+    warm = np.where(floor, warm, np.where(inside, warm * 0.5, 0.0))
+    rgb = a[..., :3] * shade[..., None]
+    sun = np.array([255, 196, 120], np.float32)
+    rgb = rgb + (sun - rgb) * (warm[..., None] * 0.55) + rgb * warm[..., None] * 0.35
+    a[..., :3] = np.clip(rgb, 0, 255)
+    return Image.fromarray(a.astype(np.uint8))
 
 
 def door_spots():

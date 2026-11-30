@@ -4257,7 +4257,9 @@ func _spawn_trees() -> void:
 		s.hframes = 2
 		s.centered = false
 		s.scale = Vector2.ONE * ART
-		s.offset = Vector2(-36, -117)               # the foot of the trunk on the bottom of its tile
+		# the foot of the trunk (5 art pixels up from the frame's bottom, under its ground shadow) on its tile's bottom
+		var fw: float = s.texture.get_width() / 2.0
+		s.offset = Vector2(-fw / 2.0, -(s.texture.get_height() - 4.0))
 		s.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 16)
 		s.visible = area_name == current_area
 		actors.add_child(s)

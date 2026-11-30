@@ -379,10 +379,24 @@ def forest(layer, cls, seed, night=False, hide=None, night_mix=None):
     r = random.Random(seed)
     pals = [S.NIGHT_PINE] if night else [S.PINE, S.PINE_WARM, S.NIGHT_PINE]
     cache = {}
+    # depth in the forest (29 Nov): trees deeper in from the edge are darker, and each one a touch lighter or
+    # darker than its neighbours, so the mass reads as layers of crowns rather than one flat pattern
+    from scipy import ndimage as _nd
+    deep = _nd.distance_transform_edt(cls == 0)
     def tree(v):
         if v not in cache:
-            w, h, p, sd = v
-            cache[v] = S.pine(w, h, pals[p], seed=sd)
+            w, h, p, sd, dk = v
+            base = tree((w, h, p, sd, 0)) if dk else None
+            if base is not None:
+                a = np.array(base).astype(np.float32)
+                f = 1.0 - 0.07 * dk
+                a[..., :3] *= np.array([f, f, f * 0.96 + 0.04])
+                cache[v] = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+                return cache[v]
+            # 29 Nov: volumetric trees (trees2.py); most are firs, some broadleaves near the forest's edge
+            import trees2 as T2
+            kind = 2 if pals[p] is S.NIGHT_PINE else (1 if pals[p] is S.PINE_WARM else 0)
+            cache[v] = (T2.round_tree if sd >= 5 else T2.conifer)(w, h, kind, seed=sd)
         return cache[v]
     step = 18
     f = cls == 0
@@ -394,12 +408,13 @@ def forest(layer, cls, seed, night=False, hide=None, night_mix=None):
             if not (0 <= x < W and 0 <= y < H) or not f[y, x]:
                 continue
             # depth from the forest edge -> bigger trees deeper in
-            size = r.choice([(40, 64), (36, 58), (32, 50), (40, 66), (28, 44)])
+            size = r.choice([(50, 80), (46, 74), (40, 64), (52, 84), (36, 58)])
             if night_mix is not None:
                 pi = 2 if nfield[min(y, H - 1), min(x, W - 1)] * 0.5 + 0.25 < night_mix(x) else r.randrange(2)
             else:
                 pi = 0 if night else r.randrange(2)
-            v = (size[0], size[1], pi, r.randrange(6))
+            dk = int(min(4, deep[min(y, H - 1), min(x, W - 1)] / 30.0)) + r.choice((0, 0, 1))
+            v = (size[0], size[1], pi, r.randrange(7), min(5, dk))
             layer.add(tree(v), x, y + 3)
 
 def scatter(layer, cls, mask_classes, n_per_tile, make, seed, avoid=None):

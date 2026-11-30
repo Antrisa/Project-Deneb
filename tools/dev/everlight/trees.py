@@ -154,9 +154,7 @@ def icons():
 
 
 if __name__ == '__main__':
-    tree(False, 3).save(os.path.join(ROOT, 'art', 'lunar', 'tree_duskwood.png'))
-    tree(True, 5).save(os.path.join(ROOT, 'art', 'lunar', 'tree_nightwood.png'))
-    farm_stages().save(os.path.join(ROOT, 'art', 'farm', 'crops', 'duskwood_tree.png'))
+    # the trees and farm stages are now drawn by trees2.py (29 Nov, with real volume); this writes only the icons
     path = os.path.join(ROOT, 'art', 'items.png')
     items = Image.open(path).convert('RGBA')
     n = items.width // 24
