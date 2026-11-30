@@ -47,6 +47,14 @@ const RESIDENTS := {
 	"Kit": ["Garrick and Saffi's kid", "Ervani.", "Summer 12"],
 	"Ix'ali": ["Armourer", "Zaa'sh.", "Summer 5"],
 	"Ooma": ["Curio trader", "Scyldar. Visits on Wednesdays and Saturdays.", "Summer 20"],
+	# Everlight Falls (29 Nov, docs: echo-landing-everlight-cast; Claude's placeholder birthdays, none shared)
+	"Wren": ["Hiker and mapmaker", "Ervani. Lives in Everlight Falls.", "Summer 15"],
+	"Tav'rin": ["Hunter (in training)", "Zaa'sh. Moro raised him; lives in Everlight Falls.", "Autumn 14"],
+	"Okko": ["Lumberjack", "Arachnay. Runs the saw shed in Everlight Falls.", "Winter 26"],
+	"Moro": ["Fisherman", "Scyldar. Runs the stream bar in Everlight Falls; Tav'rin's father.", "Spring 25"],
+	"Garo": ["Veteran explorer", "Scyldar. Knows Nightfall better than anyone alive.", "Winter 2"],
+	"Ilvessa": ["Village elder", "Vuultam. Kept Everlight's beacon lit through the storm.", "Autumn 1"],
+	"Corvin": ["Merchant", "Vuultam. Sells only what Everlight makes.", "Summer 24"],
 }
 
 # The datapad's map is a schematic of the station with seven places. Each game map belongs to one of them.
