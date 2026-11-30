@@ -2985,6 +2985,7 @@ func debug_free_flights(tell_partner: bool) -> void:
 
 # Shift+F7 (editor and debug builds): the covered fighter, for this player only, to try a co-op fight with two
 # different ships (Zachary, 29 Nov: "fly our own ships no matter the type"). Press it again for the first fighter.
+# It comes with two hired hands if you have no crew, so there's someone to send over in a boarding pod (30 Nov).
 func debug_other_ship() -> void:
 	if battle.open or ship_map.open:
 		_toast("Debug: change ships on the station, not out on a run")
@@ -2993,9 +2994,12 @@ func debug_other_ship() -> void:
 		ships_owned.append("covered_fighter")
 		covered_stage = COVERED_REPAIRS.size()
 		ship_hulls["covered_fighter"] = int(_ship_def("covered_fighter")["hull"])
+	if crew_roster.is_empty():
+		crew_roster.append({"id": "dax_debug", "name": "Dax", "kind": "human"})
+		crew_roster.append({"id": "rook_debug", "name": "Rook", "kind": "zaash"})
 	switch_ship("starter" if active_ship == "covered_fighter" else "covered_fighter")
 	ship_hull = _hull_max()
-	_toast("Debug: you fly %s now. It's yours alone; your partner keeps their own ship." % ("the covered fighter" if active_ship == "covered_fighter" else "your first fighter"))
+	_toast("Debug: you fly %s now. It's yours alone; your partner keeps their own ship." % ("the covered fighter, with Dax and Rook aboard" if active_ship == "covered_fighter" else "your first fighter"))
 
 
 # F6 (editor and debug builds only): the boarding test (Zachary, 22 Nov). The covered fighter with Freya and two
@@ -3437,6 +3441,7 @@ func _run_fight(enemy_id: String) -> void:
 		# co-op: one enemy for both ships (scripts/ship_battle.gd). The host's game sets the fight up and sends it.
 		# (Once the two games have come apart, each fights its own until the next stop you both pick.)
 		base["coop"] = true
+		base["boards"] = _enemy_boards(enemy_id)     # their pods go for whichever of the two ships has a crew
 		if link.is_host():
 			base["seed"] = randi()
 			run_rng.seed = int(base["seed"])
@@ -3732,6 +3737,11 @@ func _pay_covered() -> void:
 	_save_game()
 
 
+# Chernobog ships and the stronghold send boarding pods at a ship with a crew aboard.
+func _enemy_boards(enemy_id: String) -> bool:
+	return enemy_id.contains("rabble") or enemy_id == "pirate_stronghold"
+
+
 # Adds what this ship brings to a fight's settings: its upgraded definition, and on a crewed ship the crew, the
 # tether and enemy boarders from Chernobog ships.
 func _my_fight(base: Dictionary) -> Dictionary:
@@ -3745,7 +3755,7 @@ func _my_fight(base: Dictionary) -> Dictionary:
 		f["player_ship"] = active_ship
 		f["crew"] = _crew_for_run()
 		f["tether"] = bool(_ups().get("tether", false))
-		f["foe_pods"] = str(base.get("enemy", "")).contains("rabble") or str(base.get("enemy", "")) == "pirate_stronghold"
+		f["foe_pods"] = _enemy_boards(str(base.get("enemy", "")))
 	return f
 
 

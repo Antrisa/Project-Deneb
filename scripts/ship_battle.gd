@@ -207,6 +207,8 @@ var tether := false              # the emergency tether upgrade
 var e_pods := false              # they have boarding pods too
 var e_pod_charge := 0.0
 var pods_flying: Array = []      # {"mine", "t", "from" (ship px on the launching ship), "room", "crew"}
+                                 # (co-op, theirs: "side" is the ship it's going to, "me" or "partner")
+var _foe_pods: Array = []        # co-op guest: their pods in flight as the host's game has them: [t, from, room, side]
 var lost_words: Array = []       # who you lost, for the end of the fight
 var pod_tex: Texture2D
 var pod_rabble_tex: Texture2D
@@ -254,7 +256,6 @@ var _coop_t := 0.0               # seconds until this game's state next goes out
 var _coop_result := ""           # the result your partner has been told of
 var _coop_paused := false        # the pause your partner has been told of
 var _coop_hold := false          # ... and the hold
-var _foe_turn := 0               # the enemy's volleys so far, to share them between the two ships
 # A problem (Zachary, 29 Nov: "if there is a problem then we fight on our own and resync at the next beacon"):
 # nothing from your partner's game for this long and the fight splits. Each ship fights its own enemy from there.
 const COOP_QUIET := 6.0          # seconds, once their game has joined the fight
@@ -415,11 +416,12 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	_coop_result = ""
 	_coop_paused = false
 	_coop_hold = false
-	_foe_turn = 0
 	_coop_quiet = 0.0
 	_coop_heard = false
+	_foe_pods = []
 	if coop:
-		e_pods = false                   # no boarding either way in a co-op fight yet
+		# boarding in co-op (30 Nov): their pods go for whichever of the two ships carries a crew (_board_sides)
+		e_pods = bool(fight.get("boards", false)) or bool(fight.get("foe_pods", false)) or bool(foe.get("pods", false))
 		world.link.battle_send("hello", [my_def, true, str(fight.get("enemy", "")), int(fight.get("seed", 0))])
 	_fit_ships()
 	open = true
@@ -626,8 +628,11 @@ func _tick(delta: float) -> void:
 	_move_drone(delta)
 	_move_pods(delta)
 	_tick_fights(delta)
+	if coop_host and partner_in:
+		_coop_crew_tick(delta)       # your partner's boarders over there, and their boarders on your partner's ship
 	if not mirror:
 		_enemy_crew(delta)
+		_enemy_pod_tick(delta)
 	_my_crew_tick(delta)
 	_boarders_tick(delta)
 	_tick_doors(me_ship, delta)
@@ -709,15 +714,12 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 		else:
 			if loaded < stages:
 				continue
-			_foe_turn += 1
-			if coop and partner_in and _foe_turn % 2 == 0:
-				# co-op: every other volley is for your partner's ship. Their game flies it and lands it.
-				w["fired"] = 0.3
+			if coop and partner_in:
+				# co-op: every volley is fired at both ships at the same time (Zachary, 30 Nov: "to not make
+				# it too easy"). Your partner's game flies its own copy of the volley and lands it.
 				world.link.battle_send("volley", [list.find(w), float(w["charge"])])
-				_coop_tracer(list.find(w))
-			else:
-				w["target"] = _enemy_pick_room()
-				_fire(w, true)
+			w["target"] = _enemy_pick_room()
+			_fire(w, true)
 		w["charge"] = 0.0
 		w["want"] = stages
 		if data.has("chain"):
@@ -1603,11 +1605,15 @@ func _hurt_crew(room_id: String, dmg: int, where: Vector2) -> void:
 			c["hp"] = maxf(0.0, float(c["hp"]) - CREW_HIT * dmg)
 			if float(c["hp"]) <= 0.0:
 				_pop(where + Vector2(0, 10), "Crew down", Color("ffbeaa"))
+	if coop_host and partner_in:
+		_coop_send("roomhit", [room_id, dmg])     # your partner's boarders in that room get caught in it too
 	_count_crew(where)
 
 
 # How many of their crew are still standing; when none are, the fight is won.
 func _count_crew(_where: Vector2) -> void:
+	if _mirror():
+		return                       # co-op guest: the host's game counts them, and says when the fight is won
 	var standing := 0
 	for c2 in e_crew_list:
 		if float(c2["hp"]) > 0.0:
@@ -1615,6 +1621,7 @@ func _count_crew(_where: Vector2) -> void:
 	e_crew = standing
 	if e_crew == 0 and e_hull > 0 and result == "":
 		result = "won"
+		captured = true              # their crew is down and the ship is whole: it's yours (main.gd pays for it)
 		_end_boarding(false)
 		result_text = "Their crew is down" + _lost_line()
 		end_timer = 2.0
@@ -1844,7 +1851,22 @@ func _standing(c: Dictionary) -> bool:
 
 
 func _ship_of(side: String) -> Dictionary:
+	if side == "partner":
+		return partner_ship          # co-op: your partner's ship, built from the definition their game sent
 	return me_ship if side == "me" else foe
+
+
+# A point on one of the ships ("me", "foe", or "partner" for the partner's window), on the page.
+func _side_page(side: String, at: Vector2) -> Vector2:
+	if side == "partner":
+		return _fit(partner_ship, PARTNER_WIN, false) * at
+	return _on_page(side == "me", at)
+
+
+# The middle of a room on one of the ships, in that ship's own pixels.
+func _side_center(side: String, rid: String) -> Vector2:
+	var r: Rect2 = _room(_ship_of(side).get("rooms", []), rid).get("rect", Rect2(60, 40, 0, 0))
+	return r.get_center()
 
 
 func _make_my_crew() -> void:
@@ -1955,6 +1977,14 @@ func _people_on(side: String) -> Array:
 	for e in e_crew_list:
 		if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) == side:
 			out.append(e)
+	if coop and partner_in:
+		# your partner's crew: on their own ship (the host's game walks their boarders round them), and their
+		# boarders on the enemy ship beside yours
+		var theirs: String = "me" if side == "partner" else ("foe" if side == "foe" else "")
+		if theirs != "":
+			for pc in partner.get("crew", []):
+				if not bool(pc.get("gone", false)) and float(pc.get("hp", 0.0)) > 0.0 and str(pc.get("ship", "")) == theirs:
+					out.append(pc)
 	return out
 
 
@@ -2143,20 +2173,29 @@ func _intruded() -> Dictionary:
 		if _standing(c) and str(c["ship"]) == "foe":
 			var here: String = str(c["room"]) if str(c["room"]) != "" else str(c["last"])
 			out[here] = int(out.get(here, 0)) + 1
+	if coop and partner_in:
+		for pc in partner.get("crew", []):       # your partner's boarders count too: their crew go for both
+			if not bool(pc.get("gone", false)) and float(pc.get("hp", 0.0)) > 0.0 and str(pc.get("ship", "")) == "foe":
+				var there: String = str(pc.get("room", "")) if str(pc.get("room", "")) != "" else str(pc.get("last", ""))
+				out[there] = int(out.get(there, 0)) + 1
 	return out
 
 
 # A hit on your room hurts whoever is in it: your crew, and their boarders.
 func _hurt_aboard(room_id: String, dmg: int, where: Vector2) -> void:
 	var theirs := false
+	var mirror: bool = _mirror()
 	for c in my_crew:
 		if _standing(c) and str(c["ship"]) == "me" and str(c["room"]) == room_id:
 			c["hp"] = maxf(0.0, float(c["hp"]) - CREW_HIT * dmg)
 	for e in e_crew_list:
 		if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) == "me" and str(e["room"]) == room_id:
-			e["hp"] = maxf(0.0, float(e["hp"]) - CREW_HIT * dmg)
+			if not mirror:
+				e["hp"] = maxf(0.0, float(e["hp"]) - CREW_HIT * dmg)
 			theirs = true
-	if theirs:
+	if theirs and mirror:
+		_coop_send("ehurt", [room_id, dmg])       # co-op guest: their crew's health is the host's game's to change
+	elif theirs:
 		_count_crew(where)
 
 
@@ -2278,10 +2317,14 @@ func _tick_alarm(delta: float) -> void:
 
 
 func _tick_fights(delta: float) -> void:
+	# co-op guest: their crew's health, and who they're fighting, come from the host's game (_coop_crew_tick does
+	# for your partner's crew what this does for yours). Your own crew's health is always your game's.
+	var mirror: bool = _mirror()
 	for c in my_crew:
 		c["brawl"] = false
-	for e in e_crew_list:
-		e["brawl"] = false
+	if not mirror:
+		for e in e_crew_list:
+			e["brawl"] = false
 	if not crew_mode:
 		return
 	var downed := false
@@ -2292,7 +2335,8 @@ func _tick_fights(delta: float) -> void:
 			if float(e["hp"]) > 0.0 and not bool(e.get("walking", false)) and str(e.get("ship", "foe")) == str(c["ship"]) and str(e["room"]) == str(c["room"]):
 				# Garrick's 8, the Self-Defence Class: on your own deck your crew hit boarders half again as hard
 				var home_x: float = SELF_DEFENCE_X if str(c["ship"]) == "me" and bool(fight.get("self_defence", false)) else 1.0
-				e["hp"] = maxf(0.0, float(e["hp"]) - FIGHT_DPS * float(c.get("fight_x", 1.0)) * home_x * delta)
+				if not mirror:
+					e["hp"] = maxf(0.0, float(e["hp"]) - FIGHT_DPS * float(c.get("fight_x", 1.0)) * home_x * delta)
 				c["xp_fight"] = float(c.get("xp_fight", 0.0)) + delta
 				c["brawl"] = true
 				c["foe_x"] = (e["pos"] as Vector2).x
@@ -2368,9 +2412,12 @@ func _my_crew_tick(delta: float) -> void:
 				c["work"] = float(c["work"]) + delta
 				if float(c["work"]) >= SABOTAGE_TIME:
 					c["work"] = 0.0
-					e_sys[sname2]["damage"] = int(e_sys[sname2]["damage"]) + 1
-					_clip_power(e_sys)
-					_pop(_on_page(false, c["pos"]) + Vector2(0, -10), "Sabotage", GOLD)
+					if _mirror():
+						_coop_send("sabo", [sname2])     # co-op guest: the enemy's systems are the host's game's to change
+					else:
+						e_sys[sname2]["damage"] = int(e_sys[sname2]["damage"]) + 1
+						_clip_power(e_sys)
+						_pop(_on_page(false, c["pos"]) + Vector2(0, -10), "Sabotage", GOLD)
 					world.sfx("hit", 1.3, -6.0)
 			else:
 				c["work"] = 0.0
@@ -2453,7 +2500,7 @@ func _on_hatch(c: Dictionary) -> bool:
 
 
 func _can_launch() -> bool:
-	if coop or result != "" or _eff(sys, "pods") <= 0 or pod_charge < POD_TIME:
+	if result != "" or _eff(sys, "pods") <= 0 or pod_charge < POD_TIME:
 		return false
 	for c in my_crew:
 		if _on_hatch(c):
@@ -2495,9 +2542,35 @@ func _recall() -> void:
 	world.sfx("warp", 1.2, -6.0)
 
 
-# Their pod: two of their crew (never the pilot) fly over to one of your system rooms, whenever none of their
-# boarders are aboard.
-func _enemy_launch() -> void:
+# Their pod comes whenever none of their boarders are aboard a ship (and again once they're all down).
+func _enemy_pod_tick(delta: float) -> void:
+	if not e_pods or result != "":
+		return
+	var sides: Array = _board_sides()
+	if sides.is_empty():
+		return
+	for e in e_crew_list:
+		if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) != "foe":
+			return
+	e_pod_charge += delta
+	if e_pod_charge >= E_POD_TIME:
+		e_pod_charge = 0.0
+		_enemy_launch(str(sides[randi() % sides.size()]))
+
+
+# The ships their pod can go for: one with a crew aboard. Yours, and in a co-op fight your partner's.
+func _board_sides() -> Array:
+	var out: Array = []
+	if crew_mode:
+		out.append("me")
+	if coop_host and partner_in and bool(partner.get("crew_mode", false)) and not partner_ship.is_empty():
+		out.append("partner")
+	return out
+
+
+# Their pod: two of their crew (never the pilot) fly over to one of your system rooms (co-op: or one of your
+# partner's, side "partner").
+func _enemy_launch(side: String = "me") -> void:
 	var team: Array = []
 	for e in e_crew_list:
 		if team.size() >= 2:
@@ -2506,8 +2579,9 @@ func _enemy_launch() -> void:
 				and not bool(e.get("walking", false)) and str(e["home"]) != _sys_room("pilot"):
 			team.append(e)
 	var rooms: Array = []
-	for room in me_ship["rooms"]:
-		if sys.has(str(room["sys"])):
+	var systems: Dictionary = sys if side == "me" else partner.get("sys", {})
+	for room in _ship_of(side).get("rooms", []):
+		if systems.has(str(room["sys"])):
 			rooms.append(str(room["id"]))
 	if team.is_empty() or rooms.is_empty():
 		return
@@ -2516,10 +2590,13 @@ func _enemy_launch() -> void:
 	for e in team:
 		e["ship"] = "pod"
 		e["brawl"] = false
-	pods_flying.append({"mine": false, "t": 0.0, "from": from, "room": to, "crew": team})
+	pods_flying.append({"mine": false, "t": 0.0, "from": from, "room": to, "crew": team, "side": side})
 	_pop(_on_page(false, from) + Vector2(0, -12), "Boarding pod!", BAD)
 	world.sfx("sh_pod", 0.85)
-	world.sfx("sh_alarm", 1.0, -4.0)
+	if side == "me":
+		world.sfx("sh_alarm", 1.0, -4.0)
+	if coop_host and partner_in:
+		_coop_send("aboard", ["pod", "me" if side == "partner" else "partner"])     # (as their game sees it)
 
 
 func _move_pods(delta: float) -> void:
@@ -2530,7 +2607,7 @@ func _move_pods(delta: float) -> void:
 			left.append(pd)
 			continue
 		var mine: bool = pd["mine"]
-		var side: String = "foe" if mine else "me"
+		var side: String = "foe" if mine else str(pd.get("side", "me"))
 		var ship: Dictionary = _ship_of(side)
 		var rid: String = str(pd["room"])
 		var n := 1
@@ -2545,28 +2622,29 @@ func _move_pods(delta: float) -> void:
 			c["work"] = 0.0
 			_place_in(c, ship, side, rid, false)
 			n += 1
-		var where: Vector2 = _on_page(not mine, _room_center(not mine, rid))
+		var where: Vector2 = _side_page(side, _side_center(side, rid))
 		blasts.append({"pos": where, "t": 0.0, "k": _ship_scale(not mine)})
 		_pop(where + Vector2(0, -14), "Boarded!" if mine else "Boarders!", GOLD if mine else BAD)
 		world.sfx("hit", 0.8)
+		if side == "partner":
+			_coop_send("aboard", ["boarded", rid])        # their game shows it on its own ship
+		elif mine and _mirror():
+			_coop_send("aboard", ["theirs", rid])         # (a host's own "Boarded!" reaches its partner with the fx)
 	pods_flying = left
+	if coop and partner_in:
+		# pods flown by your partner's game (theirs, and on a guest's game the enemy's): between two of their
+		# messages they keep moving here, so they don't fly in steps
+		for pp in partner.get("pods", []):
+			pp[0] = float(pp[0]) + delta / POD_FLIGHT
+		for ep in _foe_pods:
+			ep[0] = float(ep[0]) + delta / POD_FLIGHT
 
 
 # Their boarders on your ship: wreck the system in the room they're in, then go on to the next working one; they
 # fight anyone of yours they meet (_tick_fights). Their pod comes again once they're all down.
 func _boarders_tick(delta: float) -> void:
-	if not crew_mode:
-		return
-	if e_pods and result == "":
-		var aboard := false
-		for e in e_crew_list:
-			if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) != "foe":
-				aboard = true
-		if not aboard:
-			e_pod_charge += delta
-			if e_pod_charge >= E_POD_TIME:
-				e_pod_charge = 0.0
-				_enemy_launch()
+	if not crew_mode or _mirror():
+		return                       # (co-op guest: the host's game moves their boarders, _coop_crew_tick)
 	var hurt := false
 	for i in range(e_crew_list.size()):
 		var e: Dictionary = e_crew_list[i]
@@ -2599,19 +2677,23 @@ func _boarders_tick(delta: float) -> void:
 		_count_crew(_on_page(true, (me_ship["size"] as Vector2) / 2.0))
 
 
-# The nearest room of yours with a system still working, or the cockpit.
-func _boarder_target(e: Dictionary) -> String:
+# The nearest room of yours with a system still working, or the cockpit. (Co-op: ship and systems are your
+# partner's when the boarder is on their ship.)
+func _boarder_target(e: Dictionary, ship: Dictionary = {}, systems: Dictionary = {}) -> String:
+	if ship.is_empty():
+		ship = me_ship
+		systems = sys
 	var best := ""
 	var best_d := INF
-	for room in me_ship["rooms"]:
+	for room in ship["rooms"]:
 		var sname: String = str(room["sys"])
-		if not sys.has(sname) or int(sys[sname]["damage"]) >= int(sys[sname]["max"]):
+		if not systems.has(sname) or int(systems[sname]["damage"]) >= int(systems[sname]["max"]):
 			continue
 		var d: float = (room["rect"] as Rect2).get_center().distance_to(e["pos"])
 		if d < best_d:
 			best_d = d
 			best = str(room["id"])
-	if best == "" and not _room(me_ship["rooms"], "cockpit").is_empty():
+	if best == "" and not _room(ship["rooms"], "cockpit").is_empty():
 		best = "cockpit"
 	return best
 
@@ -2654,8 +2736,6 @@ func _crew_click(id: String, p: Vector2, left: bool) -> bool:
 
 
 func _launch_why() -> String:
-	if coop:
-		return "No boarding in co-op fights yet"
 	if _eff(sys, "pods") <= 0:
 		return "The pods need power"
 	if pod_charge < POD_TIME:
@@ -2742,9 +2822,19 @@ func _paint_people(on_me: bool, xf: Transform2D, k: float) -> void:
 	var ship: Dictionary = _ship_of(side)
 	var fires: Dictionary = my_fires if on_me else foe_fires
 	if on_me:
+		# their boarders: on your ship, or (while your partner's window is being painted) on your partner's
+		var tag: String = "partner" if _painting_partner else "me"
 		for e in e_crew_list:
-			if str(e.get("ship", "foe")) == "me":
+			if str(e.get("ship", "foe")) == tag:
 				_paint_person(ship, xf, k, e, str(e.get("kind", "rabble_pirate")), false, BAD, fires)
+	elif coop and partner_in and not _painting_partner:
+		# your partner's boarders on the enemy ship, with a bar in their colour under their feet
+		for pc in partner.get("crew", []):
+			if bool(pc.get("gone", false)) or str(pc.get("ship", "")) != "foe":
+				continue
+			var feet: Vector2 = xf * (pc["pos"] as Vector2)
+			screen.rect(Rect2(feet + Vector2(-3.0, 4.0) * k, Vector2(6.0 * k, maxf(1.0, k))), world.link.partner_colour)
+			_paint_person(ship, xf, k, pc, str(pc.get("kind", "human")), false, GOOD, fires)
 	for i in range(my_crew.size()):
 		var c: Dictionary = my_crew[i]
 		if bool(c["gone"]) or str(c["ship"]) != side:
@@ -2790,32 +2880,52 @@ func _paint_bolt(c: Dictionary, xf: Transform2D, k: float) -> void:
 func _paint_pods() -> void:
 	for pd in pods_flying:
 		var mine: bool = pd["mine"]
-		var t: float = clampf(float(pd["t"]), 0.0, 1.0)
-		var a: Vector2 = _on_page(mine, pd["from"])
-		var b: Vector2 = _on_page(not mine, _room_center(not mine, str(pd["room"])))
-		var out_x: float = (MY_WIN.end.x - 3.0) if mine else (FOE_WIN.position.x + 3.0)
-		var in_x: float = (FOE_WIN.position.x + 3.0) if mine else (MY_WIN.end.x - 3.0)
-		var leave := Vector2(out_x, a.y)
-		var enter := Vector2(in_x, lerpf(b.y, a.y, 0.25))
-		var first: float = a.distance_to(leave)
-		var split: float = first / maxf(1.0, first + enter.distance_to(b))
-		var head: Vector2
-		var dir: Vector2
-		if t < split:
-			head = a.lerp(leave, t / maxf(0.001, split))
-			dir = (leave - a).normalized()
-		else:
-			head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
-			dir = (b - enter).normalized()
-		var tex: Texture2D = pod_tex if mine else pod_rabble_tex
-		var sc: float = _ship_scale(mine) / 2.0
-		if tex == null:
-			screen.circle(head, 4.0, GOOD if mine else BAD)
-			continue
-		var frame: int = int(Time.get_ticks_msec() / 70) % 2
-		var flip: float = -1.0 if dir.x < 0.0 else 1.0
-		var m := Transform2D(dir.angle(), Vector2(sc, sc * flip), 0.0, head) * Transform2D(0.0, Vector2(-44, -11))
-		screen.texture_xf(tex, m, Rect2(frame * 58, 0, 58, 22))
+		var side: String = "foe" if mine else str(pd.get("side", "me"))
+		_paint_pod(float(pd["t"]), _on_page(mine, pd["from"]), _side_page(side, _side_center(side, str(pd["room"]))),
+				PARTNER_WIN if side == "partner" else MY_WIN, mine)
+	if not coop or not partner_in or partner_ship.is_empty():
+		return
+	# your partner's pods on their way over (from their pod room)
+	var bay := Vector2(60, 40)
+	for room in partner_ship.get("rooms", []):
+		if str(room["sys"]) == "pods":
+			bay = (room["rect"] as Rect2).get_center()
+	for pp in partner.get("pods", []):
+		_paint_pod(float(pp[0]), _side_page("partner", bay), _side_page("foe", _side_center("foe", str(pp[1]))), PARTNER_WIN, true)
+	# a guest's game: the enemy's pods, which the host's game flies
+	for ep in _foe_pods:
+		var to: String = str(ep[3])
+		_paint_pod(float(ep[0]), _on_page(false, ep[1]), _side_page(to, _side_center(to, str(ep[2]))),
+				PARTNER_WIN if to == "partner" else MY_WIN, false)
+
+
+# One pod: from a on the page to b. Yours (and your partner's) leave the right edge of their window (near) and come
+# in at the enemy window's left edge; theirs go the other way.
+func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool) -> void:
+	var t: float = clampf(time, 0.0, 1.0)
+	var out_x: float = (near.end.x - 3.0) if mine else (FOE_WIN.position.x + 3.0)
+	var in_x: float = (FOE_WIN.position.x + 3.0) if mine else (near.end.x - 3.0)
+	var leave := Vector2(out_x, a.y)
+	var enter := Vector2(in_x, lerpf(b.y, a.y, 0.25))
+	var first: float = a.distance_to(leave)
+	var split: float = first / maxf(1.0, first + enter.distance_to(b))
+	var head: Vector2
+	var dir: Vector2
+	if t < split:
+		head = a.lerp(leave, t / maxf(0.001, split))
+		dir = (leave - a).normalized()
+	else:
+		head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
+		dir = (b - enter).normalized()
+	var tex: Texture2D = pod_tex if mine else pod_rabble_tex
+	var sc: float = _ship_scale(mine) / 2.0
+	if tex == null:
+		screen.circle(head, 4.0, GOOD if mine else BAD)
+		return
+	var frame: int = int(Time.get_ticks_msec() / 70) % 2
+	var flip: float = -1.0 if dir.x < 0.0 else 1.0
+	var m := Transform2D(dir.angle(), Vector2(sc, sc * flip), 0.0, head) * Transform2D(0.0, Vector2(-44, -11))
+	screen.texture_xf(tex, m, Rect2(frame * 58, 0, 58, 22))
 
 
 # The crew panel (instead of "Aboard"): each crew member with their health and what they're doing (click to pick
@@ -3387,8 +3497,8 @@ func _paint_enemy() -> void:
 		s.texture_xf(enemy_frame_tex, _art_xf(foe, xf))
 	_paint_shield(false, xf, size, k, e_layers)
 	_paint_doors(foe, xf, k, false)
-	# your boarders on their ship
-	if crew_mode:
+	# your boarders on their ship (and your partner's)
+	if crew_mode or (coop and partner_in):
 		_paint_people(false, xf, k)
 	# their crew: red at stations, orange when repairing, a health bar once hurt
 	for c in e_crew_list:
@@ -3906,14 +4016,27 @@ func _paint_status() -> void:
 # doesn't run it at all (_mirror). So:
 # - a guest's shots fly on the guest's screen, and when one arrives the host's game lands it (land, beam) and sends
 #   back what happened over the enemy (fx) for the guest to see;
-# - the enemy's volleys go to each ship in turn; one meant for the guest is flown and landed by the guest's game
-#   (volley), against its own shields and evasion;
+# - the enemy fires every volley at both ships at the same time (30 Nov; it was each ship in turn before, which
+#   halved what each ship took). The guest's copy is flown and landed by the guest's game (volley), against its
+#   own shields and evasion, aimed at a room of its own choosing;
 # - each game sends its own ship as it stands (me) for the other's partner window, which is _paint_my_window
 #   painted again with the partner's ship put in your own ship's place for the length of the call;
 # - the pause is shared; a menu, a talk or a surrender offer open on one game holds the other;
 # - a ship that is beaten or folds away leaves (out), and the other fights on. If the host's ship leaves, the
 #   guest's game runs the enemy from there, from the state it last had.
-# No boarding either way yet (pods are off in a co-op fight). The host answers a surrender offer.
+# The host answers a surrender offer.
+# Boarding (30 Nov). Each game keeps its own crew: where they walk, their health, their pod. The host's game keeps
+# the enemy's crew, wherever they are. So:
+# - your boarders walk the enemy ship on your own game and show on your partner's from your state (me); their
+#   crew go for both sets of boarders (_intruded), and one of theirs in a room with boarders from both ships
+#   hurts one from each;
+# - the harm your crew do to theirs is done on the host's game: its own crew's in _tick_fights, a guest's crew's
+#   in _coop_crew_tick, from the guest's state. A guest's sabotage goes across (sabo), and a hit on an enemy room
+#   comes back (roomhit) so the guest's boarders are caught in it;
+# - their pod goes for either ship that carries a crew (_board_sides). On a guest's ship the host's game walks
+#   them (it has the guest's ship from hello and its fires, air and systems from me), and sends each system they
+#   wreck (aboard sab); the guest's game takes the damage, and its crew fight them as they would alone;
+# - when a ship leaves the fight, their boarders on it go with it, and a pod on its way there turns back.
 # Each player flies their own ship, whatever its type: its definition goes across in hello, upgrades and all.
 # If the two games lose each other (nothing heard for COOP_QUIET seconds, or they turn out to be in different
 # fights), the fight splits: each ship fights its own enemy from the state it has, the run is marked apart
@@ -3924,10 +4047,17 @@ func _paint_status() -> void:
 #                                        which fight this is (two games in different fights split at once)
 #   me     [state]                       your ship as it stands, eight times a second
 #   foe    [state]                       host: the enemy as it stands
-#   volley [gun, charge]                 host: the enemy fires this gun at the guest's ship
+#   volley [gun, charge]                 host: the enemy fires this gun (at the guest's ship as well as its own)
 #   land   [shot]                        guest: one of its shots has reached the enemy
 #   beam   [room, damage, fire, where]   guest: its beam crosses that room
 #   fx     [list]                        host: words, blasts and shield ripples over the enemy
+#   sabo   [system]                      guest: one of its boarders has wrecked a bar of that enemy system
+#   ehurt  [room, damage]                guest: a hit on that room of its ship caught their boarders in it
+#   roomhit [room, damage]               host: that enemy room was hit (the guest's boarders in it are hurt)
+#   aboard [what, room]                  boarding news: "pod" (theirs is on its way; room is "me" if it's coming
+#                                        for you), "boarded" (it has reached that room of yours), "sab" (their
+#                                        boarders wrecked a bar of that room's system), "theirs" (a guest's pod
+#                                        has reached that enemy room)
 #   pause  [on]   hold [on]
 #   result [what, hull, words, captured] host: won, escaped or spared
 #   out    [why]                         this ship has left the fight: lost or fled
@@ -3984,9 +4114,14 @@ func _coop_my_state() -> Dictionary:
 	var doors: Array = []
 	for d in me_ship.get("door_list", []):
 		doors.append([bool(d["open"]), float(d["pass"])])
+	var flying: Array = []               # your pods on their way over: [how far, the room they're going to]
+	for pd in pods_flying:
+		if bool(pd["mine"]):
+			flying.append([float(pd["t"]), str(pd["room"])])
 	return {"hull": hull, "hull_max": hull_max, "layers": layers, "uplink": uplink, "sys": sys, "w": weapons,
 		"fires": my_fires, "air": my_air, "crew": my_crew, "crew_mode": crew_mode, "drone": drone_pos,
-		"drone_room": drone_room, "drone_work": drone_work, "doors": doors, "lose_t": lose_t, "jump_t": jump_t}
+		"drone_room": drone_room, "drone_work": drone_work, "doors": doors, "lose_t": lose_t, "jump_t": jump_t,
+		"pods": flying, "sd": bool(fight.get("self_defence", false))}
 
 
 # The enemy, whole, for a guest's game to show (and to carry on from if the host's ship leaves).
@@ -3994,9 +4129,13 @@ func _coop_foe_state() -> Dictionary:
 	var doors: Array = []
 	for d in foe.get("door_list", []):
 		doors.append([bool(d["open"]), float(d["pass"])])
+	var flying: Array = []               # their pods in flight: [how far, from, the room, the ship it's going to]
+	for pd in pods_flying:
+		if not bool(pd["mine"]):
+			flying.append([float(pd["t"]), pd["from"], str(pd["room"]), str(pd.get("side", "me"))])
 	return {"hull": e_hull, "layers": e_layers, "jam": e_shield_jam, "sys": e_sys, "w": e_weapons, "crew": e_crew_list,
 		"fires": foe_fires, "gas": foe_gas, "air": foe_air, "doors": doors, "flee": e_flee, "asked": surrender_asked,
-		"repair": e_room_repair, "turn": _foe_turn}
+		"repair": e_room_repair, "pods": flying, "pod_t": e_pod_charge}
 
 
 func _coop_take_foe(st: Dictionary) -> void:
@@ -4014,7 +4153,6 @@ func _coop_take_foe(st: Dictionary) -> void:
 	e_flee = float(st["flee"])
 	surrender_asked = bool(st["asked"])
 	e_room_repair = st["repair"]
-	_foe_turn = int(st["turn"])
 	var doors: Array = st["doors"]
 	var list: Array = foe.get("door_list", [])
 	for i in mini(doors.size(), list.size()):
@@ -4024,7 +4162,17 @@ func _coop_take_foe(st: Dictionary) -> void:
 	for c in e_crew_list:
 		if float(c["hp"]) > 0.0:
 			standing += 1
+		# which ship one of their crew is on is written from the host's side: "me" there is your partner's ship here
+		var on: String = str(c.get("ship", "foe"))
+		if on == "me":
+			c["ship"] = "partner"
+		elif on == "partner":
+			c["ship"] = "me"
 	e_crew = standing
+	e_pod_charge = float(st.get("pod_t", 0.0))
+	_foe_pods = st.get("pods", [])
+	for ep in _foe_pods:
+		ep[3] = "partner" if str(ep[3]) == "me" else "me"
 
 
 # Host: what has just happened over the enemy (words, blasts, shield ripples), for the guest's screen. Places go
@@ -4125,6 +4273,31 @@ func coop_got(what: String, args: Array) -> void:
 					"shield":
 						shield_hits.append({"mine": false, "pos": at, "t": 0.0, "told": true})
 						world.sfx("sh_shield", 1.15, -4.0)
+		"sabo":
+			# guest: one of its boarders has wrecked a bar of that system
+			var wrecked := str(args[0])
+			if _mirror() or result != "" or not e_sys.has(wrecked):
+				return
+			if int(e_sys[wrecked]["damage"]) < int(e_sys[wrecked]["max"]):
+				e_sys[wrecked]["damage"] = int(e_sys[wrecked]["damage"]) + 1
+				_clip_power(e_sys)
+				_pop(_on_page(false, _room_center(false, _sys_room(wrecked))) + Vector2(0, -10), "Sabotage", GOLD)
+				world.sfx("hit", 1.3, -6.0)
+		"ehurt":
+			# guest: a hit on one of its rooms caught their boarders in it
+			if _mirror() or result != "":
+				return
+			for e in e_crew_list:
+				if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) == "partner" and str(e["room"]) == str(args[0]):
+					e["hp"] = maxf(0.0, float(e["hp"]) - CREW_HIT * int(args[1]))
+			_count_crew(_on_page(false, (foe["size"] as Vector2) / 2.0))
+		"roomhit":
+			# host: that room of the enemy ship has been hit; your boarders in it get caught in it
+			for mc in my_crew:
+				if _standing(mc) and str(mc["ship"]) == "foe" and str(mc["room"]) == str(args[0]):
+					mc["hp"] = maxf(0.0, float(mc["hp"]) - CREW_HIT * int(args[1]))
+		"aboard":
+			_coop_aboard(str(args[0]), str(args[1]))
 		"pause":
 			paused = bool(args[0])
 			_coop_paused = paused
@@ -4175,6 +4348,7 @@ func coop_partner_gone(why: String = "") -> void:
 		return
 	partner_in = false
 	partner_hold = false
+	_coop_boarders_left()
 	if result == "":
 		if world.link != null and world.link.is_guest():
 			world.link.own_pay = true    # the enemy is this game's to run from here, and what it leaves is counted here
@@ -4183,9 +4357,128 @@ func coop_partner_gone(why: String = "") -> void:
 		_pop(PARTNER_WIN.get_center(), words, GOLD)
 
 
-# The enemy fires on your partner's ship (their game flies the shots): nothing to draw here yet but the gun's kick.
-func _coop_tracer(_gun: int) -> void:
-	pass
+# Your partner's ship has left: their crew who were aboard it went with it (they count as down), and a pod of
+# theirs on its way there turns back. On a guest's game, which runs the enemy from here, their crew caught in a
+# pod the host's game was flying go back to their stations.
+func _coop_boarders_left() -> void:
+	var lost := false
+	for e in e_crew_list:
+		if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) == "partner":
+			e["hp"] = 0.0
+			e["down_said"] = true
+			lost = true
+	var keep: Array = []
+	for pd in pods_flying:
+		if not bool(pd["mine"]) and str(pd.get("side", "me")) == "partner":
+			for e in pd["crew"]:
+				_coop_back_to_post(e)
+		else:
+			keep.append(pd)
+	pods_flying = keep
+	if not coop_host:
+		_foe_pods = []
+		for e in e_crew_list:
+			if float(e["hp"]) > 0.0 and str(e.get("ship", "foe")) == "pod":
+				_coop_back_to_post(e)
+	if lost and result == "":
+		_count_crew(_on_page(false, (foe["size"] as Vector2) / 2.0))
+
+
+func _coop_back_to_post(e: Dictionary) -> void:
+	e["ship"] = "foe"
+	e["task"] = "station"
+	e["target"] = e["home"]
+	e["work"] = 0.0
+	_place_in(e, foe, "foe", str(e["home"]), true)
+
+
+# Host, each tick of a co-op fight: the crew business that involves your partner's ship. Only the host's game can
+# settle it, because it runs the enemy and their crew.
+# - Your partner's crew trade blows with theirs: their boarders on the enemy ship, and their crew at home against
+#   boarders. The harm to the enemy's crew is done here; the harm to your partner's crew is done by their own
+#   game, which keeps their health.
+# - Their boarders on your partner's ship walk, choke, burn and wreck systems here, from your partner's ship as
+#   their game last sent it. Each bar wrecked goes across (aboard sab) and their game takes the damage.
+func _coop_crew_tick(delta: float) -> void:
+	var downed := false
+	for pc in partner.get("crew", []):
+		if bool(pc.get("gone", false)) or float(pc.get("hp", 0.0)) <= 0.0 or bool(pc.get("walking", false)):
+			continue
+		var on: String = str(pc.get("ship", ""))
+		var tag: String = "foe" if on == "foe" else ("partner" if on == "me" else "")
+		if tag == "" or str(pc.get("room", "")) == "":
+			continue
+		for e in e_crew_list:
+			if float(e["hp"]) <= 0.0 or bool(e.get("walking", false)) or str(e.get("ship", "foe")) != tag \
+					or str(e["room"]) != str(pc["room"]):
+				continue
+			var home_x: float = SELF_DEFENCE_X if tag == "partner" and bool(partner.get("sd", false)) else 1.0
+			e["hp"] = maxf(0.0, float(e["hp"]) - FIGHT_DPS * float(pc.get("fight_x", 1.0)) * home_x * delta)
+			e["brawl"] = true
+			e["foe_x"] = (pc["pos"] as Vector2).x
+			e["foe_pos"] = pc["pos"]
+			if float(e["hp"]) <= 0.0:
+				downed = true
+				if not bool(e.get("down_said", false)):
+					e["down_said"] = true
+					_pop(_side_page(tag, e["pos"]) + Vector2(0, -10), "Down", Color("ffbeaa"))
+			break
+	if not partner_ship.is_empty():
+		var p_sys: Dictionary = partner.get("sys", {})
+		var p_air: Dictionary = partner.get("air", {})
+		var p_fires: Dictionary = partner.get("fires", {})
+		for e in e_crew_list:
+			if float(e["hp"]) <= 0.0 or str(e.get("ship", "foe")) != "partner":
+				continue
+			_move_person(e, partner_ship, "partner", delta, false)
+			var here: String = str(e["room"]) if str(e["room"]) != "" else str(e["last"])
+			if float(p_air.get(here, 1.0)) < AIR_THIN:
+				e["hp"] = maxf(0.0, float(e["hp"]) - AIR_CHOKE * delta)
+			if p_fires.has(here):
+				e["hp"] = maxf(0.0, float(e["hp"]) - FIRE_CREW * delta)
+			if float(e["hp"]) <= 0.0:
+				downed = true
+				continue
+			if bool(e["walking"]) or str(e["room"]) == "" or bool(e.get("brawl", false)):
+				continue
+			var sname: String = str(_room(partner_ship["rooms"], str(e["room"])).get("sys", ""))
+			if p_sys.has(sname) and int(p_sys[sname]["damage"]) < int(p_sys[sname]["max"]):
+				e["work"] = float(e.get("work", 0.0)) + delta
+				if float(e["work"]) >= SABOTAGE_TIME:
+					e["work"] = 0.0
+					_coop_send("aboard", ["sab", str(e["room"])])
+			else:
+				var next: String = _boarder_target(e, partner_ship, p_sys)
+				if next != "" and next != str(e["target"]):
+					e["target"] = next
+	if downed:
+		_count_crew(_on_page(false, (foe["size"] as Vector2) / 2.0))
+
+
+# Boarding news from your partner's game (see "aboard" in the list of messages above).
+func _coop_aboard(what: String, rid: String) -> void:
+	match what:
+		"pod":
+			world.sfx("sh_pod", 0.85)
+			if rid == "me":
+				world.sfx("sh_alarm", 1.0, -4.0)
+		"boarded":
+			var where: Vector2 = _on_page(true, _room_center(true, rid))
+			blasts.append({"pos": where, "t": 0.0, "k": _ship_scale(true), "told": true})
+			_pop(where + Vector2(0, -14), "Boarders!", BAD)
+			world.sfx("hit", 0.8)
+		"sab":
+			var sname: String = str(_room(me_ship["rooms"], rid).get("sys", ""))
+			if result == "" and sys.has(sname) and int(sys[sname]["damage"]) < int(sys[sname]["max"]):
+				sys[sname]["damage"] = int(sys[sname]["damage"]) + 1
+				_clip_power(sys)
+				_pop(_on_page(true, _room_center(true, rid)) + Vector2(0, -10), "Sabotage!", BAD)
+				world.sfx("hurt", 1.2, -6.0)
+		"theirs":
+			var at: Vector2 = _on_page(false, _room_center(false, rid))
+			blasts.append({"pos": at, "t": 0.0, "k": _ship_scale(false), "told": true})
+			pops.append({"pos": at + Vector2(0, -14), "text": "Partner aboard!", "t": 0.0, "color": GOLD, "told": true})
+			world.sfx("hit", 0.8)
 
 
 # Your partner's ship, in its window under yours: _paint_my_window, with their ship in your ship's place while it
