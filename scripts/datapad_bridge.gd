@@ -737,6 +737,12 @@ func _sector_refresh() -> void:
 	for g in world.hotel.people.on_map(area):
 		people.append([(g[0] as Vector2) * _sector_tiles_to_map, str(g[1]), "guest"])
 	pad.sector_people = people
+	# (30 Nov) whose each place is, and whether they're in now, for the Map page's hover cards
+	var open := {}
+	for label in MARK_KEEPER:
+		var k: String = MARK_KEEPER[label]
+		open[label] = [k, world._in_shop(k) if world.SHOP_AT.has(k) else world._at_workplace(k)]
+	pad.sector_open = open
 	# Wren's Trailblazer perk: the forage that's ready to pick, as small green dots
 	var forage: Array = []
 	if world._flag("perk_trailblazer"):
@@ -747,6 +753,12 @@ func _sector_refresh() -> void:
 				var label: String = str(ItemData.ITEMS[nm]["name"]) if ItemData.ITEMS.has(nm) else nm
 				forage.append([(t["pos"] as Vector2) * _sector_tiles_to_map, label])
 	pad.sector_forage = forage
+
+
+# The places on the map that are somebody's: the Map page's cards say who and whether they're in.
+const MARK_KEEPER := {"Bram's supplies": "Bram", "Sesska's textiles": "Sesska", "Rusk's bar": "Rusk",
+	"Tobbin's workshop": "Tobbin", "Armoury": "Ix'ali", "Medbay": "Maren", "Mess hall": "Jasper",
+	"Engineering bay": "Tikka", "Library": "Owen", "Iron bay": "Job"}
 
 
 # One label per place: a doorway and a map mark with the same name, or two ends of one wide door, once.

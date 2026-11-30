@@ -114,6 +114,7 @@ var sector_size := Vector2.ZERO          # the picture's size here, in datapad p
 var sector_marks: Array = []             # [position on the picture, label]
 var sector_people: Array = []            # [position, name]
 var sector_forage: Array = []            # [position, item name]: ripe forage, with Wren's Trailblazer perk
+var sector_open: Dictionary = {}         # place label -> [whose it is, in now] (30 Nov: the Map page's cards)
 var sector_you := Vector2(-1, -1)
 var mark_index := -1
 var mark_page := 0
@@ -442,7 +443,7 @@ func refresh() -> void:
 	for h in hits:
 		if h[0] == _focus_id or (h[0] == _hover_id and page != "Relics"):     # the Reliquary has its own glow
 			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
-	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage","Skills","Relics"] and geode_finds.is_empty(): _page_tip()
+	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage","Skills","Relics","Map"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
@@ -1260,13 +1261,7 @@ func _sector_page() -> void:
 		var fk:=_hover_id.trim_prefix("forage/").to_int()
 		if fk<sector_forage.size(): shown=str(sector_forage[fk][1]); shown_at=sector_forage[fk][0]
 	elif _hover_id.begins_with("mark/") or _hover_id.begins_with("person/"):
-		if _hover_id.begins_with("mark/"):
-			var k:=_hover_id.trim_prefix("mark/").to_int()
-			if k<sector_marks.size(): shown=str(sector_marks[k][1]); shown_at=sector_marks[k][0]
-		else:
-			shown=_hover_id.trim_prefix("person/")
-			for person in sector_people:
-				if str(person[1])==shown: shown_at=person[0]
+		pass     # (30 Nov) a card by the pointer says who and what's there (_map_tip)
 	elif mark_index>=0 and mark_index<sector_marks.size():
 		shown=str(sector_marks[mark_index][1])
 		shown_at=sector_marks[mark_index][0]
@@ -2529,6 +2524,8 @@ func _page_tip() -> void:
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
 	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
 	elif page=="Shipping" and kind=="shipslot": _ship_tip(arg.to_int())
+	elif page=="Map" and kind=="mark" and _hover_id!="": _map_place_tip(arg.to_int())
+	elif page=="Map" and kind=="person" and _hover_id!="": _map_person_tip(arg)
 	elif page=="Relics" and kind=="relicstar": _relic_star_tip(arg.get_slice(":",0).to_int(),arg.get_slice(":",1).to_int())
 	elif page=="Relics" and kind=="relicbundle": _relic_bundle_tip(arg.to_int())
 	elif page=="Skills" and kind=="skillrow": _skill_tip(arg.to_int(),0)
@@ -3309,3 +3306,47 @@ func _relic_star_tip(bi: int, s: int) -> void:
 		rows.append(["pair", "YOU HAVE", str(int(it[3])), TIP_GOOD if int(it[3]) >= need - given else TIP_TEXT])
 		rows.append(["text", "Give it at the Custodian's crystal.", TIP_DIM])
 	_tip(rows, 220)
+
+
+# ---------------------------------------------------------------- the Map page's cards (30 Nov)
+# Point at a place: whose it is and whether they're in, and who's near it now. Point at someone: who they are,
+# their hearts and whether you've talked today (the hotel's guests: just that they're a guest).
+func _map_place_tip(k: int) -> void:
+	if k<0 or k>=sector_marks.size(): return
+	var label:=str(sector_marks[k][1])
+	var at:Vector2=sector_marks[k][0]
+	var rows:Array=[["title",label]]
+	if sector_open.has(label):
+		var who:=str(sector_open[label][0])
+		var inn:=bool(sector_open[label][1])
+		rows.append(["pair",who.to_upper(),"In now" if inn else "Not in",TIP_GOOD if inn else TIP_DIM])
+	var near:Array=[]
+	for person in sector_people:
+		if (person[0] as Vector2).distance_to(at)<26.0: near.append(str(person[1]))
+	if not near.is_empty():
+		rows.append(["rule"])
+		rows.append(["pair","NEAR IT",", ".join(near),TIP_TEXT])
+	_tip(rows,220)
+
+func _map_person_tip(who: String) -> void:
+	var rows:Array=[["title",who]]
+	var guest:=false
+	for person in sector_people:
+		if str(person[1])==who and person.size()>2 and str(person[2])=="guest": guest=true
+	if guest:
+		rows.append(["sub","HOTEL GUEST",APRICOT])
+		_tip(rows,200)
+		return
+	for c in crew:
+		if str(c[0])==who:
+			rows.append(["sub",str(c[1]).to_upper()])
+			var info:=_crew_facts(c)
+			var cap:=10 if info.get("dating",false) else 8
+			rows.append(["hearts",clampi(int(c[3]),0,cap),cap,10 if info.get("romance",false) else 8])
+			rows.append(["pair","TALKED","Today" if info.get("talked",false) else "Not today",TIP_TEXT])
+			var bday:=str(info.get("birthday",""))
+			if bday=="%s %d"%[season,calendar_day]: rows.append(["text","Birthday today!",APRICOT])
+			_tip(rows,210)
+			return
+	rows.append(["sub","NOT MET YET"])
+	_tip(rows,200)
