@@ -306,13 +306,55 @@ func set_storage(chest_list: Array, bag_list: Array) -> void:
 	if page == "Storage": refresh()
 
 var _recap_t := 0.0
+# The tally (30 Nov, Zachary: "so its not static ... you see the money go up and hear sounds"): each line counts up
+# in turn with a ticking sound and lands with a coin; then the total counts up and lands with a chime. A click on
+# Continue while it runs shows it all at once. The hotel's stars move once the tally is done.
+var _tally_t := 0.0
+var _tally_tick := 0.0
+const TALLY_GAP := 0.45
+const TALLY_LINE := 0.4
+const TALLY_TOTAL := 0.8
+
+func _tally_start(i: int) -> float:
+	return 0.3+(recap_cats.size()*TALLY_GAP+0.2 if i<0 else i*TALLY_GAP)
+func _tally_dur(i: int) -> float:
+	return TALLY_TOTAL if i<0 else TALLY_LINE
+func _tally_end() -> float:
+	return _tally_start(-1)+TALLY_TOTAL
+func _tally_k(i: int) -> float:
+	return clampf((_tally_t-_tally_start(i))/_tally_dur(i),0.0,1.0)
+func _tally_shown(i: int, amount: int) -> int:
+	return roundi(amount*(1.0-pow(1.0-_tally_k(i),3.0)))
+func _recap_total() -> int:
+	var total:=0
+	for c in recap_cats: total+=int(c["total"])
+	return total
+
 func _recap_tick(delta: float) -> void:
+	if _tally_t<_tally_end():
+		var before:=_tally_t
+		_tally_t+=delta
+		var counting:=false
+		for i in range(-1,recap_cats.size()):
+			var amount:=_recap_total() if i<0 else int(recap_cats[i]["total"])
+			if amount<=0: continue
+			var land:=_tally_start(i)+_tally_dur(i)
+			if before<land and _tally_t>=land: ui_sound.emit("recipe_new" if i<0 else "coin")
+			var k:=_tally_k(i)
+			if k>0.0 and k<1.0: counting=true
+		if counting and _tally_t-_tally_tick>=0.07:
+			_tally_tick=_tally_t
+			ui_sound.emit("type_tick")
+		refresh()
+		return
 	if recap_hotel.is_empty() or _recap_t>1.6 or recap_open<0 or recap_open>=recap_cats.size() or not bool(recap_cats[recap_open].get("hotel",false)): return
 	_recap_t+=delta
 	refresh()
 
 func show_recap(day_label: String, earned: int, spent: int) -> void:
 	_recap_t=0.0
+	_tally_t=0.0
+	_tally_tick=0.0
 	recap_page=0
 	recap_open=-1
 	for i in recap_cats.size():
@@ -1341,7 +1383,7 @@ func _recap() -> void:
 		if on: _rect(66,y,3,29,ORANGE)
 		_img(str(c["icon"]),72,y+3,22,22)
 		_txt(101,y+4,str(c["name"]),"strong")
-		_recap_amount(358,y+5,int(c["total"]))
+		_recap_amount(358,y+5,_tally_shown(i,int(c["total"])),_tally_t-_tally_start(i)-TALLY_LINE)
 		var has_more:=not (c["lines"] as Array).is_empty() or bool(c.get("hotel",false))
 		if has_more:
 			_btn("recapcat/"+str(i),372,y+4,22,21,"-" if on else "+",on)
@@ -1351,7 +1393,7 @@ func _recap() -> void:
 	_bevel(66,ty,300,30,"#fffdf5","#c9b49c")
 	_img("i_scrip",74,ty+8,14,14,OCHRE)
 	_txt(101,ty+4,"Total","strong")
-	_recap_amount(358,ty+5,total)
+	_recap_amount(358,ty+5,_tally_shown(-1,total),_tally_t-_tally_start(-1)-TALLY_TOTAL)
 	# the right: what the open line was made of
 	_rect(410,136,290,240,"#f0eee7")
 	_bevel(410,136,290,240,"#fffdf5","#d8d1c3")
@@ -1384,11 +1426,15 @@ func _recap() -> void:
 	_btn("back",560,343,130,25,"Continue",true)
 
 # A sum in the ledger's style: the number on a recessed strip, right-aligned to `edge`.
-func _recap_amount(edge: int, y: int, amount: int) -> void:
+# since: seconds since it finished counting (a brief ochre flash as it lands; negative while counting or waiting)
+func _recap_amount(edge: int, y: int, amount: int, since: float = 9.0) -> void:
 	var t:=str(amount)
 	var w:=maxi(72,_width(t,"strong")+14)
 	_rect(edge-w,y-2,w,22,"#e6e1d3")
 	_bevel(edge-w,y-2,w,22,"#cfc6b4","#fbf8ef")
+	if since>=0.0 and since<0.3 and amount>0:
+		_outline(edge-w,y-2,w,22,OCHRE)
+		_outline(edge-w+1,y-1,w-2,20,OCHRE)
 	_right(edge-6,y,t,"strong",INK if amount>0 else MUTED)
 
 func _recap_hotel_panel() -> void:
@@ -1570,6 +1616,10 @@ func select_slot(index: int) -> void:
 	refresh()
 	hotbar_changed.emit(hotbar.duplicate(),active_slot)
 func _back() -> void:
+	if page=="Recap" and _tally_t<_tally_end():
+		_tally_t=_tally_end()+0.01      # Esc or Tab while it counts: show it all first
+		refresh()
+		return
 	if _held>=0:
 		_held=-1
 		refresh()
@@ -1719,7 +1769,13 @@ func _activate(id: String) -> void:
 			show_page("HUD")
 			emote_selected.emit(EMOTES[arg.to_int()])
 			return
-		"back": _back();return
+		"back":
+			if page=="Recap" and _tally_t<_tally_end():
+				_tally_t=_tally_end()+0.01     # Continue while it counts: show it all now
+				if _recap_total()>0: ui_sound.emit("recipe_new")
+				refresh()
+				return
+			_back();return
 		"advance": _advance();return
 		"cal":
 			cal_pick=0

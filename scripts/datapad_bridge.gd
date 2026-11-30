@@ -794,7 +794,8 @@ func _on_menu_changed(page_name: String) -> void:
 
 # The datapad's own little sounds (25 Nov, tools/cozy_sfx.py): page ticks, picking up and putting down in the bag,
 # hotbar slots, choosing things in a list. Each a touch quieter than a page change, with a little pitch wobble.
-const UI_SOUND_DB := {"page_tick": -3.0, "inv_pick": -2.0, "inv_drop": -2.0, "hotbar": -4.0, "ui_select": -5.0, "click": -2.0}
+const UI_SOUND_DB := {"page_tick": -3.0, "inv_pick": -2.0, "inv_drop": -2.0, "hotbar": -4.0, "ui_select": -5.0, "click": -2.0,
+		"type_tick": -12.0, "coin": -5.0, "recipe_new": -3.0}     # the day summary's tally (30 Nov)
 func _on_ui_sound(sound_name: String) -> void:
 	world.sfx(sound_name, randf_range(0.97, 1.03), float(UI_SOUND_DB.get(sound_name, -3.0)))
 
