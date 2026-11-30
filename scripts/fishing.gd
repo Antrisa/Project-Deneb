@@ -413,25 +413,57 @@ func _draw() -> void:
 	draw_rect(Rect2(fp.x - 1.5, fp.y - 2.5, 3, 1), Color(0.98, 0.96, 0.92))
 
 
-# The dial (circles by Zachary's request, the one place the game draws them): the ring is red all round, with the
-# yellow band and the green zone laid over it, the hand from the middle, the fish in the middle, the greens to go
-# as pips underneath and the line's strands above.
-func _draw_ui() -> void:
+# The dial pops up in its own window beside you (Zachary, 30 Nov: "kinda like stardew where a window pops up for
+# the minigame"): a duskwood frame with chamfered corners, the line's strands along the top, the dial in the middle
+# and the greens to go along the bottom. It grows in over a fifth of a second. Circles by Zachary's request: the
+# dial is the one place the game draws them.
+const PANEL := Vector2(120, 142)
+
+
+func _octagon(c: Vector2, half: Vector2, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([c + Vector2(-half.x + cut, -half.y), c + Vector2(half.x - cut, -half.y),
+		c + Vector2(half.x, -half.y + cut), c + Vector2(half.x, half.y - cut), c + Vector2(half.x - cut, half.y),
+		c + Vector2(-half.x + cut, half.y), c + Vector2(-half.x, half.y - cut), c + Vector2(-half.x, -half.y + cut)])
+
+
+# Where the window goes: beside you on screen, on whichever side has room.
+func _panel_centre() -> Vector2:
 	var vs: Vector2 = get_viewport().get_visible_rect().size
-	var R := 38.0                              # the ring's middle radius
-	var W := 11.0                              # its width
-	var c := Vector2(vs.x * 0.5 + 78.0, vs.y * 0.5 - 18.0)
+	var you: Vector2 = get_viewport().get_canvas_transform() * main.player.global_position
+	var x := you.x + 26.0 + PANEL.x * 0.5
+	if x + PANEL.x * 0.5 > vs.x - 8.0:
+		x = you.x - 26.0 - PANEL.x * 0.5
+	var y := clampf(you.y - 24.0, PANEL.y * 0.5 + 8.0, vs.y - PANEL.y * 0.5 - 8.0)
+	return Vector2(x, y).round()
+
+
+func _draw_ui() -> void:
+	var grow := clampf(t / 0.2, 0.0, 1.0)
+	var k := 0.6 + 0.4 * (1.0 - pow(1.0 - grow, 3.0))     # eases in from 60% size
+	ui.draw_set_transform(_panel_centre(), 0.0, Vector2(k, k))
 	var dark := Color(0.12, 0.07, 0.09)
-	var wood := Color(0.62, 0.42, 0.24)
-	ui.draw_circle(c, R + W * 0.5 + 6.0, dark)
-	ui.draw_circle(c, R + W * 0.5 + 4.0, wood)
-	ui.draw_circle(c, R + W * 0.5 + 1.0, dark)
+	var half := PANEL * 0.5
+	# the frame: outline, duskwood, a lit top edge, then the dark water inside
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half + Vector2(2, 2), 10.0), dark)
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half, 9.0), Color(0.56, 0.36, 0.2))
+	ui.draw_colored_polygon(_octagon(Vector2(0, -1), half - Vector2(2, 3), 8.0), Color(0.68, 0.46, 0.27))
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(6, 6), 6.0), dark)
+	ui.draw_colored_polygon(_octagon(Vector2.ZERO, half - Vector2(7, 7), 5.0), Color(0.11, 0.2, 0.3))
+	for cx in [-half.x + 5.0, half.x - 6.0]:                 # brass pins in the corners
+		for cy in [-half.y + 5.0, half.y - 6.0]:
+			ui.draw_rect(Rect2(cx - 1, cy - 1, 3, 3), dark)
+			ui.draw_rect(Rect2(cx - 1, cy - 1, 2, 2), Color(0.92, 0.76, 0.4))
+	var R := 36.0                              # the ring's middle radius
+	var W := 11.0                              # its width
+	var c := Vector2(0, 2)
+	ui.draw_circle(c, R + W * 0.5 + 3.0, dark)
 	ui.draw_arc(c, R, 0.0, TAU, 96, Color(0.78, 0.2, 0.2), W, true)
 	_arc(c, R, W, green_at, green_w + yellow_w * 2.0, Color(0.95, 0.78, 0.25))
 	_arc(c, R, W, green_at, green_w, Color(0.35, 0.82, 0.35))
 	if flash > 0.0:                            # the ring lights up in the colour you hit
-		ui.draw_arc(c, R + W * 0.5 + 2.5, 0.0, TAU, 96, Color(flash_col, flash / 0.25), 3.0, true)
-	ui.draw_circle(c, R - W * 0.5 - 1.0, Color(0.13, 0.25, 0.38))
+		ui.draw_arc(c, R + W * 0.5 + 1.5, 0.0, TAU, 96, Color(flash_col, flash / 0.25), 2.0, true)
+	ui.draw_circle(c, R - W * 0.5 - 1.0, dark)
+	ui.draw_circle(c, R - W * 0.5 - 2.0, Color(0.14, 0.28, 0.42))
 	# the fish in the middle
 	var icon: int = int(ItemData.ITEMS[fish]["icon"]) if ItemData.ITEMS.has(fish) else 0
 	var ih: float = main.items_tex.get_height()
@@ -441,19 +473,20 @@ func _draw_ui() -> void:
 	var dir := Vector2(cos(a), sin(a))
 	ui.draw_line(c + dir * (R - W * 0.5 - 4.0), c + dir * (R + W * 0.5 + 3.0), dark, 5.0, true)
 	ui.draw_line(c + dir * (R - W * 0.5 - 3.0), c + dir * (R + W * 0.5 + 2.0), Color(0.98, 0.96, 0.9), 3.0, true)
-	# greens to go: a pip each, filled as you land them
-	var pw := 8.0
-	var px := c.x - (greens_needed * (pw + 3.0) - 3.0) * 0.5
-	var py := c.y + R + W * 0.5 + 10.0
-	for i in greens_needed:
-		ui.draw_rect(Rect2(px + i * (pw + 3.0) - 1, py - 1, pw + 2, pw + 2), dark)
-		ui.draw_rect(Rect2(px + i * (pw + 3.0), py, pw, pw), Color(0.4, 0.85, 0.35) if i < greens else Color(0.22, 0.28, 0.24))
-	# the line's strands: one gone for each red
-	var sx := c.x - (STRANDS * 10.0 - 4.0) * 0.5
-	var sy := c.y - R - W * 0.5 - 16.0
+	# the line's strands along the top: one goes dark for each red
+	var sx := -(STRANDS * 10.0 - 4.0) * 0.5
+	var sy := -half.y + 12.0
 	for i in STRANDS:
 		ui.draw_rect(Rect2(sx + i * 10.0 - 1, sy - 1, 8, 6), dark)
 		ui.draw_rect(Rect2(sx + i * 10.0, sy, 6, 4), Color(0.9, 0.92, 0.96) if i < strands else Color(0.45, 0.2, 0.2))
+	# greens to go along the bottom: a pip each, filled as you land them
+	var pw := 7.0
+	var px := -(greens_needed * (pw + 3.0) - 3.0) * 0.5
+	var py := half.y - 19.0
+	for i in greens_needed:
+		ui.draw_rect(Rect2(px + i * (pw + 3.0) - 1, py - 1, pw + 2, pw + 2), dark)
+		ui.draw_rect(Rect2(px + i * (pw + 3.0), py, pw, pw), Color(0.4, 0.85, 0.35) if i < greens else Color(0.22, 0.28, 0.24))
+	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # One coloured stretch of the ring, centred on at (degrees clockwise from twelve), span degrees wide.
