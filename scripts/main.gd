@@ -7204,7 +7204,7 @@ func _enter_portal(t: Dictionary) -> void:
 
 func _inspection(thing_title: String) -> String:
 	var descriptions := {
-		"Water-recycling fountain":"Reclaimed water rises through the illuminated column. The south plinth holds the community board and calendar.",
+		"Water-recycling fountain":"Reclaimed water wells up under the lantern, fills the upper bowl and spills into the pool. The south plinth holds the community board and calendar.",
 		"Dining table":"A shared table, mugs and a small hydroponic plant. Right-click a chair nearby to sit.",
 		"Mess hall menu":"Community dinner at 18:00. Warm bowls, fresh greens and a place at the table for everyone.",
 		"Community activities":"The next gathering is posted on the fountain calendar. The community room is just inside.",

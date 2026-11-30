@@ -106,8 +106,10 @@ static func court_inset(point: Vector2,side: float) -> float:
 static func sample(rows: Array,x: int,y: int,ch: String) -> Color:
 	var delta:=Vector2(x+1-1848,y+1-1528)
 	var radius: float=delta.length()
+	# eight-sided hub round the fountain (29 Nov), as tools/bake_floor.py
+	var octr: float=maxf(maxf(absf(delta.x),absf(delta.y)),(absf(delta.x)+absf(delta.y))*0.70710678)
 	var spoke: float=minf(minf(absf(delta.x),absf(delta.y)),minf(absf(delta.x-delta.y),absf(delta.x+delta.y))*0.70710678)
-	var route: float=minf(spoke,absf(radius-152)+20) if radius<480 else spoke
+	var route: float=minf(spoke,absf(octr-152)+20) if radius<480 else spoke
 	var kind:=2 if ch=="a" or radius>490 else 0
 	var w:=weights(rows,x+1,y+1)
 	# The garden and games courts are wedges of the plaza: two arcs round the fountain, two sides parallel to the spokes.
@@ -118,8 +120,8 @@ static func sample(rows: Array,x: int,y: int,ch: String) -> Color:
 	elif point.x>70.0:w.z=0.0          # (the observation bay, further west, keeps its own floor)
 	var pocket: float=maxf(w.x,maxf(w.y,w.z))
 	if pocket>0.5:kind=3 if w.x==pocket else 4 if w.y==pocket else 5
-	# Continuous eight-spoke layout and a round fountain circuit, clipped to walkable ground.
-	var on_route: bool=radius<174 or (route<40 and (radius<480 or ch in [".","a"]))
+	# Continuous eight-spoke layout and an eight-sided fountain circuit, clipped to walkable ground.
+	var on_route: bool=octr<174 or (route<40 and (radius<480 or ch in [".","a"]))
 	# The corner forecourts (squares 13 tiles across on the diagonals) are paved like the walks.
 	var fore: float=-1.0
 	for c in [Vector2(80.5,60.5),Vector2(150.5,60.5),Vector2(80.5,130.5),Vector2(150.5,130.5)]:
@@ -131,7 +133,7 @@ static func sample(rows: Array,x: int,y: int,ch: String) -> Color:
 	if fore>0.0:on_route=true
 	if on_route:kind=1
 	var color:=swatch(kind,x,y)
-	if on_route and route>36 and radius>=170 and fore<=0.0:
+	if on_route and route>36 and octr>=170 and fore<=0.0:
 		color=Color("a99579") if route>38 else Color("f1dfbc")
 	# A softly rounded border on garden / recreation / patio blends. Paths cut clear openings.
 	if w.x>0.39 and w.x<0.61 and route>44:

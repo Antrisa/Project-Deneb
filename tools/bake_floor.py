@@ -216,8 +216,11 @@ def bake(rows, art_dir, style="new", strip=128):
             x = (Xn + 0.5) * (16.0 / PX) - 1.0
         dxp = (x + 1 - CX_PX).astype(np.float32); dyp = (y + 1 - CY_PX).astype(np.float32)
         radius = np.hypot(dxp, dyp)
+        # The hub round the fountain is eight-sided, straight and 45-degree edges like every other shape in the
+        # game (Zachary, 29 Nov: the round one looked wrong against the spokes): octr is the distance to it.
+        octr = np.maximum(np.maximum(np.abs(dxp), np.abs(dyp)), (np.abs(dxp) + np.abs(dyp)) * np.float32(0.70710678))
         spoke = np.minimum(np.minimum(np.abs(dxp), np.abs(dyp)), np.minimum(np.abs(dxp - dyp), np.abs(dxp + dyp)) * np.float32(0.70710678))
-        route = np.where(radius < 480, np.minimum(spoke, np.abs(radius - 152) + 20), spoke)
+        route = np.where(radius < 480, np.minimum(spoke, np.abs(octr - 152) + 20), spoke)
         kind = np.where((ch == ord("a")) | (radius > 490), 2, 0)
         # weights(): bilinear share of p / h / u tiles round the pixel
         gx = (x + 1) / 16.0 - 0.5; gy = (y + 1) / 16.0 - 0.5
@@ -250,7 +253,7 @@ def bake(rows, art_dir, style="new", strip=128):
         wp = np.zeros_like(wp)
         pocket = np.maximum(wp, np.maximum(wh, wu))
         kind = np.where(pocket > 0.5, np.where(wp == pocket, 3, np.where(wh == pocket, 4, 5)), kind)
-        on_route = (radius < 174) | ((route < 40) & ((radius < 480) | (ch == ord(".")) | (ch == ord("a"))))
+        on_route = (octr < 174) | ((route < 40) & ((radius < 480) | (ch == ord(".")) | (ch == ord("a"))))
         on_route |= fore > 0                                   # forecourts are paved like the walks
         if style != "v11": on_route |= porch
         kind = np.where(on_route, 1, kind)
@@ -261,7 +264,7 @@ def bake(rows, art_dir, style="new", strip=128):
             seed = noise_at(Xn // span, Yn // span)
             variant = (seed >= 75).astype(int) + (seed >= 88)
             color = tiles[kind, variant, Yn % span, Xn % span].astype(np.float32) / 255.0
-        edge_band = on_route & (route > 36) & (radius >= 170) & ~(fore > 0)
+        edge_band = on_route & (route > 36) & (octr >= 170) & ~(fore > 0)
         color = np.where(edge_band[..., None], np.where((route > 38)[..., None], hexc("a99579"), hexc("f1dfbc")), color)
         b = (wp > 0.39) & (wp < 0.61) & (route > 44)
         color = np.where(b[..., None], np.where((pocket < 0.49)[..., None], hexc("928d7a"), hexc("e6d6b6")), color)
@@ -275,7 +278,7 @@ def bake(rows, art_dir, style="new", strip=128):
         if style != "v11":
             # The walks and forecourts sit a little proud of the plaza: a soft shadow falls off their edges.
             off = ~on_route
-            ds = np.where(radius < 480, np.minimum(np.where(radius >= 174, route - 40, 99), np.maximum(radius - 174, 0) + 99 * (radius < 174)), route - 40)
+            ds = np.where(radius < 480, np.minimum(np.where(octr >= 174, route - 40, 99), np.maximum(octr - 174, 0) + 99 * (octr < 174)), route - 40)
             ds = np.minimum(ds, np.where(fore > -9, -fore * 16, 99))
             k = np.clip(1 - ds / 8.0, 0, 1) * off
             color = color * (1 - .2 * k[..., None] ** 1.5)
