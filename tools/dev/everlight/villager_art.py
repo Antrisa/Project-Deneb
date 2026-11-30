@@ -376,21 +376,15 @@ def ilvessa():
             return 'coat'
         return None
     sheet = rekey_px(Image.open(os.path.join(ART, 'npc_evarra.png')), {'skin': mauve, 'hair': cream, 'coat': navy}, which)
+    import villager_hair as VHR                   # her own hair: pinned up in a bun, ears showing (30 Nov)
+    sheet = Image.fromarray(VHR.apply(np.array(sheet), VHR.ILV, cream, mauve, (56, 31, 42),
+                                      clear_old={tuple(c) for c in cream})).copy()
     key, cord = (230, 196, 90), (70, 52, 40)
-    O = (66, 50, 44)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
-        if not bb:
-            continue
-        cx = (bb[0] + bb[2]) // 2 + (0 if col < 2 else (1 if col == 2 else -1))
-        top = bb[1]
-        bx, by = cx - 3, top - 3                  # the bun: a small knot on the crown, lit from the top left
-        rect(sheet, bx + 1, by, bx + 4, by, O); rect(sheet, bx, by + 1, bx, by + 3, O); rect(sheet, bx + 5, by + 1, bx + 5, by + 3, O)
-        rect(sheet, bx + 1, by + 1, bx + 4, by + 3, cream[2])
-        put(sheet, [(bx + 1, by + 1), (bx + 2, by + 1)], cream[4]); put(sheet, [(bx + 3, by + 3), (bx + 4, by + 3), (bx + 4, by + 2)], cream[1])
-        put(sheet, [(bx + 2, by + 2)], cream[3])
-        if col == 0:
-            put(sheet, [(cx, top + 22), (cx, top + 23)], cord); put(sheet, [(cx, top + 24), (cx, top + 25)], key)
+        if bb and col == 0:                       # the beacon key on its cord
+            cx = (bb[0] + bb[2]) // 2
+            put(sheet, [(cx, bb[1] + 24), (cx, bb[1] + 25)], cord); put(sheet, [(cx, bb[1] + 26), (cx, bb[1] + 27)], key)
     return sheet, Image.open(os.path.join(ART, 'portrait_ilvessa.png'))
 
 
@@ -433,6 +427,15 @@ def corvin():
         (lambda h, s, v: near(h, 15, 50) and v > 0.5, lambda h, s, v: (346, 0.5, v * 0.5), (0.40, 1.0)),  # shirt -> maroon coat
     ]
     sheet = remap(Image.open(os.path.join(ART, 'npc_quill.png')), sheet_rules, 48)
+    import villager_hair as VHR                   # his own hair: swept up and back off his forehead (30 Nov)
+    burgundy = [(40, 14, 26), (64, 24, 40), (90, 36, 54), (118, 52, 70), (148, 74, 90)]
+    teal = [(64, 137, 132), (97, 153, 149), (98, 191, 185), (158, 220, 216), (196, 238, 234)]
+    def old_hair(c):                              # Quill's near-black hair, wherever it still shows: burgundy
+        h, s_, v = hsv(c)
+        if 0.12 < v < 0.33 and near(h * 360, 290, 350):
+            return 0 if v < 0.18 else (1 if v < 0.25 else 2)
+        return None
+    sheet = Image.fromarray(VHR.apply(np.array(sheet), VHR.COR, burgundy, teal, (30, 14, 24), recolour=old_hair)).copy()
     gold = (236, 200, 90)
     for col, row, x0, y0 in cells(sheet):
         bb = opaque_bbox(sheet, x0, y0, 24, 48)
