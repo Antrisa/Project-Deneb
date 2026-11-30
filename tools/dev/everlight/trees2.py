@@ -269,7 +269,47 @@ def farm_stages():
     return Image.fromarray(out)
 
 
+def tree_leafy(night=False, seed=3):
+    """Round three (29 Nov): the leaf-by-leaf oak (leafy.py), then its stump."""
+    import leafy as LF
+    full = LF.oak(W, H, LF.NIGHT if night else LF.TEAL, LF.NBARK if night else LF.BARK, seed)
+    st = LF.stump(W, H, LF.NBARK if night else LF.BARK, seed, night)
+    sheet = Image.new('RGBA', (W * 2, H), (0, 0, 0, 0))
+    sheet.alpha_composite(full, (0, 0)); sheet.alpha_composite(st, (W, 0))
+    return sheet
+
+
+def farm_leafy():
+    import leafy as LF
+    out = Image.new('RGBA', (48 * 5, 72), (0, 0, 0, 0))
+    for k in range(5):
+        if k == 0:
+            im = LF.bush(14, 12, LF.TEAL, 40)
+            fr = Image.new('RGBA', (48, 72), (0, 0, 0, 0))
+            st = np.zeros((72, 48, 4), np.uint8)
+            st[58:70, 23:25] = (*LF.BARK[3], 255); st[58:70, 25] = (*LF.BARK[1], 255)
+            fr.alpha_composite(Image.fromarray(st)); fr.alpha_composite(im, (24 - im.width // 2, 60 - im.height + 2))
+        else:
+            size = [0, (30, 46), (38, 58), (46, 72), (46, 72)][k]
+            im = LF.oak(size[0], size[1], LF.TEAL, LF.BARK, 50 + min(k, 3), crown_frac=0.62)
+            fr = Image.new('RGBA', (48, 72), (0, 0, 0, 0))
+            fr.alpha_composite(im, (24 - im.width // 2, 72 - im.height))
+            if k == 4:
+                a = np.array(fr)
+                for (x, y) in ((22, 50), (25, 56), (21, 61)):
+                    a[y:y + 3, x:x + 2, :3] = (232, 146, 40); a[y, x, :3] = (255, 232, 170); a[y + 2, x + 1, :3] = (160, 80, 16)
+                    a[y:y + 3, x:x + 2, 3] = 255
+                fr = Image.fromarray(a)
+        out.alpha_composite(fr, (k * 48, 0))
+    return out
+
+
 if __name__ == '__main__':
+    tree_leafy(False, 3).save(os.path.join(ROOT, 'art', 'lunar', 'tree_duskwood.png'))
+    tree_leafy(True, 5).save(os.path.join(ROOT, 'art', 'lunar', 'tree_nightwood.png'))
+    farm_leafy().save(os.path.join(ROOT, 'art', 'farm', 'crops', 'duskwood_tree.png'))
+    print('leafy trees written')
+    raise SystemExit
     tree(False, 3).save(os.path.join(ROOT, 'art', 'lunar', 'tree_duskwood.png'))
     tree(True, 5).save(os.path.join(ROOT, 'art', 'lunar', 'tree_nightwood.png'))
     farm_stages().save(os.path.join(ROOT, 'art', 'farm', 'crops', 'duskwood_tree.png'))
@@ -351,6 +391,12 @@ def conifer(w, h, pal=0, seed=0):
 
 
 def round_tree(w, h, pal=0, seed=0):
+    """A broadleaf for the forest: the leaf-by-leaf oak (leafy.py), forest-sized."""
+    import leafy as LF
+    return LF.oak(w + 8, h + 8, [LF.DUSK, LF.TEAL, LF.NIGHT][pal], LF.NBARK if pal == 2 else LF.BARK, seed, crown_frac=0.7)
+
+
+def round_tree_old(w, h, pal=0, seed=0):
     """A broadleaf for the forest edges: the choppable tree's crown, smaller."""
     rnd = random.Random(seed * 11 + w)
     leaf = [DUSK_LEAF, DUSK_LEAF, NIGHT_LEAF][pal]

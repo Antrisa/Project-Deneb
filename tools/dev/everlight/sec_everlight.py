@@ -21,7 +21,7 @@ L = R.Layer()
 R.forest(L, cls, 7, night_mix=lambda x: min(1, max(0, (x / T - 118) / 50)))
 props(L, cls, 7, clear=clearm, grass=(1, 2, 3, 4))
 R.scatter(L, cls, [9], 0.12, lambda r: S.rock(r.randint(8, 30), r.randint(6, 18), ROCK, r.random()), 74)
-R.scatter(L, cls, [9], 0.05, lambda r: S.bush(r.randint(10, 16), r.randint(7, 10), BUSH, seed=r.random()), 75)
+R.scatter(L, cls, [9], 0.05, lambda r: __import__("leafy").bush(r.randint(16, 24), r.randint(12, 16), __import__("leafy").DUSK, r.randrange(999)), 75)
 # ravine and warden clearing: night dressing
 R.scatter(L, cls, [10], 0.05, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), NROCK, r.random()), 71, clearm)
 R.scatter(L, cls, [10], 0.03, lambda r: S.mushroom_glow(r.random()), 72, clearm)

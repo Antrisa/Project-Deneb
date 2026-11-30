@@ -59,10 +59,14 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
         R.scatter(layer, cls, [11, 12], 0.05, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), NROCK), seed, clear)
         R.scatter(layer, cls, [11], 0.05, lambda r: S.fern(dict(base=(40, 80, 92), mid=(30, 62, 76), light=(64, 116, 122)), r.random()), seed + 1, clear)
         R.scatter(layer, cls, [11], 0.025, lambda r: S.mushroom_glow(r.random()), seed + 2, clear)
+        import leafy as LF
+        R.scatter(layer, cls, [11], 0.03, lambda r: LF.bush(r.randint(24, 36), r.randint(18, 26), LF.NIGHT, r.randrange(999), r.choice((None, 'blossom')), ((200, 150, 255), (120, 70, 200), (240, 220, 255))), seed + 8, clear)
         R.scatter(layer, cls, [11, 12], 0.012, lambda r: S.crystal(r.randint(12, 22), seed=r.random()), seed + 3, clear)
     else:
         R.scatter(layer, cls, list(grass), 0.02, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), ROCK, r.random()), seed, clear)
-        R.scatter(layer, cls, list(grass), 0.03, lambda r: S.bush(r.randint(14, 22), r.randint(10, 14), BUSH, berries=(200, 48, 60) if r.random() < 0.4 else None, seed=r.random()), seed + 1, clear)
+        import leafy as LF                         # 29 Nov: leaf-by-leaf bushes and flower clumps
+        R.scatter(layer, cls, list(grass), 0.03, lambda r: LF.bush(r.randint(26, 40), r.randint(20, 28), r.choice((LF.DUSK, LF.DUSK, LF.TEAL)), r.randrange(999), r.choice((None, None, 'berries', 'blossom'))), seed + 1, clear)
+        R.scatter(layer, cls, list(grass), 0.05, lambda r: LF.flowers(r.randrange(999)), seed + 7, clear)
         R.scatter(layer, cls, list(grass), 0.04, lambda r: S.fern(BUSH, r.random()), seed + 2, clear)
     R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
 
