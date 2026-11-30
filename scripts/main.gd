@@ -185,7 +185,9 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 	# 30 Nov (tools/el_sounds.py groups extras and ui): skills, fishing's dial and odd catches, gift reactions,
 	# setting pieces down, friendship going up, the reactor's power bars and the day summary's count
 	"level_up", "perk_pick", "dial_hit", "line_snap", "fish_treasure", "fish_junk", "gift_love", "gift_like", "gift_dislike",
-	"build_place", "heart_up", "power_bar", "money_tally"]
+	"build_place", "heart_up", "power_bar", "money_tally",
+	# 30 Nov, later: the Reliquary, festivals and the derby, and running low on energy
+	"reliquary_open", "relic_place", "constellation_done", "fest_open", "fest_fanfare", "derby_horn", "low_energy"]
 # Space-battle sounds (tools/dev/ship_sounds.py). Each gets a few players so quick repeats overlap.
 const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", "sh_dart", "sh_shield", "sh_hull", "sh_hit",
 	"sh_miss", "sh_explode", "sh_fire", "sh_alarm", "sh_vent", "sh_fold", "sh_ready", "sh_blaster", "sh_pod", "sh_door"]
@@ -447,7 +449,11 @@ var hp: int:
 	set(v): actor.hp = v
 var energy: int:
 	get: return actor.energy
-	set(v): actor.energy = v
+	set(v):
+		var low: int = _max_energy() * 15 / 100        # dropping under 15%: a tired little sigh (30 Nov)
+		if is_inside_tree() and v > 0 and v <= low and actor.energy > low:
+			sfx("low_energy", 1.0, -2.0)
+		actor.energy = v
 var appearance: Dictionary:         # the player's chosen look; empty until chosen
 	get: return actor.appearance
 	set(v): actor.appearance = v
@@ -4698,11 +4704,17 @@ func _setup_buses() -> void:
 		_apply_volume(k)
 
 
+var _volume_blip_ms := 0
+
+
 func set_volume(which: String, value: float) -> void:
 	if not volumes.has(which):
 		return
 	volumes[which] = clampf(value, 0.0, 1.0)
 	_apply_volume(which)
+	if which != "music" and Time.get_ticks_msec() - _volume_blip_ms > 120:     # hear the level you're setting (30 Nov)
+		_volume_blip_ms = Time.get_ticks_msec()
+		sfx("coin", 1.0, -4.0)
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	for k in volumes:
@@ -7578,6 +7590,7 @@ func _festival_start() -> void:
 	var f := _fest()
 	fest_state = "on"
 	fest_pot = ""
+	sfx("fest_open")
 	_festival_dress(true)
 	_snap_residents()
 	var arrive: String = str(f.get("arrive", ""))
@@ -7755,7 +7768,7 @@ func _derby_start() -> void:
 	if not Fishing.RODS.keys().any(func(r): return _count(r) > 0):
 		_give("fishing_rod", 1)                 # Moro lends you one, and doesn't ask for it back
 		lent = " Moro hands you a spare rod."
-	sfx("quest")
+	sfx("derby_horn")
 	_toast("The derby's on! Two and a half minutes.%s" % lent)
 
 
@@ -7785,6 +7798,7 @@ func _derby_end() -> void:
 	var lines: Array = ["[happy] Rods up! Let's see the baskets.",
 		"%s." % ", ".join(board.map(func(e): return "%s %d" % [str(e[0]), int(e[1])]))]
 	if place < FestivalData.DERBY_PRIZES.size():
+		sfx("fest_fanfare", 1.0 if place == 0 else 0.94)
 		var prize: Array = FestivalData.DERBY_PRIZES[place]
 		_money(int(prize[0]), "The Fishing Derby")
 		_give(str(prize[1]), int(prize[2]))
@@ -9306,7 +9320,9 @@ func _give_custodian(cid: String) -> void:
 		if cid == "shepherd":
 			_say_then(Callable(self, "_back_to_map"))
 		return
-	sfx("museum_place")
+	sfx("relic_place")                           # a star lights in their constellation (30 Nov)
+	if not finished.is_empty():
+		get_tree().create_timer(0.7).timeout.connect(func(): sfx("constellation_done"))
 	var lines: Array = (c["thanks"] as Array).duplicate()
 	var blast: bool = cid == "harbinger" and bundles_due.has(bundle_key(cid, "core"))
 	for f in finished:

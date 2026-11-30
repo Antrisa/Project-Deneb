@@ -1559,6 +1559,102 @@ def guest_bell(rng):
     return mix((tone(f, 1.0, 0.3, 0.002, harm=((1, 1.0), (2.76, 0.3), (5.4, 0.12))), 0, 0.9), (knock(rng, 1800, 0.03, 0.004), 0, 0.3))
 
 
+
+# ================================================================ the Reliquary, festivals and the derby (30 Nov, round two)
+def reliquary_open(rng):
+    """Opening the Reliquary: a soft violet shimmer, glass notes rising out of a low hum."""
+    d = 1.3
+    t = t_(d)
+    pad = lp(osc(NOTE(52), d) + 0.5 * osc(NOTE(59), d) + 0.3 * osc(NOTE(64) * 1.003, d), 1200) * np.clip(t / 0.3, 0, 1) * np.exp(-t / 0.6)
+    notes = [(bell(NOTE(n), 0.9, 0.3, 0.2, attack=0.01), 0.08 + i * 0.09, 0.4) for i, n in enumerate([76, 83, 88, 90])]
+    air = bp(noise(d, rng), 5000, 10000) * np.sin(np.pi * t / d) ** 2
+    return mix((pad, 0, 0.35), *notes, (air, 0, 0.04))
+
+
+def relic_place(rng):
+    """Handing a Custodian something: a star lights in the constellation. One clear glass note and a tiny twinkle."""
+    f = NOTE(rng.choice([83, 88, 90]))
+    return mix((bell(f, 1.0, 0.35, 0.2, attack=0.006), 0, 0.8), (bell(f * 2, 0.5, 0.12, 0.1), 0.06, 0.2),
+               (bell(f * 1.5, 0.6, 0.15, 0.1), 0.12, 0.15), (tone(f / 4, 0.8, 0.3, 0.03), 0, 0.25))
+
+
+def constellation_done(rng):
+    """A bundle complete: the constellation's stars ring out one after another into a wide E minor add 9 chord."""
+    stars = [64, 71, 76, 78, 83, 88]
+    parts = [(bell(NOTE(n), 1.6, 0.6, 0.2, attack=0.008), i * 0.11, 0.5) for i, n in enumerate(stars)]
+    d = 2.2
+    t = t_(d)
+    pad = lp(osc(NOTE(40), d) + 0.6 * osc(NOTE(52), d) + 0.4 * osc(NOTE(59), d), 900) * np.clip(t / 0.5, 0, 1) * np.exp(-t / 1.0)
+    tw = [(bell(NOTE(rng.choice([95, 100, 102])), 0.5, 0.12, 0.1), 0.7 + k * 0.09 + rng.uniform(0, 0.03), 0.12) for k in range(8)]
+    return mix(*parts, (pad, 0, 0.35), *tw)
+
+
+def fest_open(rng):
+    """A festival begins: a happy skipping mallet tune (C E G C, G C) with a little shaker and a bell on top."""
+    seq = [(72, 0.0), (76, 0.1), (79, 0.2), (84, 0.3), (79, 0.45), (84, 0.55)]
+    parts = [(marimba(NOTE(n), 0.5, 0.13), o, 0.7) for n, o in seq]
+    parts += [(marimba(NOTE(n - 12), 0.5, 0.15), o, 0.4) for n, o in ((72, 0.0), (79, 0.3), (72, 0.55))]
+    shakes = [(puff(rng, 0.04, 4000, 9000, 0.008, 0.002), o, 0.12) for o in (0.0, 0.1, 0.2, 0.3, 0.45, 0.55)]
+    parts += [(chord([72, 76, 79, 84], 1.2, 0.4, maker=lambda f: bell(f, 1.2, 0.4, 0.25)), 0.55, 0.4)]
+    return mix(*parts, *shakes)
+
+
+def fest_fanfare(rng):
+    """A winner: a proud rising fanfare on mallets and soft horns (G C E G, held), then a sparkle."""
+    def horn(n, d):
+        t = t_(d)
+        f = NOTE(n) * (1 + 0.004 * np.sin(2 * np.pi * 5 * t))
+        y = sum(osc(f * h, d) / h for h in (1, 2, 3, 4))
+        return lp(y, 1800) * np.clip(t / 0.04, 0, 1) * np.clip((d - t) / 0.2, 0, 1)
+    seq = [(67, 0.0, 0.16), (72, 0.14, 0.16), (76, 0.28, 0.16), (79, 0.42, 1.0)]
+    parts = [(horn(n, d), o, 0.25) for n, o, d in seq] + [(marimba(NOTE(n + 12), 0.5, 0.14), o, 0.5) for n, o, d in seq]
+    parts += [(horn(72, 1.0), 0.42, 0.18), (horn(64, 1.0), 0.42, 0.15)]
+    parts += [(bell(NOTE(n), 0.6, 0.15, 0.2), 0.75 + i * 0.06, 0.2) for i, n in enumerate([91, 96, 100, 103])]
+    return mix(*parts)
+
+
+def derby_horn(rng):
+    """The derby starts: two cheerful toots on a wooden horn, the second higher."""
+    def toot(n, d):
+        t = t_(d)
+        f = NOTE(n) * (1 + 0.02 * np.exp(-t / 0.03))
+        y = sum(osc(f * h, d) / h ** 1.3 for h in (1, 2, 3, 5))
+        return bp(y, 250, 2200) * np.clip(t / 0.02, 0, 1) * np.clip((d - t) / 0.08, 0, 1)
+    return mix((toot(60, 0.22), 0, 0.8), (toot(67, 0.5), 0.26, 0.8))
+
+
+def _murmur(rng, d):
+    """One far voice saying something: a wandering tone through vowel shapes, no words."""
+    t = t_(d)
+    f0 = rng.uniform(110, 240) * (1 + 0.12 * slow_noise(rng, d, 3.0))
+    src = sum(osc(f0 * h, d) / h for h in range(1, 12))
+    v1 = rng.uniform(450, 800) * (1 + 0.3 * slow_noise(rng, d, 4.0))
+    y = sweep_bp(src, float(v1[0]), float(v1[-1]), q=3.0, curve=1) + 0.4 * bp(src, 1100, 1700)
+    syll = np.clip(np.sin(2 * np.pi * rng.uniform(3.0, 4.5) * t + rng.uniform(0, 6)), 0, 1) ** 0.7
+    return y * syll * np.sin(np.pi * t / d)
+
+
+def amb_festival(rng):
+    """A festival crowd: warm, wordless chatter from a few dozen people, a laugh here and a clink there (30 s)."""
+    L, x = 30.0, 2.0
+    d = L + x
+    y = np.zeros(int(SR * d))
+    for _ in range(46):
+        dd = rng.uniform(1.2, 3.0)
+        m = _murmur(rng, dd)
+        i = int(rng.uniform(0, d - dd) * SR)
+        y[i:i + len(m)] += m * rng.uniform(0.3, 1.0)
+    y = reverb(lp(y, 2500), rng, size=0.9, wet=0.5, damp=2500)[: len(y)]
+    def laugh(r):
+        f = r.uniform(300, 480)
+        return _far(mix(*[(bp(sum(osc(f * (1 - 0.05 * k) * h, 0.09) / h for h in (1, 2, 3)), 400, 2200) * env_exp(0.09, 0.03, 0.01),
+                           k * 0.13, 1.0 - 0.12 * k) for k in range(r.integers(3, 6))]), r, 0.8, 0.4, 3000)
+    clink = lambda r: _far(bell(NOTE(r.choice([93, 96, 98])), 0.3, 0.06, 0.3), r, 0.8, 0.4, 6000)
+    y = y / (np.abs(y).max() + 1e-9)
+    y = y + _rare_events(rng, d, L, 6.0, laugh, 0.25) + _rare_events(rng, d, L, 5.0, clink, 0.12)
+    return loopify(y, L)
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -1643,6 +1739,10 @@ GROUPS = {
         "gift_love": (gift_love, 1, 0.3, -21.5), "gift_like": (gift_like, 1, 0.25, -22.5), "gift_dislike": (gift_dislike, 1, 0.2, -24.0),
         "build_place": (build_place, 3, 0.08, -24.0), "build_remove": (build_remove, 2, 0.05, -27.0), "room_done": (room_done, 1, 0.25, -21.5),
         "guest_bell": (guest_bell, 1, 0.25, -25.0),
+        "reliquary_open": (reliquary_open, 1, 0.35, -25.0), "relic_place": (relic_place, 3, 0.35, -24.0),
+        "constellation_done": (constellation_done, 1, 0.4, -21.5), "fest_open": (fest_open, 1, 0.25, -20.5),
+        "fest_fanfare": (fest_fanfare, 1, 0.3, -20.0), "derby_horn": (derby_horn, 1, 0.25, -22.0),
+        "amb_festival": (amb_festival, 0, 0.0, -36.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),

@@ -913,6 +913,8 @@ func _on_menu_changed(page_name: String) -> void:
 		if world.player != null and world.player.has_method("front_sheet"):
 			set_player_picture(world.player.front_sheet())
 		pad.refresh()
+	if page_name == "Relics":
+		world.sfx("reliquary_open", 1.0, -2.0)        # the Reliquary's own shimmer (30 Nov)
 	if page_name == "Journal":
 		world.sfx("page_turn", randf_range(0.96, 1.04), -2.0)      # the journal opens like a book
 	elif page_name != "HUD":

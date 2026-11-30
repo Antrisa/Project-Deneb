@@ -436,8 +436,10 @@ func _ambient_now() -> String:
 		return "amb_nightfall" if bool(world.story_flags.get("ward_lamps", false)) else "amb_nightfall_deep"
 	if area.begins_with("el_"):
 		return ""                        # inside the villagers' houses: quiet (29 Nov)
-	if place.begins_with("fest:") or area == "crash_site":
-		return ""                        # festivals have their own sound; the crash site has its cutscene's
+	if place.begins_with("fest:"):
+		return "amb_festival" if str(world.fest_state) == "on" else ""     # the crowd, while it's on (30 Nov)
+	if area == "crash_site":
+		return ""                        # the crash site has its cutscene's
 	return "amb_station"
 
 
