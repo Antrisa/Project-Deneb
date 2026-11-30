@@ -73,3 +73,9 @@ Add an entry to `FESTIVALS` in `scripts/festival_data.gd` (day, sector, hours, h
 two scenes to `scripts/story_scenes.gd`, then run `python3 tests/check_heart_events.py`. Main.gd needs nothing
 new unless the activity is new (Landing Day's pot is the "pot" use; a new kind of prop needs a branch in
 `_festival_use`).
+
+## Testing
+
+Ctrl+F2 (debug builds, 30 Nov; Zachary: "control f2 to reach next holiday"): sleeps through to the morning of the
+next festival (`main.gd _debug_next_festival`); its letter turns up that morning, and its sector is shut as usual. Ctrl+F3 plays Refugee
+Night now, and Ctrl+F5 repairs the hot springs (Merrow's plankton letter); plain F2 is still the hotel test kit.

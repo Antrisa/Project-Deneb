@@ -1047,7 +1047,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# F2 (editor and debug builds): the hotel test kit, then F2 again sleeps through to the next day (scripts/hotel.gd)
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2 and OS.is_debug_build():
-		hotel.debug_kit()
+		if (event as InputEventKey).ctrl_pressed:
+			_debug_next_festival()     # Ctrl+F2: sleep through to the next holiday's morning (30 Nov)
+		else:
+			hotel.debug_kit()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1 and OS.is_debug_build():
 		_debug_stand_in((event as InputEventKey).shift_pressed, (event as InputEventKey).ctrl_pressed)
@@ -1068,7 +1071,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# F3 (editor and debug builds): the Scrip and materials for every station repair, to try them out
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3 and OS.is_debug_build():
-		_debug_repair_kit()
+		if (event as InputEventKey).ctrl_pressed:
+			_debug_refugee_night()     # Ctrl+F3: Refugee Night now, whatever the Custodians say (30 Nov)
+		else:
+			_debug_repair_kit()
 		return
 	# F4 (editor and debug builds): straight into a free flight, whatever the story says
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build():
@@ -1095,6 +1101,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toast("Debug: heart events forgotten, no partner")
 		else:
 			_debug_next_heart_event()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and OS.is_debug_build() \
+			and (event as InputEventKey).ctrl_pressed:
+		_debug_springs()               # Ctrl+F5: the hot springs repaired, and Merrow's plankton letter (30 Nov)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and OS.is_debug_build():
 		# Debug: open or close every place in PLACE_FLAGS, and put the residents where today's schedule says.
@@ -6019,6 +6029,39 @@ func _sara_repairs(id: String) -> void:
 
 
 # F3 (editor and debug builds only): enough Scrip and materials for every station repair.
+# Debug shortcuts for the things that are hard to reach in a test (30 Nov, Zachary: "control f2 to reach next
+# holiday"). Ctrl+F2: the night before the next festival is slept through, so you wake on its morning (its letter
+# and the shut sector as usual). Ctrl+F3: Refugee Night plays now in the West Terminal, at 5 pm, even with no
+# Custodians finished (again, if you've seen it); the morning scene is there the next day. Ctrl+F5: S.A.R.A. has
+# repaired the hot springs, so the plankton recipes are learnt and Merrow's letter comes in the morning.
+func _debug_next_festival() -> void:
+	for d in range(day + 1, day + 400):
+		var id: String = FestivalData.on_day(d)
+		if id != "":
+			day = d - 1
+			_toast("Debug: sleeping through to %s" % str(FestivalData.FESTIVALS[id]["name"]))
+			_end_day()
+			return
+	_toast("Debug: no festival in the next year")
+
+
+func _debug_refugee_night() -> void:
+	if cutscene == null or cutscene.running:
+		return
+	events_seen.erase("refugee_night")
+	events_seen.erase("refugee_morning")
+	minutes = 17.0 * 60.0
+	cutscene.play("refugee_night")
+
+
+func _debug_springs() -> void:
+	if not station_fixed.has("ponds"):
+		station_fixed.append("ponds")
+		_sync_station()
+	_springs_open()
+	_toast("Debug: the hot springs are repaired. Merrow's letter comes tomorrow")
+
+
 func _debug_repair_kit() -> void:
 	for id in StationRepair.REPAIRS:
 		var r: Dictionary = StationRepair.REPAIRS[id]
