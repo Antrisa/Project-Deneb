@@ -115,7 +115,6 @@ Nothing in the game has moved yet. Once approved: `tools/survey.py`, the map and
 ## Still to do
 
 - **The Sanctum's new layout** (above), once Zachary has approved the mock-up.
-
 - **Tidelight's settlers:** the village is there but nobody is out yet ("keeping out of sight, for now"). Next: three or four villagers, the market and the beach bar as shops, and residents visiting on their days off, like Ginger Island.
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
 - **The rewards that only set a flag:** the kiosks (waiting on what they sell), the Tidelight market and beacon.
