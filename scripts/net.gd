@@ -989,6 +989,18 @@ func _picked_up(key: String) -> void:
 	world.partner_picked_up(key)
 
 
+# A decoration's state changed (a gate opened, a keepsake knocked over, a piece broken by a resident).
+func send_decor_state(key: String, state: Dictionary) -> void:
+	if together():
+		for id in _others():
+			_decor_state.rpc_id(id, key, state)
+
+
+@rpc("any_peer", "reliable")
+func _decor_state(key: String, state: Dictionary) -> void:
+	world.partner_decor_state(key, state)
+
+
 # ---------------------------------------------------------------- co-op fights (scripts/ship_battle.gd, its last section)
 
 # Host: a fight on a co-op run is starting. The guest's game starts the same one from this.

@@ -1408,7 +1408,7 @@ const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold
 	["1 - 8", "Pick a hotbar slot"], ["R", "Next row of your pack on the hotbar"], ["Shift+R", "The row before"],
 	["Tab / I", "Open the datapad"], ["J", "Quests"], ["V", "Emotes"], ["M", "Music on or off"],
 	["Esc / Q", "Back, or the station menu"], ["Wheel", "Turn a list's pages"], ["Shift-click", "Move half a stack (chests)"],
-	["B", "Blueprint, in hotel build mode"]]
+	["B", "Blueprint, in hotel build mode"], ["T", "Turn a seat or bench before setting it down"]]
 const CONTROLS_PAD := [["Select", "Open datapad"], ["Y", "Open emotes"], ["Start", "Station menu / back"], ["B", "Back"],
 	["D-pad", "Move focus"], ["A", "Activate selection"]]
 

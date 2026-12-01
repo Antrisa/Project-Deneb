@@ -13,6 +13,7 @@ var world                    # main.gd
 var who := ""
 var area := ""
 var tile := Vector2i.ZERO
+var _bumped := Vector2i(-9999, -9999)   # the last tile checked for decorations in the way
 var thing: Dictionary = {}   # this resident's entry in world.things (what you press E on)
 var schedule: Array = []     # [[minute of day, area, x, y, talk radius], ...] in time order
 
@@ -176,6 +177,10 @@ func _move(delta: float) -> void:
 		return
 
 	var next: Vector2i = _path[0]
+	# Something set down in the way (a decoration): it breaks, or is knocked over (main.gd resident_bump, 30 Nov)
+	if next != _bumped:
+		_bumped = next
+		world.resident_bump(area, next)
 	# keep to their own lane on the way, and step onto the very middle of the last tile
 	var dest: Vector2 = _spot(next) + (_lane if _path.size() > 1 else Vector2.ZERO)
 	var step: float = SPEED * delta

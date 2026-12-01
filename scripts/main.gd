@@ -26,6 +26,7 @@ const NetScript = preload("res://scripts/net.gd")             # co-op over the i
 const ResidentScript = preload("res://scripts/resident.gd")
 const PropFx = preload("res://scripts/prop_fx.gd")
 const ItemData = preload("res://scripts/item_data.gd")
+const DecorData = preload("res://scripts/decor_data.gd")       # decorations you can set down anywhere (30 Nov)
 const UiScript = preload("res://scripts/ui.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const DialogueScript = preload("res://scripts/dialogue_box.gd")
@@ -928,6 +929,7 @@ func _setup_input() -> void:
 	_add_keys("use", [KEY_SPACE, KEY_F])
 	_add_keys("menu", [KEY_TAB, KEY_I])
 	_add_keys("journal", [KEY_J])
+	_add_keys("turn_piece", [KEY_T])      # turns a seat, bench or lounger before you set it down (30 Nov)
 	_add_keys("next_row", [KEY_R])        # the hotbar shows the pack's next row (Shift+R: the row before), 30 Nov
 	_add_keys("cancel", [KEY_Q, KEY_ESCAPE])
 	_add_keys("new_game", [KEY_F9])
@@ -1105,6 +1107,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2 and OS.is_debug_build():
 		if (event as InputEventKey).ctrl_pressed:
 			_debug_next_festival()     # Ctrl+F2: sleep through to the next holiday's morning (30 Nov)
+		elif (event as InputEventKey).shift_pressed:
+			_debug_decor_kit()         # Shift+F2: one of every decoration (30 Nov)
 		else:
 			hotel.debug_kit()
 		return
@@ -1235,6 +1239,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			ui.show_menu()
 			sfx("click")
+	elif event.is_action_pressed("turn_piece") and _turn_decor():
+		pass
 	elif event.is_action_pressed("next_row"):
 		var k := event as InputEventKey
 		next_hotbar_row(-1 if k != null and k.shift_pressed else 1)
@@ -4972,7 +4978,7 @@ func _use_tool() -> void:
 		if vein == null or vein["kind"] != "ore" or not _in_reach(vein):
 			# 30 Nov (Zachary): the laser frees something you set down (furniture, a wall, a machine) from the tile
 			# you're working, and it goes back in your pack, so you can move things about
-			var set_down: String = _placed_at(farm_target()) if current_area in BUILD_AREAS else ""
+			var set_down: String = _placed_at(farm_target()) if (current_area in BUILD_AREAS or decor_area_ok(current_area)) else ""
 			if set_down != "":
 				_laser_pick_up(set_down, item)
 				return
@@ -5300,7 +5306,7 @@ const BASE_PLACEABLE := {
 	"deputy_badge": {"art": "deputy_badge", "w": 1, "h": 1, "name": "Kit's deputy badge", "station": "", "decor": true},   # Kit's 8
 }
 # Everything you can set down: BASE_PLACEABLE and the hotel's walls, doors and furniture (scripts/hotel.gd).
-var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE)
+var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE)
 const BUILD_AREAS := ["agri", "hotel"]
 const STATION_REACH := 40.0         # how near a station you must stand to use its recipes (world units)
 var placed: Array = []              # [{"item", "area", "x", "y"}], saved
@@ -5314,6 +5320,9 @@ func _placed_key(e: Dictionary) -> String:
 
 
 func _build(item: String) -> void:
+	if bool(PLACEABLE.get(item, {}).get("deco", false)):
+		_build_decor(item)
+		return
 	if not current_area in BUILD_AREAS:
 		sfx("deny")
 		_toast("Set it up at home: your Agri complex, or your rooms in the hotel")
@@ -5337,10 +5346,16 @@ func _build(item: String) -> void:
 # t0, and each must be open floor. Pieces don't stack (a wall over a door was possible before 30 Nov), except that
 # a rug goes under furniture, and furniture onto a rug. Used by _build and the hotel's build mode
 # (scripts/hotel_builder.gd).
-func place_blocked(item: String, t0: Vector2i) -> String:
+func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 	if not PLACEABLE.has(item):
 		return "That can't be set down"
 	var spec: Dictionary = PLACEABLE[item]
+	var deco: bool = bool(spec.get("deco", false))
+	if deco:
+		var why_not: String = _decor_blocked(item, t0, facing)
+		if why_not != "":
+			return why_not
+	var size: Vector2i = piece_size(item, facing)
 	var here: Vector2i = _player_tile()
 	var under := {}
 	for key in placed_nodes:
@@ -5351,24 +5366,28 @@ func place_blocked(item: String, t0: Vector2i) -> String:
 			if not under.has(tt):
 				under[tt] = []
 			under[tt].append(str(info["thing"]["item"]))
-	var rug: bool = _is_rug(item)
-	var no_room := "No room there (it needs %d x %d clear tiles, going right and down)" % [int(spec["w"]), int(spec["h"])]
-	for dy in int(spec["h"]):
-		for dx in int(spec["w"]):
+	var layer: String = _layer(item)
+	var no_room := "No room there (it needs %d x %d clear tiles, going right and down)" % [size.x, size.y]
+	for dy in size.y:
+		for dx in size.x:
 			var tt := t0 + Vector2i(dx, dy)
 			if current_area == "hotel" and in_sealed_wing(tt):
 				return "The east wing is sealed. The Chancellor of Hearths can open it"
 			var on_tile: Array = under.get(tt, [])
 			for on in on_tile:
-				if rug == _is_rug(str(on)):
+				var on_layer: String = _layer(str(on))
+				if on_layer == layer:
 					return "Something's already there"
-				if rug and (bool(PLACEABLE[on].get("wall", false)) or bool(PLACEABLE[on].get("door", false))):
-					return "Something's already there"     # a rug slides under furniture, not under a wall or a door
-			if rug and not on_tile.is_empty():
+				if layer in ["rug", "floor"] and (bool(PLACEABLE[on].get("wall", false)) or bool(PLACEABLE[on].get("door", false))):
+					return "Something's already there"     # a rug or floor slides under furniture, not under a wall or a door
+			if layer == "hung":
+				continue                                    # checked by _decor_blocked: it hangs on the wall itself
+			if layer in ["rug", "floor"] and not on_tile.is_empty():
 				continue
-			if tt == here or farm.has(tt) or beds.get(current_area, {}).has(tt) \
+			if (tt == here and layer == "solid") or farm.has(tt) or beds.get(current_area, {}).has(tt) \
 					or solid_at(Vector2(tt.x * TILE + 8, tt.y * TILE + 8)):
-				return no_room
+				if not (layer in ["rug", "floor"] and tt == here):
+					return no_room
 	return ""
 
 
@@ -5403,10 +5422,31 @@ func _is_rug(item: String) -> bool:
 	return bool(spec.get("walk", false)) and not bool(spec.get("door", false))
 
 
+# Which layer a piece lies in: "floor" (decoration floors, under everything), "rug" (walked over, under furniture),
+# "hung" (on a wall face) or "solid" (furniture, walls, machines). Pieces only clash with their own layer.
+func _layer(item: String) -> String:
+	var spec: Dictionary = PLACEABLE.get(item, {})
+	if bool(spec.get("floor", false)):
+		return "floor"
+	if bool(spec.get("hung", false)):
+		return "hung"
+	return "rug" if _is_rug(item) else "solid"
+
+
+# A piece's footprint in tiles, turned to face this way (a bench turned left or right runs up and down).
+func piece_size(item: String, facing: String = "") -> Vector2i:
+	var spec: Dictionary = PLACEABLE.get(item, {})
+	var faces: Dictionary = spec.get("faces", {})
+	if facing != "" and faces.has(facing):
+		return Vector2i(int(faces[facing][1]), int(faces[facing][2]))
+	return Vector2i(int(spec.get("w", 1)), int(spec.get("h", 1)))
+
+
 # Sets a piece down here (place_blocked said it fits), tells the other player, and returns its key. Taking the item
 # from wherever it came from is the caller's job.
-func place_piece(item: String, t0: Vector2i) -> String:
+func place_piece(item: String, t0: Vector2i, extra: Dictionary = {}) -> String:
 	var e := {"item": item, "area": current_area, "x": t0.x, "y": t0.y}
+	e.merge(extra)
 	placed.append(e)
 	_spawn_placed(e)
 	if link != null:
@@ -5416,6 +5456,9 @@ func place_piece(item: String, t0: Vector2i) -> String:
 
 func _spawn_placed(e: Dictionary) -> void:
 	var spec: Dictionary = PLACEABLE[str(e["item"])]
+	if bool(spec.get("deco", false)):
+		_spawn_decor(e)
+		return
 	var area: String = str(e["area"])
 	var x: int = int(e["x"])
 	var y: int = int(e["y"])
@@ -5501,6 +5544,9 @@ func _hotel_wall_looks(area: String) -> void:
 func _use_placed(t: Dictionary) -> void:
 	var key: String = str(t["key"])
 	var spec: Dictionary = PLACEABLE[str(t["item"])]
+	if bool(spec.get("deco", false)):
+		_use_decor(key)
+		return
 	if str(t["item"]) == "arc_smelter":
 		var in_hand: String = slots[selected]
 		if machines.has(key) or ItemData.FURNACE.has(in_hand):
@@ -5554,6 +5600,9 @@ func _remove_placed(key: String) -> void:
 	var info: Dictionary = placed_nodes[key]
 	var th: Dictionary = info["thing"]
 	var item: String = str(th["item"])
+	if bool(PLACEABLE.get(item, {}).get("deco", false)):
+		_remove_decor(key)
+		return
 	var sprite: Sprite2D = info["sprite"]
 	area_sprites = area_sprites.filter(func(pair): return pair[0] != sprite)
 	if info.has("door"):                       # a hotel door's sliding door goes with it
@@ -5603,6 +5652,390 @@ func _pick_up(key: String) -> void:
 	_give(item, 1)
 	sfx("item_pickup")
 	_toast("Picked up: %s" % _item_name(item))
+
+
+# ---------------------------------------------------------------- decorations (30 Nov; design: claude/echo-landing-decorations.md)
+# 98 pieces (scripts/decor_data.gd, art/decor/) you set down anywhere on the station but the combat floors, from
+# the hotbar (Space) on the tile in front of you, as Stardew does on the farm. A ghost shows where it goes (green
+# fits, red doesn't). T turns seats, benches and the lounger first. Floors lie under everything and the rug under
+# furniture; wall pieces hang on the wall you face. Fences join their neighbours; gates open and shut. Right-click
+# reads one or picks it up; the laser frees it too.
+# Residents (Zachary: "like stardew where they break anything that's in their way so it doesn't break pathing,
+# but not floors") walk their routes as if pieces weren't there and break what they bump into; a one-of-a-kind
+# piece ("unique") is knocked over instead ("yah knocked onto floor") and waits for you to pick it up. In the
+# hotel, decorations count as furniture: residents and guests walk round them there.
+const DECOR_OFF := ["mine", "tunnels", "crash_site", "nightfall"]
+const DOWN := Vector2i(0, 1)
+var decor_facing := "down"           # which way the next seat or bench you set down faces (T turns it)
+var decor_solid := {}                # area -> {tile: placed key}: decorations a resident walking through would bump
+var _decor_ghost: Sprite2D = null
+var _decor_floors: Node2D = null     # floors, drawn first on the ground layer (under rugs, ripples and everyone)
+
+
+func decor_area_ok(area: String) -> bool:
+	return not (area in DECOR_OFF or area.begins_with("cav_"))
+
+
+# The map itself, ignoring what's been set down: a wall, rock or fixed object.
+func _map_solid(t: Vector2i) -> bool:
+	var data: Dictionary = MapData.AREAS[current_area]
+	var floor_rows: Array = data["floor"]
+	if t.y < 0 or t.y >= floor_rows.size() or t.x < 0 or t.x >= str(floor_rows[t.y]).length():
+		return true
+	if MapData.SOLID_FLOOR.contains(str(floor_rows[t.y])[t.x]):
+		return true
+	var och: String = str(data["obj"][t.y])[t.x]
+	return och != " " and not MapData.OPEN_OBJ.contains(och)
+
+
+# Why a decoration can't go here (the rules place_blocked adds for them), or "".
+func _decor_blocked(item: String, t0: Vector2i, facing: String) -> String:
+	if not decor_area_ok(current_area):
+		return "Not down here: it would only get knocked about"
+	var spec: Dictionary = PLACEABLE[item]
+	if bool(spec.get("hung", false)):
+		if not _map_solid(t0) or _map_solid(t0 + DOWN):
+			return "Hang it on a wall: face a wall and use it"
+		return ""
+	var size: Vector2i = piece_size(item, facing)
+	var near_doors := {}
+	for pad in warps.get(current_area, {}):
+		for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), DOWN, -DOWN]:
+			near_doors[pad + d] = true
+	for door in inner_doors:
+		if str(door.area) != current_area:
+			continue
+		for dt in door.tiles:
+			for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), DOWN, -DOWN]:
+				near_doors[dt + d] = true
+	var busy := {}                   # counters, terminals, beds, signs: anything the map put there to be used
+	for th in things:
+		if str(th.get("area", "")) == current_area and not str(th.get("kind", "")) in ["placed", "person"]:
+			var tp: Vector2 = th["pos"]
+			busy[Vector2i(floori(tp.x / TILE), floori(tp.y / TILE))] = true
+	var floor_like: bool = _layer(item) in ["floor", "rug"]
+	for dy in size.y:
+		for dx in size.x:
+			var tt := t0 + Vector2i(dx, dy)
+			if near_doors.has(tt) and not floor_like:
+				return "Keep doorways clear"
+			if busy.has(tt) and not floor_like:
+				return "Something's already there"
+	return ""
+
+
+func _build_decor(item: String) -> void:
+	var spec: Dictionary = PLACEABLE[item]
+	var facing: String = _decor_facing_for(item)
+	var t0: Vector2i = farm_target()
+	var why: String = place_blocked(item, t0, facing)
+	if why != "":
+		sfx("deny")
+		_toast(why)
+		return
+	place_piece(item, t0, {"f": facing} if facing != "" else {})
+	_give(item, -1)
+	sfx("build_place", randf_range(0.95, 1.05))
+	_toast("%s set down." % str(spec["name"]))
+
+
+# The facing a piece would be set down with ("" if it has none): the last one chosen with T, if it has it.
+func _decor_facing_for(item: String) -> String:
+	var faces: Dictionary = PLACEABLE.get(item, {}).get("faces", {})
+	if faces.is_empty():
+		return ""
+	return decor_facing if faces.has(decor_facing) else str(faces.keys()[0])
+
+
+# T: turns the seat, bench or lounger in hand. False when what's in hand can't be turned.
+func _turn_decor() -> bool:
+	if selected < 0 or selected >= slots.size():
+		return false
+	var item: String = str(slots[selected])
+	var faces: Dictionary = PLACEABLE.get(item, {}).get("faces", {})
+	if faces.is_empty():
+		return false
+	var order: Array = faces.keys()
+	var i: int = order.find(_decor_facing_for(item))
+	decor_facing = str(order[(i + 1) % order.size()])
+	sfx("click")
+	_toast("Facing %s" % {"down": "you", "up": "away", "left": "left", "right": "right", "side": "sideways"}.get(decor_facing, decor_facing))
+	return true
+
+
+func _decor_art(item: String, facing: String) -> String:
+	var spec: Dictionary = PLACEABLE[item]
+	var faces: Dictionary = spec.get("faces", {})
+	return str(spec["art"]) + (str(faces[facing][0]) if faces.has(facing) else "")
+
+
+func _decor_entry(key: String) -> Dictionary:
+	for e in placed:
+		if _placed_key(e) == key:
+			return e
+	return {}
+
+
+func _spawn_decor(e: Dictionary) -> void:
+	var item: String = str(e["item"])
+	var spec: Dictionary = PLACEABLE[item]
+	var area: String = str(e["area"])
+	var x: int = int(e["x"])
+	var y: int = int(e["y"])
+	var facing: String = str(e.get("f", ""))
+	var size: Vector2i = piece_size(item, facing)
+	var art: String = _decor_art(item, facing)
+	var sprite := Sprite2D.new()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.centered = false
+	var frames: int = 1
+	if bool(spec.get("fence", false)):
+		frames = 4                                  # alone, joined east, joined west, both (_decor_fence_looks)
+	elif bool(spec.get("gate", false)):
+		frames = 2                                  # shut, open
+	elif int(spec.get("anim", 0)) > 1:
+		frames = int(spec["anim"])
+	sprite.texture = load("res://art/%s%s.png" % [art, "_strip" if frames > 1 else ""])
+	sprite.hframes = frames
+	if bool(spec.get("gate", false)):
+		sprite.frame = 1 if bool(e.get("open", false)) else 0
+	elif int(spec.get("anim", 0)) > 1:
+		anim_props.append([sprite, frames, randf() * frames])
+	var fw: int = sprite.texture.get_width() / frames
+	var fh: int = sprite.texture.get_height()
+	sprite.scale = Vector2.ONE * ART
+	sprite.offset = Vector2(0, -fh)
+	sprite.position = Vector2(x * TILE + (size.x * TILE - fw * ART) * 0.5, (y + size.y) * TILE)
+	var layer: String = _layer(item)
+	if layer == "floor":
+		if _decor_floors == null:
+			_decor_floors = Node2D.new()
+			ground_fx.add_child(_decor_floors)
+			ground_fx.move_child(_decor_floors, 0)
+		_decor_floors.add_child(sprite)
+	elif layer == "rug":
+		ground_fx.add_child(sprite)
+	else:
+		actors.add_child(sprite)
+	sprite.visible = area == current_area
+	area_sprites.append([sprite, area])
+	var glow: Sprite2D = PropFx.decorate_decor(sprite, item, spec, fw, fh, size.x)
+	if glow != null:
+		prop_glows.append(glow)
+	var tiles: Array = []
+	for dy in size.y:
+		for dx in size.x:
+			tiles.append(Vector2i(x + dx, y + dy))
+	var key: String = _placed_key(e)
+	var th := {"kind": "placed", "name": str(spec["name"]), "hint": "Use", "area": area,
+		"pos": Vector2(x * TILE + size.x * 8, y * TILE + size.y * 8), "radius": 26.0 + 8.0 * (maxi(size.x, size.y) - 1),
+		"who": "", "key": key, "item": item}
+	things.append(th)
+	placed_nodes[key] = {"sprite": sprite, "thing": th, "tiles": tiles, "blocks": false}
+	if bool(e.get("fallen", false)):
+		_decor_fallen_look(sprite, fw, fh)
+	_decor_set_blocking(key, _decor_should_block(e))
+	if bool(spec.get("fence", false)):
+		_decor_fence_looks(area)
+
+
+func _decor_should_block(e: Dictionary) -> bool:
+	var spec: Dictionary = PLACEABLE[str(e["item"])]
+	return _layer(str(e["item"])) == "solid" and not bool(e.get("fallen", false)) \
+			and not (bool(spec.get("gate", false)) and bool(e.get("open", false)))
+
+
+# A decoration blocks you (and, in the hotel, residents and guests); elsewhere residents walk on and bump it.
+func _decor_set_blocking(key: String, on: bool) -> void:
+	var info: Dictionary = placed_nodes.get(key, {})
+	if info.is_empty() or bool(info["blocks"]) == on:
+		return
+	info["blocks"] = on
+	var area: String = str(info["thing"]["area"])
+	if not decor_solid.has(area):
+		decor_solid[area] = {}
+	if not placed_solid.has(area):
+		placed_solid[area] = {}
+	for tt in info["tiles"]:
+		if on:
+			blocked[area][tt] = true
+			if area == "hotel":
+				placed_solid[area][tt] = true
+			else:
+				decor_solid[area][tt] = key
+		else:
+			blocked[area].erase(tt)
+			placed_solid[area].erase(tt)
+			decor_solid[area].erase(tt)
+
+
+# Knocked over: tipped onto its side where it stood, a little darker, walked over until picked up.
+func _decor_fallen_look(sprite: Sprite2D, fw: int, fh: int) -> void:
+	var bottom: Vector2 = sprite.position + Vector2(fw * ART * 0.5, 0.0)
+	sprite.centered = true
+	sprite.offset = Vector2.ZERO
+	sprite.rotation = PI * 0.5
+	sprite.position = bottom + Vector2(0.0, -fw * ART * 0.5)
+	sprite.self_modulate = Color(0.82, 0.8, 0.86)
+	for c in sprite.get_children():
+		if c is Sprite2D and (c as Sprite2D).material == null:
+			c.visible = false                       # its standing shadow
+
+
+# Fences join their neighbours of the same kind, left and right.
+func _decor_fence_looks(area: String) -> void:
+	var at := {}
+	for e in placed:
+		if str(e["area"]) == area and bool(PLACEABLE.get(str(e["item"]), {}).get("fence", false)) and not bool(e.get("fallen", false)):
+			at[Vector2i(int(e["x"]), int(e["y"]))] = e
+	for t in at:
+		var e: Dictionary = at[t]
+		var west: bool = at.has(t + Vector2i(-1, 0)) and str(at[t + Vector2i(-1, 0)]["item"]) == str(e["item"])
+		var east: bool = at.has(t + Vector2i(1, 0)) and str(at[t + Vector2i(1, 0)]["item"]) == str(e["item"])
+		var info: Dictionary = placed_nodes.get(_placed_key(e), {})
+		if info.has("sprite"):
+			(info["sprite"] as Sprite2D).frame = int(east) + 2 * int(west)
+
+
+func _remove_decor(key: String) -> void:
+	var info: Dictionary = placed_nodes[key]
+	var th: Dictionary = info["thing"]
+	var area: String = str(th["area"])
+	var item: String = str(th["item"])
+	_decor_set_blocking(key, false)
+	var sprite: Sprite2D = info["sprite"]
+	area_sprites = area_sprites.filter(func(pair): return pair[0] != sprite)
+	anim_props = anim_props.filter(func(a): return a[0] != sprite)
+	prop_glows = prop_glows.filter(func(g): return g.get_parent() != sprite)
+	sprite.queue_free()
+	things.erase(th)
+	placed_nodes.erase(key)
+	placed = placed.filter(func(e): return _placed_key(e) != key)
+	if bool(PLACEABLE.get(item, {}).get("fence", false)):
+		_decor_fence_looks(area)
+
+
+func _use_decor(key: String) -> void:
+	var e: Dictionary = _decor_entry(key)
+	if e.is_empty():
+		return
+	var item: String = str(e["item"])
+	var spec: Dictionary = PLACEABLE[item]
+	var desc: String = str(ItemData.ITEMS.get(item, {}).get("desc", ""))
+	var up := Callable(self, "_pick_up").bind(key)
+	if bool(e.get("fallen", false)):
+		_say(str(spec["name"]), ["Knocked over: someone walked into it. Pick it up and set it down somewhere out of the way."],
+				up, "Pick it up")
+	elif bool(spec.get("gate", false)):
+		_say(str(spec["name"]), [desc], Callable(self, "_toggle_gate").bind(key), "Shut it" if bool(e.get("open", false)) else "Open it",
+				up, "Pick it up")
+	else:
+		_say(str(spec["name"]), [desc], up, "Pick it up")
+
+
+func _toggle_gate(key: String) -> void:
+	var e: Dictionary = _decor_entry(key)
+	if e.is_empty():
+		return
+	_decor_state(key, {"open": not bool(e.get("open", false))})
+	sfx("click", 0.8)
+
+
+# Changes a placed decoration's state (open, fallen) here and on the other player's screen.
+func _decor_state(key: String, state: Dictionary, send: bool = true) -> void:
+	var e: Dictionary = _decor_entry(key)
+	if e.is_empty() or not placed_nodes.has(key):
+		return
+	var keep: Dictionary = e.duplicate()
+	keep.merge(state, true)
+	_remove_decor(key)
+	placed.append(keep)
+	_spawn_decor(keep)
+	if send and link != null:
+		link.send_decor_state(key, state)
+
+
+func partner_decor_state(key: String, state: Dictionary) -> void:
+	if state.has("broken"):
+		if placed_nodes.has(key):
+			_decor_break_fx(key)
+			_remove_decor(key)
+		return
+	_decor_state(key, state, false)
+
+
+# A resident about to step onto tile t here (scripts/resident.gd). A decoration in the way breaks, or is knocked
+# over if it's one of a kind. In co-op the host's game decides and tells the other.
+func resident_bump(area: String, t: Vector2i) -> void:
+	var key: String = str(decor_solid.get(area, {}).get(t, ""))
+	if key == "" or not placed_nodes.has(key):
+		return
+	if link != null and link.together() and not link.is_host():
+		return
+	var item: String = str(placed_nodes[key]["thing"]["item"])
+	if bool(PLACEABLE[item].get("unique", false)):
+		_decor_state(key, {"fallen": true})
+		if area == current_area:
+			sfx("relic_place", 0.7, -4.0)
+	else:
+		_decor_break_fx(key)
+		_remove_decor(key)
+		if link != null:
+			link.send_decor_state(key, {"broken": true})
+
+
+func _decor_break_fx(key: String) -> void:
+	var th: Dictionary = placed_nodes[key]["thing"]
+	if str(th["area"]) == current_area:
+		sfx("rock_break", randf_range(1.15, 1.3), -5.0)
+		_flash(th["pos"], Color(0.95, 0.85, 0.7), 0.6)
+
+
+# The piece in hand, shown where it would go: green if it fits, red if not.
+func _update_decor_ghost() -> void:
+	if player == null:
+		return
+	var item := ""
+	if selected >= 0 and selected < slots.size() and int(items.get(str(slots[selected]), 0)) > 0:
+		item = str(slots[selected])
+	var want: bool = item != "" and bool(PLACEABLE.get(item, {}).get("deco", false)) and decor_area_ok(current_area) \
+			and not (player.sitting or seated or me.sleeping or travelling or (cutscene != null and cutscene.running))
+	if not want:
+		if _decor_ghost != null:
+			_decor_ghost.visible = false
+		return
+	if _decor_ghost == null:
+		_decor_ghost = Sprite2D.new()
+		_decor_ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_decor_ghost.centered = false
+		_decor_ghost.scale = Vector2.ONE * ART
+		top_fx.add_child(_decor_ghost)
+	var spec: Dictionary = PLACEABLE[item]
+	var facing: String = _decor_facing_for(item)
+	var art: String = _decor_art(item, facing)
+	var frames: int = 4 if bool(spec.get("fence", false)) else (2 if bool(spec.get("gate", false)) else maxi(1, int(spec.get("anim", 1))))
+	var path := "res://art/%s%s.png" % [art, "_strip" if frames > 1 else ""]
+	if _decor_ghost.get_meta("path", "") != path:
+		_decor_ghost.texture = load(path)
+		_decor_ghost.hframes = frames
+		_decor_ghost.frame = 0
+		_decor_ghost.set_meta("path", path)
+	var t0: Vector2i = farm_target()
+	var size: Vector2i = piece_size(item, facing)
+	var fw: int = _decor_ghost.texture.get_width() / frames
+	var fh: int = _decor_ghost.texture.get_height()
+	_decor_ghost.offset = Vector2(0, -fh)
+	_decor_ghost.position = Vector2(t0.x * TILE + (size.x * TILE - fw * ART) * 0.5, (t0.y + size.y) * TILE)
+	_decor_ghost.modulate = Color(0.7, 1.0, 0.7, 0.6) if place_blocked(item, t0, facing) == "" else Color(1.0, 0.45, 0.45, 0.55)
+	_decor_ghost.visible = true
+
+
+# Shift+F2 (debug builds): one of every decoration, ten of each floor and fence, to try them out.
+func _debug_decor_kit() -> void:
+	for id in DecorData.PLACEABLE:
+		var spec: Dictionary = DecorData.PLACEABLE[id]
+		_give(id, 10 if (bool(spec.get("floor", false)) or bool(spec.get("fence", false))) else 1)
+	_toast("Decor kit: every decoration. T turns seats; Space sets one down.")
 
 
 # The crafting stations within reach of the player: "Manufacturing Hub" beside a hub you built. The datapad's Crafting page reads this (datapad_bridge.gd).
@@ -7079,6 +7512,7 @@ func _process(delta: float) -> void:
 		_derby_tick(delta)
 	player.trail_mult = TRAILBLAZER_SPEED if (_flag("perk_trailblazer") and _in_everlight()) else 1.0
 	_update_overhead()
+	_update_decor_ghost()
 	tint.color = _light_color()
 	if twilight != null:
 		twilight.update(delta)

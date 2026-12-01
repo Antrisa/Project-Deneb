@@ -89,6 +89,32 @@ static func decorate(sprite: Sprite2D, name: String, fw: int, fh: int) -> Sprite
 	return g
 
 
+# Shadow, glow and sway for a decoration (scripts/decor_data.gd): the shadow is as wide as its footprint, so
+# a tree or mushroom that overhangs its tile doesn't throw a huge one; floors, rugs and wall pieces get none.
+# Its glow is art/decor/<id>_glow.png, at "glow_at" of its height. Returns the glow sprite, if any.
+static func decorate_decor(sprite: Sprite2D, id: String, spec: Dictionary, fw: int, fh: int, tiles_w: int) -> Sprite2D:
+	var bottom: float = sprite.offset.y + fh
+	if not (spec.get("walk", false) or spec.get("hung", false)):
+		var w: int = mini(fw, tiles_w * 24)
+		sprite.add_child(make_shadow(int(w * 0.86), Vector2(fw * 0.5, bottom - 2.0), Vector2.ONE))
+	if spec.get("sway", false) and sprite.material == null:
+		sprite.material = sway_material()
+	var path := "res://art/decor/%s_glow.png" % id
+	if not ResourceLoader.exists(path):
+		return null
+	if _glow_mat == null:
+		_glow_mat = CanvasItemMaterial.new()
+		_glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var g := Sprite2D.new()
+	g.texture = load(path)
+	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	g.material = _glow_mat
+	g.centered = true
+	g.position = Vector2(fw * 0.5, bottom - fh * float(spec.get("glow_at", 0.5)))
+	sprite.add_child(g)
+	return g
+
+
 # How strong lamp glows are for the current scene tint: faint by day, full at night.
 static func glow_strength(tint: Color) -> float:
 	var lum: float = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11

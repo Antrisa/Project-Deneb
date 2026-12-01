@@ -459,7 +459,7 @@ def d_neon(f):
 simple("floor_lamp", "Floor lamp", "lighting", lambda f: p_floor_lamp()); add_glow("floor_lamp", 72, 72, 22, (12, 11))
 simple("lumen_post", "Lumen post", "lighting", d_lumen_post); add_glow("lumen_post", 72, 72, 24, (12, 9))
 simple("glow_lantern", "Glow-lantern", "lighting", lambda f: p_glow_lantern()); add_glow("glow_lantern", 72, 72, 18, (12, 28))
-simple("firefly_jar", "Everlight firefly jar", "lighting", d_firefly, frames=4); add_glow("firefly_jar", 48, 48, 14, (12, 34))
+simple("everlight_firefly_jar", "Everlight firefly jar", "lighting", d_firefly, frames=4); add_glow("everlight_firefly_jar", 48, 48, 14, (12, 34))
 simple("wall_lamp", "Wall lamp", "lighting", d_wall_lamp, h=24, wall=True); add_glow("wall_lamp", 72, 72, 18, (12, 12))
 simple("string_lights", "String lights", "lighting", d_string_lights, w=48, h=24, frames=2, wall=True); add_glow("string_lights", 96, 48, 26, (24, 10))
 simple("hazard_beacon", "Hazard beacon", "lighting", d_beacon, frames=2); add_glow("hazard_beacon", 48, 48, 16, (12, 29))

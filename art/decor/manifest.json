@@ -386,7 +386,7 @@
   ]
  },
  {
-  "id": "firefly_jar",
+  "id": "everlight_firefly_jar",
   "name": "Everlight firefly jar",
   "category": "lighting",
   "footprint": [
@@ -394,9 +394,9 @@
    1
   ],
   "files": [
-   "firefly_jar.png",
-   "firefly_jar_strip.png",
-   "firefly_jar_glow.png"
+   "everlight_firefly_jar.png",
+   "everlight_firefly_jar_strip.png",
+   "everlight_firefly_jar_glow.png"
   ],
   "anim_frames": 4,
   "light": true,
