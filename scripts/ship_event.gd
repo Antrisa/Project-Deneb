@@ -359,8 +359,8 @@ const EVENT_SHIPS := {
 # The events with no ship (30 Nov, Zachary: "space art"): pictures drawn by tools/dev/event_art.py, each with its
 # own small motion. [file in art/ships/events, motion, lamp (in picture pixels) or Vector2.ZERO].
 const EVENT_ART := {
-	"tumbling_cache": ["cache", "tumble", Vector2(76, 8)],
-	"looping_beacon": ["nav_beacon", "blink", Vector2(84, 2)],
+	"tumbling_cache": ["cache", "tumble", Vector2(150, 18)],
+	"looping_beacon": ["nav_beacon", "blink", Vector2(150, 26)],
 	"prayer_buoy": ["prayer_buoy", "sway", Vector2.ZERO],
 	"pirate_market": ["pirate_market", "bob", Vector2.ZERO],
 	"solar_flare": ["solar_flare", "flare", Vector2.ZERO],
