@@ -86,6 +86,9 @@ def build(g):
     # --- lift (north-east), stores, the corridor to the shuttle bay, cargo staging and a spare workshop
     chamfer_room(F, 98, 15, 104, 22, '.', 1)
     for x in (98, 99, 100): F[23][x] = '.'
+    # The room's south-west corner tile sat right over the way out, so the cut corner was left as a one-tile wall
+    # end sticking into the doorway. Zachary, 30 Nov: "it should just be nothing to walk through". Floor.
+    F[22][98] = '.'
     lift = (101, 14)
     poly([(102, 24), (108, 24), (114, 30), (114, 35), (102, 35)], 'f')
     for y in (28, 29, 30): F[y][101] = 'f'

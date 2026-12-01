@@ -1295,7 +1295,7 @@ const AREAS = {
 		"~#####ooooooooooooooooooooooooooooooooo#########tttttttttttttttttttttttttttttttttttttttttttttttt##.......##############~",
 		"~#####ooooooooooooooooooooooooooooooooo#########tttttttttttttttttttttttttttttttttttttttttttttttt##.......##############~",
 		"~#####ooooooooooooooooooooooooooooooooo#########tttttttttttttttttttttttttttttttttttttttttttttttt##.......##############~",
-		"~#####ooooooooooooooooooooooooooooooooo#########tttttttttttttttttttttttttttttttttttttttttttttttt##W.....###############~",
+		"~#####ooooooooooooooooooooooooooooooooo#########tttttttttttttttttttttttttttttttttttttttttttttttt##......###############~",
 		"~#####ooooooooooooooooooooooooooooooooo#WWWWWWWWWWWWWWWWWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWWWW...#WWWWWW###########~",
 		"~#####ooooooooooooooooooooooooooooooooo#.............................................................#ffffffW##########~",
 		"~#####ooooooooooooooooooooooooooooooooo#.............................................................#fffffffW#########~",
