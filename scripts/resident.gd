@@ -617,6 +617,9 @@ func _hip() -> int:
 		y -= 1
 	if y < bottom - 3 and y > half:
 		_hip_row = y
+	# wide trousers or a long coat part only near the ankles: the hips are never lower than this (30 Nov, Ana sat
+	# with her legs at full length)
+	_hip_row = mini(_hip_row, int(round(top + (bottom - top) * 0.64)))
 	return _hip_row
 
 
@@ -626,9 +629,17 @@ func _fold(stand: Image, face: int, hip: int) -> Array:
 	var fh := stand.get_height()
 	if face < 2:
 		var out := Image.create(fw, fh, false, Image.FORMAT_RGBA8)
-		out.blit_rect(stand, Rect2i(0, 0, fw, hip + 2), Vector2i.ZERO)
-		if face == 0:          # facing the camera: the legs, shortened, over the front of the seat
-			out.blit_rect(stand, Rect2i(0, hip + 4, fw, fh - hip - 4), Vector2i(0, hip + 2))
+		if face == 1:
+			out.blit_rect(stand, Rect2i(0, 0, fw, hip + 2), Vector2i.ZERO)
+			return [out, _middle_x(stand, hip)]
+		# facing the camera (30 Nov, Zachary: "they just stand on chairs"): the thighs point at you, so most of them
+		# goes; the body sinks by as much onto the seat and the shins and feet stay where they were, on the floor
+		var feet := fh - 1
+		while feet > hip and _opaque_x(stand, feet).is_empty():
+			feet -= 1
+		var cut: int = clampi(roundi((feet - hip) * 0.45), 2, 8)
+		out.blit_rect(stand, Rect2i(0, 0, fw, hip + 2), Vector2i(0, cut))
+		out.blit_rect(stand, Rect2i(0, hip + 2 + cut, fw, fh - hip - 2 - cut), Vector2i(0, hip + 2 + cut))
 		return [out, _middle_x(stand, hip)]
 	var img := Image.new()
 	img.copy_from(stand)
