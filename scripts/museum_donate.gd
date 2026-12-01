@@ -137,7 +137,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 func _bag() -> Array:
 	var out: Array = []
 	for id in ItemData.relics():
-		if world._count(id) > 0:
+		if world._count(id) > 0 and not world.museum_has(id):      # one of each on show
 			out.append(id)
 	return out
 

@@ -8929,6 +8929,7 @@ func _load_game() -> void:
 	_show_trees()
 	var saved_gifts = cfg.get_value("museum", "gifts", {})
 	museum_gifts = saved_gifts if saved_gifts is Dictionary else {}
+	_museum_dedupe()
 	var saved_thanks = cfg.get_value("museum", "thanked", [])
 	museum_thanked = saved_thanks if saved_thanks is Array else []
 	_show_museum_gifts()
@@ -9231,16 +9232,36 @@ func _apply_prop_season() -> void:
 # The relic to start with: the one selected on the hotbar, or the first in the bag, or "".
 func _relic_to_place() -> String:
 	var held: String = slots[selected] if selected < slots.size() else ""
-	if held != "" and ItemData.ITEMS.has(held) and ItemData.ITEMS[held].has("relic") and _count(held) > 0:
+	if held != "" and ItemData.ITEMS.has(held) and ItemData.ITEMS[held].has("relic") and _count(held) > 0 and not museum_has(held):
 		return held
 	return _first_relic()
 
 
+# A relic you carry that isn't on show yet (one of each in the museum, as in Stardew: 30 Nov, Zachary found two
+# raider's compasses in the cases).
 func _first_relic() -> String:
 	for id in ItemData.relics():
-		if _count(id) > 0:
+		if _count(id) > 0 and not museum_has(id):
 			return id
 	return ""
+
+
+func museum_has(id: String) -> bool:
+	return museum_gifts.values().has(id)
+
+
+# Saves from before the rule: a relic shown twice goes back in your bag, keeping the first case.
+func _museum_dedupe() -> void:
+	var seen := {}
+	var keys: Array = museum_gifts.keys()
+	keys.sort_custom(func(a, b): return int(a) < int(b))
+	for key in keys:
+		var id: String = str(museum_gifts[key])
+		if seen.has(id):
+			museum_gifts.erase(key)
+			_give(id, 1)
+		else:
+			seen[id] = true
 
 
 # Tar'Besh (or his desk) offers the placing view.
@@ -9267,6 +9288,10 @@ func _open_museum_view() -> void:
 # Called by the placing view.
 func museum_place(id: String, slot: int) -> void:
 	if _count(id) <= 0 or museum_gifts.has(str(slot)) or str(MapData.MUSEUM_SLOTS[slot][4]) != "":
+		return
+	if museum_has(id):
+		sfx("deny")
+		_toast("Tar'Besh: we already have one of those on show. Keep it, or sell it to Bram.")
 		return
 	_give(id, -1)
 	museum_gifts[str(slot)] = id
