@@ -21,12 +21,34 @@ Code: `scripts/festival_data.gd` (the data), `scripts/main.gd` (the festivals se
 3. **Walk in between opening and last entry** and it starts: the set dressing goes up, everyone is at their
    spot, and the arrival scene plays. **The clock stands still** while you're there.
 4. **At the festival**, everyone has a line for the day (the first talk still counts for friendship). The
-   shops off the sector are shut ("Everyone's out here"). There's one activity.
+   shops off the sector are shut ("Everyone's out here"). There's one activity. Everyone stays at their spot
+   until the main event, so right-click each of them to talk. **They are solid** (30 Nov, `0f12dfd`): you walk
+   round them. Before that you could walk straight through the whole crowd (Zachary's playtest), because a
+   resident placed for a scene didn't block their tile the way one in their daily routine does.
 5. **Talk to the host** (or use the bell) and say you're ready: the main event plays. When it ends, the
    festival is over, the clock jumps to its end time and everyone goes home.
 6. **Walking out early** (a walkway, a lift, S.A.R.A.) asks first: leaving ends the festival, and you arrive
    at its end time, as in Stardew.
 7. **Not there by last entry**: it goes on without you and everyone goes back to their usual day.
+
+## With two players (30 Nov, `0f12dfd`, not run in Godot)
+
+From Zachary and Loki's playtest of Landing Day: "i rang the bell and did the soup, but loki did not get the
+cutscene and had to ring the bell himself."
+
+- **The main event is one event for both players.** Whoever asks the host to start it (or uses the bell)
+  starts it on both games. Each game plays its own copy of the scene, with its own player in it, as soon as any
+  talk or menu open on that game is closed. The fishing derby starts for both the same way; each player fishes
+  their own basket and gets their own result.
+- **The question tells you.** With your partner in the sector it adds "(This starts it for both of you.)".
+  With your partner somewhere else: "(Your partner isn't here yet. Start now and it goes ahead without them.)"
+- **A player who hasn't walked in when it starts has missed it**, as if last entry had passed: a toast says who
+  started it, and on their game everyone goes back to their day.
+- **Still each player's own:** walking in and the arrival scene, the talks, and the activity. On Landing Day
+  each player puts their own one thing in the pot, and it decides their own friendship with everyone.
+- **The clock** is the host's, as on any day: it stands still for both while the host is at the festival, and
+  jumps to the end time for both when the host's festival ends.
+- Code: `main.gd _festival_main`, `festival_main_from`, `person_in_way`; `net.gd _fest_main`.
 
 ## Landing Day (Spring 20)
 
