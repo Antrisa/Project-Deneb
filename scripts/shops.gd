@@ -13,7 +13,7 @@ extends Node
 
 const ShopData = preload("res://scripts/shop_data.gd")
 const ItemData = preload("res://scripts/item_data.gd")
-const HEART_POINTS := 5            # friendship points per heart (scripts/datapad_bridge.gd)
+const HEART_POINTS := 100          # friendship points per heart (main.gd FRIEND_PER_HEART; it was still 5 here)
 
 var world                          # main.gd
 var shop := ""                     # the shop open on the datapad, or "Cook" for the kitchenette; "" when closed
