@@ -1237,7 +1237,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_debug_repair_kit()
 		return
-	# F4 (editor and debug builds): straight into a free flight, whatever the story says
+	# F4 (editor and debug builds): straight into a free flight, whatever the story says. Ctrl+F4: straight to
+	# Everlight Falls (Tidelight) by the shuttle, the storm over (30 Nov); from there, Ctrl+F4 again flies you home.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build() \
+			and (event as InputEventKey).ctrl_pressed:
+		_debug_everlight()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build():
 		if battle != null and not battle.open and not ship_map.open:
 			if ship_hull <= 0:
@@ -10565,6 +10570,21 @@ func _shuttle_to(area: String) -> void:
 	else:
 		_go_to("west", SHUTTLE_GATE)
 	_snap_residents()
+
+
+# Debug (Ctrl+F4): to Everlight Falls by the shuttle, the storm over and the gates open, whatever the story says.
+# The first time, the arrival scene plays and the villagers come out. On Everlight, Ctrl+F4 flies you home.
+func _debug_everlight() -> void:
+	if cutscene != null and cutscene.running:
+		return
+	if _in_everlight():
+		_shuttle_to("west")
+		_toast("Debug: back to the station")
+		return
+	story_flags["storm_ends"] = true
+	story_flags["gates"] = true
+	_shuttle_to("tidelight")
+	_toast("Debug: to Everlight Falls")
 
 
 const SHUTTLE_GATE := Vector2i(24, 28)    # where the shuttle sets you down in the Spaceport, by Gate 2
