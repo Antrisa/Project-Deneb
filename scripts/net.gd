@@ -43,6 +43,12 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 # ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
 # and guns, Freya's work on their covered fighter, and their crew. The host's are in the save as always; a guest's
 # are kept with their own things in the host's save (PlayerState.ship) and put back when they join.
+# Each player's own progress (30 Nov; decided 29 Nov: "recipes can be shared, everything else separate"). These
+# are plain variables in main.gd, so a guest's game got the host's with every morning's save and lost its own.
+# Now a guest's are kept with their own things in the host's save (PlayerState.own) and put back when they join:
+# skill experience and perk picks, the gift tastes they've learned, the fish log, who they're married or engaged
+# to, the water in their can, and whether S.A.R.A. has explained free flights to them.
+const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spouse", "wedding_day", "can_water", "said_run_hint"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
 	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
 	"starter_two_guns"]
@@ -335,6 +341,14 @@ func take_guest_seat() -> void:
 		world.check_hangar()
 	else:
 		world.fresh_hangar()
+	# your own progress, not the host's: skills, gift tastes, the fish log, who you married (SELF_OWN). A guest
+	# with none kept here yet (new, or from before these were each player's own) starts from nothing.
+	if (g.own as Dictionary).has("skill_xp"):
+		for what in SELF_OWN:
+			if (g.own as Dictionary).has(what):
+				world.set(what, g.own[what])
+	else:
+		world.fresh_progress()
 	world._sync_slots()
 	world._make_avatar(host_ps)
 	world.unlock_coop_door()
@@ -533,6 +547,8 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 		world.farm_view.sync_crops()
 	if what == "trees_felled":
 		world.trees_changed()                # a tree your partner felled is a stump here too
+	if what == "story_flags":
+		world.flags_from_partner(changed)    # (the resident you're seeing has married your partner)
 	if what == "story_flags" and world.wing_sealed and changed.has("hotel_wing"):
 		world._sync_hotel_wing()             # your partner's bundle unsealed the hotel's east wing (30 Nov)
 	if what == "machines":                   # a furnace you built at home lights or goes out with what's in it
@@ -581,6 +597,10 @@ func _my_block() -> Dictionary:
 	for what in SHIP_OWN:
 		ship[what] = world.get(what)
 	world.me.ship = ship
+	var own := {}
+	for what in SELF_OWN:
+		own[what] = world.get(what)
+	world.me.own = own
 	return world.me.to_dict()
 
 

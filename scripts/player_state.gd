@@ -39,6 +39,8 @@ var dir := 0                   # which way their figure faces (player.gd _dir), 
 var moving := false            # walking now, by their game (keeps the walk cycle going on your screen)
 var wearing := {}              # a guest's gear (scripts/shops.gd wearing), kept with their own things
 var ship := {}                 # a guest's own hangar: ships, upgrades, hull, fuel, guns, crew (scripts/net.gd SHIP_OWN)
+var own := {}                  # a guest's own progress: skills, gift tastes learned, the fish log, who they married
+                               # (scripts/net.gd SELF_OWN; the host's are main.gd's plain variables)
 var remote_cav := 0            # the cavern floor the other player says they're on
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
@@ -49,13 +51,17 @@ func to_dict() -> Dictionary:
 	var bonds := {}
 	for who in persons:
 		var st: Dictionary = persons[who]
+		# (gifts: the day and week of their last gift from this player and how many this week; sulk_until: the
+		# day they'll take gifts again after a break-up. 30 Nov: these were lost each morning for a guest.)
 		bonds[who] = {"met": st.get("met", false), "friendship": st.get("friendship", 0), "next": st.get("next", 0),
 			"intro_due": st.get("intro_due", false), "talked_today": st.get("talked_today", false),
-			"talks_today": st.get("talks_today", 0), "farewell_said": st.get("farewell_said", false)}
+			"talks_today": st.get("talks_today", 0), "farewell_said": st.get("farewell_said", false),
+			"gift_day": st.get("gift_day", -1), "gift_week": st.get("gift_week", -1),
+			"gifts_this_week": st.get("gifts_this_week", 0), "sulk_until": st.get("sulk_until", 0)}
 	return {"items": items.duplicate(true), "slots": slots.duplicate(), "selected": selected, "weapon": weapon,
 		"hp": hp, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
 		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate(),
-		"ship": ship.duplicate(true)}
+		"ship": ship.duplicate(true), "own": own.duplicate(true)}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -74,6 +80,7 @@ func from_dict(d: Dictionary) -> void:
 	events_seen = (d.get("events_seen", []) as Array).duplicate()
 	wearing = (d.get("wearing", {}) as Dictionary).duplicate()
 	ship = (d.get("ship", {}) as Dictionary).duplicate(true)
+	own = (d.get("own", {}) as Dictionary).duplicate(true)
 	var bonds: Dictionary = d.get("bonds", {})
 	for who in bonds:
 		if persons.has(who):
@@ -102,4 +109,9 @@ func meet_everyone_from(template: Dictionary) -> void:
 		st["next"] = 0
 		st["talks_today"] = 0
 		st["intro_due"] = false
+		st["farewell_said"] = false
+		st["gift_day"] = -1
+		st["gift_week"] = -1
+		st["gifts_this_week"] = 0
+		st["sulk_until"] = 0
 		persons[who] = st

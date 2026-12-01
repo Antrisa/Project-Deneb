@@ -342,7 +342,10 @@ func _step(s: Array) -> void:
 		"mail":
 			world.send_mail(str(s[1]), int(s[2]) if s.size() > 2 else 1)
 		"partner":
-			world.partner = str(s[1])
+			if world.wed_to_other(str(s[1])):       # co-op: they've married your partner (main.gd wed_to_other)
+				world._toast("%s is married to your partner." % str(s[1]))
+			else:
+				world.partner = str(s[1])
 		"toast":
 			world._toast(str(s[1]))
 		"hide", "show":

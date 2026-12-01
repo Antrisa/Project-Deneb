@@ -9522,9 +9522,39 @@ func _buy_oath_crest() -> void:
 	_toast("+1 Oath-Crest")
 
 
+# Co-op: residents are single (claude/echo-landing-coop.md, section 3). One who has married your partner can't be
+# courted by you. (Their married days are a story flag, which both games share; your own spouse is yours alone.)
+func wed_to_other(who: String) -> bool:
+	return _flag("married_" + _eid(who)) and spouse != who
+
+
+# Story flags have just arrived from your partner's game. If one says the resident you're seeing has married your
+# partner, the two of you aren't together any more.
+func flags_from_partner(changed: Dictionary) -> void:
+	if partner != "" and partner != spouse and changed.has("married_" + _eid(partner)):
+		var who: String = partner
+		partner = ""
+		wedding_day = 0
+		_toast("%s has married your partner. You two aren't together any more." % who)
+
+
+# A guest with no progress of their own on this station yet (scripts/net.gd SELF_OWN): from nothing, not the host's.
+func fresh_progress() -> void:
+	skill_xp = {}
+	skill_perks = {}
+	gift_known = {}
+	fish_caught = {}
+	spouse = ""
+	wedding_day = 0
+	can_water = CAN_CAPACITY
+	said_run_hint = false
+
+
 func _propose(who: String) -> void:
 	if spouse != "":
 		_toast("You're already married to %s." % spouse)
+	elif wed_to_other(who):
+		_toast("%s is married to your partner." % who)
 	elif who != partner:
 		_toast("An Oath-Crest is for the one you're with.")
 	elif not events_seen.has(_eid(who) + "_10"):
