@@ -12,7 +12,8 @@ var title := ""
 var facade_width := 0.0
 var opening := 0.0
 var locked := false
-var n_height := 48.0       # north-facing doors: the wall's height on screen, from its top edge to the foot of its face
+var n_height := 48.0
+var s_drop := 0.0          # south-facing doors set into the wall face: how far below the door tile's top the face ends       # north-facing doors: the wall's height on screen, from its top edge to the foot of its face
 var pulse := 0.0
 var window: Texture2D = preload("res://art/lunar/home.png")
 var panel: Texture2D = preload("res://art/lunar/material_2.png")
@@ -41,6 +42,16 @@ func setup(e: Array, facade: Array = []) -> void:
 		# A thin wall shows its face below its top; a thick block (the promenade's buildings) has no face near the
 		# door, so the frame is the usual two tiles plus the door tile there.
 		n_height = 32.0 + 16.0 * below if below <= 2 else 48.0
+	elif facing == "S":
+		# A door whose tile sits in the wall itself (walls on both sides of it), as the lifts, the lounge and the
+		# flats do: the wall's face runs down past the door tile, so the frame comes down with it to sit on the floor
+		# (30 Nov, Zachary: "doors ... not flush with floor"). One tile for each wall row beside the door.
+		var srows: Array = preload("res://scripts/map_data.gd").AREAS[e[0]].floor
+		var sx := int(e[1]); var sy := int(e[2]); var k := 0
+		while sy + k < srows.size() and sx > 0 and sx + 1 < String(srows[sy + k]).length() \
+				and String(srows[sy + k][sx - 1]) in "#WzZwMN78" and String(srows[sy + k][sx + 1]) in "#WzZwMN78":
+			k += 1
+		s_drop = 16.0 * k
 	kind = "lift" if destination in ["top","eng"] or "lift" in title.to_lower() else "shop"
 	if not facade.is_empty():
 		kind = facade[6]
@@ -145,12 +156,12 @@ func icon(at: Vector2, color: Color) -> void:
 func _painted_door(frame: Texture2D,frame_name: String,leaf_art: Texture2D,accent: Color) -> void:
 	var fw := frame.get_width()*ART_K
 	var fh := frame.get_height()*ART_K
-	var top_left := Vector2(-fw*0.5,-16.0-fh)      # bottom on the wall face's foot, top at its lip
+	var top_left := Vector2(-fw*0.5,-16.0-fh+s_drop)      # bottom on the wall face's foot
 	var ap: Array = APERTURE[frame_name]
 	var ax0: float = top_left.x+ap[0]*ART_K
 	var ax1: float = top_left.x+ap[1]*ART_K
 	var ay0: float = top_left.y+ap[2]*ART_K
-	var ay1 := -16.0
+	var ay1 := -16.0+s_drop
 	draw_rect(Rect2(ax0,ay0,ax1-ax0,ay1-ay0),Color("263440"))
 	draw_rect(Rect2(ax0+1,ay1-3,ax1-ax0-2,2),Color("d7ba8a"))
 	var half := (ax1-ax0)*0.5
