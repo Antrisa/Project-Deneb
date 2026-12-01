@@ -329,6 +329,8 @@ func _paint_prop(r: Rect2) -> void:
 				var a: float = k * TAU / 6.0 + rng.randf_range(-0.3, 0.3)
 				pts.append(at + Vector2(cos(a), sin(a)) * rad * rng.randf_range(0.7, 1.0))
 			s.polygon(pts, Color(0.7, 0.8, 0.9, 0.85))
+	elif EVENT_ART.has(what):
+		_paint_art(r, what)
 	elif EVENT_SHIPS.has(what):
 		var e: Array = EVENT_SHIPS[what]
 		var room: Rect2 = Rect2(r.position, r.size - Vector2(80, 0)) if what == "captive_tow" else r
@@ -353,6 +355,15 @@ const EVENT_SHIPS := {
 	"escort_job": ["collective_freighter", 1, ""], "smugglers": ["collective_freighter", 1, ""],
 	"duel_challenge": ["zaash_skiff", 1, ""], "toll_gate": ["rabble_cutter", 2, ""],
 	"garden_ship": ["vuultam_garden", 1, ""], "derelict": ["scyldar_lantern", 1, "dark"],
+}
+# The events with no ship (30 Nov, Zachary: "space art"): pictures drawn by tools/dev/event_art.py, each with its
+# own small motion. [file in art/ships/events, motion, lamp (in picture pixels) or Vector2.ZERO].
+const EVENT_ART := {
+	"tumbling_cache": ["cache", "tumble", Vector2(76, 8)],
+	"looping_beacon": ["nav_beacon", "blink", Vector2(84, 2)],
+	"prayer_buoy": ["prayer_buoy", "sway", Vector2.ZERO],
+	"pirate_market": ["pirate_market", "bob", Vector2.ZERO],
+	"solar_flare": ["solar_flare", "flare", Vector2.ZERO],
 }
 var _hulls: Dictionary = {}
 var _fx: Dictionary = {}
@@ -393,6 +404,46 @@ func _paint_ships(r: Rect2, hull: String, count: int, mood: String) -> void:
 			_paint_damage(Rect2(at, size), t + k * 0.37)
 		elif mood == "dark" and fmod(t, 1.6) < 0.25:
 			screen.rect(Rect2(at + size * Vector2(0.62, 0.45), Vector2(3, 3)), Color("ff5a4a"))
+
+
+func _paint_art(r: Rect2, what: String) -> void:
+	var e: Array = EVENT_ART[what]
+	var tex: Texture2D = _tex("res://art/ships/events/%s.png" % str(e[0]), _hulls)
+	if tex == null:
+		return
+	var t: float = Time.get_ticks_msec() / 1000.0
+	var motion: String = str(e[1])
+	var fit: Transform2D = screen.fit_into(tex.get_size(), r.grow(-6.0), 4.0)
+	var sc: float = fit.get_scale().x
+	var half: Vector2 = tex.get_size() / 2.0
+	var centre: Vector2 = fit.origin + half * sc
+	var angle := 0.0
+	match motion:
+		"tumble":
+			angle = t * 0.45                     # end over end, slowly
+		"sway":
+			angle = sin(t * 0.9) * 0.05
+			centre.y += round(sin(t * 1.1) * 1.5)
+		"bob", "blink":
+			centre.y += round(sin(t * 1.2) * 2.0)
+		"flare":
+			centre.x = r.end.x - half.x * sc     # the star's limb comes in from the right edge
+	var xf := Transform2D(angle, Vector2(sc, sc), 0.0, centre).translated_local(-half)
+	var tint := Color.WHITE
+	if motion == "flare":
+		var pulse: float = 0.5 + 0.5 * sin(t * 3.0)
+		tint = Color(1.0, 0.92 + 0.08 * pulse, 0.85 + 0.15 * pulse)
+	screen.texture_xf(tex, xf, Rect2(), tint)
+	var lamp: Vector2 = e[2]
+	if lamp != Vector2.ZERO and fmod(t, 1.4) < 0.5:
+		var at: Vector2 = xf * lamp
+		var lit: Color = Color("ff5a4a") if motion == "tumble" else Color("ffd25a")
+		screen.rect(Rect2(at - Vector2(2, 2) * sc, Vector2(4, 4) * sc), lit)
+		if motion == "blink":                    # its signal going out, as a widening square
+			var grow: float = fmod(t, 1.4) / 0.5 * 18.0 * sc
+			screen.outline(Rect2(at - Vector2(grow, grow), Vector2(grow, grow) * 2.0), Color(1.0, 0.85, 0.35, 1.0 - grow / (18.0 * sc)), 1.0)
+	if motion == "flare" and fmod(t, 4.0) < 0.15:  # the flare going off: the whole picture flashes
+		screen.rect(r, Color(1.0, 0.9, 0.6, 0.35))
 
 
 # Smoke and fire on a ship in trouble (art/ships/fx, four frames each), at fixed places on its hull.
