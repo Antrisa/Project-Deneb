@@ -908,9 +908,12 @@ func _on_menu_changed(page_name: String) -> void:
 	if page_name == "Skills":
 		pad.skills = _skills()
 		pad.refresh()
+	if page_name in ["Journal", "Inventory", "Fish"]:
+		pad.jobs = _jobs()        # the Quests page counts what you carry now (30 Nov: it showed 0 of 3 ore you had)
+		if page_name == "Journal":
+			pad.refresh()
 	if page_name in ["Fish", "Inventory"]:
 		pad.set_fish_log(_fish_log())
-		pad.jobs = _jobs()
 		if world.player != null and world.player.has_method("front_sheet"):
 			set_player_picture(world.player.front_sheet())
 		pad.refresh()
