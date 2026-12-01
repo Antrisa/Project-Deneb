@@ -466,6 +466,7 @@ func _paint_free() -> void:
 			_diamond_ring(here, rad + 7.5, Color("fff6ea"), 1.5)
 		if _coop() and world.link.partner_vote() == "stop/%d" % i:
 			_diamond_ring(here, rad + 10.5, world.link.partner_colour, 2.0)     # your partner's vote
+	_paint_tags([target, named])
 	for i in [target, named]:
 		if i >= 0:
 			var here2: Vector2 = stop_pos(i)
@@ -476,6 +477,46 @@ func _paint_free() -> void:
 					Color("9a9a90") if been2 else NAME_ON_MAP)
 	if _coop():
 		world.link.draw_cursor(s)
+
+
+# What every stop that isn't a plain beacon is, written under it without hovering (30 Nov, Zachary: "distress and
+# shop on the jumps should be labeled without mouse hovering so we can plan routes"), in the stop's colour on a dark
+# plate, like FTL's map. Under the stop, or over it when that would sit on another label; a stop you've been to is
+# grey. The picked or pointed-at stop shows its full name instead.
+const STOP_TAGS := {"distress": "DISTRESS", "store": "STORE", "nest": "NEST", "ooma": "OOMA", "wreck": "WRECK",
+	"quiet": "QUIET", "contract": "WANTED", "cache": "CACHE", "storm": "STORM", "tidelight": "TIDELIGHT", "special": "SPECIAL"}
+
+
+func _paint_tags(skip: Array) -> void:
+	var s := screen
+	var taken: Array = []
+	for i in range(route.size()):
+		var stop: Dictionary = route[i]
+		var kind_id: String = str(stop["kind"])
+		if not STOP_TAGS.has(kind_id) or skip.has(i):
+			continue
+		var tag: String = STOP_TAGS[kind_id]
+		var here: Vector2 = stop_pos(i)
+		var w: float = s.width(tag, "micro") + 4.0
+		var rad: float = 7.5 if kind_id == "special" else 5.6
+		var plate := Rect2()
+		for y in [here.y + rad + 2.0, here.y - rad - 11.0]:
+			var r := Rect2(roundf(here.x - w / 2.0), roundf(y), roundf(w), 9.0)
+			var clear := true
+			for o in taken:
+				if (o as Rect2).intersects(r):
+					clear = false
+					break
+			if clear:
+				plate = r
+				break
+		if plate.size == Vector2.ZERO:
+			continue
+		taken.append(plate)
+		var been: bool = bool(stop.get("seen", false)) and i != at
+		s.rect(plate, Color(0.08, 0.09, 0.1, 0.82))
+		s.text_center(here.x, plate.position.y - 1.0, tag, "micro",
+				Color("6f736c") if been else Color(ShipData.STOP_KINDS[kind_id]["color"]))
 
 
 func _paint_side(n: int) -> void:

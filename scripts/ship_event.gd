@@ -329,15 +329,92 @@ func _paint_prop(r: Rect2) -> void:
 				var a: float = k * TAU / 6.0 + rng.randf_range(-0.3, 0.3)
 				pts.append(at + Vector2(cos(a), sin(a)) * rad * rng.randf_range(0.7, 1.0))
 			s.polygon(pts, Color(0.7, 0.8, 0.9, 0.85))
+	elif EVENT_SHIPS.has(what):
+		var e: Array = EVENT_SHIPS[what]
+		var room: Rect2 = Rect2(r.position, r.size - Vector2(80, 0)) if what == "captive_tow" else r
+		_paint_ships(room, str(e[0]), int(e[1]), str(e[2]))
+		if what == "captive_tow":
+			_paint_tow(r)
 	elif kind == "distress":
-		var base: Vector2 = c - Vector2(75, 25) * u
-		s.rect(Rect2(base, Vector2(150, 50) * u), Color("4a5a4e"))
-		s.rect(Rect2(base + Vector2(20, -18) * u, Vector2(60, 18) * u), Color("5a6a5c"))
-		s.rect(Rect2(base + Vector2(150, 12) * u, Vector2(26, 26) * u), Color("3a463e"))
-		for i in range(3):
-			s.circle(base + Vector2(30 + i * 40, 25) * u, 6.0 * u, Color("2a2420"))
+		_paint_ships(r, "collective_freighter", 1, "hurt")     # a distress event with no ship listed yet
 	elif kind == "store":
-		s.circle(c, 40.0 * u, Color("6a4a8a"))
-		s.circle(c, 26.0 * u, Color("8a6ab0"))
-		for i in range(4):
-			s.rect(Rect2(c + Vector2(-58 + i * 30, 44) * u, Vector2(22, 12) * u), Color("c8a050"))
+		_paint_ships(r, "moogli_trader", 1, "")                # the stores are Moogli traders (the Ollo trader)
+
+
+# The other ship at an event (30 Nov, Zachary: "no art for this distress event"; the boxes and circles there were
+# stand-ins): the event's subject, drawn from the battle hulls (art/ships/<hull>/hull.png), turned to face you and
+# bobbing. [hull, how many, mood]: "hurt" smokes and burns, "dark" is unlit with one blinking light. Events not
+# listed (beacons, buoys, flares, the market) keep what they had: the ice field's drawn ice, or open space.
+const EVENT_SHIPS := {
+	"patient_wren": ["collective_freighter", 1, "hurt"], "ninth_bell": ["zaash_skiff", 1, "hurt"],
+	"refugee_convoy": ["collective_freighter", 3, "hurt"], "moogli_spill": ["moogli_trader", 1, "hurt"],
+	"burning_courier": ["ervani_courier", 1, "hurt"], "captive_tow": ["rabble_cutter", 1, ""],
+	"customs_stop": ["terran_patrol", 1, ""], "stolen_fighter": ["terran_patrol", 1, ""],
+	"escort_job": ["collective_freighter", 1, ""], "smugglers": ["collective_freighter", 1, ""],
+	"duel_challenge": ["zaash_skiff", 1, ""], "toll_gate": ["rabble_cutter", 2, ""],
+	"garden_ship": ["vuultam_garden", 1, ""], "derelict": ["scyldar_lantern", 1, "dark"],
+}
+var _hulls: Dictionary = {}
+var _fx: Dictionary = {}
+
+
+func _tex(path: String, cache: Dictionary) -> Texture2D:
+	if not cache.has(path):
+		cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return cache[path]
+
+
+func _paint_ships(r: Rect2, hull: String, count: int, mood: String) -> void:
+	var tex: Texture2D = _tex("res://art/ships/%s/hull.png" % hull, _hulls)
+	if tex == null:
+		return
+	var t: float = Time.get_ticks_msec() / 1000.0
+	for k in range(count):
+		# one ship fills the area; several sit smaller, staggered, the nearest last
+		var area := r
+		if count > 1:
+			var w: float = r.size.x * 0.62
+			var h: float = r.size.y / count * 1.35
+			var fx_: float = float(k) / float(count - 1)
+			area = Rect2(r.position + Vector2((r.size.x - w) * (1.0 - fx_), (r.size.y - h) * fx_), Vector2(w, h))
+		var xf: Transform2D = screen.fit_into(tex.get_size(), area, 4.0)
+		var sc: float = xf.get_scale().x
+		var size: Vector2 = tex.get_size() * sc
+		var bob: float = round(sin(t * 1.3 + k * 1.7) * 2.0)
+		var at := Vector2(xf.origin.x, xf.origin.y + bob)
+		var tint := Color.WHITE
+		if mood == "dark":
+			tint = Color(0.42, 0.44, 0.5)
+		elif mood == "hurt":
+			tint = Color(0.88, 0.84, 0.8)
+		# turned to face your ship on the left: the picture flipped left to right
+		screen.texture_xf(tex, Transform2D(0.0, Vector2(-sc, sc), 0.0, at + Vector2(size.x, 0.0)), Rect2(), tint)
+		if mood == "hurt":
+			_paint_damage(Rect2(at, size), t + k * 0.37)
+		elif mood == "dark" and fmod(t, 1.6) < 0.25:
+			screen.rect(Rect2(at + size * Vector2(0.62, 0.45), Vector2(3, 3)), Color("ff5a4a"))
+
+
+# Smoke and fire on a ship in trouble (art/ships/fx, four frames each), at fixed places on its hull.
+func _paint_damage(on: Rect2, t: float) -> void:
+	var smoke: Texture2D = _tex("res://art/ships/fx/smoke.png", _fx)
+	var fire: Texture2D = _tex("res://art/ships/fx/fire.png", _fx)
+	var cell: float = maxf(12.0, roundf(on.size.y * 0.22))
+	var spots := [[Vector2(0.38, 0.34), fire], [Vector2(0.58, 0.58), smoke], [Vector2(0.3, 0.62), smoke], [Vector2(0.66, 0.3), fire]]
+	for i in range(spots.size()):
+		var tex: Texture2D = spots[i][1]
+		if tex == null:
+			continue
+		var frame: int = int(t * 8.0 + i * 1.3) % 4
+		var at: Vector2 = on.position + on.size * (spots[i][0] as Vector2) - Vector2(cell, cell) / 2.0
+		screen.texture(tex, Rect2(at.round(), Vector2(cell, cell)), Rect2(frame * 24, 0, 24, 24))
+
+
+# The Chernobog's tow: a sealed cargo pod on a line behind the cutter, knocking.
+func _paint_tow(r: Rect2) -> void:
+	var pod := Rect2(r.end.x - 46, r.get_center().y - 10, 34, 20)
+	var nudge: float = 1.0 if fmod(Time.get_ticks_msec() / 1000.0, 1.2) < 0.12 else 0.0
+	screen.polyline(PackedVector2Array([Vector2(r.end.x - 70, r.get_center().y), Vector2(pod.position.x, pod.get_center().y)]), Color("b8b2a2"), 1.0)
+	screen.rect(Rect2(pod.position + Vector2(nudge, 0), pod.size), Color("5a5e58"))
+	screen.rect(Rect2(pod.position + Vector2(nudge + 2, 2), pod.size - Vector2(4, 4)), Color("7a7e72"))
+	screen.rect(Rect2(pod.position + Vector2(nudge + 15, 2), Vector2(4, 16)), Color("c8a050"))
