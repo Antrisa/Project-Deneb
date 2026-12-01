@@ -142,7 +142,7 @@ def build(g):
     for y in (38, 39):
         for x in (22, 23, 24): F[y][x] = '.'                      # core to lobby
     for y in (43, 44): F[y][28] = F[y][29] = 'f'                  # lobby to spare room
-    north, west = (23, 4), (6, 21)
+    north, west = (23, 4), (7, 21)      # the museum door on the room's edge, not a tile into its wall (30 Nov)
     # The lounge, museum and sealed lab are buildings of their own beyond these doors: show their bulk
     # as roof running off the edge, not bare moon (Zachary, 17 Nov).
     for (x0, y0, x1, y1) in ((14, 0, 32, 4), (0, 12, 6, 30), (40, 13, 46, 29)):
