@@ -998,11 +998,21 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
                "tr": opn(1, 0) & opn(0, -1) & opn(1, -1) & (sol(1, 1) | sol(-1, -1)),
                "bl": opn(-1, 0) & opn(0, 1) & opn(-1, 1) & (sol(-1, -1) | sol(1, 1)),
                "br": opn(1, 0) & opn(0, 1) & opn(1, 1) & (sol(1, -1) | sol(-1, 1))}
+        # (30 Nov) A one-tile wall end sticking out sideways from a flat wall passes the test above on both of its
+        # free corners (the wall behind it counts as "carrying on diagonally" above and below), so it was cut
+        # twice, into an arrowhead pointing east or west. What follows can't draw a sideways arrowhead: its
+        # lifted copy floats clear of it, so that half came out in the bottom row of the wall picture, and the
+        # tile is solid all the same. That was the dark red wedge at the south end of the stores corridor on
+        # the Engineering Level (Zachary). Such a stub stays square, as it is to walk into. A tip whose back is
+        # only three tiles tall (the arms of the caverns' diamond pillars) is left as it was.
+        def flat_back(dx):               # the wall behind the tip runs on past the two tiles its cuts lean on
+            return sol(dx, -1) & sol(dx, 0) & sol(dx, 1) & (sol(dx, -2) | sol(dx, 2))
+        stub = tiles & ((cut["tr"] & cut["br"] & flat_back(-1)) | (cut["tl"] & cut["bl"] & flat_back(1)))
         for k_, m_ in cut.items():
             # (22 Nov) door_near was worked out but never used, so the wall either side of a doorway or lift
             # was cut into a triangle that looked walkable and wasn't, e.g. the core entrance on the Survey
             # Level and the Engineering lift. Those tiles now stay square, matching where you can walk.
-            m_ = tiles & m_ & ~door_near
+            m_ = tiles & m_ & ~door_near & ~stub
             for ty, tx in zip(*np.nonzero(m_)):
                 B[ty * PX:(ty + 1) * PX, tx * PX:(tx + 1) * PX] &= ~tri[k_]
     if style == "smooth":
