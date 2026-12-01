@@ -1,0 +1,84 @@
+# Echo Landing ships, weapons and battle animations: ChatGPT art handoff (30 Nov 2026)
+
+Zachary, 30 Nov: "i want to redo ships and weapons and animations make a handoff and html of what we have so far for chatgpt to update art".
+
+Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). This pack is for redrawing it in ChatGPT so it looks like FTL: hand-made, high-resolution pixel art with real depth. ChatGPT draws the pictures, and a script fixes what ChatGPT gets wrong (size, background, the pink edge, frame spacing) and puts them in the game. Claude's tools then rebuild everything that has to match the new art exactly: the cut-away interiors and the pieces ships break into.
+
+**Start with `catalog/index.html`.** It shows everything in the game now: every ship (hull, Chernobog repaint, cut-away, break-up pieces), every gun's 6-frame animation playing, the effects and shots animating, the crew sheets, the event pictures and the backdrops.
+
+## What's in the pack
+
+| | |
+|---|---|
+| `README.md` | This file. |
+| `catalog/` | `index.html`: the art in the game now, animations playing. Open it in a browser. |
+| `PROMPTS.md` | One prompt per picture, ready to paste, in batches. Each heading is the file name to save it as. |
+| `refs/` | The current version of each picture, enlarged on magenta. For ships, the cyan boxes are the rooms: the new hull must cover them. For guns and effects, the frames are laid out as ChatGPT should draw them. |
+| `returns/` | Put ChatGPT's pictures here. |
+
+## The batches
+
+| Batch | What | Pictures |
+|---|---|---|
+| A | **Test set, do first:** your fighter, the Chernobog cutter, the burst laser (gun and store icon), the hit effect | 5 |
+| B | The story and Chernobog ships: Ivan's flagship, Ana's corsair, the loyalist gunship, the covered fighter, the stronghold, the Nest | 6 |
+| C | The culture ships: Terran patrol, Zaa'sh skiff, Collective freighter, Moogli trader, Scyldar lantern, Vuultam garden, Ervani courier, Arachnay weaver | 8 |
+| D | The other 12 guns, each with its store icon | 24 |
+| E | Fire, smoke, the missile and the two boarding pods | 5 |
+
+**Do batch A first** and check it in the game before the rest. If ChatGPT can't hold the style across a batch, start a new chat.
+
+## How to make each picture
+
+1. **Start a new ChatGPT chat for each batch.** A long chat drifts in style.
+2. **Attach the picture's reference** from `refs/` (named in the prompt). You can also attach an FTL screenshot of your own for the look.
+3. **Paste the prompt** from `PROMPTS.md` (the whole grey block).
+4. **Check what comes back** against the list below. If it's wrong, say what's wrong in one line and ask again, for example "the nose should point right" or "the frames aren't the same gun".
+5. **Download it** and save it in `returns/` with the exact file name from the heading: `starter_hull.png`, `burst_laser_weapon.png`, `burst_laser_store.png`, `hit_fx.png`, `missile_shot.png`.
+6. **When a batch is done**, zip `returns/` and send it to Claude, or run the import yourself (below).
+
+## What to check before saving
+
+- **Ships face right:** nose on the right, engines on the left, seen straight from above. No engine flames (the game adds them).
+- **The hull covers the rooms:** compare with the reference's cyan boxes; there should be armour all the way round them.
+- **Guns: six frames of the same gun** in a row: idle, two charging (more lights lit), ready (glowing), firing (muzzle flash, kicked back), recoil. The barrel points right.
+- **Effects: the right number of frames** in a row (fire 4, smoke 4, hit 6), the same size. Fire and smoke loop.
+- **Depth and detail,** like FTL: lit from the top left, bevelled plates, seams, rivets, vents, grime. Not flat.
+- **Flat magenta (#FF00FF) background,** with nothing else: no stars, no frame, no text, no signature, no glow spreading onto the magenta.
+- **Size doesn't matter.** The script fits everything.
+
+## What ChatGPT doesn't draw
+
+These come from Claude's tools, so leave them out:
+- **The cut-aways** (`interior.png`: rooms, walls, consoles) and the dark frame round the rooms. The import lays the existing rooms over the new hull.
+- **The break-up pieces** (`gib_N.png`) and your fighter's chips: re-cut from the new hulls automatically.
+- **Engine flames, shields, doors, crew, room icons, laser bolts and beams:** the game draws them.
+- **The Chernobog repaints** of the culture ships (`hull_rabble.png`): they keep their current art. If you want them redrawn too, ask ChatGPT for the same ship "repainted by Chernobog pirates: rust, red stripes, welded patches, spikes", save it as `<ship>_hull_rabble.png`, and the import takes it.
+- **Crew sheets:** they're character art and have their own handoff.
+- **The event pictures:** they have their own pack (`docs/SPACE_ART_HANDOFF.md`).
+
+## Bringing the pictures in
+
+Send the zipped `returns/` folder to Claude. Or run it yourself from the project folder:
+
+```
+python3 tools/dev/ship_art/chatgpt/ship_import.py returns/ --mounts
+```
+
+For each picture it:
+1. **Ships:** removes the magenta, fits the new hull onto the old one's footprint (so it covers the same rooms), lays the existing rooms, walls and consoles over it as the new cut-away, and warns if any room was left uncovered.
+2. **Guns:** cuts the strip into its 6 frames, scales them all the same, puts the mount at the left middle (64 &times; 24 a frame, Ivan's cannon 96 &times; 32). If ChatGPT drew only one gun, it makes the other five frames from it.
+3. **Store icons:** fits them to 48 &times; 48.
+4. **Effects:** cuts the strip into frames and fits them (fire and smoke 24 &times; 24, sitting on the floor of the cell; the hit 48 &times; 48).
+5. **Shots:** the missile to 3 frames of 16 &times; 8 with a flickering flame added; the pods to 116 &times; 22.
+
+After any ship, it re-cuts every ship's break-up pieces. `--mounts` also moves the gun mounts onto the new hull edges (it edits `scripts/ship_data.gd`; leave it off to keep the old mounts). Then try them in the game: **F4** starts a free flight, **F7** puts you at launch control for the first flight, and **F6** starts a boarding fight.
+
+## Not covered yet
+
+- **The Shuttle Bay's picture of your ship** (`art/lunar/player_ship.png`, its four repair stages) is drawn separately and won't change with the new hull. Claude can redo it from the new hull afterwards.
+- **The prologue's ship** (the *Wandering Star*, `art/ships/needle/`) is the artist's own art and stays.
+
+## Remaking this pack
+
+`python3 tools/dev/ship_art/chatgpt/ship_handoff.py [out.zip] [catalog folder]` rebuilds the zip (and the catalog page) from the current art, so after an import the references and catalog show the new pictures.

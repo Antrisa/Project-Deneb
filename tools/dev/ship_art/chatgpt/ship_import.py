@@ -1,0 +1,219 @@
+"""Brings ChatGPT's ship, weapon and effect pictures into the game (30 Nov 2026).
+
+    python3 tools/dev/ship_art/chatgpt/ship_import.py returns/ [--mounts]
+
+What it takes (names from PROMPTS.md), and what it does with each:
+  <ship>_hull.png          the ship's outside. Magenta out, trimmed, fitted onto the old hull's footprint (so it
+                           covers the same rooms), saved as art/ships/<ship>/hull.png. Then the cut-away is rebuilt:
+                           the old interior's rooms, walls, consoles and dark frame laid over the new hull, saved as
+                           interior.png. Warns if the new hull leaves any room uncovered.
+  <ship>_hull_rabble.png   (optional) the Chernobog repaint, the same way, as hull_rabble.png / interior_rabble.png.
+  <weapon>_weapon.png      a strip of 6 frames. Cut into its frames (by the gaps between them), all scaled the same,
+                           the mount at the left middle, saved as art/ships/weapons/<weapon>.png (6 x 64 x 24, Ivan's
+                           cannon 6 x 96 x 32). One frame instead of six: the other five are made from it.
+  <weapon>_store.png       the store icon, fitted to 48 x 48.
+  <fx>_fx.png              a strip of frames (fire 4, smoke 4, hit 6), cut, scaled the same, centred.
+  missile_shot.png         the missile: 3 frames of 16 x 8, with a flickering flame added at its tail.
+  pod_shot.png, pod_rabble_shot.png   the boarding pods, fitted to 116 x 22.
+After any hull it re-breaks every ship into its pieces (tools/dev/ship_art/gibs2x.py), so the break-up and your
+fighter's chips match the new art. With --mounts it also refits the gun mounts to the new hull edges
+(tools/dev/ship_art/fit_mounts.py --write, which edits scripts/ship_data.gd).
+"""
+import os, subprocess, sys
+import numpy as np
+from PIL import Image, ImageFilter
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+SHIPS = os.path.join(ROOT, "art", "ships")
+FX = {"fire": (4, 24), "smoke": (4, 24), "hit": (6, 48)}
+
+
+def unmagenta(im):
+    a = np.array(im.convert("RGBA")).astype(np.int32)
+    r, g, b = a[:, :, 0], a[:, :, 1], a[:, :, 2]
+    key = (r > 170) & (b > 170) & (g < 120) & (abs(r - b) < 90)
+    a[key, 3] = 0
+    near = np.zeros_like(key)
+    near[1:, :] |= key[:-1, :]; near[:-1, :] |= key[1:, :]; near[:, 1:] |= key[:, :-1]; near[:, :-1] |= key[:, 1:]
+    fringe = near & ~key & (r > g + 40) & (b > g + 40)
+    a[fringe, 0] = np.minimum(a[fringe, 0], a[fringe, 1] + 40)
+    a[fringe, 2] = np.minimum(a[fringe, 2], a[fringe, 1] + 40)
+    a[:, :, 3] = np.where(a[:, :, 3] >= 128, 255, 0)
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def trim(im):
+    bb = im.getbbox()
+    return im.crop(bb) if bb else im
+
+
+def shrink(im, w, h):
+    w, h = max(1, int(round(w))), max(1, int(round(h)))
+    out = im.resize((w, h), Image.LANCZOS if w < im.width else Image.NEAREST)
+    a = np.array(out); a[:, :, 3] = np.where(a[:, :, 3] >= 110, 255, 0)
+    return Image.fromarray(a, "RGBA")
+
+
+def split_frames(im, n):
+    """Cut a strip into n frames at the empty columns between them; equal slices if that doesn't give n."""
+    alpha = np.array(im)[:, :, 3] > 0
+    cols = alpha.any(axis=0)
+    runs, x = [], 0
+    while x < len(cols):
+        if cols[x]:
+            s = x
+            while x < len(cols) and cols[x]:
+                x += 1
+            runs.append([s, x])
+        x += 1
+    while len(runs) > n:                       # join the two runs with the smallest gap between them
+        gaps = [runs[i + 1][0] - runs[i][1] for i in range(len(runs) - 1)]
+        i = int(np.argmin(gaps)); runs[i][1] = runs[i + 1][1]; del runs[i + 1]
+    if len(runs) == n:
+        return [im.crop((a, 0, b, im.height)) for a, b in runs]
+    w = im.width / n
+    return [im.crop((int(i * w), 0, int((i + 1) * w), im.height)) for i in range(n)]
+
+
+# ---------------------------------------------------------------- hulls
+
+def hull(path, sid, rabble=False):
+    d = os.path.join(SHIPS, sid)
+    stem = "hull_rabble" if rabble else "hull"
+    old_hull = Image.open(os.path.join(d, stem + ".png")).convert("RGBA")
+    old_in_path = os.path.join(d, stem.replace("hull", "interior") + ".png")
+    old_in = Image.open(old_in_path).convert("RGBA") if os.path.exists(old_in_path) else None
+    new = trim(unmagenta(Image.open(path)))
+    bb = old_hull.getbbox()
+    fitted = shrink(new, bb[2] - bb[0], bb[3] - bb[1])     # onto the old footprint, so it covers the same rooms
+    out = Image.new("RGBA", old_hull.size, (0, 0, 0, 0))
+    out.alpha_composite(fitted, (bb[0], bb[1]))
+    if old_in is not None:
+        # the cut-away: wherever the old interior differs from the old hull (rooms, walls, consoles, frame)
+        oh, oi = np.array(old_hull).astype(int), np.array(old_in).astype(int)
+        cut = (oi[:, :, 3] > 0) & ((np.abs(oi[:, :, :3] - oh[:, :, :3]).sum(axis=2) > 24) | (oh[:, :, 3] == 0))
+        newa = np.array(out)[:, :, 3] > 0
+        holes = cut & ~newa & (oh[:, :, 3] > 0)    # rooms the old hull covered and the new one doesn't
+        if holes.sum() > 0:
+            print("  %s: the new hull leaves %d pixels of rooms uncovered (filled from the old cut-away)" % (sid, int(holes.sum())))
+        inside = np.array(out).copy()
+        inside[cut] = oi[cut]
+        Image.fromarray(inside.astype(np.uint8), "RGBA").save(old_in_path)
+    out.save(os.path.join(d, stem + ".png"))
+    return True
+
+
+# ---------------------------------------------------------------- weapons, store, fx, shots
+
+def weapon(path, wid):
+    size = (96, 32) if wid == "ivan_cannon" else (64, 24)
+    frames = split_frames(trim(unmagenta(Image.open(path))), 6)
+    if sum(1 for f in frames if f.getbbox()) < 6:          # one gun, not six: make the other frames from it
+        frames = synth_gun(trim(unmagenta(Image.open(path))))
+    frames = [trim(f) for f in frames]
+    W = max(f.width for f in frames); H = max(f.height for f in frames)
+    k = min((size[0] - 4) / W, (size[1] - 2) / H)
+    strip = Image.new("RGBA", (size[0] * 6, size[1]), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        g = shrink(f, f.width * k, f.height * k)
+        strip.alpha_composite(g, (i * size[0] + 2, (size[1] - g.height) // 2))
+    strip.save(os.path.join(SHIPS, "weapons", wid + ".png"))
+
+
+def synth_gun(idle):
+    a = np.array(idle).astype(float)
+    lum = a[:, :, :3].max(axis=2); sat = lum - a[:, :, :3].min(axis=2)
+    lights = (sat > 90) & (lum > 150) & (a[:, :, 3] > 0)
+
+    def lit(level):
+        b = a.copy(); b[lights, :3] = np.clip(b[lights, :3] * (0.6 + 0.25 * level), 0, 255)
+        return Image.fromarray(b.astype(np.uint8), "RGBA")
+    ready = lit(2)
+    glow = ready.filter(ImageFilter.GaussianBlur(2))
+    fire = Image.new("RGBA", (idle.width + 8, idle.height), (0, 0, 0, 0)); fire.alpha_composite(ready, (0, 0))
+    fy = idle.height // 2
+    for dx, rr in ((idle.width, 4), (idle.width + 3, 3), (idle.width + 6, 2)):
+        Image.Image.paste(fire, Image.new("RGBA", (rr, rr * 2), (255, 236, 160, 255)), (dx - 2, fy - rr))
+    recoil = Image.new("RGBA", fire.size, (0, 0, 0, 0)); recoil.alpha_composite(ready, (0, 0))
+    return [lit(0), lit(1), lit(1.6), Image.alpha_composite(ready, glow.point(lambda v: v // 3)), fire, recoil]
+
+
+def store(path, wid):
+    im = trim(unmagenta(Image.open(path)))
+    k = 44 / max(im.width, im.height)
+    g = shrink(im, im.width * k, im.height * k)
+    out = Image.new("RGBA", (48, 48), (0, 0, 0, 0)); out.alpha_composite(g, ((48 - g.width) // 2, (48 - g.height) // 2))
+    out.save(os.path.join(SHIPS, "store", wid + ".png"))
+
+
+def fx(path, fid):
+    n, size = FX[fid]
+    frames = [trim(f) for f in split_frames(trim(unmagenta(Image.open(path))), n)]
+    W = max(f.width for f in frames); H = max(f.height for f in frames)
+    k = min((size - 2) / W, (size - 2) / H)
+    strip = Image.new("RGBA", (size * n, size), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        if not f.getbbox():
+            continue
+        g = shrink(f, f.width * k, f.height * k)
+        y = size - g.height - 1 if fid in ("fire", "smoke") else (size - g.height) // 2   # flames sit on the floor
+        strip.alpha_composite(g, (i * size + (size - g.width) // 2, y))
+    strip.save(os.path.join(SHIPS, "fx", fid + ".png"))
+
+
+def missile(path):
+    im = trim(unmagenta(Image.open(path)))
+    k = min(12 / im.width, 8 / im.height)
+    g = shrink(im, im.width * k, im.height * k)
+    strip = Image.new("RGBA", (48, 8), (0, 0, 0, 0))
+    flames = [[(255, 210, 90), (255, 140, 40)], [(255, 236, 140), (255, 120, 30), (220, 70, 20)], [(255, 200, 80)]]
+    for i in range(3):
+        strip.alpha_composite(g, (i * 16 + 4, (8 - g.height) // 2))
+        for j, c in enumerate(flames[i]):
+            strip.putpixel((i * 16 + 3 - j, 3), c + (255,)); strip.putpixel((i * 16 + 3 - j, 4), c + (255,))
+    strip.save(os.path.join(SHIPS, "shots", "missile.png"))
+
+
+def pod(path, name):
+    im = trim(unmagenta(Image.open(path)))
+    k = min(114 / im.width, 22 / im.height)
+    g = shrink(im, im.width * k, im.height * k)
+    out = Image.new("RGBA", (116, 22), (0, 0, 0, 0)); out.alpha_composite(g, (116 - g.width, (22 - g.height) // 2))
+    out.save(os.path.join(SHIPS, "shots", name + ".png"))
+
+
+def main(ret, mounts=False):
+    done, hulls = [], False
+    for f in sorted(os.listdir(ret)):
+        if not f.endswith(".png"):
+            continue
+        p, stem = os.path.join(ret, f), f[:-4]
+        try:
+            if stem.endswith("_hull_rabble"):
+                hull(p, stem[:-12], rabble=True); hulls = True
+            elif stem.endswith("_hull"):
+                hull(p, stem[:-5]); hulls = True
+            elif stem.endswith("_weapon"):
+                weapon(p, stem[:-7])
+            elif stem.endswith("_store"):
+                store(p, stem[:-6])
+            elif stem.endswith("_fx") and stem[:-3] in FX:
+                fx(p, stem[:-3])
+            elif stem == "missile_shot":
+                missile(p)
+            elif stem in ("pod_shot", "pod_rabble_shot"):
+                pod(p, stem[:-5])
+            else:
+                print("  skipped %s (name not recognised)" % f); continue
+            done.append(stem)
+        except FileNotFoundError as e:
+            print("  skipped %s: %s" % (f, e))
+    if hulls:
+        subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/dev/ship_art/gibs2x.py"), ROOT], check=False)
+        if mounts:
+            subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/dev/ship_art/fit_mounts.py"), ROOT, "/tmp/mounts_preview.png", "--write"], check=False)
+    print("imported %d: %s" % (len(done), ", ".join(done) or "nothing"))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "returns", "--mounts" in sys.argv)
