@@ -48,11 +48,13 @@ A tidally locked world, so everywhere you can go is at sunset: the beach on the 
 - **Getting there:** after the storm ends, a space shuttle runs from the Spaceport, a fast-travel route to Tidelight, and residents visit on their days off (like Ginger Island).
 - **Art:** Claude draws everything, to the art style guide.
 
-## The ending (open)
+## The ending (decided 1 Dec)
 
-Zachary, 24 Nov: "not entirely sure, but maybe the space storm you see in the intro main menu is a young Starborn using the station and custodians to learn how to control itself."
+Zachary, 24 Nov: "not entirely sure, but maybe the space storm you see in the intro main menu is a young Starborn using the station and custodians to learn how to control itself." On 1 Dec, shown the vision as built: "sounds good, and that is like main story, after that ends maybe like an epilouge we do some stuff for 2. the neutral zone summit. then we can work on 4. which the player will probably get to sooner than 1 and 2 anyway."
 
-The green storm cloud with lightning on the title screen. One way it could fit (Claude): the Shepherd's storm was a Starborn dying; the title's storm is one being born, the Mother-Drone's child. The Custodians were left to raise it, and every part of the station they mend with you is it learning to build instead of break. In the vision it shows itself, calm for the first time.
+- **The vision is the end of the main story.** The green storm on the title screen is a young Starborn, the Mother-Drone's child. The Custodians were left to raise it, and every part of the station they mend with you is it learning to build instead of break. In the vision it shows itself, calm for the first time.
+- **Who took Artie** (thread D, closed 1 Dec; Claude's suggestion, taken as the default): the silent silver light was the Mother-Drone. On her way here she borrowed a teacher, a man who taught the young to tie knots and find north, and meant to bring him home. When she fell, she let his pod go so it would drift and he would live. Centuries on, a pirate's salvage crew fished it out of the dark, and you took it off Ivan. The vision says so when Artie is on the station, and Tar'Besh tells him (letter `tarbesh_artie`).
+- **Then an epilogue: the Neutral Zone Summit** (being planned). Next after it: the Leviathan, which the player reaches long before the ending.
 
 ## What's built (24 Nov)
 
@@ -95,7 +97,7 @@ The green storm cloud with lightning on the title screen. One way it could fit (
 - **Tidelight** (`tools/tidelight.py`, 86 x 50): the sea on the west, a beach with a dock, the village (a landing pad, four prefab homes, the old Collective beacon on its mast, a market stall, a beach bar, lamps, a campfire), and the dusk forest running east into the night. Always sunset (`main.gd _light_color`). Floors drawn by `tools/dev/tidelight_art.py`. Twelve forage spots (sun-lilies, glow plankton, ember asters, dusk resin, duskwood, night moss) grow back every day.
 - **Getting there:** land from the Tidelight stop on the jump map (it ends the day's flight), or, once the Chancellor has opened the gates, board the shuttle at the Spaceport's Gate 2. The shuttle on Tidelight's landing pad flies you home. The first visit plays "tidelight_arrival".
 - **The Warden:** in the forest clearing at the far east. Coming near it plays "warden_found". Its bundles want Tidelight's forage, and its last one the Sovereign's star-apples. When it's done, Tar'Besh writes that the sixth cradle is full.
-- **The vision** ("the_vision"): once all six are complete and home, the next time you walk into the Sanctum. Tar'Besh and S.A.R.A. hear the Custodians for the first time; the six show you what the Starborn are, and that the green storm on the title screen is a young one, the Mother-Drone's child, learning from them to build instead of break. This is Claude's draft of Zachary's idea; the ending is still open.
+- **The vision** ("the_vision"): once all six are complete and home, the next time you walk into the Sanctum. Tar'Besh and S.A.R.A. hear the Custodians for the first time; the six show you what the Starborn are, and that the green storm on the title screen is a young one, the Mother-Drone's child, learning from them to build instead of break. This is Claude's draft of Zachary's idea, and the end of the main story (1 Dec). If Artie is on the station, the Custodians also say who took him: the Mother-Drone, who borrowed a teacher on her way here and let his pod drift when she fell; the next morning Tar'Besh writes that he told him (`tarbesh_artie`).
 - **Debug:** F3 also gives what the Custodians you've found still need.
 
 ## The Sanctum, laid out again (30 Nov, not run in Godot)
@@ -117,4 +119,4 @@ Zachary: "relic quest start cutscene needs some work, and the map here needs red
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
 - **The rewards that only set a flag:** the kiosks (waiting on what they sell), the Tidelight market and beacon.
 - **The dry dock's own art** in the Shuttle Bay (a gantry over the old cradle): for now it shows only at Freya's bench.
-- **The ending,** once Zachary decides.
+- **The epilogue,** the Neutral Zone Summit (planning, 1 Dec); then the Leviathan's scenes.

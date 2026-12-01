@@ -77,9 +77,9 @@ Not written at all yet: the nine friendship endings for the 8-heart confessions,
 | 14 | **The Chitin Exodus.** Vzz'ket and Job see crawlers migrating upward as a Starborn geo-seal cracks. | "Mine Level 5" | Outline | Clash: the caverns are now rock 1–15, lush 16–24, water 25–45. Floors 16–24 fit. |
 | 15 | **First Light on the Subterranean Sea.** The Harbinger's crystal explodes on floor 25; floors 25–45 flood; the hot springs open. | Harbinger | Outline | |
 | 16 | **The Leviathan** (name is still a placeholder). The sea-monster boss on floor 45. | Floor 45 | In game (fight only) | Renamed 22 Nov: the game called it "the Harbinger", which is the Custodian's name. In the game it guards the stair to the underground lake. |
-| 17 | **The Starborn Convergence.** All four crystals reveal the Starborn. | All four Custodians | Outline | |
+| 17 | **The Starborn Convergence**, now **the vision.** All six Custodians show you, Tar'Besh and S.A.R.A. what the Starborn are; the title screen's green storm is a young one, the Mother-Drone's child. | All six Custodians home | In game | **The end of the main story** (decided 1 Dec). It also says who took Artie. [CUSTODIANS.md](CUSTODIANS.md). |
 | 18 | **The Great Museum Gala.** Monument to all seven species; the Archivist's Signet. | All 30 artifacts | Outline | |
-| 19 | **The Neutral Zone Summit.** Envoys from all three powers sign a neutrality charter at Echo Landing. | Year 2 and a 5-star hotel | Outline | The only ending beat. |
+| 19 | **The Neutral Zone Summit.** Envoys from all three powers sign a neutrality charter at Echo Landing. | Year 2 and a 5-star hotel | Outline | **The epilogue** after the vision (decided 1 Dec); being planned. |
 
 Also in the docs but not on this list: the yearly Grand Hotel Inspection (section 6), the wedding cutscene (rule 3.5, unwritten) and Ooma's ship, the Nest raid and the pirate strongholds planned for space runs (status doc).
 
@@ -100,7 +100,7 @@ Also in the docs but not on this list: the yearly Grand Hotel Inspection (sectio
 | **A. The Terran hardliners** want Annex 4 back or S.A.R.A.'s self-destruct carried out. Lore V4 adds Empress Asta, whose father's death is tied to synthetic rights. | Refugee Night, if you have S.A.R.A. wake the Navy transponder (flag `rn_transponder`, 29 Nov); The Secret of Annex 4 (30 Nov): the charges are still armed, and only the Admiralty can disarm them, or strike her from the crew | Nothing yet (Year 2: a Navy patrol heard it; the Summit could disarm Order Seven-Null) |
 | **B. The Junta and the Custodians.** "If word reaches Zaa'sh space that sentient constructs are active here, the Junta will send warships." | Prologue 4; Tar'Besh 6 (he lies to the Temple about the crystals, 23 Nov) | Nothing yet; the Sky-Weavers' reveal at the end should end the Zaa'sh hatred of AI |
 | **C. Pip's parents** ~~are alive in Collective space~~. **Decided 24 Nov (Zachary): they're dead**: their freighter's drive failed between stations, nobody's fault. Pip knows, but not how. | Pip 2, Owen 4 (the Kestrel's recorder), the family's side arc | **Closed:** the family's side arc 6 (Lanterns), where Maren and Owen tell Pip how |
-| **D. Who took Artie** in October 2036 ("a silent silver light lifted my truck"), and why was his pod in Ivan's hold? A silent silver light sounds like a Precursor drone. | Artie 2 | Nothing |
+| **D. Who took Artie** in October 2036 ("a silent silver light lifted my truck"), and why was his pod in Ivan's hold? | Artie 2 | **Closed 1 Dec:** the vision. The Mother-Drone borrowed a teacher on her way here, let his pod drift when she fell, and a pirate's salvage crew found it centuries later (Claude's suggestion, the default). Tar'Besh tells him (letter `tarbesh_artie`). |
 | **E. The Precursor Lexicon in your head.** Quill's "electromagnetic spike", the Mother-Drone's "Tend the small worlds". | Prologue 2–3 | Only the Custodians talking to you |
 | **F. "Something big stirring below."** The giant carapace, the crawlers fleeing upward, the tides Zaas hears. | Vzz'ket & Rusk's side arc 4, Chitin Exodus, Zaas 4 | The Leviathan on floor 45 (decided 23 Nov: it broke the brood-queen's shell in Vzz'ket & Rusk's side arc 4, and its heartbeat is what Zaas hears in his 4) |
 | **G. The Chernobog remnants.** "The Chernobog lieutenants scattered." | Ana 2 | Space runs could pick it up (pirate strongholds) |
@@ -632,8 +632,8 @@ Answer by number; anything left open stays as it is.
 2. **Ana's mutiny:** decided 23 Nov: the game's version, and her crew always "knew" she was weak for never firing on transports.
 3. **Rabble or Chernobog:** decided 23 Nov: the pirates are the Chernobog; Ivan is the Rabble.
 4. **Your ship:** decided 24 Nov: the fighter is what's left of the *Wandering Star*.
-5. **Who took Artie in 2036**, and why was his pod in Ivan's hold?
-6. **Where threads A and B end:** at the Neutral Zone Summit, or elsewhere?
+5. **Who took Artie in 2036:** decided 1 Dec (Claude's suggestion, taken as the default): the Mother-Drone, who borrowed a teacher on her way here and let his pod drift when she fell. Ivan's salvage found it centuries later. The vision says so.
+6. **Where threads A and B end:** 1 Dec, Zachary: the vision ends the main story, then "like an epilouge we do some stuff for ... the neutral zone summit". The Summit is the epilogue; what it settles is being planned.
 7. **Pip's parents:** decided 24 Nov: they're dead. Their freighter's drive failed between stations in the Neutral Zone three years ago, "nobodys fault bad things happen somtimes" (Zachary). Pip knows, but not how; his grandparents tell him in the family's side arc.
 8. **The first bees:** decided 22 Nov: side-arc 6. Evarra 6 is now a wildflower border round your field.
 9. **Jasper & Evarra 8 waiting for the hotel:** decided 23 Nov: it plays in the hotel's dining room, and in the mess hall until the hotel opens. (Then cut the same day, when side arcs became three scenes.)

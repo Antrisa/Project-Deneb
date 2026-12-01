@@ -784,6 +784,16 @@ const SCENES := {
 			["say", "", ["The green storm that hangs over the Landing, with the lightning in it. You've watched it from the lounge a hundred times."]],
 			["say", "Chancellor", ["A young one. Very young. Clumsy, the poor lamb. It hasn't learned what it is yet."], "The Chancellor of Hearths"],
 			["say", "Sovereign", ["It is the Mother's child. She came here to raise it, and she fell. You found her in the dark."], "The Sovereign of Hydro-Flora"],
+			# Who took Artie, and why his pod was in Ivan's hold (thread D; 1 Dec, Claude's suggestion, taken as the default).
+			["if", {"arrived": "Artie"}, [
+				["say", "Chancellor", ["[happy] And she never meant to raise it alone, bless her. On her way here she stopped at a little blue world and borrowed someone."], "The Chancellor of Hearths"],
+				["emote", "Tar'Besh", "surprise"],
+				["say", "Tar'Besh", ["[shocked] A silent silver light... Artie. The man from the pod."]],
+				["say", "Warden", ["A man who taught the young to tie knots and find north. She chose a teacher, and meant to bring him home again."], "The Warden of Tidelight"],
+				["say", "Harbinger", ["[sad] When she fell, she let his pod go, so it would drift and he would live. It drifted a very long time. I'm sorry."], "The Harbinger"],
+				["say", "Forgemaster", ["Centuries on, a pirate's salvage crew fished it out of the dark. Then you took it off the pirate."], "The Forgemaster of Keels"],
+				["say", "Sara", ["[happy] So he got here in the end. And he's teaching the young after all: Pip, Kit and Nub tie better knots than my drones."], "S.A.R.A."],
+			]],
 			["say", "Forgemaster", ["So it's been learning from us. Every pipe we mended, every dome we woke, it watched.",
 				"Learning to build instead of break."], "The Forgemaster of Keels"],
 			["say", "Tar'Besh", ["[sad] And the Temple called them gods."]],

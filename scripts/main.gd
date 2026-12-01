@@ -2141,6 +2141,8 @@ func _heart_event_done(id: String) -> void:
 		_save_game()
 	elif id == "the_vision":
 		story_flags["vision_seen"] = true
+		if _arrived("Artie"):
+			send_mail("tarbesh_artie")       # Tar'Besh tells Artie what the vision showed (1 Dec)
 		_save_game()
 	elif id == "shepherd_found":
 		if not custodians_found.has("shepherd"):

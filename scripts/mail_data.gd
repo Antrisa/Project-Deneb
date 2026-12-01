@@ -307,6 +307,19 @@ const LETTERS := {
 		],
 		"sign": "Tar'Besh, curator",
 	},
+	# The morning after the vision, if Artie is here (1 Dec): Tar'Besh told him who took him.
+	"tarbesh_artie": {
+		"from": "Tar'Besh",
+		"title": "Mister Vance",
+		"body": [
+			"Friend,",
+			"Last night, after the Sanctum, I went to Mister Vance and told him what the Custodians showed us. It should come from a friend, and you were asleep.",
+			"He laughed first. Then he sat on his doorstep a long while and said nothing at all.",
+			"Then he knocked on three doors and took Pip, Kit and Nub up to the Observation Lounge to look at the green storm. He told them it is a baby, that it is learning, and that everyone is clumsy at first.",
+			"Nub has named it Sprout. I have entered the name in the catalogue.",
+		],
+		"sign": "Tar'Besh, curator",
+	},
 	"tarbesh_museum_5": {
 		"from": "Tar'Besh",
 		"title": "Five cases",

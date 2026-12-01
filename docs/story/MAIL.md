@@ -543,3 +543,23 @@ Not heart events: they open the hotel's French cooking (see the hotel design doc
 > The plans are on your datapad; both are made at a manufacturing hub. Here's a vat to start you off.
 >
 > - Merrow
+
+## The vision (1 Dec)
+
+Not a heart event: `main.gd` sends it when "the_vision" ends, if Artie has arrived. The vision now tells who took him (the Mother-Drone, on her way to raise her child, borrowed a teacher; when she fell she let his pod drift so he would live; centuries on a pirate's salvage crew picked it up), and Tar'Besh carries the news to him.
+
+### Mister Vance (`tarbesh_artie`)
+
+*From Tar'Besh, the morning after the vision.*
+
+> Friend,
+>
+> Last night, after the Sanctum, I went to Mister Vance and told him what the Custodians showed us. It should come from a friend, and you were asleep.
+>
+> He laughed first. Then he sat on his doorstep a long while and said nothing at all.
+>
+> Then he knocked on three doors and took Pip, Kit and Nub up to the Observation Lounge to look at the green storm. He told them it is a baby, that it is learning, and that everyone is clumsy at first.
+>
+> Nub has named it Sprout. I have entered the name in the catalogue.
+>
+> - Tar'Besh, curator
