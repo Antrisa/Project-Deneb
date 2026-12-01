@@ -366,6 +366,7 @@ const EVENT_ART := {
 	"solar_flare": ["solar_flare", "flare", Vector2.ZERO],
 }
 var _hulls: Dictionary = {}
+var _lamps = null                            # art/ships/events/lamps.json: where each picture's lamp is, once imported
 var _fx: Dictionary = {}
 
 
@@ -435,6 +436,15 @@ func _paint_art(r: Rect2, what: String) -> void:
 		tint = Color(1.0, 0.92 + 0.08 * pulse, 0.85 + 0.15 * pulse)
 	screen.texture_xf(tex, xf, Rect2(), tint)
 	var lamp: Vector2 = e[2]
+	if _lamps == null:
+		_lamps = {}
+		if FileAccess.file_exists("res://art/ships/events/lamps.json"):
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://art/ships/events/lamps.json"))
+			if parsed is Dictionary:
+				_lamps = parsed
+	if _lamps.has(str(e[0])):                    # ChatGPT's picture (tools/dev/space_art/space_import.py)
+		var at = _lamps[str(e[0])]
+		lamp = Vector2(float(at[0]), float(at[1])) if at is Array and at.size() == 2 else Vector2.ZERO
 	if lamp != Vector2.ZERO and fmod(t, 1.4) < 0.5:
 		var at: Vector2 = xf * lamp
 		var lit: Color = Color("ff5a4a") if motion == "tumble" else Color("ffd25a")
