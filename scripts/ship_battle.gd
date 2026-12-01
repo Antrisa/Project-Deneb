@@ -118,6 +118,11 @@ var fight: Dictionary = {}
 var result := ""                 # "" while fighting, then "won", "lost" or "fled"
 var result_text := ""
 var end_timer := 0.0
+# After a win (30 Nov, Zachary: "after fights ... lets just sit there and repair and then you press jump like ftl"):
+# once the wreck has broken up, the fight stays on screen. Your crew and drone go on mending and putting out fires,
+# and the Jump button takes you on (main.gd's on_end). Not after a story fight or in co-op, which carry on at once.
+var calm := false
+const CALM_RESULTS := ["won", "escaped", "spared"]
 
 var screen: ShipScreen
 var me_ship: Dictionary = {}         # your ship, built for battle (ShipData.build): rooms, doors
@@ -199,6 +204,7 @@ const STATIONS := ["pilot", "weapons", "shields", "engines", "cannon"]
 # Your crew and boarding (Zachary, 22 Nov; claude/echo-landing-boarding.md). Only when the fight gives you a ship with
 # a crew ("player_ship" and "crew" in the fight); the starter flies with just you and the drone.
 var crew_mode := false
+var boardable := false           # a crewed ship other than the starter: their pods may come for it (30 Nov)
 var my_crew: Array = []          # {"name", "kind", "named", "you", "hp", "ship" ("me", "foe" or "pod"), "room", "last",
                                  #  "target", "pos", "path", "path_to", "walking", "face", "brawl", "foe_x", "work", "gone"}
 var crew_sel := -1               # the crew member picked, waiting for a room to go to
@@ -314,6 +320,7 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	on_end = cb
 	result = ""
 	result_text = ""
+	calm = false
 	paused = false
 	shots.clear()
 	beams.clear()
@@ -343,8 +350,11 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	backdrop_tex = load(bd) if ResourceLoader.exists(bd) else null
 	augments = fight.get("augments", [])
 	# your ship: the starter, or another from the fight (boarding test, F6; later Freya's quest and Eshu's captures)
-	crew_mode = fight.has("crew") and fight.has("player_ship")
 	var on_starter: bool = str(fight.get("player_ship", "")) != "covered_fighter"
+	# the starter is crewed too since 30 Nov (Zachary: "you should be able to move around and repair"): you, the pilot,
+	# walk its bays like crew in FTL, and the drone still goes where you send it
+	crew_mode = (fight.has("crew") and fight.has("player_ship")) or on_starter
+	boardable = fight.has("crew") and fight.has("player_ship")
 	# main.gd passes the ship with its upgrades applied ("player_def"; 23 Nov)
 	var my_def: Dictionary = fight.get("player_def", ShipData.STARTER if on_starter else ShipData.COVERED_FIGHTER)
 	me_ship = ShipData.build(my_def)
@@ -400,7 +410,7 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	pod_charge = POD_TIME            # fights start with the pod room charged (Zachary, 22 Nov)
 	pod_aim = false
 	tether = bool(fight.get("tether", false))
-	e_pods = crew_mode and (bool(fight.get("foe_pods", false)) or bool(foe.get("pods", false)))
+	e_pods = boardable and (bool(fight.get("foe_pods", false)) or bool(foe.get("pods", false)))
 	e_pod_charge = 0.0
 	pods_flying.clear()
 	lost_words.clear()
@@ -538,7 +548,30 @@ func _lose(why: String) -> void:
 	world.sfx("lose_sting", 1.0, -4.0)
 
 
+# The quiet after a win: only your own ship goes on (fires, air, doors, crew and drone at their repairs).
+func _calm_tick(delta: float) -> void:
+	for f in foe_fires.keys():
+		foe_fires.erase(f)               # the wreck's fires are no concern of yours
+	_tick_hazards(delta)
+	_move_drone(delta)
+	_my_crew_tick(delta)
+	_tick_doors(me_ship, delta)
+	_tick_air(true, delta)
+	_breathe(delta)
+	var top := _max_layers()
+	if layers < top:
+		shield_timer += delta
+		if shield_timer >= ShipData.SHIELD_RECHARGE:
+			shield_timer = 0.0
+			layers += 1
+
+
 func _jump() -> void:
+	if calm:
+		calm = false
+		world.sfx("sh_fold")
+		_finish()                        # on to the reward and the jump map
+		return
 	if result != "" or fold < 100.0 or bool(fight.get("story", false)): return
 	result = "fled"
 	result_text = "Fold jump: heading home"
@@ -588,7 +621,14 @@ func _process(delta: float) -> void:
 		_move_shots(delta, false)
 		_move_ghosts(delta)
 		if end_timer <= 0.0:
-			_finish()
+			if CALM_RESULTS.has(result) and not coop and not bool(fight.get("story", false)):
+				if not calm:
+					calm = true
+					world.sfx("sh_ready", 1.0, -6.0)
+				if not paused:
+					_calm_tick(delta)
+			else:
+				_finish()
 		return
 	if paused:
 		return
@@ -829,7 +869,8 @@ func _boosting(sname: String) -> bool:
 			if _standing(c) and str(c["ship"]) == "me" and not bool(c["walking"]) and str(c["room"]) != "":
 				if str(_room(me_ship["rooms"], str(c["room"])).get("sys", "")) == sname:
 					return true
-		return false
+		if not sys.has("drones"):
+			return false
 	if drone_path.size() > 0 or drone_room == "":
 		return false
 	var room: Dictionary = _room(me_ship["rooms"], drone_room)
@@ -1683,7 +1724,7 @@ func _tutorial_hints() -> void:
 		var room: Dictionary = _room(me_ship["rooms"], str(hurt[0]))
 		world._say("Sara", [
 			"Your %s has been hit. A damaged room shows red, and its system loses bars until it's mended." % _room_words(room),
-			"Your drone is your crew. Click the drone, then click the %s. It goes through the doors and repairs whatever room it's in." % _room_words(room),
+			"Click yourself, then click the %s: you walk there and mend it. Or click the drone and send it; it repairs whatever bay it's in." % _room_words(room),
 			"Press Space when you're ready.",
 		])
 	elif tutorial_said.has("hit") and not tutorial_said.has("boost") and hurt.is_empty() and drone_room != "drones" and drone_path.is_empty():
@@ -1749,6 +1790,7 @@ func _select_drone() -> void:
 		return
 	drone_selected = not drone_selected
 	selected = -1
+	crew_sel = -1
 	world.sfx("click", 1.4)
 
 
@@ -1781,7 +1823,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 		elif button == MOUSE_BUTTON_LEFT and id == "offer_no":
 			_offer_click(false)
 		return
-	if result != "":
+	if result != "" and not calm:
 		return
 	var left: bool = button == MOUSE_BUTTON_LEFT
 	var right: bool = button == MOUSE_BUTTON_RIGHT
@@ -1838,7 +1880,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 	if crew_mode and crew_sel >= 0 and _order_click(p):
 		return
 	# a bay on your ship: with the drone selected, send it there (left or right click, as with crew in FTL)
-	for room in (me_ship["rooms"] if not crew_mode else []):
+	for room in (me_ship["rooms"] if not crew_mode or drone_selected else []):
 		if (my_xf * (room["rect"] as Rect2)).has_point(p):
 			if bool(room.get("crew", false)):
 				if drone_selected:
@@ -2644,9 +2686,9 @@ func _enemy_pod_tick(delta: float) -> void:
 # The ships their pod can go for: one with a crew aboard. Yours, and in a co-op fight your partner's.
 func _board_sides() -> Array:
 	var out: Array = []
-	if crew_mode:
+	if boardable:
 		out.append("me")
-	if coop_host and partner_in and bool(partner.get("crew_mode", false)) and not partner_ship.is_empty():
+	if coop_host and partner_in and bool(partner.get("boardable", partner.get("crew_mode", false))) and not partner_ship.is_empty():
 		out.append("partner")
 	return out
 
@@ -3048,6 +3090,16 @@ func _paint_crew_panel() -> void:
 		s.text_right(677, y, note, "micro", MUTED)
 		s.hit("crew/%d" % i, row)
 		y += 13.0
+	# the repair drone, on a ship that has one (the starter): a row of its own, to pick it with
+	if sys.has("drones") and shown < 4:
+		var drow := Rect2(570, y - 1, 108, 12)
+		if drone_selected:
+			s.rect(drow, Color("dcebd0"))
+		elif s.hovering(drow):
+			s.outline(drow, ORANGE)
+		s.text_fit(573, y, 50, "Drone", "micro", INK)
+		s.text_right(677, y, "MOVING" if drone_path.size() > 0 else ("MENDING" if drone_work > 0.0 else "READY"), "micro", MUTED)
+		s.hit("drone", drow)
 	if _pods_room() == "":
 		return
 	var ready: bool = pod_charge >= POD_TIME and _eff(sys, "pods") > 0
@@ -3175,7 +3227,7 @@ func _paint_strip() -> void:
 	else:
 		s.rect(Rect2(496, 61, 160, 5), ShipScreen.PIP_OFF)
 		s.rect(Rect2(496, 61, 160.0 * fold / 100.0, 5), ORANGE)
-	var can_jump: bool = fold >= 100.0 and not story and result == ""
+	var can_jump: bool = (fold >= 100.0 and not story and result == "") or calm
 	s.button("jump", Rect2(664, 55, 48, 16), "Jump", can_jump, "micro", can_jump)
 	s.shift(Vector2.ZERO)
 
@@ -3238,6 +3290,8 @@ func _paint_my_window() -> void:
 	_paint_doors(me_ship, xf, k, true)
 	if crew_mode:
 		_paint_people(true, xf, k)
+		if sys.has("drones"):
+			_paint_drone(xf, k)
 		if lose_t >= 0.0:
 			_paint_my_damage(xf, size, k)
 		_paint_paused_tag()
@@ -3252,19 +3306,24 @@ func _paint_my_window() -> void:
 		var you: Vector2 = xf * (cockpit.get_center() + Vector2(-2, 0))      # in the seat, under the canopy
 		s.circle(you, 5.0 * k, YOU)
 		s.ring(you, 5.0 * k, Color("201e28"))
-	# the drone
+	_paint_drone(xf, k)
+	if lose_t >= 0.0:
+		_paint_my_damage(xf, size, k)
+	_paint_paused_tag()
+
+
+# The repair drone: a little square, outlined green when picked, with a bar for the bar it's mending.
+func _paint_drone(xf: Transform2D, k: float) -> void:
+	var s := screen
 	var dp: Vector2 = xf * drone_pos
 	var dh: float = 3.0 * k
 	var body := Rect2(dp - Vector2(dh, dh), Vector2(dh, dh) * 2.0)
 	if drone_selected:
-		s.ring(dp, dh * 2.0, GOOD)
+		s.outline(body.grow(dh), GOOD, maxf(1.0, k * 0.5))
 	s.rect(body, DRONE)
 	s.outline(body, Color("282018"))
 	if drone_room != "" and drone_work > 0.0:
 		s.rect(Rect2(dp + Vector2(-5, -7) * k, Vector2(10.0 * k * drone_work / ShipData.DRONE_REPAIR_TIME, maxf(1.0, k))), GOOD)
-	if lose_t >= 0.0:
-		_paint_my_damage(xf, size, k)
-	_paint_paused_tag()
 
 
 func _paint_paused_tag() -> void:
@@ -4100,7 +4159,9 @@ func _paint_status() -> void:
 	if not bool(fight.get("story", false)):
 		line += "   J jump"
 	var col := INK
-	if result != "" and result != "done":
+	if calm and crew_sel < 0 and not drone_selected:
+		line = "Mend your ship if you need to: click yourself or the drone, then a room. Jump when you're ready."
+	elif result != "" and result != "done" and not calm:
 		line = result_text
 	elif world.dialogue.active:
 		line = ""
@@ -4132,6 +4193,12 @@ func _paint_status() -> void:
 		elif result == "lost":
 			tone = Color("a43a2a")
 		var words: String = "Emergency jump: heading home" if result == "lost" and jump_t >= 0.0 else result_text
+		if calm:
+			box = Rect2(box.position.x, MY_WIN.end.y - 40.0, box.size.x, 30)   # moved down, out of the way of repairs
+			s.frame(box, Color("f8f7f1"))
+			s.text_center(box.get_center().x, box.position.y + 4, words, "strong", tone)
+			s.text_center(box.get_center().x, box.position.y + 18, "Repair what you need, then press Jump", "micro", MUTED)
+			return
 		s.text_center(box.get_center().x, box.position.y + 9, words, "strong", tone)
 
 
@@ -4250,7 +4317,7 @@ func _coop_my_state() -> Dictionary:
 		if bool(pd["mine"]):
 			flying.append([float(pd["t"]), str(pd["room"])])
 	return {"hull": hull, "hull_max": hull_max, "layers": layers, "uplink": uplink, "sys": sys, "w": weapons,
-		"fires": my_fires, "air": my_air, "crew": my_crew, "crew_mode": crew_mode, "drone": drone_pos,
+		"fires": my_fires, "air": my_air, "crew": my_crew, "crew_mode": crew_mode, "boardable": boardable, "drone": drone_pos,
 		"drone_room": drone_room, "drone_work": drone_work, "doors": doors, "lose_t": lose_t, "jump_t": jump_t,
 		"pods": flying, "sd": bool(fight.get("self_defence", false))}
 
