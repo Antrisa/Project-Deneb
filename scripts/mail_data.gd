@@ -261,6 +261,17 @@ const LETTERS := {
 		],
 		"sign": "S.A.R.A.",
 	},
+	# The morning after The Secret of Annex 4 (main.gd, "annex_secret", 30 Nov).
+	"garrick_charges": {
+		"from": "Garrick",
+		"title": "The magazine",
+		"body": [
+			"Went down under the Engineering Level last night with a torch. The magazine's where the reel said. Forty charges, wired, green lights, dust on all of them.",
+			"Tikka says they'd sooner rust than go off. I don't like \"sooner\". I've put a lock on the hatch.",
+			"Codebook's back in its locker, signed in. And I've signed for the charges. Somebody should.",
+		],
+		"sign": "Garrick",
+	},
 	# The morning after the Forgemaster's FTL Drive Core bundle (main.gd _custodian_fix "shipyard", 30 Nov).
 	"freya_dry_dock": {
 		"from": "Freya",

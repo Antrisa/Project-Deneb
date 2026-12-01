@@ -2027,6 +2027,11 @@ func _heart_event_done(id: String) -> void:
 	elif id == "refugee_morning":
 		send_mail("refugee_letter", 7)         # Captain Venn writes from Collective space
 		_save_game()
+	elif id == "annex_reel" or id == "annex_codebook":
+		_save_game()
+	elif id == "annex_secret":
+		send_mail("garrick_charges", 1)        # Garrick goes down to the magazine and looks (The Secret of Annex 4)
+		_save_game()
 	elif id == "prologue":
 		# the quarantine is over: the first morning, in your own bed (the welcome waits outside your door)
 		_go_home()
@@ -7128,6 +7133,12 @@ func _process(delta: float) -> void:
 			cutscene.play("refugee_night")
 		elif _refugee_morning_due():
 			cutscene.play("refugee_morning")
+		elif _annex_reel_due():
+			cutscene.play("annex_reel")
+		elif _annex_codebook_due():
+			cutscene.play("annex_codebook")
+		elif _annex_secret_due():
+			cutscene.play("annex_secret")
 	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE
@@ -7440,6 +7451,17 @@ func _story_journal() -> Array:
 	elif events_seen.has("refugee_morning"):
 		out.append(["Refugee Night", ["The Halfway flew home on a new coupling. " + ("S.A.R.A. woke the old Navy transponder to save her."
 			if _flag("rn_transponder") else "The station went dark, and the cutters never saw it.")], true])
+	# The Secret of Annex 4 (scripts/story_scenes.gd)
+	if events_seen.has("annex_reel") and not events_seen.has("annex_codebook"):
+		out.append(["The Secret of Annex 4", [
+			"Owen has the station's last Navy command log, in cipher. S.A.R.A. can read it, but isn't permitted to.",
+			"Ask Garrick at the armoury for the Navy codebook"], false])
+	elif events_seen.has("annex_codebook") and not events_seen.has("annex_secret"):
+		out.append(["The Secret of Annex 4", ["Garrick signed the Navy codebook out to you.",
+			"Take it to Owen at the library, in the evening"], false])
+	elif events_seen.has("annex_secret"):
+		out.append(["The Secret of Annex 4", ["S.A.R.A.'s last order fires when the last of the crew leaves. She put herself on the crew. "
+			+ ("Owen put the log on the library shelf." if _flag("annex_public") else "The log is back in its box, hers to tell.")], true])
 	# all six home
 	var all_six := true
 	for cid in CustodianData.ORDER:
@@ -9373,6 +9395,26 @@ func _refugee_morning_due() -> bool:
 	return current_area == "west" and events_seen.has("refugee_night") and not events_seen.has("refugee_morning") \
 		and day > int(story_flags.get("refugee_day", day)) and minutes >= 6 * 60 and minutes < 20 * 60 \
 		and cutscene != null and not cutscene.running
+
+
+# The Secret of Annex 4 (StoryScenes "annex_reel", "annex_codebook", "annex_secret", 30 Nov). It starts in the
+# library once S.A.R.A. has trusted you with the violet static and Tar'Besh has five relics in his cases (he finds
+# the reel sorting the stores for them): daytime, 9 to 6. Then the armoury, 9 to 5, for Garrick's codebook; then the
+# library again, 5 pm to 10, any day from then on.
+func _annex_reel_due() -> bool:
+	return current_area == "library" and not events_seen.has("annex_reel") and events_seen.has("violet_static") \
+		and museum_gifts.size() >= MUSEUM_STEP and minutes >= 9 * 60 and minutes < 18 * 60 \
+		and cutscene != null and not cutscene.running
+
+
+func _annex_codebook_due() -> bool:
+	return current_area == "armoury" and events_seen.has("annex_reel") and not events_seen.has("annex_codebook") \
+		and minutes >= 9 * 60 and minutes < 17 * 60 and cutscene != null and not cutscene.running
+
+
+func _annex_secret_due() -> bool:
+	return current_area == "library" and events_seen.has("annex_codebook") and not events_seen.has("annex_secret") \
+		and minutes >= 17 * 60 and minutes < 22 * 60 and cutscene != null and not cutscene.running
 
 
 func _exodus_due() -> bool:

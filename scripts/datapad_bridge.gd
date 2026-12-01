@@ -84,6 +84,7 @@ const QUEST_GIVER := {
 	"In the storm": ["Tar'Besh", "Engineering"], "The Shepherd of Storms": ["Shepherd", "Engineering"],
 	"A world without night": ["Tar'Besh", "Spaceport"], "The Warden of Tidelight": ["Warden", "Spaceport"],
 	"All six": ["Tar'Besh", "Town square"],
+	"Refugee Night": ["Sara", "Spaceport"], "The Secret of Annex 4": ["Owen", "Town square"],
 }
 
 var world                    # main.gd
