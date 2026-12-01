@@ -42,7 +42,7 @@ const APRICOT := "#deaa80"
 const DARK := "#363d36"
 const TEAL := "#69877d"
 const TABS := ["Inventory","Crafting","Skills","Crew","Map","Journal","System"]
-const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"mod_requests","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner"}
+const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"page_liner","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner"}
 const TAB_NAMES := ["Inventory","Crafting","Skills","NPC relations","Map","Quests","Settings"]
 const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"]
 # Weapons and tools live on the quick slots (the hotbar), so the gear page has no slots for them (22 Nov).
@@ -1309,7 +1309,8 @@ func _sector_page() -> void:
 	_rect(209,343,6,5,"#c74b3c")
 	_txt(221,340,"YOU","micro","#e4e8d9")
 
-# Quests (30 Nov): ten to a page on the left, open ones first and finished ones after, faded with a tick; each row
+# Quests (30 Nov): on the plain page liner (its old two-pane liner split at a different place, so the rows ran
+# over its divider and the card sat off its pane). Ten to a page on the left, open ones first and finished ones after, faded with a tick; each row
 # has who asked, the quest and where it stands. The one picked shows in full on the right: every line of it, where to
 # go, and Track and View on map.
 const QUEST_ROWS := 10
@@ -1357,8 +1358,8 @@ func _journal() -> void:
 	var giver:String=str(j[1])
 	var image_id:="p_"+giver
 	if not Art.TEXTURES.has(image_id) and not extra_textures.has(image_id):image_id="i_crew"
-	_rect(372,132,328,244,"#f0eee7")
-	_bevel(372,132,328,244,"#fffdf5","#d8d1c3")
+	_rect(372,132,328,240,"#f0eee7")
+	_bevel(372,132,328,240,"#fffdf5","#d8d1c3")
 	_img("crew_photo",382,140,52,53)
 	_img(image_id,384,142,48,48,"#ffffff" if image_id!="i_crew" else "#c7cbbd")
 	_txt(444,142,("DONE  -  " if _job_done(j) else "")+"FROM "+giver.to_upper(),"micro",TEAL if _job_done(j) else MUTED)
