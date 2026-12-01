@@ -10207,6 +10207,11 @@ func _custodian_here() -> String:
 			continue
 		var spot: Vector2i = home[1]
 		var d: int = absi(spot.x - here.x) + absi(spot.y - here.y)
+		if str(home[0]) == "sanctum":
+			# A Sanctum pedestal is two tiles wide and three tall and its spot is its top-left tile. You come up
+			# to it from the south now, so measure from the middle of its foot (the tile count rounded up), or
+			# standing at its right-hand corner would find nobody.
+			d = int((absi(2 * here.x - (2 * spot.x + 1)) + 1) * 0.5) + absi(here.y - (spot.y + 2))
 		if d < best_d and d <= 4:
 			best = str(cid)
 			best_d = d
@@ -10442,7 +10447,8 @@ func reliquary_list() -> Array:
 # Warden's will.
 const HARBINGER_FLOOR := 25
 const SEA_FLOOR := 45                 # the shore of the sea, where the Leviathan waits (MapData.CAVERNS "last")
-const CRADLES := {"harbinger": Vector2i(12, 14), "shepherd": Vector2i(12, 20), "warden": Vector2i(13, 11)}
+# (30 Nov, the Sanctum laid out again: the two cradles next to the head of the dais, then the next one down the left.)
+const CRADLES := {"harbinger": Vector2i(15, 10), "shepherd": Vector2i(33, 10), "warden": Vector2i(13, 13)}
 const CRADLE_TINT := {"harbinger": Color("ffb08a"), "shepherd": Color("c9b6ff"), "warden": Color("ffc9a8")}
 var harbinger_spot := Vector2i(-1, -1)
 var cradle_sprites := {}              # Sanctum cradle tile -> its Sprite2D (_spawn_prop)

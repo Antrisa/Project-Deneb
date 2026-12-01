@@ -3396,7 +3396,7 @@ SCHEDULE_DAYS_RAW = {
             ("13:30", "main", 99, 77, 26, "l", "idle", "chess"), ("17:35", "main", 131, 75, 26, "d", "eat", "eat"),
             ("19:15", "lounge", 24, 14, 26, "u", "idle", "ponder"), ("23:00", *HOME_SPOTS["Tar'Besh"], 26, "d", "idle", "rest")]},
         {"when": {"days": [4]}, "stops": [
-            ("07:00", "sanctum", 23, 20, 26, "l", "idle", "ponder"), ("11:30", "museum", 55, 28, 26, "u", "work", "study"),
+            ("07:00", "sanctum", 22, 14, 26, "u", "idle", "ponder"), ("11:30", "museum", 55, 28, 26, "u", "work", "study"),
             ("17:35", "main", 131, 75, 26, "d", "eat", "eat"), ("19:15", "lounge", 24, 14, 26, "u", "idle", "ponder"),
             ("23:00", *HOME_SPOTS["Tar'Besh"], 26, "d", "idle", "rest")]},
     ],

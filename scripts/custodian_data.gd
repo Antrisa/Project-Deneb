@@ -20,7 +20,7 @@ const ORDER := ["sovereign", "chancellor", "forgemaster", "harbinger", "shepherd
 const CUSTODIANS := {
 	"sovereign": {
 		"name": "The Sovereign of Hydro-Flora", "wing": "Agri Complex", "voice": "Sovereign",
-		"home": "sanctum", "spot": [13, 18],
+		"home": "sanctum", "spot": [24, 7],
 		"hello": ["Small walker. Does green life still breathe beneath this stone sky? Bring me what grows, and what lets it grow."],
 		"thanks": ["[happy] Ah. I can taste the soil in these already."],
 		"done": ["[happy] The domes are breathing again. Go and listen to them grow."],
@@ -35,7 +35,7 @@ const CUSTODIANS := {
 	},
 	"chancellor": {
 		"name": "The Chancellor of Hearths", "wing": "Hotel & Spaceport", "voice": "Chancellor",
-		"home": "sanctum", "spot": [15, 14],
+		"home": "sanctum", "spot": [19, 8],
 		"hello": ["Oh, it's you! Do come in. Mind the dust, I've been meaning to have a word with someone about the dust.",
 			"Rooms, hearths, places to gather: bring me the makings and I'll put this place to rights."],
 		"thanks": ["[happy] Oh, lovely. Lovely! Quality materials. I can always tell."],
@@ -51,7 +51,7 @@ const CUSTODIANS := {
 	},
 	"forgemaster": {
 		"name": "The Forgemaster of Keels", "wing": "Shuttle Bay", "voice": "Forgemaster",
-		"home": "sanctum", "spot": [15, 22],
+		"home": "sanctum", "spot": [29, 8],
 		"hello": ["Archivist. This station's hull is held together with rust and hope. Bring me metal and I'll give it a keel."],
 		"thanks": ["Good metal. Honest weight. Stow it there."],
 		"done": ["[happy] Shipshape, keel to masthead. Fair winds, Archivist."],

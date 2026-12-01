@@ -263,40 +263,50 @@ def build(g):
         [[gname, cols[0] - 1, rows[0] - 3, cols[-1] + 2, rows[1] + 1] for gname, cols, rows in galleries]
 
     # ================================================================== sanctum: the Precursor Sanctum
+    # Laid out again on 30 Nov for the scene where the Custodians first speak. Zachary: "the map here needs redone
+    # for it, you should see which crystal is speaking"; he saw the mock-up (docs/mockups/sanctum_redo_*.png, drawn by
+    # tools/dev/mock_sanctum.py) and said "better". The altar used to be on the west side with the three crystals one
+    # above the other, about twelve tiles from the top of one to the foot of another: more than the screen has
+    # above the talk box, so the scene could never show all three. Now the room faces north. The three stand in a
+    # shallow arc at the head of a dais, you face them from its foot, and the cradles run down either side.
     sanctum = Room(g, 'sanctum', 'Precursor Sanctum', 48, 40)
-    S_ = sanctum.F; SX, SY, SR = 24.5, 19.5, 15.0
+    # The room's middle is the line between tiles 24 and 25 (it was the middle of tile 24), so a pedestal, which
+    # is two tiles wide, can stand exactly on it.
+    S_ = sanctum.F; SX, SY, SR = 25.0, 19.5, 15.0
     for y in range(40):
         for x in range(48):
             if disc(SX, SY, x, y) <= SR + 2.2: S_[y][x] = '#'
-            if disc(SX, SY, x, y) <= SR: S_[y][x] = 's'
-            if disc(SX - 7, SY, x, y) <= 5.5 and S_[y][x] == 's': S_[y][x] = 'i'   # the altar dais
+            if disc(SX, SY, x, y) <= SR:
+                S_[y][x] = 's'
+                # The dais is a U open to the south, with straight and 45-degree edges: a head along the north
+                # wall, a wing down each side, and a fillet where they meet.
+                xc, yc = abs(x + .5 - SX), y + .5
+                if yc <= 12.5 or (xc >= 9.5 and yc <= 18.5) or (yc <= 18.5 and (9.5 - xc) + (yc - 12.5) <= 3.0): S_[y][x] = 'i'
     sdoor_in = (40, 19)
     S_[sdoor_in[1]][sdoor_in[0]] = 's'
-    sanctum.keep_clear(26, 18, 39, 20)
-    sp = lambda r, a: (SX + r * math.cos(math.radians(a)), SY + r * math.sin(math.radians(a)))
-    # The crystals, held up on pedestals round the altar like holy relics: three found, six waiting.
-    # The three found crystals stand on the altar dais; six empty cradles wait in an arc behind it.
+    sanctum.keep_clear(26, 19, 39, 20)                  # the way in from the door, to the aisle
+    # The crystals, held up on pedestals like holy relics: three found, six waiting. Placed by tile, as drawn in the
+    # mock-up. The three found are the Sovereign (the middle, a row further back), the Chancellor and the
+    # Forgemaster: scripts/custodian_data.gd "spot" must name the same tiles, and main.gd CRADLES three of the six.
     crystals = []
-    for fx, fy in ((14.0, 20.5), (16.5, 16.5), (16.5, 24.5)):
-        spot = sanctum.near('crystal_pedestal', fx, fy, 'Precursor crystal')
-        if spot: crystals.append([spot[0], spot[1], 'Precursor crystal'])
-    for ang in (152, 166, 180, 194, 208, 222):
-        spot = sanctum.near('crystal_pedestal_empty', *sp(12.2, ang), 'Empty crystal cradle')
-        if spot: crystals.append([spot[0], spot[1], ''])
-    for ang in (250, 290, 110, 70):
-        sanctum.near('precursor_mural', *sp(13.2, ang), 'Precursor mural')
-    for ang in (236, 138):
-        sanctum.near('holy_banner', *sp(13.6, ang), 'Sanctum banner')
-    for fx, fy in ((19.5, 14.5), (19.5, 25.5), (21.0, 18.0), (21.0, 22.0)):
-        sanctum.near('brazier', fx, fy, 'Violet brazier', 'inspect', 'Inspect')
-    for fx, fy in ((23.5, 17.5), (23.5, 20.5), (23.5, 23.5)):
-        sanctum.near('prayer_mat', fx, fy, 'Prayer mat', 'inspect', 'Inspect')
-    for x_ in (27, 31, 35):
-        for y_ in (14.5, 26.5):
-            sanctum.near('bench_w', x_, y_, 'Sanctum pew [W]', 'seat', 'Sit')
-    sanctum.near('test_rig', *sp(12.5, 300), 'Crystal test rig'); sanctum.near('spectrometer', *sp(12.0, 60), 'Resonance spectrometer')
-    sanctum.near('console', *sp(12.0, 40), 'Research console'); sanctum.near('terminal', *sp(13.0, 320), 'Measurement log')
-    sanctum.t.zones += [['Precursor Sanctum', 7, 2, 41, 37]]
+    for x_, y_ in ((24, 7), (19, 8), (29, 8)):
+        sanctum.prop('crystal_pedestal', x_, y_, 'Precursor crystal'); crystals.append([x_, y_, 'Precursor crystal'])
+    for x_, y_ in ((15, 10), (33, 10), (13, 13), (35, 13), (12, 16), (36, 16)):
+        sanctum.prop('crystal_pedestal_empty', x_, y_, 'Empty crystal cradle'); crystals.append([x_, y_, ''])
+    for x_ in (22, 27):                                 # a banner either side of the Sovereign
+        sanctum.prop('holy_banner', x_, 6, 'Sanctum banner')
+    for x_, y_ in ((21, 12), (28, 12), (16, 17), (33, 17)):     # two at the foot of the head, where you stand to hear them
+        sanctum.prop('brazier', x_, y_, 'Violet brazier', 'inspect', 'Inspect')
+    for x_ in (21, 24, 27):
+        sanctum.prop('prayer_mat', x_, 16, 'Prayer mat', 'inspect', 'Inspect')
+    for y_ in (20, 23, 26):                             # pews facing the crystals, an aisle up the middle
+        for x_ in (21, 27):
+            sanctum.prop('bench_n', x_, y_, 'Sanctum pew [N]', 'seat', 'Sit')
+    for x_, y_ in ((13, 23), (34, 23), (17, 27), (30, 27)):
+        sanctum.prop('precursor_mural', x_, y_, 'Precursor mural')
+    sanctum.prop('terminal', 20, 29, 'Measurement log'); sanctum.prop('test_rig', 22, 28, 'Crystal test rig')
+    sanctum.prop('console', 26, 29, 'Research console'); sanctum.prop('spectrometer', 29, 29, 'Resonance spectrometer')
+    sanctum.t.zones += [['Precursor Sanctum', 7, 2, 42, 37]]
 
     # ================================================================== doors between them
     warps = {'top': core.t.warps, 'lounge': lounge.t.warps, 'museum': museum.t.warps, 'sanctum': sanctum.t.warps}

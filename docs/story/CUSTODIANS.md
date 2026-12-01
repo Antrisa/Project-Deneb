@@ -98,23 +98,21 @@ The green storm cloud with lightning on the title screen. One way it could fit (
 - **The vision** ("the_vision"): once all six are complete and home, the next time you walk into the Sanctum. Tar'Besh and S.A.R.A. hear the Custodians for the first time; the six show you what the Starborn are, and that the green storm on the title screen is a young one, the Mother-Drone's child, learning from them to build instead of break. This is Claude's draft of Zachary's idea; the ending is still open.
 - **Debug:** F3 also gives what the Custodians you've found still need.
 
-## The Sanctum, laid out again (mock-up, 30 Nov: waiting on Zachary)
+## The Sanctum, laid out again (30 Nov, not run in Godot)
 
-Zachary: "relic quest start cutscene needs some work, and the map here needs redone for it". As built, the altar is on the west side with the three crystals one above the other, about twelve tiles from the top of the highest to the foot of the lowest, and the screen has under ten tiles above the talk box: the scene can never show all three at once, and the lowest sits under the box.
+Zachary: "relic quest start cutscene needs some work, and the map here needs redone for it". As it was, the altar stood on the west side with the three crystals one above the other, about twelve tiles from the top of the highest to the foot of the lowest, and the screen has under ten tiles above the talk box: the scene could never show all three at once, and the lowest sat under the box. He saw the mock-up (`docs/mockups/sanctum_redo_scene.png`, the screen during the scene; `sanctum_redo_room.png`, the whole room; `tools/dev/mock_sanctum.py`) and said "better", so it is built as drawn.
 
-The proposal (`docs/mockups/sanctum_redo_scene.png`, the screen during the scene; `sanctum_redo_room.png`, the whole room; drawn by `tools/dev/mock_sanctum.py` with the game's own floor and wall bakers and prop pictures):
-
-- The same round room and the same door to the museum, turned to face **north**. The dais is a U open to the south, with straight and 45-degree edges: a head along the north wall and a wing down each side.
-- **The three crystals stand in a shallow arc at the head**: the Chancellor, the Sovereign in the middle and a little further back, the Forgemaster. The six cradles run down the two wings, three a side, nearest the head first.
-- **You stand at the foot of the dais between two braziers, facing them**, Tar'Besh beside you. All three crystals and the nearer cradles are on screen above the talk box.
-- Prayer mats, then three rows of pews facing the crystals with an aisle up the middle; the four murals on the lower walls; Tar'Besh's instruments at the south end.
-- **A question:** the story has six Custodians, so three of the six cradles stay empty for good. Keep six (room for more one day), or cut to three?
-
-Nothing in the game has moved yet. Once approved: `tools/survey.py`, the map and its baked floor and walls, the Custodians' spots and cradles (`custodian_data.gd`, `main.gd CRADLES`), Tar'Besh's morning stop in the Sanctum, and the scenes staged there ("custodians_wake", "the_vision" and the heart events that use the room).
+- The same round room and the same door to the museum, turned to face **north**. The room's middle moved half a tile, onto the line between tiles 24 and 25, so a two-tile pedestal can stand exactly on it. The dais is a U open to the south, with straight and 45-degree edges: a head along the north wall and a wing down each side.
+- **The three crystals stand in a shallow arc at the head**: the Chancellor (tile 19, 8), the Sovereign in the middle and a row further back (24, 7), the Forgemaster (29, 8), a banner either side of the Sovereign. The six cradles run down the two wings, three a side. The far three come home to the two cradles next to the head (the Harbinger on the left, the Shepherd on the right) and the next one down the left (the Warden).
+- **You stand at the foot of the dais between two braziers, facing them** (tile 25, 13), Tar'Besh beside you. All three crystals and the nearer cradles are on screen above the talk box.
+- Three prayer mats, then three rows of pews facing the crystals with an aisle up the middle; the four murals on the lower walls; Tar'Besh's instruments at the south end.
+- **Scenes restaged:** "custodians_wake" (you and Tar'Besh walk from the door to the foot of the dais and look up at them; he leaves by the door and comes back to the same place) and "the_vision" (the same places, S.A.R.A. beside you); Tar'Besh's 8-heart event (he ponders at the foot of the dais, looking up); Vzz'ket's Friday prayers (the two of them on the prayer mats, you on the third). Tar'Besh's Friday morning stop is at the foot of the dais, facing the crystals.
+- **Reaching a crystal:** you come up to a pedestal from the south now, so the game measures from the middle of its foot (`main.gd _custodian_here`).
+- Code: `tools/survey.py` (the layout, placed by tile), `scripts/map_data.gd` and `art/lunar/floor_sanctum.png`, `walls_sanctum.png`, `walls_sanctum_top.png` from a full run of `tools/build.py`; `custodian_data.gd` "spot", `main.gd CRADLES`.
+- **Still open:** the story has six Custodians, so three of the six cradles stay empty for good. Kept at six (as in the mock-up) unless Zachary wants three.
 
 ## Still to do
 
-- **The Sanctum's new layout** (above), once Zachary has approved the mock-up.
 - **Tidelight's settlers:** the village is there but nobody is out yet ("keeping out of sight, for now"). Next: three or four villagers, the market and the beach bar as shops, and residents visiting on their days off, like Ginger Island.
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
 - **The rewards that only set a flag:** the kiosks (waiting on what they sell), the Tidelight market and beacon.
