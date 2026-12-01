@@ -295,12 +295,15 @@ func _welcome(save_text: String, block: Dictionary) -> void:
 	_reload_with(save_text, block)
 
 
+# recap: last night's summary as the host's game showed it (main.gd _end_day), shown here once the new morning has
+# loaded (main.gd show_day_recap). How many residents you spoke to is your own, counted before the reload.
 @rpc("authority", "reliable")
-func _morning(save_text: String, block: Dictionary) -> void:
-	_reload_with(save_text, block)
+func _morning(save_text: String, block: Dictionary, recap: Dictionary) -> void:
+	recap["talked"] = world.talked_today_count()
+	_reload_with(save_text, block, recap)
 
 
-func _reload_with(save_text: String, block: Dictionary) -> void:
+func _reload_with(save_text: String, block: Dictionary, recap: Dictionary = {}) -> void:
 	print("[coop] got the host's station (%d characters)" % save_text.length())
 	var f := FileAccess.open(GUEST_SAVE, FileAccess.WRITE)
 	if f == null:
@@ -308,7 +311,7 @@ func _reload_with(save_text: String, block: Dictionary) -> void:
 		return
 	f.store_string(save_text)
 	f.close()
-	pending = {"block": block}
+	pending = {"block": block, "recap": recap}
 	get_tree().reload_current_scene.call_deferred()
 
 
@@ -517,6 +520,7 @@ func _send_changes() -> void:
 func _credits(delta: int) -> void:
 	world.credits += delta
 	_last_credits += delta
+	world.partner_money(multiplayer.get_remote_sender_id(), delta)      # on tonight's summary, under their name
 
 
 @rpc("any_peer", "reliable")
@@ -641,7 +645,7 @@ func host_sleep_check() -> bool:
 
 
 # Host: the day has ended (in bed, or passed out at 1:00 am) and been saved. Send each guest the new morning.
-func after_day_end() -> void:
+func after_day_end(recap: Dictionary = {}) -> void:
 	for id in world.players:
 		world.players[id].sleeping = false
 	if mode != "host":
@@ -651,7 +655,7 @@ func after_day_end() -> void:
 	for id in ready_peers.keys():
 		if world.players.has(id):
 			ready_peers.erase(id)             # until their game has reloaded with the new morning
-			_morning.rpc_id(id, text, world.players[id].to_dict())
+			_morning.rpc_id(id, text, world.players[id].to_dict(), recap)
 	_watch()
 
 
@@ -926,6 +930,48 @@ func _laser(target: Vector2, icon: int, tool_id: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if world.players.has(id) and world.players[id].avatar != null:
 		world.players[id].avatar.remote_laser(target, icon, tool_id)
+
+
+# ---------------------------------------------------------------- handing things over (main.gd _hand_to, 30 Nov)
+
+# What you're holding goes to your partner. It has already left your pack; if theirs has no room, it comes back.
+# A guest's pack is kept in the host's save from what the guest sends every few seconds, so a guest sends it at
+# once after giving or getting something: a day that ends in between can't lose it or make two of it.
+func send_gift(to_id: int, item: String, n: int) -> void:
+	_gift.rpc_id(to_id, item, n)
+	if mode == "guest":
+		_block.rpc_id(1, _my_block())
+
+
+@rpc("any_peer", "reliable")
+func _gift(item: String, n: int) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if not world.players.has(from):
+		return
+	if not world.take_gift(from, item, n):
+		_gift_back.rpc_id(from, item, n)
+	elif mode == "guest":
+		_block.rpc_id(1, _my_block())
+
+
+@rpc("any_peer", "reliable")
+func _gift_back(item: String, n: int) -> void:
+	world.gift_came_back(multiplayer.get_remote_sender_id(), item, n)
+	if mode == "guest":
+		_block.rpc_id(1, _my_block())
+
+
+# ---------------------------------------------------------------- festivals (main.gd festival_main_from, 30 Nov)
+
+# One of you asked the host of today's festival to start its main event: it starts on both games.
+func festival_main(id: String) -> void:
+	_fest_main.rpc(id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _fest_main(id: String) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	world.festival_main_from(id, from == multiplayer.get_unique_id(), from)
 
 
 # A sound you made with your hands or tools (main.gd sfx): your partner hears it if they're where you are.

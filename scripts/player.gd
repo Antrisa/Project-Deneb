@@ -276,6 +276,7 @@ func _fire_laser(target: Vector2, icon: int, tool_id: String) -> void:
 	_tool.visible = true
 	_tool_time = 0.3
 	_behind(_tool, _dir == 1)
+	_behind(_beam, _dir == 1)
 	_beam.clear_points()
 	_beam.add_point(hand + aim.normalized() * 7.0)
 	_beam.add_point(target - position)
@@ -297,6 +298,12 @@ func tool_action(tool_id: String, kind: String, beam_to: Vector2 = Vector2.INF) 
 		_beam.add_point(beam_to - position if beam_to != Vector2.INF else from + facing() * 10.0)
 		_beam.visible = true
 		_beam_time = 0.18 if beam_to != Vector2.INF else 0.08
+		# Facing away, the laser is held in front of you: your body hides the beam as it hides the tool. It was
+		# always drawn on top, so cutting a vein straight above you put the beam across the back of your head
+		# (Zachary, 30 Nov, watching Loki mine).
+		_behind(_beam, _held_facing == 1)
+		if _held_facing != 1:
+			_behind(_held, false)          # the tool stays over its own beam
 	return true
 
 
@@ -723,6 +730,8 @@ func _blocked(p: Vector2, faces: bool = true) -> bool:
 			return true
 		if faces and world.has_method("wall_face_at") and world.wall_face_at(corner):
 			return true
+		if world.has_method("person_in_way") and world.person_in_way(corner, position):
+			return true
 	return false
 
 # Sitting (22 Nov): the seated picture is built from the standing frame of the player's own sheet, so
@@ -736,7 +745,8 @@ var _sit_sprite: Sprite2D
 
 
 func set_sitting(value: bool, direction: int = 0, hip: Vector2 = Vector2.ZERO, hide_below: float = INF) -> void:
-	_tell("set_sitting", [value, direction, hip, hide_below])
+	# (the last one is where you are now: main.gd partner_did puts your partner's copy of you there first)
+	_tell("set_sitting", [value, direction, hip, hide_below, position])
 	sitting = value
 	_dir = direction
 	if value:

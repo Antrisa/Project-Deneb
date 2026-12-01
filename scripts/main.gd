@@ -522,6 +522,95 @@ func _with_me(ps) -> bool:
 	return str(ps.area) == current_area and maxi(int(ps.remote_cav), int(ps.cav_floor)) == int(me.cav_floor)
 
 
+# What to call another player in a message: the name from their character screen.
+func _player_called(player_id: int, mid_sentence: bool = false) -> String:
+	if players.has(player_id):
+		var called := str((players[player_id].appearance as Dictionary).get("name", "")).strip_edges()
+		if called != "":
+			return called
+	return "your partner" if mid_sentence else "Your partner"
+
+
+# ---------------------------------------------------------------- co-op: handing things over (30 Nov)
+# Zachary: "cant drop items onto ground so we cant give eachother items". As in Stardew: right-click your partner
+# with something selected on your hotbar and they get one of it; hold Shift for the whole stack. Tools and weapons
+# stay with you (a chest you both use carries those), so a stray click doesn't give your laser away. It has to be
+# a click on their figure: standing beside them and right-clicking something else never hands anything over.
+const HAND_REACH := 34.0
+const HAND_KEPT := ["mine", "weapon", "hoe", "water", "chop", "fish"]
+
+
+# The other player whose figure is under the mouse pointer (their id), or -1.
+func _partner_under_mouse() -> int:
+	if link == null or not link.together() or (cutscene != null and cutscene.running):
+		return -1
+	var at: Vector2 = get_global_mouse_position()
+	for id in players:
+		var ps = players[id]
+		if ps == me or ps.avatar == null or not ps.avatar.visible:
+			continue
+		var feet: Vector2 = ps.avatar.position
+		if absf(at.x - feet.x) <= 9.0 and at.y - feet.y >= -32.0 and at.y - feet.y <= 3.0:
+			return int(id)
+	return -1
+
+
+func _hand_to(player_id: int) -> void:
+	if not players.has(player_id) or players[player_id].avatar == null or player.eating or player.sitting:
+		return
+	var who := _player_called(player_id, true)
+	var there: Vector2 = players[player_id].avatar.position
+	if player.position.distance_to(there) > HAND_REACH:
+		_toast("Too far away")
+		return
+	var item: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
+	if item == "" or _count(item) <= 0:
+		_toast("To hand %s something, pick it on your hotbar and right-click them." % who)
+		return
+	if HAND_KEPT.has(str(ItemData.ITEMS.get(item, {}).get("use", ""))):
+		sfx("deny")
+		_toast("Tools and weapons stay with you. A chest will carry one across.")
+		return
+	var n: int = _count(item) if Input.is_key_pressed(KEY_SHIFT) else 1
+	_give(item, -n)
+	link.send_gift(player_id, item, n)
+	player.face(there)
+	sfx("item_pickup", 1.1, -4.0)
+	_toast("Handed to %s: %s x%d" % [who, _item_name(item), n])
+
+
+# Your partner handed you something (scripts/net.gd _gift). False if your pack has no slot for it: it goes back.
+func take_gift(from_id: int, item: String, n: int) -> bool:
+	if n <= 0 or not ItemData.ITEMS.has(item):
+		return true
+	if not slots.has(item) and slots.find("") == -1:
+		sfx("deny")
+		_toast("%s tried to hand you %s, but your pack is full." % [_player_called(from_id), _item_name(item).to_lower()])
+		return false
+	_give(item, n)
+	sfx("item_pickup", 1.0, -4.0)
+	_toast("From %s: %s x%d" % [_player_called(from_id, true), _item_name(item), n])
+	return true
+
+
+# What you handed over has come back: their pack was full.
+func gift_came_back(from_id: int, item: String, n: int) -> void:
+	if n <= 0 or not ItemData.ITEMS.has(item):
+		return
+	_give(item, n)
+	sfx("deny")
+	_toast("%s has no room in their pack. You keep your %s." % [_player_called(from_id), _item_name(item).to_lower()])
+
+
+# Co-op: scrip your partner earned or spent today (the purse is shared) goes on tonight's summary under their
+# name, so both of you get the same account (scripts/net.gd _credits).
+func partner_money(from_id: int, amount: int) -> void:
+	if amount == 0:
+		return
+	var source: String = ("%s earned" if amount > 0 else "%s spent") % _player_called(from_id)
+	ledger[source] = int(ledger.get(source, 0)) + amount
+
+
 # Is your co-op partner in the area on this screen?
 func _partner_here() -> bool:
 	for id in players:
@@ -575,6 +664,15 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 				actors.add_child(splash)
 		"show_emote":
 			fig.show_emote(StringName(str(args[0])))
+		"set_sitting":
+			# They step onto the seat as they sit down, and the seated picture is placed from where the figure
+			# stands. Their copy here was still where they'd stood (it only hears where they are ten times a
+			# second, and walks there), so it sat that far off the seat: Loki a tile above his bench (Zachary,
+			# 30 Nov). Put the figure where theirs is first.
+			if args.size() > 4:
+				ps.pos = args[4]
+				fig.position = args[4]
+			fig.callv(what, args.slice(0, 4))
 		_:
 			fig.callv(what, args)
 
@@ -902,8 +1000,11 @@ func _ready() -> void:
 		NetScript.farewell = ""
 	if link.guest_pending():
 		# a co-op guest goes straight in (the title was before joining)
+		var recap: Dictionary = NetScript.pending.get("recap", {})
 		NetScript.pending = {}
 		link.guest_ready()
+		if not recap.is_empty():
+			show_day_recap.call_deferred(recap)      # a new morning: last night's summary, from the host
 		return
 	# The title screen covers everything (the character screen included) until Play is pressed.
 	title = TitleScript.new()
@@ -1316,6 +1417,11 @@ func _mouse_button(button: int) -> void:
 		else:
 			_interact_clicked()
 	elif button == MOUSE_BUTTON_RIGHT:
+		# Co-op: your partner under the mouse is handed what you're holding (_hand_to).
+		var mate: int = _partner_under_mouse()
+		if mate != -1:
+			_hand_to(mate)
+			return
 		# Something under the mouse first; otherwise a crop under the mouse or in front of you (as E did).
 		if _thing_under_mouse() != null or not _try_harvest():
 			_interact_clicked()
@@ -1384,6 +1490,24 @@ func solid_at(p: Vector2) -> bool:
 	if och != " " and not MapData.OPEN_OBJ.contains(och):
 		return true
 	return here.has(Vector2i(tx, ty))
+
+
+# At a festival everyone stands at their spot all day. A resident placed for a scene doesn't block their tile the
+# way one who has settled into their routine does, so you walked straight through the whole crowd (Zachary,
+# 30 Nov). p: a corner of the walker's feet; from: where the walker is now. Not while a scene plays (people walk
+# about in those), and not for a tile you're already standing in, so you can always step out of one.
+func person_in_way(p: Vector2, from: Vector2) -> bool:
+	if fest_state != "on" or (cutscene != null and cutscene.running):
+		return false
+	var t := Vector2i(int(floor(p.x / TILE)), int(floor(p.y / TILE)))
+	for r in residents:
+		if r.in_scene and not r.away and r.area == current_area and r.tile == t:
+			var their_tile := Rect2(t.x * TILE, t.y * TILE, TILE, TILE)
+			for off in [Vector2(-5, -6), Vector2(5, -6), Vector2(-5, 0), Vector2(5, 0)]:
+				if their_tile.has_point(from + off):
+					return false
+			return true
+	return false
 
 
 # The walls' pictures stand a tile taller than their tiles (tools/bake_floor.py lifts them a tile), so the
@@ -7608,7 +7732,9 @@ func _process(delta: float) -> void:
 		shops.tick(delta)
 		hotel.tick(delta)
 	if not here_busy:
-		if _festival_due():
+		if _fest_main_due != "":
+			_festival_main_go()        # co-op: you or your partner started the main event
+		elif _festival_due():
 			_festival_start()          # you walked into today's festival (scripts/festival_data.gd)
 		elif fest_state == "on" or _festival_setting_up():
 			pass                       # no story scenes on a festival day until it's done (or missed)
@@ -7817,7 +7943,37 @@ func _end_day() -> void:
 	else:
 		ui.show_recap(finished, lines, net, credits, talked)
 	if link != null:
-		link.after_day_end()               # co-op: the guest gets the new morning
+		# co-op: the guest gets the new morning, and this summary with it (show_day_recap)
+		link.after_day_end({"day": finished, "lines": lines, "net": net, "shipped": shipped_today,
+			"hotel": hotel.last_night})
+
+
+# Co-op guest: last night's summary, as the host's game showed it. The host sends it with the new morning
+# (scripts/net.gd _morning); a guest's game reloads there, and used to show nothing (Zachary, 30 Nov: "at end of
+# day loki did not see end of day summery").
+func show_day_recap(recap: Dictionary) -> void:
+	if recap.is_empty():
+		return
+	shipped_today = recap.get("shipped", {})
+	if hotel != null:
+		hotel.last_night = recap.get("hotel", {})
+	var finished: int = int(recap.get("day", day - 1))
+	var lines: Array = recap.get("lines", [])
+	var net: int = int(recap.get("net", 0))
+	var talked: int = int(recap.get("talked", 0))
+	if datapad != null:
+		datapad.show_recap(finished, lines, net, credits, talked)
+	else:
+		ui.show_recap(finished, lines, net, credits, talked)
+
+
+# How many residents you spoke to today (the summary's last line).
+func talked_today_count() -> int:
+	var n := 0
+	for who in persons:
+		if persons[who]["talked_today"]:
+			n += 1
+	return n
 
 
 # What the Journal page shows: [title, [lines], finished?]. The datapad shows the first line as the description and
@@ -8213,10 +8369,52 @@ func _festival_ask_main(lines: Array = []) -> void:
 	var f := _fest()
 	var said: Array = lines.duplicate()
 	said.append(str(f["ask"]))
+	if link != null and link.together():
+		# co-op: the main event starts for both of you at once (festival_main_from)
+		if _partner_here():
+			said.append("(This starts it for both of you.)")
+		else:
+			said.append("(Your partner isn't here yet. Start now and it goes ahead without them.)")
 	_say(str(f["host"]), said, Callable(self, "_festival_main"), str(f["start"]), Callable(), "Not yet")
 
 
+# Co-op (30 Nov): the main event was each game's own, so Zachary rang the bell and had the potluck, and Loki, beside
+# him, saw nothing and had to ring it again for himself. Now whoever starts it starts it on both games
+# (scripts/net.gd _fest_main). Each game still plays its own copy of the scene, with its own player in it, and
+# each player's own thing in the pot decides their own friendship.
+var _fest_main_due := ""           # the festival whose main event starts as soon as your talk or menu is out of the way
+
+
 func _festival_main() -> void:
+	if link != null and link.together():
+		link.festival_main(festival_today())
+	else:
+		_festival_main_now()
+
+
+func festival_main_from(id: String, mine: bool, from_id: int) -> void:
+	if id == "" or id != festival_today():
+		return
+	var f := _fest()
+	if fest_state == "on":
+		_fest_main_due = id
+		if not mine:
+			_toast("%s has asked %s to start." % [_player_called(from_id), f["host"]])
+	elif fest_state == "" and not mine:
+		# you hadn't come yet: it went ahead without you, and everyone goes back to their day
+		fest_state = "missed"
+		_snap_residents()
+		_toast("%s started without you: %s rang it in." % [f["name"], _player_called(from_id, true)])
+
+
+func _festival_main_go() -> void:
+	var id := _fest_main_due
+	_fest_main_due = ""
+	if id == festival_today() and fest_state == "on" and not derby_on:
+		_festival_main_now()
+
+
+func _festival_main_now() -> void:
 	var f := _fest()
 	if fest_state == "on" and bool(f.get("derby", false)):
 		_derby_start()
@@ -8761,6 +8959,10 @@ func _spawn_concourse() -> void:
 	fountain.visible = false
 	actors.add_child(fountain)
 	area_sprites.append([fountain,"main"])
+	# The map blocks the fountain's square but leaves its four corner tiles open, and the fountain's picture
+	# covers most of each: you could stand inside its corners (Zachary, 30 Nov).
+	for corner in [Vector2i(112, 93), Vector2i(118, 93), Vector2i(112, 97), Vector2i(118, 97)]:
+		blocked["main"][corner] = true
 	var window = preload("res://scripts/lunar_observatory.gd").new()
 	window.position = Vector2(47*16,75*16)
 	window.visible = false
