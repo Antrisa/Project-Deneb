@@ -33,6 +33,7 @@ var _shown := 0.0
 var _on_yes: Callable = Callable()
 var _on_no: Callable = Callable()
 var _on_pick: Callable = Callable()    # start_choice(): called with the number of the choice taken
+var _cancel_pick := -1        # start_choice(): the choice cancel() takes, or -1
 var _options: Array = []      # the choices listed on the last line ([yes_text, no_text] for a yes/no question)
 var _option_at := 0
 var _top := false             # the box is at the top of the screen for this line
@@ -113,13 +114,16 @@ func start(speaker: String, lines: Array, on_yes: Callable = Callable(), yes_tex
 
 # A question with any number of answers (a cutscene's choices): on_pick gets the number of the one taken. With no
 # lines, the last line shown is asked again.
-func start_choice(speaker: String, lines: Array, options: Array, on_pick: Callable, portrait: Texture2D = null) -> void:
+# cancel_pick: the answer that cancel() takes (a "Not now" among them); -1: there is no backing out (a scene's choice).
+func start_choice(speaker: String, lines: Array, options: Array, on_pick: Callable, portrait: Texture2D = null,
+		cancel_pick: int = -1) -> void:
 	if lines.is_empty():
 		lines = [("[%s] " % EMOTES[_emote] if _emote > 0 else "") + _current]
 		speaker = _speaker_name
 		portrait = _portrait_tex
 	_begin(speaker, lines, portrait)
 	_on_pick = on_pick
+	_cancel_pick = cancel_pick
 	_options = options.duplicate()
 	_show_line()
 
@@ -174,6 +178,8 @@ func cancel() -> void:
 		return
 	if _on_yes.is_valid() and not _options.is_empty() and _index == _lines.size() - 1:
 		_pick(1)                         # a yes/no question: cancel says no, even while the line is typing
+	elif _on_pick.is_valid() and _cancel_pick >= 0 and _index == _lines.size() - 1:
+		_pick(_cancel_pick)              # several answers, one of them a way out
 
 
 func _pick(i: int) -> void:
@@ -259,7 +265,9 @@ func _box_on_top() -> bool:
 				people.append(r)
 		if world.cutscene._holo != null and is_instance_valid(world.cutscene._holo) and world.cutscene._holo.visible:
 			people.append(world.cutscene._holo)
-	if people.size() <= 1 and not (world.cutscene != null and world.cutscene.running):
+	# A Custodian speaking through its crystal: the crystal is who you should see (30 Nov).
+	var crystal = world.speaking_crystal() if world.has_method("speaking_crystal") else null
+	if people.size() <= 1 and crystal == null and not (world.cutscene != null and world.cutscene.running):
 		return false                     # an everyday chat: you and them in the middle of the screen
 	_push_text_only()                    # the box's size depends on the line, so measure it with this one
 	var bottom: Rect2 = _pad.talk_canvas_rect(false)
@@ -273,6 +281,14 @@ func _box_on_top() -> bool:
 			hidden_bottom += 1
 		if body.intersects(top):
 			hidden_top += 1
+	if crystal != null:
+		# its picture is 40 x 90 screen pixels, standing on its bottom-left corner; it counts for more than anyone
+		var corner: Vector2 = (crystal as CanvasItem).get_global_transform_with_canvas().origin
+		var shape := Rect2(corner.x, corner.y - 90.0, 40.0, 90.0)
+		if shape.intersects(bottom):
+			hidden_bottom += 4
+		if shape.intersects(top):
+			hidden_top += 4
 	return hidden_bottom > hidden_top
 
 

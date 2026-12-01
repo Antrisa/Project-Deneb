@@ -61,7 +61,7 @@ EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 EMOTES = {"surprise", "question", "love", "joy", "sad", "frustrated", "hello", "ready", "no", "wait", "help", "follow", "cute"}
 TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful"}
 STEPS = {"say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
-         "if", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "fx", "sara",
+         "if", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "fx", "sara", "crystal",
          "give", "mail", "board", "bsprite", "bmove", "bmoves", "bfade", "flash", "wsprite", "wmove", "wfade",
          "music", "ambient", "score", "score_cue", "score_wait", "score_end", "say_timed"}
 SONGS = set(re.findall(r'^\t"(\w+)": \[', (ROOT / 'scripts/music_director.gd').read_text(), re.M))
@@ -292,6 +292,12 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
                 check_spot(ev_id, area, s[2], s[3], "S.A.R.A.'s projection")
             elif s[1] not in SARA_CLIPS:
                 bad(ev_id, "sara: no hologram clip %r" % s[1])
+        elif op == "crystal":            # a Custodian's crystal in the Sanctum (main.gd, "the Custodians' crystals")
+            if s[1] not in ("all", "sovereign", "chancellor", "forgemaster", "harbinger", "shepherd", "warden"):
+                bad(ev_id, "crystal: no Custodian %r" % s[1])
+            if len(s) < 3 or s[2] not in ("", "stir", "awake"):
+                bad(ev_id, "crystal: state must be stir, awake or empty")
+            if area != "sanctum": bad(ev_id, "crystal: the scene isn't in the Sanctum here")
         elif op == "fx":
             if s[1] not in FX: bad(ev_id, "fx: no effect %r" % s[1])
             f = A[area]['floor']

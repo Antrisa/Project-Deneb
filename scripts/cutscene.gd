@@ -38,6 +38,10 @@ extends Node
 #   ["fx", kind, x, y, spread]         bees, fireflies, steam, heartbeats, spray or bubbles drawn round that tile
 #                                      (scripts/scene_fx.gd); the same kind again moves it there (bees settling on a hand);
 #                                      ["fx", kind, "off"] stops it (the pipe is mended); all gone when the scene ends
+#   ["crystal", id, state]             a Custodian's crystal in the Sanctum (main.gd, "the Custodians' crystals"): id
+#                                      "sovereign", "chancellor" ... or "all"; state "stir" (asleep, with a shimmer of
+#                                      light), "awake", or "" (as the story has it). Forgotten when the scene ends.
+#                                      A crystal lights by itself while its Custodian has a "say".
 #   ["sara", clip]                     S.A.R.A. plays one of her hologram clips (sara/animations_data.gd: greeting, laugh,
 #                                      glitch_hand, standby, wake...): her portable projection if the scene placed one,
 #                                      else her pad in this area. "emote" and "say" work for "Sara" too.
@@ -208,6 +212,7 @@ func play(id: String) -> void:
 		pair[0].play("idle")
 	world.player.scene_walking = false
 	world.player._cam.offset = Vector2.ZERO
+	world.crystal_scene = {}
 	_board_clear()
 	_world_clear()
 	music_mode = ""
@@ -255,7 +260,7 @@ func _run(steps: Array) -> void:
 
 
 # Steps that take no time, which may sit between a question and its answers.
-const INSTANT := ["emote", "face", "pose", "sfx", "met", "flag", "show", "hide"]
+const INSTANT := ["emote", "face", "pose", "sfx", "met", "flag", "show", "hide", "crystal"]
 
 
 func _step(s: Array) -> void:
@@ -361,6 +366,12 @@ func _step(s: Array) -> void:
 			world.energy = maxi(0, int(world.energy) + mini(0, int(s[1])))
 		"sara":
 			_sara(s)
+		"crystal":
+			for cid in (world.crystal_nodes.keys() if str(s[1]) == "all" else [str(s[1])]):
+				if str(s[2]) == "":
+					world.crystal_scene.erase(cid)
+				else:
+					world.crystal_scene[cid] = str(s[2])
 		"fx":
 			if s.size() == 3 and str(s[2]) == "off":
 				if _fx.has(str(s[1])):

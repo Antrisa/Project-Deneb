@@ -2942,6 +2942,7 @@ func _say(who: String, lines: Array, on_yes: Callable = Callable(), yes_text: St
 		on_no: Callable = Callable(), no_text: String = "Not now", face_of: String = "") -> void:
 	# face_of: whose portrait and voice to use when the name shown is a label, e.g. "Tikka (comms)"
 	var face: String = face_of if face_of != "" else who
+	speaking_face = face               # a Custodian's crystal lights while it speaks (_crystals_tick)
 	var portrait: Texture2D = null
 	dialogue.voice_pitch = 1.0
 	if persons.has(face):
@@ -2958,8 +2959,10 @@ func _say(who: String, lines: Array, on_yes: Callable = Callable(), yes_text: St
 
 # A question with several answers, listed in the talk box under the last line (a cutscene's choices): on_pick
 # gets the number of the one taken. Portrait, voice and pronouns as _say.
-func _say_choice(who: String, lines: Array, options: Array, on_pick: Callable, face_of: String = "") -> void:
+# cancel_pick: the answer that backing out (right-click, Esc) takes, e.g. the "Not now" at the end; -1: you must pick.
+func _say_choice(who: String, lines: Array, options: Array, on_pick: Callable, face_of: String = "", cancel_pick: int = -1) -> void:
 	var face: String = face_of if face_of != "" else who
+	speaking_face = face
 	var portrait: Texture2D = null
 	dialogue.voice_pitch = 1.0
 	if persons.has(face):
@@ -2973,7 +2976,7 @@ func _say_choice(who: String, lines: Array, options: Array, on_pick: Callable, f
 	var answers: Array = []
 	for o in options:
 		answers.append(maker.with_pronouns(str(o), appearance) if maker != null else str(o))
-	dialogue.start_choice(who, said, answers, on_pick, portrait)
+	dialogue.start_choice(who, said, answers, on_pick, portrait, cancel_pick)
 
 
 # Run cb when the dialogue just started runs out of lines (call it right after _say). Used to chain story beats.
@@ -7717,6 +7720,7 @@ func _process(delta: float) -> void:
 	_animate()
 	_update_pops(delta)
 	_animate_props()
+	_crystals_tick()
 	_machines_tick()
 	_update_cut(delta, paused or travelling or garden_busy)
 	_update_inner_doors(delta)
@@ -9076,6 +9080,11 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 		_spawn_bed(sprite, p, area_name)
 	if p[0] == "crystal_pedestal_empty" and area_name == "sanctum":
 		cradle_sprites[Vector2i(int(p[1]), int(p[2]))] = sprite     # filled as far Custodians come home (_sync_cradles)
+	if p[0] == "crystal_pedestal" and area_name == "sanctum":
+		for cid in CustodianData.ORDER:                             # the three who live here: each its own crystal
+			var c: Dictionary = CustodianData.CUSTODIANS[cid]
+			if str(c["home"]) == "sanctum" and int(c["spot"][0]) == int(p[1]) and int(c["spot"][1]) == int(p[2]):
+				_crystal_put(str(cid), sprite)
 	sprite.visible = false
 	actors.add_child(sprite)
 	area_sprites.append([sprite,area_name])
@@ -10255,7 +10264,19 @@ func _custodian_crystal(cid: String) -> void:
 	if waiting:
 		_say(str(c["name"]), ["Sleep, Archivist. By morning, the work will be done."], Callable(), "", Callable(), "Not now", voice)
 		return
-	_say(str(c["name"]), c["hello"], Callable(self, "_give_custodian").bind(cid), "Give what I have", Callable(), "Not now", voice)
+	if cid == "shepherd":                  # she's out in the storm, at a jump stop: no datapad to open there
+		_say(str(c["name"]), c["hello"], Callable(self, "_give_custodian").bind(cid), "Give what I have", Callable(), "Not now", voice)
+		return
+	_say_choice(str(c["name"]), c["hello"], ["Give what I have", "Show me your list", "Not now"],
+		Callable(self, "_crystal_answer").bind(cid), voice, 2)
+
+
+# At a Custodian's crystal: give, see its list (Zachary, 30 Nov: "where is the new relic quest screen thing"), or leave.
+func _crystal_answer(pick: int, cid: String) -> void:
+	if pick == 0:
+		_give_custodian(cid)
+	elif pick == 1:
+		_open_relics()
 
 
 # Everything in your pack that this Custodian's open bundles still need goes in. A bundle that's now full is due:
@@ -10286,9 +10307,12 @@ func _give_custodian(cid: String) -> void:
 	var voice: String = c["voice"]
 	if gave == 0:
 		sfx("deny")
-		_say(str(c["name"]), ["You carry nothing I need yet. My list is on your datapad, under Relics."], Callable(), "", Callable(), "Not now", voice)
 		if cid == "shepherd":
+			_say(str(c["name"]), ["You carry nothing I need yet. My list is on your datapad, under Relics."], Callable(), "", Callable(), "Not now", voice)
 			_say_then(Callable(self, "_back_to_map"))
+		else:
+			_say(str(c["name"]), ["You carry nothing I need yet. My list is on your datapad, under Relics."],
+				Callable(self, "_open_relics"), "Show me", Callable(), "Not now", voice)
 		return
 	sfx("relic_place")                           # a star lights in their constellation (30 Nov)
 	if not finished.is_empty():
@@ -10486,12 +10510,132 @@ func _sync_cradles() -> void:
 		if sp == null or sp.get_meta("filled", false) or not custodian_complete(str(cid)):
 			continue
 		sp.set_meta("filled", true)
+		if ResourceLoader.exists(CRYSTAL_ART % [cid, ""]):
+			_crystal_put(str(cid), sp)           # its own crystal (30 Nov; it was the violet one, tinted)
+			continue
 		var strip: Texture2D = load("res://art/lunar/anim/crystal_pedestal.png")
 		var still: Texture2D = load("res://art/lunar/crystal_pedestal.png")
 		sp.texture = strip
 		sp.hframes = maxi(1, int(round(float(strip.get_width()) / float(still.get_width()))))
 		anim_props.append([sp, sp.hframes, randf() * sp.hframes])
 		sp.modulate = CRADLE_TINT[cid]
+
+
+# ---------------------------------------------------------------- the Custodians' crystals in the Sanctum (30 Nov)
+# Zachary, at the scene where they first speak: "you should see which crystal is speaking ... the crystals on the
+# map should look different and do something when speaking". They were all the one violet crystal. Now each has
+# its own, in its portrait's colours (tools/dev/sanctum_crystals.py), in three states:
+#   asleep  dull and still: the three in the Sanctum, until the day they wake
+#   awake   a glint down its facets, its small shards floating, a faint light round it
+#   talk    while the talk box is showing that Custodian's words (in a scene, or at its crystal): brighter, its
+#           heart flaring, sparks lifting off it, its light pulsing. The talk box keeps off it (dialogue_box.gd).
+# A scene can stir or wake them before the story has (cutscene step "crystal").
+const CRYSTAL_ART := "res://art/lunar/custodians/crystal_%s%s.png"
+const CRYSTAL_LIGHT := {"sovereign": Color("8cc94a"), "chancellor": Color("edc65a"), "forgemaster": Color("8fd3ff"),
+	"harbinger": Color("ee8f3e"), "shepherd": Color("b085e6"), "warden": Color("ee7a62")}
+var crystal_nodes := {}            # Custodian id -> [its Sprite2D in the Sanctum, the light round it, the state shown]
+var crystal_scene := {}            # Custodian id -> "stir" or "awake", set by a scene and forgotten when it ends
+var speaking_face := ""            # whose face the talk box last showed (_say)
+var _crystal_glow_mat: CanvasItemMaterial = null
+
+
+# This pedestal's sprite becomes that Custodian's crystal.
+func _crystal_put(cid: String, sprite: Sprite2D) -> void:
+	if not ResourceLoader.exists(CRYSTAL_ART % [cid, ""]):
+		return                           # the art isn't in: it stays the violet crystal
+	anim_props = anim_props.filter(func(a): return a[0] != sprite)
+	sprite.hframes = 8
+	sprite.modulate = Color.WHITE
+	anim_props.append([sprite, 8, randf() * 8.0])
+	if _crystal_glow_mat == null:
+		_crystal_glow_mat = CanvasItemMaterial.new()
+		_crystal_glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var glow := Sprite2D.new()
+	glow.texture = load("res://art/lunar/custodians/crystal_glow.png")
+	glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	glow.material = _crystal_glow_mat
+	glow.centered = true
+	glow.position = Vector2(20.0, -66.0)       # the crystal's heart, in the pedestal's own 40 x 90 pixels
+	var tone: Color = CRYSTAL_LIGHT[cid]
+	glow.modulate = Color(tone, 0.0)
+	sprite.add_child(glow)
+	crystal_nodes[cid] = [sprite, glow, ""]
+	_crystal_show(cid, "awake" if crystal_awake(cid) else "asleep")
+
+
+func _crystal_show(cid: String, state: String) -> void:
+	var node: Array = crystal_nodes[cid]
+	if str(node[2]) == state:
+		return
+	node[2] = state
+	var sprite: Sprite2D = node[0]
+	sprite.texture = load(CRYSTAL_ART % [cid, {"asleep": "_asleep", "stir": "_asleep", "talk": "_talk"}.get(state, "")])
+	sprite.hframes = 8
+
+
+# Awake by the story: you've met it. (The three in the Sanctum are met at the end of the scene that wakes them.)
+func crystal_awake(cid: String) -> bool:
+	return custodians_found.has(cid) or str(crystal_scene.get(cid, "")) == "awake"
+
+
+# The Custodian whose words are up in the talk box, or "".
+func _custodian_speaking() -> String:
+	if dialogue == null or not dialogue.active or speaking_face == "":
+		return ""
+	for cid in crystal_nodes:
+		if str(CustodianData.CUSTODIANS[cid]["voice"]) == speaking_face:
+			return str(cid)
+	return ""
+
+
+# Its crystal's sprite, if it's here in front of you (scripts/dialogue_box.gd keeps the talk box off it).
+func speaking_crystal():
+	var cid := _custodian_speaking()
+	if cid == "" or current_area != "sanctum":
+		return null
+	var sprite: Sprite2D = crystal_nodes[cid][0]
+	return sprite if is_instance_valid(sprite) and sprite.visible else null
+
+
+# Each frame in the Sanctum: every crystal in the state it should show, and its light.
+func _crystals_tick() -> void:
+	if current_area != "sanctum" or crystal_nodes.is_empty():
+		return
+	var voice := _custodian_speaking()
+	var t: float = Time.get_ticks_msec() / 1000.0
+	var n := 0
+	for cid in crystal_nodes:
+		n += 1
+		var state := "asleep"
+		if str(cid) == voice:
+			state = "talk"
+		elif crystal_awake(str(cid)):
+			state = "awake"
+		elif str(crystal_scene.get(cid, "")) == "stir":
+			state = "stir"
+		_crystal_show(str(cid), state)
+		var glow: Sprite2D = crystal_nodes[cid][1]
+		var light := 0.0
+		var size := 1.0
+		match state:
+			"talk":
+				light = 0.72 + 0.26 * sin(t * 6.0)
+				size = 1.12 + 0.1 * sin(t * 6.0)
+			"awake":
+				light = 0.26 + 0.07 * sin(t * 1.4 + n * 1.7)
+			"stir":
+				light = 0.16 * maxf(0.0, sin(t * 3.1 + n * 2.1)) + 0.1 * maxf(0.0, sin(t * 7.3 + n))     # a shimmer
+		var tone: Color = CRYSTAL_LIGHT[cid]
+		glow.modulate = Color(tone, light)
+		glow.scale = Vector2.ONE * size
+
+
+# The Custodians' lists: the datapad's Relics page (the crystal's "Show me your list").
+func _open_relics() -> void:
+	if datapad == null or datapad.pad == null:
+		return
+	datapad.pad._relic_parent = "HUD"      # Close puts the datapad away, as it was when you asked
+	datapad.open_page("Relics")
 
 
 # The vision (24 Nov): once all six Custodians are complete and home in the Sanctum, the next time you walk in.
