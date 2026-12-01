@@ -24,7 +24,7 @@ const SYNC_EVERY := 0.25
 const BLOCK_EVERY := 3.0
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
-const SHARED := ["farm", "chests", "shipping", "story_flags", "machines"]
+const SHARED := ["farm", "chests", "shipping", "story_flags", "machines", "trees_felled"]
 # Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
 # caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
 # guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
@@ -33,7 +33,12 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
 	"door_locks", "mail_waiting", "mail_days", "mail_due", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
-	"nest_done", "shops.known_recipes", "contracts", "contracts_done", "board_hired"]
+	"nest_done", "shops.known_recipes", "contracts", "contracts_done", "board_hired",
+	# 30 Nov: the day's request on each notice board (taken by one of you, either can deliver it), and what a
+	# player can change at the hotel during the day: rooms open or closed, the guests' lunch, the blueprint.
+	# (The hotel's guests, stars and stage change overnight on the host's game and come with the morning's save.)
+	"board_taken_day", "board_done_day", "el_board_taken_day", "el_board_done_day",
+	"hotel.room_open", "hotel.lunch_dish", "hotel.plan"]
 # Each player's own hangar (Zachary, 29 Nov: "owned ships and upgrades should be separate, so we can fly our own
 # ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
 # and guns, Freya's work on their covered fighter, and their crew. The host's are in the save as always; a guest's
@@ -453,10 +458,11 @@ func _watch() -> void:
 		_last_values[what] = var_to_str(_shared(what))
 
 
-# A shared value by name ("shops.known_recipes" is the shops' own).
+# A shared value by name ("shops.known_recipes" is the shops' own, "hotel.plan" the hotel's).
 func _shared(what: String) -> Variant:
-	if what.begins_with("shops."):
-		return world.shops.get(what.substr(6))
+	if what.contains("."):
+		var holder = world.get(what.get_slice(".", 0))
+		return holder.get(what.get_slice(".", 1)) if holder != null else null
 	return world.get(what)
 
 
@@ -503,8 +509,10 @@ func _credits(delta: int) -> void:
 func _value(what: String, value: Variant) -> void:
 	if not VALUES.has(what):
 		return
-	if what.begins_with("shops."):
-		world.shops.set(what.substr(6), value)
+	if what.contains("."):
+		var holder = world.get(what.get_slice(".", 0))
+		if holder != null:
+			holder.set(what.get_slice(".", 1), value)
 	else:
 		world.set(what, value)
 	_last_values[what] = var_to_str(_shared(what))
@@ -523,6 +531,8 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	_last[what] = d.duplicate(true)
 	if what == "farm" and world.farm_view != null:
 		world.farm_view.sync_crops()
+	if what == "trees_felled":
+		world.trees_changed()                # a tree your partner felled is a stump here too
 	if what == "story_flags" and world.wing_sealed and changed.has("hotel_wing"):
 		world._sync_hotel_wing()             # your partner's bundle unsealed the hotel's east wing (30 Nov)
 	if what == "machines":                   # a furnace you built at home lights or goes out with what's in it
@@ -896,6 +906,38 @@ func _laser(target: Vector2, icon: int, tool_id: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if world.players.has(id) and world.players[id].avatar != null:
 		world.players[id].avatar.remote_laser(target, icon, tool_id)
+
+
+# A sound you made with your hands or tools (main.gd sfx): your partner hears it if they're where you are.
+func send_sound(sound_name: String, pitch: float, volume_db: float) -> void:
+	for id in _others():
+		_sound.rpc_id(id, sound_name, pitch, volume_db)
+
+
+@rpc("any_peer", "unreliable")
+func _sound(sound_name: String, pitch: float, volume_db: float) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if world.players.has(id):
+		world.partner_sound(world.players[id], sound_name, pitch, volume_db)
+
+
+# Is this game, right now, doing something because a message from your partner's game told it to? (A sound made
+# then is theirs: it isn't sent back.)
+func in_partner_call() -> bool:
+	var id: int = multiplayer.get_remote_sender_id()
+	return id != 0 and id != multiplayer.get_unique_id()
+
+
+# Your axe has bitten into one of Everlight's trees (main.gd _chop): it's that far through for your partner too.
+func send_tree(index: int, hits: int) -> void:
+	if together():
+		for id in _others():
+			_tree.rpc_id(id, index, hits)
+
+
+@rpc("any_peer", "reliable")
+func _tree(index: int, hits: int) -> void:
+	world.partner_tree(index, hits)
 
 
 # ---------------------------------------------------------------- veins, rocks and creatures on the station

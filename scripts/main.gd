@@ -4821,7 +4821,44 @@ func _toggle_music() -> void:
 	_toast("Music on" if music_on else "Music off  (M turns it back on)")
 
 
+# Co-op: the sounds your partner hears when they're where you are (Zachary, 30 Nov: "your partner's tool sounds
+# don't play on your side"). What you do with your hands and tools, and the doors you go through. Not menus, music,
+# footsteps or creatures (each game voices its own creatures).
+const HEARD_SOUNDS := ["zap", "swing", "tool_swing", "weapon_swing", "hoe_dig", "water_pour", "can_refill", "seed_plant",
+	"harvest", "item_pickup", "valve_spray", "rock_crack", "rock_break", "geode_crack", "ore_find", "craft", "chest_open",
+	"chest_close", "door_slide", "door_locked", "ladder", "lift", "eat", "drink", "furnace_load", "smelt", "cook",
+	"crate_hit", "ship_crate", "axe_chop", "tree_crack", "tree_fall", "stump_break", "log_split", "saw_cut", "fish_cast",
+	"fish_plop", "fish_catch", "fish_splash", "fish_escape", "line_snap", "build_place", "medpack", "bell_ring",
+	"museum_place", "relic_place", "trash", "hurt", "tool_upgrade"]
+const HEARD_NEAR := 3.0            # tiles: your partner's sound is at its full (slightly lowered) volume this close
+const HEARD_FAR := 22.0            # ... and can't be heard from this far
+var _sound_sent := {}              # sound -> the ms it was last sent (a held laser or a fast pick doesn't flood the link)
+
+
 func sfx(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	# one of the sounds your partner should hear: send it, unless this game is only showing something they did
+	# (then it's theirs, and they've heard it), or you're out in space
+	if link != null and HEARD_SOUNDS.has(sound_name) and link.together() and not link.in_partner_call() and not _in_space():
+		var now: int = Time.get_ticks_msec()
+		if now - int(_sound_sent.get(sound_name, -9999)) > 60:
+			_sound_sent[sound_name] = now
+			link.send_sound(sound_name, pitch, volume_db)
+	_play_sound(sound_name, pitch, volume_db)
+
+
+# Co-op: a sound your partner made (scripts/net.gd _sound). You hear it if they're where you are, quieter the
+# further off they are.
+func partner_sound(ps, sound_name: String, pitch: float, volume_db: float) -> void:
+	if not HEARD_SOUNDS.has(sound_name) or _in_space() or player == null or not _with_me(ps):
+		return
+	var far: float = (ps.pos as Vector2).distance_to(player.position) / float(TILE)
+	if far > HEARD_FAR:
+		return
+	var fade: float = clampf((far - HEARD_NEAR) / (HEARD_FAR - HEARD_NEAR), 0.0, 1.0)
+	_play_sound(sound_name, pitch, volume_db - 2.0 - 16.0 * fade)
+
+
+func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	if not sounds.has(sound_name):
 		return
 	var p: AudioStreamPlayer
@@ -5071,14 +5108,38 @@ func _spawn_trees() -> void:
 	_show_trees()
 
 
-# Stumps for the felled ones, trees for the rest (after loading, and each morning).
-func _show_trees() -> void:
+# Stumps for the felled ones, trees for the rest (after loading, and each morning). reset_hits false: the swings
+# already in the standing ones are kept (co-op: your partner has just felled one somewhere).
+func _show_trees(reset_hits: bool = true) -> void:
 	for e in tree_list:
 		var down: bool = trees_felled.has(_tree_key(e))
 		(e["sprite"] as Sprite2D).frame = 1 if down else 0
 		e["thing"]["name"] = "Stump" if down else ("Duskwood tree" if e["kind"] == "duskwood" else "Nightwood tree")
 		e["thing"]["hint"] = "Look" if down else "Chop it with an axe"
-		e["hits"] = 0
+		if reset_hits or down:
+			e["hits"] = 0
+
+
+# Co-op: the trees are the same for both players (30 Nov; they were each game's own, as the ore was). Felled trees
+# are a shared value (scripts/net.gd SHARED "trees_felled"); each swing goes across too (partner_tree), so a tree
+# your partner has half cut is half cut for you.
+func trees_changed() -> void:
+	_show_trees(false)
+
+
+func partner_tree(index: int, hits: int) -> void:
+	if index < 0 or index >= tree_list.size():
+		return
+	var e: Dictionary = tree_list[index]
+	if trees_felled.has(_tree_key(e)):
+		return
+	e["hits"] = maxi(int(e["hits"]), hits)
+	var s: Sprite2D = e["sprite"]
+	if s.visible:
+		var home: float = float((e["tile"] as Vector2i).x * TILE + 8)
+		var shake := create_tween()
+		shake.tween_property(s, "position:x", home + 1.5, 0.05)
+		shake.tween_property(s, "position:x", home, 0.08)
 
 
 func _regrow_trees() -> void:
@@ -5123,6 +5184,8 @@ func _chop(item: String) -> void:
 		return
 	var s: Sprite2D = e["sprite"]
 	e["hits"] = int(e["hits"]) + 1
+	if link != null:
+		link.send_tree(int(t["tree"]), int(e["hits"]))       # co-op: it's that far through on your partner's game too
 	var need: int = int(TREE_HITS.get(int(ItemData.ITEMS[item].get("tier", 1)), 6))
 	sfx("axe_chop", randf_range(0.92, 1.08))
 	var shake := create_tween()
