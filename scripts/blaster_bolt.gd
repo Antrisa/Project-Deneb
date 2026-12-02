@@ -1,10 +1,12 @@
 extends Sprite2D
 # A blaster bolt (2 Dec 2026, main.gd _fire_blaster): flies straight at the pointer, over water and holes, and stops
 # at the first creature it reaches (or the Leviathan, scripts/leviathan_boss.gd bolt_hit), a wall, or its range.
-# Art: art/fx/blaster_bolt.png, pointing right (Claude's stand-in, tools/dev/mine_boss_art.py).
+# Art: art/fx/blaster_bolt.png, pointing right (Claude's stand-in, tools/dev/mine_boss_art.py; the Project doc
+# claude/echo-landing-leviathan-art-handoff.md says what the artist's must hold).
 
 const SPEED := 300.0             # px a second
 const RANGE := 280.0             # px before it fizzles out
+const LENGTH := 12.0             # px long on screen, whatever the art's size (the artist's is 18 x 9)
 
 var world                        # main.gd
 var area := ""
@@ -20,6 +22,7 @@ func setup(main, area_key: String, at: Vector2, aim: Vector2, dmg: int) -> void:
 	dir = aim.normalized()
 	damage = dmg
 	texture = load("res://art/fx/blaster_bolt.png")
+	scale = Vector2.ONE * (LENGTH / float(texture.get_width()))
 	rotation = dir.angle()
 	z_index = 15
 

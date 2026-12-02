@@ -12210,7 +12210,7 @@ func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
 	sp2.texture = load("res://art/lunar/treasure_chest.png")
 	sp2.hframes = 2
 	sp2.frame = 1 if open else 0
-	sp2.scale = Vector2.ONE * (2.0 / 3.0)
+	sp2.scale = Vector2.ONE * (float(TILE) / float(sp2.texture.get_height()))      # a frame is one tile
 	sp2.position = Vector2(chest.x * TILE + 8, chest.y * TILE + 8)
 	sp2.visible = key == current_area
 	actors.add_child(sp2)
@@ -12265,7 +12265,7 @@ func _place_tide_pools(key: String) -> void:
 		var sp := Sprite2D.new()
 		sp.texture = tex
 		sp.hframes = 3
-		sp.scale = Vector2.ONE * (2.0 / 3.0)
+		sp.scale = Vector2.ONE * (2.0 * TILE / float(tex.get_height()))     # a frame is 2 x 2 tiles
 		sp.position = at
 		sp.visible = key == current_area
 		ground_fx.add_child(sp)

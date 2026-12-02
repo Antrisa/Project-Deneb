@@ -46,6 +46,11 @@ const FALL_TIME := 1.0           # seconds from a falling rock's shadow appearin
 const LAND_RADIUS := 11.0        # px: a landing rock hits you this close to its middle
 const STRIKE_LENGTH := 60.0      # px: how far a tentacle's slam reaches from its pool
 const STRIKE_WIDTH := 9.0        # px either side of that line
+# Sizes on screen, in world units (a tile is 16), whatever the art's own size: the artist draws at the game's 24 px a
+# tile (a 192 x 192 frame for the body), Claude's stand-ins are coarser; both are scaled to these.
+const BODY_SIZE := 128.0         # a frame of leviathan_boss.png, 8 tiles across
+const WATERLINE := 0.875         # where the water cuts each frame, from its top (168 of 192)
+const ROCK_SIZE := 16.0          # a rock, one tile
 const BODY_HIT := Vector2(0, -52)  # its head, from where it meets the water (blaster bolts)
 const BODY_RADIUS := 24.0
 const MOUTH := Vector2(0, -50)
@@ -101,7 +106,9 @@ func setup(main, area_key: String, at: Vector2, tide_pools: Array) -> void:
 	_body = Sprite2D.new()
 	_body.texture = SHEET
 	_body.hframes = 8
-	_body.offset = Vector2(0, -48)      # the frame's waterline (y 112 of 128) on this node
+	var fh: float = float(SHEET.get_height())
+	_body.scale = Vector2.ONE * (BODY_SIZE / (float(SHEET.get_width()) / 8.0))
+	_body.offset = Vector2(0, fh * (0.5 - WATERLINE))      # the frame's waterline on this node
 	_body.frame = F_LOW
 	add_child(_body)
 	_front = Node2D.new()
@@ -481,8 +488,8 @@ func _draw_front() -> void:
 		return
 	# foam where it meets the water, along the bottom of its picture (cut off at the waterline)
 	var half := PackedVector2Array()
-	for i in 17:
-		var a: float = PI * float(i) / 16.0
+	for i in 5:                           # faceted, like everything round in the game
+		var a: float = PI * float(i) / 4.0
 		half.append(Vector2(cos(a) * 34.0, sin(a) * 8.0))
 	_front.draw_colored_polygon(half, Color(0.55, 0.75, 0.9, 0.35))
 	_front.draw_polyline(half, Color(0.8, 0.95, 1.0, 0.8), 1.5)
@@ -501,7 +508,7 @@ func _draw_ground() -> void:
 			if str(tt["phase"]) == "rear":
 				var col := Color(0.9, 0.2, 0.15, 0.18 + 0.25 * k2)
 				_ground.draw_line(a, b, col, STRIKE_WIDTH * 2.0)
-				_ground.draw_circle(b, STRIKE_WIDTH, col)
+				_ellipse(_ground, b, STRIKE_WIDTH, STRIKE_WIDTH, col, 0.0)
 
 
 func _draw_air() -> void:
@@ -514,7 +521,9 @@ func _draw_air() -> void:
 			at = (r["to"] as Vector2) + Vector2(0, -180.0 * (1.0 - k) * (1.0 - k))
 		else:
 			at = (r["from"] as Vector2).lerp(r["to"], k) + Vector2(0, -70.0 * 4.0 * k * (1.0 - k))
-		_air.draw_texture_rect_region(ROCK, Rect2(at - Vector2(8, 8), Vector2(16, 16)), Rect2(16 * frame, 0, 16, 16))
+		var cell: float = float(ROCK.get_height())
+		_air.draw_texture_rect_region(ROCK, Rect2(at - Vector2.ONE * ROCK_SIZE * 0.5, Vector2.ONE * ROCK_SIZE),
+			Rect2(cell * frame, 0, cell, cell))
 	for b in _bits:
 		var fade: float = 1.0 - float(b["t"]) / 0.35
 		_air.draw_rect(Rect2((b["at"] as Vector2) - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.45, 0.5, 0.6, fade))
@@ -559,8 +568,8 @@ func _draw_tentacle(tt: Dictionary) -> void:
 		var size: float = lerpf(15.0, 8.0, s)
 		if i == n - 1:
 			var ang: float = (p - last).angle() if (p - last).length() > 0.01 else dir.angle()
-			node.draw_set_transform(p, ang, Vector2.ONE * (size / 16.0))
-			node.draw_texture(TIP, Vector2(-8, -8), Color(1.6, 1.6, 1.6) if flash else Color.WHITE)
+			node.draw_set_transform(p, ang, Vector2.ONE * (size / float(TIP.get_width())))
+			node.draw_texture(TIP, -TIP.get_size() * 0.5, Color(1.6, 1.6, 1.6) if flash else Color.WHITE)
 			node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			node.draw_texture_rect(SEGMENT, Rect2(p - Vector2(size, size) * 0.5, Vector2(size, size)), false,
@@ -572,13 +581,17 @@ func _bez(a: Vector2, c: Vector2, b: Vector2, s: float) -> Vector2:
 	return a.lerp(c, s).lerp(c.lerp(b, s), s)
 
 
+# A flattened octagon (the game's house rule: no circles, round things are faceted): filled, or an outline width px.
 func _ellipse(on: CanvasItem, at: Vector2, rx: float, ry: float, col: Color, width: float) -> void:
-	on.draw_set_transform(at, 0.0, Vector2(1.0, ry / maxf(rx, 0.01)))
+	var pts := PackedVector2Array()
+	for i in 8:
+		var a: float = PI / 8.0 + TAU * float(i) / 8.0
+		pts.append(at + Vector2(cos(a) * rx, sin(a) * ry))
 	if width <= 0.0:
-		on.draw_circle(Vector2.ZERO, rx, col)
+		on.draw_colored_polygon(pts, col)
 	else:
-		on.draw_arc(Vector2.ZERO, rx, 0.0, TAU, 32, col, width * rx / maxf(ry, 0.01) * 0.5)
-	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		pts.append(pts[0])
+		on.draw_polyline(pts, col, width)
 
 
 # The health bar across the top of the screen.

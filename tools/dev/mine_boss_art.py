@@ -10,11 +10,13 @@ Writes:
       survey_armour (the artist's own icons from art/items/), and leech_ring (a stand-in drawn here)
   art/lunar/treasure_chest.png   48 x 24: two 24 x 24 frames, shut and open (shut is the artist's chest icon)
   art/boss/leviathan_boss.png   1024 x 128: eight 128 x 128 frames of the Leviathan in the water, cut from its walk
-      sheet (art/enemy_leviathan.png): idle, idle, rear back, throw, roar, hurt, half under, all but under
-  art/boss/tentacle_segment.png  16 x 16, art/boss/tentacle_tip.png 16 x 16: a tentacle is drawn as a chain of these
-  art/boss/boss_rock.png         32 x 16: two 16 x 16 frames, a thrown rock and a falling one
+      sheet (art/enemy_leviathan.png): idle, idle, rear back, throw, roar, hurt, half under, all but under. Coarser
+      than the game's 24 px a tile: the artist's is 1536 x 192 (192 x 192 frames); the game scales either to 8 tiles.
+  art/boss/tentacle_segment.png  24 x 24, art/boss/tentacle_tip.png 24 x 24: a tentacle is drawn as a chain of these
+  art/boss/boss_rock.png         48 x 24: two 24 x 24 frames, a thrown rock and a falling one
   art/boss/tide_pool.png        144 x 48: three 48 x 48 frames, still, bubbling, churning
-  art/fx/blaster_bolt.png        12 x 6: the bolt, pointing right (the game turns it)
+  art/fx/blaster_bolt.png        18 x 9: the bolt, pointing right (the game turns it)
+Everything round is a faceted octagon (the house rule: no circles).
 and /tmp/mine_boss_preview.png.
 """
 import math
@@ -29,7 +31,13 @@ ATLAS = os.path.join(ART, "items.png")
 ITEMS = os.path.join(ART, "items")
 FIRST_SLOT = 334
 CELL = 24
-OUTLINE = (40, 32, 44, 255)
+OUTLINE = (74, 42, 40, 255)              # the palette's near-black warm brown, #4a2a28
+
+
+def octagon(cx, cy, rx, ry):
+    """A faceted round shape: the game's house rule is no circles."""
+    return [(cx + math.cos(math.pi / 8 + k * math.tau / 8) * rx, cy + math.sin(math.pi / 8 + k * math.tau / 8) * ry)
+            for k in range(8)]
 
 # [item id, art/items name, or None for a stand-in drawn here]
 ICONS = [
@@ -47,12 +55,12 @@ def leech_ring():
     """A dark steel band seen at a slant, a chip of violet crystal set on top."""
     img = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse((4, 9, 19, 20), fill=OUTLINE)
-    d.ellipse((5, 10, 18, 19), fill=(150, 156, 170, 255))
-    d.ellipse((7, 12, 16, 17), fill=OUTLINE)
-    d.ellipse((8, 13, 15, 16), fill=(0, 0, 0, 0))
-    d.arc((5, 10, 18, 19), 200, 320, fill=(214, 220, 232, 255))          # the band's shine
-    d.arc((5, 10, 18, 19), 20, 160, fill=(96, 100, 118, 255))            # and its shadow
+    d.polygon(octagon(11.5, 14.5, 8, 6), fill=OUTLINE)
+    d.polygon(octagon(11.5, 14.5, 7, 5), fill=(150, 156, 170, 255))
+    d.polygon(octagon(11.5, 15.5, 7, 4), fill=(96, 100, 118, 255))        # the band's shadowed underside
+    d.polygon(octagon(11.5, 14.5, 7, 5)[4:8], fill=(214, 220, 232, 255))  # and its lit top
+    d.polygon(octagon(11.5, 14.5, 4.5, 2.5), fill=OUTLINE)
+    d.polygon(octagon(11.5, 14.5, 3.5, 1.5), fill=(0, 0, 0, 0))
     d.polygon([(11, 3), (15, 7), (11, 12), (7, 7)], fill=OUTLINE)        # the crystal
     d.polygon([(11, 4), (14, 7), (11, 11), (8, 7)], fill=(150, 82, 200, 255))
     d.polygon([(11, 4), (14, 7), (11, 7)], fill=(196, 140, 236, 255))
@@ -123,41 +131,41 @@ def leviathan():
 
 
 def tentacle():
-    seg = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    seg = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
     d = ImageDraw.Draw(seg)
-    d.ellipse((1, 1, 14, 14), fill=OUTLINE)
-    d.ellipse((2, 2, 13, 13), fill=(62, 140, 128, 255))
-    d.ellipse((3, 3, 10, 9), fill=(96, 182, 158, 255))                    # lit top-left
-    d.ellipse((7, 8, 11, 12), fill=(150, 82, 200, 255))                   # a sucker
-    d.point((8, 9), fill=(210, 160, 240, 255))
-    tip = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d.polygon(octagon(11.5, 11.5, 11, 11), fill=OUTLINE)
+    d.polygon(octagon(11.5, 11.5, 9.5, 9.5), fill=(62, 140, 128, 255))
+    d.polygon(octagon(9, 8.5, 5, 4), fill=(96, 182, 158, 255))            # lit top-left
+    d.polygon(octagon(14, 15, 3.5, 3.5), fill=(150, 82, 200, 255))        # a sucker
+    d.point((13, 14), fill=(210, 160, 240, 255))
+    tip = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
     d = ImageDraw.Draw(tip)
-    d.polygon([(1, 3), (15, 8), (1, 13)], fill=OUTLINE)                   # points right; the game turns it
-    d.polygon([(2, 5), (13, 8), (2, 11)], fill=(62, 140, 128, 255))
-    d.line([(3, 6), (9, 7)], fill=(96, 182, 158, 255))
+    d.polygon([(1, 4), (23, 12), (1, 20)], fill=OUTLINE)                  # points right; the game turns it
+    d.polygon([(3, 7), (19, 12), (3, 17)], fill=(62, 140, 128, 255))
+    d.line([(4, 9), (13, 10)], fill=(96, 182, 158, 255))
     for name, img in (("tentacle_segment", seg), ("tentacle_tip", tip)):
         img.save(os.path.join(ART, "boss", name + ".png"))
     return seg, tip
 
 
 def rocks():
-    sheet = Image.new("RGBA", (32, 16), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (48, 24), (0, 0, 0, 0))
     rnd = random.Random(45)
     for f in range(2):
-        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        img = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         pts = []
         for k in range(8):
-            a = k / 8.0 * math.tau
-            r = rnd.uniform(5.0, 7.0)
-            pts.append((7.5 + math.cos(a) * r, 8 + math.sin(a) * r * 0.85))
+            a = math.pi / 8 + k / 8.0 * math.tau
+            r = rnd.uniform(8.0, 10.5)
+            pts.append((11.5 + math.cos(a) * r, 12 + math.sin(a) * r * 0.85))
         d.polygon(pts, fill=OUTLINE)
-        inner = [(7.5 + (x - 7.5) * 0.82, 8 + (y - 8) * 0.82) for x, y in pts]
+        inner = [(11.5 + (x - 11.5) * 0.84, 12 + (y - 12) * 0.84) for x, y in pts]
         d.polygon(inner, fill=(92, 104, 128, 255) if f == 0 else (110, 96, 104, 255))
-        d.polygon([(5, 5), (9, 4), (8, 7), (5, 8)], fill=(150, 162, 186, 255))      # lit face
+        d.polygon([(7, 7), (13, 6), (12, 10), (7, 12)], fill=(150, 162, 186, 255))  # lit face
         if f == 1:
-            d.line([(6, 9), (10, 11)], fill=OUTLINE)                                   # a crack
-        sheet.paste(img, (16 * f, 0), img)
+            d.line([(9, 13), (15, 16)], fill=OUTLINE)                                  # a crack
+        sheet.paste(img, (24 * f, 0), img)
     sheet.save(os.path.join(ART, "boss", "boss_rock.png"))
     return sheet
 
@@ -167,29 +175,29 @@ def pools():
     for f in range(3):
         img = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        d.ellipse((2, 6, 45, 43), fill=(48, 54, 66, 255))                 # a lip of wet rock
-        d.ellipse((5, 9, 42, 40), fill=(20, 34, 54, 255))
-        d.ellipse((8, 12, 39, 37), fill=(18, 40, 70, 255))                # the water
-        d.arc((9, 13, 38, 36), 200, 330, fill=(70, 120, 160, 255))        # its sheen
+        d.polygon(octagon(23.5, 24.5, 22, 19), fill=(48, 54, 66, 255))   # a lip of wet rock
+        d.polygon(octagon(23.5, 24.5, 19, 16), fill=(20, 34, 54, 255))
+        d.polygon(octagon(23.5, 24.5, 16, 13), fill=(18, 40, 70, 255))   # the water
+        d.line([(12, 18), (20, 14), (30, 14)], fill=(70, 120, 160, 255))  # its sheen
         if f >= 1:
             rnd = random.Random(f)
             for k in range(3 if f == 1 else 7):
                 x, y = rnd.randint(14, 32), rnd.randint(17, 31)
                 r = rnd.randint(1, 3)
-                d.ellipse((x - r, y - r, x + r, y + r), outline=(140, 200, 220, 255))
+                d.polygon(octagon(x, y, r, r), outline=(140, 200, 220, 255))
         if f == 2:
-            d.ellipse((14, 18, 33, 31), outline=(200, 236, 245, 255))       # churning
+            d.polygon(octagon(23.5, 24.5, 10, 7), outline=(200, 236, 245, 255))   # churning
         sheet.paste(img, (48 * f, 0), img)
     sheet.save(os.path.join(ART, "boss", "tide_pool.png"))
     return sheet
 
 
 def bolt():
-    img = Image.new("RGBA", (12, 6), (0, 0, 0, 0))
+    img = Image.new("RGBA", (18, 9), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse((0, 1, 11, 4), fill=(255, 140, 40, 200))
-    d.ellipse((3, 2, 11, 3), fill=(255, 236, 150, 255))
-    d.point((10, 2), fill=(255, 255, 255, 255))
+    d.polygon([(0, 4), (3, 1), (15, 1), (17, 3), (17, 5), (15, 7), (3, 7)], fill=(232, 120, 48, 255))
+    d.polygon([(5, 3), (14, 3), (16, 4), (14, 5), (5, 5)], fill=(255, 232, 150, 255))
+    d.point((15, 4), fill=(255, 250, 236, 255))
     os.makedirs(os.path.join(ART, "fx"), exist_ok=True)
     img.save(os.path.join(ART, "fx", "blaster_bolt.png"))
     return img
