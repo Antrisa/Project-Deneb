@@ -153,6 +153,11 @@ def finish(g, room, band, arrive, decor_seed, decor_n=6, walls=None):
     g.setdefault('LUNAR_EXTRA', {})[room.t.title] = room.key
     g['MAP_PARENT'][room.key] = ['mine', 5, 26]                   # shown on the station map at the cavern gate
     keep = sorted(random.Random(decor_seed + 1).sample(spots, min(300, len(spots))))    # plenty for a floor, and keeps map_data.gd small
+    # A one-tile wall end sticking out sideways (bake_floor.wall_stubs; the mirrored ninth layout has one, where a
+    # block's corner lands a tile wide) is opened into floor, as on the station (Zachary, 2 Dec). Done last, so the
+    # decoration and the spots above are as they were.
+    for x, y, dx in bake_floor.wall_stubs(room.F):
+        room.F[y][x] = room.F[y][x + dx]
     return {'up': [ax, ay], 'spots': [list(p) for p in keep], 'band': band}
 
 

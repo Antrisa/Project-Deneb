@@ -961,6 +961,44 @@ def is_home(key):
     """Homes, apartments, flats and the bar: wallpapered rooms with the warm wall set."""
     return key.startswith(("home", "apt", "flat")) or key in ("bar", "bathhouse", "mess", "common", "bram", "weaver", "armoury")
 
+def wall_stubs(rows):
+    """One-tile wall ends that stick out sideways from a flat wall: [(x, y, dx)], dx the side that's open (1 east,
+    -1 west). The same test bake_walls uses for the tiles it keeps square (its `stub`, 30 Nov), less the ones
+    beside a doorway, which were always square. A level's own tool calls this to take such ends out of its map
+    (Zachary, 30 Nov, of the one on the Engineering Level: "it should just be nothing to walk through"):
+    tools/concourse.py and tools/caverns.py, 2 Dec."""
+    rows = ["".join(r) for r in rows]
+    th, tw = len(rows), len(rows[0])
+    tiles = np.array([[c in SOLID for c in r] for r in rows])
+    chars = np.array([[ord(c) for c in r] for r in rows], dtype=np.int32)
+    open_ = ~tiles & (chars != ord("~"))
+    def sol(dx, dy):
+        out = np.zeros_like(tiles)
+        ys, xs = slice(max(0, -dy), th - max(0, dy)), slice(max(0, -dx), tw - max(0, dx))
+        out[ys, xs] = tiles[max(0, dy):th - max(0, -dy) if max(0, -dy) else th, max(0, dx):tw - max(0, -dx) if max(0, -dx) else tw]
+        return out
+    def opn(dx, dy):
+        return ~sol(dx, dy)
+    gap = (sol(-1, 0) & sol(1, 0)) | (sol(0, -1) & sol(0, 1)) | (sol(-1, 0) & sol(2, 0)) | (sol(-2, 0) & sol(1, 0)) | \
+          (sol(0, -1) & sol(0, 2)) | (sol(0, -2) & sol(0, 1))
+    door_near = np.zeros_like(tiles)
+    dg = open_ & gap
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            door_near |= np.roll(np.roll(dg, dy, 0), dx, 1)
+    cut = {"tl": opn(-1, 0) & opn(0, -1) & opn(-1, -1) & (sol(-1, 1) | sol(1, -1)),
+           "tr": opn(1, 0) & opn(0, -1) & opn(1, -1) & (sol(1, 1) | sol(-1, -1)),
+           "bl": opn(-1, 0) & opn(0, 1) & opn(-1, 1) & (sol(-1, -1) | sol(1, 1)),
+           "br": opn(1, 0) & opn(0, 1) & opn(1, 1) & (sol(1, -1) | sol(-1, 1))}
+    def flat_back(dx):
+        return sol(dx, -1) & sol(dx, 0) & sol(dx, 1) & (sol(dx, -2) | sol(dx, 2))
+    out = []
+    for dx, m in ((1, tiles & cut["tr"] & cut["br"] & flat_back(-1)), (-1, tiles & cut["tl"] & cut["bl"] & flat_back(1))):
+        for ty, tx in zip(*np.nonzero(m & ~door_near)):
+            out.append((int(tx), int(ty), dx))
+    return sorted(out)
+
+
 def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     from scipy.ndimage import gaussian_filter
     rows = ["".join(r) for r in rows]

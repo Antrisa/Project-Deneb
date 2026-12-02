@@ -496,4 +496,16 @@ def rebuild(g):
             if e[1]=='main':e[2],e[3]=nearest(e[2],e[3],who)
     g['THINGS']=things;m.zones.append(['Fountain plaza',103,84,127,108])
     assert len(doors)==16
+    # One-tile wall ends sticking out sideways (bake_floor.wall_stubs): the points of the four blocks round the
+    # plaza, where a paved wedge meets a diagonal walk, and the wall end beside the path to each of the two side
+    # residences. The wall baker drew each as a spike with a dark red wedge under it, solid all the same. Zachary,
+    # 2 Dec: fix them, as with the one on the Engineering Level ("it should just be nothing to walk through").
+    # They become floor: the paving a wedge's point runs into, otherwise whatever lies beside them. Done last, so
+    # nothing placed above moves.
+    import bake_floor
+    opened=bake_floor.wall_stubs(m.floor)
+    for x,y,dx in opened:
+        side=m.floor[y][x+dx]
+        m.floor[y][x]='i' if side=='.' and 'i' in (m.floor[y-1][x],m.floor[y+1][x]) else side
+    assert len(opened)==6 and not bake_floor.wall_stubs(m.floor),('wall ends on the Concourse',opened)
     print('Lunar promenade: two rings, eight spokes, 16 inset rooms, attached board/calendar, two lifts.')
