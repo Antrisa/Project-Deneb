@@ -1044,6 +1044,7 @@ func _setup_input() -> void:
 	_add_keys("use", [KEY_SPACE, KEY_F])
 	_add_keys("menu", [KEY_TAB, KEY_I])
 	_add_keys("journal", [KEY_J])
+	_add_keys("chat", [KEY_C])            # co-op: chat, and who's here (scripts/coop_chat.gd, 2 Dec)
 	_add_keys("turn_piece", [KEY_T])      # turns a seat, bench or lounger before you set it down (30 Nov)
 	_add_keys("next_row", [KEY_R])        # the hotbar shows the pack's next row (Shift+R: the row before), 30 Nov
 	_add_keys("cancel", [KEY_Q, KEY_ESCAPE])
@@ -1129,6 +1130,8 @@ func _size_window() -> void:
 	DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if link != null and link.chatting():
+		return                     # co-op: you're typing a line (scripts/coop_chat.gd); every key is the text box's
 	if title != null and title.open:
 		title.handle_input(event)
 		get_viewport().set_input_as_handled()
@@ -1152,6 +1155,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if datapad != null and datapad.blocking():
 		return                     # a datapad page is open; it takes its own keys
 	if travelling or garden_busy: return
+	# Co-op (2 Dec): C opens the chat and the list of who's here (scripts/coop_chat.gd): on foot, from a seat, with
+	# a line out, or in the space views; not while somebody's talking to you or a menu of the old kind is up.
+	if event.is_action_pressed("chat") and link != null and link.together() and link.chat != null \
+			and not dialogue.active and not ui.open and not ui.recap_open and not (creator != null and creator.open) \
+			and not (hotel_builder != null and hotel_builder.open):      # (build mode pans on W A S D)
+		link.chat.open()
+		get_viewport().set_input_as_handled()
+		return
 	if fishing != null and fishing.active() and not (dialogue.active or ui.open):
 		if fishing.handle_input(event):     # the line is out: the keys and buttons are the rod's
 			get_viewport().set_input_as_handled()
@@ -7712,7 +7723,7 @@ func _toast(msg: String) -> void:
 func _process(delta: float) -> void:
 	if music_director != null:
 		music_director.update(delta)
-	var paused: bool = (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
+	var paused: bool = (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
 		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))

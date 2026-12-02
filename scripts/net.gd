@@ -66,6 +66,10 @@ static var pending := {}         # guest: the host's save and the guest's own th
 static var farewell := ""        # a toast to show after a reload (the connection dropped)
 
 var world
+var chat                         # scripts/coop_chat.gd: chat and who's here (C), made once the world is up
+static var told_chat := false    # the "press C" line has been shown this run
+static var said: Array = []      # the last lines said: [who, colour, text] (kept across the guest's morning reload)
+var _put_off := false            # guest: the host has removed you (the next lost connection is that)
 var ready_peers := {}            # host: peer id -> true once their game has loaded the world
 var _pose_t := 0.0
 var _sync_t := 0.0
@@ -102,6 +106,7 @@ func _offline() -> void:
 	if old != null and not (old is OfflineMultiplayerPeer):
 		old.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	said = []                    # the chat's lines belong to the game that's over
 
 
 func is_guest() -> bool:
@@ -238,6 +243,8 @@ func _on_lost() -> void:
 	mode = ""
 	pending = {}
 	farewell = "The host's game has gone. Back to your own station."
+	if _put_off:
+		farewell = "The host has put you off their station. Back to your own."
 	print("[coop] the host has gone")
 	_offline.call_deferred()
 	get_tree().reload_current_scene.call_deferred()
@@ -421,6 +428,7 @@ func _others() -> Array:
 # ---------------------------------------------------------------- every frame
 
 func _process(delta: float) -> void:
+	_chat_up()
 	if not together() or world == null:
 		return
 	_pose_t -= delta
@@ -1007,6 +1015,65 @@ func festival_main(id: String) -> void:
 func _fest_main(id: String) -> void:
 	var from := multiplayer.get_remote_sender_id()
 	world.festival_main_from(id, from == multiplayer.get_unique_id(), from)
+
+
+# ---------------------------------------------------------------- chat and who's here (scripts/coop_chat.gd, 2 Dec)
+
+func chatting() -> bool:
+	return chat != null and chat.typing
+
+
+func _chat_up() -> void:
+	if chat == null and world != null:
+		chat = load("res://scripts/coop_chat.gd").new()
+		chat.setup(world, self)
+		add_child(chat)
+		for line in said:
+			chat.say(str(line[0]), line[1], str(line[2]), false)
+	if chat != null and together() and not told_chat:
+		told_chat = true
+		world._toast("Press C to chat, and to see where your partner is.")
+
+
+func send_chat(text: String) -> void:
+	text = text.strip_edges().left(160)
+	if text != "" and together():
+		_chat.rpc(text)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _chat(text: String) -> void:
+	if chat == null:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var mine: bool = id == multiplayer.get_unique_id()
+	var line := ["You" if mine else world._player_called(id), Color("69877d") if mine else partner_colour, text.left(160)]
+	said.append(line)
+	while said.size() > 8:
+		said.pop_front()
+	chat.say(str(line[0]), line[1], str(line[2]))
+	if not mine:
+		world.sfx("click")
+
+
+# The host puts a guest off the station (the chat panel's Remove, pressed twice).
+func remove_guest(id: int) -> void:
+	if mode != "host" or not ready_peers.has(id):
+		return
+	_removed.rpc_id(id)                                # told first, so their game can say why
+	get_tree().create_timer(0.4).timeout.connect(_remove_now.bind(id))
+
+
+func _remove_now(id: int) -> void:
+	var peer := multiplayer.multiplayer_peer
+	if mode == "host" and peer != null and not (peer is OfflineMultiplayerPeer):
+		peer.disconnect_peer(id)
+	_guest_gone(id)                                    # (does nothing a second time, when the peer's own signal comes)
+
+
+@rpc("authority", "reliable")
+func _removed() -> void:
+	_put_off = true
 
 
 # ---------------------------------------------------------------- letters (main.gd send_mail, 2 Dec)

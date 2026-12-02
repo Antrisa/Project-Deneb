@@ -1409,7 +1409,8 @@ const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold
 	["1 - 8", "Pick a hotbar slot"], ["R", "Next row of your pack on the hotbar"], ["Shift+R", "The row before"],
 	["Tab / I", "Open the datapad"], ["J", "Quests"], ["V", "Emotes"], ["M", "Music on or off"],
 	["Esc / Q", "Back, or the station menu"], ["Wheel", "Turn a list's pages"], ["Shift-click", "Move half a stack (chests)"],
-	["B", "Blueprint, in hotel build mode"], ["T", "Turn a seat or bench before setting it down"]]
+	["B", "Blueprint, in hotel build mode"], ["T", "Turn a seat or bench before setting it down"],
+	["C", "Chat and who's here (co-op)"]]
 const CONTROLS_PAD := [["Select", "Open datapad"], ["Y", "Open emotes"], ["Start", "Station menu / back"], ["B", "Back"],
 	["D-pad", "Move focus"], ["A", "Activate selection"]]
 
@@ -2347,6 +2348,8 @@ func _pointer(event: InputEvent) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():return
+	# (2 Dec) a text box has the keyboard (the co-op chat, scripts/coop_chat.gd): the keys are its, not the hotbar's
+	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:return
 	var handled:=true
 	if event is InputEventMouse:
 		if _pointer(event):get_viewport().set_input_as_handled()
