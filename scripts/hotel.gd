@@ -746,6 +746,8 @@ func journal() -> Array:
 func debug_kit() -> void:
 	if stage > 0:
 		world._end_day()
+		# (2 Dec) what the guests' walking code did this morning, so a test shows whether the figures were made
+		world._toast("Debug, hotel " + str(people.last_report))
 		return
 	if int(world.artie_found_day) < 0:
 		world.artie_found_day = int(world.day)

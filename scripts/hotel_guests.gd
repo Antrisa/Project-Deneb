@@ -14,6 +14,13 @@ extends Node
 # Built each morning from hotel.guests (refresh, from main.gd _next_day) and after loading, so a reload or the
 # co-op guest's morning copy of the save gives the same people in the same places (the stops are seeded by the
 # day and the guest).
+# 2 Dec, after Zachary and Loki's hotel test ("we did not see guest NPCs at hotel", though the transport came and
+# the guests paid and rated):
+#   - On the Friday they arrive, everyone starts the day in the lobby, not already in their rooms: every guest
+#     began every day in their room until about 7:30 to 8:10, so a look round the lobby first thing found nobody.
+#   - Each refresh says what it did in the Output panel, on a line starting [hotel]: how many guests, how many
+#     were put out walking and where they are, and why any were left out. The hotel test kit (F2) shows the same
+#     line as a toast each morning.
 
 const ResidentScript = preload("res://scripts/resident.gd")
 const MapData = preload("res://scripts/map_data.gd")
@@ -40,6 +47,7 @@ const OUT_ACTS := ["idle", "eat", "read", "observe", "browse", "chess", "hologam
 var world                           # main.gd
 var hotel                           # scripts/hotel.gd
 var walkers: Array = []             # [{"r": resident node, "thing": its talk entry, "i": index in hotel.guests}]
+var last_report := ""               # what the last refresh did (the Output panel, and the F2 test kit's toast)
 var _out_spots: Array = []          # [area, tile] beside the residents' own public stops, worked out once
 
 
@@ -102,8 +110,12 @@ func refresh() -> void:
 	clear()
 	var weekday: int = (int(world.day) - 1) % 7
 	if hotel.guests.is_empty() or weekday < 4:
+		_report("day %d: nobody walking (%s)" % [int(world.day),
+			"no guests are staying" if hotel.guests.is_empty() else "guests only stay Friday to Sunday"])
 		return
 	dress(hotel.guests)
+	var no_art := 0
+	var no_spot := 0
 	var rooms := {}
 	for room in hotel.rooms():
 		rooms[str(room["id"])] = room
@@ -111,11 +123,13 @@ func refresh() -> void:
 		var g: Dictionary = hotel.guests[i]
 		var path := "res://art/guests/guest_%02d.png" % int(g["look"])
 		if not ResourceLoader.exists(path):
+			no_art += 1
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash("%d:%d:%s" % [int(world.day), i, str(g["name"])])
 		var entries := _day(i, g, rooms.get(str(g["room"]), {}), rng)
 		if entries.is_empty():
+			no_spot += 1
 			continue
 		var t := {"kind": "guest", "name": str(g["name"]), "hint": "Talk to %s" % str(g["name"]), "area": "",
 			"pos": Vector2.ZERO, "radius": 26.0, "who": "", "guest": i}
@@ -126,6 +140,51 @@ func refresh() -> void:
 		world.actors.add_child(r)
 		r.snap(float(world.minutes))
 		walkers.append({"r": r, "thing": t, "i": i})
+	var text := "day %d: %d guest%s staying, %d walking" % [int(world.day), hotel.guests.size(),
+		"" if hotel.guests.size() == 1 else "s", walkers.size()]
+	if not walkers.is_empty():
+		text += " (%s)" % where_now()
+	if hotel.guests.size() > SHOWN:
+		text += "; %d more are counted but not shown" % (hotel.guests.size() - SHOWN)
+	if no_art > 0:
+		text += "; %d left out: their picture in art/guests isn't there" % no_art
+	if no_spot > 0:
+		text += "; %d left out: no free floor in their room or the corridor" % no_spot
+	_report(text)
+
+
+# Say what the last refresh did, once each time it changes (refresh runs whenever the residents are put back).
+func _report(text: String) -> void:
+	if text == last_report:
+		return
+	last_report = text
+	print("[hotel] " + text)
+
+
+# Where the guests out walking are right now, counted: "3 in the lobby, 2 in their rooms".
+func where_now() -> String:
+	var count := {}
+	var order: Array = []
+	for w in walkers:
+		var r = w["r"]
+		if not is_instance_valid(r):
+			continue
+		var place := "out on the station"
+		if str(r.area) == "hotel":
+			place = "elsewhere in the hotel"
+			for z in MapData.AREAS["hotel"]["zones"]:
+				if r.tile.x >= int(z[1]) and r.tile.x <= int(z[3]) and r.tile.y >= int(z[2]) and r.tile.y <= int(z[4]):
+					var zone := str(z[0])
+					place = "in their rooms" if zone.ends_with("guest wing") else "in the " + zone.to_lower().trim_prefix("hotel ")
+					break
+		if not count.has(place):
+			count[place] = 0
+			order.append(place)
+		count[place] = int(count[place]) + 1
+	var parts: Array = []
+	for place in order:
+		parts.append("%d %s" % [int(count[place]), place])
+	return ", ".join(PackedStringArray(parts))
 
 
 func tick(delta: float) -> void:
@@ -144,8 +203,15 @@ func _day(i: int, g: Dictionary, room: Dictionary, rng: RandomNumberGenerator) -
 		return []
 	var out: bool = i >= IN_HOTEL or (i + int(world.day)) % 3 == 0
 	var j: int = rng.randi_range(0, 40)
+	# The Friday they arrive they start the day in the lobby, just off the transport (2 Dec); on Saturday and
+	# Sunday, in their room.
+	var first: Vector2i = bed
+	if (int(world.day) - 1) % 7 == 4:
+		var lobby: Vector2i = _zone_spot("lobby", rng)
+		if lobby != Vector2i(-1, -1):
+			first = lobby
 	var stops: Array = [
-		[0, "hotel", bed],
+		[0, "hotel", first],
 		[7 * 60 + 30 + j, "hotel", _zone_spot(["lobby", "corridor"][rng.randi() % 2], rng)],
 		[9 * 60 + j, "hotel", _zone_spot(["lounge", "lobby"][rng.randi() % 2], rng)],
 		[12 * 60 + j, "hotel", _zone_spot("dining", rng)],
