@@ -4,7 +4,8 @@ extends CanvasLayer
 # Press C (Enter is the keyboard's use-and-talk key) and a panel opens in the bottom-left corner of the screen,
 # flush to both edges (the hotbar starts to its right), in the datapad's paper and ochre: a row for each other
 # player (where they are and what they're doing; the host also has Remove, pressed twice, which puts a guest off
-# the station), the last lines said, and a box to type in. Enter says it and closes; Esc or a click elsewhere
+# the station) with the hearts between the two of you under it (main.gd "the two players"), the last lines said,
+# and a box to type in. Enter says it and closes; Esc or a click elsewhere
 # closes. With the panel shut, each line said stays up on its own for a few seconds, and clicks pass through it.
 # While you type your figure stands still (main.gd counts it as busy, like any menu) and every key is the text
 # box's (main.gd _unhandled_input and the datapad's _input both stand aside); with two players the clock keeps
@@ -32,6 +33,29 @@ var _log: VBoxContainer
 var _edit: LineEdit
 var _lines: Array = []          # [Label, seconds left]
 var _remove_asked := 0          # the player whose Remove has been pressed once
+
+
+# A row of little hearts drawn in pixels: `lit` of `shown` filled in.
+class HeartRow extends Control:
+	const SHAPE := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
+	var lit := 0
+	var shown := 8
+
+	func _init(lit_now: int, shown_now: int) -> void:
+		lit = lit_now
+		shown = shown_now
+		custom_minimum_size = Vector2(shown * 8, 7)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		for i in shown:
+			var tone := Color("ac5c36") if i < lit else Color("cfc8b8")
+			for r in SHAPE.size():
+				var line: String = SHAPE[r]
+				for c in line.length():
+					if line[c] == "#":
+						draw_rect(Rect2(i * 8 + c, r, 1, 1), tone)
 
 
 func setup(main, net) -> void:
@@ -200,6 +224,19 @@ func _fill_who() -> void:
 			out.pressed.connect(_on_remove.bind(int(id)))
 			row.add_child(out)
 		_who.add_child(row)
+		# the hearts between the two of you (8, or 10 once you're partners)
+		var pair: bool = world.bond_pair(int(id))
+		var under := HBoxContainer.new()
+		under.add_theme_constant_override("separation", 5)
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		under.add_child(HeartRow.new(int(world.bond_hearts(int(id))), int(world.BOND_HEARTS_PAIR if pair else world.BOND_HEARTS)))
+		if pair:
+			var note := Label.new()
+			note.text = "Partners"
+			note.add_theme_font_size_override("font_size", 8)
+			note.add_theme_color_override("font_color", MUTED)
+			under.add_child(note)
+		_who.add_child(under)
 
 
 func _where(ps) -> String:

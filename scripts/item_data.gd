@@ -724,6 +724,11 @@ const ITEMS = {
 	# married; give it to your partner to end things (main.gd _break_up).
 	"shed_scale": {"name": "Shed Scale", "icon": 235, "use": "",
 			"desc": "A scale a Zaa'sh has shed and outgrown. Given to the one you're with, it says: this is over."},
+	# Co-op (2 Dec; claude/echo-landing-coop.md section 4): the keepsake one player gives the other to become
+	# partners. Bram sells it once the two of you have 8 hearts (main.gd _offer_pin). The name and the look are
+	# stand-ins (tools/dev/coop_pin_art.py).
+	"albireo_pin": {"name": "Albireo Pin", "icon": 334, "use": "",
+			"desc": "Two small stars on one bar, gold and blue, for the double star in the Swan. Spacers give one to the person they fly with. Offer it to your co-op partner."},
 	"derby_trophy": {"name": "Derby trophy", "icon": 233, "use": "build",
 			"desc": "Moro's gold cup, with a little fish on it. Your name is scratched under forty years of his. Set it down in the hotel."},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",

@@ -580,6 +580,12 @@ func _hand_to(player_id: int) -> void:
 	if item == "" or _count(item) <= 0:
 		_toast("To hand %s something, pick it on your hotbar and right-click them." % who)
 		return
+	if item == PIN:
+		_offer_pin(player_id)             # not a hand-over: it asks them to be your partner (2 Dec)
+		return
+	if item == "shed_scale" and bond_pair(player_id):
+		_part_ask(player_id)              # nor is a Shed Scale to your partner: it ends things
+		return
 	if HAND_KEPT.has(str(ItemData.ITEMS.get(item, {}).get("use", ""))):
 		sfx("deny")
 		_toast("Tools and weapons stay with you. A chest will carry one across.")
@@ -587,6 +593,7 @@ func _hand_to(player_id: int) -> void:
 	var n: int = _count(item) if Input.is_key_pressed(KEY_SHIFT) else 1
 	_give(item, -n)
 	link.send_gift(player_id, item, n)
+	bond_add(player_id, "hand")           # (the host's game keeps the track; a guest's hand-over counts in take_gift)
 	player.face(there)
 	sfx("item_pickup", 1.1, -4.0)
 	_toast("Handed to %s: %s x%d" % [who, _item_name(item), n])
@@ -601,6 +608,7 @@ func take_gift(from_id: int, item: String, n: int) -> bool:
 		_toast("%s tried to hand you %s, but your pack is full." % [_player_called(from_id), _item_name(item).to_lower()])
 		return false
 	_give(item, n)
+	bond_add(from_id, "hand", true)
 	sfx("item_pickup", 1.0, -4.0)
 	_toast("From %s: %s x%d" % [_player_called(from_id, true), _item_name(item), n])
 	return true
@@ -613,6 +621,301 @@ func gift_came_back(from_id: int, item: String, n: int) -> void:
 	_give(item, n)
 	sfx("deny")
 	_toast("%s has no room in their pack. You keep your %s." % [_player_called(from_id), _item_name(item).to_lower()])
+
+
+# ---------------------------------------------------------------- co-op: the two players (2 Dec)
+# claude/echo-landing-coop.md, section 4. You and your co-op partner have a hearts track of your own, apart
+# from the residents'. Each track is between the host and one guest (the game is for two), kept in the host's
+# save by the guest's id and sent to the guest whenever it changes (net.gd VALUES). Only the host's game
+# writes it: a guest's game asks (net.gd bond_ask).
+#   points   BOND_PER_HEART a heart, up to BOND_HEARTS hearts, or BOND_HEARTS_PAIR once you're partners
+#   how      each player's first line of the day in the chat (C), each player's first hand-over of the day,
+#            every hour of the clock you spend in the same place (up to BOND_HOUR_CAP a day), and a festival's
+#            main event with both of you there
+#   partners at BOND_PAIR_AT hearts Bram sells the Albireo Pin (a stand-in name and look: Zachary's to change).
+#            Hold it and right-click your partner to offer it. They choose yes and whose flat you keep, or not
+#            now (you keep the pin). Neither of you can be dating or married to a resident, and while you're
+#            partners every resident's 8-heart event plays its friendship ending (cutscene.gd dating_other).
+#   the flat partners share one flat: both wake there (_home), two to the bed. The other is a spare room.
+#   parting  hold a Shed Scale (Ix'ali) and right-click your partner. You lose BOND_PART_HEARTS hearts and each
+#            go back to your own flat.
+# Not run in Godot.
+const BOND_PER_HEART := 100
+const BOND_HEARTS := 8
+const BOND_HEARTS_PAIR := 10
+const BOND_PAIR_AT := 8
+const BOND_TALK := 10
+const BOND_HAND := 20
+const BOND_HOUR := 5
+const BOND_HOUR_CAP := 40
+const BOND_FEST := 50
+const BOND_PART_HEARTS := 5
+const PIN := "albireo_pin"
+var coop_bond := {}                 # a guest's id -> {"points", "pair", "flat", "day", "talk", "hand", "hours", "fest_day"}
+var _bond_me := ""                  # guest: your own id (the key of your track)
+var _bond_seen := {}                # key -> [hearts, partners] as last shown, to say when either changes
+var _bond_t := 0.0
+var _bond_hour := -1
+var _pin_wait := 0                  # the player you've offered the pin to, until they answer
+var _pin_wait_t := 0.0
+
+
+# The key of the track between you and this player ("" if there is none).
+func _bond_key(player_id: int) -> String:
+	if link != null and link.is_guest():
+		if _bond_me == "":
+			_bond_me = NetScript.my_uuid()
+		return _bond_me if player_id == 1 else ""           # a guest's track is with the host
+	return str(players[player_id].uuid) if players.has(player_id) and players[player_id] != me else ""
+
+
+# The tracks that are yours: a guest has the one with the host; the host has one with each guest who has played.
+func _my_bonds() -> Array:
+	if link != null and link.is_guest():
+		var key := _bond_key(1)
+		return [key] if coop_bond.has(key) else []
+	return coop_bond.keys()
+
+
+func bond_points(player_id: int) -> int:
+	return int((coop_bond.get(_bond_key(player_id), {}) as Dictionary).get("points", 0))
+
+
+func bond_hearts(player_id: int) -> int:
+	return int(bond_points(player_id) / float(BOND_PER_HEART))
+
+
+func bond_pair(player_id: int) -> bool:
+	return bool((coop_bond.get(_bond_key(player_id), {}) as Dictionary).get("pair", false))
+
+
+# You're partners with another player (whether or not they're playing right now).
+func paired() -> bool:
+	for key in _my_bonds():
+		if bool((coop_bond[key] as Dictionary).get("pair", false)):
+			return true
+	return false
+
+
+# The flat you and your partner keep ("" if you have no partner among the players).
+func bond_flat() -> String:
+	for key in _my_bonds():
+		var b: Dictionary = coop_bond[key]
+		if bool(b.get("pair", false)):
+			return str(b.get("flat", MapData.START[0]))
+	return ""
+
+
+# Bram's shelf (scripts/shops.gd "coop_pin"): you have the hearts with a player, and no partner yet.
+func bond_ready() -> bool:
+	if paired():
+		return false
+	for key in _my_bonds():
+		if int((coop_bond[key] as Dictionary).get("points", 0)) >= BOND_PAIR_AT * BOND_PER_HEART:
+			return true
+	return false
+
+
+# Host: points on the track with this guest. `what` is "talk" or "hand" (each player's first of the day;
+# by_guest says whose it was), "hour" (an hour in the same place) or "fest" (a festival's main event together).
+func bond_add(guest_id: int, what: String, by_guest: bool = false) -> void:
+	if link == null or not link.is_host() or not players.has(guest_id) or str(players[guest_id].uuid) == "":
+		return
+	var key := str(players[guest_id].uuid)
+	var b: Dictionary = (coop_bond.get(key, {}) as Dictionary).duplicate()
+	if int(b.get("day", 0)) != day:
+		b["day"] = day
+		b["talk"] = 0                    # who has had their first of the day: 1 the host, 2 the guest
+		b["hand"] = 0
+		b["hours"] = 0
+	var bit: int = 2 if by_guest else 1
+	var gain := 0
+	match what:
+		"talk", "hand":
+			if int(b.get(what, 0)) & bit == 0:
+				b[what] = int(b.get(what, 0)) | bit
+				gain = BOND_TALK if what == "talk" else BOND_HAND
+		"hour":
+			if int(b.get("hours", 0)) < BOND_HOUR_CAP:
+				b["hours"] = int(b.get("hours", 0)) + BOND_HOUR
+				gain = BOND_HOUR
+		"fest":
+			if int(b.get("fest_day", 0)) != day:
+				b["fest_day"] = day
+				gain = BOND_FEST
+	var top: int = (BOND_HEARTS_PAIR if bool(b.get("pair", false)) else BOND_HEARTS) * BOND_PER_HEART
+	b["points"] = mini(int(b.get("points", 0)) + gain, top)
+	coop_bond[key] = b
+
+
+# Host: a change to the track with this guest, asked for by either of you ("pair" with the flat you keep, or "part").
+func bond_asked(guest_id: int, what: String, arg: String = "") -> void:
+	if link == null or not link.is_host() or not players.has(guest_id) or str(players[guest_id].uuid) == "":
+		return
+	var key := str(players[guest_id].uuid)
+	var b: Dictionary = (coop_bond.get(key, {}) as Dictionary).duplicate()
+	if what == "pair":
+		if bool(b.get("pair", false)) or paired() or int(b.get("points", 0)) < BOND_PAIR_AT * BOND_PER_HEART:
+			return
+		b["pair"] = true
+		b["flat"] = "aptCoop" if arg == "aptCoop" else str(MapData.START[0])
+	elif what == "part":
+		if not bool(b.get("pair", false)):
+			return
+		b["pair"] = false
+		b.erase("flat")
+		b["points"] = maxi(0, int(b.get("points", 0)) - BOND_PART_HEARTS * BOND_PER_HEART)
+	else:
+		return
+	coop_bond[key] = b
+	_save_game()
+
+
+# Either game: have the host's game make a change to your track with this player.
+func _bond_set(player_id: int, what: String, arg: String = "") -> void:
+	if link == null:
+		return
+	if link.is_host():
+		bond_asked(player_id, what, arg)
+	else:
+		link.bond_ask(what, arg)
+
+
+# Each frame (from _process): the hour's points for being in the same place (host), an offer nobody answered,
+# and a line when a heart is gained or you become partners or part (both games).
+func _bond_tick(delta: float) -> void:
+	if link == null or not link.together():
+		return
+	if _pin_wait != 0:
+		_pin_wait_t -= delta
+		if _pin_wait_t <= 0.0 or not players.has(_pin_wait):
+			_pin_wait = 0
+	_bond_t -= delta
+	if _bond_t > 0.0:
+		return
+	_bond_t = 0.5
+	var hour := int(minutes / 60.0)
+	if hour != _bond_hour:
+		var first: bool = _bond_hour < 0
+		_bond_hour = hour
+		if link.is_host() and not first and not me.sleeping:
+			for id in players:
+				var ps = players[id]
+				if ps != me and _with_me(ps) and not bool(ps.sleeping):
+					bond_add(int(id), "hour")
+	for id in players:
+		var key := _bond_key(int(id))
+		if key == "":
+			continue
+		var now: Array = [bond_hearts(int(id)), bond_pair(int(id))]
+		if not _bond_seen.has(key):
+			_bond_seen[key] = now
+			continue
+		var was: Array = _bond_seen[key]
+		if now == was:
+			continue
+		_bond_seen[key] = now
+		var who := _player_called(int(id))
+		if bool(now[1]) and not bool(was[1]):
+			sfx("heart_up")
+			var mine: bool = (bond_flat() == "aptCoop") == link.is_guest()
+			_toast("You and %s are partners! From tomorrow you both wake in %s flat." % [who, "your" if mine else "their"])
+		elif bool(was[1]) and not bool(now[1]):
+			sfx("gift_dislike")
+			_toast("You and %s have parted. You each have your own flat again." % who)
+		elif int(now[0]) > int(was[0]):
+			sfx("heart_up", 1.0, -3.0)
+			_toast("You and %s: %d heart%s" % [who, int(now[0]), "" if int(now[0]) == 1 else "s"])
+
+
+# You're holding the Albireo Pin and right-clicked your partner (_hand_to).
+func _offer_pin(player_id: int) -> void:
+	var who := _player_called(player_id)
+	if bond_pair(player_id):
+		_toast("You and %s are already partners." % who)
+	elif paired():
+		_toast("You already have a partner among the players.")
+	elif partner != "" or spouse != "":
+		_toast("You're with %s. An Albireo Pin is for someone who's free." % (spouse if spouse != "" else partner))
+	elif bond_hearts(player_id) < BOND_PAIR_AT:
+		_toast("Not yet: at %d hearts with %s (you have %d)." % [BOND_PAIR_AT, who, bond_hearts(player_id)])
+	elif _pin_wait != 0:
+		_toast("%s is still deciding." % who)
+	else:
+		_say("Albireo Pin", ["Offer %s the Albireo Pin? It asks them to be your partner. You'd share one flat." % who],
+			Callable(self, "_do_offer_pin").bind(player_id), "Offer it", Callable(), "Keep it")
+
+
+func _do_offer_pin(player_id: int) -> void:
+	if not players.has(player_id) or _count(PIN) <= 0 or link == null or not link.together():
+		return
+	_pin_wait = player_id
+	_pin_wait_t = 90.0
+	if players[player_id].avatar != null:
+		player.face(players[player_id].avatar.position)
+	link.pin_offer(player_id)
+	_toast("You hold the pin out to %s." % _player_called(player_id, true))
+
+
+# Your partner is holding an Albireo Pin out to you (scripts/net.gd _pin_offer).
+func pin_offered(from_id: int) -> void:
+	if not players.has(from_id) or link == null:
+		return
+	if partner != "" or spouse != "" or paired():
+		link.pin_answer(from_id, "taken")
+		return
+	if me.busy or dialogue.active or (cutscene != null and cutscene.running):
+		link.pin_answer(from_id, "busy")
+		return
+	var who := _player_called(from_id)
+	sfx("heart_up")
+	_say_choice("Albireo Pin", ["%s holds out an Albireo Pin: two small stars on one bar, gold and blue." % who,
+		"It asks you to be their partner. Partners share one flat, and the other becomes a spare room."],
+		["Yes. We keep my flat", "Yes. We keep theirs", "Not now"], Callable(self, "_pin_pick").bind(from_id), "", 2)
+
+
+func _pin_pick(pick: int, from_id: int) -> void:
+	if link == null or not players.has(from_id):
+		return
+	if pick != 0 and pick != 1:
+		link.pin_answer(from_id, "no")
+		return
+	# your flat is Player 2's if you're the guest, the first one if you're the host
+	var mine_is_coop: bool = link.is_guest()
+	var flat: String = "aptCoop" if (pick == 0) == mine_is_coop else str(MapData.START[0])
+	link.pin_answer(from_id, "yes")
+	_bond_set(from_id, "pair", flat)
+
+
+# They've answered the pin you held out (scripts/net.gd _pin_answer).
+func pin_answered(from_id: int, answer: String) -> void:
+	if from_id != _pin_wait:
+		return
+	_pin_wait = 0
+	var who := _player_called(from_id)
+	match answer:
+		"yes":
+			if _count(PIN) > 0:
+				_give(PIN, -1)           # it's theirs now (the line that you're partners comes with the track)
+		"taken":
+			_toast("%s is with someone on the station. You keep the pin." % who)
+		"busy":
+			_toast("%s is in the middle of something. Try again in a moment." % who)
+		_:
+			_toast("%s says not now. You keep the pin." % who)
+
+
+# You're holding a Shed Scale and right-clicked the player you're partners with (_hand_to).
+func _part_ask(player_id: int) -> void:
+	_say("Shed Scale", ["Give %s the Shed Scale? It ends things between you: you lose %d hearts, and each go back to your own flat." % [_player_called(player_id), BOND_PART_HEARTS]],
+		Callable(self, "_do_part").bind(player_id), "Give it", Callable(), "Keep it")
+
+
+func _do_part(player_id: int) -> void:
+	if _count("shed_scale") <= 0 or not bond_pair(player_id):
+		return
+	_give("shed_scale", -1)
+	_bond_set(player_id, "part")
 
 
 # Co-op: scrip your partner earned or spent today (the purse is shared) goes on tonight's summary under their
@@ -1768,8 +2071,12 @@ func _light_color() -> Color:
 	return c
 
 
-# Your flat and bed: a co-op guest lives in Player 2's apartment, across the porch.
+# Your flat and bed: a co-op guest lives in Player 2's apartment, across the porch. Two players who are partners
+# share the flat they chose (bond_flat, 2 Dec).
 func _home() -> Array:
+	var shared := bond_flat()
+	if shared != "":
+		return [shared, "Player 2's bed" if shared == "aptCoop" else "Your bed"]
 	if link != null and link.is_guest():
 		return ["aptCoop", "Player 2's bed"]
 	return [str(MapData.START[0]), "Your bed"]
@@ -1783,9 +2090,15 @@ func _go_home() -> void:
 	for p in MapData.AREA_PROPS.get(area_name, []):
 		if p[0] in BED_PROPS and str(p[5]) == str(_home()[1]):
 			var t := Vector2i(int(p[1]), int(p[2]) + int(p[4]) - 1)
+			var side := 0.0
+			if paired() and int(p[3]) >= 2:       # two to the bed: the host on the left, the guest on the right
+				var guest: bool = link != null and link.is_guest()
+				if guest:
+					t.x += int(p[3]) - 1
+				side = 6.0 if guest else -6.0
 			var slot = bed_slot(area_name, t)
 			if slot != null:
-				player.position = slot
+				player.position = slot + Vector2(side, 0.0)
 				player._dir = 0
 				bed_prompted = true     # no "Sleep?" until you have got out and back in
 			break
@@ -2012,6 +2325,9 @@ func _try_gift(who: String) -> bool:
 	var item: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
 	if item == "oath_crest" and _count(item) > 0:
 		_propose(who)                     # an Oath-Crest isn't a gift: it's a proposal (30 Nov)
+		return true
+	if item == PIN and _count(item) > 0:
+		_toast("An Albireo Pin is for the player you fly with.")      # co-op (2 Dec): not for a resident
 		return true
 	if item == "shed_scale" and _count(item) > 0:
 		_break_up(who)                    # nor is a Shed Scale: it ends things (30 Nov)
@@ -7749,6 +8065,7 @@ func _process(delta: float) -> void:
 	_animate_props()
 	_crystals_tick()
 	_fest_tell()
+	_bond_tick(delta)
 	_machines_tick()
 	_update_cut(delta, paused or travelling or garden_busy)
 	_update_inner_doors(delta)
@@ -8576,6 +8893,8 @@ func _festival_scene_done(id: String) -> void:
 		story_flags["fest_" + festival_today()] = true          # you've been to it once (next year's lines)
 		if str(f.get("mail", "")) != "":
 			send_mail(str(f["mail"]))                          # the next morning (tests/check_mail.py)
+		for id in _fest_partners():
+			bond_add(int(id), "fest")                          # co-op: a festival together (the host's game counts it)
 		_festival_end()
 		if int(grade[1]) > 0:
 			_toast("Everyone who came: +%d friendship. The pot was %s." % [int(grade[1]), FestivalData.POT_WORDS.get(str(grade[0]), "")])
@@ -8895,6 +9214,7 @@ func _save_game() -> void:
 		if players[id] != me and str(players[id].uuid) != "":
 			coop_saved[players[id].uuid] = players[id].to_dict()
 	cfg.set_value("coop", "players", coop_saved)
+	cfg.set_value("coop", "bond", coop_bond)
 	cfg.save(save_path)
 
 
@@ -8904,6 +9224,8 @@ func _load_game() -> void:
 		return
 	var saved_coop = cfg.get_value("coop", "players", {})
 	coop_saved = saved_coop if saved_coop is Dictionary else {}
+	var saved_bond = cfg.get_value("coop", "bond", {})
+	coop_bond = saved_bond if saved_bond is Dictionary else {}
 	day = int(cfg.get_value("game", "day", 1))
 	credits = int(cfg.get_value("game", "credits", 0))
 	repair_stage = clampi(int(cfg.get_value("game", "repair_stage", 0)), 0, REPAIRS.size())

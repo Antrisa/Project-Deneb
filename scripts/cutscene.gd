@@ -486,7 +486,8 @@ func _test(cond: Dictionary) -> bool:
 	if cond.has("partner"):
 		return world.partner == str(cond["partner"])
 	if cond.has("dating_other"):
-		return world.partner != "" and world.partner != str(cond["dating_other"])
+		# (2 Dec) or you're partners with your co-op partner: every resident's confession is the friendship ending
+		return (world.partner != "" and world.partner != str(cond["dating_other"])) or world.paired()
 	if cond.has("has"):
 		return world._count(str(cond["has"])) > 0
 	if cond.has("pot"):          # how Landing Day's pot came out (main.gd pot_grade): best, great, good, simple, none

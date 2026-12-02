@@ -38,7 +38,10 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	# player can change at the hotel during the day: rooms open or closed, the guests' lunch, the blueprint.
 	# (The hotel's guests, stars and stage change overnight on the host's game and come with the morning's save.)
 	"board_taken_day", "board_done_day", "el_board_taken_day", "el_board_done_day",
-	"hotel.room_open", "hotel.lunch_dish", "hotel.plan"]
+	"hotel.room_open", "hotel.lunch_dish", "hotel.plan",
+	# 2 Dec: the hearts between the two players, whether they're partners and the flat they keep. Only the host's
+	# game changes it (main.gd bond_add, bond_asked); a guest's game asks (bond_ask below).
+	"coop_bond"]
 # Each player's own hangar (Zachary, 29 Nov: "owned ships and upgrades should be separate, so we can fly our own
 # ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
 # and guns, Freya's work on their covered fighter, and their crew. The host's are in the save as always; a guest's
@@ -1054,6 +1057,12 @@ func _chat(text: String) -> void:
 	chat.say(str(line[0]), line[1], str(line[2]))
 	if not mine:
 		world.sfx("click")
+	if mode == "host":                                 # each player's first line of the day (main.gd bond_add)
+		if mine:
+			for other in _others():
+				world.bond_add(int(other), "talk")
+		else:
+			world.bond_add(id, "talk", true)
 
 
 # The host puts a guest off the station (the chat panel's Remove, pressed twice).
@@ -1074,6 +1083,41 @@ func _remove_now(id: int) -> void:
 @rpc("authority", "reliable")
 func _removed() -> void:
 	_put_off = true
+
+
+# ---------------------------------------------------------------- the two players (main.gd "the two players", 2 Dec)
+
+# Guest: have the host's game change your track ("pair" with the flat you keep, or "part").
+func bond_ask(what: String, arg: String = "") -> void:
+	if mode == "guest" and together():
+		_bond_ask.rpc_id(1, what, arg)
+
+
+@rpc("any_peer", "reliable")
+func _bond_ask(what: String, arg: String) -> void:
+	if mode == "host":
+		world.bond_asked(multiplayer.get_remote_sender_id(), what, arg)
+
+
+func pin_offer(to_id: int) -> void:
+	if together():
+		_pin_offer.rpc_id(to_id)
+
+
+@rpc("any_peer", "reliable")
+func _pin_offer() -> void:
+	world.pin_offered(multiplayer.get_remote_sender_id())
+
+
+# "yes", "no", "busy" (in a scene or a talk) or "taken" (with a resident).
+func pin_answer(to_id: int, answer: String) -> void:
+	if together():
+		_pin_answer.rpc_id(to_id, answer)
+
+
+@rpc("any_peer", "reliable")
+func _pin_answer(answer: String) -> void:
+	world.pin_answered(multiplayer.get_remote_sender_id(), answer)
 
 
 # ---------------------------------------------------------------- letters (main.gd send_mail, 2 Dec)

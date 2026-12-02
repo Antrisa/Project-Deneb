@@ -36,7 +36,7 @@ const VALUE := {
 	# the seasonal fish and Moro's fish dishes (30 Nov), and the fish tank
 	"lily_sunfish": 25, "frostfin_dace": 40, "glow_tetra": 45, "rime_sculpin": 80, "amber_darter": 40,
 	"dusk_salmon": 140, "sunscale_pike": 130, "rimefin_cisco": 75,
-	"smoked_trout": 110, "perch_chowder": 120, "carp_cakes": 90, "plank_salmon": 260, "pike_pie": 240, "fish_tank": 260, "oath_crest": 500, "shed_scale": 20, "derby_trophy": 400,
+	"smoked_trout": 110, "perch_chowder": 120, "carp_cakes": 90, "plank_salmon": 260, "pike_pie": 240, "fish_tank": 260, "oath_crest": 500, "shed_scale": 20, "albireo_pin": 100, "derby_trophy": 400,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
 	# them (nobody buys it at full value but the shipping crate: Bram's cousins on the trade lanes)
 	"ice": 6, "nebula_grape": 45, "nebula_wine": 350,
@@ -93,7 +93,9 @@ const STOCK := {
 		# the hotel kitchen's vegetables (29 Nov)
 		["dust_carrot_seeds", 7, ""], ["void_onion_seeds", 10, ""], ["moon_leek_seeds", 14, ""],
 		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
-		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
+		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"],
+		# co-op (2 Dec): the keepsake one player gives the other, once the two have 8 hearts (main.gd, "the two players")
+		["albireo_pin", 500, "coop_pin"]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
 		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
