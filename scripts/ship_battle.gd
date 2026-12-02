@@ -71,6 +71,13 @@ const CREW_ROW := {"walk_down": 0, "walk_up": 1, "walk_right": 2, "idle": 3, "wo
 # Hazards from the rare weapons: rooms on fire and rooms full of gas, by room id: {"t": seconds left, "acc"}.
 var my_fires := {}
 var foe_fires := {}
+# Hull breaches (2 Dec): room id -> {"t": seconds of work left to patch it}. Air rushes out of a breached room
+# (AIR_BREACH a second) until crew working in it (or your drone) patch the hole; their crew see to theirs.
+var my_breaches := {}
+var foe_breaches := {}
+const BREACH_WORK := 5.0        # seconds of one person's work to patch a breach
+const AIR_BREACH := 0.16        # air a second out of a breached room
+static var breach_hint_said := false
 var foe_gas := {}
 var shield_jam := 0.0            # ion on your shields: they don't come back while this runs
 var e_shield_jam := 0.0
@@ -160,6 +167,11 @@ var uplink := false              # S.A.R.A.'s link near the Landing: one extra s
 var oxygen := 100.0
 var weapons: Array = []          # [{"id", "charge", "target", "on"}]
 var selected := -1               # weapon picked and waiting for a target
+# A beam is aimed like FTL's (Zachary, 2 Dec: "beams dont act like FTL where its a line that can target multiple
+# rooms"): click where the cut starts on their ship, then which way it goes; it cuts the weapon's "length" from
+# there, through every room on the way. beam_start is the first click, in their ship's pixels, until the second.
+var beam_start := Vector2(-1, -1)
+var hover_weapon := -1          # the weapon card under the pointer (its effects go in the status line)
 var autofire := false
 var fold := 0.0                  # fold drive charge, 0..100
 var drone_pos := Vector2.ZERO    # in ship-picture pixels
@@ -306,6 +318,8 @@ func _ready() -> void:
 			crew_texes[kind] = ct
 	for wid in ShipData.WEAPONS:
 		var tex: Texture2D = _load_tex("res://art/ships/weapons/%s.png" % wid)
+		if tex == null:
+			tex = _load_tex("res://art/ships/weapons/%s.png" % ShipData.weapon_art(wid))   # a variant: its base's gun
 		if tex != null:
 			weapon_texes[wid] = tex
 	broken_tex = _load_tex(str(ShipData.STARTER.get("interior", "")).replace("interior.png", "interior_broken.png"))
@@ -326,6 +340,8 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	beams.clear()
 	my_fires.clear()
 	foe_fires.clear()
+	my_breaches.clear()
+	foe_breaches.clear()
 	foe_gas.clear()
 	shield_jam = 0.0
 	e_shield_jam = 0.0
@@ -552,6 +568,7 @@ func _lose(why: String) -> void:
 func _calm_tick(delta: float) -> void:
 	for f in foe_fires.keys():
 		foe_fires.erase(f)               # the wreck's fires are no concern of yours
+	foe_breaches.clear()
 	_tick_hazards(delta)
 	_move_drone(delta)
 	_my_crew_tick(delta)
@@ -767,6 +784,7 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 			_fire(w, false)
 			if not autofire:
 				w["target"] = ""
+				w.erase("aim_a")
 		else:
 			if loaded < stages:
 				continue
@@ -949,12 +967,17 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 		if seen > 0:
 			_coop_send("shot", [str(w["id"]), slot, target, seen])
 	if kind == "beam":
-		# a cut across the target room, tilted a little from up-and-down
-		var dir := Vector2.DOWN.rotated(randf_range(-0.6, 0.6))
-		var half: float = float(data.get("length", 40.0)) / 2.0
-		beams.append({"at_player": at_player, "from": from, "a": to - dir * half, "b": to + dir * half, "t": -0.15,
+		# the cut: where you aimed it, or (theirs) the line from the target room that crosses the most rooms
+		var a: Vector2
+		var b: Vector2
+		if not at_player and w.has("aim_a"):
+			a = w["aim_a"]; b = w["aim_b"]
+		else:
+			var cut: Array = _ai_beam(at_player, target, float(data.get("length", 60.0)))
+			a = cut[0]; b = cut[1]
+		beams.append({"at_player": at_player, "from": from, "a": a, "b": b, "t": -0.15,
 			"dmg": int(data["damage"]), "color": data["color"], "hit": randf() * 100.0 >= dodge, "rooms": {}, "said": false,
-			"fire": bool(data.get("fire", false))})
+			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data)})
 		world.sfx("sh_beam", 1.0 if not at_player else 0.85, 0.0 if not at_player else -3.0)
 		return
 	# from and to are ship-picture pixels: from on the firing ship, to on the target.
@@ -975,7 +998,8 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 		shots.append({"from": from, "to": aim + Vector2(randf_range(-3, 3), randf_range(-3, 3)),
 			"t": -0.3 * i, "dmg": int(data["damage"]), "at_player": at_player, "room": room_id, "kind": kind,
 			"ion": float(data.get("ion", 0.0)), "gas": float(data.get("gas", 0.0)),
-			"hit": randf() * 100.0 >= dodge, "color": data["color"], "heavy": int(data["damage"]) >= 3})
+			"hit": randf() * 100.0 >= dodge, "color": data["color"], "heavy": int(data["damage"]) >= 3,
+			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data)})
 	var fire_sound: String = {"missile": "sh_missile", "ion": "sh_ion", "flak": "sh_flak", "poison": "sh_dart"}.get(kind, "sh_laser")
 	world.sfx(fire_sound, randf_range(0.95, 1.05) * (1.0 if not at_player else 0.85), 0.0 if not at_player else -3.0)
 
@@ -1030,6 +1054,25 @@ func _land(s: Dictionary) -> void:
 			_pop(where, "Gas!", Color("b6ff8a"))
 		return
 	_damage(at_player, str(s["room"]), int(s["dmg"]), where)
+	_roll_effects(at_player, str(s["room"]), int(s.get("fire_chance", 0)), int(s.get("breach_chance", 0)), where)
+
+
+# A hit that got through: its odds of starting a fire and of holing the room.
+func _roll_effects(at_player: bool, room_id: String, fire_pc: int, breach_pc: int, where: Vector2) -> void:
+	if result != "" or room_id == "":
+		return
+	if fire_pc > 0 and randi() % 100 < fire_pc:
+		_set_fire(at_player, room_id, where)
+	if breach_pc > 0 and randi() % 100 < breach_pc:
+		_set_breach(at_player, room_id, where)
+
+
+func _set_breach(at_player: bool, room_id: String, where: Vector2) -> void:
+	var holes: Dictionary = my_breaches if at_player else foe_breaches
+	if not holes.has(room_id):
+		_pop(where + Vector2(0, -18), "Hull breach!", Color("dfe8ff"))
+		world.sfx("sh_hull", 0.7 if at_player else 0.8, 0.0 if at_player else -4.0)
+	holes[room_id] = {"t": BREACH_WORK}
 
 
 # A hit on a room: hull, the room's system, its crew. at_player: the hit is on you.
@@ -1071,6 +1114,56 @@ func _damage(at_player: bool, room_id: String, dmg: int, where: Vector2) -> void
 			_win()
 
 
+# Your beam's two clicks: the start (inside one of their rooms), then the way it cuts.
+func _aim_beam(p: Vector2) -> void:
+	var w: Dictionary = weapons[selected]
+	var wd: Dictionary = ShipData.WEAPONS[w["id"]]
+	var local: Vector2 = foe_xf.affine_inverse() * p
+	if beam_start.x < 0.0:
+		for room in foe["rooms"]:
+			if (room["rect"] as Rect2).has_point(local):
+				beam_start = local
+				world.sfx("click", 1.3)
+				return
+		return
+	var dir: Vector2 = (local - beam_start).normalized() if local.distance_to(beam_start) > 2.0 else Vector2.DOWN
+	w["aim_a"] = beam_start
+	w["aim_b"] = beam_start + dir * float(wd.get("length", 60.0))
+	w["target"] = _room_at(foe, beam_start)
+	w["want"] = 1
+	selected = -1
+	beam_start = Vector2(-1, -1)
+	world.sfx("click", 1.2)
+
+
+func _room_at(ship: Dictionary, local: Vector2) -> String:
+	for room in ship["rooms"]:
+		if (room["rect"] as Rect2).has_point(local):
+			return str(room["id"])
+	return ""
+
+
+# A cut picked for a ship firing on its own: from a spot in the target room, the direction (of a dozen tried) whose
+# line crosses the most rooms. at_player: the cut is on your ship.
+func _ai_beam(at_player: bool, target: String, length: float) -> Array:
+	var ship: Dictionary = me_ship if at_player else foe
+	var r: Rect2 = _room(ship["rooms"], target).get("rect", Rect2(_room_center(at_player, target), Vector2.ONE))
+	var start := Vector2(randf_range(r.position.x + 3.0, r.end.x - 3.0), randf_range(r.position.y + 3.0, r.end.y - 3.0))
+	var best_a := start
+	var best_b := start + Vector2.DOWN * length
+	var best := -1
+	for i in range(12):
+		var dir := Vector2.RIGHT.rotated(randf() * TAU)
+		var crossed := {}
+		for k in range(13):
+			var rid: String = _room_at(ship, start + dir * length * k / 12.0)
+			if rid != "":
+				crossed[rid] = true
+		if crossed.size() > best:
+			best = crossed.size(); best_a = start; best_b = start + dir * length
+	return [best_a, best_b]
+
+
 # Beams sweep their line; each room the line crosses takes the damage once, less one per shield layer (shields
 # aren't knocked down). A dodged beam misses altogether.
 func _move_beams(delta: float) -> void:
@@ -1092,7 +1185,7 @@ func _move_beams(delta: float) -> void:
 					if (room["rect"] as Rect2).has_point(p) and not (bm["rooms"] as Dictionary).has(rid):
 						bm["rooms"][rid] = true
 						if not at_player and _mirror():
-							world.link.battle_send("beam", [rid, int(bm["dmg"]), bool(bm.get("fire", false)), p])
+							world.link.battle_send("beam", [rid, int(bm["dmg"]), int(bm.get("fire_chance", 0)), p, int(bm.get("breach_chance", 0))])
 							continue
 						var shield: int = layers if at_player else e_layers
 						var dmg: int = int(bm["dmg"]) - shield
@@ -1103,8 +1196,7 @@ func _move_beams(delta: float) -> void:
 								bm["said"] = true
 						else:
 							_damage(at_player, rid, dmg, where)
-							if bool(bm.get("fire", false)):
-								_set_fire(at_player, rid, where)
+							_roll_effects(at_player, rid, int(bm.get("fire_chance", 0)), int(bm.get("breach_chance", 0)), where)
 		if t < 1.25:
 			left.append(bm)
 	beams = left
@@ -1184,6 +1276,32 @@ func _tick_hazards(delta: float) -> void:
 			if float(f["t"]) <= 0.0:
 				fires.erase(rid)
 				_pop(_on_page(at_player, _room_center(at_player, rid)), "Fire out", DIM)
+	# Breaches: the people working in the room patch them (yours put out a fire there first). Their crew only work
+	# while a breach is theirs to run (not a co-op guest's).
+	for at_player in ([true] if _mirror() else [true, false]):
+		var holes: Dictionary = my_breaches if at_player else foe_breaches
+		var burning: Dictionary = my_fires if at_player else foe_fires
+		for rid in holes.keys():
+			if burning.has(rid):
+				continue
+			var hands := 0
+			if at_player:
+				hands = 1 if drone_room == rid and drone_path.is_empty() else 0
+				for c in my_crew:
+					if _standing(c) and str(c["ship"]) == "me" and str(c["room"]) == rid and not bool(c.get("walking", false)):
+						hands += 1
+			else:
+				for c in e_crew_list:
+					if float(c["hp"]) > 0.0 and str(c["room"]) == rid and str(c.get("ship", "foe")) == "foe" and not bool(c.get("walking", false)):
+						hands += 1
+			if hands <= 0:
+				continue
+			holes[rid]["t"] = float(holes[rid]["t"]) - delta * hands
+			if float(holes[rid]["t"]) <= 0.0:
+				holes.erase(rid)
+				_pop(_on_page(at_player, _room_center(at_player, rid)), "Breach patched", GOOD)
+				if at_player:
+					world.sfx("click", 1.4, -4.0)
 	if _mirror():
 		return                       # their gas, their air and their crew are the host's game's to run
 	for rid in foe_gas.keys():
@@ -1254,6 +1372,9 @@ func _tick_air(at_player: bool, delta: float) -> void:
 	for rid in (my_fires if at_player else foe_fires):
 		if air.has(rid):
 			air[rid] = maxf(0.0, float(air[rid]) - AIR_BURN * delta)
+	for rid in (my_breaches if at_player else foe_breaches):
+		if air.has(rid):
+			air[rid] = maxf(0.0, float(air[rid]) - AIR_BREACH * delta)
 	var mix: float = minf(0.5, AIR_MIX * delta)
 	for d in ship.get("door_list", []):
 		if not bool(d["open"]) and float(d["pass"]) <= 0.0:
@@ -1338,6 +1459,31 @@ func _paint_hazards(at_player: bool, xf: Transform2D, k: float) -> void:
 			var puff: Rect2 = xf * Rect2(r_logical.position + Vector2(((cols - 1) * 0.5 + 0.2) * cell, -0.05 * cell), Vector2(cell, cell) * 0.6)
 			var si: int = int(ms * 5.0 + rid.length()) % 4
 			screen.texture(fx_smoke, puff, Rect2(si * 24, 0, 24, 24), Color(1, 1, 1, 0.9 if burning else 0.55))
+		var holes: Dictionary = my_breaches if at_player else foe_breaches
+		if holes.has(rid):
+			_paint_breach(rr, k, ms, float(holes[rid]["t"]))
+
+
+# A hull breach: a jagged dark hole in the room's floor with frost-white air streaking into it, and a bar for the
+# patching still to do.
+func _paint_breach(rr: Rect2, k: float, ms: float, left: float) -> void:
+	var c: Vector2 = rr.get_center() + Vector2(rr.size.x * 0.18, rr.size.y * 0.12)
+	var r: float = 4.5 * k
+	var pts := PackedVector2Array()
+	for i in range(10):
+		var ang: float = TAU * i / 10.0
+		pts.append(c + Vector2(cos(ang), sin(ang)) * r * (1.0 if i % 2 == 0 else 0.55))
+	screen.polygon(pts, Color(0.03, 0.04, 0.07, 0.95))
+	for i in range(pts.size()):
+		screen.line(pts[i], pts[(i + 1) % pts.size()], Color(0.75, 0.82, 0.9, 0.8), maxf(1.0, k * 0.5))
+	for i in range(5):
+		var ang2: float = TAU * (i / 5.0) + 0.4
+		var f: float = fmod(ms * 1.6 + i * 0.37, 1.0)
+		var from: Vector2 = c + Vector2(cos(ang2), sin(ang2)) * r * (3.2 - 2.2 * f)
+		screen.line(from, from.lerp(c, 0.25), Color(0.86, 0.93, 1.0, 0.75 * (1.0 - f)), maxf(1.0, k * 0.5))
+	var bar := Rect2(c + Vector2(-6.0, r + 3.0) * Vector2(k, 1.0), Vector2(12.0 * k, maxf(1.0, k)))
+	screen.rect(bar, Color(0.1, 0.1, 0.12, 0.7))
+	screen.rect(Rect2(bar.position, Vector2(bar.size.x * (1.0 - clampf(left / BREACH_WORK, 0.0, 1.0)), bar.size.y)), GOOD)
 
 
 # Blasts where shots land on a hull.
@@ -1421,7 +1567,7 @@ func _move_drone(delta: float) -> void:
 		return
 	var here: Dictionary = _room(me_ship["rooms"], drone_room)
 	var sname: String = str(here.get("sys", ""))
-	if sname != "" and sys.has(sname) and int(sys[sname]["damage"]) > 0:
+	if sname != "" and sys.has(sname) and int(sys[sname]["damage"]) > 0 and not my_breaches.has(drone_room) and not my_fires.has(drone_room):
 		drone_work += delta * slow
 		if drone_work >= ShipData.DRONE_REPAIR_TIME:
 			drone_work = 0.0
@@ -1599,8 +1745,13 @@ func _enemy_crew(delta: float) -> void:
 		elif not want and bool(d.get("vented", false)) and not foe_fires.has(vr):
 			d["open"] = false
 			d["vented"] = false
-	# Fires: someone goes to put out each one nobody is seeing to (never the pilot), unless it's being vented.
-	for rid_f in foe_fires.keys():
+	# Fires and breaches: someone goes to put out each fire and patch each hole nobody is seeing to (never the
+	# pilot), unless the room is being vented.
+	var trouble: Array = foe_fires.keys()
+	for rid_h in foe_breaches.keys():
+		if not trouble.has(rid_h):
+			trouble.append(rid_h)
+	for rid_f in trouble:
 		if bool(_airlock_of(foe, str(rid_f)).get("vented", false)):
 			continue
 		var covered_f := false
@@ -1634,7 +1785,8 @@ func _enemy_crew(delta: float) -> void:
 			c3["target"] = c3["home"]
 		if str(c3["task"]) == "repair":
 			var tsys: String = str(_room(foe["rooms"], str(c3["target"])).get("sys", ""))
-			if (not e_sys.has(tsys) or int(e_sys[tsys]["damage"]) <= 0) and not foe_fires.has(str(c3["target"])):
+			if (not e_sys.has(tsys) or int(e_sys[tsys]["damage"]) <= 0) and not foe_fires.has(str(c3["target"])) \
+					and not foe_breaches.has(str(c3["target"])):
 				c3["task"] = "station"
 				c3["target"] = c3["home"]
 		# Cell to cell through the doors (Zachary, 22 Nov: crew move tile to tile), to a free cell of the room;
@@ -1703,6 +1855,14 @@ func _room_words(room: Dictionary) -> String:
 
 
 func _tutorial_hints() -> void:
+	if not my_breaches.is_empty() and not breach_hint_said:
+		breach_hint_said = true
+		paused = true
+		world._say("Sara", [
+			"Hull breach! That room's air is pouring out through the hole.",
+			"Send someone in to patch it, or the drone. Shut the doors round it to keep the rest of the air in.",
+		])
+		return
 	if not my_fires.is_empty() and not fire_hint_said:
 		fire_hint_said = true
 		paused = true
@@ -1804,6 +1964,7 @@ func _pick_weapon(i: int) -> void:
 	if _eff(sys, "weapons") < cost:
 		_add_power("weapons")
 	selected = i if selected != i else -1
+	beam_start = Vector2(-1, -1)
 	drone_selected = false
 	crew_sel = -1
 	pod_aim = false
@@ -1856,6 +2017,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 			_pick_weapon(i)
 		elif str(weapons[i]["id"]) != "":
 			weapons[i]["target"] = ""
+			weapons[i].erase("aim_a")
 			weapons[i]["on"] = false
 			if selected == i:
 				selected = -1
@@ -1894,11 +2056,15 @@ func _click(id: String, p: Vector2, button: int) -> void:
 			return
 	if right:
 		selected = -1
+		beam_start = Vector2(-1, -1)
 		drone_selected = false
 		crew_sel = -1
 		pod_aim = false
 		return
 	# a room on their ship: aim
+	if selected >= 0 and str(ShipData.WEAPONS[weapons[selected]["id"]].get("type", "")) == "beam":
+		_aim_beam(p)
+		return
 	if selected >= 0:
 		for room in foe["rooms"]:
 			if (foe_xf * (room["rect"] as Rect2)).has_point(p):
@@ -2516,8 +2682,8 @@ func _my_crew_tick(delta: float) -> void:
 		var rid: String = str(c["room"])
 		if on_me:
 			var sname: String = str(_room(me_ship["rooms"], rid).get("sys", ""))
-			if my_fires.has(rid):
-				continue
+			if my_fires.has(rid) or my_breaches.has(rid):
+				continue                 # the fire, then the hole, before the system
 			if sys.has(sname) and int(sys[sname]["damage"]) > 0:
 				c["work"] = float(c["work"]) + delta * float(c.get("repair_x", 1.0))
 				if float(c["work"]) >= REPAIR_TIME:
@@ -2929,6 +3095,8 @@ func _pose_of(c: Dictionary, ship: Dictionary, fires: Dictionary) -> Array:
 	if fires.has(str(c["room"])) and at_home:
 		var mid: Vector2 = (room.get("rect", Rect2()) as Rect2).get_center()
 		return ["extinguish", int(t * 8.0) % 4, mid.x < (c["pos"] as Vector2).x - 1.0]
+	if at_home and (my_breaches if is_same(ship, me_ship) else foe_breaches).has(str(c["room"])):
+		return ["repair", int(t * 6.0) % 4, false]      # patching the hole
 	if float(c.get("work", 0.0)) > 0.0:
 		if not at_home:
 			# boarders smashing the room's system: punching, toward the console if there is one
@@ -3637,6 +3805,7 @@ func _paint_enemy() -> void:
 		if (pod_aim or (crew_sel >= 0 and str(my_crew[crew_sel]["ship"]) == "foe")) and rr.has_point(s.mouse):
 			s.outline(rr, GOOD)
 	_paint_hazards(false, xf, k)
+	_paint_beam_aims(xf)
 	_paint_guns(foe, e_weapons, xf)
 	if enemy_frame_tex != null and enemy_inside != null:
 		s.texture_xf(enemy_frame_tex, _art_xf(foe, xf))
@@ -3993,6 +4162,23 @@ func _paint_beams() -> void:
 			screen.circle(p, 3.0 + 2.0 * wob, Color(1, 0.9, 0.6, 0.9))
 
 
+# Your beams' cuts on their ship: each aimed beam's line, faint, and the one you're aiming following the mouse.
+func _paint_beam_aims(xf: Transform2D) -> void:
+	for w in weapons:
+		if w.has("aim_a") and str(w["target"]) != "":
+			var col: Color = ShipData.WEAPONS[w["id"]]["color"]
+			screen.line(xf * (w["aim_a"] as Vector2), xf * (w["aim_b"] as Vector2), Color(col, 0.55), 2.0)
+			screen.rect(Rect2(xf * (w["aim_a"] as Vector2) - Vector2(2, 2), Vector2(4, 4)), col)
+	if selected >= 0 and beam_start.x >= 0.0:
+		var wd: Dictionary = ShipData.WEAPONS[weapons[selected]["id"]]
+		var a: Vector2 = xf * beam_start
+		var to: Vector2 = screen.mouse
+		var dir: Vector2 = (to - a).normalized() if to.distance_to(a) > 2.0 else Vector2.DOWN
+		var b: Vector2 = a + dir * float(wd.get("length", 60.0)) * _ship_scale(false)
+		screen.line(a, b, Color(wd["color"], 0.9), 2.0)
+		screen.rect(Rect2(a - Vector2(2, 2), Vector2(4, 4)), wd["color"])
+
+
 func _paint_reactor() -> void:
 	var s := screen
 	var r := Rect2(53, 297, 206, 83)
@@ -4057,6 +4243,7 @@ func _powered_weapons() -> Array:
 func _paint_weapons() -> void:
 	var s := screen
 	var powered: Array = _powered_weapons()
+	hover_weapon = -1
 	var r := Rect2(264, 297, 296 + wide, 83)
 	s.panel(r, "blaster", "Weapons")
 	# Autofire (V): each charged weapon fires on its own at the room it was last aimed at (Zachary, 22 Nov: a
@@ -4100,7 +4287,8 @@ func _paint_weapons() -> void:
 			if not bool(powered[i]):
 				note = "NEEDS %d POWER" % cost
 			elif selected == i:
-				note = "AIM: CLICK A ROOM"
+				note = ("AIM: CLICK WHICH WAY" if beam_start.x >= 0.0 else "AIM: CLICK WHERE IT STARTS") if str(data.get("type", "")) == "beam" \
+						else "AIM: CLICK A ROOM"
 			elif str(w["target"]) != "":
 				note = "AIMED"
 			if data.has("stages") and bool(powered[i]) and selected != i:
@@ -4114,6 +4302,7 @@ func _paint_weapons() -> void:
 		s.text_fit(card.position.x + 6, card.position.y + 33, card.size.x - 12, note, "micro", OCHRE if charged and on else MUTED)
 		if s.hovering(card) and selected != i:
 			s.outline(card, ORANGE)
+			hover_weapon = i
 		s.hit("weapon/%d" % i, card)
 
 
@@ -4176,8 +4365,15 @@ func _paint_status() -> void:
 		line = "Click a room to send %s there. Right click or Esc to cancel." % str(my_crew[crew_sel]["name"])
 	elif drone_selected:
 		line = "Click a bay on your ship to send the drone there."
+	elif selected >= 0 and str(ShipData.WEAPONS[weapons[selected]["id"]].get("type", "")) == "beam":
+		line = ("Now click which way the %s cuts. Right click to cancel." if beam_start.x >= 0.0 else "Click where the %s's cut starts, inside one of their rooms.") \
+				% str(ShipData.WEAPONS[weapons[selected]["id"]]["name"])
 	elif selected >= 0:
 		line = "Click a room on their ship to aim the %s." % str(ShipData.WEAPONS[weapons[selected]["id"]]["name"])
+	elif hover_weapon >= 0 and hover_weapon < weapons.size() and str(weapons[hover_weapon]["id"]) != "":
+		var hw: Dictionary = ShipData.WEAPONS[weapons[hover_weapon]["id"]]
+		var odds: String = ShipData.effect_words(hw)
+		line = "%s: %s" % [str(hw["name"]), str(hw.get("about", ""))] + ("   (%s)" % odds.to_lower() if odds != "" else "")
 	s.shift(shift_left)
 	s.status(line, col)
 	s.shift(Vector2.ZERO)
@@ -4317,7 +4513,7 @@ func _coop_my_state() -> Dictionary:
 		if bool(pd["mine"]):
 			flying.append([float(pd["t"]), str(pd["room"])])
 	return {"hull": hull, "hull_max": hull_max, "layers": layers, "uplink": uplink, "sys": sys, "w": weapons,
-		"fires": my_fires, "air": my_air, "crew": my_crew, "crew_mode": crew_mode, "boardable": boardable, "drone": drone_pos,
+		"fires": my_fires, "breaches": my_breaches, "air": my_air, "crew": my_crew, "crew_mode": crew_mode, "boardable": boardable, "drone": drone_pos,
 		"drone_room": drone_room, "drone_work": drone_work, "doors": doors, "lose_t": lose_t, "jump_t": jump_t,
 		"pods": flying, "sd": bool(fight.get("self_defence", false))}
 
@@ -4332,7 +4528,7 @@ func _coop_foe_state() -> Dictionary:
 		if not bool(pd["mine"]):
 			flying.append([float(pd["t"]), pd["from"], str(pd["room"]), str(pd.get("side", "me"))])
 	return {"hull": e_hull, "layers": e_layers, "jam": e_shield_jam, "sys": e_sys, "w": e_weapons, "crew": e_crew_list,
-		"fires": foe_fires, "gas": foe_gas, "air": foe_air, "doors": doors, "flee": e_flee, "asked": surrender_asked,
+		"fires": foe_fires, "breaches": foe_breaches, "gas": foe_gas, "air": foe_air, "doors": doors, "flee": e_flee, "asked": surrender_asked,
 		"repair": e_room_repair, "pods": flying, "pod_t": e_pod_charge}
 
 
@@ -4346,6 +4542,7 @@ func _coop_take_foe(st: Dictionary) -> void:
 	e_weapons = st["w"]
 	e_crew_list = st["crew"]
 	foe_fires = st["fires"]
+	foe_breaches = st.get("breaches", {})
 	foe_gas = st["gas"]
 	foe_air = st["air"]
 	e_flee = float(st["flee"])
@@ -4468,8 +4665,8 @@ func coop_got(what: String, args: Array) -> void:
 				shield_hits.append({"mine": false, "pos": _shield_edge(false, where), "t": 0.0})
 			else:
 				_damage(false, str(args[0]), raw - e_layers, where)
-				if bool(args[2]):
-					_set_fire(false, str(args[0]), where)
+				var fire_pc: int = (100 if bool(args[2]) else 0) if typeof(args[2]) == TYPE_BOOL else int(args[2])
+				_roll_effects(false, str(args[0]), fire_pc, int(args[4]) if args.size() > 4 else 0, where)
 		"fx":
 			for item in args[0]:
 				var at: Vector2 = foe_xf * (item[1] as Vector2)
@@ -4781,7 +4978,7 @@ func _coop_aboard(what: String, rid: String) -> void:
 # Your partner's ship, in its window under yours: _paint_my_window, with their ship in your ship's place while it
 # paints. Nothing in it can be clicked.
 const PARTNER_SWAP := ["MY_WIN", "my_xf", "me_ship", "ship_tex", "interior_tex", "my_frame_tex", "broken_tex", "my_chips",
-	"hull", "hull_max", "layers", "uplink", "sys", "weapons", "my_fires", "my_air", "my_crew", "crew_mode", "crew_sel",
+	"hull", "hull_max", "layers", "uplink", "sys", "weapons", "my_fires", "my_breaches", "my_air", "my_crew", "crew_mode", "crew_sel",
 	"drone_pos", "drone_room", "drone_work", "drone_selected", "jump_t", "lose_t", "shake", "shield_hits", "win_label"]
 
 func _paint_partner_window() -> void:
@@ -4801,7 +4998,7 @@ func _paint_partner_window() -> void:
 		"ship_tex": partner_tex.get("ship"), "interior_tex": partner_tex.get("interior"),
 		"my_frame_tex": partner_tex.get("frame"), "broken_tex": partner_tex.get("broken"), "my_chips": [],
 		"hull": int(st["hull"]), "hull_max": int(st["hull_max"]), "layers": int(st["layers"]), "uplink": bool(st["uplink"]),
-		"sys": st["sys"], "weapons": st["w"], "my_fires": st["fires"], "my_air": st["air"], "my_crew": st["crew"],
+		"sys": st["sys"], "weapons": st["w"], "my_fires": st["fires"], "my_breaches": st.get("breaches", {}), "my_air": st["air"], "my_crew": st["crew"],
 		"crew_mode": bool(st["crew_mode"]), "crew_sel": -1, "drone_pos": st["drone"], "drone_room": str(st["drone_room"]),
 		"drone_work": float(st["drone_work"]), "drone_selected": false, "jump_t": float(st["jump_t"]),
 		"lose_t": float(st["lose_t"]), "shake": 0.0, "shield_hits": partner_hits,

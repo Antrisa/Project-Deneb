@@ -24,21 +24,29 @@ const CELL := 24.0                 # one room cell, in ship-picture pixels (one 
 # will order crew around on bigger ships. It repairs the bay it is in. In a working bay it boosts that system.
 const DRONE_BOOST := {"shields": "shields recharge 25% faster", "weapons": "weapons charge 15% faster", "engines": "+5% evasion"}
 
+# Effects (Zachary, 2 Dec: "like FTL i want each weapon to have a percentage chance for diferent effects like fire and
+# hull breach, so we can have special varients"): "fire_chance" and "breach_chance", in a hundred, rolled for each
+# room a hit damages (a beam rolls for every room it cuts). A breach is a hole in the room: its air rushes out until
+# crew (or your drone) patch it. Missing keys fall back to the type's odds in EFFECT_ODDS; "fire": true means 100.
+# Variants ("variant_of": the weapon it's a version of) use that weapon's art unless they have their own ("art").
+# "event": not sold in stores; given by space events and quests.
+const EFFECT_ODDS := {"laser": [10, 0], "missile": [20, 20], "beam": [0, 0], "flak": [5, 5], "special": [20, 20]}
+
 const WEAPONS := {
 	"burst_laser": {"name": "Burst laser", "type": "laser", "shots": 2, "damage": 1, "charge": 9.0, "power": 2, "color": Color("ff6a5a"),
 		"price": 70, "about": "Two quick shots. The first strips a shield layer; the second gets through."},
 	"rabble_laser": {"name": "Chernobog laser", "type": "laser", "shots": 1, "damage": 1, "charge": 11.0, "power": 1, "color": Color("7dff8a"),
 		"price": 35, "about": "Cheap, light, and everywhere the Chernobog go. Better in pairs."},
-	"heavy_laser": {"name": "Heavy laser", "type": "laser", "shots": 1, "damage": 2, "charge": 14.0, "power": 1, "color": Color("b6ff5a"),
+	"heavy_laser": {"name": "Heavy laser", "fire_chance": 30, "breach_chance": 10, "type": "laser", "shots": 1, "damage": 2, "charge": 14.0, "power": 1, "color": Color("b6ff5a"),
 		"price": 90, "about": "One slow, hard-hitting shot. Best once their shields are down."},
 	# Missiles (Zachary, 21 Nov: lasers, missiles and beams): straight through shields, but each shot uses one of
 	# your missiles (enemies have their own). Beams: a slow line cut across rooms; every room on the line takes the
 	# damage, less one for each shield layer, and beams don't knock shields down. "length": the cut, in cell px.
-	"missile_launcher": {"name": "Missile launcher", "type": "missile", "shots": 1, "damage": 2, "charge": 12.0, "power": 1,
+	"missile_launcher": {"name": "Missile launcher", "fire_chance": 20, "breach_chance": 20, "type": "missile", "shots": 1, "damage": 2, "charge": 12.0, "power": 1,
 		"color": Color("ffb04a"), "ammo": 1, "price": 65, "about": "Goes straight through shields. Uses one missile a shot."},
-	"cutting_beam": {"name": "Cutting beam", "type": "beam", "shots": 1, "damage": 1, "charge": 12.0, "power": 1, "length": 40.0,
+	"cutting_beam": {"name": "Cutting beam", "type": "beam", "shots": 1, "damage": 1, "charge": 12.0, "power": 1, "length": 60.0,
 		"color": Color("ff5a5a"), "price": 50, "about": "Cuts a line across their rooms. Any shield stops it, so knock them down first."},
-	"heavy_beam": {"name": "Heavy beam", "type": "beam", "shots": 1, "damage": 2, "charge": 16.0, "power": 3, "length": 56.0,
+	"heavy_beam": {"name": "Heavy beam", "fire_chance": 10, "breach_chance": 0, "type": "beam", "shots": 1, "damage": 2, "charge": 16.0, "power": 3, "length": 84.0,
 		"color": Color("ffd34a"), "price": 110, "about": "A long, hot cut across rooms. Each shield layer takes 1 off its damage."},
 	# Rare weapons with special effects (Zachary, 21 Nov: "a couple more weapons with rare effects"). "rare": sold
 	# by special merchants (Ooma, when she comes) and found in events; the Moogli trader carries them for now.
@@ -49,7 +57,7 @@ const WEAPONS := {
 	# across on fire (fire damages the system and hurts the crew until it burns out or is put out). Flak: shards
 	# that scatter over the rooms round the target. Chain laser: each volley in a row charges "chain" faster (two
 	# steps at most; it resets when unpowered).
-	"twin_missile": {"name": "Twin missile", "type": "missile", "shots": 1, "damage": 2, "charge": 9.0, "stages": 2, "power": 2,
+	"twin_missile": {"name": "Twin missile", "fire_chance": 20, "breach_chance": 30, "type": "missile", "shots": 1, "damage": 2, "charge": 9.0, "stages": 2, "power": 2,
 		"color": Color("ffb04a"), "ammo": 1, "rare": true, "price": 130,
 		"about": "Loads two missiles. Fire one as soon as it's in, or wait and fire both."},
 	"ion_blast": {"name": "Ion blast", "type": "ion", "shots": 1, "damage": 0, "ion": 6.0, "charge": 8.0, "power": 1,
@@ -58,19 +66,67 @@ const WEAPONS := {
 	"toxin_dart": {"name": "Toxin dart", "type": "poison", "shots": 1, "damage": 0, "gas": 6.0, "charge": 11.0, "power": 1,
 		"color": Color("9cff5a"), "rare": true, "price": 80,
 		"about": "Fills a room with gas that hurts the crew inside. Shields stop it."},
-	"fire_beam": {"name": "Fire beam", "type": "beam", "shots": 1, "damage": 0, "fire": true, "charge": 14.0, "power": 2, "length": 48.0,
+	"fire_beam": {"name": "Fire beam", "type": "beam", "shots": 1, "damage": 0, "fire": true, "charge": 14.0, "power": 2, "length": 72.0,
 		"color": Color("ff8a2a"), "rare": true, "price": 95,
 		"about": "Sets every room it cuts across on fire. Any shield stops it."},
-	"flak_cannon": {"name": "Flak cannon", "type": "flak", "shots": 3, "damage": 1, "charge": 13.0, "power": 2,
+	"flak_cannon": {"name": "Flak cannon", "fire_chance": 10, "breach_chance": 5, "type": "flak", "shots": 3, "damage": 1, "charge": 13.0, "power": 2,
 		"color": Color("e0c8a0"), "rare": true, "price": 85,
 		"about": "Three shards that scatter over nearby rooms. Great for stripping shields."},
 	"chain_laser": {"name": "Chain laser", "type": "laser", "shots": 2, "damage": 1, "charge": 12.0, "chain": 0.25, "power": 2,
 		"color": Color("45e1d5"), "rare": true, "price": 95,
 		"about": "Two shots. Charges faster with every volley in a row."},
+	# Variants (2 Dec): stronger or stranger versions of the guns above, for events, quests and rare stores. They
+	# borrow the art of the weapon they're a version of.
+	"burst_laser_2": {"name": "Burst laser II", "variant_of": "burst_laser", "type": "laser", "shots": 3, "damage": 1, "charge": 12.0,
+		"power": 3, "fire_chance": 10, "breach_chance": 0, "color": Color("ff7a6a"), "rare": true, "price": 140,
+		"about": "Three quick shots. Strips two shield layers and still gets one through."},
+	"breach_laser": {"name": "Breaching laser", "variant_of": "heavy_laser", "type": "laser", "shots": 1, "damage": 1, "charge": 12.0,
+		"power": 2, "fire_chance": 0, "breach_chance": 90, "color": Color("8ad8ff"), "rare": true, "event": true, "price": 120,
+		"about": "A Terran boarding-yard cutter. Light, but almost every hit holes the room and lets the air out."},
+	"incendiary_laser": {"name": "Incendiary laser", "variant_of": "rabble_laser", "type": "laser", "shots": 1, "damage": 1, "charge": 11.0,
+		"power": 1, "fire_chance": 60, "breach_chance": 0, "color": Color("ffa04a"), "rare": true, "price": 85,
+		"about": "A Chernobog favourite, loaded with burning slugs. Most hits start a fire."},
+	"hull_missile": {"name": "Hull-buster missile", "variant_of": "missile_launcher", "type": "missile", "shots": 1, "damage": 3,
+		"charge": 16.0, "power": 2, "fire_chance": 10, "breach_chance": 60, "ammo": 1, "color": Color("ff8a4a"), "rare": true, "event": true,
+		"price": 150, "about": "Straight through shields and through the hull behind them. Uses one missile."},
+	"pike_beam": {"name": "Pike beam", "variant_of": "heavy_beam", "type": "beam", "shots": 1, "damage": 1, "charge": 13.0, "power": 2,
+		"length": 120.0, "fire_chance": 0, "breach_chance": 15, "color": Color("c8a0ff"), "rare": true, "event": true, "price": 130,
+		"about": "A very long, thin cut. Weak, but it can reach right across a ship, and now and then it holes a room."},
 	# Ivan's overcharged gun (phase 2). Needs no power; a hit on his weapons room drains its charge.
-	"ivan_cannon": {"name": "Overcharged cannon", "type": "special", "shots": 1, "damage": 3, "charge": 16.0, "power": 0, "color": Color("ffd34a"),
+	"ivan_cannon": {"name": "Overcharged cannon", "fire_chance": 30, "breach_chance": 30, "type": "special", "shots": 1, "damage": 3, "charge": 16.0, "power": 0, "color": Color("ffd34a"),
 		"price": 0, "about": "Ivan's. Not for sale."},
 }
+
+# A weapon's odds, in a hundred, of starting a fire and of breaching the hull where it hits.
+static func fire_chance(wd: Dictionary) -> int:
+	if wd.has("fire_chance"):
+		return int(wd["fire_chance"])
+	if bool(wd.get("fire", false)):
+		return 100
+	return int((EFFECT_ODDS.get(str(wd.get("type", "laser")), [0, 0]) as Array)[0])
+
+
+static func breach_chance(wd: Dictionary) -> int:
+	if wd.has("breach_chance"):
+		return int(wd["breach_chance"])
+	return int((EFFECT_ODDS.get(str(wd.get("type", "laser")), [0, 0]) as Array)[1])
+
+
+# The picture a weapon uses: its own, or the one of the weapon it's a version of.
+static func weapon_art(wid: String) -> String:
+	var wd: Dictionary = WEAPONS.get(wid, {})
+	return str(wd.get("art", wd.get("variant_of", wid)))
+
+
+# One line about a weapon's effects, for stores and the battle screen ("" when it has none).
+static func effect_words(wd: Dictionary) -> String:
+	var bits: Array = []
+	if fire_chance(wd) > 0:
+		bits.append("FIRE %d%%" % fire_chance(wd))
+	if breach_chance(wd) > 0:
+		bits.append("BREACH %d%%" % breach_chance(wd))
+	return "   ".join(bits)
+
 
 # Stores (Zachary, 21 Nov: a trading window like FTL's). Prices are first guesses: fuel, missiles and drone
 # parts each, hull repair per point. Weapons sell back for half.
@@ -90,11 +146,11 @@ const STORES := {
 		"markup": 1.0, "fuel": 6, "missiles": 12, "drone_parts": 10, "repair": 8, "sells_at": 1.8,
 		"goods": ["coil_wire", "lithium_cell", "rare_earths", "hull_plate"],
 		"augments": ["salvage_arm", "fuel_recycler"], "buys": {"*": 1.0}},
-	"collective_market": {"name": "Collective market", "weapons": ["heavy_beam", "ion_blast", "missile_launcher", "burst_laser"],
+	"collective_market": {"name": "Collective market", "weapons": ["heavy_beam", "ion_blast", "missile_launcher", "burst_laser", "burst_laser_2"],
 		"markup": 1.1, "fuel": 7, "missiles": 11, "drone_parts": 8, "repair": 9, "sells_at": 2.0,
 		"goods": ["helium_3", "rare_earths", "circuit_board", "lithium_cell"],
 		"augments": ["coil_tune", "nano_patch"], "buys": {"*": 1.0, "rare_earths": 1.3, "helium_3": 1.3, "cobalt_60": 1.3, "void_sapphire": 1.2}},
-	"pirate_fence": {"name": "Pirate fence", "weapons": ["rabble_laser", "flak_cannon", "missile_launcher", "heavy_laser"],
+	"pirate_fence": {"name": "Pirate fence", "weapons": ["rabble_laser", "flak_cannon", "missile_launcher", "heavy_laser", "incendiary_laser"],
 		"markup": 1.2, "fuel": 8, "missiles": 9, "drone_parts": 12, "repair": 10, "sells_at": 2.5,
 		"goods": ["cobalt_60", "void_sapphire", "circuit_board"],
 		"augments": ["salvage_arm", "stealth"], "buys": {"*": 1.5}},

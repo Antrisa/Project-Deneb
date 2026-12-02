@@ -321,6 +321,8 @@ func _paint_slot(k: int, slot: Array, r: Rect2) -> void:
 		s.outline(r, ORANGE, 2.0)
 	var pic := Rect2(r.position + Vector2(25, 10), Vector2(48, 48))
 	var pic_path := "res://art/ships/store/%s.png" % wid
+	if not ResourceLoader.exists(pic_path):
+		pic_path = "res://art/ships/store/%s.png" % ShipData.weapon_art(wid)      # a variant: its base's picture
 	if ResourceLoader.exists(pic_path):
 		s.texture(load(pic_path), pic)
 	else:
@@ -453,11 +455,14 @@ func _paint_details(slots: Array) -> void:
 		"%d SHOT%s OF %d DAMAGE" % [int(w["shots"]), "S" if int(w["shots"]) > 1 else "", int(w["damage"])],
 		"CHARGES IN %.0f SECONDS" % float(w["charge"]),
 	]
+	if ShipData.effect_words(w) != "":
+		lines.append(ShipData.effect_words(w))
 	for i in range(lines.size()):
-		s.text(486, 112 + i * 14, str(lines[i]), "micro", INK)
+		s.text(486, 112 + i * 14, str(lines[i]), "micro", OCHRE if i == 3 else INK)
 	var about: Array = s.wrap_lines(str(w.get("about", "")), 219, "label")
-	for i in range(mini(4, about.size())):
-		s.text(486, 160 + i * 16, about[i], "label", MUTED)
+	var top: float = 112.0 + lines.size() * 14.0 + 6.0
+	for i in range(mini(4 if lines.size() <= 3 else 3, about.size())):
+		s.text(486, top + i * 16, about[i], "label", MUTED)
 	s.solid_button("deal", Rect2(486, 250, 219, 24), ("Sell for %d" if selling else "Buy for %d") % int(slots[picked][1]))
 
 
