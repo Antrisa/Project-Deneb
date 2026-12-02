@@ -9,6 +9,14 @@ Zachary, 30 Nov: "i want to redo ships and weapons and animations make a handoff
 
 The new ships are designed from their floor plans (Zachary: "we will design the ship around the hull").
 
+**And everything else in space** (Zachary: "i want to redo old art aswell" ... "add all"):
+- the Chernobog repaints (batch H);
+- the crew (batch I);
+- the event pictures (batch J), which had their own pack;
+- the backdrops and their planets (batch K).
+
+The Shuttle Bay's picture of your ship is remade by the import from the new fighter hull, so it has no prompt.
+
 Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). This pack is for redrawing it in ChatGPT so it looks like FTL: hand-made, high-resolution pixel art with real depth. ChatGPT draws the pictures, and a script fixes what ChatGPT gets wrong (size, background, the pink edge, frame spacing) and puts them in the game. Claude's tools then rebuild everything that has to match the new art exactly: the cut-away interiors and the pieces ships break into.
 
 **Start with `catalog/index.html`.** It shows everything in the game now: every ship (hull, Chernobog repaint, cut-away, break-up pieces), every gun's 6-frame animation playing, the effects and shots animating, the crew sheets, the event pictures and the backdrops.
@@ -34,6 +42,10 @@ Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). 
 | E | Fire, smoke, the missile and the two boarding pods | 5 |
 | F | **New ships, designed from their floor plans:** Duelist's Fang (Zaa'sh), Hearthbarge (Collective, a hollow ring round a cargo well), Yard Breacher (Terran, a cross), Long Wren (Ervani, an arrowhead), Seedship Hymn (the Custodian mystery ship) and the Glass warden (the Custodian guardian, an enemy) | 6 |
 | G | **New guns**, each with its store icon: Burst laser II, Breaching laser, Incendiary laser, Hull-buster missile, Pike beam, and the three Custodian guns (Prism lance, Choir emitter, Seed shard). Then the glass mote. | 17 |
+| H | **Chernobog repaints** of the 8 culture ships. Do these after batch C: attach your new hull from C, and ChatGPT repaints it as a pirate-captured ship. | 8 |
+| I | **Crew:** you, Freya, Ana, hired humans, Chernobog pirates, Terran marines and the six alien peoples. Each is one sheet of 20 frames in a 5 &times; 4 grid. | 12 |
+| J | **Event pictures:** the supply cache, the nav beacon, the prayer buoy, the pirate market, the solar flare. Attach `refs/style_ships.png` with each. | 5 |
+| K | **Backdrops:** the 12 scenes fights are fought in front of. Then the 3 planets the story's space scenes use. | 15 |
 
 **Do batch A first** and check it in the game before the rest. If ChatGPT can't hold the style across a batch, start a new chat.
 
@@ -59,6 +71,24 @@ These have never had a picture, so ChatGPT designs them rather than redrawing th
   - It also makes the break-up pieces.
 - **The glass mote** is the warden's crew: a small floating glass seed, 4 frames bobbing. The import uses those 4 frames for every row of a crew sheet, since it floats rather than walks.
 
+## Crew (batch I)
+
+The game's crew sheet has 12 animations, too many to ask for. ChatGPT draws 20 frames instead, in a grid of 5 rows of 4:
+
+| Row | Frames |
+|---|---|
+| 1 | Walking toward you |
+| 2 | Walking away |
+| 3 | Walking right |
+| 4 | Standing; at a console from behind; at a console from the side; kneeling to repair |
+| 5 | Knocked out; punching; fire extinguisher; pistol |
+
+The reference shows the character as they are now, in that grid. The import cuts the grid and shrinks everyone to the height crew stand at now, with their feet in the same place. It then spreads the frames over the game's 12 rows: idle and working bob a pixel, and fighting and shooting alternate with the side-on stance.
+
+## Backdrops (batch K)
+
+These fill the whole picture, with no magenta. Big things stay at the edges and in the corners, as now, because the two ships are drawn over the middle of each half. The import crops each to 640 &times; 360, then remakes the faded copies the fights use.
+
 ## What to check before saving
 
 - **Ships face right:** nose on the right, engines on the left, seen straight from above. No engine flames (the game adds them).
@@ -75,9 +105,8 @@ These come from Claude's tools, so leave them out:
 - **The cut-aways** (`interior.png`: rooms, walls, consoles) and the dark frame round the rooms. The import lays the existing rooms over the new hull.
 - **The break-up pieces** (`gib_N.png`) and your fighter's chips: re-cut from the new hulls automatically.
 - **Engine flames, shields, doors, crew, room icons, laser bolts and beams:** the game draws them.
-- **The Chernobog repaints** of the culture ships (`hull_rabble.png`): they keep their current art. If you want them redrawn too, ask ChatGPT for the same ship "repainted by Chernobog pirates: rust, red stripes, welded patches, spikes", save it as `<ship>_hull_rabble.png`, and the import takes it.
-- **Crew sheets:** they're character art and have their own handoff.
-- **The event pictures:** they have their own pack (`docs/SPACE_ART_HANDOFF.md`).
+- **The faded backdrops** (`backdrops/far/`), the copies the fights use so the ships stand out: the import remakes them from the new backdrops.
+- **The Shuttle Bay's picture of your ship** (`art/lunar/player_ship.png`): the import shrinks the new fighter hull to the bay's size and makes its four repair stages from it (wrecked, two half-repaired with grey primer on new parts, whole).
 
 ## Bringing the pictures in
 
@@ -95,12 +124,15 @@ For each picture it:
 3. **Store icons:** fits them to 48 &times; 48.
 4. **Effects:** cuts the strip into frames and fits them (fire and smoke 24 &times; 24, sitting on the floor of the cell; the hit 48 &times; 48).
 5. **Shots:** the missile to 3 frames of 16 &times; 8 with a flickering flame added; the pods to 116 &times; 22.
+6. **Crew** (`<kind>_crew.png`): cut from the 5 &times; 4 grid and made into the 12-row crew sheet.
+7. **Event pictures** (`<name>_event.png`): fitted to their place on the event screen, as the event pack's import did, with the lamp found again for the ones that blink.
+8. **Backdrops** (`<name>_backdrop.png`): cropped to 640 &times; 360, and the faded copies remade. **Planets** (`<name>_prop.png`): fitted to the old size.
+9. **Your fighter** (`starter_hull.png`): also remakes the Shuttle Bay's picture of your ship.
 
 After any ship, it re-cuts every ship's break-up pieces. `--mounts` also moves the gun mounts onto the new hull edges (it edits `scripts/ship_data.gd`; leave it off to keep the old mounts). Then try them in the game: **F4** starts a free flight, **F7** puts you at launch control for the first flight, and **F6** starts a boarding fight. **Shift+F7** unlocks every ship and flies the next one each time you press it, to see the new ships in a fight.
 
 ## Not covered yet
 
-- **The Shuttle Bay's picture of your ship** (`art/lunar/player_ship.png`, its four repair stages) is drawn separately and won't change with the new hull. Claude can redo it from the new hull afterwards.
 - **The prologue's ship** (the *Wandering Star*, `art/ships/needle/`) is the artist's own art and stays.
 
 ## Remaking this pack

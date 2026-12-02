@@ -121,13 +121,19 @@ def prompts():
     return "\n".join(out)
 
 
-with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr("README.md", open(os.path.join(ROOT, "docs", "SPACE_ART_HANDOFF.md")).read())
-    z.writestr("PROMPTS.md", prompts())
-    z.writestr("style/style_ships.png", png(style_sheet()))
-    for name, title, _ in PICS:
-        pic = Image.open(os.path.join(ART, name + ".png")).convert("RGBA")
-        z.writestr("refs/%s_ref.png" % name, png(on_magenta(pic)))
-        z.writestr("look/%s_on_screen.png" % name, png(look(name, title)))
-    z.writestr("returns/PUT_CHATGPT_PICTURES_HERE.txt", "Save each picture here under its exact name: " + ", ".join(n + ".png" for n, _, _ in PICS) + "\n")
-print("wrote", OUT)
+def main():
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.md", open(os.path.join(ROOT, "docs", "SPACE_ART_HANDOFF.md")).read())
+        z.writestr("PROMPTS.md", prompts())
+        z.writestr("style/style_ships.png", png(style_sheet()))
+        for name, title, _ in PICS:
+            pic = Image.open(os.path.join(ART, name + ".png")).convert("RGBA")
+            z.writestr("refs/%s_ref.png" % name, png(on_magenta(pic)))
+            z.writestr("look/%s_on_screen.png" % name, png(look(name, title)))
+        z.writestr("returns/PUT_CHATGPT_PICTURES_HERE.txt", "Save each picture here under its exact name: " + ", ".join(n + ".png" for n, _, _ in PICS) + "\n")
+    print("wrote", OUT)
+
+
+# (2 Dec: the ship handoff, tools/dev/ship_art/chatgpt/ship_handoff.py, takes these pictures into its own pack too)
+if __name__ == "__main__":
+    main()

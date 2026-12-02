@@ -20,6 +20,16 @@ What it takes (names from PROMPTS.md), and what it does with each:
                            some armour), then its cut-away is drawn from the plan by the same tool that drew the
                            others (kit2x.interior), with its dark frame as frame.png. Warns if it couldn't cover the
                            rooms, or ran past the ship's canvas.
+  (2 Dec, "add all") <kind>_crew.png   a crew member: 20 frames in a 5 x 4 grid (three walks; standing, console
+                           from behind, console from the side, repairing; knocked out, punching, extinguisher,
+                           pistol). Cut, scaled to the height the game's crew stand at now, feet where theirs are,
+                           and spread over the crew sheet's 12 rows (art/ships/crew/<kind>.png).
+  <event>_event.png        an event picture: fitted as the event pack's import does (art/ships/events, lamps.json).
+  <name>_backdrop.png      a backdrop: cropped to fill 640 x 360 (art/ships/backdrops), then the faded copies the
+                           fights use are remade (tools/dev/backdrop_depth.py).
+  <name>_prop.png          a planet for the story's space scenes, fitted to the old one's size (backdrops/props).
+  After starter_hull.png   the Shuttle Bay's picture of your ship (art/lunar/player_ship.png, its 4 repair stages)
+                           is remade from the new hull with tools/dev/ship_art/starter.py's damage.
   glass_mote_crew.png      the Custodian warden's crew: 4 frames of a floating mote, fitted to 48 x 48 and used for
                            every row of a crew sheet (it floats: walking, working and fighting all look the same),
                            saved as art/ships/crew/glass_mote.png.
@@ -35,6 +45,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 SHIPS = os.path.join(ROOT, "art", "ships")
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "ship_art"))
 import frames as FRAMES_TOOL                  # the new ships' floor plans
+sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "space_art"))
 FX = {"fire": (4, 24), "smoke": (4, 24), "hit": (6, 48)}
 
 
@@ -188,6 +199,124 @@ def crew(path, kind):
     sheet.save(os.path.join(SHIPS, "crew", kind + ".png"))
 
 
+def split_grid(im, rows, cols):
+    """Cut a grid of frames: rows at the empty bands between them (equal slices if that doesn't give rows), then
+    each row into cols frames as split_frames does."""
+    a = np.array(im)[:, :, 3] > 0
+    filled = a.any(axis=1)
+    bands, y = [], 0
+    while y < len(filled):
+        if filled[y]:
+            y0 = y
+            while y < len(filled) and filled[y]:
+                y += 1
+            bands.append((y0, y))
+        else:
+            y += 1
+    if len(bands) != rows:
+        h = im.height / rows
+        bands = [(int(i * h), int((i + 1) * h)) for i in range(rows)]
+    return [split_frames(im.crop((0, b0, im.width, b1)), cols) for b0, b1 in bands]
+
+
+def crew_sheet(path, kind):
+    """A crew member drawn as 5 x 4 frames, spread over the game's 12 rows of 4 (ship_battle.gd CREW_ROW):
+    walk down, walk up, walk right, idle, work up, work right, work down, repair, down, fight, extinguish, shoot."""
+    old_path = os.path.join(SHIPS, "crew", kind + ".png")
+    grid = [[trim(f) for f in row] for row in split_grid(trim(unmagenta(Image.open(path))), 5, 4)]
+    ref_h, feet = 22, 37                      # how tall the crew stand now, and where their feet are
+    if os.path.exists(old_path):
+        bb = Image.open(old_path).convert("RGBA").crop((0, 0, 48, 48)).getbbox()
+        if bb:
+            ref_h, feet = bb[3] - bb[1], bb[3]
+    k = ref_h / max(1, max(f.height for f in grid[0] if f.getbbox()))
+    def cell(f, dy=0, lying=False):
+        out = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+        if not f.getbbox():
+            return out
+        g = shrink(f, f.width * k, f.height * k)
+        g = g.crop((0, 0, min(48, g.width), min(48, g.height)))
+        y = (28 - g.height // 2) if lying else (feet - g.height)
+        out.alpha_composite(g, (max(0, 24 - g.width // 2), max(0, y - dy)))
+        return out
+    w = [[cell(f) for f in row] for row in grid]
+    bob = lambda f: cell(f, 1)
+    r4, r5 = grid[3], grid[4]
+    rows = [w[0], w[1], w[2],
+            [w[3][0], bob(r4[0]), w[3][0], bob(r4[0])],              # idle: breathing
+            [w[3][1], bob(r4[1]), w[3][1], bob(r4[1])],              # work up: at a console, from behind
+            [w[3][2], bob(r4[2]), w[3][2], bob(r4[2])],              # work right
+            [w[0][0], bob(grid[0][0]), w[0][0], bob(grid[0][0])],    # work down: facing you at a console
+            [w[3][3], bob(r4[3]), w[3][3], bob(r4[3])],              # repair
+            [cell(r5[0], lying=True)] * 4,                           # down
+            [w[4][1], w[2][0], w[4][1], w[2][0]],                    # fight: punch and back
+            [w[4][2], bob(r5[2]), w[4][2], bob(r5[2])],              # extinguisher
+            [w[4][3], w[2][0], w[4][3], w[2][0]]]                    # shoot: flash and back
+    sheet = Image.new("RGBA", (48 * 4, 48 * 12), (0, 0, 0, 0))
+    for r, row in enumerate(rows):
+        for c, f in enumerate(row):
+            sheet.alpha_composite(f, (c * 48, r * 48))
+    sheet.save(old_path)
+
+
+def event_pic(path, name):
+    """An event picture, as the event pack's own import does it (its size on the event screen, and its lamp)."""
+    import json
+    import space_import as EV
+    size, where, lamp = EV.PICTURES[name]
+    out = EV.fit(EV.unmagenta(Image.open(path)), size, where)
+    out.save(os.path.join(EV.ART, name + ".png"))
+    lamps_path = os.path.join(EV.ART, "lamps.json")
+    lamps = json.load(open(lamps_path)) if os.path.exists(lamps_path) else {}
+    if lamp:
+        lamps[name] = EV.find_lamp(out, lamp)
+        if not lamps[name]:
+            print("  %s: couldn't find its %s lamp; the game won't blink one" % (name, lamp))
+    json.dump(lamps, open(lamps_path, "w"), indent=1)
+
+
+def backdrop(path, name):
+    """A backdrop, cropped to fill the game's 640 x 360 (no magenta: it fills the picture)."""
+    im = Image.open(path).convert("RGB")
+    k = max(640 / im.width, 360 / im.height)
+    im = im.resize((max(640, round(im.width * k)), max(360, round(im.height * k))), Image.LANCZOS if k < 1 else Image.NEAREST)
+    x, y = (im.width - 640) // 2, (im.height - 360) // 2
+    im.crop((x, y, x + 640, y + 360)).save(os.path.join(SHIPS, "backdrops", name + ".png"))
+
+
+def prop(path, name):
+    old = Image.open(os.path.join(SHIPS, "backdrops", "props", name + ".png"))
+    new = trim(unmagenta(Image.open(path)))
+    k = min(old.width / new.width, old.height / new.height)
+    g = shrink(new, new.width * k, new.height * k)
+    out = Image.new("RGBA", old.size, (0, 0, 0, 0))
+    out.alpha_composite(g, ((old.width - g.width) // 2, (old.height - g.height) // 2))
+    out.save(os.path.join(SHIPS, "backdrops", "props", name + ".png"))
+
+
+def bay_stages():
+    """The Shuttle Bay's picture of your ship (art/lunar/player_ship.png): its four repair stages, from wrecked to
+    whole, made from the new hull with the same damage starter.py gives the old one."""
+    import starter as ST
+    big = Image.open(os.path.join(SHIPS, "starter", "hull.png")).convert("RGBA")
+    clean = shrink(big, ST.W, ST.H)
+    s3 = clean.copy()
+    s2 = clean.copy()
+    ST._primer(s2, [tuple(p) for p in ST.my(ST.WING)])
+    ST._scorch(s2, [(34, 33, 3)], 2)
+    s1 = clean.copy()
+    ST._primer(s1, [tuple(p) for p in ST.my(ST.WING)])
+    ST._primer(s1, [(10, 50), (46, 50), (46, 70), (10, 70)])
+    ST._scorch(s1, [(34, 33, 4), (78, 40, 3), (112, 60, 3)], 3)
+    s0 = ST._cut(clean.copy(), [(38, 75), (92, 75), (70, 95), (34, 95)])
+    s0 = ST._cut(s0, [(0, 49), (24, 49), (24, 71), (0, 71)])
+    ST._scorch(s0, [(34, 33, 5), (62, 58, 6), (86, 36, 4), (112, 56, 4), (150, 46, 3), (30, 60, 4)], 4)
+    sheet = Image.new("RGBA", (ST.W * 4, ST.H), (0, 0, 0, 0))
+    for i, st in enumerate((s0, s1, s2, s3)):
+        sheet.alpha_composite(st, (i * ST.W, 0))
+    sheet.save(os.path.join(ROOT, "art", "lunar", "player_ship.png"))
+
+
 # ---------------------------------------------------------------- weapons, store, fx, shots
 
 def weapon(path, wid):
@@ -268,7 +397,7 @@ def pod(path, name):
 
 
 def main(ret, mounts=False):
-    done, hulls = [], False
+    done, hulls, backdrops = [], False, False
     for f in sorted(os.listdir(ret)):
         if not f.endswith(".png"):
             continue
@@ -282,6 +411,14 @@ def main(ret, mounts=False):
                 hull(p, stem[:-5]); hulls = True
             elif stem == "glass_mote_crew":
                 crew(p, "glass_mote")
+            elif stem.endswith("_crew"):
+                crew_sheet(p, stem[:-5])
+            elif stem.endswith("_event"):
+                event_pic(p, stem[:-6])
+            elif stem.endswith("_backdrop"):
+                backdrop(p, stem[:-9]); backdrops = True
+            elif stem.endswith("_prop"):
+                prop(p, stem[:-5])
             elif stem.endswith("_weapon"):
                 weapon(p, stem[:-7])
             elif stem.endswith("_store"):
@@ -297,6 +434,11 @@ def main(ret, mounts=False):
             done.append(stem)
         except FileNotFoundError as e:
             print("  skipped %s: %s" % (f, e))
+    if "starter_hull" in done:
+        bay_stages()
+        print("  remade the Shuttle Bay's picture of your ship from the new hull")
+    if backdrops:
+        subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/dev/backdrop_depth.py")], check=False, cwd=ROOT)
     if hulls:
         subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/dev/ship_art/gibs2x.py"), ROOT], check=False)
         if mounts:

@@ -14,6 +14,8 @@ from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "ship_art"))
 import frames as FRAMES_TOOL                  # the new ships' room maps (tools/dev/ship_art/frames.py)
+sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "space_art"))
+import space_handoff as EVENT_PACK            # the space-event pictures' prompts (2 Dec: folded into this pack)
 SHIPS_DIR = os.path.join(ROOT, "art", "ships")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Echo_Landing_Ships_ChatGPT_Handoff.zip")
 CAT = sys.argv[2] if len(sys.argv) > 2 else None
@@ -98,6 +100,41 @@ GUN_LOOK = {
     "choir_ion": "a Precursor gun: a cluster of glass tuning-fork prongs round a soft violet core that pulses like sound",
     "seed_shard": "a Precursor gun: a silver-glass pod that opens like a seed case, a green crystal shard nested inside",
 }
+# 2 Dec (Zachary: "i want to redo old art aswell" ... "add all"): the Chernobog repaints, the crew, the event
+# pictures, the backdrops and their planet props join the pack. The Shuttle Bay's picture of your ship is made by
+# the import from the new fighter hull, so it has no prompt.
+REPAINTS = ["terran_patrol", "zaash_skiff", "collective_freighter", "moogli_trader", "scyldar_lantern", "vuultam_garden",
+            "ervani_courier", "arachnay_weaver"]
+CREW = [
+    ("player", "You, the pirate hunter", "a dark grey space suit with orange stripes, a helmet with a teal visor"),
+    ("human", "A hired human spacer", "a plain grey jumpsuit, short brown hair, boots"),
+    ("freya", "Freya, the station's engineer", "long blonde hair, dark work overalls with a brown tool apron"),
+    ("ana", "Ana, a pilot (once a pirate captain)", "long black hair with a red streak, a black flight jacket over a white shirt"),
+    ("rabble_pirate", "A Chernobog pirate", "a red bandana, a brown leather vest with straps over a dark shirt, scruffy"),
+    ("terran_marine", "A Terran marine", "a white armoured space suit, a helmet with a blue visor, blue trim"),
+    ("zaash", "A Zaa'sh", "a green reptilian alien with small spikes on its head, a bronze-brown tunic with a belt"),
+    ("arachnay", "An Arachnay", "a purple spider-like alien: a round head with pink eyes on an upright body, four thin jointed legs spread wide"),
+    ("moogli", "A Moogli", "a round, chubby green frog-like alien with big eyes on top of its head"),
+    ("ervani", "An Ervani", "a fox-like alien: orange fur, a white muzzle, pointed ears, a big bushy tail, a cream tunic"),
+    ("vuultam", "A Vuultam", "a teal-green plant-like alien with small leaves sprouting from its head, a green robe"),
+    ("scyldar", "A Scyldar", "a teal sea-creature alien with a fin crest on its head, a teal suit with an orange belt"),
+]
+BACKDROPS = {
+    "asteroids": "a small orange banded gas giant in the top left, big tumbling brown-orange asteroids in the top right and bottom left corners, faint purple dust streaks",
+    "comet": "a comet with a long glowing teal-and-cream tail streaking in from the top left, a small spiral galaxy in the bottom right",
+    "eclipse": "a dark planet in eclipse on the left, a fiery orange rim of light flaring round its edge, a faint spiral galaxy in the top right",
+    "empty": "deep empty space: only stars, a faint purple dust lane across the top, a tiny distant galaxy in the bottom right",
+    "home": "home orbit: a blue ocean world with white swirling clouds on the right and a small orange moon beside it, faint purple dust in the top left",
+    "ice_field": "an ice field: big chunks of pale mint and lilac ice drifting in the top left and bottom right corners, a small grey moon in the top right",
+    "ice_moon": "the curve of a huge cracked teal ice moon filling the bottom right corner, a small crescent moon in the top left",
+    "ion_storm": "an ion storm: billowing dusky pink and maroon storm clouds down the right side with forks of yellow lightning, a spiral galaxy in the top left",
+    "moons": "a big pale cratered lilac moon with a small orange moon beside it on the left, a teal spiral galaxy in the bottom right",
+    "nebula": "a green and teal nebula billowing in from the left with a dark hollow in it and purple dust at its edges, a small distant galaxy",
+    "ocean_planet": "a small teal ocean planet with orange continents low on the right, a thin crescent moon, a streaky galaxy in the top left",
+    "ringed_planet": "looking along a planet's ring: a river of tan and lilac rocks and ice streaming from the top left down to the bottom right, big boulders in the bottom corners, the planet's edge in the top right",
+}
+PROPS = {"belt_moon": "a tiny cratered orange moonlet", "cratered_moon": "a pale lilac moon covered in craters",
+         "rust_planet": "an orange gas giant with rust-red bands and a dark storm in its bands"}
 FX = [("fire", 4, 24, "one small fire, looping: flames licking up, for a burning room cell"),
       ("smoke", 4, 24, "light smoke rising, looping, for a damaged room"),
       ("hit", 6, 48, "a shot hitting a ship's hull: a bright flash, a fireball, flying debris, a puff of smoke fading out")]
@@ -130,9 +167,9 @@ def on_magenta(im, k=2, pad=24):
     return bg
 
 
-def grid_ref(sid):
+def grid_ref(sid, pic="hull.png"):
     """The hull with its room grid on top: where the rooms are (they're cut into the hull in the game), labelled."""
-    hull = Image.open(os.path.join(SHIPS_DIR, sid, "hull.png")).convert("RGBA")
+    hull = Image.open(os.path.join(SHIPS_DIR, sid, pic)).convert("RGBA")
     info = ship_info(sid)
     k = 2
     im = on_magenta(hull, k, 24)
@@ -168,6 +205,23 @@ def crew_ref():
     big = row.resize((row.width * 4, row.height * 4), Image.NEAREST)
     out = Image.new("RGBA", (big.width + 48, big.height + 48), MAGENTA)
     out.paste(big, (24, 24), big.split()[3].point(lambda v: 255 if v > 40 else 0))
+    return out
+
+
+def crew_sheet_ref(kind):
+    """The character as the game has it, laid out in the 5 x 4 grid ChatGPT draws: three walks, then work poses
+    (standing, console from behind, console from the side, repairing), then knocked out, punching, extinguisher,
+    pistol."""
+    sheet = Image.open(os.path.join(SHIPS_DIR, "crew", kind + ".png")).convert("RGBA")
+    f = lambda row, i: sheet.crop((i * 48, row * 48, i * 48 + 48, row * 48 + 48))
+    grid = [[f(0, i) for i in range(4)], [f(1, i) for i in range(4)], [f(2, i) for i in range(4)],
+            [f(3, 0), f(4, 0), f(5, 0), f(7, 0)], [f(8, 0), f(9, 1), f(10, 0), f(11, 1)]]
+    k, gap = 4, 24
+    out = Image.new("RGBA", (gap + 4 * (48 * k + gap), gap + 5 * (48 * k + gap)), MAGENTA)
+    for r, row in enumerate(grid):
+        for c, fr in enumerate(row):
+            big = fr.resize((48 * k, 48 * k), Image.NEAREST)
+            out.paste(big, (gap + c * (48 * k + gap), gap + r * (48 * k + gap)), big.split()[3].point(lambda v: 255 if v > 40 else 0))
     return out
 
 
@@ -242,6 +296,39 @@ MOTE_RULES = ("A crew member for a top-down space game: a glass mote, one of the
               "and its glow pulses, and the last frame flows back into the first (it loops). Each frame the same "
               "size as the attached reference's figures ({ref}): it must read at 48 x 48 pixels. Crisp pixel art. "
               "Flat solid magenta background (#FF00FF), nothing else, no text.")
+REPAINT_RULES = ("Repaint this spaceship (the first attached picture, which I drew for the game) as if Chernobog "
+                 "pirates had captured it and made it their own: the same ship with the same outline, size and layout, "
+                 "but rust and gunmetal patches, crude red stripes and hazard markings, welded plates over battle "
+                 "damage, spikes and trophies bolted on, scorch marks, mismatched replacement panels. The nose still "
+                 "points RIGHT. One ship only, on a flat solid magenta background (#FF00FF): no stars, no frame, no "
+                 "text, no engine flames. The second attached picture ({ref}) is how the game repaints it now, for the "
+                 "kind of changes: its cyan boxes are the rooms, which must stay covered. Don't draw the boxes.")
+CREW_RULES = ("A crew member for a top-down space game in the style of FTL: Faster Than Light's crew: a small "
+              "character seen from above at a slight angle, chunky readable pixel art with a dark outline, lit from "
+              "the top left, that still reads when shrunk to about 24 pixels tall. Draw one sprite sheet of exactly 20 "
+              "frames of the same character, in a grid of 5 rows and 4 columns, evenly spaced, every frame the same "
+              "size and the character at the same scale in all of them:\n"
+              "Row 1: walking toward the viewer, 4 frames of a walk cycle.\n"
+              "Row 2: walking away from the viewer, 4 frames.\n"
+              "Row 3: walking to the RIGHT, seen from the side, 4 frames.\n"
+              "Row 4: (1) standing still facing the viewer; (2) working at a console, seen from behind, hands raised "
+              "to it; (3) working at a console to the right, seen from the side, hands on it; (4) kneeling, repairing "
+              "something with a wrench.\n"
+              "Row 5: (1) knocked out, lying flat on the floor; (2) punching to the right; (3) spraying a fire "
+              "extinguisher to the right, a white cloud of spray; (4) firing a small pistol to the right, a little "
+              "muzzle flash.\n"
+              "Flat solid magenta background (#FF00FF), nothing else, no text, no grid lines. The attached reference "
+              "({ref}) is the character as the game has it now, laid out in that grid: keep who they are, their "
+              "colours and proportions, and draw them far better.")
+BACKDROP_RULES = ("A space background for a game, 16:9 (wide), in the style of FTL: Faster Than Light's backgrounds: "
+                  "crisp pixel art, deep navy-black space with many small stars of a few sizes and soft dust lanes. "
+                  "Keep the big things at the edges and in the corners, as in the attached reference ({ref}): the "
+                  "middle of the left half and the middle of the right half stay mostly clear, because the game draws "
+                  "two ships there. No ships, no text, no frame, no border; fill the whole picture edge to edge.")
+PROP_RULES = ("A single planet or moon for a space game's backgrounds, seen face-on, crisp pixel art in the style of "
+              "FTL: Faster Than Light's backgrounds, lit from the top left with a dark night side at the bottom right. "
+              "Centred on a flat solid magenta background (#FF00FF), nothing else: no stars, no glow, no text. Keep "
+              "the look of the attached reference ({ref}) and draw it far better.")
 FX_RULES = ("A battle effect for a top-down space game, seen from above. Draw a horizontal strip of exactly {n} "
             "frames, evenly spaced, left to right, each frame the same size: {what}. Bright, readable at small size, "
             "crisp pixel art like FTL's effects. Flat solid magenta background (#FF00FF), nothing else, no text. "
@@ -261,7 +348,11 @@ def prompts():
                ("D", "Weapons and store icons", [], [w[0] for w in WEAPONS if w[0] != "burst_laser" and w[0] not in NEW_GUNS], []),
                ("E", "Effects and shots", [], [], ["fire", "smoke"]),
                ("F", "New ships (no picture yet: designed from their floor plans)", NEW_IDS, [], []),
-               ("G", "New guns (no picture yet: cousins of existing guns, and the Custodian guns)", [], list(NEW_GUNS), [])]
+               ("G", "New guns (no picture yet: cousins of existing guns, and the Custodian guns)", [], list(NEW_GUNS), []),
+               ("H", "Chernobog repaints (after batch C: repaint your new culture ships)", [], [], []),
+               ("I", "Crew", [], [], []),
+               ("J", "Event pictures", [], [], []),
+               ("K", "Backdrops and planets", [], [], [])]
 
     def ship_block(sid):
         new = sid in NEW_IDS
@@ -316,6 +407,33 @@ def prompts():
             out.append("\n## missile_shot.png\n\nThe missile in flight. Attach `refs/missile_ref.png`.\n\n```\nDraw a small ship-to-ship missile for a game, seen from above, flying RIGHT: a slim body, fins at the back, a yellow tip, no flame (the game adds it). %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
             out.append("\n## pod_shot.png\n\nA boarding pod in flight (yours). Attach `refs/pod_ref.png`.\n\n```\nDraw a boarding pod for a game, seen from above, flying RIGHT: a stubby armoured capsule with a drill or clamp nose and small thrusters at the back. Terran white and orange. %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
             out.append("\n## pod_rabble_shot.png\n\nA Chernobog boarding pod. Attach `refs/pod_rabble_ref.png`.\n\n```\nDraw a Chernobog boarding pod for a game, seen from above, flying RIGHT: the same kind of stubby capsule, rusted and patched, red stripes, a crude drill nose. %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
+        if key == "H":
+            for sid in REPAINTS:
+                who = next(s[1] for s in SHIPS if s[0] == sid)
+                txt = "%s\n\n%s" % (REPAINT_RULES.format(ref=sid + "_rabble_ref.png"), STYLE)
+                out.append("## %s_hull_rabble.png\n\nThe %s, repainted by the Chernobog. Attach your new `%s_hull.png` from batch C, then `refs/%s_rabble_ref.png`.\n\n```\n%s\n```\n"
+                           % (sid, who, sid, sid, txt))
+        if key == "I":
+            for kind, who, look in CREW:
+                txt = "Draw a crew member for a game: %s. They look like: %s.\n\n%s" % (who, look, CREW_RULES.format(ref=kind + "_crew_ref.png"))
+                out.append("## %s_crew.png\n\n%s, 20 frames in a 5 by 4 grid. Attach `refs/%s_crew_ref.png`.\n\n```\n%s\n```\n" % (kind, who, kind, txt))
+        if key == "J":
+            out.append("Attach `refs/style_ships.png` to every prompt in this batch as well as the picture's own reference.\n")
+            for name, title, what in EVENT_PACK.PICS:
+                rules = EVENT_PACK.RULES.format(ref=name + "_event_ref.png")
+                if name == "solar_flare":
+                    rules = rules.replace("One object only, centred on", "The star's limb on the right, the flare reaching left, on").replace(
+                        "no glow or haze spreading onto the background; lamps are lit but crisp", "only the star's own light fading into the magenta")
+                out.append("## %s_event.png\n\n%s. Attach `refs/style_ships.png` and `refs/%s_event_ref.png`.\n\n```\nDraw this for a game: %s.\n\n%s\n\n%s\n\n%s\n```\n"
+                           % (name, title, name, title, what, EVENT_PACK.STYLE, rules))
+        if key == "K":
+            for name, look in BACKDROPS.items():
+                txt = "Draw a space background for a game: %s.\n\n%s" % (look, BACKDROP_RULES.format(ref=name + "_backdrop_ref.png"))
+                out.append("## %s_backdrop.png\n\nThe %s backdrop (fights are fought in front of it). Attach `refs/%s_backdrop_ref.png`.\n\n```\n%s\n```\n"
+                           % (name, name.replace("_", " "), name, txt))
+            for name, look in PROPS.items():
+                txt = "Draw %s for a game.\n\n%s" % (look, PROP_RULES.format(ref=name + "_prop_ref.png"))
+                out.append("## %s_prop.png\n\nA planet used in the story's space scenes. Attach `refs/%s_prop_ref.png`.\n\n```\n%s\n```\n" % (name, name, txt))
         if key == "G":
             out.append("\n## glass_mote_crew.png\n\nThe Custodian warden's crew (batch G). Attach `refs/glass_mote_ref.png`.\n\n```\n%s\n```\n"
                        % MOTE_RULES.format(ref="glass_mote_ref.png"))
@@ -395,7 +513,7 @@ def catalog(files):
     h.append("<div class='card'><h4>lasers and beams</h4><p>Drawn by the game in code: a bright bolt in the weapon's colour, and beams as a cutting line. Not pictures.</p></div>")
     h.append("</div></section>")
 
-    h.append("<section><h2>Crew</h2><p class='lede'>Crew sheets: 48 &times; 48 frames, 4 across, 12 rows. Shown: walking down, working a console, repairing. Not in this pack (characters have their own handoff).</p><div class='grid'>")
+    h.append("<section><h2>Crew</h2><p class='lede'>Crew sheets: 48 &times; 48 frames, 4 across, 12 rows. Shown: walking down, working a console, repairing. Redrawn in batch I as a 5 &times; 4 grid that the import spreads over the 12 rows.</p><div class='grid'>")
     for f in sorted(os.listdir(os.path.join(SHIPS_DIR, "crew"))):
         sheet = Image.open(os.path.join(SHIPS_DIR, "crew", f)).convert("RGBA")
         rows = ""
@@ -404,14 +522,14 @@ def catalog(files):
         h.append("<div class='card crew'><h4>%s</h4><div class='rowa'>%s</div></div>" % (f[:-4], rows))
     h.append("</div></section>")
 
-    h.append("<section><h2>Event pictures</h2><p class='lede'>The space events with no ship (their own ChatGPT pack).</p><div class='row'>")
+    h.append("<section><h2>Event pictures</h2><p class='lede'>The space events with no ship (batch J; they had their own pack, now folded in).</p><div class='row'>")
     for f in sorted(os.listdir(os.path.join(SHIPS_DIR, "events"))):
         if f.endswith(".png"):
             im = Image.open(os.path.join(SHIPS_DIR, "events", f)).convert("RGBA")
             h.append("<figure>%s<figcaption>%s</figcaption></figure>" % (img("img/ev_%s" % f, im, scale=1), f))
     h.append("</div></section>")
 
-    h.append("<section><h2>Backdrops</h2><div class='row'>")
+    h.append("<section><h2>Backdrops</h2><p class='lede'>Behind every fight and the story's space scenes (batch K). The game fades a copy of each (backdrops/far) so the ships stand out; the import remakes it.</p><div class='row'>")
     for f in sorted(os.listdir(os.path.join(SHIPS_DIR, "backdrops"))):
         if f.endswith(".png"):
             im = Image.open(os.path.join(SHIPS_DIR, "backdrops", f)).convert("RGB")
@@ -471,6 +589,17 @@ def main():
             z.writestr("refs/%s_ref.png" % sid, png(frame_ref(sid)))
             z.writestr("refs/%s_plan.png" % sid, open(os.path.join(ROOT, "docs", "ship_frames", sid + ".png"), "rb").read())
         z.writestr("refs/glass_mote_ref.png", png(crew_ref()))
+        for sid in REPAINTS:
+            z.writestr("refs/%s_rabble_ref.png" % sid, png(grid_ref(sid, "hull_rabble.png")))
+        for kind, *_ in CREW:
+            z.writestr("refs/%s_crew_ref.png" % kind, png(crew_sheet_ref(kind)))
+        z.writestr("refs/style_ships.png", png(EVENT_PACK.style_sheet()))
+        for name, title, _ in EVENT_PACK.PICS:
+            z.writestr("refs/%s_event_ref.png" % name, png(EVENT_PACK.on_magenta(Image.open(os.path.join(SHIPS_DIR, "events", name + ".png")).convert("RGBA"))))
+        for name in BACKDROPS:
+            z.writestr("refs/%s_backdrop_ref.png" % name, open(os.path.join(SHIPS_DIR, "backdrops", name + ".png"), "rb").read())
+        for name in PROPS:
+            z.writestr("refs/%s_prop_ref.png" % name, png(on_magenta(Image.open(os.path.join(SHIPS_DIR, "backdrops", "props", name + ".png")).convert("RGBA"), 4)))
         for wid, *_ in WEAPONS:
             art = NEW_GUNS.get(wid, wid)
             z.writestr("refs/%s_ref.png" % wid, png(strip_ref(os.path.join(SHIPS_DIR, "weapons", art + ".png"), 6, 3)))
