@@ -214,19 +214,27 @@ static func place_contracts(stops: Array, contracts: Array, rng: RandomNumberGen
 
 
 # Space quests (2 Dec, scripts/space_quests.gd): the step each quest under way is on waits at a beacon in its zone,
-# as near its ring as is open (any zone's beacon if that zone has none on the map), as a "quest" stop.
+# as near its ring as is open (any zone's beacon if that zone has none on the map), as a "quest" stop that says
+# which quest and which step ("quest", "quest_step"). Not on a beacon already visited; never twice for the same
+# step (on a co-op run both players' quests go on the host's map, and you may both be on the same one).
 static func place_quests(stops: Array, active: Dictionary, rng: RandomNumberGenerator) -> void:
 	var top: int = _max_ring(stops)
 	for qid in active:
 		var step: Dictionary = SpaceQuests.step_of(str(qid), active)
 		if step.is_empty():
 			continue
+		var placed := false
+		for st0 in stops:
+			if str(st0.get("quest", "")) == str(qid) and int(st0.get("quest_step", -1)) == int(active[qid]) and not bool(st0.get("seen", false)):
+				placed = true
+		if placed:
+			continue
 		var ring: int = mini(int(step.get("ring", 2)), top)
 		var best := -1
 		var best_gap := 9999
 		for i in stops.size():
 			var st: Dictionary = stops[i]
-			if str(st["kind"]) != "beacon" or int(st["ring"]) < 1:
+			if str(st["kind"]) != "beacon" or int(st["ring"]) < 1 or bool(st.get("seen", false)):
 				continue
 			var gap: int = absi(int(st["ring"]) - ring) * 10 + rng.randi_range(0, 3)
 			if str(st["zone"]) != str(step.get("zone", st["zone"])):
@@ -239,6 +247,7 @@ static func place_quests(stops: Array, active: Dictionary, rng: RandomNumberGene
 		var st2: Dictionary = stops[best]
 		st2["kind"] = "quest"
 		st2["quest"] = str(qid)
+		st2["quest_step"] = int(active[qid])
 		st2["name"] = str(step["name"])
 		st2["about"] = "%s: %s" % [SpaceQuests.title_of(str(qid)), str(step.get("hint", ""))]
 		st2.erase("hazard")

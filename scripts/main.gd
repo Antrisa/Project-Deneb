@@ -3802,6 +3802,9 @@ func make_run_stops(reach: int = 0) -> Array:
 		space_quests["silver_hum"] = 0              # the mystery chain starts by itself (scripts/space_quests.gd)
 		seed_quest_news = true
 	ShipRuns.place_quests(stops, space_quests, run_rng)
+	if reach > 0:                                   # a co-op run: your partner's quests too (2 Dec)
+		for q in _partner_quests():
+			ShipRuns.place_quests(stops, q, run_rng)
 	if _flag("kit_beacon") and not _flag("kit_cache_found"):
 		ShipRuns.place_cache(stops, run_rng)          # Kit's 4: the smuggler's beacon he saw
 	ShipRuns.place_storm(stops, run_rng, _flag("storm_ends"))     # the Shepherd's storm, or Tidelight after it
@@ -3870,6 +3873,10 @@ func coop_act(what: String, act_seed: int = 0, sync: Dictionary = {}) -> void:
 
 # Host: the run as it stands, to go out with a jump you both voted for.
 func coop_sync() -> Dictionary:
+	var marks := RandomNumberGenerator.new()      # (its own numbers: both games' run_rng must stay in step)
+	marks.seed = run_stop * 7919 + run_stops.size()
+	for q in _partner_quests():
+		ShipRuns.place_quests(run_stops, q, marks)  # a partner's quest that moved on since the run began
 	return {"stops": run_stops, "at": run_stop, "used": run_used}
 
 
@@ -4080,6 +4087,7 @@ func _arrive_run(i: int) -> void:
 	else:
 		fuel = maxi(0, fuel - 1)
 	run_stop = i
+	quest_here = {}
 	var stop: Dictionary = run_stops[i]
 	var kind: String = str(stop["kind"])
 	if bool(stop["seen"]) and not (kind == "store" or kind == "ooma" or kind == "storm" or kind == "tidelight" or (kind == "nest" and not nest_done)):
@@ -4365,22 +4373,26 @@ func _quest_effect(verb: String, qid: String) -> String:
 			_mark_quest_on_map(qid)
 			return "New lead: %s. It's in your Journal and marked on your map (QUEST)." % SpaceQuests.title_of(qid)
 		"next":
-			if not space_quests.has(qid):
+			if not space_quests.has(qid) or not _quest_step_here(qid):
 				return ""
 			space_quests[qid] = int(space_quests[qid]) + 1
 			if SpaceQuests.step_of(qid, space_quests).is_empty():
-				return _quest_effect("done", qid)
+				return _quest_finished(qid)          # (no steps left)
 			_mark_quest_on_map(qid)
 			return "%s: %s" % [SpaceQuests.title_of(qid), str(SpaceQuests.step_of(qid, space_quests).get("hint", ""))]
 		"done":
-			if not space_quests.has(qid):
+			if not space_quests.has(qid) or not _quest_step_here(qid):
 				return ""
-			space_quests.erase(qid)
-			if not space_quests_done.has(qid):
-				space_quests_done.append(qid)
-			sfx("quest")
-			return "Quest done: %s" % SpaceQuests.title_of(qid)
+			return _quest_finished(qid)
 	return ""
+
+
+func _quest_finished(qid: String) -> String:
+	space_quests.erase(qid)
+	if not space_quests_done.has(qid):
+		space_quests_done.append(qid)
+	sfx("quest")
+	return "Quest done: %s" % SpaceQuests.title_of(qid)
 
 
 # A quest's next step goes on today's map at once if there's a beacon for it (otherwise it waits for the next run).
@@ -4395,24 +4407,57 @@ func _mark_quest_on_map(qid: String) -> void:
 
 
 # Arriving at a quest stop: the step's event, if the quest is still on that step (it's yours, and not done since).
+# On a co-op run both games show the step's event whoever's quest it is (the two of you vote on it as on any other);
+# only its owner's quest moves on, and only its owner gets the ship, gun or crew at the end (quest_here).
 func _quest_arrive(stop: Dictionary) -> void:
 	var qid: String = str(stop.get("quest", ""))
-	var step: Dictionary = SpaceQuests.step_of(qid, space_quests)
-	if step.is_empty() or str(step.get("name", "")) != str(stop.get("name", "")):
-		ship_event.show_result(str(stop["name"]), "Nothing here for you now. Whatever was here has moved on, or it's your partner's business.",
+	var n: int = int(stop.get("quest_step", space_quests.get(qid, -1)))
+	var step: Dictionary = SpaceQuests.step_at(qid, n)
+	var mine: bool = space_quests.has(qid) and int(space_quests[qid]) == n
+	if step.is_empty() or not (mine or _coop_together()):
+		ship_event.show_result(str(stop["name"]), "Nothing here for you now. Whatever was here has moved on.",
 				[["Nothing gained, nothing lost.", Color("969cb0")]], Callable(self, "_after_salvage"))
 		return
-	ship_event.open_event(step["event"], Callable(self, "_after_run_event"))
+	quest_here = {"id": qid, "step": n, "mine": mine}
+	var ev: Dictionary = (step["event"] as Dictionary).duplicate(true)
+	if not mine:
+		ev["title"] = "%s (your partner's quest)" % str(ev["title"])
+	ship_event.open_event(ev, Callable(self, "_after_run_event"))
 
 
 # A fight won at a quest stop: the step's "win" effects, if the quest is still on that step.
 func _quest_fight_won(stop: Dictionary) -> Array:
-	if str(stop.get("kind", "")) != "quest":
+	if str(stop.get("kind", "")) != "quest" or quest_here.is_empty():
 		return []
-	var step: Dictionary = SpaceQuests.step_of(str(stop.get("quest", "")), space_quests)
-	if step.is_empty() or str(step.get("name", "")) != str(stop.get("name", "")):
-		return []
+	var step: Dictionary = SpaceQuests.step_at(str(quest_here["id"]), int(quest_here["step"]))
 	return (step.get("win", []) as Array).duplicate()
+
+
+# The quest step being played at this stop (_quest_arrive; {} anywhere else): which quest, which step, and whether
+# it's yours. A partner's quest's "quest:" effects don't touch yours, and its ship, gun and crew are theirs.
+var quest_here := {}
+func _quest_step_here(qid: String) -> bool:
+	if quest_here.is_empty() or str(quest_here["id"]) != qid:
+		return true                  # (a lead, or a quest's own effect outside a quest stop)
+	return bool(quest_here["mine"]) and int(space_quests.get(qid, -1)) == int(quest_here["step"])
+
+
+func _coop_together() -> bool:
+	return link != null and link.coop_run and not link.apart
+
+
+# Co-op, on the host's game: the quests the other players have under way (from what their games send).
+func _partner_quests() -> Array:
+	var out: Array = []
+	if link == null or not link.is_host() or not link.together():
+		return out
+	for id in players:
+		if players[id] == me:
+			continue
+		var q = (players[id].ship as Dictionary).get("space_quests", {})
+		if q is Dictionary and not (q as Dictionary).is_empty():
+			out.append(q)
+	return out
 
 
 # The mystery chain (Zachary, 2 Dec: "a final mystery ship unlock is a refitted custodian ship"): once the
@@ -5021,6 +5066,7 @@ func _run_scrip_mine() -> bool:
 # {"gains": [[text, colour], ...], "fight": enemy id or ""}.
 func apply_space_effects(effects: Array) -> Dictionary:
 	var gains: Array = []
+	var partner_said := false
 	var fight := ""
 	var good := Color("5adc6e")
 	var bad := Color("e6463c")
@@ -5066,6 +5112,11 @@ func apply_space_effects(effects: Array) -> Dictionary:
 				var said: String = _quest_effect(qp[0], qp[1])
 				if said != "":
 					gains.append([said, note])
+		elif (t.begins_with("ship: ") or t.begins_with("weapon: ") or t.begins_with("crew: ")) and not quest_here.is_empty() \
+				and not bool(quest_here["mine"]):
+			if not partner_said:
+				partner_said = true
+				gains.append(["Your partner's quest: the reward at the end of it is theirs.", note])
 		elif t.begins_with("ship: "):
 			var sid: String = t.trim_prefix("ship: ").strip_edges()
 			if ShipData.has_ship(sid) and not ships_owned.has(sid):

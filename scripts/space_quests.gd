@@ -212,6 +212,14 @@ static func step_of(id: String, active: Dictionary) -> Dictionary:
 	return steps[n] if n >= 0 and n < steps.size() else {}
 
 
+# A quest's step by number, or {} if there's no such step.
+static func step_at(id: String, n: int) -> Dictionary:
+	if not QUESTS.has(id):
+		return {}
+	var steps: Array = QUESTS[id]["steps"]
+	return steps[n] if n >= 0 and n < steps.size() else {}
+
+
 # Who the Journal names for a quest's title (scripts/datapad_bridge.gd), or [] if the title isn't a space quest.
 static func giver_of(title: String) -> Array:
 	for id in QUESTS:

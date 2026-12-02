@@ -57,7 +57,11 @@ const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spou
 const OWN_MAIL := ["mail_waiting", "mail_days", "mail_due"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
 	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
-	"starter_two_guns", "weapon_stock"]
+	"starter_two_guns", "weapon_stock", "space_quests", "space_quests_done"]
+# (2 Dec: space quest chains are each player's own too, like the hangar: each of you follows your own leads, and on
+# a co-op run the host's game marks both players' next steps on the map; main.gd make_run_stops, coop_sync.)
+# What a guest whose kept hangar is older than these starts with, rather than a copy of the host's.
+const SHIP_FRESH := {"weapon_stock": [], "space_quests": {}, "space_quests_done": []}
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
 	"splash", "set_overhead"]
 
@@ -361,6 +365,8 @@ func take_guest_seat() -> void:
 		for what in SHIP_OWN:
 			if (g.ship as Dictionary).has(what):
 				world.set(what, g.ship[what])
+			elif SHIP_FRESH.has(what):
+				world.set(what, SHIP_FRESH[what].duplicate())
 		world.check_hangar()
 	else:
 		world.fresh_hangar()
