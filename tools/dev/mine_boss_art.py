@@ -16,7 +16,8 @@ Writes:
   art/boss/boss_rock.png         48 x 24: two 24 x 24 frames, a thrown rock and a falling one
   art/boss/tide_pool.png        144 x 48: three 48 x 48 frames, still, bubbling, churning
   art/fx/blaster_bolt.png        18 x 9: the bolt, pointing right (the game turns it)
-Everything round is a faceted octagon (the house rule: no circles).
+Everything round is a faceted octagon (the house rule: no circles). The artist's versions come in through
+tools/dev/boss_art/boss_import.py and are listed in art/hand_edited.txt; this script never overwrites a file listed there.
 and /tmp/mine_boss_preview.png.
 """
 import math
@@ -47,8 +48,23 @@ ICONS = [
     ["blaster_pack", "ammo_cell"],
     ["survey_boots", "boots_steel"],
     ["survey_armour", "body_armour_steel"],
-    ["leech_ring", None],
+    ["leech_ring", "leech_ring"],          # the stand-in below until art/items/leech_ring.png comes back
 ]
+
+
+def hand_edited(rel):
+    """The artist's (art/hand_edited.txt): leave it alone."""
+    path = os.path.join(ART, "hand_edited.txt")
+    return os.path.exists(path) and rel in {ln.strip() for ln in open(path) if not ln.startswith("#")}
+
+
+def save(img, rel):
+    if hand_edited(rel):
+        print("kept the artist's art/" + rel)
+        return
+    path = os.path.join(ART, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
 
 
 def leech_ring():
@@ -77,7 +93,8 @@ def icons():
         atlas = grown
     for i, (item, art) in enumerate(ICONS):
         x = (FIRST_SLOT + i) * CELL
-        pic = leech_ring() if art is None else Image.open(os.path.join(ITEMS, art + ".png")).convert("RGBA")
+        src = os.path.join(ITEMS, art + ".png")
+        pic = Image.open(src).convert("RGBA") if os.path.exists(src) else leech_ring()
         atlas.paste(Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0)), (x, 0))
         atlas.paste(pic, (x, 0), pic)
     atlas.save(ATLAS)
@@ -100,8 +117,7 @@ def treasure_chest():
     for (x, y) in [(8, 7), (15, 6), (12, 4)]:
         opened.putpixel((x, y), (255, 244, 200, 255))
     sheet.paste(opened, (24, 0), opened)
-    path = os.path.join(ART, "lunar", "treasure_chest.png")
-    sheet.save(path)
+    save(sheet, "lunar/treasure_chest.png")
     return sheet
 
 
@@ -124,9 +140,7 @@ def leviathan():
                     if a:
                         px[x, y] = (min(255, r + bright), min(255, g + bright), min(255, b + bright), a)
         sheet.paste(part, (i * W + 16, WATER - show - lift), part)
-    path = os.path.join(ART, "boss", "leviathan_boss.png")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    sheet.save(path)
+    save(sheet, "boss/leviathan_boss.png")
     return sheet
 
 
@@ -144,7 +158,7 @@ def tentacle():
     d.polygon([(3, 7), (19, 12), (3, 17)], fill=(62, 140, 128, 255))
     d.line([(4, 9), (13, 10)], fill=(96, 182, 158, 255))
     for name, img in (("tentacle_segment", seg), ("tentacle_tip", tip)):
-        img.save(os.path.join(ART, "boss", name + ".png"))
+        save(img, "boss/%s.png" % name)
     return seg, tip
 
 
@@ -166,7 +180,7 @@ def rocks():
         if f == 1:
             d.line([(9, 13), (15, 16)], fill=OUTLINE)                                  # a crack
         sheet.paste(img, (24 * f, 0), img)
-    sheet.save(os.path.join(ART, "boss", "boss_rock.png"))
+    save(sheet, "boss/boss_rock.png")
     return sheet
 
 
@@ -188,7 +202,7 @@ def pools():
         if f == 2:
             d.polygon(octagon(23.5, 24.5, 10, 7), outline=(200, 236, 245, 255))   # churning
         sheet.paste(img, (48 * f, 0), img)
-    sheet.save(os.path.join(ART, "boss", "tide_pool.png"))
+    save(sheet, "boss/tide_pool.png")
     return sheet
 
 
@@ -198,8 +212,7 @@ def bolt():
     d.polygon([(0, 4), (3, 1), (15, 1), (17, 3), (17, 5), (15, 7), (3, 7)], fill=(232, 120, 48, 255))
     d.polygon([(5, 3), (14, 3), (16, 4), (14, 5), (5, 5)], fill=(255, 232, 150, 255))
     d.point((15, 4), fill=(255, 250, 236, 255))
-    os.makedirs(os.path.join(ART, "fx"), exist_ok=True)
-    img.save(os.path.join(ART, "fx", "blaster_bolt.png"))
+    save(img, "fx/blaster_bolt.png")
     return img
 
 

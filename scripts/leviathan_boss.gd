@@ -51,9 +51,8 @@ const STRIKE_WIDTH := 9.0        # px either side of that line
 const BODY_SIZE := 128.0         # a frame of leviathan_boss.png, 8 tiles across
 const WATERLINE := 0.875         # where the water cuts each frame, from its top (168 of 192)
 const ROCK_SIZE := 16.0          # a rock, one tile
-const BODY_HIT := Vector2(0, -52)  # its head, from where it meets the water (blaster bolts)
-const BODY_RADIUS := 24.0
-const MOUTH := Vector2(0, -50)
+const HIT_INSET := 0.12          # bolts hit the idle frame's drawn part above the water, less this much each side
+const MOUTH_AT := 0.3            # rocks are thrown from this far down from the top of it
 # Tentacle timings: bubbling in the pool, rising, rearing back (its strike shows), the slam, lying stunned, going back
 const T_BUBBLE := 0.6
 const T_RISE := 0.35
@@ -90,6 +89,8 @@ var _slammed := false            # this time round, it has beaten the roof
 var _shake := 0.0
 var _rng := RandomNumberGenerator.new()
 var _body: Sprite2D
+var _hit := Rect2(-24, -76, 48, 76)  # where bolts hit it, from where it meets the water (set from the art in setup)
+var _mouth := Vector2(0, -50)       # where its rocks come from
 var _front: Node2D               # the water in front of it
 var _ground: Node2D              # shadows and strike marks, under everyone (in main.gd ground_fx)
 var _air: Node2D                 # rocks in the air, over everyone
@@ -109,6 +110,7 @@ func setup(main, area_key: String, at: Vector2, tide_pools: Array) -> void:
 	var fh: float = float(SHEET.get_height())
 	_body.scale = Vector2.ONE * (BODY_SIZE / (float(SHEET.get_width()) / 8.0))
 	_body.offset = Vector2(0, fh * (0.5 - WATERLINE))      # the frame's waterline on this node
+	_measure()
 	_body.frame = F_LOW
 	add_child(_body)
 	_front = Node2D.new()
@@ -130,6 +132,27 @@ func setup(main, area_key: String, at: Vector2, tide_pools: Array) -> void:
 	_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bar.draw.connect(_draw_bar)
 	_bar_layer.add_child(_bar)
+
+
+# Where bolts hit it and where its rocks come from, read off the idle frame's drawn pixels, so any art fits.
+func _measure() -> void:
+	var fw: int = int(float(SHEET.get_width()) / 8.0)
+	var fh: int = SHEET.get_height()
+	var img: Image = SHEET.get_image()
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	var used: Rect2i = img.get_region(Rect2i(0, 0, fw, fh)).get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return
+	var k: float = BODY_SIZE / float(fw)
+	var water: float = float(fh) * WATERLINE
+	var x0: float = (float(used.position.x) - fw * 0.5) * k
+	var top: float = (float(used.position.y) - water) * k
+	var w: float = float(used.size.x) * k
+	_hit = Rect2(x0 + w * HIT_INSET, top, w * (1.0 - 2.0 * HIT_INSET), -top)
+	_mouth = Vector2(0, top * (1.0 - MOUTH_AT))
 
 
 func _exit_tree() -> void:
@@ -283,7 +306,7 @@ func _pose() -> void:
 
 func _throw() -> void:
 	var to: Vector2 = _target() + Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-8, 8))
-	_rocks.append({"from": position + MOUTH, "to": to, "t": 0.0, "dur": ROCK_FLIGHT, "fall": false})
+	_rocks.append({"from": position + _mouth, "to": to, "t": 0.0, "dur": ROCK_FLIGHT, "fall": false})
 	world.sfx("weapon_swing", 0.55, -2.0)
 
 
@@ -430,11 +453,13 @@ func melee(origin: Vector2, dir: Vector2, reach: float, half_angle: float, damag
 	return false
 
 
-# A blaster bolt at this point (scripts/blaster_bolt.gd): its head above the water, or any tentacle that's out.
+# A blaster bolt at this point (scripts/blaster_bolt.gd): any of it above the water, or any tentacle that's out.
 func bolt_hit(p: Vector2, damage: int) -> bool:
 	if not alive():
 		return false
-	if _body.visible and state in ["rocks", "slam", "surface", "rise"] and p.distance_to(position + BODY_HIT) <= BODY_RADIUS:
+	var local: Vector2 = p - position - Vector2(0, _body.position.y)
+	var up: bool = state in ["rocks", "slam"] or (state in ["rise", "surface"] and _t >= 0.8)     # (not while sunk)
+	if _body.visible and up and _hit.has_point(local):
 		take(damage)
 		return true
 	for tt in _tents:
