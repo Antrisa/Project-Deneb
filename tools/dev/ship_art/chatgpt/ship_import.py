@@ -15,6 +15,14 @@ What it takes (names from PROMPTS.md), and what it does with each:
   <fx>_fx.png              a strip of frames (fire 4, smoke 4, hit 6), cut, scaled the same, centred.
   missile_shot.png         the missile: 3 frames of 16 x 8, with a flickering flame added at its tail.
   pod_shot.png, pod_rabble_shot.png   the boarding pods, fitted to 116 x 22.
+  (2 Dec) A new ship's <ship>_hull.png (one of tools/dev/ship_art/frames.py's, with no picture before): fitted to
+                           its floor plan instead (the smallest size, and the place, that covers every room with
+                           some armour), then its cut-away is drawn from the plan by the same tool that drew the
+                           others (kit2x.interior), with its dark frame as frame.png. Warns if it couldn't cover the
+                           rooms, or ran past the ship's canvas.
+  glass_mote_crew.png      the Custodian warden's crew: 4 frames of a floating mote, fitted to 48 x 48 and used for
+                           every row of a crew sheet (it floats: walking, working and fighting all look the same),
+                           saved as art/ships/crew/glass_mote.png.
 After any hull it re-breaks every ship into its pieces (tools/dev/ship_art/gibs2x.py), so the break-up and your
 fighter's chips match the new art. With --mounts it also refits the gun mounts to the new hull edges
 (tools/dev/ship_art/fit_mounts.py --write, which edits scripts/ship_data.gd).
@@ -25,6 +33,8 @@ from PIL import Image, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 SHIPS = os.path.join(ROOT, "art", "ships")
+sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "ship_art"))
+import frames as FRAMES_TOOL                  # the new ships' floor plans
 FX = {"fire": (4, 24), "smoke": (4, 24), "hit": (6, 48)}
 
 
@@ -101,6 +111,81 @@ def hull(path, sid, rabble=False):
         Image.fromarray(inside.astype(np.uint8), "RGBA").save(old_in_path)
     out.save(os.path.join(d, stem + ".png"))
     return True
+
+
+def new_hull(path, sid):
+    """A ship that was only a floor plan: fit ChatGPT's hull to the plan, then draw its cut-away from the plan."""
+    import kit2x
+    from pixkit import Pix
+    from scipy import ndimage as nd
+    rooms, doors, locks, (w, h), _at = FRAMES_TOOL.build(sid, FRAMES_TOOL.FRAMES[sid])
+    W, H, C = w * 2, h * 2, 48
+    d = os.path.join(SHIPS, sid)
+    os.makedirs(d, exist_ok=True)
+    new = trim(unmagenta(Image.open(path)))
+    need = np.zeros((H, W), bool)                 # the rooms and a little armour round them (the reference's grey)
+    for (_i, _l, _s, x, y, ww, hh) in rooms:
+        need[max(0, y * C - 16):(y + hh) * C + 16, max(0, x * C - 16):(x + ww) * C + 16] = True
+    ys, xs = np.nonzero(need)
+    bx0, by0, bx1, by1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    best = None
+    # ChatGPT adds engines, a nose and fins past the plan, and not evenly: try sizes from the plan's own box up to
+    # a third bigger and nudge it about; keep the smallest that covers the rooms (or the best cover there is).
+    for i in range(18):
+        grow = 1.0 + 0.02 * i
+        k = min((bx1 - bx0) * grow / new.width, (by1 - by0) * grow / new.height)
+        g = shrink(new, new.width * k, new.height * k)
+        ga = np.array(g)[:, :, 3] > 0
+        for dy in range(-16, 17, 8):
+            for dx in range(-64, 65, 8):
+                ox = int(round((bx0 + bx1) / 2 - g.width / 2)) + dx
+                oy = int(round((by0 + by1) / 2 - g.height / 2)) + dy
+                cov = np.zeros((H, W), bool)
+                x0, y0 = max(0, ox), max(0, oy)
+                x1, y1 = min(W, ox + g.width), min(H, oy + g.height)
+                if x1 <= x0 or y1 <= y0:
+                    continue
+                cov[y0:y1, x0:x1] = ga[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+                score = cov[need].mean() - abs(dx) * 1e-5 - abs(dy) * 1e-5
+                if best is None or score > best[0]:
+                    best = (score, g, ox, oy, int(ga.sum() - cov.sum()))
+        if best[0] >= 0.995:
+            break
+    score, g, ox, oy, cut_off = best
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    out.paste(g, (ox, oy), g)
+    if score < 0.995:
+        print("  %s: the new hull covers only %d%% of the rooms and their armour (the cut-away still shows every room)" % (sid, int(score * 100)))
+    if cut_off > 0:
+        print("  %s: %d pixels of the picture ran past the ship's canvas and were cut off" % (sid, cut_off))
+    p = Pix(W, H)
+    kit2x.interior(p, {r[0]: (r[3], r[4], r[5], r[6], r[2]) for r in rooms}, doors, cell=C, airlocks=locks)
+    cut = p.render()
+    inside = out.copy()
+    inside.alpha_composite(cut)
+    inside.save(os.path.join(d, "interior.png"))
+    a = np.array(cut)
+    keep = nd.binary_dilation(getattr(p, "frame_mask", np.zeros(a.shape[:2], bool)), iterations=1)
+    a[~keep, 3] = 0
+    Image.fromarray(a, "RGBA").save(os.path.join(d, "frame.png"))
+    out.save(os.path.join(d, "hull.png"))
+    return True
+
+
+def crew(path, kind):
+    """A floating crew member: 4 frames, fitted to 48 x 48 (its middle at the frame's waist, 24, 28), repeated on all
+    12 rows of a crew sheet."""
+    frames = [trim(f) for f in split_frames(trim(unmagenta(Image.open(path))), 4)]
+    frames = [f for f in frames if f.getbbox()] or [trim(unmagenta(Image.open(path)))]
+    while len(frames) < 4:
+        frames.append(frames[len(frames) % max(1, len(frames))])
+    k = min(40.0 / max(f.width for f in frames), 40.0 / max(f.height for f in frames))
+    sheet = Image.new("RGBA", (48 * 4, 48 * 12), (0, 0, 0, 0))
+    for i, f in enumerate(frames[:4]):
+        g = shrink(f, f.width * k, f.height * k)
+        for row in range(12):
+            sheet.alpha_composite(g, (i * 48 + 24 - g.width // 2, row * 48 + 28 - g.height // 2))
+    sheet.save(os.path.join(SHIPS, "crew", kind + ".png"))
 
 
 # ---------------------------------------------------------------- weapons, store, fx, shots
@@ -191,8 +276,12 @@ def main(ret, mounts=False):
         try:
             if stem.endswith("_hull_rabble"):
                 hull(p, stem[:-12], rabble=True); hulls = True
+            elif stem.endswith("_hull") and stem[:-5] in FRAMES_TOOL.FRAMES:
+                new_hull(p, stem[:-5]); hulls = True
             elif stem.endswith("_hull"):
                 hull(p, stem[:-5]); hulls = True
+            elif stem == "glass_mote_crew":
+                crew(p, "glass_mote")
             elif stem.endswith("_weapon"):
                 weapon(p, stem[:-7])
             elif stem.endswith("_store"):

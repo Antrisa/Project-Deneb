@@ -22,6 +22,8 @@ sheet = []
 new_src = src
 for art, span, pts in blocks:
     d = R / "art/ships" / art
+    if not (d / "hull.png").exists() or not (d / "frame.png").exists():
+        continue                       # a ship that's still only a frame (tools/dev/ship_art/frames.py): nothing to fit to
     hull = np.array(Image.open(d / "hull.png").convert("RGBA"))[:, :, 3] > 0
     frame = np.array(Image.open(d / "frame.png").convert("RGBA"))[:, :, 3] > 0
     inside = np.array(Image.open(d / "interior.png").convert("RGBA")).astype(int)

@@ -150,13 +150,19 @@ FRAMES = {
 DIRS = {"^": (0, -1), "v": (0, 1), "<": (-1, 0), ">": (1, 0)}
 
 
+# Room left round the plan on the ship's canvas, in cells: two at each end, for the engines and nose ChatGPT draws
+# past the rooms (the import fits the hull to the rooms, so anything beyond the canvas would be cut off), one above
+# and below.
+MARGIN_X, MARGIN_Y = 2, 1
+
+
 def cells_of(f):
-    """letter -> list of (x, y) cells, in game cells (one cell of margin all round, as the other ships have)."""
+    """letter -> list of (x, y) cells, in game cells, with the margin above added."""
     out = {}
     for y, row in enumerate(f["map"]):
         for x, ch in enumerate(row):
             if ch != ".":
-                out.setdefault(ch, []).append((x + 1, y + 1))
+                out.setdefault(ch, []).append((x + MARGIN_X, y + MARGIN_Y))
     return out
 
 
@@ -212,8 +218,8 @@ def build(sid, f):
     have = {r[2] for r in rooms}
     for s in f["systems"]:
         assert s in have, f"{sid}: no room for its {s}"
-    w = (max(r[3] + r[5] for r in rooms) + 1) * CELL
-    h = (max(r[4] + r[6] for r in rooms) + 1) * CELL
+    w = (max(r[3] + r[5] for r in rooms) + MARGIN_X) * CELL
+    h = (max(r[4] + r[6] for r in rooms) + MARGIN_Y) * CELL
     return rooms, doors, locks, (w, h), at
 
 

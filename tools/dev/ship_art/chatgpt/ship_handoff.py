@@ -1,5 +1,5 @@
 """Builds the ChatGPT art handoff for ships, weapons and battle animations, and a catalog page of what's in the
-game now (30 Nov 2026).
+game now (30 Nov 2026; 2 Dec: the new ships that are only frames so far, the new guns, and the glass mote).
 
     python3 tools/dev/ship_art/chatgpt/ship_handoff.py [out.zip] [catalog_dir]
 
@@ -12,6 +12,8 @@ import io, os, re, sys, zipfile, html
 from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "ship_art"))
+import frames as FRAMES_TOOL                  # the new ships' room maps (tools/dev/ship_art/frames.py)
 SHIPS_DIR = os.path.join(ROOT, "art", "ships")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Echo_Landing_Ships_ChatGPT_Handoff.zip")
 CAT = sys.argv[2] if len(sys.argv) > 2 else None
@@ -32,6 +34,8 @@ FACTION = {
     "Vuultam": "a living ship: greenhouse domes, vines and leaves over a pale hull",
     "Ervani": "a fast courier: sleek warm tan and red, long nose, swept fins",
     "Arachnay": "a weaver's ship: dark violet and silver, many-legged struts, silk-like cables",
+    "Custodian": "Precursor, older than any people here: pale silver-glass grown in smooth ribs and pods, no straight "
+                 "lines, soft inner light in emerald, amber, cobalt, violet and rose-gold, nothing bolted or welded",
 }
 SHIPS = [   # id, who, faction, what it should look like (Claude, from docs/SHIP_ART_UI.md and the current art)
     ("starter", "Your fighter", "Terran", "a single-seat fighter: plane wings with an orange band, two engine pods out behind, a long teal canopy over the cockpit at the nose, guns on housings near the wing tips"),
@@ -51,12 +55,22 @@ SHIPS = [   # id, who, faction, what it should look like (Claude, from docs/SHIP
     ("pirate_stronghold", "Pirate stronghold", "Chernobog", "a small asteroid base with turrets, docks and welded hab modules"),
     ("rabble_nest", "The Nest (the Rabble's base)", "Chernobog", "the Chernobog's main asteroid fortress: a big hollowed rock with gun towers, hangars, wrecks lashed on as armour"),
 ]
+# 2 Dec: ships with no picture yet, only their rooms (tools/dev/ship_art/frames.py). ChatGPT designs these from the
+# room map; the import fits the hull to the rooms and draws the cut-away itself.
+NEW_SHIPS = [(sid, f["name"] + (" (enemy)" if f.get("enemy") else ""), f["faction"], f["look"])
+             for sid, f in FRAMES_TOOL.FRAMES.items()]
+NEW_IDS = [s[0] for s in NEW_SHIPS]
 WEAPONS = []
-_w = SRC[SRC.find("const WEAPONS"):SRC.find("const WEAPONS") + 9000]
+NEW_GUNS = {}                                 # 2 Dec: guns with no picture of their own yet -> the gun they borrow from
+_w = SRC[SRC.find("const WEAPONS"):SRC.find("\n}\n", SRC.find("const WEAPONS"))]
 for m in re.finditer(r'\n\t"(\w+)": \{[^\n]*"name": "([^"]+)"', _w):
+    about = re.search(r'"about": "([^"]+)"', _w[m.end():m.end() + 900])
+    base = re.search(r'"variant_of": "(\w+)"', _w[m.start():m.end() + 200])
     if os.path.exists(os.path.join(SHIPS_DIR, "weapons", m.group(1) + ".png")):
-        about = re.search(r'"about": "([^"]+)"', _w[m.end():m.end() + 900])
         WEAPONS.append((m.group(1), m.group(2), about.group(1) if about else ""))
+    elif base and os.path.exists(os.path.join(SHIPS_DIR, "weapons", base.group(1) + ".png")):
+        WEAPONS.append((m.group(1), m.group(2), about.group(1) if about else ""))
+        NEW_GUNS[m.group(1)] = base.group(1)
 GUN_LOOK = {
     "burst_laser": "a compact twin-barrel laser, orange-red charge lights, Terran white and grey",
     "rabble_laser": "a crude welded laser, a single stubby barrel, green charge lights, rusted",
@@ -71,6 +85,18 @@ GUN_LOOK = {
     "flak_cannon": "a short wide-mouthed cannon with three bores, ammo drum",
     "chain_laser": "a rotary laser with several barrels round a drum, red glow",
     "ivan_cannon": "Ivan's overcharged cannon: huge, ugly, welded, a gold slug glowing in the breech",
+    # 2 Dec: variants (a cousin of the gun they're based on, clearly different) and the Custodian guns
+    "burst_laser_2": "a bigger burst laser: three barrels in a row instead of two, heavier housing, orange-red charge lights",
+    "breach_laser": "a Terran boarding-yard cutter: a short thick barrel ending in a cross-shaped breaching head, "
+                    "hazard stripes, pale blue charge lights",
+    "incendiary_laser": "a crude Chernobog laser with a fuel canister strapped under the barrel and a flared, scorched "
+                        "muzzle, orange flame-coloured charge lights",
+    "hull_missile": "a heavy launcher with one fat armoured missile tube, a red-tipped hull-buster warhead in the breech",
+    "pike_beam": "a very long, thin beam emitter like a lance, a narrow lens at the tip, violet glow",
+    "prism_lance": "a Precursor gun: a long spire of silver-glass with a prism at the tip, light folding through it, "
+                   "pale cyan glow; grown, not built",
+    "choir_ion": "a Precursor gun: a cluster of glass tuning-fork prongs round a soft violet core that pulses like sound",
+    "seed_shard": "a Precursor gun: a silver-glass pod that opens like a seed case, a green crystal shard nested inside",
 }
 FX = [("fire", 4, 24, "one small fire, looping: flames licking up, for a burning room cell"),
       ("smoke", 4, 24, "light smoke rising, looping, for a damaged room"),
@@ -84,7 +110,7 @@ def ship_info(sid):
     seg = SRC[max(0, m.start() - 600):m.start() + 4000]
     pre = SRC[max(0, m.start() - 600):m.start()]
     size = re.findall(r'"size": Vector2\((\d+), (\d+)\)', pre + SRC[m.start():m.start() + 200])[-1]
-    rooms = re.findall(r'\{"id": "(\w+)", "label": "([^"]+)", "sys": "(\w*)", "cells": Rect2i\((\d+), (\d+), (\d+), (\d+)\)\}',
+    rooms = re.findall(r'\{"id": "(\w+)", "label": "([^"]+)", "sys": "(\w*)", "cells": Rect2i\((\d+), (\d+), (\d+), (\d+)\)(?:, "crew": true)?\}',
                        SRC[m.start():SRC.find('"doors"', m.start())])
     return {"cells": (int(size[0]) // 24, int(size[1]) // 24), "rooms": rooms}
 
@@ -117,6 +143,32 @@ def grid_ref(sid):
         d.rectangle([x0, y0, x1 - 1, y1 - 1], outline=(0, 255, 255, 255), width=3)
         d.text((x0 + 6, y0 + 4), label, fill=(0, 255, 255, 255))
     return im
+
+
+def frame_ref(sid):
+    """A new ship's reference (no hull yet): its rooms as cyan boxes, labelled, on a grey footprint that hugs them,
+    on magenta. Hollows in the layout (the Hearthbarge's cargo well, the warden's cage) stay magenta."""
+    rooms, doors, locks, (w, h), at = FRAMES_TOOL.build(sid, FRAMES_TOOL.FRAMES[sid])
+    k, pad = 2, 24
+    im = Image.new("RGBA", (w * k + pad * 2, h * k + pad * 2), MAGENTA)
+    d = ImageDraw.Draw(im)
+    for (_i, _l, _s, x, y, ww, hh) in rooms:
+        d.rectangle([pad + x * CELL - 16, pad + y * CELL - 16, pad + (x + ww) * CELL + 15, pad + (y + hh) * CELL + 15], fill=(120, 124, 136, 255))
+    for (rid, label, sys_, x, y, ww, hh) in rooms:
+        x0, y0 = pad + x * CELL, pad + y * CELL
+        d.rectangle([x0, y0, x0 + ww * CELL - 1, y0 + hh * CELL - 1], outline=(0, 255, 255, 255), width=3)
+        d.text((x0 + 6, y0 + 4), label, fill=(0, 255, 255, 255))
+    return im
+
+
+def crew_ref():
+    """What a crew frame is: one of the existing crew standing, 4 frames of 48 x 48, enlarged."""
+    sheet = Image.open(os.path.join(SHIPS_DIR, "crew", "scyldar.png")).convert("RGBA")
+    row = sheet.crop((0, 3 * 48, 192, 4 * 48))
+    big = row.resize((row.width * 4, row.height * 4), Image.NEAREST)
+    out = Image.new("RGBA", (big.width + 48, big.height + 48), MAGENTA)
+    out.paste(big, (24, 24), big.split()[3].point(lambda v: 255 if v > 40 else 0))
+    return out
 
 
 def strip_frames(path, n):
@@ -173,6 +225,23 @@ GUN_RULES = ("A ship's gun turret seen straight from above, barrel pointing RIGH
              "(#FF00FF), nothing else, no text. Keep the shape of the attached reference ({ref}).")
 STORE_RULES = ("A store icon: the same gun on its own, angled a little, chunky, with a dark outline, filling a square. "
                "Flat solid magenta background (#FF00FF), nothing else, no text. Match the turret you just drew.")
+NEW_SHIP_RULES = ("This ship has no picture yet: design it. The nose points RIGHT, the engines at the left. One ship "
+                  "only, on a flat solid magenta background (#FF00FF): no stars, no frame, no text, no signature, no "
+                  "glow spreading onto the background, no engine flames (the game adds them). Show the OUTSIDE of the "
+                  "hull, rooms covered. The attached reference ({ref}) is the ship's floor plan, seen from above at the "
+                  "size the ship will be: the cyan boxes are its rooms, which the game cuts into the hull, and the grey "
+                  "is the least the hull must cover. Build the hull around that plan, keeping its shape and "
+                  "proportions: cover every cyan box completely with some armour round it, follow the grey's outline "
+                  "(steps, fins, pods and crosses included), and add engines at the left, a nose at the right and "
+                  "detail round the edges, but don't stretch it into a different shape. Where the plan has magenta "
+                  "inside it (a hollow between rooms), leave that open to space. Don't draw the boxes or the grey.")
+MOTE_RULES = ("A crew member for a top-down space game: a glass mote, one of the Custodian guardian's little "
+              "helpers. A small floating seed of pale silver-glass with a soft glowing core (cyan and violet), a "
+              "faint ring of light under it, no face, no arms or legs. Seen from above at a slight angle, like FTL's "
+              "crew. Draw a horizontal strip of exactly 4 frames, evenly spaced, left to right: it bobs up and down "
+              "and its glow pulses, and the last frame flows back into the first (it loops). Each frame the same "
+              "size as the attached reference's figures ({ref}): it must read at 48 x 48 pixels. Crisp pixel art. "
+              "Flat solid magenta background (#FF00FF), nothing else, no text.")
 FX_RULES = ("A battle effect for a top-down space game, seen from above. Draw a horizontal strip of exactly {n} "
             "frames, evenly spaced, left to right, each frame the same size: {what}. Bright, readable at small size, "
             "crisp pixel art like FTL's effects. Flat solid magenta background (#FF00FF), nothing else, no text. "
@@ -189,23 +258,37 @@ def prompts():
     story = lambda s: s[2] == "Chernobog" or s[0] == "covered_fighter"
     batches = [("B", "Story and Chernobog ships", [s[0] for s in rest_ships if story(s)], [], []),
                ("C", "Culture ships", [s[0] for s in rest_ships if not story(s)], [], []),
-               ("D", "Weapons and store icons", [], [w[0] for w in WEAPONS if w[0] != "burst_laser"], []),
-               ("E", "Effects and shots", [], [], ["fire", "smoke"])]
+               ("D", "Weapons and store icons", [], [w[0] for w in WEAPONS if w[0] != "burst_laser" and w[0] not in NEW_GUNS], []),
+               ("E", "Effects and shots", [], [], ["fire", "smoke"]),
+               ("F", "New ships (no picture yet: designed from their floor plans)", NEW_IDS, [], []),
+               ("G", "New guns (no picture yet: cousins of existing guns, and the Custodian guns)", [], list(NEW_GUNS), [])]
 
     def ship_block(sid):
-        who, fac, look = next((s[1], s[2], s[3]) for s in SHIPS if s[0] == sid)
-        info = ship_info(sid)
-        c = info["cells"]
+        new = sid in NEW_IDS
+        who, fac, look = next((s[1], s[2], s[3]) for s in (NEW_SHIPS if new else SHIPS) if s[0] == sid)
+        if new:
+            rooms, _d, _l, (w, h), _a = FRAMES_TOOL.build(sid, FRAMES_TOOL.FRAMES[sid])
+            c, names, rules = (w // 24, h // 24), [r[1] for r in rooms], NEW_SHIP_RULES
+            empty = [r[1] for r in rooms if r[2] == ""]
+        else:
+            info = ship_info(sid)
+            c, names, rules, empty = info["cells"], [r[1] for r in info["rooms"]], SHIP_RULES, []
         txt = ("Draw a spaceship for a game: %s.\n\nIt looks like: %s. Faction style (%s): %s.\n\nIt's %d by %d room "
-               "cells (about twice as long as it is tall if that's its shape); the rooms inside are: %s.\n\n%s\n\n%s"
-               % (who, look, fac, FACTION[fac], c[0], c[1], ", ".join(r[1] for r in info["rooms"]), STYLE,
-                  SHIP_RULES.format(ref=sid + "_ref.png")))
-        return "## %s_hull.png\n\n%s. Attach `refs/%s_ref.png`.\n\n```\n%s\n```\n" % (sid, who, sid, txt)
+               "cells; the rooms inside are: %s.%s\n\n%s\n\n%s"
+               % (who, look, fac, FACTION[fac], c[0], c[1], ", ".join(names),
+                  (" (%s hold no machinery: halls, holds and the like.)" % ", ".join(empty)) if empty else "",
+                  STYLE, rules.format(ref=sid + "_ref.png")))
+        return "## %s_hull.png\n\n%s%s. Attach `refs/%s_ref.png`.\n\n```\n%s\n```\n" % (
+            sid, who, " (new: designed from its floor plan)" if new else "", sid, txt)
 
     def gun_block(wid):
         name, about = next((w[1], w[2]) for w in WEAPONS if w[0] == wid)
         txt = "Draw a ship's weapon for a game: %s (%s). It looks like: %s.\n\n%s\n\n%s" % (
             name, about, GUN_LOOK.get(wid, name), STYLE, GUN_RULES.format(ref=wid + "_ref.png"))
+        if wid in NEW_GUNS:
+            base = next((w[1] for w in WEAPONS if w[0] == NEW_GUNS[wid]), NEW_GUNS[wid])
+            txt += ("\n\nThis is a new gun with no picture yet. The reference is the %s, which it borrows for now: keep "
+                    "its size, frame layout and mount, but draw a clearly different gun as described." % base)
         s = "## %s_weapon.png\n\n%s, 6 frames. Attach `refs/%s_ref.png`.\n\n```\n%s\n```\n" % (wid, name, wid, txt)
         s += "\n## %s_store.png\n\n%s, store icon, in the same chat. Attach `refs/%s_store_ref.png`.\n\n```\n%s\n```\n" % (
             wid, name, wid, STORE_RULES)
@@ -229,9 +312,13 @@ def prompts():
             out.append(gun_block(wid))
         for fid in fxs:
             out.append(fx_block(fid))
-    out.append("\n## missile_shot.png\n\nThe missile in flight. Attach `refs/missile_ref.png`.\n\n```\nDraw a small ship-to-ship missile for a game, seen from above, flying RIGHT: a slim body, fins at the back, a yellow tip, no flame (the game adds it). %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
-    out.append("\n## pod_shot.png\n\nA boarding pod in flight (yours). Attach `refs/pod_ref.png`.\n\n```\nDraw a boarding pod for a game, seen from above, flying RIGHT: a stubby armoured capsule with a drill or clamp nose and small thrusters at the back. Terran white and orange. %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
-    out.append("\n## pod_rabble_shot.png\n\nA Chernobog boarding pod. Attach `refs/pod_rabble_ref.png`.\n\n```\nDraw a Chernobog boarding pod for a game, seen from above, flying RIGHT: the same kind of stubby capsule, rusted and patched, red stripes, a crude drill nose. %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
+        if key == "E":
+            out.append("\n## missile_shot.png\n\nThe missile in flight. Attach `refs/missile_ref.png`.\n\n```\nDraw a small ship-to-ship missile for a game, seen from above, flying RIGHT: a slim body, fins at the back, a yellow tip, no flame (the game adds it). %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
+            out.append("\n## pod_shot.png\n\nA boarding pod in flight (yours). Attach `refs/pod_ref.png`.\n\n```\nDraw a boarding pod for a game, seen from above, flying RIGHT: a stubby armoured capsule with a drill or clamp nose and small thrusters at the back. Terran white and orange. %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
+            out.append("\n## pod_rabble_shot.png\n\nA Chernobog boarding pod. Attach `refs/pod_rabble_ref.png`.\n\n```\nDraw a Chernobog boarding pod for a game, seen from above, flying RIGHT: the same kind of stubby capsule, rusted and patched, red stripes, a crude drill nose. %s Flat solid magenta background (#FF00FF), nothing else, no text.\n```\n" % STYLE)
+        if key == "G":
+            out.append("\n## glass_mote_crew.png\n\nThe Custodian warden's crew (batch G). Attach `refs/glass_mote_ref.png`.\n\n```\n%s\n```\n"
+                       % MOTE_RULES.format(ref="glass_mote_ref.png"))
     return "\n".join(out)
 
 
@@ -272,15 +359,28 @@ def catalog(files):
         h.append("</div><p class='rooms'>Rooms: %s</p></article>" % html.escape(", ".join("%s (%sx%s)" % (r[1], r[5], r[6]) for r in info["rooms"])))
     h.append("</section>")
 
+    h.append("<section><h2>New ships</h2><p class='lede'>2 Dec: ships with no picture yet, only their floor plans "
+             "(tools/dev/ship_art/frames.py). Pale rooms are empty (halls, holds, shrines); tan rooms hold a system; doors "
+             "orange, airlocks yellow, gun mounts red. ChatGPT designs each hull around its plan (batch F).</p>")
+    for sid, who, fac, look in NEW_SHIPS:
+        bp = Image.open(os.path.join(ROOT, "docs", "ship_frames", sid + ".png")).convert("RGBA")
+        h.append("<article class='ship'><header><h3>%s</h3><span class='tag'>%s</span><span class='meta'>%s &middot; no art yet</span></header><div class='row'>"
+                 % (html.escape(who), html.escape(fac), sid))
+        h.append("<figure>%s<figcaption>floor plan</figcaption></figure></div><p class='rooms'>%s</p></article>" % (
+            img("img/new_%s.png" % sid, bp, scale=1), html.escape(look)))
+    h.append("</section>")
+
     h.append("<section><h2>Weapons</h2><p class='lede'>Each gun is a strip of 6 frames (idle, charging, charging, ready, "
              "firing, recoil), played here on a loop at 4x, with its 48 &times; 48 store icon.</p><div class='grid'>")
     for wid, name, about in WEAPONS:
-        strip = Image.open(os.path.join(SHIPS_DIR, "weapons", wid + ".png")).convert("RGBA")
-        h.append("<div class='card'><h4>%s</h4>%s<div class='still'>%s%s</div><p>%s</p></div>" % (
+        art = NEW_GUNS.get(wid, wid)
+        strip = Image.open(os.path.join(SHIPS_DIR, "weapons", art + ".png")).convert("RGBA")
+        note = (" <b>New, no picture yet:</b> borrows the %s's." % html.escape(next(w[1] for w in WEAPONS if w[0] == art))) if wid in NEW_GUNS else ""
+        h.append("<div class='card'><h4>%s</h4>%s<div class='still'>%s%s</div><p>%s%s</p></div>" % (
             html.escape(name), anim("img/w_%s.png" % wid, strip, 6, 4 if strip.height <= 24 else 3, 1.6),
             img("img/w_%s_strip.png" % wid, strip, cls="strip", scale=1),
-            img("img/s_%s.png" % wid, Image.open(os.path.join(SHIPS_DIR, "store", wid + ".png")).convert("RGBA"), cls="icon", scale=2)
-            if os.path.exists(os.path.join(SHIPS_DIR, "store", wid + ".png")) else "", html.escape(about)))
+            img("img/s_%s.png" % wid, Image.open(os.path.join(SHIPS_DIR, "store", art + ".png")).convert("RGBA"), cls="icon", scale=2)
+            if os.path.exists(os.path.join(SHIPS_DIR, "store", art + ".png")) else "", html.escape(about), note))
     h.append("</div></section>")
 
     h.append("<section><h2>Effects and shots</h2><div class='grid'>")
@@ -338,13 +438,14 @@ img{image-rendering:pixelated;display:block}.rooms{color:var(--mute);font-size:1
 .card p{color:var(--mute);font-size:13px;margin:10px 0 0}.still{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .strip{max-width:100%}.anim{image-rendering:pixelated;background-repeat:no-repeat}.rowa{display:flex;gap:10px}
 """
-    nav = "<nav><a href='#'>Top</a>" + "".join("<a href='#s%d'>%s</a>" % (i, t) for i, t in enumerate(["Ships", "Weapons", "Effects", "Crew", "Events", "Backdrops"])) + "</nav>"
+    nav = "<nav><a href='#'>Top</a>" + "".join("<a href='#s%d'>%s</a>" % (i, t) for i, t in enumerate(["Ships", "New ships", "Weapons", "Effects", "Crew", "Events", "Backdrops"])) + "</nav>"
     body = "".join(h)
-    for i in range(6):
+    for i in range(7):
         body = body.replace("<section>", "<section id='s%d'>" % i, 1)
     return ("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<title>Echo Landing: ship art so far</title><style>%s</style></head><body><header class='top'><h1>Echo Landing: ship art so far</h1>"
-            "<p>Every ship, weapon, battle animation, crew sheet, event picture and backdrop in the game on 30 Nov 2026, before the ChatGPT redraw. "
+            "<p>Every ship, weapon, battle animation, crew sheet, event picture and backdrop in the game on 2 Dec 2026, before the ChatGPT redraw, "
+            "and the new ships and guns that have no picture yet. "
             "Animations play on a loop. Pixel art is shown without smoothing.</p></header>%s%s</body></html>" % (style, nav, body))
 
 
@@ -366,9 +467,14 @@ def main():
             z.writestr("catalog/" + p, png(im))
         for sid, *_ in SHIPS:
             z.writestr("refs/%s_ref.png" % sid, png(grid_ref(sid)))
+        for sid in NEW_IDS:
+            z.writestr("refs/%s_ref.png" % sid, png(frame_ref(sid)))
+            z.writestr("refs/%s_plan.png" % sid, open(os.path.join(ROOT, "docs", "ship_frames", sid + ".png"), "rb").read())
+        z.writestr("refs/glass_mote_ref.png", png(crew_ref()))
         for wid, *_ in WEAPONS:
-            z.writestr("refs/%s_ref.png" % wid, png(strip_ref(os.path.join(SHIPS_DIR, "weapons", wid + ".png"), 6, 3)))
-            sp = os.path.join(SHIPS_DIR, "store", wid + ".png")
+            art = NEW_GUNS.get(wid, wid)
+            z.writestr("refs/%s_ref.png" % wid, png(strip_ref(os.path.join(SHIPS_DIR, "weapons", art + ".png"), 6, 3)))
+            sp = os.path.join(SHIPS_DIR, "store", art + ".png")
             if os.path.exists(sp):
                 z.writestr("refs/%s_store_ref.png" % wid, png(on_magenta(Image.open(sp).convert("RGBA"), 6)))
         for fid, n, size, _ in FX:

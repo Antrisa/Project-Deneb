@@ -1,6 +1,13 @@
-# Echo Landing ships, weapons and battle animations: ChatGPT art handoff (30 Nov 2026)
+# Echo Landing ships, weapons and battle animations: ChatGPT art handoff (30 Nov 2026, updated 2 Dec)
 
 Zachary, 30 Nov: "i want to redo ships and weapons and animations make a handoff and html of what we have so far for chatgpt to update art".
+
+**Updated 2 Dec** with what has no picture yet:
+- the six ships that are only floor plans so far (batch F): the four quest ships, the Seedship Hymn and the Glass warden;
+- the eight new guns (batch G);
+- the glass mote, the Glass warden's crew.
+
+The new ships are designed from their floor plans (Zachary: "we will design the ship around the hull").
 
 Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). This pack is for redrawing it in ChatGPT so it looks like FTL: hand-made, high-resolution pixel art with real depth. ChatGPT draws the pictures, and a script fixes what ChatGPT gets wrong (size, background, the pink edge, frame spacing) and puts them in the game. Claude's tools then rebuild everything that has to match the new art exactly: the cut-away interiors and the pieces ships break into.
 
@@ -13,7 +20,7 @@ Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). 
 | `README.md` | This file. |
 | `catalog/` | `index.html`: the art in the game now, animations playing. Open it in a browser. |
 | `PROMPTS.md` | One prompt per picture, ready to paste, in batches. Each heading is the file name to save it as. |
-| `refs/` | The current version of each picture, enlarged on magenta. For ships, the cyan boxes are the rooms: the new hull must cover them. For guns and effects, the frames are laid out as ChatGPT should draw them. |
+| `refs/` | The current version of each picture, enlarged on magenta. For ships, the cyan boxes are the rooms: the new hull must cover them. For guns and effects, the frames are laid out as ChatGPT should draw them. A new ship's reference is its floor plan: cyan rooms on a grey footprint (`<ship>_ref.png`, attach this one), with the full blueprint beside it for you (`<ship>_plan.png`: doors, airlocks, gun mounts, which rooms are empty). A new gun's reference is the gun it borrows for now. |
 | `returns/` | Put ChatGPT's pictures here. |
 
 ## The batches
@@ -25,6 +32,8 @@ Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). 
 | C | The culture ships: Terran patrol, Zaa'sh skiff, Collective freighter, Moogli trader, Scyldar lantern, Vuultam garden, Ervani courier, Arachnay weaver | 8 |
 | D | The other 12 guns, each with its store icon | 24 |
 | E | Fire, smoke, the missile and the two boarding pods | 5 |
+| F | **New ships, designed from their floor plans:** Duelist's Fang (Zaa'sh), Hearthbarge (Collective, a hollow ring round a cargo well), Yard Breacher (Terran, a cross), Long Wren (Ervani, an arrowhead), Seedship Hymn (the Custodian mystery ship) and the Glass warden (the Custodian guardian, an enemy) | 6 |
+| G | **New guns**, each with its store icon: Burst laser II, Breaching laser, Incendiary laser, Hull-buster missile, Pike beam, and the three Custodian guns (Prism lance, Choir emitter, Seed shard). Then the glass mote. | 17 |
 
 **Do batch A first** and check it in the game before the rest. If ChatGPT can't hold the style across a batch, start a new chat.
 
@@ -37,10 +46,23 @@ Everything in space battles was drawn by Claude's code (`tools/dev/ship_art/`). 
 5. **Download it** and save it in `returns/` with the exact file name from the heading: `starter_hull.png`, `burst_laser_weapon.png`, `burst_laser_store.png`, `hit_fx.png`, `missile_shot.png`.
 6. **When a batch is done**, zip `returns/` and send it to Claude, or run the import yourself (below).
 
+## The new ships (batch F)
+
+These have never had a picture, so ChatGPT designs them rather than redrawing them. Each one is a floor plan: rooms in a shape that matters (the Hearthbarge is a hollow ring round an open cargo well, the Yard Breacher a cross, the Fang has stepped blade fins).
+
+- **Attach `<ship>_ref.png`**, the cyan rooms on a grey footprint. The hull must cover every cyan box and follow the grey's outline: its steps, fins, pods and crosses.
+  - It can add engines at the left, a nose at the right and armour round the edges, but not stretch into a different shape.
+  - **Hollows stay open:** where the plan has magenta inside it (the Hearthbarge's cargo well, the warden's cage), the hull leaves it open to space.
+- **Size and position don't matter.** The import finds the size and place that covers the rooms. It also has two cells of room each end for engines and a nose that run past the plan.
+- **ChatGPT draws only the hull:** the outside, the rooms covered.
+  - The import draws the cut-away (rooms, walls, consoles, airlocks) from the plan with the same tool that drew all the others.
+  - It also makes the break-up pieces.
+- **The glass mote** is the warden's crew: a small floating glass seed, 4 frames bobbing. The import uses those 4 frames for every row of a crew sheet, since it floats rather than walks.
+
 ## What to check before saving
 
 - **Ships face right:** nose on the right, engines on the left, seen straight from above. No engine flames (the game adds them).
-- **The hull covers the rooms:** compare with the reference's cyan boxes; there should be armour all the way round them.
+- **The hull covers the rooms:** compare with the reference's cyan boxes; there should be armour all the way round them. New ships keep their plan's shape, hollows included.
 - **Guns: six frames of the same gun** in a row: idle, two charging (more lights lit), ready (glowing), firing (muzzle flash, kicked back), recoil. The barrel points right.
 - **Effects: the right number of frames** in a row (fire 4, smoke 4, hit 6), the same size. Fire and smoke loop.
 - **Depth and detail,** like FTL: lit from the top left, bevelled plates, seams, rivets, vents, grime. Not flat.
@@ -67,12 +89,14 @@ python3 tools/dev/ship_art/chatgpt/ship_import.py returns/ --mounts
 
 For each picture it:
 1. **Ships:** removes the magenta, fits the new hull onto the old one's footprint (so it covers the same rooms), lays the existing rooms, walls and consoles over it as the new cut-away, and warns if any room was left uncovered.
+   - **A new ship (batch F):** fits the hull to its floor plan instead: the smallest size and the place that cover every room with some armour. Then it draws the cut-away from the plan and its dark frame. It warns if the hull couldn't cover the rooms, or if part of the picture ran past the ship's canvas.
+   - **The glass mote** (`glass_mote_crew.png`): fits its 4 frames to 48 &times; 48 and makes its crew sheet.
 2. **Guns:** cuts the strip into its 6 frames, scales them all the same, puts the mount at the left middle (64 &times; 24 a frame, Ivan's cannon 96 &times; 32). If ChatGPT drew only one gun, it makes the other five frames from it.
 3. **Store icons:** fits them to 48 &times; 48.
 4. **Effects:** cuts the strip into frames and fits them (fire and smoke 24 &times; 24, sitting on the floor of the cell; the hit 48 &times; 48).
 5. **Shots:** the missile to 3 frames of 16 &times; 8 with a flickering flame added; the pods to 116 &times; 22.
 
-After any ship, it re-cuts every ship's break-up pieces. `--mounts` also moves the gun mounts onto the new hull edges (it edits `scripts/ship_data.gd`; leave it off to keep the old mounts). Then try them in the game: **F4** starts a free flight, **F7** puts you at launch control for the first flight, and **F6** starts a boarding fight.
+After any ship, it re-cuts every ship's break-up pieces. `--mounts` also moves the gun mounts onto the new hull edges (it edits `scripts/ship_data.gd`; leave it off to keep the old mounts). Then try them in the game: **F4** starts a free flight, **F7** puts you at launch control for the first flight, and **F6** starts a boarding fight. **Shift+F7** unlocks every ship and flies the next one each time you press it, to see the new ships in a fight.
 
 ## Not covered yet
 
