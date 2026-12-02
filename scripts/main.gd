@@ -8668,10 +8668,53 @@ func _festival_leave(then: Callable) -> void:
 # porch until you read them (scripts/mail_reader.gd); an envelope bobs over the box meanwhile (scripts/mail_flag.gd).
 
 # Send a letter: it comes with the post `days` mornings from now. A letter only ever comes once.
-func send_mail(id: String, days: int = 1) -> void:
+# Co-op (2 Dec): each player's mailbox is their own, as in Stardew. A letter about the station (a mend, a quest, a
+# wing opening) goes to both; personal: only to you (a scene you were in, a friend's hearts, your own morning post).
+func send_mail(id: String, days: int = 1, personal: bool = false) -> void:
+	if not personal and link != null and link.together():
+		link.send_mail(id, days)
 	if not MailData.LETTERS.has(id) or mail_days.has(id) or mail_due.has(id):
 		return
 	mail_due[id] = day + maxi(days, 0)
+
+
+# Co-op guest: the morning post. The host's game brings the host's as the night turns; a guest's game starts each
+# morning from the host's save, so it brings its own once it's seated (scripts/net.gd guest_ready).
+func guest_morning() -> void:
+	_deliver_mail()
+	if not mail_waiting.is_empty():
+		_toast("You have mail." if mail_waiting.size() == 1 else "You have %d letters waiting." % mail_waiting.size())
+
+
+# ---------------------------------------------------------------- each player's own story flags (2 Dec)
+# The perks and keepsakes residents give at heart events are kept as story flags, and story flags are the
+# station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
+# These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
+# the guest's things in the host's save.
+const OWN_FLAGS := ["perk_", "keepsake_"]
+
+
+func is_own_flag(flag: String) -> bool:
+	for start in OWN_FLAGS:
+		if flag.begins_with(start):
+			return true
+	return false
+
+
+func own_flags() -> Array:
+	var mine: Array = []
+	for flag in story_flags:
+		if is_own_flag(str(flag)) and bool(story_flags[flag]):
+			mine.append(str(flag))
+	return mine
+
+
+func set_own_flags(mine: Array) -> void:
+	for flag in story_flags.keys():
+		if is_own_flag(str(flag)):
+			story_flags.erase(flag)
+	for flag in mine:
+		story_flags[str(flag)] = true
 
 
 # The morning post: every letter due by today goes in your mailbox. Returns how many came.
@@ -8686,17 +8729,17 @@ func _deliver_mail() -> int:
 		if persons.has(who):
 			var h: int = int(persons[who]["friendship"]) / FRIEND_PER_HEART
 			if h >= 4:
-				send_mail(str(EL_FRIEND_MAIL[who][0]), 0)
+				send_mail(str(EL_FRIEND_MAIL[who][0]), 0, true)
 			if h >= 8:
-				send_mail(str(EL_FRIEND_MAIL[who][1]), 0)
+				send_mail(str(EL_FRIEND_MAIL[who][1]), 0, true)
 	if events_seen.has("tidelight_arrival"):           # Everlight's villagers write after you first land
-		send_mail("el_ilvessa_welcome", 0)
-		send_mail("el_corvin_wares", 2)
-		send_mail("el_wren_map", 4)
+		send_mail("el_ilvessa_welcome", 0, true)
+		send_mail("el_corvin_wares", 2, true)
+		send_mail("el_wren_map", 4, true)
 	if FestivalData.on_day(day + 1) == "fishing_derby" and events_seen.has("tidelight_arrival"):
-		send_mail("derby_invite", 0)        # Moro: the derby is tomorrow (once you've been to Everlight)
+		send_mail("derby_invite", 0, true)        # Moro: the derby is tomorrow (once you've been to Everlight)
 	if _sea_open() and not _flag("fishing_taught"):
-		send_mail("zaas_fishing", 0)        # Zaas wants to teach you to fish (30 Nov)
+		send_mail("zaas_fishing", 0, true)        # Zaas wants to teach you to fish (30 Nov)
 	for id in MailData.DATED:
 		if not mail_days.has(id) and not mail_due.has(id):
 			mail_due[id] = int(MailData.DATED[id])
@@ -9866,6 +9909,15 @@ func fresh_progress() -> void:
 	wedding_day = 0
 	can_water = CAN_CAPACITY
 	said_run_hint = false
+	set_own_flags([])                    # no perks or keepsakes yet: those on the save are the host's
+	# An empty mailbox. Letters with a date that has passed count as old post (they don't all arrive at once);
+	# S.A.R.A.'s welcome still comes.
+	mail_waiting = []
+	mail_days = {}
+	mail_due = {}
+	for id in MailData.DATED:
+		if int(MailData.DATED[id]) < day and str(id) != "welcome":
+			mail_days[id] = int(MailData.DATED[id])
 
 
 func _propose(who: String) -> void:

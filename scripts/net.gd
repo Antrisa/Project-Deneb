@@ -32,7 +32,7 @@ const SHARED := ["farm", "chests", "shipping", "story_flags", "machines", "trees
 const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav_lift", "cav_deepest", "leviathan_slain",
 	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
-	"door_locks", "mail_waiting", "mail_days", "mail_due", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
+	"door_locks", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
 	"nest_done", "shops.known_recipes", "contracts", "contracts_done", "board_hired",
 	# 30 Nov: the day's request on each notice board (taken by one of you, either can deliver it), and what a
 	# player can change at the hotel during the day: rooms open or closed, the guests' lunch, the blueprint.
@@ -48,7 +48,10 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 # Now a guest's are kept with their own things in the host's save (PlayerState.own) and put back when they join:
 # skill experience and perk picks, the gift tastes they've learned, the fish log, who they're married or engaged
 # to, the water in their can, and whether S.A.R.A. has explained free flights to them.
-const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spouse", "wedding_day", "can_water", "said_run_hint"]
+# (2 Dec: the mailbox too. Letters are each player's own, as in Stardew and as decided on 29 Nov: main.gd send_mail.)
+const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spouse", "wedding_day", "can_water", "said_run_hint",
+	"mail_waiting", "mail_days", "mail_due"]
+const OWN_MAIL := ["mail_waiting", "mail_days", "mail_due"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
 	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
 	"starter_two_guns"]
@@ -300,6 +303,13 @@ func _welcome(save_text: String, block: Dictionary) -> void:
 @rpc("authority", "reliable")
 func _morning(save_text: String, block: Dictionary, recap: Dictionary) -> void:
 	recap["talked"] = world.talked_today_count()
+	# Your mailbox as this game has it, which is newer than the host's copy of it: a letter the host's game sent
+	# you as the night's work was done (a mend finished, a wing opened) came after your last word to the host.
+	var own: Dictionary = block.get("own", {})
+	if own.has("skill_xp"):
+		for what in OWN_MAIL:
+			own[what] = world.get(what)
+		block["own"] = own
 	_reload_with(save_text, block, recap)
 
 
@@ -350,6 +360,8 @@ func take_guest_seat() -> void:
 		for what in SELF_OWN:
 			if (g.own as Dictionary).has(what):
 				world.set(what, g.own[what])
+		if (g.own as Dictionary).has("own_flags"):
+			world.set_own_flags(g.own["own_flags"])      # your perks and keepsakes, not the host's
 	else:
 		world.fresh_progress()
 	world._sync_slots()
@@ -362,6 +374,7 @@ func guest_ready() -> void:
 	_seated = true
 	_watch()
 	_ready_now.rpc_id(1, world.me.appearance)
+	world.guest_morning()                # the post: a guest's game brings its own (the host's did, overnight)
 
 
 @rpc("any_peer", "reliable")
@@ -504,10 +517,12 @@ func _send_changes() -> void:
 		var changed := {}
 		var removed: Array = []
 		for k in now:
+			if what == "story_flags" and world.is_own_flag(str(k)):
+				continue                     # a perk or a keepsake a resident gave you: yours, not the station's
 			if not was.has(k) or str(was[k]) != str(now[k]):
 				changed[k] = now[k]
 		for k in was:
-			if not now.has(k):
+			if not now.has(k) and not (what == "story_flags" and world.is_own_flag(str(k))):
 				removed.append(k)
 		if changed.is_empty() and removed.is_empty():
 			continue
@@ -611,6 +626,7 @@ func _my_block() -> Dictionary:
 	var own := {}
 	for what in SELF_OWN:
 		own[what] = world.get(what)
+	own["own_flags"] = world.own_flags()         # the perks and keepsakes residents have given you
 	world.me.own = own
 	return world.me.to_dict()
 
@@ -991,6 +1007,19 @@ func festival_main(id: String) -> void:
 func _fest_main(id: String) -> void:
 	var from := multiplayer.get_remote_sender_id()
 	world.festival_main_from(id, from == multiplayer.get_unique_id(), from)
+
+
+# ---------------------------------------------------------------- letters (main.gd send_mail, 2 Dec)
+
+# A letter about the station (a repair, a quest, a festival) goes to both of you; each mailbox is its player's own.
+func send_mail(id: String, days: int) -> void:
+	for peer in _others():
+		_mail.rpc_id(peer, id, days)
+
+
+@rpc("any_peer", "reliable")
+func _mail(id: String, days: int) -> void:
+	world.send_mail(id, days, true)
 
 
 # A sound you made with your hands or tools (main.gd sfx): your partner hears it if they're where you are.
