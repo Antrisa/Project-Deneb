@@ -490,6 +490,10 @@ func _test(cond: Dictionary) -> bool:
 		return (world.partner != "" and world.partner != str(cond["dating_other"])) or world.paired()
 	if cond.has("has"):
 		return world._count(str(cond["has"])) > 0
+	if cond.has("hearts"):       # {"hearts": [who, n]}: you're at n hearts or more with them (the Summit, 2 Dec)
+		return world._hearts(str(cond["hearts"][0])) >= int(cond["hearts"][1])
+	if cond.has("seen"):         # {"seen": scene id}: that heart event or story scene has played
+		return world.events_seen.has(str(cond["seen"]))
 	if cond.has("pot"):          # how Landing Day's pot came out (main.gd pot_grade): best, great, good, simple, none
 		return str(world.pot_grade()[0]) == str(cond["pot"])
 	return false

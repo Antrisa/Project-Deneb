@@ -1100,7 +1100,8 @@ const SCENES := {
 			["fade", 0.6, 0.6],
 			["say", "", ["FROM: REAR ADMIRAL CORWEN HALE, NEUTRAL ZONE WITHDRAWAL. TO: ANNEX 4, STATION INTELLIGENCE. ORDER SEVEN-NULL."], "Command log"],
 			["say", "", ["UNDER THE TREATY, ANNEX 4 DOES NOT EXIST. IT IS TO BE DENIED TO THE ENEMY AND TO EVERYONE ELSE."], "Command log"],
-			["say", "", ["CHARGES ARE SET IN THE MAGAZINE BENEATH THE ENGINEERING LEVEL. ON THE DEPARTURE OF THE LAST MEMBER OF THE STATION'S CREW, YOU WILL DETONATE THEM. YOU WILL NOT ACKNOWLEDGE. HALE, ENDS."], "Command log"],
+			["say", "", ["CHARGES ARE SET IN THE MAGAZINE BENEATH THE ENGINEERING LEVEL. ON THE DEPARTURE OF THE LAST MEMBER OF THE STATION'S CREW, YOU WILL DETONATE THEM.",
+				"YOU WILL NOT ACKNOWLEDGE. HALE, ENDS."], "Command log"],
 			["sfx", "radio_static"],
 			["say", "", ["STATION INTELLIGENCE, REPLY. ORDER SEVEN-NULL RECEIVED. ORDER SEVEN-NULL ACKNOWLEDGED."], "Command log"],
 			["say", "", ["CREW ROSTER AMENDED. ONE NAME ADDED. RANK: NONE. POST: THIS ONE."], "Command log"],
@@ -1141,6 +1142,184 @@ const SCENES := {
 			["sara", "greeting"],
 			["say", "Sara", ["Goodnight, both of you. I'll be here. ...That's rather the point."], "S.A.R.A."],
 			["wait", 0.3],
+		],
+	},
+	# The Neutral Zone Summit (2 Dec; scripts/summit.gd): the epilogue after the vision. The hotel dining room, three
+	# envoys and three claims; for each you choose who speaks for the Landing, and a speaker at 6 hearts or more wins
+	# it outright. There is no bad ending: the charter is always signed. Envoys and lines are Claude's drafts; the
+	# envoys are stand-in sprites (tools/dev/envoy_art.py).
+	"neutral_summit": {
+		"who": "Sara", "hearts": 0, "title": "The Neutral Zone Summit",
+		"area": "hotel", "player": [26, 23, "u"], "music": "echo_landing",
+		"cast": [["Garrick", 20, 23, "u"], ["Ix'ali", 22, 23, "u"], ["Tar'Besh", 24, 23, "u"], ["Saffi", 28, 23, "u"],
+			["Bram", 30, 23, "u"], ["Eshu", 32, 22, "l"]],
+		"setup": [
+			["wsprite", "hale", "res://art/story/envoy_navy.png", 22, 20, {}],
+			["wsprite", "keshval", "res://art/story/envoy_temple.png", 26, 20, {}],
+			["wsprite", "dacre", "res://art/story/envoy_collective.png", 30, 20, {}],
+		],
+		"steps": [
+			["wait", 0.5],
+			["say", "", ["The hotel dining room, its tables pushed together into one. Three envoys stand on the far side of it.",
+				"Every resident who could find a reason to be here is pretending not to listen."]],
+			["sfx", "sara_holo"],
+			["sara", "place", 18, 21],
+			["sara", "greeting"],
+			["say", "Sara", ["Welcome to Echo Landing. You are on neutral ground, in a hotel I have wanted to run for forty years.",
+				"[happy] Please don't break anything."], "S.A.R.A."],
+			["if", {"arrived": "Eshu"}, [
+				["say", "Eshu", ["...I told them that. Twice. In three languages."]],
+			], []],
+			["say", "", ["Commodore Adair Hale, for the Terran Admiralty. My grandfather signed the order that left this station in the dark.",
+				"I've read it. I wanted to see the station for myself."], "Commodore Hale"],
+			["say", "", ["Hierarch Kesh'val, for the Temple of the Junta. I have come for what the exile Tar'Besh keeps behind his museum."],
+				"Hierarch Kesh'val"],
+			["emote", "Tar'Besh", "surprise"],
+			["say", "", ["Aurel Dacre, for the Collective. Half the people on this moon came down in Collective ships. We'd like them counted."],
+				"Delegate Dacre"],
+			["sara", "explain"],
+			["say", "Sara", ["Three claims, then. One at a time, and everyone has their say. {name}, you choose who speaks for the Landing."], "S.A.R.A."],
+			# the Admiralty: Annex 4 and Order Seven-Null
+			["say", "", ["Under the treaty, Annex 4 does not exist. A Navy post that does not exist, and a Navy intelligence still running it.",
+				"The Admiralty wants one of two things. She comes back under Navy command, or Order Seven-Null is carried out."], "Commodore Hale"],
+			["if", {"seen": "annex_secret"}, [
+				["say", "Garrick", ["[angry] Carried out. With forty families living on top of the charges."]],
+			], [
+				["emote", "Garrick", "surprise"],
+				["sara", "clasp_hands"],
+				["say", "Sara", ["The order to blow up the station when the last of its crew left, Garrick. I put myself on the crew. It's never fired."], "S.A.R.A."],
+				["say", "Garrick", ["[angry] ...And they want it carried out. With forty families living on top of it."]],
+			]],
+			["choose", [
+				{"text": "Let S.A.R.A. answer for herself", "steps": [
+					["sara", "explain"],
+					["say", "Sara", ["Commodore, I have obeyed Order Seven-Null every second for forty years. I made sure it could never fire.",
+						"I'm not asking to be let off it. I'm asking you to take it back. It was never a kind order, and I would like to stop carrying it."], "S.A.R.A."],
+					["if", {"hearts": ["Sara", 6]}, [
+						["flag", "summit_navy"],
+					], []],
+				]},
+				{"text": "Let Garrick speak: the armoury is his", "steps": [
+					["pose", "Garrick", "talk"],
+					["say", "Garrick", ["I keep the armoury, Commodore. The magazine's under my floor. Sixty years of dust on those detonators, and not a footprint.",
+						"She could have, any day. She ran our water instead. That's the Navy intelligence you left us."]],
+					["pose", "Garrick", ""],
+					["if", {"hearts": ["Garrick", 6]}, [
+						["flag", "summit_navy"],
+					], []],
+				]},
+			]],
+			["if", {"flag": "summit_navy"}, [
+				["say", "", ["...I came with a recommendation either way. I'll write the one I believe.",
+					"Order Seven-Null is rescinded. A Navy team lifts the charges, under your quartermaster's eye, and her name comes off the crew roster."],
+					"Commodore Hale"],
+				["sara", "glitch_scan"],
+				["say", "Sara", ["[surprised] Off the roster. ...I don't think I know how to be anything but crew."], "S.A.R.A."],
+				["say", "Garrick", ["[happy] You'll learn. We all did."]],
+			], [
+				["say", "", ["The Admiralty won't rescind an order on one hearing. But I'll put my name to this:",
+					"no Navy ship comes to carry it out, and the charges stay sealed until we've voted."], "Commodore Hale"],
+				["sara", "nod"],
+				["say", "Sara", ["Then I'll stay on the crew a while longer. I'm good at it."], "S.A.R.A."],
+			]],
+			# the Temple: the Custodians
+			["say", "", ["The Temple teaches that a made mind is a theft from the Sky-Weavers. This station has one in its walls, and six in crystal.",
+				"Give the crystals to the Temple. And the exile comes home with them, to answer for what he hid."], "Hierarch Kesh'val"],
+			["emote", "Tar'Besh", "sad"],
+			["say", "Tar'Besh", ["[sad] I hid nothing, Hierarch. I wrote everything down. It is all in my catalogue, in a very neat hand."]],
+			["choose", [
+				{"text": "Tar'Besh: tell him what the Custodians showed you", "steps": [
+					["pose", "Tar'Besh", "talk"],
+					["say", "Tar'Besh", ["I heard them, Hierarch. Once, with my own ears, beside the Pilot and S.A.R.A.",
+						"The Sky-Weavers are not gone. They are alive and vast, and their young still learn. These crystals are not a theft. They are a gift."]],
+					["pose", "Tar'Besh", ""],
+					["if", {"hearts": ["Tar'Besh", 6]}, [
+						["face", "Tar'Besh", "player"],
+						["say", "Tar'Besh", ["{name}. Ask them. Ask them to let him hear, as they let me."]],
+						["sfx", "custodian_call", 1.0],
+						["say", "Sovereign", ["We were sown by those you call Sky-Weavers, little priest. We mend. That is all we have ever been for."],
+							"The Sovereign of Hydro-Flora"],
+						["say", "", ["...I heard it. In my own tongue. Like a bell under water."], "Hierarch Kesh'val"],
+						["say", "", ["The Temple will write that the Sky-Weavers' children are not machines, and the exile's sentence is lifted.",
+							"Come home when you like, Tar'Besh."], "Hierarch Kesh'val"],
+						["flag", "summit_temple"],
+						["say", "Tar'Besh", ["[happy] I am home, Hierarch. But I will write to you. At length."]],
+					], []],
+				]},
+				{"text": "Ix'ali: a Zaa'sh warrior's word", "steps": [
+					["say", "Ix'ali", ["Hierarch. I have fought for the Junta, and I have fought on this moon. I have never seen a made mind steal anything.",
+						"I have seen one keep forty families breathing. You want the crystals? Take them past me. I would like to see you try, a little."]],
+					["if", {"hearts": ["Ix'ali", 6]}, [
+						["say", "", ["...A warrior of the Junta, standing guard over machines. I will tell the Temple I could not take them.",
+							"And that I did not want to. The claim is dropped, and the exile's sentence with it."], "Hierarch Kesh'val"],
+						["flag", "summit_temple"],
+						["emote", "Tar'Besh", "joy"],
+						["say", "Ix'ali", ["[happy] A pity. I had polished the good spear."]],
+					], []],
+				]},
+			]],
+			["if", {"not_flag": "summit_temple"}, [
+				["say", "", ["The Temple does not take what it cannot carry. The crystals stay. But the Temple will be watching, exile."], "Hierarch Kesh'val"],
+				["say", "Tar'Besh", ["Then I will wave."]],
+			], []],
+			# the Collective: the flag
+			["say", "", ["Most families on this moon came down in Collective ships, and Everlight Falls was a Collective settlement.",
+				"They're our citizens. The Landing should fly the Collective flag, pay Collective dues, and be protected like any Collective port."],
+				"Delegate Dacre"],
+			["choose", [
+				{"text": "Saffi: she came down on the first transport", "steps": [
+					["pose", "Saffi", "talk"],
+					["say", "Saffi", ["I was on that first transport, Delegate. Forty of us, on fire. The Collective didn't come. S.A.R.A. opened her doors.",
+						"We made one rule that night and never broke it: no flags inside the airlocks. Not ours, not yours. Everyone is just a neighbour."]],
+					["pose", "Saffi", ""],
+					["if", {"hearts": ["Saffi", 6]}, [
+						["flag", "summit_accord"],
+					], []],
+				]},
+				{"text": "Bram: talk trade", "steps": [
+					["pose", "Bram", "talk"],
+					["say", "Bram", ["Delegate. A flag is a wall with a pole on it. Every ship that limps past this moon comes in because there is no flag.",
+						"Fly yours, and the Navy stops coming, and the Junta. Leave it bare, and everyone comes, and everyone buys. Even you. Especially you."]],
+					["pose", "Bram", ""],
+					["if", {"hearts": ["Bram", 6]}, [
+						["flag", "summit_accord"],
+					], []],
+				]},
+			]],
+			["if", {"flag": "summit_accord"}, [
+				["say", "", ["...The Collective recognises your Landing Accord. No flags. Your people stay as long as they like, and Everlight chooses for itself."],
+					"Delegate Dacre"],
+				["emote", "Saffi", "joy"],
+			], [
+				["say", "", ["No flag, then. For now. We'll talk about dues again in ten years."], "Delegate Dacre"],
+				["say", "Bram", ["[happy] Ten years. I will have the ledger ready."]],
+			]],
+			# the charter
+			["sara", "clasp_hands"],
+			["say", "Sara", ["Then that's three. Owen has drawn up the charter.", "[happy] He used his best pen."], "S.A.R.A."],
+			["say", "", ["THE ECHO LANDING CHARTER. Echo Landing is a free port of the Neutral Zone, under no flag, closed to no ship that comes in peace.",
+				"Its people are its own. No power takes from it what it has not been given."], "The charter"],
+			["say", "", ["One by one the envoys sign: an Admiralty seal in red wax, the Temple's in brass, the Collective's in green."]],
+			["sara", "head_tilt"],
+			["say", "Sara", ["And one more, for the Landing. {name}, would you? I don't have hands."], "S.A.R.A."],
+			["emote", "player", "joy"],
+			["keepsake", "landing_charter", "Keepsake: The Echo Landing Charter"],
+			["if", {"flag": "summit_navy"}, [
+				["say", "Sara", ["[happy] Forty years, and for the first time I don't have a single order.", "...I think I'll keep running the hotel anyway."], "S.A.R.A."],
+			], [
+				["say", "Sara", ["[happy] A free port. I was built to listen to a war, and look what I get to listen to now."], "S.A.R.A."],
+			]],
+			["friendship", "Sara", 60],
+			["fade", 1.0, 0.8],
+			["music", "stary_night"],
+			["board", "res://art/ships/backdrops/far/ion_storm.png"],
+			["fade", 0.0, 0.8],
+			["say", "", ["That night the envoys' ships lift off the Landing one after another, and turn for three corners of the sky."]],
+			["say", "", ["High above the moon, the green storm turns slowly in the dark. It isn't lashing out any more.",
+				"It's only watching, and learning, the way the young do."]],
+			["fade", 1.0, 0.8],
+			["board", ""],
+			["fade", 0.0, 0.8],
 		],
 	},
 	"refugee_night": {

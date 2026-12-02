@@ -114,6 +114,7 @@ const GuestsScript = preload("res://scripts/hotel_guests.gd")   # the guests you
 
 var world                           # main.gd
 var rating := RATING_START          # the hotel's stars, 1 to 5
+var guests_served := 0              # every guest who has checked in, all told (the Neutral Zone Summit, scripts/summit.gd)
 var guests: Array = []              # this weekend's: [{"room", "look", "race", "name", "score", "mood", "room_stars", "lunch", "fun"}]
 var people                          # scripts/hotel_guests.gd: the guests out walking
 var last_night: Dictionary = {}     # the night just paid, for the day summary: {"moods", "pay", "from", "to", "left"}
@@ -192,6 +193,7 @@ func _check_in() -> void:
 	for i in n:
 		guests.append({"room": str(ready[i][1]), "score": 0.0, "mood": "Neutral"})
 	people.dress(guests)                    # a look, a race and a name each (scripts/hotel_guests.gd)
+	guests_served += n
 	if n == 0:
 		_news = "The transport docked, but the hotel had no rooms open. Its passengers stayed aboard."
 	else:
@@ -774,6 +776,7 @@ func debug_kit() -> void:
 
 func save(cfg: ConfigFile) -> void:
 	cfg.set_value("hotel", "rating", rating)
+	cfg.set_value("hotel", "guests_served", guests_served)
 	cfg.set_value("hotel", "guests", guests)
 	cfg.set_value("hotel", "stage", stage)
 	cfg.set_value("hotel", "first_guests_day", first_guests_day)
@@ -789,6 +792,7 @@ func save(cfg: ConfigFile) -> void:
 func load_from(cfg: ConfigFile) -> void:
 	stage = int(cfg.get_value("hotel", "stage", 0))
 	rating = clampf(float(cfg.get_value("hotel", "rating", RATING_START)), 1.0, 5.0)
+	guests_served = int(cfg.get_value("hotel", "guests_served", 0))
 	var saved_guests = cfg.get_value("hotel", "guests", [])
 	guests = saved_guests if saved_guests is Array else []
 	first_guests_day = int(cfg.get_value("hotel", "first_guests_day", -1))

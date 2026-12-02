@@ -320,7 +320,7 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
                 if len(o.get("text", "")) > 64: bad(ev_id, "choice text too long for the menu: %r" % o["text"])
                 check_steps(ev_id, ev, o.get("steps", []), area, known)
         elif op == "if":
-            if not set(s[1]) <= {"flag", "not_flag", "arrived", "partner", "dating_other", "has", "pot"}:
+            if not set(s[1]) <= {"flag", "not_flag", "arrived", "partner", "dating_other", "has", "pot", "hearts", "seen"}:
                 bad(ev_id, "if: unknown condition %r" % s[1])
             if "pot" in s[1] and s[1]["pot"] not in ("best", "great", "good", "simple", "none"):
                 bad(ev_id, "if: no pot grade %r (scripts/festival_data.gd POT_GRADES)" % s[1]["pot"])

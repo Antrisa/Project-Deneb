@@ -64,8 +64,10 @@ const ShopData = preload("res://scripts/shop_data.gd")
 var shops                          # scripts/shops.gd
 const HotelScript = preload("res://scripts/hotel.gd")   # S.A.R.A.'s hotel: guest rooms, grading, the desk (24 Nov)
 var hotel                          # scripts/hotel.gd
+const SummitScript = preload("res://scripts/summit.gd")   # the Neutral Zone Summit, the epilogue (2 Dec)
 const HotelBuilder = preload("res://scripts/hotel_builder.gd")   # building the hotel from the desk, zoomed out (30 Nov)
 var hotel_builder                  # scripts/hotel_builder.gd
+var summit                         # scripts/summit.gd
 const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
 var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
 var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
@@ -1290,6 +1292,9 @@ func _ready() -> void:
 	hotel_builder = HotelBuilder.new()
 	hotel_builder.world = self
 	add_child(hotel_builder)
+	summit = SummitScript.new()
+	summit.setup(self)
+	add_child(summit)
 	if datapad != null and datapad.pad != null:
 		datapad.pad.shop_action.connect(shops.on_action)
 	link = NetScript.new()
@@ -1564,6 +1569,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3 and OS.is_debug_build():
 		if (event as InputEventKey).ctrl_pressed:
 			_debug_refugee_night()     # Ctrl+F3: Refugee Night now, whatever the Custodians say (30 Nov)
+		elif (event as InputEventKey).shift_pressed:
+			_debug_summit()            # Shift+F3: the Neutral Zone Summit now, ready or not (2 Dec)
 		else:
 			_debug_repair_kit()
 		return
@@ -2508,6 +2515,13 @@ func _heart_event_done(id: String) -> void:
 		_save_game()
 	elif id == "annex_secret":
 		send_mail("garrick_charges", 1)        # Garrick goes down to the magazine and looks (The Secret of Annex 4)
+		_save_game()
+	elif id == "neutral_summit":
+		summit.done()                          # the banquet is eaten
+		if _flag("summit_navy"):
+			send_mail("sara_no_orders", 1)     # S.A.R.A. in the morning: the charges are gone, and so is her post
+		else:
+			send_mail("sara_charter", 1)       # S.A.R.A. in the morning: the free port's first guests
 		_save_game()
 	elif id == "prologue":
 		# the quarantine is over: the first morning, in your own bed (the welcome waits outside your door)
@@ -7480,6 +7494,20 @@ func _debug_refugee_night() -> void:
 	cutscene.play("refugee_night")
 
 
+# Shift+F3: the Summit now, as if the vision were seen and the envoys due today (the preparations are skipped; a
+# banquet in the pantry is still eaten). Forgets how it went before, so it can be played again.
+func _debug_summit() -> void:
+	if cutscene == null or cutscene.running:
+		return
+	story_flags["vision_seen"] = true
+	story_flags["summit_called"] = day
+	story_flags["summit_day"] = day
+	events_seen.erase("neutral_summit")
+	for f in ["summit_navy", "summit_temple", "summit_accord"]:
+		story_flags.erase(f)
+	cutscene.play("neutral_summit")
+
+
 func _debug_springs() -> void:
 	if not station_fixed.has("ponds"):
 		station_fixed.append("ponds")
@@ -8084,6 +8112,7 @@ func _process(delta: float) -> void:
 	if not world_still:
 		shops.tick(delta)
 		hotel.tick(delta)
+		summit.tick()
 	if not here_busy:
 		if _fest_main_due != "":
 			_festival_main_go()        # co-op: you or your partner started the main event
@@ -8115,6 +8144,8 @@ func _process(delta: float) -> void:
 			cutscene.play("annex_codebook")
 		elif _annex_secret_due():
 			cutscene.play("annex_secret")
+		elif summit.due():
+			cutscene.play("neutral_summit")
 	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE
@@ -8478,6 +8509,9 @@ func _story_journal() -> Array:
 			"Go to the Precursor Sanctum"], false])
 	elif _flag("vision_seen"):
 		out.append(["All six", ["The six showed you, Tar'Besh and S.A.R.A. what the Starborn are."], true])
+	var epilogue: Array = summit.journal()         # the Neutral Zone Summit (scripts/summit.gd)
+	if not epilogue.is_empty():
+		out.append(epilogue)
 	return out
 
 
@@ -8514,6 +8548,7 @@ func _next_day() -> void:
 	_clear_all_floors()
 	_reset_enemies()
 	hotel.new_day()
+	summit.new_day()                   # the Neutral Zone Summit's calls, once the hotel has made its name (2 Dec)
 	_reset_nodes()
 	_regrow_trees()
 	for id in players:                 # everyone's talks reset overnight, not just yours

@@ -563,3 +563,35 @@ Not a heart event: `main.gd` sends it when "the_vision" ends, if Artie has arriv
 > Nub has named it Sprout. I have entered the name in the catalogue.
 >
 > - Tar'Besh, curator
+
+## The Neutral Zone Summit (2 Dec)
+
+Not heart events: `main.gd` sends one of these when "neutral_summit" ends (`scripts/summit.gd`), by how the Admiralty's claim went.
+
+### No orders (`sara_no_orders`)
+
+*From S.A.R.A., the morning after the Summit, if Order Seven-Null was rescinded.*
+
+> Good morning.
+>
+> The Navy team came at dawn, and Garrick watched every bolt. The charges are on their way to a ship. The magazine is just a room now. Tobbin has already asked if he can have it.
+>
+> I checked the crew roster three times. My name isn't on it. Nobody's is. I am not on duty.
+>
+> I am going to run the hotel anyway. Nobody ordered me to. That's the best part.
+>
+> - S.A.R.A.
+
+### A free port (`sara_charter`)
+
+*From S.A.R.A., the morning after the Summit, otherwise.*
+
+> Good morning.
+>
+> Owen has framed the charter and hung it in the hotel lobby, where everyone who checks in has to walk past it. He says that is the point of a lobby.
+>
+> Three ships came in overnight that would never have come before: a Navy courier, a Temple pilgrim boat and a Collective trader. All three asked for rooms.
+>
+> I gave them the good ones. A free port should start as it means to go on.
+>
+> - S.A.R.A.

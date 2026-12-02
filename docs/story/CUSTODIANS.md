@@ -54,7 +54,26 @@ Zachary, 24 Nov: "not entirely sure, but maybe the space storm you see in the in
 
 - **The vision is the end of the main story.** The green storm on the title screen is a young Starborn, the Mother-Drone's child. The Custodians were left to raise it, and every part of the station they mend with you is it learning to build instead of break. In the vision it shows itself, calm for the first time.
 - **Who took Artie** (thread D, closed 1 Dec; Claude's suggestion, taken as the default): the silent silver light was the Mother-Drone. On her way here she borrowed a teacher, a man who taught the young to tie knots and find north, and meant to bring him home. When she fell, she let his pod go so it would drift and he would live. Centuries on, a pirate's salvage crew fished it out of the dark, and you took it off Ivan. The vision says so when Artie is on the station, and Tar'Besh tells him (letter `tarbesh_artie`).
-- **Then an epilogue: the Neutral Zone Summit** (being planned). Next after it: the Leviathan, which the player reaches long before the ending.
+- **Then an epilogue: the Neutral Zone Summit** (built 2 Dec, below). Next after it: the Leviathan, which the player reaches long before the ending.
+
+## The epilogue: the Neutral Zone Summit (built 2 Dec, not run in Godot)
+
+Zachary, 2 Dec, on when it starts: "once hotel reaches 5 stars, or maybe when you get a signifigint number of guests". His other three questions went unanswered, so they took Claude's suggestions: no bad ending (the charter is always signed, and who speaks for you changes how it goes), a week's notice to ready three suites and a banquet, and three new envoys with stand-in art. The envoys, the scene and every line are Claude's drafts. Code: `scripts/summit.gd`, the scene `story_scenes.gd "neutral_summit"`.
+
+- **When:** after the vision, the morning the hotel shows **5.0 stars** (rating 4.95 or more) or has had **100 guests** all told (`hotel.gd guests_served`, counted at check-in; saves from before 2 Dec start counting at 0).
+- **The call:** that morning S.A.R.A. has had three calls: the Terran Admiralty, the Zaa'sh Junta and the Collective all know about the Landing now, and will only meet somewhere that belongs to none of them (Eshu says so, if he's here). She said yes before asking you. The envoys come a week later, on the first Monday to Thursday after that (no hotel guests are in).
+- **The preparations** (the Journal's entry "The Neutral Zone Summit" counts them): **three Luxurious suites**, open at the desk, and **a banquet**: six cooked dishes worth a lunch star or more (ratatouille and up) in the hotel pantry. If they aren't ready by the day, the envoys wait at the edge of the Zone until they are.
+- **The scene:** from the day, once ready, the next time you walk into the hotel on a weekday, 9 to 6. The dining room, the tables pushed into one; Garrick, Ix'ali, Tar'Besh, Saffi, Bram and Eshu (if here) on your side, S.A.R.A. at the head. Three envoys (stand-ins, `tools/dev/envoy_art.py`):
+  - **Commodore Adair Hale**, the Terran Admiralty: granddaughter of Rear Admiral Corwen Hale, who signed Order Seven-Null. Annex 4 does not exist under the treaty: S.A.R.A. comes back under Navy command, or the order is carried out. (If you haven't heard the Secret of Annex 4, S.A.R.A. tells the room what the order is.)
+  - **Hierarch Kesh'val**, the Temple of the Junta: a made mind is a theft from the Sky-Weavers; give the Temple the crystals, and the exile Tar'Besh comes home to answer for them.
+  - **Delegate Aurel Dacre**, the Collective: most families here came down in Collective ships; the Landing should fly the Collective flag and pay its dues.
+- **Who speaks for the Landing:** for each claim you choose one of two residents. **At 6 hearts or more with them, the Landing wins the claim outright** (cutscene condition `{"hearts": [who, 6]}`); otherwise the envoy gives a little and keeps the rest.
+  - **The Admiralty:** S.A.R.A. answers for herself, or Garrick speaks (the magazine is under his floor). Won (`summit_navy`): Order Seven-Null is rescinded, a Navy team lifts the charges under Garrick's eye, and her name comes off the crew roster. Otherwise: no Navy ship comes to carry it out, and the charges stay sealed until the Admiralty votes.
+  - **The Temple:** Tar'Besh tells what the vision showed (won, he asks you to let the Hierarch hear, and the Sovereign speaks to him: "We mend. That is all we have ever been for."), or Ix'ali stands guard over the crystals. Won (`summit_temple`): the Temple drops its claim and lifts Tar'Besh's exile. Otherwise: the crystals stay, and the Temple will be watching.
+  - **The Collective:** Saffi tells of the first transport and the Landing Accord (no flags inside the airlocks), or Bram talks trade (a flag is a wall with a pole on it). Won (`summit_accord`): the Collective recognises the Accord, and Everlight chooses for itself. Otherwise: no flag for now, and the dues come up again in ten years.
+- **The charter:** Owen has drawn it up ("a free port of the Neutral Zone, under no flag, closed to no ship that comes in peace"). The three envoys sign, then you sign for the Landing, because S.A.R.A. has no hands: the keepsake **The Echo Landing Charter** (`perk_data.gd landing_charter`, icon 47). S.A.R.A.'s friendship goes up. Then the envoys leave, and the green storm turns calm above the moon.
+- **The next morning** a letter from S.A.R.A.: "No orders" (`sara_no_orders`) if the Navy's claim was won, otherwise "A free port" (`sara_charter`). The banquet is gone from the pantry, cheapest dishes first.
+- **Testing:** Shift+F3 (debug builds) plays it now, as if the vision were seen and the envoys due today, and forgets how it went before.
 
 ## What's built (24 Nov)
 
@@ -119,4 +138,5 @@ Zachary: "relic quest start cutscene needs some work, and the map here needs red
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
 - **The rewards that only set a flag:** the kiosks (waiting on what they sell), the Tidelight market and beacon.
 - **The dry dock's own art** in the Shuttle Bay (a gantry over the old cradle): for now it shows only at Freya's bench.
-- **The epilogue,** the Neutral Zone Summit (planning, 1 Dec); then the Leviathan's scenes.
+- **The Leviathan's scenes** (next, after the Summit epilogue).
+- **The Summit's envoys:** the artist's sprites, and portraits if wanted (on the Art Fix List).

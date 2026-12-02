@@ -307,6 +307,30 @@ const LETTERS := {
 		],
 		"sign": "Tar'Besh, curator",
 	},
+	# The morning after the Neutral Zone Summit (scripts/summit.gd done, 2 Dec): one or the other, by how the
+	# Navy's claim went.
+	"sara_no_orders": {
+		"from": "S.A.R.A.",
+		"title": "No orders",
+		"body": [
+			"Good morning.",
+			"The Navy team came at dawn, and Garrick watched every bolt. The charges are on their way to a ship. The magazine is just a room now. Tobbin has already asked if he can have it.",
+			"I checked the crew roster three times. My name isn't on it. Nobody's is. I am not on duty.",
+			"I am going to run the hotel anyway. Nobody ordered me to. That's the best part.",
+		],
+		"sign": "S.A.R.A.",
+	},
+	"sara_charter": {
+		"from": "S.A.R.A.",
+		"title": "A free port",
+		"body": [
+			"Good morning.",
+			"Owen has framed the charter and hung it in the hotel lobby, where everyone who checks in has to walk past it. He says that is the point of a lobby.",
+			"Three ships came in overnight that would never have come before: a Navy courier, a Temple pilgrim boat and a Collective trader. All three asked for rooms.",
+			"I gave them the good ones. A free port should start as it means to go on.",
+		],
+		"sign": "S.A.R.A.",
+	},
 	# The morning after the vision, if Artie is here (1 Dec): Tar'Besh told him who took him.
 	"tarbesh_artie": {
 		"from": "Tar'Besh",

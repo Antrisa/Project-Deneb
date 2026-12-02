@@ -69,6 +69,7 @@ ICONS = [
     "A spearhead, Nightfall-violet at the edge",                                    # 44 hunters_nerve
     "Wren's map of Everlight Falls, framed, one blank corner",                      # 45 everlight_map
     "Tav'rin's first spear, mended, its head bound tight",                          # 46 first_spear
+    "The Echo Landing Charter: a scroll on two rods, three seals",                  # 47 landing_charter
 ]
 
 import numpy as np
@@ -799,11 +800,23 @@ def i_spear():
     return c
 
 
+def i_charter():
+    c = Icon()
+    c.add(box(5, 4, 18, 19, 0), R("cream", 2, 5), flat=0.6)                        # the charter
+    c.mark(box(7, 7, 16, 7, 0) | box(7, 10, 16, 10, 0) | box(7, 13, 12, 13, 0), C("soil", 2))
+    c.add(box(3, 2, 20, 4, 1), R("wood"), spec=C("wood", 4), spec_n=2)             # the rods
+    c.add(box(3, 19, 20, 21, 1), R("wood"))
+    c.add(el(8, 16, 1.8, 1.8), R("berry"))                                         # three seals: Terran,
+    c.add(el(12, 16, 1.8, 1.8), R("brass"))                                        # Zaa'sh,
+    c.add(el(16, 16, 1.8, 1.8), R("teal"))                                         # Collective
+    return c
+
+
 DRAW = [i_stabilizer, i_wrench, i_chalkboard, i_whisk, i_brioche, i_crown, i_honey, i_souffle, i_place, i_pick,
         i_salve, i_medic_heart, i_helm, i_shield, i_map, i_mug, i_key, i_wings, i_holopad, i_loupe, i_lure,
         i_scope, i_spikes, i_lantern, i_coil, i_pillow, i_stim, i_ledger, i_chisel, i_growlight, i_glove,
         i_stewpot, i_wrench_pendant, i_apron, i_flower_frame, i_oar, i_charm, i_pauldron, i_badge, i_bell,
-        i_jacket, i_photo, i_patch, i_boot, i_spearhead, i_map_frame, i_spear]
+        i_jacket, i_photo, i_patch, i_boot, i_spearhead, i_map_frame, i_spear, i_charter]
 
 
 def check(img, i):

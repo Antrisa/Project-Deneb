@@ -120,10 +120,13 @@ const KEEPSAKES := {
 	# Refugee Night (scripts/story_scenes.gd "refugee_morning", 29 Nov)
 	"halfway_patch": {"icon": 42, "name": "The Halfway's Patch", "from": "Captain Venn",
 		"desc": "Her freighter's crew patch. Every port that takes the Halfway in is given one."},
+	# The Neutral Zone Summit (scripts/story_scenes.gd "neutral_summit", 2 Dec)
+	"landing_charter": {"icon": 47, "name": "The Echo Landing Charter", "from": "The Neutral Zone Summit",
+		"desc": "A free port, under no flag. Three seals at the foot, and your name beside S.A.R.A.'s."},
 	"everlight_map": {"icon": 45, "name": "Map of Everlight Falls", "from": "Wren",
 		"desc": "Every path she ever walked, framed. One corner left blank, for the walk you'll take together."},
 	"first_spear": {"icon": 46, "name": "Tav'rin's First Spear", "from": "Tav'rin",
 		"desc": "The ship-strut spear, its head bound on properly at last. His hunter's mark is carved by the grip."},
 }
 
-const ICON_COUNT := 47
+const ICON_COUNT := 48

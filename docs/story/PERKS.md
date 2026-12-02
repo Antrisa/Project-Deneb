@@ -60,6 +60,7 @@ Every perk and keepsake the heart events give, as the datapad's **Perks** tab sh
 | Flight Jacket (`flight_jacket`) | Ana | Ana 10, True North | A flight jacket in your size, Sesska's stitching. Hers has both your initials on the collar. | Ana's flight jacket |
 | Family Photo (`family_photo`) | Jasper & Evarra | Jasper & Evarra 8, A Table for the Whole Sector | Jasper, Evarra and you, above the mess hall counter. | The family photo: Jasper, Evarra and you |
 | The Halfway's Patch (`halfway_patch`) | Captain Venn | Refugee Night, the morning after (main story, 29 Nov) | Her freighter's crew patch. Every port that takes the Halfway in is given one. | The Halfway's crew patch: a freighter on green-grey cloth, a gold star |
+| The Echo Landing Charter (`landing_charter`) | The Neutral Zone Summit | The Summit, the epilogue (2 Dec) | A free port, under no flag. Three seals at the foot, and your name beside S.A.R.A.'s. | A scroll on two rods, three seals (icon 47) |
 
 ## Where each working perk is in the code
 

@@ -79,7 +79,7 @@ Not written at all yet: the nine friendship endings for the 8-heart confessions,
 | 16 | **The Leviathan** (name is still a placeholder). The sea-monster boss on floor 45. | Floor 45 | In game (fight only) | Renamed 22 Nov: the game called it "the Harbinger", which is the Custodian's name. In the game it guards the stair to the underground lake. |
 | 17 | **The Starborn Convergence**, now **the vision.** All six Custodians show you, Tar'Besh and S.A.R.A. what the Starborn are; the title screen's green storm is a young one, the Mother-Drone's child. | All six Custodians home | In game | **The end of the main story** (decided 1 Dec). It also says who took Artie. [CUSTODIANS.md](CUSTODIANS.md). |
 | 18 | **The Great Museum Gala.** Monument to all seven species; the Archivist's Signet. | All 30 artifacts | Outline | |
-| 19 | **The Neutral Zone Summit.** Envoys from all three powers sign a neutrality charter at Echo Landing. | Year 2 and a 5-star hotel | Outline | **The epilogue** after the vision (decided 1 Dec); being planned. |
+| 19 | **The Neutral Zone Summit.** Envoys from all three powers sign a neutrality charter at Echo Landing. | After the vision, once the hotel shows 5.0 stars or has had 100 guests (2 Dec) | In game (2 Dec) | **The epilogue.** Closes threads A (the Admiralty and Order Seven-Null) and B (the Temple and the Custodians), and the Collective's claim. [CUSTODIANS.md](CUSTODIANS.md). |
 
 Also in the docs but not on this list: the yearly Grand Hotel Inspection (section 6), the wedding cutscene (rule 3.5, unwritten) and Ooma's ship, the Nest raid and the pirate strongholds planned for space runs (status doc).
 
