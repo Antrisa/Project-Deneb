@@ -31,21 +31,29 @@ Code: `scripts/festival_data.gd` (the data), `scripts/main.gd` (the festivals se
    at its end time, as in Stardew.
 7. **Not there by last entry**: it goes on without you and everyone goes back to their usual day.
 
-## With two players (30 Nov, `0f12dfd`, not run in Godot)
+## With two players (30 Nov, `0f12dfd`; 2 Dec, `0973301` and `8431e22`; not run in Godot)
 
 From Zachary and Loki's playtest of Landing Day: "i rang the bell and did the soup, but loki did not get the
-cutscene and had to ring the bell himself."
+cutscene and had to ring the bell himself." And on 2 Dec: both players appeared in each other's scenes and
+walked through each other, and the pot "wasn't really co-op".
 
 - **The main event is one event for both players.** Whoever asks the host to start it (or uses the bell)
-  starts it on both games. Each game plays its own copy of the scene, with its own player in it, as soon as any
-  talk or menu open on that game is closed. The fishing derby starts for both the same way; each player fishes
-  their own basket and gets their own result.
+  starts it on both games. Each game plays its own copy of the scene as soon as any talk or menu open on that
+  game is closed. The fishing derby starts for both the same way.
+- **A scene is each player's own, as in Stardew** (2 Dec). Both players get the scene, each on their own game
+  with only themselves in it: while a scene plays on your game you don't see your partner's figure, and they
+  don't see yours. When it ends, both walk around the event.
 - **The question tells you.** With your partner in the sector it adds "(This starts it for both of you.)".
   With your partner somewhere else: "(Your partner isn't here yet. Start now and it goes ahead without them.)"
 - **A player who hasn't walked in when it starts has missed it**, as if last entry had passed: a toast says who
   started it, and on their game everyone goes back to their day.
-- **Still each player's own:** walking in and the arrival scene, the talks, and the activity. On Landing Day
-  each player puts their own one thing in the pot, and it decides their own friendship with everyone.
+- **Landing Day's pot is one pot** (2 Dec), by Stardew's luau rule. Every player at the festival has to put
+  something in; if one hasn't, the pot comes out as if nothing was added. It's judged on the plainest thing
+  anyone put in, and both players get the same result.
+- **The Fishing Derby has one board** (2 Dec). The plate shows your partner's points under yours. When your
+  time is up it says RODS UP, and your game waits up to 25 seconds for your partner's last fish. The results
+  list both players and the four rivals, the same on both games. Each player is placed and paid on their own.
+- **Still each player's own:** walking in and the arrival scene, and the talks.
 - **The clock** is the host's, as on any day: it stands still for both while the host is at the festival, and
   jumps to the end time for both when the host's festival ends.
 - Code: `main.gd _festival_main`, `festival_main_from`, `person_in_way`; `net.gd _fest_main`.
@@ -76,6 +84,9 @@ forty in Garrick's helmet (from [SAFFI.md](characters/SAFFI.md)).
   | 40+ (bread, mash, star-tomato soup, croissants...) | a good one | +30 |
   | anything else (a crop, a ration pack, a drink) | plain and honest | +10 |
   | nothing | Saffi: "Next year." | none |
+
+  With two players it's one pot, judged on the plainest thing put in, and "nothing" if either of you at the
+  festival hasn't added (see "With two players" above).
 
 - **Arrival scene** (`landing_day_arrive`): Saffi meets you, tells the story of the helmet ("My good helmet,"
   says Garrick), and explains the pot and the bell. From your second year, a shorter hello.
