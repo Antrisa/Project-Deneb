@@ -1120,6 +1120,18 @@ func _pin_answer(answer: String) -> void:
 	world.pin_answered(multiplayer.get_remote_sender_id(), answer)
 
 
+# ---------------------------------------------------------------- the Fishing Derby's one board (main.gd, 2 Dec)
+
+func derby_mine(points: int, fish: int, done: bool) -> void:
+	for id in _others():
+		_derby.rpc_id(id, points, fish, done)
+
+
+@rpc("any_peer", "reliable")
+func _derby(points: int, fish: int, done: bool) -> void:
+	world.derby_partner(multiplayer.get_remote_sender_id(), points, fish, done)
+
+
 # ---------------------------------------------------------------- letters (main.gd send_mail, 2 Dec)
 
 # A letter about the station (a repair, a quest, a festival) goes to both of you; each mailbox is its player's own.

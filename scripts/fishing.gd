@@ -687,19 +687,24 @@ func _draw_ui() -> void:
 	ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-# The Fishing Derby's plate, top middle of the screen: time left, fish landed, points.
+# The Fishing Derby's plate, top middle of the screen: time left, fish landed, points. Co-op (2 Dec): a line
+# under yours for each partner's points, and "RODS UP" once your time is done and you're waiting on theirs.
 func _draw_derby() -> void:
 	var vs: Vector2 = get_viewport().get_visible_rect().size
-	var c := Vector2(roundf(vs.x * 0.5), 26.0)
-	var half := Vector2(62, 15)
+	var others: Array = main.derby_partner_rows()
+	var half := Vector2(62, 15 + 6 * others.size())
+	var c := Vector2(roundf(vs.x * 0.5), 11.0 + half.y)
 	derby_ui.draw_colored_polygon(_octagon(c, half + Vector2(1, 1), 6.0), COPPER_DARK)
 	derby_ui.draw_colored_polygon(_octagon(c, half, 5.0), COPPER)
 	derby_ui.draw_colored_polygon(_octagon(c, half - Vector2(2, 2), 4.0), PLATE)
 	var left: int = ceili(float(main.derby_left))
 	var clock := "%d:%02d" % [left / 60, left % 60]
-	_micro_on(derby_ui, c + Vector2(-half.x + 7, -half.y + 1), "FISHING DERBY", OCHRE)
+	_micro_on(derby_ui, c + Vector2(-half.x + 7, -half.y + 1), "RODS UP" if bool(main.derby_done) else "FISHING DERBY", OCHRE)
 	_micro_on(derby_ui, c + Vector2(half.x - 7 - 5 * clock.length(), -half.y + 1), clock, RING_RED if left <= 15 else INK)
 	_micro_on(derby_ui, c + Vector2(-half.x + 7, -half.y + 12), "FISH %d   POINTS %d" % [int(main.derby_fish), int(main.derby_score)], TEAL)
+	for i in others.size():
+		var theirs := "%s   POINTS %d" % [str(others[i][0]).to_upper().left(10), int(others[i][1])]
+		_micro_on(derby_ui, c + Vector2(-half.x + 7, -half.y + 23 + 12 * i), theirs, INK)
 
 
 func _micro_on(node: CanvasItem, at: Vector2, text: String, col: Color) -> void:

@@ -8904,10 +8904,18 @@ func _festival_scene_done(id: String) -> void:
 # Moro rings the bell and you have DERBY_SECONDS (real time; the clock stands still at a festival) to land the best
 # haul: each fish scores 10 for each point of its fight; junk and treasure score nothing. A fish on the line when
 # time runs out still counts. Then the results against Moro, Tav'rin, Wren and Okko, and the prizes.
+# Co-op (2 Dec): one board for everyone. Each game sends its basket as it grows (net.gd derby_mine) and the plate
+# shows your partner's points under yours. When your time is up you wait for your partner's last fish (up to
+# DERBY_WAIT seconds), then both games read the same results: both players and the four rivals, whose scores come
+# from the day so they're the same on both games. Each player is placed and paid on their own.
+const DERBY_WAIT := 25.0
 var derby_on := false
 var derby_left := 0.0
 var derby_score := 0
 var derby_fish := 0
+var derby_done := false             # your time is up and your last fish is in (co-op: waiting for your partner's)
+var derby_wait := 0.0
+var derby_others := {}              # co-op: player id -> [points, fish, done]
 
 
 func _derby_start() -> void:
@@ -8915,6 +8923,8 @@ func _derby_start() -> void:
 	derby_left = FestivalData.DERBY_SECONDS
 	derby_score = 0
 	derby_fish = 0
+	derby_done = false                 # (derby_others isn't emptied here: your partner's game may have started first)
+	_derby_tell()
 	var lent := ""
 	if not Fishing.RODS.keys().any(func(r): return _count(r) > 0):
 		_give("fishing_rod", 1)                 # Moro lends you one, and doesn't ask for it back
@@ -8924,28 +8934,69 @@ func _derby_start() -> void:
 
 
 func derby_catch(fight: int) -> void:
-	if not derby_on:
+	if not derby_on or derby_done:
 		return
 	derby_fish += 1
 	derby_score += 10 * fight
+	_derby_tell()
+
+
+# Co-op: your basket goes to your partner's game (scripts/net.gd derby_mine), and theirs comes to yours.
+func _derby_tell() -> void:
+	if link != null and link.together():
+		link.derby_mine(derby_score, derby_fish, derby_done)
+
+
+func derby_partner(player_id: int, points: int, fish: int, done: bool) -> void:
+	derby_others[player_id] = [points, fish, done]
+
+
+# For the plate (scripts/fishing.gd _draw_derby): [name, points] for each partner fishing the derby.
+func derby_partner_rows() -> Array:
+	var rows: Array = []
+	for id in derby_others:
+		if players.has(id):
+			rows.append([_player_called(int(id)), int(derby_others[id][0])])
+	return rows
 
 
 func _derby_tick(delta: float) -> void:
 	derby_left = maxf(0.0, derby_left - delta)
-	if derby_left <= 0.0 and not fishing.active():
+	if derby_left > 0.0 or fishing.active():
+		return
+	if not derby_done:
+		derby_done = true                # rods up: nothing you land from here counts
+		derby_wait = DERBY_WAIT
+		_derby_tell()
+	derby_wait -= delta
+	var waiting := false
+	for id in derby_others:
+		if players.has(id) and not bool(derby_others[id][2]):
+			waiting = true               # your partner still has a fish on the line
+	if not waiting or derby_wait <= 0.0:
 		_derby_end()
 
 
 func _derby_end() -> void:
 	derby_on = false
-	var board: Array = [["You", derby_score]]
-	for r in FestivalData.DERBY_RIVALS:
-		board.append([str(r[0]), randi_range(int(r[1]) / 10, int(r[2]) / 10) * 10])
-	board.sort_custom(func(a, b): return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and str(a[0]) == "You"))
+	# [name, points, order]: the order settles ties the same way on both games (players first, the host before a
+	# guest, then the rivals as listed)
+	var board: Array = [["You", derby_score, int(me.id)]]
+	for id in derby_others:
+		if players.has(id):
+			board.append([_player_called(int(id)), int(derby_others[id][0]), int(id)])
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed = hash("derby %d" % day)          # the rivals' baskets: the same on both games
+	for i in FestivalData.DERBY_RIVALS.size():
+		var r: Array = FestivalData.DERBY_RIVALS[i]
+		board.append([str(r[0]), rolls.randi_range(int(int(r[1]) / 10.0), int(int(r[2]) / 10.0)) * 10, 2147483000 + i])
+	board.sort_custom(func(a, b): return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and int(a[2]) < int(b[2])))
 	var place: int = 0
 	for i in board.size():
 		if str(board[i][0]) == "You":
 			place = i
+	for id in _fest_partners():
+		bond_add(int(id), "fest")                # co-op: a festival together (the host's game counts it)
 	var lines: Array = ["[happy] Rods up! Let's see the baskets.",
 		"%s." % ", ".join(board.map(func(e): return "%s %d" % [str(e[0]), int(e[1])]))]
 	if place < FestivalData.DERBY_PRIZES.size():
@@ -8963,6 +9014,7 @@ func _derby_end() -> void:
 		_add_friendship(str(who), 30)
 	story_flags["fest_fishing_derby"] = true
 	send_mail("derby_after")
+	derby_others = {}
 	_festival_end()
 	_snap_residents()
 	_say("Moro", lines)
@@ -8973,6 +9025,9 @@ func _derby_end() -> void:
 func _festival_end() -> void:
 	var f := _fest()
 	fest_state = "over"
+	if derby_on and not derby_done:
+		derby_done = true              # you walked out of the derby: your partner's game doesn't wait for you
+		_derby_tell()
 	derby_on = false
 	minutes = maxf(minutes, float(f.get("ends", minutes)))
 	for r in residents:
