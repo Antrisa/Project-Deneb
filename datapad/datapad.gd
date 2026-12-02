@@ -51,6 +51,7 @@ const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"
 const GEAR_SLOTS := [
 	["head","Head","head","Head armour"],["armor","Armour","armor","Body armour"],["boots","Boots","boots","Boots"],
 	["hat","Hat","hat","Hat (shows over your armour)"],["outfit","Outfit","outfit","Outfit (shows over your armour)"],
+	["ring1","Ring","ring","Ring"],["ring2","Ring","ring","Ring"],      # two ring slots, as in Stardew (2 Dec)
 	["lens","Lens","lens","Laser lens"],["power","Power pack","power","Laser power pack"]]
 var gear_types: Dictionary = Sample.GEAR_TYPES.duplicate()
 var equipment: Dictionary = {}
@@ -801,11 +802,18 @@ func _gear_side() -> void:
 		var x: int=420 if i<3 else 613
 		var y:=139+40*i if i<3 else 139+40*(i-3)
 		var width:=94 if i<3 else 88
-		if i>=5:
-			x=420+(i-5)*141
+		var high:=32
+		if i==5 or i==6:
+			# the two ring slots, side by side under the clothes (2 Dec)
+			x=613+(i-5)*45
+			y=219
+			width=43
+		elif i>=7:
+			x=420+(i-7)*141
 			y=280
 			width=138
-		_gear_cell(slot,x,y,width,32 if i<5 else 26)
+			high=26
+		_gear_cell(slot,x,y,width,high)
 	_txt(421,264,"MINING LASER SOCKETS","micro",MUTED)
 	_rect(420,316,280,1,RULE)
 	_txt(421,320,"QUICK ACCESS","micro",MUTED)
@@ -885,7 +893,8 @@ func _gear_cell(slot: Array,x: int,y: int,w: int,h: int) -> void:
 		_img(id,x+1,y+(h-22)/2,23,22)
 	else:
 		_img("i_"+slot[2],x+4,y+(h-16)/2,16,16,"#8c897d")
-	_txt(x+28,y+(h-13)/2,slot[1],"micro",INK)
+	if w>=60:
+		_txt(x+28,y+(h-13)/2,slot[1],"micro",INK)      # (a ring slot is too narrow for its name: its picture says)
 	_hit("gear/"+key,x,y,w,h)
 
 func set_equipment(assignment: Dictionary) -> void:

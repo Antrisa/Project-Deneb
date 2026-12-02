@@ -6,7 +6,7 @@ extends Node
 # main.gd opens it (_shop_offer when you talk to a keeper at work, the kitchenette at home) and owns the money and
 # the bag; this file builds the rows, acts on the buttons and keeps the state that is saved:
 #   known_recipes  dishes you can cook (bought from Jasper)
-#   wearing        gear-page slot -> item (head, armor, boots, hat, outfit)
+#   wearing        gear-page slot -> item (head, armor, boots, hat, outfit, ring1, ring2)
 # The drink effect (drink, drink_left) is not saved: it wears off overnight anyway.
 #
 # Not run in Godot yet; written to be checked by Zachary.
@@ -103,6 +103,9 @@ func unlocked(rule: String) -> bool:
 			return true
 		"flown":
 			return int(world.flights) >= 1
+		"blaster":                    # floor 40's cache: power packs once you have a blaster (2 Dec)
+			return world._flag("treasure_40") or world._count("blaster") + world._count("titanium_blaster") \
+				+ world._count("precursor_blaster") > 0
 		"hotel_kitchen":             # the hotel's kitchen opens with S.A.R.A.'s call (scripts/hotel.gd stage 1)
 			return _hotel_kitchen()
 		"hotel_kitchen_8_hearts":
@@ -214,7 +217,7 @@ func _upgrade_rows() -> Array:
 		rows.append([to, "%s -> %s" % [_name(from), _name(to)], "Needs " + ", ".join(parts), "%d scrip" % price,
 			[["upgrade/" + from, "Upgrade", ok]]])
 	if rows.is_empty():
-		rows.append(["", "Nothing to upgrade", "Bring a mining laser, hoe or watering can", "", []])
+		rows.append(["", "Nothing to upgrade", "Bring a mining laser, hoe, watering can or blaster", "", []])
 	return rows
 
 
@@ -500,8 +503,9 @@ func set_wearing(slots: Dictionary) -> void:
 	wearing = {}
 	for slot in slots:
 		var id: String = str(slots[slot])
-		if ShopData.WEAR.has(id) and str(ShopData.WEAR[id][0]) == str(slot) and world._count(id) > 0:
-			wearing[slot] = id
+		var kind: String = "ring" if str(slot).begins_with("ring") else str(slot)     # two ring slots, ring1 and ring2
+		if ShopData.WEAR.has(id) and str(ShopData.WEAR[id][0]) == kind and world._count(id) > wearing.values().count(id):
+			wearing[slot] = id         # (one ring can't fill both ring slots)
 
 
 # ---------------------------------------------------------------- words

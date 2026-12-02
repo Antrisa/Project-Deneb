@@ -95,7 +95,8 @@ const STOCK := {
 		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
 		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
-		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"]],
+		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"],
+		["blaster_pack", 60, "blaster"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
 		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
 		["garden_cordial", 50, "later"], ["comet_float", 60, "later"]],
@@ -168,6 +169,10 @@ const UPGRADES := [
 	["watering_can", "steel_can", 500, {"steel_bar": 5}],
 	["steel_can", "titanium_can", 1500, {"titanium_bar": 5}],
 	["titanium_can", "precursor_can", 5000, {"high_density_core": 1, "void_sapphire": 1}],
+	# the blaster from floor 40's cache (2 Dec; Zachary: "upgrades later at tikk'as for increase dmg and ammo"): each
+	# step raises its damage and the shots in a pack together (ItemData "damage", "shots")
+	["blaster", "titanium_blaster", 1500, {"titanium_bar": 5, "circuit_board": 1}],
+	["titanium_blaster", "precursor_blaster", 5000, {"high_density_core": 1, "void_sapphire": 1}],
 ]
 
 # ---------------------------------------------------------------- geodes (Job cracks them)
@@ -233,6 +238,7 @@ const RECIPE_NAMES := {
 # the armour. "defence" points each give a 10% chance to shrug off a point of damage (up to 60%).
 const WEAR := {
 	"hard_hat": ["head", 1], "padded_vest": ["armor", 2], "work_boots": ["boots", 1],
+	"survey_boots": ["boots", 1], "survey_armour": ["armor", 3], "leech_ring": ["ring", 0],     # the mine's caches
 	"knit_cap": ["hat", 0], "woven_scarf": ["hat", 0],
 	"work_shirt": ["outfit", 0], "woven_shawl": ["outfit", 0], "station_coat": ["outfit", 0], "silk_coat": ["outfit", 0],
 }

@@ -67,9 +67,27 @@ var shops                          # scripts/shops.gd
 const HotelScript = preload("res://scripts/hotel.gd")   # S.A.R.A.'s hotel: guest rooms, grading, the desk (24 Nov)
 var hotel                          # scripts/hotel.gd
 const SummitScript = preload("res://scripts/summit.gd")   # the Neutral Zone Summit, the epilogue (2 Dec)
+const LeviathanScript = preload("res://scripts/leviathan_boss.gd")   # the Leviathan fight on floor 45 (2 Dec)
+const BoltScript = preload("res://scripts/blaster_bolt.gd")          # blaster bolts (2 Dec)
+# The mine's treasure floors (2 Dec; Zachary: "like stardew every 10th floor you get a tresure room with armour or rings
+# that have enchantments", and "the tresure room before the boss you get the first blaster pistol"; then "no
+# scripted loot, boots, chest, ring, blaster"): an empty floor with a Navy survey cache and the shaft already open.
+const TREASURE := {10: "survey_boots", 20: "survey_armour", 30: "leech_ring", 40: "blaster"}
+const LEECH_EVERY := 5             # the Leech ring mends a heart every fifth creature you beat
+const BLASTER_EVERY := 0.28        # seconds between shots
+# Floor 45's tide pools, where the Leviathan's tentacles come up (top-left tiles of 2 x 2), and where it surfaces.
+const TIDE_POOLS := [Vector2i(9, 12), Vector2i(18, 6), Vector2i(19, 19), Vector2i(12, 27)]
+const LEVIATHAN_AT := Vector2i(36, 17)
 const HotelBuilder = preload("res://scripts/hotel_builder.gd")   # building the hotel from the desk, zoomed out (30 Nov)
 var hotel_builder                  # scripts/hotel_builder.gd
 var summit                         # scripts/summit.gd
+var leviathan_boss = null          # the fight on floor 45 (scripts/leviathan_boss.gd), while it's there
+var bolts: Array = []              # blaster bolts in flight (scripts/blaster_bolt.gd)
+var blaster_shots := 0             # shots left in the loaded power pack
+var blaster_cd := 0.0              # seconds until the blaster can fire again
+var _blaster_armed := false        # the fire button went down on a shot, and is still held
+var leech_kills := 0               # creatures beaten while wearing the Leech ring
+var tide_pools: Array = []         # floor 45's pools on the floor you're on: {"at", "sprite"}
 const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
 var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
 var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
@@ -562,7 +580,7 @@ func _player_called(player_id: int, mid_sentence: bool = false) -> String:
 # stay with you (a chest you both use carries those), so a stray click doesn't give your laser away. It has to be
 # a click on their figure: standing beside them and right-clicking something else never hands anything over.
 const HAND_REACH := 34.0
-const HAND_KEPT := ["mine", "weapon", "hoe", "water", "chop", "fish"]
+const HAND_KEPT := ["mine", "weapon", "hoe", "water", "chop", "fish", "blaster"]
 
 
 # The other player whose figure is under the mouse pointer (their id), or -1.
@@ -1589,6 +1607,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build() \
 			and (event as InputEventKey).ctrl_pressed:
 		_debug_everlight()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build() \
+			and (event as InputEventKey).shift_pressed:
+		_debug_treasure()              # Shift+F4: the next treasure floor (10, 20, 30, 40), its cache shut again (2 Dec)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build():
 		if battle != null and not battle.open and not ship_map.open:
@@ -3260,6 +3282,8 @@ func _interact(t: Dictionary) -> void:
 		_say("Ladder up", ["Climb back up to the mine?"], Callable(self, "_leave_caverns"), "Climb up")
 	elif kind == "shaft":
 		_enter_cavern(cav_floor + 1)
+	elif kind == "treasure":
+		_open_treasure(t)                  # a treasure floor's Navy survey cache (2 Dec)
 	elif kind == "furnace":
 		# Engineering's furnaces work like the ones you build: hold ore and use one to load it (_furnace_use).
 		if job_quest < 2:
@@ -5816,6 +5840,9 @@ func _use_tool() -> void:
 		player.swing(item)
 		sfx("weapon_swing", randf_range(0.92, 1.08))
 		_swing_hits(item)
+	elif use == "blaster":
+		_blaster_armed = true              # holding on from here keeps firing (_blaster_tick)
+		_fire_blaster(item)
 	elif use == "chop":
 		_chop(item)
 	elif use == "fish":
@@ -7810,7 +7837,31 @@ func _debug_leviathan() -> void:
 		return
 	caverns_open = true
 	events_seen.erase("leviathan_heard")
+	if _count("blaster") + _count("titanium_blaster") + _count("precursor_blaster") <= 0:
+		_give("blaster", 1)                # (2 Dec) and something to fight it with
+		blaster_shots = int(ItemData.ITEMS["blaster"]["shots"])
+	if _count("blaster_pack") < 3:
+		_give("blaster_pack", 3 - _count("blaster_pack"))
+	if _count("sword") <= 0 and _count("spear") <= 0:
+		_give("sword", 1)
+	hp = _max_hp()
 	_enter_cavern(SEA_FLOOR)
+
+
+# Shift+F4: down to the next treasure floor after the one you're on (10, 20, 30, 40, round again), its cache shut.
+func _debug_treasure() -> void:
+	if cutscene == null or cutscene.running:
+		return
+	var floors: Array = TREASURE.keys()
+	floors.sort()
+	var next: int = int(floors[0])
+	for f in floors:
+		if int(f) > cav_floor:
+			next = int(f)
+			break
+	story_flags.erase("treasure_%d" % next)
+	caverns_open = true
+	_enter_cavern(next)
 
 
 func _debug_springs() -> void:
@@ -8014,6 +8065,10 @@ func _swing_hits(kind: String) -> void:
 			var dmg: float = WEAPON_DAMAGE * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
 			var whole: int = int(dmg) + (1 if randf() < dmg - int(dmg) else 0)     # Fighter, Brute: a quarter more
 			en.hurt(whole + (WEAPON_DAMAGE / 2 if nerve else 0), dir)
+	# the Leviathan's stunned tentacles (2 Dec): a melee blow does it triple damage
+	if leviathan_boss != null and is_instance_valid(leviathan_boss) and leviathan_boss.area == current_area:
+		var bdmg: float = WEAPON_DAMAGE * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
+		leviathan_boss.melee(origin, dir, reach, half_angle, int(round(bdmg)))
 
 
 func enemy_died(en) -> void:
@@ -8028,6 +8083,12 @@ func enemy_died(en) -> void:
 	_give(drop, 1)
 	_pop_item(drop, epos + Vector2(0, -8))
 	add_skill_xp("combat", SkillData.XP["boss"] if en.kind == "leviathan" else SkillData.XP["kill"])
+	if shops.wearing.values().has("leech_ring"):        # the floor-30 cache's ring (2 Dec)
+		leech_kills += 1
+		if leech_kills % LEECH_EVERY == 0 and hp < _max_hp():
+			hp = mini(_max_hp(), hp + 1)
+			sfx("eat", 1.4, -6.0)
+			_toast("The Leech ring hums. (+1 heart)")
 	if en.kind == "leviathan":
 		_leviathan_slain()
 	if HUNT_KINDS.has(en.kind):
@@ -8051,7 +8112,8 @@ func hurt_player(amount: int, from: Vector2) -> void:
 	hp -= amount
 	sfx("hurt")
 	var ppos: Vector2 = player.position
-	player.knock((ppos - from).normalized() * 14.0)
+	var braced: bool = shops.wearing.values().has("survey_armour")      # the floor-20 cache's armour (2 Dec)
+	player.knock((ppos - from).normalized() * (4.0 if braced else 14.0))
 	player.flash()
 	if hp <= 0:
 		_collapse()
@@ -8467,9 +8529,20 @@ func _process(delta: float) -> void:
 	if not here_busy or _partner_here():     # (co-op: the creatures don't stop for your menu while your partner is here)
 		for en in enemies.duplicate():       # a bite can end the day and clear a cavern floor mid-loop
 			en.tick(delta)
+		if leviathan_boss != null and is_instance_valid(leviathan_boss) and not leviathan_boss.is_queued_for_deletion():
+			leviathan_boss.tick(delta)
+		elif leviathan_boss != null:
+			leviathan_boss = null
+		for b in bolts.duplicate():
+			if not is_instance_valid(b) or b.tick(delta):
+				bolts.erase(b)
+				if is_instance_valid(b):
+					b.queue_free()
 	if not here_busy:
 		hurt_cd = maxf(0.0, hurt_cd - delta)
 		swing_cd = maxf(0.0, swing_cd - delta)
+		_blaster_tick(delta)
+		player.gear_mult = 1.1 if shops.wearing.values().has("survey_boots") else 1.0    # sprung soles (2 Dec)
 
 		# Lifts, the airlock and the mine ramp: step on the pad to travel.
 		var here: Dictionary = warps[current_area]
@@ -9527,6 +9600,8 @@ func _save_game() -> void:
 	cfg.set_value("game", "cav_lift", cav_lift)
 	cfg.set_value("game", "cav_deepest", cav_deepest)
 	cfg.set_value("game", "leviathan_slain", leviathan_slain)
+	cfg.set_value("game", "blaster_shots", blaster_shots)
+	cfg.set_value("game", "leech_kills", leech_kills)
 	cfg.set_value("game", "story_flags", story_flags)
 	cfg.set_value("custodians", "found", custodians_found)
 	cfg.set_value("custodians", "given", relic_given)
@@ -9662,6 +9737,8 @@ func _load_game() -> void:
 	cav_deepest = int(cfg.get_value("game", "cav_deepest", 0))
 	# saves from before 22 Nov called the floor-45 monster the Harbinger
 	leviathan_slain = bool(cfg.get_value("game", "leviathan_slain", cfg.get_value("game", "harbinger_slain", false)))
+	blaster_shots = int(cfg.get_value("game", "blaster_shots", 0))
+	leech_kills = int(cfg.get_value("game", "leech_kills", 0))
 	story_flags = cfg.get_value("game", "story_flags", {})
 	max_energy = _max_energy()
 	rusk_cask = cfg.get_value("game", "rusk_cask", {})
@@ -10577,10 +10654,69 @@ func _held_can() -> String:
 
 # How full the watering can is, 0 to 1, by the can's item id (for the bar on its hotbar slot); {} with no can.
 func item_bars() -> Dictionary:
+	var held: String = str(slots[selected]) if selected < slots.size() else ""
+	if held != "" and ItemData.ITEMS.has(held) and str(ItemData.ITEMS[held].get("use", "")) == "blaster":
+		return {held: clampf(float(blaster_shots) / float(_blaster_shots_max(held)), 0.0, 1.0)}   # shots left in the pack
 	var c := _held_can()
 	if c == "":
 		return {}
 	return {c: clampf(float(can_water) / float(maxi(1, _can_capacity())), 0.0, 1.0)}
+
+
+# ---------------------------------------------------------------- the blaster (2 Dec)
+# Zachary: "dont make it use energy maybe a power pack item with 50 or so shots, and upgrades later at tikk'as for
+# increase dmg and ammo". It fires at the mouse pointer; holding the button (or Space) keeps firing. Each power pack
+# (blaster_pack) is a full load: the next is loaded by itself when the last shot goes. Tikka's upgrades raise the
+# damage and the shots in a pack (ItemData "damage", "shots").
+
+func _blaster_shots_max(item: String) -> int:
+	return maxi(1, int(ItemData.ITEMS.get(item, {}).get("shots", 50)))
+
+
+func _fire_blaster(item: String) -> void:
+	if blaster_cd > 0.0 or player.eating:
+		return
+	if blaster_shots <= 0:
+		if _count("blaster_pack") > 0:
+			_give("blaster_pack", -1)
+			blaster_shots = _blaster_shots_max(item)
+			blaster_cd = 0.6
+			sfx("tool_upgrade", 1.3, -4.0)
+			_toast("New power pack: %d shots (%d spare)" % [blaster_shots, _count("blaster_pack")])
+		else:
+			blaster_cd = 0.6
+			sfx("deny")
+			_toast("Out of power packs. Tikka sells them in Engineering.")
+		return
+	var from: Vector2 = player.position + Vector2(0, -9)
+	var aim: Vector2 = get_global_mouse_position() - from
+	if aim.length() < 4.0:
+		aim = player.facing()
+	player.face(from + aim)
+	var b = BoltScript.new()
+	b.setup(self, current_area, from + aim.normalized() * 8.0, aim, int(ItemData.ITEMS[item].get("damage", 1)))
+	actors.add_child(b)
+	bolts.append(b)
+	blaster_shots -= 1
+	blaster_cd = BLASTER_EVERY
+	player.show_tool(_item_icon(item))
+	sfx("sh_blaster", randf_range(1.35, 1.5), -8.0)
+
+
+# Holding the fire button keeps shooting.
+func _blaster_tick(delta: float) -> void:
+	blaster_cd = maxf(0.0, blaster_cd - delta)
+	if not (Input.is_action_pressed("use") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+		_blaster_armed = false
+	if blaster_cd > 0.0 or _selected_use() != "blaster" or seated or travelling:
+		return
+	if dialogue.active or ui.open or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running):
+		return
+	if not (Input.is_action_pressed("use") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+		_blaster_armed = false
+		return
+	if _blaster_armed:
+		_fire_blaster(str(slots[selected]))
 
 
 func _can_capacity() -> int:
@@ -11954,7 +12090,10 @@ func _enter_cavern(n: int) -> void:
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
 					clear[harbinger_spot + Vector2i(dx, dy)] = true
-		_fill_cavern(key, info, n, band, clear)
+		if TREASURE.has(n):
+			_fill_treasure(key, info, n)       # a Navy survey cache, and the shaft already open (2 Dec)
+		else:
+			_fill_cavern(key, info, n, band, clear)
 		if not clear.is_empty():
 			_place_harbinger(key)
 		randomize()
@@ -11963,15 +12102,17 @@ func _enter_cavern(n: int) -> void:
 		elif link != null:
 			link.floor_changed(cav_floors[n])
 		_radar_ping(n + 1)
-	elif not leviathan_slain:
-		randomize()
-		if events_seen.has("leviathan_heard"):
-			_wake_leviathan(key)
-		else:
-			cutscene.play("leviathan_heard")   # Zaas hears it wake, first; it comes up when the scene ends (2 Dec)
 	else:
-		randomize()
-		_toast("The water is still. Somewhere far out, something is not breathing.")
+		_place_tide_pools(key)
+		if not leviathan_slain:
+			randomize()
+			if events_seen.has("leviathan_heard"):
+				_wake_leviathan(key)
+			else:
+				cutscene.play("leviathan_heard")   # Zaas hears it wake, first; it comes up when the scene ends (2 Dec)
+		else:
+			randomize()
+			_toast("The water is still. Somewhere far out, something is not breathing.")
 
 
 func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clear: Dictionary = {}) -> void:
@@ -12041,6 +12182,110 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 			for tt in block:
 				free.erase(tt)
 			placed += 1
+
+
+# A treasure floor (TREASURE): no creatures, rock or ore, a Navy survey cache a few steps from the ladder, and the
+# shaft down already open further on. The cache opens once a save (story_flags "treasure_<n>").
+func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
+	var up := Vector2i(int(info["up"][0]), int(info["up"][1]))
+	var spots: Array = info["spots"].duplicate()
+	spots.sort_custom(func(a, b): return Vector2i(int(a[0]), int(a[1])).distance_to(up) < Vector2i(int(b[0]), int(b[1])).distance_to(up))
+	var chest := Vector2i(-1, -1)
+	var shaft := Vector2i(-1, -1)
+	for sp in spots:
+		var t := Vector2i(int(sp[0]), int(sp[1]))
+		if chest.x < 0 and t.distance_to(up) >= 4.0:
+			chest = t
+		elif chest.x >= 0 and t.distance_to(up) >= 7.0 and t.distance_to(chest) >= 5.0:
+			shaft = t
+			break
+	if chest.x < 0:
+		chest = Vector2i(int(spots[0][0]), int(spots[0][1]))
+	if shaft.x < 0:
+		shaft = Vector2i(int(spots[spots.size() - 1][0]), int(spots[spots.size() - 1][1]))
+	cav_rocks = 1
+	cav_rocks_left = 1
+	var open: bool = _flag("treasure_%d" % n)
+	var sp2 := Sprite2D.new()
+	sp2.texture = load("res://art/lunar/treasure_chest.png")
+	sp2.hframes = 2
+	sp2.frame = 1 if open else 0
+	sp2.scale = Vector2.ONE * (2.0 / 3.0)
+	sp2.position = Vector2(chest.x * TILE + 8, chest.y * TILE + 8)
+	sp2.visible = key == current_area
+	actors.add_child(sp2)
+	area_sprites.append([sp2, key])
+	cav_sprites.append(sp2)
+	blocked[key][chest] = true
+	things.append({"kind": "treasure", "name": "Navy survey cache", "hint": "Empty" if open else "Open", "area": key,
+		"pos": Vector2(chest.x * TILE + 8, chest.y * TILE + 8), "radius": 20.0, "who": "", "cav": true, "floor": n,
+		"sprite": sp2})
+	_make_shaft(shaft)
+	_toast("A quiet floor. An old Navy survey cache sits by the ladder." if not open else "A quiet floor. The old Navy cache stands open.")
+
+
+func _open_treasure(t: Dictionary) -> void:
+	var n: int = int(t["floor"])
+	var flag := "treasure_%d" % n
+	if _flag(flag):
+		_say("Navy survey cache", ["Empty. You took what was in it."])
+		return
+	story_flags[flag] = true
+	var item: String = str(TREASURE.get(n, ""))
+	if item == "":
+		return
+	(t["sprite"] as Sprite2D).frame = 1
+	t["hint"] = "Empty"
+	_give(item, 1)
+	_pop_item(item, t["pos"])
+	sfx("quest")
+	var lines: Array = ["A Navy survey cache, sealed for sixty years. The lid comes up with a hiss of old air."]
+	match item:
+		"survey_boots":
+			lines.append("Inside, a pair of survey boots with sprung soles. (Boots: +1 defence, and you move a tenth faster.)")
+		"survey_armour":
+			lines.append("Inside, a braced vest of survey armour. (Body armour: +3 defence, and bites hardly knock you back.)")
+		"leech_ring":
+			lines.append("Inside, on a scrap of velvet: a steel ring set with a chip of violet crystal. It hums in your hand.")
+			lines.append("(Leech ring: every fifth creature you beat, it mends a heart. Wear it in a Ring slot on the gear page.)")
+		"blaster":
+			blaster_shots = int(ItemData.ITEMS["blaster"]["shots"])
+			_give("blaster_pack", 1)
+			lines.append("Inside, a Navy sidearm, loaded, and a spare power pack still holding its charge.")
+			lines.append("(Blaster pistol: click to fire at the pointer, or hold to keep firing. 50 shots a pack. Tikka sells more.)")
+	_say("Navy survey cache", lines)
+
+
+# Floor 45's tide pools (TIDE_POOLS): 2 x 2 tiles of water in the shingle, where the Leviathan's tentacles come up.
+func _place_tide_pools(key: String) -> void:
+	tide_pools = []
+	var tex: Texture2D = load("res://art/boss/tide_pool.png")
+	for p in TIDE_POOLS:
+		var at := Vector2((p.x + 1) * TILE, (p.y + 1) * TILE)
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.hframes = 3
+		sp.scale = Vector2.ONE * (2.0 / 3.0)
+		sp.position = at
+		sp.visible = key == current_area
+		ground_fx.add_child(sp)
+		area_sprites.append([sp, key])
+		cav_sprites.append(sp)
+		for dy in 2:
+			for dx in 2:
+				blocked[key][p + Vector2i(dx, dy)] = true
+		tide_pools.append({"at": at, "sprite": sp})
+
+
+# Blaster bolts fly over water and holes; walls stop them.
+func bolt_blocked(p: Vector2) -> bool:
+	var floor_rows: Array = MapData.AREAS[current_area]["floor"]
+	var tx := int(floor(p.x / TILE))
+	var ty := int(floor(p.y / TILE))
+	if ty < 0 or ty >= floor_rows.size() or tx < 0 or tx >= (floor_rows[ty] as String).length():
+		return true
+	var ch: String = (floor_rows[ty] as String)[tx]
+	return MapData.SOLID_FLOOR.contains(ch) and not (ch in ["~", "O", "w"])
 
 
 func _maybe_open_shaft(t: Dictionary, node: Dictionary) -> void:
@@ -12191,20 +12436,25 @@ func _drop_floor(rec: Dictionary) -> void:
 
 # Floor 45: the Leviathan heaves itself out of the water onto the shore and comes for you. (The Harbinger of
 # Destruction is a Custodian, a crystal, not this; Zachary, 22 Nov. "Leviathan" is still a placeholder name.)
+# 2 Dec: the boss fight (scripts/leviathan_boss.gd): it stays out in the water and the fight runs in phases.
 func _wake_leviathan(key: String) -> void:
-	var spot: Array = MapData.CAVERNS["boss"]
-	var en = EnemyScript.new()
-	en.setup(self, "leviathan", key, Vector2(int(spot[0]) * TILE + 8, int(spot[1]) * TILE + 12))
-	en.boost(1.0, 0, 4.0)
-	en.set_meta("cav_i", cav_enemies.size())
-	en.set_meta("net_id", "c%d:%d" % [cav_floor, cav_enemies.size()])
-	actors.add_child(en)
-	enemies.append(en)
-	cav_enemies.append(en)
-	en.visible = true
+	var boss = LeviathanScript.new()
+	boss.setup(self, key, Vector2(LEVIATHAN_AT.x * TILE + 8, LEVIATHAN_AT.y * TILE + 8), tide_pools)
+	actors.add_child(boss)
+	cav_sprites.append(boss)               # it goes with the floor (main.gd _drop_floor)
+	leviathan_boss = boss
 	sfx("hurt", 0.4)
-	_say("The Leviathan", ["The black water bulges. Something the size of a shuttle drags itself up onto the shore.",
+	_say("The Leviathan", ["The black water bulges, and something the size of a shuttle rises out of it, far out from the shore.",
 		"Its eyes are the colour of the power core. It has seen you."])
+
+
+# The fight is won (scripts/leviathan_boss.gd _die): its scale washes up at the water's edge.
+func leviathan_defeated(_boss) -> void:
+	var at: Vector2 = Vector2(22 * TILE, LEVIATHAN_AT.y * TILE)
+	_give("leviathan_scale", 1)
+	_pop_item("leviathan_scale", at)
+	add_skill_xp("combat", SkillData.XP["boss"])
+	_leviathan_slain()
 
 
 # The morning after, or any time after: the first time you're in the Agri Complex once the Leviathan is dead, while

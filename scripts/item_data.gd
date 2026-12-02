@@ -210,6 +210,23 @@ const ITEMS = {
 			"desc": "It stabs: far and narrow. It was Vzz'ket's clutch-brother's. Bring it back clean."},
 	"sword": {"name": "Zaa'sh sword", "icon": 2, "use": "weapon",
 			"desc": "It swings: near and wide. It was Vzz'ket's clutch-brother's. Bring it back clean."},
+	# The mine's treasure floors (2 Dec; main.gd TREASURE): Navy survey caches on cavern floors 10, 20, 30 and 40.
+	# A blaster fires at the mouse pointer (hold to keep firing); "damage" a bolt, "shots" in each power pack. Tikka
+	# upgrades it like a tool (ShopData.UPGRADES). Icons 334-340 (tools/dev/mine_boss_art.py).
+	"blaster": {"name": "Blaster pistol", "icon": 334, "use": "blaster", "tier": 1, "damage": 1, "shots": 50,
+			"desc": "A Navy sidearm from a survey cache on floor 40. Fires at the pointer; hold to keep firing. Each power pack holds 50 shots, loaded by itself when one runs dry. Tikka sells packs, and can upgrade it."},
+	"titanium_blaster": {"name": "Titanium blaster", "icon": 335, "use": "blaster", "tier": 2, "damage": 2, "shots": 75,
+			"desc": "Tikka's rebuild: a titanium barrel and a better coil. Twice the bite, and 75 shots to a pack."},
+	"precursor_blaster": {"name": "Precursor blaster", "icon": 336, "use": "blaster", "tier": 3, "damage": 3, "shots": 100,
+			"desc": "A crystal-cored blaster. Three times the bite of the old Navy pistol, and 100 shots to a pack."},
+	"blaster_pack": {"name": "Blaster power pack", "icon": 337, "use": "",
+			"desc": "A charged cell for a blaster: 50 shots (more in an upgraded blaster). Loaded by itself when the last one runs dry. Tikka sells them."},
+	"survey_boots": {"name": "Survey boots", "icon": 338, "use": "", "wear": "boots",
+			"desc": "From a Navy survey cache on floor 10. Boots: +1 defence. Sprung soles: you move a tenth faster."},
+	"survey_armour": {"name": "Survey armour", "icon": 339, "use": "", "wear": "armor",
+			"desc": "From a Navy survey cache on floor 20. Body armour: +3 defence. Braced: bites and blows hardly knock you back."},
+	"leech_ring": {"name": "Leech ring", "icon": 340, "use": "", "wear": "ring",
+			"desc": "From a Navy survey cache on floor 30: a steel band set with a chip of violet crystal. Every fifth creature you beat, it hums and mends a heart. Wear it in a Ring slot."},
 	"iron_ore": {"name": "Iron ore", "icon": 3, "use": "",
 			"desc": "Cut from the red veins in the mine. Two pour one iron bar in ore processing."},
 	"copper_ore": {"name": "Copper ore", "icon": 4, "use": "",

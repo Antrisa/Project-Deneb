@@ -439,13 +439,15 @@ func _kind(id: String, info: Dictionary) -> String:
 	match str(info.get("use", "")):
 		"mine":
 			return "Mining tool"
-		"weapon":
+		"weapon", "blaster":
 			return "Weapon"
 		"eat":
 			if bool(info.get("drink", false)):
 				return "Drink"
 			return "Food" if int(info.get("energy", 0)) > 0 else "Medicine"
 	if info.has("wear"):
+		if str(info["wear"]) == "ring":
+			return "Ring"
 		return "Armour" if str(info["wear"]) in ["head", "armor", "boots"] else "Clothing"
 	if id.ends_with("_ore"):
 		return "Raw material"

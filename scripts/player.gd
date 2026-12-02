@@ -12,6 +12,7 @@ const CARRY_SPEED := 50.0
 const WALK_SPEED := 48.0
 var speed_mult := 1.0               # drinks: Spacer fizz is faster, Anchor tonic slower (scripts/shops.gd)
 var trail_mult := 1.0               # Wren's Trailblazer perk: quicker on Everlight's paths (main.gd sets it)
+var gear_mult := 1.0                # what you wear: the survey boots' sprung soles (main.gd sets it, 2 Dec)
 
 var world            # set by main.gd before entering the tree
 var frozen := false
@@ -641,7 +642,7 @@ func _move_player(delta: float) -> void:
 	var base: float = CARRY_SPEED if carrying else SPEED
 	if Input.is_action_pressed("walk_slow"):
 		base = minf(base, WALK_SPEED)
-	var speed: float = base * speed_mult * trail_mult
+	var speed: float = base * speed_mult * trail_mult * gear_mult
 	var step: Vector2 = dir * speed * delta
 	var next_x: Vector2 = position + Vector2(step.x, 0)
 	if not _blocked(next_x, faces):
