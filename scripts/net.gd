@@ -1099,25 +1099,26 @@ func _bond_ask(what: String, arg: String) -> void:
 		world.bond_asked(multiplayer.get_remote_sender_id(), what, arg)
 
 
-func pin_offer(to_id: int) -> void:
+# An Oath-Crest held out to your partner (main.gd _offer_crest), and their answer.
+func crest_offer(to_id: int) -> void:
 	if together():
-		_pin_offer.rpc_id(to_id)
+		_crest_offer.rpc_id(to_id)
 
 
 @rpc("any_peer", "reliable")
-func _pin_offer() -> void:
-	world.pin_offered(multiplayer.get_remote_sender_id())
+func _crest_offer() -> void:
+	world.crest_offered(multiplayer.get_remote_sender_id())
 
 
 # "yes", "no", "busy" (in a scene or a talk) or "taken" (with a resident).
-func pin_answer(to_id: int, answer: String) -> void:
+func crest_answer(to_id: int, answer: String) -> void:
 	if together():
-		_pin_answer.rpc_id(to_id, answer)
+		_crest_answer.rpc_id(to_id, answer)
 
 
 @rpc("any_peer", "reliable")
-func _pin_answer(answer: String) -> void:
-	world.pin_answered(multiplayer.get_remote_sender_id(), answer)
+func _crest_answer(answer: String) -> void:
+	world.crest_answered(multiplayer.get_remote_sender_id(), answer)
 
 
 # ---------------------------------------------------------------- the Fishing Derby's one board (main.gd, 2 Dec)

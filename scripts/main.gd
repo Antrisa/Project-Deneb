@@ -580,8 +580,8 @@ func _hand_to(player_id: int) -> void:
 	if item == "" or _count(item) <= 0:
 		_toast("To hand %s something, pick it on your hotbar and right-click them." % who)
 		return
-	if item == PIN:
-		_offer_pin(player_id)             # not a hand-over: it asks them to be your partner (2 Dec)
+	if item == "oath_crest":
+		_offer_crest(player_id)           # not a hand-over: it asks them to be your partner (2 Dec)
 		return
 	if item == "shed_scale" and bond_pair(player_id):
 		_part_ask(player_id)              # nor is a Shed Scale to your partner: it ends things
@@ -632,10 +632,12 @@ func gift_came_back(from_id: int, item: String, n: int) -> void:
 #   how      each player's first line of the day in the chat (C), each player's first hand-over of the day,
 #            every hour of the clock you spend in the same place (up to BOND_HOUR_CAP a day), and a festival's
 #            main event with both of you there
-#   partners at BOND_PAIR_AT hearts Bram sells the Albireo Pin (a stand-in name and look: Zachary's to change).
-#            Hold it and right-click your partner to offer it. They choose yes and whose flat you keep, or not
-#            now (you keep the pin). Neither of you can be dating or married to a resident, and while you're
-#            partners every resident's 8-heart event plays its friendship ending (cutscene.gd dating_other).
+#   partners the Oath-Crest, the same Zaa'sh star you'd propose to a resident with (Zachary, 2 Dec: "just have
+#            the oath crest"). At BOND_PAIR_AT hearts Tar'Besh offers it (_oath_crest_due). Hold it and
+#            right-click your partner to offer it. They choose yes and whose flat you keep, or not now (you keep
+#            the crest). There's no wedding scene between players: you're partners from the yes. Neither of you
+#            can be dating or married to a resident, and while you're partners every resident's 8-heart event
+#            plays its friendship ending (cutscene.gd dating_other).
 #   the flat partners share one flat: both wake there (_home), two to the bed. The other is a spare room.
 #   parting  hold a Shed Scale (Ix'ali) and right-click your partner. You lose BOND_PART_HEARTS hearts and each
 #            go back to your own flat.
@@ -650,14 +652,13 @@ const BOND_HOUR := 5
 const BOND_HOUR_CAP := 40
 const BOND_FEST := 50
 const BOND_PART_HEARTS := 5
-const PIN := "albireo_pin"
 var coop_bond := {}                 # a guest's id -> {"points", "pair", "flat", "day", "talk", "hand", "hours", "fest_day"}
 var _bond_me := ""                  # guest: your own id (the key of your track)
 var _bond_seen := {}                # key -> [hearts, partners] as last shown, to say when either changes
 var _bond_t := 0.0
 var _bond_hour := -1
-var _pin_wait := 0                  # the player you've offered the pin to, until they answer
-var _pin_wait_t := 0.0
+var _crest_wait := 0                # the player you've offered the Oath-Crest to, until they answer
+var _crest_wait_t := 0.0
 
 
 # The key of the track between you and this player ("" if there is none).
@@ -706,14 +707,15 @@ func bond_flat() -> String:
 	return ""
 
 
-# Bram's shelf (scripts/shops.gd "coop_pin"): you have the hearts with a player, and no partner yet.
-func bond_ready() -> bool:
-	if paired():
-		return false
-	for key in _my_bonds():
-		if int((coop_bond[key] as Dictionary).get("points", 0)) >= BOND_PAIR_AT * BOND_PER_HEART:
-			return true
-	return false
+# The player you could swear to with an Oath-Crest: here now, BOND_PAIR_AT hearts between you, not partners yet,
+# and you're with nobody else. Their id, or 0. (Tar'Besh offers the crest for them: _oath_crest_due.)
+func _crest_player() -> int:
+	if partner != "" or spouse != "" or paired() or link == null or not link.together():
+		return 0
+	for id in players:
+		if players[id] != me and bond_hearts(int(id)) >= BOND_PAIR_AT and not bond_pair(int(id)):
+			return int(id)
+	return 0
 
 
 # Host: points on the track with this guest. `what` is "talk" or "hand" (each player's first of the day;
@@ -786,10 +788,10 @@ func _bond_set(player_id: int, what: String, arg: String = "") -> void:
 func _bond_tick(delta: float) -> void:
 	if link == null or not link.together():
 		return
-	if _pin_wait != 0:
-		_pin_wait_t -= delta
-		if _pin_wait_t <= 0.0 or not players.has(_pin_wait):
-			_pin_wait = 0
+	if _crest_wait != 0:
+		_crest_wait_t -= delta
+		if _crest_wait_t <= 0.0 or not players.has(_crest_wait):
+			_crest_wait = 0
 	_bond_t -= delta
 	if _bond_t > 0.0:
 		return
@@ -828,81 +830,81 @@ func _bond_tick(delta: float) -> void:
 			_toast("You and %s: %d heart%s" % [who, int(now[0]), "" if int(now[0]) == 1 else "s"])
 
 
-# You're holding the Albireo Pin and right-clicked your partner (_hand_to).
-func _offer_pin(player_id: int) -> void:
+# You're holding an Oath-Crest and right-clicked your partner (_hand_to).
+func _offer_crest(player_id: int) -> void:
 	var who := _player_called(player_id)
 	if bond_pair(player_id):
 		_toast("You and %s are already partners." % who)
 	elif paired():
 		_toast("You already have a partner among the players.")
 	elif partner != "" or spouse != "":
-		_toast("You're with %s. An Albireo Pin is for someone who's free." % (spouse if spouse != "" else partner))
+		_toast("An Oath-Crest is for the one you're with, and that's %s." % (spouse if spouse != "" else partner))
 	elif bond_hearts(player_id) < BOND_PAIR_AT:
-		_toast("Not yet: at %d hearts with %s (you have %d)." % [BOND_PAIR_AT, who, bond_hearts(player_id)])
-	elif _pin_wait != 0:
+		_toast("Not yet: a crest is sworn at %d hearts with %s (you have %d)." % [BOND_PAIR_AT, who, bond_hearts(player_id)])
+	elif _crest_wait != 0:
 		_toast("%s is still deciding." % who)
 	else:
-		_say("Albireo Pin", ["Offer %s the Albireo Pin? It asks them to be your partner. You'd share one flat." % who],
-			Callable(self, "_do_offer_pin").bind(player_id), "Offer it", Callable(), "Keep it")
+		_say("Oath-Crest", ["Offer %s the Oath-Crest? It asks them to be your partner. You'd share one flat." % who],
+			Callable(self, "_do_offer_crest").bind(player_id), "Offer it", Callable(), "Keep it")
 
 
-func _do_offer_pin(player_id: int) -> void:
-	if not players.has(player_id) or _count(PIN) <= 0 or link == null or not link.together():
+func _do_offer_crest(player_id: int) -> void:
+	if not players.has(player_id) or _count("oath_crest") <= 0 or link == null or not link.together():
 		return
-	_pin_wait = player_id
-	_pin_wait_t = 90.0
+	_crest_wait = player_id
+	_crest_wait_t = 90.0
 	if players[player_id].avatar != null:
 		player.face(players[player_id].avatar.position)
-	link.pin_offer(player_id)
-	_toast("You hold the pin out to %s." % _player_called(player_id, true))
+	link.crest_offer(player_id)
+	_toast("You hold the crest out to %s." % _player_called(player_id, true))
 
 
-# Your partner is holding an Albireo Pin out to you (scripts/net.gd _pin_offer).
-func pin_offered(from_id: int) -> void:
+# Your partner is holding an Oath-Crest out to you (scripts/net.gd _crest_offer).
+func crest_offered(from_id: int) -> void:
 	if not players.has(from_id) or link == null:
 		return
 	if partner != "" or spouse != "" or paired():
-		link.pin_answer(from_id, "taken")
+		link.crest_answer(from_id, "taken")
 		return
 	if me.busy or dialogue.active or (cutscene != null and cutscene.running):
-		link.pin_answer(from_id, "busy")
+		link.crest_answer(from_id, "busy")
 		return
 	var who := _player_called(from_id)
 	sfx("heart_up")
-	_say_choice("Albireo Pin", ["%s holds out an Albireo Pin: two small stars on one bar, gold and blue." % who,
+	_say_choice("Oath-Crest", ["%s holds out an Oath-Crest: a Zaa'sh star of sworn bond, on its cord." % who,
 		"It asks you to be their partner. Partners share one flat, and the other becomes a spare room."],
-		["Yes. We keep my flat", "Yes. We keep theirs", "Not now"], Callable(self, "_pin_pick").bind(from_id), "", 2)
+		["Yes. We keep my flat", "Yes. We keep theirs", "Not now"], Callable(self, "_crest_pick").bind(from_id), "", 2)
 
 
-func _pin_pick(pick: int, from_id: int) -> void:
+func _crest_pick(pick: int, from_id: int) -> void:
 	if link == null or not players.has(from_id):
 		return
 	if pick != 0 and pick != 1:
-		link.pin_answer(from_id, "no")
+		link.crest_answer(from_id, "no")
 		return
 	# your flat is Player 2's if you're the guest, the first one if you're the host
 	var mine_is_coop: bool = link.is_guest()
 	var flat: String = "aptCoop" if (pick == 0) == mine_is_coop else str(MapData.START[0])
-	link.pin_answer(from_id, "yes")
+	link.crest_answer(from_id, "yes")
 	_bond_set(from_id, "pair", flat)
 
 
-# They've answered the pin you held out (scripts/net.gd _pin_answer).
-func pin_answered(from_id: int, answer: String) -> void:
-	if from_id != _pin_wait:
+# They've answered the crest you held out (scripts/net.gd _crest_answer).
+func crest_answered(from_id: int, answer: String) -> void:
+	if from_id != _crest_wait:
 		return
-	_pin_wait = 0
+	_crest_wait = 0
 	var who := _player_called(from_id)
 	match answer:
 		"yes":
-			if _count(PIN) > 0:
-				_give(PIN, -1)           # it's theirs now (the line that you're partners comes with the track)
+			if _count("oath_crest") > 0:
+				_give("oath_crest", -1)  # it's theirs now (the line that you're partners comes with the track)
 		"taken":
-			_toast("%s is with someone on the station. You keep the pin." % who)
+			_toast("%s is with someone on the station. You keep the crest." % who)
 		"busy":
 			_toast("%s is in the middle of something. Try again in a moment." % who)
 		_:
-			_toast("%s says not now. You keep the pin." % who)
+			_toast("%s says not now. You keep the crest." % who)
 
 
 # You're holding a Shed Scale and right-clicked the player you're partners with (_hand_to).
@@ -2325,9 +2327,6 @@ func _try_gift(who: String) -> bool:
 	var item: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
 	if item == "oath_crest" and _count(item) > 0:
 		_propose(who)                     # an Oath-Crest isn't a gift: it's a proposal (30 Nov)
-		return true
-	if item == PIN and _count(item) > 0:
-		_toast("An Albireo Pin is for the player you fly with.")      # co-op (2 Dec): not for a resident
 		return true
 	if item == "shed_scale" and _count(item) > 0:
 		_break_up(who)                    # nor is a Shed Scale: it ends things (30 Nov)
@@ -10250,11 +10249,23 @@ func _eid(who: String) -> String:
 
 
 func _oath_crest_due() -> bool:
+	if _count("oath_crest") > 0:
+		return false
+	if _crest_player() != 0:
+		return true                    # co-op (2 Dec): for the player you fly with ("the two players", above)
 	return partner != "" and spouse == "" and wedding_day == 0 and ROMANCE.has(partner) \
-		and events_seen.has(_eid(partner) + "_10") and _count("oath_crest") == 0
+		and events_seen.has(_eid(partner) + "_10")
 
 
 func _offer_oath_crest() -> void:
+	var flier := _crest_player()
+	if flier != 0:                     # the same crest, for your co-op partner (lines are Claude's placeholders)
+		var them := _player_called(flier)
+		_say("Tar'Besh", ["[surprised] You and %s. I have watched the two of you keep this station, side by side." % them,
+			"Among my people, a bond is sworn on a star of the old crests. I have kept one for a long time, not knowing for whom.",
+			"Give it to %s, and ask. %d scrip, and the promise that you mean it." % [them, OATH_PRICE]],
+			Callable(self, "_buy_oath_crest"), "Buy it (%d)" % OATH_PRICE)
+		return
 	_say("Tar'Besh", ["[surprised] You carry %s's name in your voice. I have heard it, these last weeks." % partner,
 		"Among my people, a bond is sworn on a star of the old crests. I have kept one for a long time, not knowing for whom.",
 		"Give it to %s, and ask. %d scrip, and the promise that you mean it." % [partner, OATH_PRICE]],
