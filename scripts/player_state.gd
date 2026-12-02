@@ -42,6 +42,7 @@ var ship := {}                 # a guest's own hangar: ships, upgrades, hull, fu
 var own := {}                  # a guest's own progress: skills, gift tastes learned, the fish log, who they married
                                # (scripts/net.gd SELF_OWN; the host's are main.gd's plain variables)
 var remote_cav := 0            # the cavern floor the other player says they're on
+var in_scene := false          # a scene is playing on their game: they aren't shown on yours until it's over
 
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
 

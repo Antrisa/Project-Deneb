@@ -69,6 +69,8 @@ var hotel_builder                  # scripts/hotel_builder.gd
 const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
 var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
 var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
+var partner_fest := {}             # co-op: player id -> [their fest_state, what they put in the pot] (net.gd _fest_mine)
+var _fest_told := ""               # what your partner was last told of yours (_fest_tell)
 var _fest_nodes: Array = []        # its set dressing while it's on: [sprite, thing or {}, tiles, area]
 const HeartEvents = preload("res://scripts/heart_events.gd")
 const CutsceneScript = preload("res://scripts/cutscene.gd")
@@ -505,8 +507,19 @@ func _place_others(delta: float) -> void:
 		var ps = players[id]
 		if ps == me or ps.avatar == null:
 			continue
-		ps.avatar.visible = _with_me(ps)
+		# A scene is each player's own, as in Stardew (Zachary, 2 Dec: both of you appeared in a festival's scenes,
+		# walking through each other): your partner isn't shown while one plays on your game, and a partner who
+		# is in one isn't shown on yours. When it ends you're both back, walking round the same place.
+		ps.avatar.visible = _with_me(ps) and not bool(ps.in_scene) and not (cutscene != null and cutscene.running)
 		ps.avatar.remote_follow(ps.pos, int(ps.dir), bool(ps.moving), delta)
+
+
+# Your partner's game has started or finished a scene (scripts/net.gd _pose). You're told when it isn't one you're
+# in as well, so you know why they've gone quiet.
+func partner_scene(player_id: int, on: bool) -> void:
+	if not on or (cutscene != null and cutscene.running) or fest_state == "on" or _in_space():
+		return
+	_toast("%s is in a scene. Back in a moment." % _player_called(player_id))
 
 
 # Player 2's apartment opens once co-op is on (hosting or joined), and stays open in the save.
@@ -802,6 +815,7 @@ func remove_player(player_id: int) -> void:
 	if ps.avatar != null:
 		ps.avatar.queue_free()
 	players.erase(player_id)
+	partner_fest.erase(player_id)
 
 
 # F1 (editor and debug builds): a stand-in second player, to try co-op's clock before networking exists. It
@@ -7723,6 +7737,7 @@ func _process(delta: float) -> void:
 	_update_pops(delta)
 	_animate_props()
 	_crystals_tick()
+	_fest_tell()
 	_machines_tick()
 	_update_cut(delta, paused or travelling or garden_busy)
 	_update_inner_doors(delta)
@@ -8386,6 +8401,16 @@ func _festival_ask_main(lines: Array = []) -> void:
 			said.append("(This starts it for both of you.)")
 		else:
 			said.append("(Your partner isn't here yet. Start now and it goes ahead without them.)")
+		if f.get("use", {}).values().has("pot"):
+			# the pot is one pot (pot_grade): say so before it's too late to add to it
+			var waiting: Array = []
+			if fest_pot == "":
+				waiting.append("you")
+			for id in _fest_partners():
+				if str(partner_fest[id][1]) == "":
+					waiting.append(_player_called(id, true))
+			if not waiting.is_empty():
+				said.append("(The pot needs one thing from each of you, and nothing has gone in from %s yet.)" % " or ".join(PackedStringArray(waiting)))
 	_say(str(f["host"]), said, Callable(self, "_festival_main"), str(f["start"]), Callable(), "Not yet")
 
 
@@ -8444,7 +8469,9 @@ func _festival_use(t: Dictionary) -> void:
 		return
 	var pot_name: String = str(t["name"])
 	if fest_pot != "":
-		_say(pot_name, ["Your %s is in there, going slowly round with everyone else's. One thing each, Saffi says." % _item_name(fest_pot).to_lower()])
+		var said: Array = ["Your %s is in there, going slowly round with everyone else's. One thing each, Saffi says." % _item_name(fest_pot).to_lower()]
+		said.append_array(_pot_partner_lines())
+		_say(pot_name, said)
 		return
 	var held: String = slots[selected] if selected >= 0 and selected < slots.size() else ""
 	if held == "" or not _potluck_food(held):
@@ -8470,9 +8497,57 @@ func _festival_add(item: String) -> void:
 
 
 # How Landing Day's pot came out: [grade, friendship with everyone who came] (scripts/festival_data.gd POT_GRADES).
+# Co-op (Zachary, 2 Dec: "the soup festival wasn't really co-op"): it is one pot, by Stardew's potluck rule. Every
+# player at the festival has to put something in, or it comes out as if nobody had; then it is judged on the
+# plainest thing in it. Each of you gets the friendship for how it came out.
 func pot_grade() -> Array:
-	var energy: int = int(ItemData.ITEMS.get(fest_pot, {}).get("energy", 0))
-	return FestivalData.pot_grade(energy, fest_pot != "")
+	var lowest := -1
+	for item in _pot_items():
+		if str(item) == "":
+			return FestivalData.POT_NONE
+		var energy: int = int(ItemData.ITEMS.get(str(item), {}).get("energy", 0))
+		lowest = energy if lowest < 0 else mini(lowest, energy)
+	return FestivalData.pot_grade(maxi(lowest, 0), true)
+
+
+# What each player at the festival has put in the pot ("" for nothing yet): yours first.
+func _pot_items() -> Array:
+	var items: Array = [fest_pot]
+	for id in _fest_partners():
+		items.append(str(partner_fest[id][1]))
+	return items
+
+
+# The other players who are at today's festival with you (walked in, and not turned away or gone home early).
+func _fest_partners() -> Array:
+	var ids: Array = []
+	for id in partner_fest:
+		if players.has(id) and str(partner_fest[id][0]) in ["on", "over"]:
+			ids.append(id)
+	return ids
+
+
+# What the pot says of your partner's dish.
+func _pot_partner_lines() -> Array:
+	var said: Array = []
+	for id in _fest_partners():
+		var theirs: String = str(partner_fest[id][1])
+		if theirs != "":
+			said.append("%s's %s is in there too." % [_player_called(id), _item_name(theirs).to_lower()])
+		else:
+			said.append("%s hasn't put anything in yet. It needs one thing from each of you, and it's tasted as one pot." % _player_called(id))
+	return said
+
+
+# Co-op: your partner hears where you are with the festival and what you put in the pot, whenever either changes.
+func _fest_tell() -> void:
+	if link == null or not link.together():
+		_fest_told = ""
+		return
+	var mine := fest_state + "|" + fest_pot
+	if mine != _fest_told:
+		_fest_told = mine
+		link.festival_mine(fest_state, fest_pot)
 
 
 # A festival scene ended (_heart_event_done): the arrival leaves everyone at their spots; the main event ends it.

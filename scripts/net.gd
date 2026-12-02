@@ -419,7 +419,8 @@ func _process(delta: float) -> void:
 		_last_pos = here
 		for id in _others():
 			_pose.rpc_id(id, world.current_area, here, int(world.player._dir), moving, me.busy or me.sleeping,
-				int(me.cav_floor), int(world.day), float(world.minutes))
+				int(me.cav_floor), int(world.day), float(world.minutes),
+				world.cutscene != null and world.cutscene.running)
 		if mode == "host":
 			_send_enemy_places()
 	_sync_t -= delta
@@ -442,7 +443,10 @@ func _process(delta: float) -> void:
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _pose(area: String, pos: Vector2, dir: int, moving: bool, busy: bool, cav: int, day: int, minutes: float) -> void:
+# scene: a scene is playing on their game. A scene is each player's own, as in Stardew: your partner isn't in yours
+# and you aren't in theirs (main.gd _place_others), so nobody walks through anybody.
+func _pose(area: String, pos: Vector2, dir: int, moving: bool, busy: bool, cav: int, day: int, minutes: float,
+		scene: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not world.players.has(id):
 		return
@@ -453,6 +457,9 @@ func _pose(area: String, pos: Vector2, dir: int, moving: bool, busy: bool, cav: 
 	ps.moving = moving
 	ps.busy = busy
 	ps.remote_cav = cav
+	if scene != bool(ps.in_scene):
+		ps.in_scene = scene
+		world.partner_scene(id, scene)
 	if mode == "guest" and id == 1 and day == int(world.day):
 		world.minutes = minutes              # the host's clock is the station's clock
 
@@ -962,6 +969,18 @@ func _gift_back(item: String, n: int) -> void:
 
 
 # ---------------------------------------------------------------- festivals (main.gd festival_main_from, 30 Nov)
+
+# Where you are with today's festival and what you put in its pot, whenever either changes (main.gd _fest_tell):
+# the pot is one pot, judged on what everyone there put in.
+func festival_mine(state: String, pot: String) -> void:
+	for id in _others():
+		_fest_mine.rpc_id(id, state, pot)
+
+
+@rpc("any_peer", "reliable")
+func _fest_mine(state: String, pot: String) -> void:
+	world.partner_fest[multiplayer.get_remote_sender_id()] = [state, pot]
+
 
 # One of you asked the host of today's festival to start its main event: it starts on both games.
 func festival_main(id: String) -> void:
