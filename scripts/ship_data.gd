@@ -92,6 +92,18 @@ const WEAPONS := {
 	"pike_beam": {"name": "Pike beam", "variant_of": "heavy_beam", "type": "beam", "shots": 1, "damage": 1, "charge": 13.0, "power": 2,
 		"length": 120.0, "fire_chance": 0, "breach_chance": 15, "color": Color("c8a0ff"), "rare": true, "event": true, "price": 130,
 		"about": "A very long, thin cut. Weak, but it can reach right across a ship, and now and then it holes a room."},
+	# Exotic weapons (2 Dec, Zachary: "a final mystery ship unlock is a refitted custodian ship with some exotic alien
+	# tech weapons"): Precursor guns, on the Seedship Hymn and its guardian. "pierce": shield layers a beam ignores.
+	# A missile with no "ammo" uses none of yours.
+	"prism_lance": {"name": "Prism lance", "variant_of": "heavy_beam", "type": "beam", "shots": 1, "damage": 2, "charge": 15.0, "power": 3,
+		"length": 132.0, "pierce": 1, "fire_chance": 0, "breach_chance": 20, "color": Color("bff4ff"), "rare": true, "event": true,
+		"exotic": true, "price": 260, "about": "Precursor glass that folds light into a long cut. Ignores one shield layer."},
+	"choir_ion": {"name": "Choir emitter", "variant_of": "ion_blast", "type": "ion", "shots": 2, "damage": 0, "ion": 8.0, "charge": 10.0,
+		"power": 2, "color": Color("e3c8ff"), "rare": true, "event": true, "exotic": true, "price": 220,
+		"about": "Sings two notes that jam shields or silence a system. No hull damage."},
+	"seed_shard": {"name": "Seed shard", "variant_of": "missile_launcher", "type": "missile", "shots": 1, "damage": 2, "charge": 11.0,
+		"power": 2, "fire_chance": 25, "breach_chance": 25, "color": Color("9dffcf"), "rare": true, "event": true, "exotic": true,
+		"price": 240, "about": "Grown in the keel, not built. Straight through shields, and it uses none of your missiles."},
 	# Ivan's overcharged gun (phase 2). Needs no power; a hit on his weapons room drains its charge.
 	"ivan_cannon": {"name": "Overcharged cannon", "fire_chance": 30, "breach_chance": 30, "type": "special", "shots": 1, "damage": 3, "charge": 16.0, "power": 0, "color": Color("ffd34a"),
 		"price": 0, "about": "Ivan's. Not for sale."},
@@ -552,6 +564,21 @@ const REWARDS := {
 
 # Every enemy ship, whatever table it is in, built for battle.
 static func enemy(id: String) -> Dictionary:
+	if ENEMY_VARIANTS.has(id):
+		var v: Dictionary = ENEMY_VARIANTS[id]
+		var d: Dictionary = enemy(str(v["base"]))
+		d["name"] = str(v["name"])
+		d["hull"] = int(d["hull"]) + int(v.get("hull_add", 0))
+		d["weapons"] = (v["weapons"] as Array).duplicate()
+		if v.has("crew"):
+			d["crew"] = int(v["crew"])
+		var systems: Dictionary = d["systems"]
+		for key in v.get("systems", {}):
+			systems[key] = v["systems"][key]
+		d["kind_of"] = str(d.get("kind_of", v["base"]))     # whose crew (ship_battle.gd CREW_KIND)
+		return d
+	if FRAME_ENEMIES.has(id):
+		return build((FRAME_SHIPS[id] as Dictionary).merged(FRAME_ENEMIES[id], true))
 	if ENEMIES.has(id):
 		return build(ENEMIES[id])
 	if CULTURE_SHIPS.has(id):
@@ -725,6 +752,7 @@ const STOP_KINDS := {
 	"cache": {"label": "Smuggler's cache", "color": Color("ffb36b")},   # Kit's 4
 	"storm": {"label": "The Great Storm", "color": Color("b085e6")},     # the Shepherd of Storms (24 Nov)
 	"tidelight": {"label": "Tidelight", "color": Color("ffc070")},       # where the storm was
+	"quest": {"label": "Quest", "color": Color("7ee0ff")},               # a space quest's next step (2 Dec)
 }
 
 # The first flight (Zachary, 21 Nov): the route is locked. It heads off the Chernobog and stops once at each kind
@@ -745,11 +773,301 @@ const FIRST_FLIGHT := [
 const FIRST_FLIGHT_FUEL := 6          # you set off with at least this much
 
 
+# ---------------------------------------------------------------- your ships (2 Dec)
+# Zachary, 2 Dec: "contract captures unlock the ship to use, i also want some random quests chains to also unlock new
+# ships, i think at least 8 ships to unlock and use as total, we can design art later just make the frame and we can
+# design around that. Maybe a final mystery ship unlock is a refitted custodian ship with some exotic alien tech
+# weapons". Besides the first fighter and the covered fighter (Freya's restoration):
+# - "capture": capturing that hull under one of Eshu's capture contracts (any paint: a Chernobog-flown one counts)
+#   unlocks it. These are the culture hulls, art and rooms as they are (CULTURE_SHIPS, ENEMIES).
+# - "quest": the end of a space quest chain (scripts/space_quests.gd). These are frames (FRAME_SHIPS) until art.
+# Each entry: "from" (the hull: FRAME_SHIPS, CULTURE_SHIPS or ENEMIES), its name, how it unlocks, hull, reactor,
+# crew seats (besides you; the crew panel shows four people at most, so three), the guns it comes with (one per
+# slot, "" empty), and any systems that differ from the hull's ([bars, powered at the start]). The cockpit room is
+# always "cockpit" on your ships (an enemy hull's "pilot" room is renamed). Stats are first guesses.
+const PLAYER_SHIPS := {
+	"chernobog_cutter": {"from": "rabble_cutter", "name": "Chernobog cutter", "unlock": "capture", "hull": 12, "reactor": 8, "seats": 2,
+		"weapons": ["rabble_laser", "rabble_laser", ""], "systems": {"engines": [2, 1], "weapons": [3, 2]},
+		"about": "A pirate raider, patched and spiky. Cheap to run, quick to fix."},
+	"terran_patrol": {"from": "terran_patrol", "name": "Terran patrol", "unlock": "capture", "hull": 14, "reactor": 9, "seats": 3,
+		"weapons": ["burst_laser", "missile_launcher", ""], "about": "By the book: balanced, with room for a crew of three."},
+	"zaash_skiff": {"from": "zaash_skiff", "name": "Zaa'sh skiff", "unlock": "capture", "hull": 12, "reactor": 8, "seats": 2,
+		"weapons": ["heavy_laser", "cutting_beam", ""], "systems": {"engines": [3, 2]}, "about": "Light and quick to dodge."},
+	"collective_freighter": {"from": "collective_freighter", "name": "Collective freighter", "unlock": "capture", "hull": 18,
+		"reactor": 8, "seats": 3, "weapons": ["burst_laser", "", ""], "systems": {"engines": [2, 1], "weapons": [3, 2]},
+		"about": "Slow and roomy, with a thick hull and a long corridor to fight boarders in."},
+	"moogli_trader": {"from": "moogli_trader", "name": "Moogli trader", "unlock": "capture", "hull": 12, "reactor": 7, "seats": 2,
+		"weapons": ["rabble_laser", ""], "systems": {"weapons": [2, 1]}, "about": "A trader's hauler. Two gun slots, a big hold."},
+	"ervani_courier": {"from": "ervani_courier", "name": "Ervani courier", "unlock": "capture", "hull": 10, "reactor": 8, "seats": 2,
+		"weapons": ["rabble_laser", "rabble_laser"], "about": "Fast mail runner: three bars of engines from the start."},
+	"vuultam_garden": {"from": "vuultam_garden", "name": "Vuultam garden ship", "unlock": "capture", "hull": 13, "reactor": 8,
+		"seats": 2, "weapons": ["rabble_laser", ""], "systems": {"weapons": [2, 1]},
+		"about": "Half greenhouse: four bars of shields and plenty of air."},
+	"scyldar_lantern": {"from": "scyldar_lantern", "name": "Scyldar lantern ship", "unlock": "capture", "hull": 13, "reactor": 8,
+		"seats": 2, "weapons": ["heavy_laser", "", ""], "about": "Smooth, finned and sturdy, with three gun slots."},
+	"arachnay_weaver": {"from": "arachnay_weaver", "name": "Arachnay weaver", "unlock": "capture", "hull": 12, "reactor": 8,
+		"seats": 3, "weapons": ["rabble_laser", "heavy_laser", ""], "about": "A weaver's ship: room for three and two guns ready."},
+	"duelist_fang": {"from": "duelist_fang", "name": "Duelist's Fang", "unlock": "quest", "quest": "fallen_duelist", "hull": 14,
+		"reactor": 9, "seats": 2, "weapons": ["heavy_laser", "cutting_beam", ""],
+		"systems": {"shields": [2, 2], "engines": [3, 3], "weapons": [3, 3], "life": [1, 1], "pilot": [1, 1]},
+		"about": "Ruu'tha's duelling skiff. Three bars of engines and three of weapons from the start."},
+	"hearthbarge": {"from": "hearthbarge", "name": "Hearthbarge", "unlock": "quest", "quest": "convoy_home", "hull": 22, "reactor": 10,
+		"seats": 3, "weapons": ["burst_laser", "", ""],
+		"systems": {"shields": [4, 2], "engines": [1, 1], "weapons": [3, 2], "life": [2, 2], "pilot": [1, 1], "medbay": [2, 1]},
+		"about": "The refugees' ark. Slow, but the thickest hull you can fly, and a medbay."},
+	"yard_breacher": {"from": "yard_breacher", "name": "Yard Breacher", "unlock": "quest", "quest": "boarding_yard", "hull": 16,
+		"reactor": 10, "seats": 3, "door_level": 2, "weapons": ["breach_laser", "burst_laser", ""],
+		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [4, 3], "life": [1, 1], "pilot": [1, 1], "pods": [2, 1], "medbay": [1, 1]},
+		"about": "A Terran boarding cutter: boarding pods, a medbay and locking doors."},
+	"long_wren": {"from": "long_wren", "name": "Long Wren", "unlock": "quest", "quest": "missing_courier", "hull": 10, "reactor": 8,
+		"seats": 1, "weapons": ["burst_laser", ""],
+		"systems": {"shields": [2, 2], "engines": [4, 3], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
+		"about": "An Ervani scout: tiny, and the fastest thing you'll fly."},
+	"seedship_hymn": {"from": "seedship_hymn", "name": "Seedship Hymn", "unlock": "quest", "quest": "silver_hum", "hull": 20,
+		"reactor": 13, "seats": 3, "weapons": ["prism_lance", "choir_ion", "seed_shard", ""],
+		"systems": {"shields": [6, 4], "engines": [3, 2], "weapons": [7, 5], "life": [2, 1], "pilot": [1, 1], "medbay": [2, 1]},
+		"about": "A Custodian seed-keel, refitted by the Forgemaster. Precursor guns that no store sells."},
+}
+
+
+static func has_ship(id: String) -> bool:
+	return id == "starter" or id == "covered_fighter" or PLAYER_SHIPS.has(id)
+
+
+# Every ship you can own, in the order the hangar lists them.
+static func ship_ids() -> Array:
+	return ["starter", "covered_fighter"] + PLAYER_SHIPS.keys()
+
+
+static func ship_name(id: String) -> String:
+	if id == "starter":
+		return "Your fighter"
+	if id == "covered_fighter":
+		return "Covered fighter"
+	return str(PLAYER_SHIPS.get(id, {}).get("name", id))
+
+
+static func crew_seats(id: String) -> int:
+	if id == "covered_fighter":
+		return 3
+	return int(PLAYER_SHIPS.get(id, {}).get("seats", 0))
+
+
+# A ship of yours as its table (before upgrades; main.gd _ship_def adds those).
+static func ship_def(id: String) -> Dictionary:
+	if id == "covered_fighter":
+		return COVERED_FIGHTER
+	if not PLAYER_SHIPS.has(id):
+		return STARTER
+	var p: Dictionary = PLAYER_SHIPS[id]
+	var from: String = str(p["from"])
+	var base: Dictionary = FRAME_SHIPS.get(from, CULTURE_SHIPS.get(from, ENEMIES.get(from, {})))
+	var d: Dictionary = base.duplicate(true)
+	for key in p:
+		if not (key in ["from", "systems", "seats", "unlock", "quest", "about"]):
+			d[key] = p[key]
+	var systems: Dictionary = d.get("systems", {})
+	for key in p.get("systems", {}):
+		systems[key] = p["systems"][key]
+	d["systems"] = systems
+	d.erase("crew")                    # an enemy hull's crew count; your crew come from main.gd
+	d["drones"] = 0
+	d["door_level"] = int(d.get("door_level", 1))
+	d["frames"] = 1
+	d["frame"] = 0
+	d["ship_id"] = id
+	for room in d.get("rooms", []):
+		room["crew"] = true
+		if str(room["id"]) == "pilot":
+			room["id"] = "cockpit"
+	return d
+
+
+# The hull an enemy flies: a variant's base, a Chernobog-flown culture hull's own ("terran_patrol_rabble" is a
+# Terran patrol), or the id itself.
+static func hull_of(enemy_id: String) -> String:
+	if ENEMY_VARIANTS.has(enemy_id):
+		return hull_of(str(ENEMY_VARIANTS[enemy_id]["base"]))
+	return enemy_id.trim_suffix("_rabble")
+
+
+# The ship a capture under contract unlocks ("" if that hull isn't one you can fly).
+static func capture_ship(enemy_id: String) -> String:
+	var hull: String = hull_of(enemy_id)
+	for id in PLAYER_SHIPS:
+		if str(PLAYER_SHIPS[id]["unlock"]) == "capture" and str(PLAYER_SHIPS[id]["from"]) == hull:
+			return id
+	return ""
+
+
+# Frames for the ships with no art yet: rooms, doors, airlocks and gun mounts, from tools/dev/ship_art/frames.py
+# (designed there; its blueprints are in docs/ship_frames/). The game draws "shape" as a plain hull under the rooms
+# until hull.png and interior.png exist; nothing else changes when they come.
+const FRAME_SHIPS := {
+	"duelist_fang": {
+		"name": "Duelist's Fang", "size": Vector2(210, 96), "frame_only": true,
+		"art": "res://art/ships/duelist_fang/hull.png", "interior": "res://art/ships/duelist_fang/interior.png", "art_scale": 2,
+		"shape": [Vector2(22, 16), Vector2(166, 16), Vector2(202, 48), Vector2(166, 80), Vector2(22, 80), Vector2(14, 72), Vector2(14, 24)],
+		"mounts": [Vector2(114, 16), Vector2(114, 80), Vector2(67, 16), Vector2(67, 80), Vector2(192, 48)],
+		"rooms": [
+		{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2), "crew": true},
+		{"id": "life", "label": "Oxygen", "sys": "life", "cells": Rect2i(2, 1, 1, 1), "crew": true},
+		{"id": "shields", "label": "Shields", "sys": "shields", "cells": Rect2i(2, 2, 1, 1), "crew": true},
+		{"id": "crew", "label": "Shrine", "sys": "", "cells": Rect2i(3, 1, 2, 1), "crew": true},
+		{"id": "weapons", "label": "Weapons", "sys": "weapons", "cells": Rect2i(3, 2, 2, 1), "crew": true},
+		{"id": "cockpit", "label": "Cockpit", "sys": "pilot", "cells": Rect2i(5, 1, 2, 2), "crew": true},
+		],
+		"doors": [[Vector2i(1, 1), Vector2i(2, 1)], [Vector2i(1, 2), Vector2i(2, 2)], [Vector2i(2, 1), Vector2i(3, 1)], [Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(3, 1), Vector2i(3, 2)], [Vector2i(4, 1), Vector2i(5, 1)], [Vector2i(4, 2), Vector2i(5, 2)]],
+		"airlocks": [[Vector2i(2, 1), Vector2i(2, 0)], [Vector2i(3, 2), Vector2i(3, 3)]],
+	},
+	"hearthbarge": {
+		"name": "Hearthbarge", "size": Vector2(240, 120), "frame_only": true,
+		"art": "res://art/ships/hearthbarge/hull.png", "interior": "res://art/ships/hearthbarge/interior.png", "art_scale": 2,
+		"shape": [Vector2(22, 16), Vector2(214, 16), Vector2(232, 60), Vector2(214, 104), Vector2(22, 104), Vector2(14, 96), Vector2(14, 24)],
+		"mounts": [Vector2(147, 16), Vector2(147, 104), Vector2(86, 16), Vector2(86, 104), Vector2(222, 60)],
+		"rooms": [
+		{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 3), "crew": true},
+		{"id": "life", "label": "Oxygen", "sys": "life", "cells": Rect2i(2, 1, 1, 1), "crew": true},
+		{"id": "commons", "label": "Commons", "sys": "", "cells": Rect2i(2, 2, 5, 1), "crew": true},
+		{"id": "shields", "label": "Shields", "sys": "shields", "cells": Rect2i(2, 3, 1, 1), "crew": true},
+		{"id": "medbay", "label": "Medbay", "sys": "medbay", "cells": Rect2i(3, 1, 2, 1), "crew": true},
+		{"id": "hold", "label": "Hold", "sys": "", "cells": Rect2i(3, 3, 2, 1), "crew": true},
+		{"id": "weapons", "label": "Weapons", "sys": "weapons", "cells": Rect2i(5, 1, 2, 1), "crew": true},
+		{"id": "crew", "label": "Bunks", "sys": "", "cells": Rect2i(5, 3, 2, 1), "crew": true},
+		{"id": "cockpit", "label": "Bridge", "sys": "pilot", "cells": Rect2i(7, 2, 2, 1), "crew": true},
+		],
+		"doors": [[Vector2i(1, 2), Vector2i(2, 2)], [Vector2i(2, 2), Vector2i(2, 1)], [Vector2i(2, 2), Vector2i(2, 3)], [Vector2i(3, 2), Vector2i(3, 1)], [Vector2i(3, 2), Vector2i(3, 3)], [Vector2i(5, 2), Vector2i(5, 1)], [Vector2i(5, 2), Vector2i(5, 3)], [Vector2i(6, 2), Vector2i(7, 2)]],
+		"airlocks": [[Vector2i(2, 1), Vector2i(2, 0)], [Vector2i(4, 3), Vector2i(4, 4)]],
+	},
+	"yard_breacher": {
+		"name": "Yard Breacher", "size": Vector2(198, 96), "frame_only": true,
+		"art": "res://art/ships/yard_breacher/hull.png", "interior": "res://art/ships/yard_breacher/interior.png", "art_scale": 2,
+		"shape": [Vector2(22, 16), Vector2(166, 16), Vector2(190, 48), Vector2(166, 80), Vector2(22, 80), Vector2(14, 72), Vector2(14, 24)],
+		"mounts": [Vector2(114, 16), Vector2(114, 80), Vector2(67, 16), Vector2(67, 80), Vector2(180, 48)],
+		"rooms": [
+		{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2), "crew": true},
+		{"id": "shields", "label": "Shields", "sys": "shields", "cells": Rect2i(2, 1, 1, 1), "crew": true},
+		{"id": "life", "label": "Oxygen", "sys": "life", "cells": Rect2i(2, 2, 1, 1), "crew": true},
+		{"id": "pods", "label": "Boarding pods", "sys": "pods", "cells": Rect2i(3, 1, 1, 1), "crew": true},
+		{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(3, 2, 1, 1), "crew": true},
+		{"id": "weapons", "label": "Weapons", "sys": "weapons", "cells": Rect2i(4, 1, 1, 1), "crew": true},
+		{"id": "medbay", "label": "Medbay", "sys": "medbay", "cells": Rect2i(4, 2, 1, 1), "crew": true},
+		{"id": "cockpit", "label": "Cockpit", "sys": "pilot", "cells": Rect2i(5, 1, 2, 2), "crew": true},
+		],
+		"doors": [[Vector2i(1, 1), Vector2i(2, 1)], [Vector2i(1, 2), Vector2i(2, 2)], [Vector2i(2, 1), Vector2i(2, 2)], [Vector2i(2, 1), Vector2i(3, 1)], [Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(3, 1), Vector2i(3, 2)], [Vector2i(3, 1), Vector2i(4, 1)], [Vector2i(3, 2), Vector2i(4, 2)], [Vector2i(4, 1), Vector2i(5, 1)], [Vector2i(4, 2), Vector2i(5, 2)]],
+		"airlocks": [[Vector2i(3, 1), Vector2i(3, 0)], [Vector2i(3, 2), Vector2i(3, 3)]],
+	},
+	"long_wren": {
+		"name": "Long Wren", "size": Vector2(186, 96), "frame_only": true,
+		"art": "res://art/ships/long_wren/hull.png", "interior": "res://art/ships/long_wren/interior.png", "art_scale": 2,
+		"shape": [Vector2(22, 16), Vector2(142, 16), Vector2(178, 48), Vector2(142, 80), Vector2(22, 80), Vector2(14, 72), Vector2(14, 24)],
+		"mounts": [Vector2(98, 16), Vector2(98, 80), Vector2(58, 16), Vector2(58, 80), Vector2(168, 48)],
+		"rooms": [
+		{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2), "crew": true},
+		{"id": "life", "label": "Oxygen", "sys": "life", "cells": Rect2i(2, 1, 1, 1), "crew": true},
+		{"id": "shields", "label": "Shields", "sys": "shields", "cells": Rect2i(2, 2, 1, 1), "crew": true},
+		{"id": "weapons", "label": "Weapons", "sys": "weapons", "cells": Rect2i(3, 1, 1, 1), "crew": true},
+		{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(3, 2, 1, 1), "crew": true},
+		{"id": "cockpit", "label": "Cockpit", "sys": "pilot", "cells": Rect2i(4, 1, 2, 2), "crew": true},
+		],
+		"doors": [[Vector2i(1, 1), Vector2i(2, 1)], [Vector2i(1, 2), Vector2i(2, 2)], [Vector2i(2, 1), Vector2i(3, 1)], [Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(3, 1), Vector2i(3, 2)], [Vector2i(3, 1), Vector2i(4, 1)], [Vector2i(3, 2), Vector2i(4, 2)]],
+		"airlocks": [[Vector2i(2, 1), Vector2i(2, 0)]],
+	},
+	"seedship_hymn": {
+		"name": "Seedship Hymn", "size": Vector2(224, 120), "frame_only": true,
+		"art": "res://art/ships/seedship_hymn/hull.png", "interior": "res://art/ships/seedship_hymn/interior.png", "art_scale": 2,
+		"shape": [Vector2(22, 16), Vector2(190, 16), Vector2(216, 60), Vector2(190, 104), Vector2(22, 104), Vector2(14, 96), Vector2(14, 24)],
+		"mounts": [Vector2(131, 16), Vector2(131, 104), Vector2(77, 16), Vector2(77, 104), Vector2(206, 60)],
+		"rooms": [
+		{"id": "engines", "label": "Wake-sail", "sys": "engines", "cells": Rect2i(1, 1, 1, 3), "crew": true},
+		{"id": "life", "label": "Breath", "sys": "life", "cells": Rect2i(2, 1, 1, 1), "crew": true},
+		{"id": "crew", "label": "Heart", "sys": "", "cells": Rect2i(2, 2, 2, 1), "crew": true},
+		{"id": "shields", "label": "Ward", "sys": "shields", "cells": Rect2i(2, 3, 1, 1), "crew": true},
+		{"id": "medbay", "label": "Mending", "sys": "medbay", "cells": Rect2i(3, 1, 1, 1), "crew": true},
+		{"id": "vault", "label": "Seed vault", "sys": "", "cells": Rect2i(3, 3, 1, 1), "crew": true},
+		{"id": "weapons", "label": "Choir", "sys": "weapons", "cells": Rect2i(4, 1, 2, 1), "crew": true},
+		{"id": "spine", "label": "Spine", "sys": "", "cells": Rect2i(4, 2, 2, 1), "crew": true},
+		{"id": "lens", "label": "Lens", "sys": "", "cells": Rect2i(4, 3, 2, 1), "crew": true},
+		{"id": "cockpit", "label": "Crown", "sys": "pilot", "cells": Rect2i(6, 1, 2, 3), "crew": true},
+		],
+		"doors": [[Vector2i(1, 1), Vector2i(2, 1)], [Vector2i(1, 2), Vector2i(2, 2)], [Vector2i(1, 3), Vector2i(2, 3)], [Vector2i(2, 1), Vector2i(2, 2)], [Vector2i(2, 2), Vector2i(2, 3)], [Vector2i(3, 2), Vector2i(3, 1)], [Vector2i(3, 2), Vector2i(3, 3)], [Vector2i(3, 2), Vector2i(4, 2)], [Vector2i(4, 2), Vector2i(4, 1)], [Vector2i(4, 2), Vector2i(4, 3)], [Vector2i(5, 2), Vector2i(6, 2)]],
+		"airlocks": [[Vector2i(4, 1), Vector2i(4, 0)], [Vector2i(4, 3), Vector2i(4, 4)]],
+	},
+	"glass_warden": {
+		"name": "Glass warden", "size": Vector2(148, 96), "frame_only": true,
+		"art": "res://art/ships/glass_warden/hull.png", "interior": "res://art/ships/glass_warden/interior.png", "art_scale": 2,
+		"shape": [Vector2(22, 16), Vector2(118, 16), Vector2(140, 48), Vector2(118, 80), Vector2(22, 80), Vector2(14, 72), Vector2(14, 24)],
+		"mounts": [Vector2(82, 16), Vector2(82, 80), Vector2(48, 16), Vector2(48, 80), Vector2(130, 48)],
+		"rooms": [
+		{"id": "engines", "label": "Drift", "sys": "engines", "cells": Rect2i(1, 1, 1, 2)},
+		{"id": "shields", "label": "Ward", "sys": "shields", "cells": Rect2i(2, 1, 1, 1)},
+		{"id": "life", "label": "Breath", "sys": "life", "cells": Rect2i(2, 2, 1, 1)},
+		{"id": "weapons", "label": "Choir", "sys": "weapons", "cells": Rect2i(3, 1, 1, 2)},
+		{"id": "pilot", "label": "Core", "sys": "pilot", "cells": Rect2i(4, 1, 1, 2)},
+		],
+		"doors": [[Vector2i(1, 1), Vector2i(2, 1)], [Vector2i(1, 2), Vector2i(2, 2)], [Vector2i(2, 1), Vector2i(2, 2)], [Vector2i(2, 1), Vector2i(3, 1)], [Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(3, 1), Vector2i(4, 1)]],
+		"airlocks": [],
+	},
+}
+
+# The frame enemies' fighting stats (their rooms are in FRAME_SHIPS).
+const FRAME_ENEMIES := {
+	"glass_warden": {"hull": 16, "crew": 2, "weapons": ["choir_ion", "prism_lance"],
+		"systems": {"shields": [4, 4], "engines": [2, 2], "weapons": [5, 5], "life": [1, 1], "pilot": [1, 1]},
+		"hull_color": Color("b8c6dc"), "trim": Color("8adcff")},
+}
+
+# Enemy variants (2 Dec, Zachary: "I want to add more ship variety to enemies"): a hull with other guns, systems and
+# crew, using the hull's art. "zone" and "rings": where they turn up at random (ShipRuns.pick_enemy, further out
+# only); "zone": "" for quest targets, which only come where a quest puts them. "hull_add": hull on top of the base.
+const ENEMY_VARIANTS := {
+	"terran_breacher": {"base": "terran_patrol", "name": "Terran breacher", "zone": "Terran", "rings": [3, 5], "hull_add": 2,
+		"weapons": ["breach_laser", "burst_laser"]},
+	"terran_lancer": {"base": "terran_patrol", "name": "Terran lancer", "zone": "Terran", "rings": [2, 5],
+		"weapons": ["heavy_beam", "burst_laser"], "systems": {"weapons": [4, 4]}},
+	"zaash_duelist": {"base": "zaash_skiff", "name": "Zaa'sh duellist", "zone": "Zaa'sh", "rings": [2, 5],
+		"weapons": ["heavy_laser", "heavy_laser"], "systems": {"engines": [3, 3]}},
+	"zaash_pikeman": {"base": "zaash_skiff", "name": "Zaa'sh pikeman", "zone": "Zaa'sh", "rings": [3, 5],
+		"weapons": ["pike_beam", "burst_laser"], "systems": {"weapons": [3, 3]}},
+	"collective_jammer": {"base": "collective_freighter", "name": "Collective jammer", "zone": "Collective", "rings": [2, 5],
+		"weapons": ["ion_blast", "burst_laser"], "systems": {"weapons": [3, 3]}},
+	"collective_escort": {"base": "collective_freighter", "name": "Collective escort", "zone": "Collective", "rings": [3, 5],
+		"hull_add": 4, "weapons": ["burst_laser", "missile_launcher", "rabble_laser"], "systems": {"shields": [4, 4], "weapons": [4, 4]}},
+	"rabble_firebrand": {"base": "rabble_cutter", "name": "Chernobog firebrand", "zone": "Reach", "rings": [2, 5],
+		"weapons": ["incendiary_laser", "incendiary_laser"]},
+	"rabble_buster": {"base": "rabble_cutter", "name": "Chernobog buster", "zone": "Reach", "rings": [3, 5],
+		"weapons": ["hull_missile", "rabble_laser"], "systems": {"weapons": [3, 3]}},
+	"rabble_shredder": {"base": "scyldar_lantern_rabble", "name": "Chernobog shredder", "zone": "Reach", "rings": [3, 5],
+		"weapons": ["flak_cannon", "rabble_laser"], "systems": {"weapons": [3, 3]}},
+	# quest targets (scripts/space_quests.gd)
+	"vos_firebrand": {"base": "rabble_cutter", "name": "Gutter Vos's Firebrand", "zone": "", "hull_add": 4, "crew": 4,
+		"weapons": ["incendiary_laser", "incendiary_laser"], "systems": {"shields": [4, 2], "weapons": [3, 3]}},
+	"rabble_snatcher": {"base": "ervani_courier_rabble", "name": "Chernobog snatcher", "zone": "", "hull_add": 2,
+		"weapons": ["rabble_laser", "ion_blast"]},
+	"yard_salvager": {"base": "arachnay_weaver_rabble", "name": "Salvager rig", "zone": "", "hull_add": 3,
+		"weapons": ["flak_cannon", "rabble_laser"], "systems": {"weapons": [3, 3]}},
+	"zaash_champion": {"base": "zaash_skiff", "name": "Champion Vorr'ka", "zone": "", "hull_add": 6, "crew": 3,
+		"weapons": ["heavy_laser", "heavy_laser", "cutting_beam"], "systems": {"engines": [3, 3], "weapons": [4, 4], "shields": [4, 2]}},
+	"smuggler_gunship": {"base": "moogli_trader_rabble", "name": "Smugglers' gunship", "zone": "", "hull_add": 4,
+		"weapons": ["missile_launcher", "burst_laser"], "systems": {"shields": [4, 4], "weapons": [3, 3]}},
+	"pike_runner": {"base": "zaash_skiff_rabble", "name": "The Pike Runner", "zone": "", "hull_add": 3,
+		"weapons": ["pike_beam", "burst_laser"], "systems": {"weapons": [3, 3], "engines": [3, 3]}},
+}
+
+
+# The variants that can turn up at random in a zone at this ring.
+static func variants_for(zone: String, ring: int) -> Array:
+	var out: Array = []
+	for id in ENEMY_VARIANTS:
+		var v: Dictionary = ENEMY_VARIANTS[id]
+		var rings: Array = v.get("rings", [1, 5])
+		if str(v["zone"]) == zone and ring >= int(rings[0]) and ring <= int(rings[1]):
+			out.append(id)
+	return out
+
 # ---------------------------------------------------------------- upgrades (23 Nov; mock-up approved by Zachary)
 # At Freya's workbench before you set out, or from the map in space (a field refit). Each ship keeps its own
 # levels (main.gd ship_ups[ship id]). Costs are first guesses: Scrip plus salvage.
-const SHIP_DEFS := {"starter": STARTER, "covered_fighter": COVERED_FIGHTER}
-const SHIP_NAMES := {"starter": "Your fighter", "covered_fighter": "Covered fighter"}
 # system -> [highest level, Scrip for the first upgrade, Scrip added per level after]
 const SYSTEM_UPGRADES := {
 	"shields": [6, 60, 30], "engines": [6, 50, 30], "weapons": [6, 60, 30], "life": [3, 40, 30],
@@ -840,7 +1158,6 @@ const HIRE_KINDS := {
 }
 const HIRE_NAMES := ["Dax", "Rook", "Mira", "Tesh", "Orrin", "Kell", "Sabe", "Juno", "Pell", "Vex", "Nim", "Harrow",
 	"Lio", "Brask", "Ottie", "Quen", "Zarra", "Fen", "Wick", "Talla"]
-const CREW_SEATS := {"starter": 0, "covered_fighter": 3}   # crew besides you
 
 
 # Augments (23 Nov): small fittings that stay on whichever ship flies, bought at stores (STORES "augments"), at

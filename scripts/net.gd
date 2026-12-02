@@ -57,7 +57,7 @@ const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spou
 const OWN_MAIL := ["mail_waiting", "mail_days", "mail_due"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
 	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
-	"starter_two_guns"]
+	"starter_two_guns", "weapon_stock"]
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
 	"splash", "set_overhead"]
 

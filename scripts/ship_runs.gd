@@ -19,6 +19,7 @@
 
 const SpaceEvents = preload("res://scripts/space_events.gd")
 const ShipData = preload("res://scripts/ship_data.gd")
+const SpaceQuests = preload("res://scripts/space_quests.gd")
 const ItemData = preload("res://scripts/item_data.gd")
 
 const MAX_RING := 3                          # rings open on a run with the starting tank (the tank upgrade opens 4 and 5)
@@ -212,6 +213,37 @@ static func place_contracts(stops: Array, contracts: Array, rng: RandomNumberGen
 				else "Eshu's bounty: the %s, destroyed or taken.") % str(c["target_name"]).to_lower()
 
 
+# Space quests (2 Dec, scripts/space_quests.gd): the step each quest under way is on waits at a beacon in its zone,
+# as near its ring as is open (any zone's beacon if that zone has none on the map), as a "quest" stop.
+static func place_quests(stops: Array, active: Dictionary, rng: RandomNumberGenerator) -> void:
+	var top: int = _max_ring(stops)
+	for qid in active:
+		var step: Dictionary = SpaceQuests.step_of(str(qid), active)
+		if step.is_empty():
+			continue
+		var ring: int = mini(int(step.get("ring", 2)), top)
+		var best := -1
+		var best_gap := 9999
+		for i in stops.size():
+			var st: Dictionary = stops[i]
+			if str(st["kind"]) != "beacon" or int(st["ring"]) < 1:
+				continue
+			var gap: int = absi(int(st["ring"]) - ring) * 10 + rng.randi_range(0, 3)
+			if str(st["zone"]) != str(step.get("zone", st["zone"])):
+				gap += 100
+			if gap < best_gap:
+				best_gap = gap
+				best = i
+		if best < 0:
+			continue
+		var st2: Dictionary = stops[best]
+		st2["kind"] = "quest"
+		st2["quest"] = str(qid)
+		st2["name"] = str(step["name"])
+		st2["about"] = "%s: %s" % [SpaceQuests.title_of(str(qid)), str(step.get("hint", ""))]
+		st2.erase("hazard")
+
+
 # Kit's 4 (24 Nov): the smuggler's beacon he spotted from his telescope. Until you've found it, every run turns one
 # beacon on ring 2 (ring 1 if that's all that's open), in the Reach if there's one there, into its cache.
 static func place_cache(stops: Array, rng: RandomNumberGenerator) -> void:
@@ -243,7 +275,7 @@ static func place_storm(stops: Array, rng: RandomNumberGenerator, calm := false)
 	var any: Array = []
 	for i in stops.size():
 		var st: Dictionary = stops[i]
-		if int(st["ring"]) != top or str(st["kind"]) in ["store", "nest", "special", "ooma", "cache", "contract"]:
+		if int(st["ring"]) != top or str(st["kind"]) in ["store", "nest", "special", "ooma", "cache", "contract", "quest"]:
 			continue
 		any.append(i)
 		if str(st["zone"]) == "Collective":
@@ -292,11 +324,14 @@ static func _link(stops: Array, a: int, b: int) -> void:
 
 
 # A random event for this kind of stop, zone and ring that hasn't come up this run, or "".
-static func pick_event(kind: String, zone: String, ring: int, used: Array, rng: RandomNumberGenerator) -> String:
+# skip_quests: quests whose leads shouldn't come up (under way or done; main.gd _lead_skips).
+static func pick_event(kind: String, zone: String, ring: int, used: Array, rng: RandomNumberGenerator, skip_quests: Array = []) -> String:
 	var pool: Array = []
 	for id in SpaceEvents.EVENTS:
 		var e: Dictionary = SpaceEvents.EVENTS[id]
 		if bool(e.get("story", false)) or not e.has("kind") or used.has(id):
+			continue
+		if e.has("lead") and skip_quests.has(str(e["lead"])):
 			continue
 		if str(e["kind"]) != kind:
 			continue
@@ -314,11 +349,16 @@ static func pick_event(kind: String, zone: String, ring: int, used: Array, rng: 
 
 # Who you fight at a beacon: half the time the zone's own ships (the Reach's are pirates anyway), otherwise Chernobog
 # raiders, in a cutter or someone else's repainted ship.
-static func pick_enemy(zone: String, rng: RandomNumberGenerator) -> String:
+# Further out, the zone's variants join in (ShipData.ENEMY_VARIANTS, 2 Dec), and the Chernobog's join the raiders.
+static func pick_enemy(zone: String, rng: RandomNumberGenerator, ring: int = 1) -> String:
 	if rng.randf() < 0.5:
-		var own: Array = ZONE_SHIPS[zone]
+		var own: Array = (ZONE_SHIPS[zone] as Array).duplicate()
+		own.append_array(ShipData.variants_for(zone, ring))
 		return own[rng.randi() % own.size()]
-	return RAIDERS[rng.randi() % RAIDERS.size()]
+	var raiders: Array = RAIDERS.duplicate()
+	if zone != "Reach":
+		raiders.append_array(ShipData.variants_for("Reach", ring))
+	return raiders[rng.randi() % raiders.size()]
 
 
 # What a won fight pays, as event effects (main.gd apply_space_effects): Scrip growing with the ring, a chance of

@@ -484,7 +484,8 @@ func _paint_free() -> void:
 # plate, like FTL's map. Under the stop, or over it when that would sit on another label; a stop you've been to is
 # grey. The picked or pointed-at stop shows its full name instead.
 const STOP_TAGS := {"distress": "DISTRESS", "store": "STORE", "nest": "NEST", "ooma": "OOMA", "wreck": "WRECK",
-	"quiet": "QUIET", "contract": "WANTED", "cache": "CACHE", "storm": "STORM", "tidelight": "TIDELIGHT", "special": "SPECIAL"}
+	"quiet": "QUIET", "contract": "WANTED", "cache": "CACHE", "storm": "STORM", "tidelight": "TIDELIGHT", "special": "SPECIAL",
+	"quest": "QUEST"}
 
 
 func _paint_tags(skip: Array) -> void:

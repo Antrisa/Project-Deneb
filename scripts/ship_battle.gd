@@ -65,7 +65,8 @@ const BEAM_TIME := 0.9
 var crew_texes := {}
 const CREW_KIND := {"terran_patrol": "terran_marine", "zaash_skiff": "zaash", "vuultam_garden": "vuultam",
 	"moogli_trader": "moogli", "ervani_courier": "ervani", "scyldar_lantern": "scyldar", "arachnay_weaver": "arachnay",
-	"collective_freighter": ["vuultam", "moogli", "ervani", "scyldar", "arachnay"]}
+	"collective_freighter": ["vuultam", "moogli", "ervani", "scyldar", "arachnay"],
+	"glass_warden": "glass_mote"}       # the Custodian guardian's motes (2 Dec): no sprite yet, so they're drawn as tokens
 const CREW_ROW := {"walk_down": 0, "walk_up": 1, "walk_right": 2, "idle": 3, "work_up": 4, "work_right": 5, "work_down": 6,
 	"repair": 7, "down": 8, "fight": 9, "extinguish": 10, "shoot": 11}
 # Hazards from the rare weapons: rooms on fire and rooms full of gas, by room id: {"t": seconds left, "acc"}.
@@ -312,7 +313,7 @@ func _ready() -> void:
 	pod_tex = _load_tex("res://art/ships/shots/pod.png")
 	pod_rabble_tex = _load_tex("res://art/ships/shots/pod_rabble.png")
 	tabs_tex = _load_tex("res://art/ui/ship/pod_tabs.png")
-	for kind in ["player", "human", "freya", "ana", "rabble_pirate", "terran_marine", "zaash", "arachnay", "moogli", "ervani", "vuultam", "scyldar"]:
+	for kind in ["player", "human", "freya", "ana", "rabble_pirate", "terran_marine", "zaash", "arachnay", "moogli", "ervani", "vuultam", "scyldar", "glass_mote"]:
 		var ct: Texture2D = _load_tex("res://art/ships/crew/%s.png" % kind)
 		if ct != null:
 			crew_texes[kind] = ct
@@ -366,13 +367,13 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	backdrop_tex = load(bd) if ResourceLoader.exists(bd) else null
 	augments = fight.get("augments", [])
 	# your ship: the starter, or another from the fight (boarding test, F6; later Freya's quest and Eshu's captures)
-	var on_starter: bool = str(fight.get("player_ship", "")) != "covered_fighter"
+	var on_starter: bool = str(fight.get("player_ship", "starter")) in ["", "starter"]
 	# the starter is crewed too since 30 Nov (Zachary: "you should be able to move around and repair"): you, the pilot,
 	# walk its bays like crew in FTL, and the drone still goes where you send it
 	crew_mode = (fight.has("crew") and fight.has("player_ship")) or on_starter
 	boardable = fight.has("crew") and fight.has("player_ship")
 	# main.gd passes the ship with its upgrades applied ("player_def"; 23 Nov)
-	var my_def: Dictionary = fight.get("player_def", ShipData.STARTER if on_starter else ShipData.COVERED_FIGHTER)
+	var my_def: Dictionary = fight.get("player_def", ShipData.ship_def(str(fight.get("player_ship", "starter"))))
 	me_ship = ShipData.build(my_def)
 	ship_tex = _load_tex(str(my_def.get("art", "")))
 	interior_tex = _load_tex(str(my_def.get("interior", "")))
@@ -977,7 +978,7 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 			a = cut[0]; b = cut[1]
 		beams.append({"at_player": at_player, "from": from, "a": a, "b": b, "t": -0.15,
 			"dmg": int(data["damage"]), "color": data["color"], "hit": randf() * 100.0 >= dodge, "rooms": {}, "said": false,
-			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data)})
+			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data), "pierce": int(data.get("pierce", 0))})
 		world.sfx("sh_beam", 1.0 if not at_player else 0.85, 0.0 if not at_player else -3.0)
 		return
 	# from and to are ship-picture pixels: from on the firing ship, to on the target.
@@ -1185,9 +1186,9 @@ func _move_beams(delta: float) -> void:
 					if (room["rect"] as Rect2).has_point(p) and not (bm["rooms"] as Dictionary).has(rid):
 						bm["rooms"][rid] = true
 						if not at_player and _mirror():
-							world.link.battle_send("beam", [rid, int(bm["dmg"]), int(bm.get("fire_chance", 0)), p, int(bm.get("breach_chance", 0))])
+							world.link.battle_send("beam", [rid, int(bm["dmg"]), int(bm.get("fire_chance", 0)), p, int(bm.get("breach_chance", 0)), int(bm.get("pierce", 0))])
 							continue
-						var shield: int = layers if at_player else e_layers
+						var shield: int = maxi(0, (layers if at_player else e_layers) - int(bm.get("pierce", 0)))
 						var dmg: int = int(bm["dmg"]) - shield
 						if shield >= maxi(1, int(bm["dmg"])):
 							if not bool(bm["said"]):
@@ -1647,7 +1648,7 @@ func _make_enemy_crew() -> void:
 			home = _sys_room(STATIONS[i])
 		if home == "":
 			home = _spare_room()
-		var kinds: Variant = CREW_KIND.get(foe_id, "rabble_pirate")
+		var kinds: Variant = CREW_KIND.get(str(foe.get("kind_of", foe_id)), "rabble_pirate")
 		var kind: String = str(kinds[i % (kinds as Array).size()]) if kinds is Array else str(kinds)
 		e_crew_list.append({"home": home, "room": home, "target": home, "pos": _crew_spot(home, i, true), "hp": CREW_HP, "task": "station", "ship": "foe", "work": 0.0, "cell": Vector2i(-1, -1), "cells": [],
 			"kind": kind, "face": Vector2.DOWN, "walking": false,
@@ -3424,6 +3425,14 @@ func _paint_my_window() -> void:
 	elif ship_tex != null:
 		var fw: float = ship_tex.get_width() / float(me["frames"])
 		s.texture(ship_tex, Rect2(xf.origin, size * k), Rect2(fw * int(me["frame"]), 0, fw, ship_tex.get_height()))
+	elif me.has("shape"):
+		# a ship with only its frame so far (ShipData.FRAME_SHIPS, 2 Dec): a plain hull under its rooms until art comes
+		var hull_pts := PackedVector2Array()
+		for v in me["shape"]:
+			hull_pts.append(xf * (v as Vector2))
+		s.polygon(hull_pts, Color("4a5266"))
+		hull_pts.append(hull_pts[0])
+		s.polyline(hull_pts, Color("1e2230"), 1.0)
 	# the rooms: red while damaged, a name tag, and the system's bars
 	for room in me["rooms"]:
 		var rr: Rect2 = xf * (room["rect"] as Rect2)
@@ -4660,11 +4669,12 @@ func coop_got(what: String, args: Array) -> void:
 				return
 			var raw := int(args[1])
 			var where: Vector2 = _on_page(false, args[3])
-			if e_layers >= maxi(1, raw):
+			var held: int = maxi(0, e_layers - (int(args[5]) if args.size() > 5 else 0))
+			if held >= maxi(1, raw):
 				_pop(where, "Blocked", SHIELD_BLUE)
 				shield_hits.append({"mine": false, "pos": _shield_edge(false, where), "t": 0.0})
 			else:
-				_damage(false, str(args[0]), raw - e_layers, where)
+				_damage(false, str(args[0]), raw - held, where)
 				var fire_pc: int = (100 if bool(args[2]) else 0) if typeof(args[2]) == TYPE_BOOL else int(args[2])
 				_roll_effects(false, str(args[0]), fire_pc, int(args[4]) if args.size() > 4 else 0, where)
 		"fx":

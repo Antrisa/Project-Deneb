@@ -662,7 +662,7 @@ func _jobs() -> Array:
 		var title: String = entry[0]
 		var lines: Array = entry[1]
 		var done: bool = entry[2]
-		var who: Array = QUEST_GIVER.get(title, ["Station", "Town square"])
+		var who: Array = QUEST_GIVER.get(title, world.space_quest_giver(title))     # space quests (2 Dec) name their own
 		_giver_face(str(who[0]))
 		var objective: String = "Done" if done else str(lines[1] if lines.size() > 1 else lines[0])
 		out.append([title, who[0], str(lines[0]), objective, "", {"place": who[1], "lines": lines, "done": done}])

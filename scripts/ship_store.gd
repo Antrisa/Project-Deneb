@@ -101,6 +101,9 @@ func _slots() -> Array:
 		for wid in world.ship_weapons:
 			if str(wid) != "":
 				out.append([str(wid), int(ShipData.WEAPONS[wid].get("price", 0)) / 2])
+		for wid in world.weapon_stock:            # the hold (2 Dec): [id, price, true]
+			if ShipData.WEAPONS.has(str(wid)):
+				out.append([str(wid), int(ShipData.WEAPONS[wid].get("price", 0)) / 2, true])
 	else:
 		for wid in stock.get("weapons", []):
 			out.append([str(wid), int(round(int(ShipData.WEAPONS[wid].get("price", 0)) * float(stock.get("markup", 1.0))))])
@@ -234,6 +237,13 @@ func _deal() -> void:
 	var wid: String = slots[picked][0]
 	var price: int = slots[picked][1]
 	var mine: Array = world.ship_weapons
+	if selling and slots[picked].size() > 2:
+		world.weapon_stock.erase(wid)
+		world._money(price, "Sold at a store")
+		world.sfx("coin")
+		status = "Sold the %s from your hold for %d Scrip." % [str(ShipData.WEAPONS[wid]["name"]), price]
+		picked = -1
+		return
 	if selling:
 		var count := 0
 		for w in mine:
@@ -250,11 +260,12 @@ func _deal() -> void:
 		picked = -1
 	else:
 		var free: int = mine.find("")
-		if free < 0:
-			status = "No free weapon slot. Sell one first."
-			world.sfx("deny")
-			return
 		if not _pay(price, "Store"):
+			return
+		if free < 0:
+			# no free mount: it goes in the hold, to fit at Freya's bench or Upgrade ship (2 Dec)
+			world.weapon_stock.append(wid)
+			status = "No free mount, so the %s goes in your hold. Fit it under Upgrade ship, Weapons." % str(ShipData.WEAPONS[wid]["name"])
 			return
 		mine[free] = wid
 		status = "The %s is fitted in weapon slot %d." % [str(ShipData.WEAPONS[wid]["name"]), free + 1]

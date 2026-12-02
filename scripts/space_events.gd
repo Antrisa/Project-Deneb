@@ -347,7 +347,87 @@ const EVENTS := {
 			]},
 		],
 	},
-
+	# Leads (2 Dec): the first step of a space quest chain (scripts/space_quests.gd). "lead": the quest it starts;
+	# ShipRuns.pick_event skips it while that quest is under way or done.
+	"lead_gutter_vos": {
+		"kind": "beacon", "zones": ["Reach", "Collective"], "rings": [2, 4], "lead": "gutter_vos",
+		"title": "A burned-out hauler",
+		"text": "A Moogli hauler drifts with its hull scorched black from end to end. Two of the crew are alive in the airlock, suits patched with tape. \"Gutter Vos did this. He didn't even rob us. He just likes the fire.\"",
+		"choices": [
+			{"text": "Promise to find him.", "outcomes": [
+				{"text": "They give you the last heading they saw him take. Eshu has a price on his head too, they say.", "effects": ["quest: start gutter_vos", "+1 fuel"]}]},
+			{"text": "Patch their life support and go.", "needs": "drone", "outcomes": [
+				{"text": "The drone gets their air going again. They press a credit chit on you.", "effects": ["+25 Scrip"]}]},
+			{"text": "Leave them.", "outcomes": [
+				{"text": "You log their position for the next ship along.", "effects": ["nothing"]}]},
+		],
+	},
+	"lead_pike_runner": {
+		"kind": "beacon", "zones": ["Zaa'sh", "Terran", "Collective"], "rings": [2, 4], "lead": "pike_runner",
+		"title": "A Collective arms tender",
+		"text": "A Collective arms tender, her cargo doors hanging open. \"Pike beams. Six of them. A Chernobog-painted skiff hit us and was gone before we could shoot. He'll be selling them to every pirate in the zone.\"",
+		"choices": [
+			{"text": "Say you'll catch him.", "outcomes": [
+				{"text": "They give you his drive signature. \"He runs the Zaa'sh lanes.\"", "effects": ["quest: start pike_runner"]}]},
+			{"text": "Wish them luck.", "outcomes": [
+				{"text": "They don't look like they believe in luck.", "effects": ["nothing"]}]},
+		],
+	},
+	"lead_drifting_medic": {
+		"kind": "distress", "zones": ["any"], "rings": [1, 3], "lead": "drifting_medic",
+		"title": "Distress signal: a looping call",
+		"text": "A weak call, the same words over and over in a calm Scyldar voice: \"Medic Maru, of the Saltglass. Ship lost. Pod drifting. Air for two days.\" The timestamp is a day and a half old. The signal is bouncing off a relay; the pod is somewhere in Collective space.",
+		"choices": [
+			{"text": "Go and find her.", "outcomes": [
+				{"text": "Sara triangulates the call as best she can and marks it on your map.", "effects": ["quest: start drifting_medic"]}]},
+			{"text": "Pass it on to the Collective.", "outcomes": [
+				{"text": "You forward the call. Somebody might hear it.", "effects": ["nothing"]}]},
+		],
+	},
+	"lead_missing_courier": {
+		"kind": "distress", "zones": ["Collective", "Terran", "Zaa'sh"], "rings": [1, 3], "lead": "missing_courier",
+		"title": "Distress signal: an Ervani courier",
+		"text": "An Ervani courier hails you, ears flat. \"Rhee Swiftbrush. My sister Ione flies the Long Wren. She's missed three relays. She never misses a relay. Her last ping came from Collective space. Please.\"",
+		"choices": [
+			{"text": "Offer to look for her.", "outcomes": [
+				{"text": "Rhee sends you the Wren's transponder code and the relay it last pinged.", "effects": ["quest: start missing_courier"]}]},
+			{"text": "Tell her to try the patrols.", "outcomes": [
+				{"text": "\"The patrols,\" she says, \"don't come out here.\" She cuts the line.", "effects": ["nothing"]}]},
+		],
+	},
+	"lead_boarding_yard": {
+		"kind": "beacon", "zones": ["Terran"], "rings": [1, 4], "lead": "boarding_yard",
+		"title": "Terran customs, off the record",
+		"text": "A Terran customs officer waves you through, then opens a private channel. \"Hunter. There's a boarding yard out in the zone the Admiralty decommissioned and forgot. Boarding yard 7. There's a cutter in dock three. Nobody's coming for it. Salvagers will, though.\"",
+		"choices": [
+			{"text": "Take the coordinates.", "outcomes": [
+				{"text": "\"You didn't get them from me.\"", "effects": ["quest: start boarding_yard"]}]},
+			{"text": "Report it by the book.", "outcomes": [
+				{"text": "The officer sighs, logs it, and pays the finder's fee the regulations allow.", "effects": ["+30 Scrip"]}]},
+		],
+	},
+	"lead_fallen_duelist": {
+		"kind": "distress", "zones": ["Zaa'sh"], "rings": [1, 4], "lead": "fallen_duelist",
+		"title": "Distress signal: a wounded duellist",
+		"text": "A Zaa'sh duellist floats in a borrowed lifeboat, one arm bound to her chest. \"Ruu'tha. Champion Vorr'ka took my skiff, the Fang, in a duel he won with a hidden gun. I can't fly to answer him. Will you carry my challenge to the Shrine of the Ninth Bell?\"",
+		"choices": [
+			{"text": "Carry her challenge.", "outcomes": [
+				{"text": "She presses a bronze challenge-token into your hand. \"Ring it for me.\"", "effects": ["quest: start fallen_duelist"]}]},
+			{"text": "Patch her lifeboat instead.", "needs": "drone", "outcomes": [
+				{"text": "The drone fixes her drive. She bows, and heads for the shrines alone.", "effects": ["+20 Scrip"]}]},
+		],
+	},
+	"lead_convoy_home": {
+		"kind": "distress", "zones": ["Collective"], "rings": [1, 4], "lead": "convoy_home",
+		"title": "Distress signal: the Hearthbarge",
+		"text": "\"This is Captain Mabe Orlov of the Hearthbarge. Forty aboard, bound for the Collective way station. There's a smugglers' gate on the way that charges a toll we can't pay, and our coupling won't last. We'd be grateful for an escort.\"",
+		"choices": [
+			{"text": "Agree to escort them.", "outcomes": [
+				{"text": "Orlov sends you the rendezvous. \"We'll be the slow one.\"", "effects": ["quest: start convoy_home"]}]},
+			{"text": "Send them some fuel.", "outcomes": [
+				{"text": "It won't get them past the gate, but it'll get them further.", "effects": ["-1 fuel"]}]},
+		],
+	},
 }
 
 

@@ -42,6 +42,7 @@ const StoreScript = preload("res://scripts/ship_store.gd")
 const SpaceEvents = preload("res://scripts/space_events.gd")
 const ShipRuns = preload("res://scripts/ship_runs.gd")
 const ShipData = preload("res://scripts/ship_data.gd")
+const SpaceQuests = preload("res://scripts/space_quests.gd")
 const MakerScript = preload("res://scripts/player_maker.gd")
 const MessWindow = preload("res://scripts/mess_window.gd")
 const BayWindow = preload("res://scripts/bay_window.gd")
@@ -233,6 +234,9 @@ var board_hired: Array = []         # names hired off the current board
 var augments: Array = []            # ship augments fitted (ShipData.AUGMENTS), on whichever ship flies
 var contracts: Array = []           # Eshu's contracts you've taken (contract_offers)
 var contracts_done: Array = []      # ids of contracts finished or dropped (so they don't come back)
+var space_quests: Dictionary = {}   # space quest chains under way: id -> the step it's on (scripts/space_quests.gd)
+var space_quests_done: Array = []   # ids of space quest chains finished
+var weapon_stock: Array = []        # guns in the hold, not on a mount (quest rewards, store overflow; 2 Dec)
 var crew_cross: Dictionary = {}     # Freya / Ana -> the day they were knocked out on a run (cross with you)
 var said_goodbye := false          # the send-off at launch has played
 var said_run_hint := false         # S.A.R.A. has explained free flights
@@ -3693,16 +3697,19 @@ func debug_other_ship() -> void:
 	if battle.open or ship_map.open:
 		_toast("Debug: change ships on the station, not out on a run")
 		return
-	if not ships_owned.has("covered_fighter"):
-		ships_owned.append("covered_fighter")
-		covered_stage = COVERED_REPAIRS.size()
-		ship_hulls["covered_fighter"] = int(_ship_def("covered_fighter")["hull"])
+	# 2 Dec: every ship there is, unlocked, and each press flies the next one (to try the new ships and frames)
+	for sid in ShipData.ship_ids():
+		if not ships_owned.has(sid):
+			ships_owned.append(sid)
+			ship_hulls[sid] = int(_ship_def(sid)["hull"])
+	covered_stage = COVERED_REPAIRS.size()
 	if crew_roster.is_empty():
 		crew_roster.append({"id": "dax_debug", "name": "Dax", "kind": "human"})
 		crew_roster.append({"id": "rook_debug", "name": "Rook", "kind": "zaash"})
-	switch_ship("starter" if active_ship == "covered_fighter" else "covered_fighter")
+	var all: Array = ShipData.ship_ids()
+	switch_ship(str(all[(all.find(active_ship) + 1) % all.size()]))
 	ship_hull = _hull_max()
-	_toast("Debug: you fly %s now. It's yours alone; your partner keeps their own ship." % ("the covered fighter, with Dax and Rook aboard" if active_ship == "covered_fighter" else "your first fighter"))
+	_toast("Debug: you fly the %s now (%d of %d). It's yours alone; your partner keeps their own ship." % [ShipData.ship_name(active_ship).to_lower(), all.find(active_ship) + 1, all.size()])
 
 
 # F6 (editor and debug builds only): the boarding test (Zachary, 22 Nov). The covered fighter with Freya and two
@@ -3791,6 +3798,10 @@ func make_run_stops(reach: int = 0) -> Array:
 				st["about"] = str(st["about"]).replace(str(ShipRuns.HAZARD_ABOUT["ion_storm"]),
 						"An ion storm, but Jorvik's stabilizer keeps your reactor whole.")
 	ShipRuns.place_contracts(stops, contracts, run_rng)
+	if _seed_quest_due():
+		space_quests["silver_hum"] = 0              # the mystery chain starts by itself (scripts/space_quests.gd)
+		seed_quest_news = true
+	ShipRuns.place_quests(stops, space_quests, run_rng)
 	if _flag("kit_beacon") and not _flag("kit_cache_found"):
 		ShipRuns.place_cache(stops, run_rng)          # Kit's 4: the smuggler's beacon he saw
 	ShipRuns.place_storm(stops, run_rng, _flag("storm_ends"))     # the Shepherd's storm, or Tidelight after it
@@ -3812,6 +3823,10 @@ func open_run(stops: Array, run_seed: int) -> void:
 	run_stop = -1
 	sfx("launch")
 	ship_map.open_run(run_stops, Callable(self, "_arrive_run"), Callable(self, "_fold_home"), _rings_open())
+	if seed_quest_news:
+		seed_quest_news = false
+		_say("Sara", ["Something on the long-range scope I can't account for. It hums. Like struck glass.",
+			"[sad] And the Forgemaster's crystal in the Sanctum went dark the moment it showed up. It's marked on your map."])
 	if not bool(said_run_hint):
 		said_run_hint = true
 		_say("Sara", [
@@ -4111,6 +4126,8 @@ func _arrive_run(i: int) -> void:
 			else:
 				ship_event.close()
 				_run_fight(str(stop["enemy"]))
+		"quest":
+			_quest_arrive(stop)
 		"storm":
 			_storm_arrive()
 		"tidelight":
@@ -4120,15 +4137,16 @@ func _arrive_run(i: int) -> void:
 		_:
 			if run_rng.randf() < float(ShipRuns.FIGHT_CHANCE[ring]):
 				ship_event.close()
-				_run_fight(ShipRuns.pick_enemy(zone, run_rng))
+				_run_fight(ShipRuns.pick_enemy(zone, run_rng, ring))
 			else:
 				_run_event("beacon", zone, ring)
 
 
 func _run_event(kind: String, zone: String, ring: int) -> void:
-	var id: String = ShipRuns.pick_event(kind, zone, ring, run_used, run_rng)
+	var skip: Array = space_quests.keys() + space_quests_done      # no lead for a chain under way or done
+	var id: String = ShipRuns.pick_event(kind, zone, ring, run_used, run_rng, skip)
 	if id == "" and kind == "distress":
-		id = ShipRuns.pick_event("beacon", zone, ring, run_used, run_rng)
+		id = ShipRuns.pick_event("beacon", zone, ring, run_used, run_rng, skip)
 	if id == "":
 		ship_event.open_event({"title": "Static", "text": "Nothing here but static and a long way to the next star.",
 			"choices": [{"text": "Move on.", "outcomes": [{"text": "You move on.", "effects": ["nothing"]}]}]},
@@ -4171,7 +4189,7 @@ func _run_fight(enemy_id: String) -> void:
 	var base := {"enemy": enemy_id, "story": false, "hazard": str(stop.get("hazard", "")), "backdrop": _backdrop_for(stop)}
 	# Some ships give up at 30% hull and pay to be let go; traders and patrols run for it at half hull (23 Nov).
 	var ring: int = int(stop.get("ring", 1))
-	var hard: bool = enemy_id == "pirate_stronghold" or enemy_id == "rabble_nest"
+	var hard: bool = enemy_id == "pirate_stronghold" or enemy_id == "rabble_nest" or str(stop.get("kind", "")) == "quest"
 	if not hard and run_rng.randf() < 0.4:
 		var offer: Array = ["+%d Scrip" % (25 + 15 * ring + run_rng.randi_range(0, 10))]
 		if run_rng.randf() < 0.5:
@@ -4246,6 +4264,7 @@ func _after_run_fight(result: String, hull_left: int) -> void:
 			words = "Their crew are down and their ship is yours, whole. You strip it from bow to stern, then cut it loose for Eshu's tugs."
 		loot = _augment_loot(loot)
 		loot.append_array(_contract_done(str(stop.get("contract", "")), was_captured))
+		loot.append_array(_quest_fight_won(stop))
 		var got: Dictionary = apply_space_effects(loot)
 		# The salvage shows in the event window over the stop, like an event's outcome.
 		ship_event.show_backdrop(stop)
@@ -4283,8 +4302,8 @@ func contract_offers() -> Array:
 	for i in 2:
 		var cid := "c%d_%d" % [block, i]
 		var zone: String = ["Reach", "Reach", "Terran", "Zaa'sh", "Collective"][rng.randi() % 5]
-		var enemy_id: String = ShipRuns.pick_enemy(zone, rng)
 		var ring: int = rng.randi_range(2, maxi(2, _rings_open()))
+		var enemy_id: String = ShipRuns.pick_enemy(zone, rng, ring)
 		var capture: bool = rng.randf() < 0.5
 		var reward: int = (180 + 60 * ring) if capture else (90 + 40 * ring)
 		var c := {"id": cid, "kind": "capture" if capture else "bounty", "enemy": enemy_id, "zone": zone, "ring": ring,
@@ -4321,8 +4340,129 @@ func _contract_done(cid: String, was_captured: bool) -> Array:
 			return ["note: Eshu wanted it whole. The contract stands; it'll be back on your map."]
 		contracts.remove_at(i)
 		contracts_done.append(cid)
-		return ["+%d Scrip" % int(c["reward"]), "note: Eshu's contract paid"]
+		var paid: Array = ["+%d Scrip" % int(c["reward"]), "note: Eshu's contract paid"]
+		# a capture under contract unlocks the hull to fly (Zachary, 2 Dec: "contract captures unlock the ship to use")
+		var sid: String = ShipData.capture_ship(str(c["enemy"])) if str(c["kind"]) == "capture" else ""
+		if sid != "" and not ships_owned.has(sid):
+			paid.append("ship: " + sid)
+		return paid
 	return []
+
+
+# ---------------------------------------------------------------- space quest chains (2 Dec; scripts/space_quests.gd)
+# Leads start them, marked stops carry them on, and the last step pays: often a ship (ShipData.PLAYER_SHIPS).
+
+# "quest: start|next|done <id>" from an event or a won fight. Returns the line the outcome window shows, or "".
+func _quest_effect(verb: String, qid: String) -> String:
+	if not SpaceQuests.QUESTS.has(qid):
+		return ""
+	match verb:
+		"start":
+			if space_quests.has(qid) or space_quests_done.has(qid):
+				return ""
+			space_quests[qid] = 0
+			sfx("quest")
+			_mark_quest_on_map(qid)
+			return "New lead: %s. It's in your Journal and marked on your map (QUEST)." % SpaceQuests.title_of(qid)
+		"next":
+			if not space_quests.has(qid):
+				return ""
+			space_quests[qid] = int(space_quests[qid]) + 1
+			if SpaceQuests.step_of(qid, space_quests).is_empty():
+				return _quest_effect("done", qid)
+			_mark_quest_on_map(qid)
+			return "%s: %s" % [SpaceQuests.title_of(qid), str(SpaceQuests.step_of(qid, space_quests).get("hint", ""))]
+		"done":
+			if not space_quests.has(qid):
+				return ""
+			space_quests.erase(qid)
+			if not space_quests_done.has(qid):
+				space_quests_done.append(qid)
+			sfx("quest")
+			return "Quest done: %s" % SpaceQuests.title_of(qid)
+	return ""
+
+
+# A quest's next step goes on today's map at once if there's a beacon for it (otherwise it waits for the next run).
+func _mark_quest_on_map(qid: String) -> void:
+	if run_stops.is_empty():
+		return
+	var step_name: String = str(SpaceQuests.step_of(qid, space_quests).get("name", ""))
+	for st in run_stops:
+		if str(st.get("quest", "")) == qid and str(st.get("name", "")) == step_name:
+			return
+	ShipRuns.place_quests(run_stops, {qid: space_quests[qid]}, run_rng)
+
+
+# Arriving at a quest stop: the step's event, if the quest is still on that step (it's yours, and not done since).
+func _quest_arrive(stop: Dictionary) -> void:
+	var qid: String = str(stop.get("quest", ""))
+	var step: Dictionary = SpaceQuests.step_of(qid, space_quests)
+	if step.is_empty() or str(step.get("name", "")) != str(stop.get("name", "")):
+		ship_event.show_result(str(stop["name"]), "Nothing here for you now. Whatever was here has moved on, or it's your partner's business.",
+				[["Nothing gained, nothing lost.", Color("969cb0")]], Callable(self, "_after_salvage"))
+		return
+	ship_event.open_event(step["event"], Callable(self, "_after_run_event"))
+
+
+# A fight won at a quest stop: the step's "win" effects, if the quest is still on that step.
+func _quest_fight_won(stop: Dictionary) -> Array:
+	if str(stop.get("kind", "")) != "quest":
+		return []
+	var step: Dictionary = SpaceQuests.step_of(str(stop.get("quest", "")), space_quests)
+	if step.is_empty() or str(step.get("name", "")) != str(stop.get("name", "")):
+		return []
+	return (step.get("win", []) as Array).duplicate()
+
+
+# The mystery chain (Zachary, 2 Dec: "a final mystery ship unlock is a refitted custodian ship"): once the
+# Forgemaster's dry dock is built and three of the four ship chains are done, it starts by itself on a run.
+var seed_quest_news := false
+func _seed_quest_due() -> bool:
+	if space_quests.has("silver_hum") or space_quests_done.has("silver_hum") or not _flag("shipyard"):
+		return false
+	var done := 0
+	for qid in SpaceQuests.SHIP_CHAINS:
+		if space_quests_done.has(qid):
+			done += 1
+	return done >= 3
+
+
+# A gun from a quest: onto a free mount of the flying ship, else into the hold. Returns the line to show.
+func _stow_weapon(wid: String) -> String:
+	var gun: String = str(ShipData.WEAPONS[wid]["name"])
+	var free: int = ship_weapons.find("")
+	if free >= 0:
+		ship_weapons[free] = wid
+		return "%s, fitted on mount %d" % [gun, free + 1]
+	weapon_stock.append(wid)
+	return "%s, in your hold (fit it under Upgrade ship, Weapons)" % gun
+
+
+# The Journal's space entries: each chain under way with its next step, the finished ones, and the hangar.
+func _space_journal() -> Array:
+	var out: Array = []
+	for qid in space_quests:
+		var step: Dictionary = SpaceQuests.step_of(str(qid), space_quests)
+		if step.is_empty():
+			continue
+		out.append([SpaceQuests.title_of(str(qid)), [str(SpaceQuests.QUESTS[qid]["about"]), str(step.get("hint", ""))], false])
+	for qid in space_quests_done:
+		if SpaceQuests.QUESTS.has(str(qid)):
+			out.append([SpaceQuests.title_of(str(qid)), [str(SpaceQuests.QUESTS[qid]["about"])], true])
+	if flights >= 2:
+		var all: int = ShipData.ship_ids().size()
+		out.append(["The hangar", ["Ships you own: %d of %d. Capture a ship under one of Eshu's capture contracts to fly that hull; leads out on the jump map open quests that end in others." % [ships_owned.size(), all],
+			"Ships: %d of %d" % [ships_owned.size(), all]], ships_owned.size() >= all])
+	return out
+
+
+# Who the datapad names for a space quest's Journal entry (scripts/datapad_bridge.gd).
+func space_quest_giver(title: String) -> Array:
+	if title == "The hangar":
+		return ["Freya", "Engineering"]
+	var who: Array = SpaceQuests.giver_of(title)
+	return who if not who.is_empty() else ["Station", "Town square"]
 
 
 func _after_salvage(_fight: String) -> void:
@@ -4397,6 +4537,7 @@ func fresh_hangar() -> void:
 	crew_roster = []
 	crew_taking = {"Freya": false, "Ana": false}
 	crew_cross = {}
+	weapon_stock = []
 	ship_weapons = (ShipData.STARTER["weapons"] as Array).duplicate()
 	starter_two_guns = true
 	missiles = 0
@@ -4409,7 +4550,7 @@ func fresh_hangar() -> void:
 func check_hangar() -> void:
 	var owned: Array = []
 	for id in ships_owned:
-		if ShipData.SHIP_DEFS.has(str(id)) and not owned.has(str(id)):
+		if ShipData.has_ship(str(id)) and not owned.has(str(id)):
 			owned.append(str(id))
 	if owned.is_empty():
 		owned = ["starter"]
@@ -4434,7 +4575,7 @@ func _second_gun() -> void:
 # The ship as it flies: its definition with its upgrades applied.
 func _ship_def(id := "") -> Dictionary:
 	var sid: String = active_ship if id == "" else id
-	var d: Dictionary = (ShipData.SHIP_DEFS[sid] as Dictionary).duplicate(true)
+	var d: Dictionary = ShipData.ship_def(sid).duplicate(true)
 	var u: Dictionary = _ups(sid)
 	d["reactor"] = int(d["reactor"]) + int(u["reactor"])
 	d["hull"] = int(d["hull"]) + ShipData.HULL_STEP * int(u["hull"])
@@ -4463,7 +4604,7 @@ func switch_ship(id: String) -> void:
 	ship_loadouts[active_ship] = ship_weapons
 	active_ship = id
 	ship_hull = int(ship_hulls.get(id, int(_ship_def(id)["hull"])))
-	ship_weapons = ship_loadouts.get(id, (ShipData.SHIP_DEFS[id]["weapons"] as Array).duplicate())
+	ship_weapons = ship_loadouts.get(id, (ShipData.ship_def(id)["weapons"] as Array).duplicate())
 
 
 # The courier Eshu is here from four days after Artie is found (_arrived; upstream's helper, kept for its callers).
@@ -4560,7 +4701,7 @@ func _my_fight(base: Dictionary) -> Dictionary:
 # Who flies with you on a crewed ship: Freya and Ana first if you're taking them (6 hearts; better at 8), then
 # hired crew, up to the ship's seats.
 func _crew_for_run() -> Array:
-	var seats: int = int(ShipData.CREW_SEATS.get(active_ship, 0))
+	var seats: int = ShipData.crew_seats(active_ship)
 	var out: Array = []
 	for who in ["Freya", "Ana"]:
 		if out.size() < seats and bool(crew_taking.get(who, false)) and _crew_hearts(who) >= 6:
@@ -4919,6 +5060,29 @@ func apply_space_effects(effects: Array) -> Dictionary:
 				gains.append(["Relic: %s (for Tar'Besh's museum)" % relic_name, note])
 		elif t.begins_with("note: "):
 			gains.append([t.trim_prefix("note: "), note])
+		elif t.begins_with("quest: "):
+			var qp: PackedStringArray = t.trim_prefix("quest: ").split(" ", false)
+			if qp.size() >= 2:
+				var said: String = _quest_effect(qp[0], qp[1])
+				if said != "":
+					gains.append([said, note])
+		elif t.begins_with("ship: "):
+			var sid: String = t.trim_prefix("ship: ").strip_edges()
+			if ShipData.has_ship(sid) and not ships_owned.has(sid):
+				ships_owned.append(sid)
+				ship_hulls[sid] = int(_ship_def(sid)["hull"])
+				ship_loadouts[sid] = (ShipData.ship_def(sid)["weapons"] as Array).duplicate()
+				gains.append(["New ship: the %s. Choose which ship flies at Freya's bench." % ShipData.ship_name(sid), note])
+				sfx("quest")
+		elif t.begins_with("weapon: "):
+			var wid: String = t.trim_prefix("weapon: ").strip_edges()
+			if ShipData.WEAPONS.has(wid):
+				gains.append([_stow_weapon(wid), good])
+		elif t.begins_with("crew: "):
+			var cp: PackedStringArray = t.trim_prefix("crew: ").split(" ", false)
+			if cp.size() >= 2 and not crew_roster.any(func(c): return str(c["name"]) == cp[1]):
+				crew_roster.append({"id": "%s_quest" % cp[1].to_lower(), "name": cp[1], "kind": cp[0]})
+				gains.append(["%s joins your crew (hired crew fly on ships with crew seats)" % cp[1], good])
 		elif t.begins_with("reveal: "):
 			var reveal: String = t.trim_prefix("reveal: ").strip_edges()
 			if not run_stops.is_empty():
@@ -8391,6 +8555,7 @@ func talked_today_count() -> int:
 func journal() -> Array:
 	var out: Array = []
 	out.append_array(_story_journal())
+	out.append_array(_space_journal())
 	# getting off the moon
 	if repair_stage < REPAIRS.size():
 		var r: Dictionary = REPAIRS[repair_stage]
@@ -9311,6 +9476,9 @@ func _save_game() -> void:
 	cfg.set_value("ships", "augments", augments)
 	cfg.set_value("ships", "contracts", contracts)
 	cfg.set_value("ships", "contracts_done", contracts_done)
+	cfg.set_value("ships", "space_quests", space_quests)
+	cfg.set_value("ships", "space_quests_done", space_quests_done)
+	cfg.set_value("ships", "weapon_stock", weapon_stock)
 	cfg.set_value("ships", "crew_cross", crew_cross)
 	cfg.set_value("museum", "gifts", museum_gifts)
 	cfg.set_value("everlight", "trees_felled", trees_felled)
@@ -9476,13 +9644,17 @@ func _load_game() -> void:
 	crew_roster = saved_roster if saved_roster is Array else []
 	var saved_hired = cfg.get_value("ships", "board_hired", [])
 	board_hired = saved_hired if saved_hired is Array else []
-	for key2 in ["augments", "contracts", "contracts_done"]:
+	for key2 in ["augments", "contracts", "contracts_done", "space_quests_done", "weapon_stock"]:
 		var v2 = cfg.get_value("ships", key2, [])
 		if v2 is Array:
 			match key2:
 				"augments": augments = v2
 				"contracts": contracts = v2
 				"contracts_done": contracts_done = v2
+				"space_quests_done": space_quests_done = v2
+				"weapon_stock": weapon_stock = v2
+	var saved_quests = cfg.get_value("ships", "space_quests", {})
+	space_quests = saved_quests if saved_quests is Dictionary else {}
 	var saved_cross = cfg.get_value("ships", "crew_cross", {})
 	crew_cross = saved_cross if saved_cross is Dictionary else {}
 	ship_hull = clampi(int(cfg.get_value("ship", "hull", _hull_max())), 0, _hull_max())
@@ -9513,10 +9685,10 @@ func _load_game() -> void:
 	missiles = int(cfg.get_value("ship", "missiles", 0))
 	drone_parts = int(cfg.get_value("ship", "drone_parts", 0))
 	var saved_weapons = cfg.get_value("ship", "weapons", ["burst_laser", ""])
-	if saved_weapons is Array and saved_weapons.size() == (ShipData.SHIP_DEFS[active_ship]["weapons"] as Array).size():
+	if saved_weapons is Array and saved_weapons.size() == (ShipData.ship_def(active_ship)["weapons"] as Array).size():
 		ship_weapons = saved_weapons
 	else:
-		ship_weapons = (ShipData.SHIP_DEFS[active_ship]["weapons"] as Array).duplicate()
+		ship_weapons = (ShipData.ship_def(active_ship)["weapons"] as Array).duplicate()
 	starter_two_guns = bool(cfg.get_value("ship", "two_guns", false))
 	_second_gun()                  # (a save from before the first fighter had two guns gets the second one here)
 	said_goodbye = bool(cfg.get_value("ship", "said_goodbye", false))
