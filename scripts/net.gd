@@ -52,7 +52,8 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 # skill experience and perk picks, the gift tastes they've learned, the fish log, who they're married or engaged
 # to, the water in their can, and whether S.A.R.A. has explained free flights to them.
 # (2 Dec: the mailbox too. Letters are each player's own, as in Stardew and as decided on 29 Nov: main.gd send_mail.)
-const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spouse", "wedding_day", "can_water", "said_run_hint",
+const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spouse", "wedding_day", "married_day", "spouse_deed",
+	"spouse_heard", "can_water", "said_run_hint",
 	"mail_waiting", "mail_days", "mail_due"]
 const OWN_MAIL := ["mail_waiting", "mail_days", "mail_due"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",

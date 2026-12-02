@@ -4,6 +4,10 @@ extends RefCounted
 # "pitch" is how high their talking blips sound (1.0 is normal).
 # "first" plays the first time you meet them; "repeat" lines rotate after that.
 # Keep each line under about 150 characters so it fits the dialogue box.
+# A "repeat" line that only makes sense in one place starts with a place tag (2 Dec, main.gd _next_repeat):
+# "@work " for their workplace ("No one passes the barricade" at the cavern gate), or "@<area> " for an area
+# ("@tidelight " for Everlight Falls). Away from it they skip that line and use their others, OFF_DUTY lines
+# and AREA_TALK below.
 # Start a line with [happy], [sad], [surprised], [love] or [angry] to change the speaker's portrait for that line.
 
 const PEOPLE = {
@@ -36,7 +40,7 @@ const PEOPLE = {
 		"repeat": [
 			"[happy] The robe? It was magnificent once. It is still magnificent. You are simply seeing it late.",
 			"I used to collect secrets for the Junta. Now I collect them for myself. The pay is worse and the sleep is better.",
-			"[surprised] If these can be woken, the Landing will never want for power again. If.",
+			"@work [surprised] If these can be woken, the Landing will never want for power again. If.",
 		],
 	},
 	"Bram": {
@@ -49,7 +53,7 @@ const PEOPLE = {
 		],
 		"repeat": [
 			"[angry] People say Moogli only care about money. Untrue. I also care about lunch.",
-			"Nobody owns this zone, so everybody wants a discount.",
+			"@work Nobody owns this zone, so everybody wants a discount.",
 			"[happy] Sara listens to everything, you know. I find it restful.",
 			"Seeds, fertiliser, fittings, the odd recipe. If it grows or it bolts together, I sell it. If not, I know a Moogli who does.",
 			"Your crate goes up in my cargo pod every night, to my cousins on the trade lanes. They buy anything. They complain about everything.",
@@ -66,7 +70,7 @@ const PEOPLE = {
 		"repeat": [
 			"[sad] The secret of haute cuisine is butter. We have no butter. I am working around it.",
 			"Evarra says I am her brother and she is stuck with me. We arrived in the same escape pod, so she has a point.",
-			"[happy] Bon appetit! That means it is not my fault if you don't like it.",
+			"@work [happy] Bon appetit! That means it is not my fault if you don't like it.",
 		],
 	},
 	"Evarra": {
@@ -150,7 +154,7 @@ const PEOPLE = {
 			"[surprised] They are not hunting. They are running. Ask yourself from what.",
 		],
 		"repeat": [
-			"No one passes the barricade. When you are ready, I will tell you. You are not ready.",
+			"@work No one passes the barricade. When you are ready, I will tell you. You are not ready.",
 			"[sad] Three this week. Last month it was three in the whole month.",
 			"Sleep well. That is what I am for.",
 		],
@@ -166,7 +170,7 @@ const PEOPLE = {
 		"repeat": [
 			"Thirty years a ship's surgeon. I came here to retire. [angry] I have never been so busy.",
 			"Quill is the best assistant I've had. He alphabetised the bandages. I didn't know bandages had an alphabet.",
-			"[sad] Half this equipment is older than I am, and I am not telling you how old that is.",
+			"@work [sad] Half this equipment is older than I am, and I am not telling you how old that is.",
 			"[happy] Pip wants to be a miner this week. Last week it was pirate hunter. I prefer the miner.",
 		],
 	},
@@ -223,7 +227,7 @@ const PEOPLE = {
 			"[happy] Eight hands and Tikka uses hers on engines. I use mine on a loom. Between us the station is held together twice over.",
 			"I spin what Evarra grows and what the mine bugs leave behind. Bug silk is ugly. It is also the warmest thing on this moon.",
 			"[love] Forty years married. She still brings me coil wire like other people bring flowers. I have made it into a very strange scarf.",
-			"[sad] I had a shop on Arach Minor with a window onto the street. Here I have a window onto a corridor. I am told it is the nicer corridor.",
+			"@work [sad] I had a shop on Arach Minor with a window onto the street. Here I have a window onto a corridor. I am told it is the nicer corridor.",
 		],
 	},
 	"Rusk": {
@@ -248,7 +252,7 @@ const PEOPLE = {
 			"I am here when I am here. Twice in a week, perhaps. The tides decide. [happy] There are always tides, if you know where to feel for them.",
 		],
 		"repeat": [
-			"This? From a market on a world with three suns and no word for 'refund'.",
+			"@work This? From a market on a world with three suns and no word for 'refund'.",
 			"[surprised] You have the look of someone who has been somewhere they should not. Good. Those are my best customers.",
 			"I do not haggle. I simply wait until you agree.",
 			"[love] One day I will bring a chair so fine that Tobbin will weep. I am saving it. Timing is everything.",
@@ -276,7 +280,7 @@ const PEOPLE = {
 			"Zaas is my chief. He's a fine chief. [angry] He's also been looking for an ocean for three weeks, so the fountain is me.",
 		],
 		"repeat": [
-			"Every drop on the Landing has been through that fountain a hundred times. Don't think about it too hard.",
+			"@work Every drop on the Landing has been through that fountain a hundred times. Don't think about it too hard.",
 			"[happy] Evarra's herbs are coming in. One corner of one dome. Give me glass and pumps and I'll give you a garden.",
 			"Tobbin wants a tree. I want a tree. [sad] The dome wants forty new panels first.",
 			"Nub fell in the fountain again. [happy] At least one of us got an ocean.",
@@ -390,7 +394,7 @@ const PEOPLE = {
 			"I'll be posting contracts soon. Capture jobs, mostly: bring the ship back with the hull still on.",
 		],
 		"repeat": [
-			"Two sacks of letters for one small station. Somebody out there misses you lot.",
+			"@work Two sacks of letters for one small station. Somebody out there misses you lot.",
 			"[angry] What's left of the Chernobog hit a mail skiff last week. Bad for business, worse for the post.",
 			"Courier's rule: never ask what's in the parcel. Bounty hunter's rule: always ask. I've done both jobs.",
 		],
@@ -420,10 +424,10 @@ const PEOPLE = {
 			"[happy] If you can keep up, I'll show you the good ones. If you can't, I'll still wave.",
 		],
 		"repeat": [
-			"The light never quite moves here. You learn to read the shadows instead of the clock.",
+			"@tidelight The light never quite moves here. You learn to read the shadows instead of the clock.",
 			"Garo says my maps of Nightfall are wrong. Garo hasn't been past the split cedar in ten years.",
 			"[happy] Sun-lilies only open on Flower Hill. Something about the angle. I've tried three theories.",
-			"East of here the map just stops. I keep a blank page for it.",
+			"@tidelight East of here the map just stops. I keep a blank page for it.",
 		],
 	},
 	"Tav'rin": {
@@ -451,7 +455,7 @@ const PEOPLE = {
 		"repeat": [
 			"Four arms, two axes. People ask why not four axes. Because I'm not showing off. Much.",
 			"Duskwood grows slow in the half-light. You cut one, you plant two.",
-			"[happy] Smell that? Fresh cedar. Best smell on this planet.",
+			"@work [happy] Smell that? Fresh cedar. Best smell on this planet.",
 			"There's one tree by the ravine I won't cut. Don't ask me why yet.",
 		],
 	},
@@ -463,8 +467,8 @@ const PEOPLE = {
 			"If you see a young Zaa'sh with a big spear heading east, tell me. Please.",
 		],
 		"repeat": [
-			"Stream's running slow today. Fish don't mind. I don't either.",
-			"Tea's hot. Sit if you want. Talk if you want. Either's fine.",
+			"@work Stream's running slow today. Fish don't mind. I don't either.",
+			"@work Tea's hot. Sit if you want. Talk if you want. Either's fine.",
 			"[sad] Tav'rin thinks I don't know where he goes. I know.",
 		],
 	},
@@ -1120,4 +1124,87 @@ const DAY_LINES := {
 	"Artie": {
 		0: ["[happy] Story night tonight in the reading corner. I'm reading them Treasure Island. Pip wants to be the parrot.", "The kids made me do all the voices last week. I'm still hoarse. Worth it."],
 	},
+}
+
+
+# What they say away from work (2 Dec, main.gd _next_repeat): rotated in with their untagged "repeat" lines when
+# they're off duty. Only for people whose usual lines are mostly about where they work.
+const OFF_DUTY := {
+	"Vzz'ket": [
+		"[sad] My back is to no wall here. I do not like it. I am told this is called relaxing.",
+		"The gate is a short walk away. I can hear it from here. I can hear everything from here.",
+		"Eat. Rest. Return. A guard's day has three words in it. Lately I have been learning a fourth.",
+	],
+	"Jasper": [
+		"[happy] Somebody else is cooking tonight! I will only criticise it a little. Out loud.",
+		"Away from the stove my hands do not know what to do. They keep seasoning the air.",
+	],
+	"Ooma": [
+		"The stall is packed away. Do not ask me for prices. [happy] Ask me tomorrow, when they are higher.",
+	],
+	"Moro": [
+		"Away from the stream, I keep reaching for a kettle that isn't there.",
+		"Tav'rin says I should get out more. [happy] This is out.",
+	],
+	"Eshu": [
+		"Day's post is done. Don't ask me where anything is. Ask me tomorrow.",
+	],
+	"Merrow": [
+		"[happy] Off the clock. I still listen for the pumps. Old habit. Good habit.",
+	],
+	"Maren": [
+		"I'm not at the Medbay, so I'm not a doctor right now. [angry] Unless you're bleeding. Are you bleeding?",
+	],
+	"Tar'Besh": [
+		"I am away from my relics. [surprised] I find I keep wondering what they are doing without me.",
+	],
+	"Sesska": [
+		"Away from the loom my hands keep knotting things. Napkins. Sleeves. Once, Tikka's hair.",
+	],
+}
+
+# What anyone says off duty in a place (2 Dec, main.gd _next_repeat), every other talk. AREA_SKIP: whose place it
+# is (they'd be at work there, or it's their home, so the newcomer's lines don't fit).
+const AREA_TALK := {
+	"mess": [
+		"Grab a tray. The good seats go fast.",
+		"[happy] Best part of any shift: sitting down to something hot.",
+		"I always say I'll eat light. Then Jasper puts the bread out.",
+	],
+	"bar": [
+		"Off the clock. Ask me anything except work.",
+		"[happy] Rusk poured me the usual. I don't remember ever choosing a usual.",
+		"One drink, then home. That's the plan every night.",
+	],
+	"lounge": [
+		"You can see the whole crater from this window. I come up here to feel small in a good way.",
+		"Quiet up here. [happy] Sara says the couches are her favourite part of the station.",
+	],
+	"library": [
+		"Owen let me borrow two books. I'm hiding the second one from myself.",
+		"Shh. [happy] Sorry. Habit. It's the library.",
+	],
+	"common": [
+		"The common room's the nearest thing we have to a living room. Somebody always leaves a cup.",
+		"Pull up a chair. Everybody does, eventually.",
+	],
+	"museum": [
+		"Tar'Besh's relics give me the shivers. I keep coming back anyway.",
+		"Every case in here has a story. Tar'Besh will tell you all of them, if you stand still.",
+	],
+	"bathhouse": [
+		"[happy] Hot water. Real hot water. Don't tell me where it's been.",
+	],
+	"west": [
+		"The spaceport's quiet. One day it won't be.",
+	],
+	"tidelight": [
+		"The light out here never sets. I keep waiting for evening and it never comes.",
+		"[happy] Real trees! I keep touching them to check.",
+		"Everlight smells of cedar and rain. The station smells of station.",
+	],
+}
+const AREA_SKIP := {
+	"mess": ["Jasper", "Evarra"], "bar": ["Rusk"], "lounge": ["Sara"], "library": ["Owen"], "museum": ["Tar'Besh"],
+	"tidelight": ["Wren", "Tav'rin", "Okko", "Moro", "Garo", "Ilvessa", "Corvin"],
 }

@@ -19,6 +19,7 @@ const CAMERA_ZOOM := 1.5
 const UI_SCALE := 2.0
 const MapData = preload("res://scripts/map_data.gd")
 const NpcData = preload("res://scripts/npc_data.gd")
+const SpouseData = preload("res://scripts/spouse_data.gd")
 const AreaScript = preload("res://scripts/area.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const PlayerState = preload("res://scripts/player_state.gd")   # one player's own things, for co-op (29 Nov)
@@ -468,6 +469,11 @@ var appearance: Dictionary:         # the player's chosen look; empty until chos
 	set(v): actor.appearance = v
 var spouse := ""                    # who you married ("" for no one): main.gd _marry (30 Nov)
 var wedding_day := 0                # the day of your wedding once you've proposed, 0 before
+var married_day := 0                # the day you married (for anniversaries): _marry
+var spouse_deed := ""               # what your spouse did for you this morning: "water", "breakfast" or "gift"
+var spouse_heard := 0               # the last day you talked to your spouse
+var spouse_talks := 0               # married talks today (SpouseData.SPOUSE_TALKS a day)
+var spouse_talks_day := 0
 var partner: String:                # who you're dating ("" for no one): set when you accept a confession
 	get: return actor.partner
 	set(v): actor.partner = v
@@ -3448,6 +3454,8 @@ func _talk(who: String) -> void:
 			"And my bench is yours: anything you want fitted to your ship, that's where we do it."])
 
 		_freya_ship_repair()
+	elif who == spouse and _spouse_talk(who):
+		pass                         # married life: their lines for home, work and out, and what they did for you
 	elif SHOP_HELLO.has(who) and _in_shop(who):
 		_shop_offer(who, first_today)
 	elif who == "Sara" and _flag("perk_concierge"):
@@ -3549,13 +3557,51 @@ func _at_workplace(who: String) -> bool:
 	var r = _resident_named(who)
 	if r == null:
 		return true
-	for e in r.schedule:
-		if e.size() > 6 and (str(e[6]) == "work" or str(e[6]) == "restock"):
-			return str(r.area) == str(e[1]) and Vector2(r.tile).distance_to(Vector2(float(e[2]), float(e[3]))) <= 10.0
-	for e in MapData.SCHEDULES.get(who, []):
-		if e.size() > 6 and (str(e[6]) == "work" or str(e[6]) == "restock"):
-			return false
+	var posts: Array = _work_posts(who, r.schedule)
+	if not posts.is_empty():
+		return _near_post(r, posts[0])
+	if not _work_posts(who, MapData.SCHEDULES.get(who, [])).is_empty():
+		return false
 	return true
+
+
+# Vzz'ket's stops at the cavern gate are "idle" ones (his guard pose), so he never had a workplace and his gate
+# lines followed him to the bar and the chapel (Zachary, 2 Dec). His post counts as work.
+const GUARD_POSTS := {"Vzz'ket": ["mine", 8, 27]}
+
+
+# Their work stops in a day's schedule: [area, x, y] each. A guard post counts when the day has a stop at it.
+func _work_posts(who: String, schedule: Array) -> Array:
+	var out: Array = []
+	var guard: Array = GUARD_POSTS.get(who, [])
+	for e in schedule:
+		if e.size() <= 6:
+			continue
+		if str(e[6]) == "work" or str(e[6]) == "restock":
+			out.append([str(e[1]), float(e[2]), float(e[3])])
+		elif not guard.is_empty() and str(e[1]) == str(guard[0]) \
+				and Vector2(float(e[2]), float(e[3])).distance_to(Vector2(float(guard[1]), float(guard[2]))) <= 4.0:
+			out.append([str(e[1]), float(e[2]), float(e[3])])
+	return out
+
+
+func _near_post(r, post: Array) -> bool:
+	return str(r.area) == str(post[0]) and Vector2(r.tile).distance_to(Vector2(post[1], post[2])) <= 10.0
+
+
+# At any of today's work stops (Merrow's pumps in the East Complex as much as her plaza fountain): which of their
+# lines fit where they're standing (_next_repeat). _at_workplace, for shops and first meetings, keeps to the first.
+func _on_duty(who: String) -> bool:
+	var r = _resident_named(who)
+	if r == null:
+		return true
+	var posts: Array = _work_posts(who, r.schedule)
+	if posts.is_empty():
+		return _work_posts(who, MapData.SCHEDULES.get(who, [])).is_empty()
+	for post in posts:
+		if _near_post(r, post):
+			return true
+	return false
 
 
 func _plain_intro(who: String) -> String:
@@ -3579,13 +3625,33 @@ func _day_line(who: String) -> String:
 	return str(lines[floori((day - 1) / 7.0) % lines.size()])
 
 
+# Their next everyday line, one that fits where they are (2 Dec). A line tagged "@work " is only said at work,
+# "@<area> " only in that area (NpcData). Off duty, every other talk is a line about the place they're in
+# (NpcData.AREA_TALK), and their own lines include NpcData.OFF_DUTY.
 func _next_repeat(who: String) -> String:
 	var st: Dictionary = persons[who]
-	var repeat: Array = st["repeat"]
 	var n: int = st["next"]
 	st["next"] = n + 1
-	var line: String = repeat[n % repeat.size()]
-	return line
+	var r = _resident_named(who)
+	var area: String = str(r.area) if r != null else current_area
+	var on_duty: bool = _on_duty(who)
+	var pool: Array = []
+	for line in st["repeat"]:
+		var l: String = str(line)
+		if l.begins_with("@"):
+			var tag: String = l.get_slice(" ", 0).substr(1)
+			if (tag == "work" and not on_duty) or (tag != "work" and tag != area):
+				continue
+			l = l.substr(tag.length() + 2)
+		pool.append(l)
+	if not on_duty:
+		pool.append_array(NpcData.OFF_DUTY.get(who, []))
+		var here: Array = NpcData.AREA_TALK.get(area, [])
+		if not here.is_empty() and not NpcData.AREA_SKIP.get(area, []).has(who) and (n % 2 == 1 or pool.is_empty()):
+			return str(here[int(n / 2.0) % here.size()])
+	if pool.is_empty():
+		return "[happy] Good to see you, {name}."
+	return str(pool[n % pool.size()])
 
 
 # ---------------------------------------------------------------- ship repair
@@ -8774,6 +8840,7 @@ func _next_day() -> void:
 	fest_state = ""
 	fest_pot = ""
 	_run_sprinklers()
+	_spouse_morning()
 	player.set_carrying(false)
 	shops.drink_left = 0.0             # a drink wears off overnight
 	shops.drink = ""
@@ -8819,6 +8886,8 @@ func _next_day() -> void:
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
 	for b in mended:
 		_toast("Overnight, the Custodians mended it: %s" % str(b["reward"]))
+	if spouse_deed == "water":
+		_toast("%s watered the crops before you woke." % spouse)
 
 
 # ---------------------------------------------------------------- festivals (scripts/festival_data.gd, 29 Nov)
@@ -9470,6 +9539,9 @@ func _save_game() -> void:
 	cfg.set_value("game", "partner", partner)
 	cfg.set_value("game", "spouse", spouse)
 	cfg.set_value("game", "wedding_day", wedding_day)
+	cfg.set_value("game", "married_day", married_day)
+	cfg.set_value("game", "spouse_deed", spouse_deed)
+	cfg.set_value("game", "spouse_heard", spouse_heard)
 	cfg.set_value("game", "hearts_scale", FRIEND_PER_HEART)
 	cfg.set_value("game", "board_taken_day", board_taken_day)
 	cfg.set_value("game", "board_done_day", board_done_day)
@@ -9598,6 +9670,9 @@ func _load_game() -> void:
 	partner = str(cfg.get_value("game", "partner", ""))
 	spouse = str(cfg.get_value("game", "spouse", ""))
 	wedding_day = int(cfg.get_value("game", "wedding_day", 0))
+	married_day = int(cfg.get_value("game", "married_day", wedding_day if spouse != "" else 0))
+	spouse_deed = str(cfg.get_value("game", "spouse_deed", ""))
+	spouse_heard = int(cfg.get_value("game", "spouse_heard", 0))
 	board_taken_day = int(cfg.get_value("game", "board_taken_day", 0))
 	board_done_day = int(cfg.get_value("game", "board_done_day", 0))
 	el_board_taken_day = int(cfg.get_value("game", "el_board_taken_day", 0))
@@ -10590,6 +10665,8 @@ func fresh_progress() -> void:
 	fish_caught = {}
 	spouse = ""
 	wedding_day = 0
+	married_day = 0
+	spouse_deed = ""
 	can_water = CAN_CAPACITY
 	said_run_hint = false
 	set_own_flags([])                    # no perks or keepsakes yet: those on the save are the host's
@@ -10650,6 +10727,8 @@ func _do_break_up(who: String) -> void:
 	if was_spouse:
 		story_flags.erase("married_" + _eid(who))
 		spouse = ""
+		married_day = 0
+		spouse_deed = ""
 	wedding_day = 0
 	var st: Dictionary = persons[who]
 	var f: int = int(st["friendship"]) - BREAKUP_HEARTS * FRIEND_PER_HEART
@@ -10703,11 +10782,127 @@ func wedding_scene() -> Dictionary:
 
 func _marry() -> void:
 	spouse = partner
+	married_day = day
+	spouse_deed = ""
+	spouse_heard = day
 	story_flags["married_" + _eid(spouse)] = true    # their married days (build.py) take over from today
 	_add_friendship(spouse, 100)
 	_toast("You married %s! They're moving into your quarters." % spouse)
 	_snap_residents()
 	_save_game()
+
+
+# ---------------------------------------------------------------- married life (2 Dec; scripts/spouse_data.gd)
+# Zachary, 2 Dec: "a robust after-marriage content for spouses so they are not just statues in your house". Your
+# spouse talks about where they are (breakfast at home, the evening on your sofa, at work, out), and some mornings
+# does something for you: waters every dry crop in the Agri dome, or has breakfast or something from their work
+# ready for your first talk. They mark your anniversary, notice when you come home hurt or late, and say so when
+# you haven't spoken for days.
+
+# Each morning (_next_day): what your spouse does for you today.
+func _spouse_morning() -> void:
+	spouse_deed = ""
+	if spouse == "" or not persons.has(spouse):
+		return
+	var roll: int = randi() % 100
+	var water: int = SpouseData.WATER_CHANCE
+	var breakfast: int = water + SpouseData.BREAKFAST_CHANCE
+	var gift: int = breakfast + SpouseData.GIFT_CHANCE
+	if roll < water:
+		if _spouse_water():
+			spouse_deed = "water"
+	elif roll < breakfast:
+		spouse_deed = "breakfast"
+	elif roll < gift and SpouseData.LINES.get(spouse, {}).has("gift"):
+		spouse_deed = "gift"
+
+
+# Every crop in the field that hasn't been watered today gets watered (not the hydroponic beds, which don't need
+# it, or the sprinklers). False if there was nothing to water.
+func _spouse_water() -> bool:
+	var n := 0
+	for tile in farm:
+		var t: Dictionary = farm[tile]
+		if str(t.get("crop", "")) == "" or bool(t.get("bed", false)) or bool(t.get("sprinkler", false)):
+			continue
+		if int(t.get("watered", -1)) != day:
+			t["watered"] = day
+			n += 1
+	if n > 0 and farm_view != null:
+		farm_view.sync_crops()
+	return n > 0
+
+
+func _spouse_says(who: String, key: String):
+	var mine: Dictionary = SpouseData.LINES.get(who, {})
+	return mine.get(key, SpouseData.ANY.get(key, ""))
+
+
+func _spouse_pick(who: String, key: String) -> String:
+	var lines = _spouse_says(who, key)
+	if lines is String:
+		return lines
+	var arr: Array = lines
+	if arr.is_empty():
+		return ""
+	return str(arr[(day * 3 + spouse_talks) % arr.size()])
+
+
+# Where they are, for which of their lines fits: "morning" or "evening" at home, "work" or "out".
+func _spouse_place(who: String) -> String:
+	var r = _resident_named(who)
+	if r != null and str(r.area) == "aptPlayer":
+		return "morning" if minutes < 12 * 60 else "evening"
+	return "work" if _on_duty(who) else "out"
+
+
+# Talking to your spouse. False hands the talk on (their shop, when they're at work and have nothing to give you).
+func _spouse_talk(who: String) -> bool:
+	if spouse_talks_day != day:
+		spouse_talks_day = day
+		spouse_talks = 0
+	var first: bool = spouse_talks == 0
+	var lines: Array = []
+	var place: String = _spouse_place(who)
+	if first:
+		if married_day > 0 and day > married_day and (day - married_day) % SpouseData.YEAR_DAYS == 0:
+			lines.append(_spouse_pick(who, "anniversary"))
+			_add_friendship(who, 20)
+			sfx("heart_up")
+		elif spouse_heard > 0 and day - spouse_heard >= SpouseData.MISSED_DAYS:
+			lines.append(_spouse_pick(who, "missed"))
+		match spouse_deed:
+			"water":
+				lines.append(_spouse_pick(who, "water"))
+			"breakfast":
+				var dish: String = SpouseData.BREAKFASTS[randi() % SpouseData.BREAKFASTS.size()]
+				_give(dish, 1)
+				lines.append(_spouse_pick(who, "breakfast"))
+				_toast("%s gives you %s" % [who, _item_name(dish)])
+			"gift":
+				var g: Array = _spouse_says(who, "gift")
+				_give(str(g[0]), int(g[1]))
+				lines.append(str(g[2]))
+				_toast("%s gives you %s%s" % [who, _item_name(str(g[0])), "" if int(g[1]) == 1 else " x%d" % int(g[1])])
+		spouse_deed = ""
+	if lines.is_empty() and place == "work" and SHOP_HELLO.has(who) and _in_shop(who):
+		return false
+	if lines.is_empty() and spouse_talks >= SpouseData.SPOUSE_TALKS:
+		_emote(who, &"love")
+		return true
+	if lines.is_empty():
+		if hp * 2 < _max_hp():
+			lines.append(_spouse_pick(who, "hurt"))
+		elif place == "evening" and minutes >= 23 * 60:
+			lines.append(_spouse_pick(who, "late"))
+		else:
+			lines.append(_spouse_pick(who, place))
+	spouse_talks += 1
+	spouse_heard = day
+	if first:
+		_emote(who, &"love")
+	_say(who, lines)
+	return true
 
 
 # ---------------------------------------------------------------- skills (30 Nov; scripts/skill_data.gd)
