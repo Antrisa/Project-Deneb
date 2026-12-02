@@ -1487,6 +1487,15 @@ func _paint_breach(rr: Rect2, k: float, ms: float, left: float) -> void:
 	screen.rect(Rect2(bar.position, Vector2(bar.size.x * (1.0 - clampf(left / BREACH_WORK, 0.0, 1.0)), bar.size.y)), GOOD)
 
 
+# A ship with only its frame so far (ShipData.FRAME_SHIPS, 2 Dec): a plain hull hugging its rooms, under them,
+# until its art comes.
+func _paint_frame_hull(ship: Dictionary, xf: Transform2D, k: float) -> void:
+	for room in ship["rooms"]:
+		screen.rect((xf * (room["rect"] as Rect2)).grow(8.0 * k), Color("1e2230"))
+	for room in ship["rooms"]:
+		screen.rect((xf * (room["rect"] as Rect2)).grow(6.5 * k), Color("4a5266"))
+
+
 # Blasts where shots land on a hull.
 func _paint_blasts() -> void:
 	if fx_hit == null:
@@ -3425,14 +3434,8 @@ func _paint_my_window() -> void:
 	elif ship_tex != null:
 		var fw: float = ship_tex.get_width() / float(me["frames"])
 		s.texture(ship_tex, Rect2(xf.origin, size * k), Rect2(fw * int(me["frame"]), 0, fw, ship_tex.get_height()))
-	elif me.has("shape"):
-		# a ship with only its frame so far (ShipData.FRAME_SHIPS, 2 Dec): a plain hull under its rooms until art comes
-		var hull_pts := PackedVector2Array()
-		for v in me["shape"]:
-			hull_pts.append(xf * (v as Vector2))
-		s.polygon(hull_pts, Color("4a5266"))
-		hull_pts.append(hull_pts[0])
-		s.polyline(hull_pts, Color("1e2230"), 1.0)
+	elif bool(me.get("frame_only", false)):
+		_paint_frame_hull(me, xf, k)
 	# the rooms: red while damaged, a name tag, and the system's bars
 	for room in me["rooms"]:
 		var rr: Rect2 = xf * (room["rect"] as Rect2)
@@ -3774,6 +3777,8 @@ func _paint_enemy() -> void:
 		s.texture_xf(enemy_inside, _art_xf(foe, xf))
 	elif enemy_tex != null:
 		s.texture_xf(enemy_tex, _art_xf(foe, xf))
+	elif bool(foe.get("frame_only", false)):
+		_paint_frame_hull(foe, xf, k)
 	else:
 		for fin in foe.get("fins", []):
 			var pts := PackedVector2Array()

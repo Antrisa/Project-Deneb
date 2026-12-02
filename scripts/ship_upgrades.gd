@@ -698,10 +698,11 @@ func _paint_frame(d: Dictionary, r: Rect2) -> void:
 	var s := screen
 	var size: Vector2 = d.get("size", Vector2(144, 96))
 	var xf: Transform2D = s.fit_into(size, r)
-	var pts := PackedVector2Array()
-	for v in d.get("shape", [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]):
-		pts.append(xf * (v as Vector2))
-	s.polygon(pts, Color("3c4456"))
+	var k: float = xf.get_scale().x
+	for room in d.get("rooms", []):           # the plain hull hugging the rooms
+		if room.has("cells"):
+			var c0: Rect2i = room["cells"]
+			s.rect((xf * Rect2(Vector2(c0.position) * ShipData.CELL, Vector2(c0.size) * ShipData.CELL)).grow(7.0 * k), Color("3c4456"))
 	for room in d.get("rooms", []):
 		if not room.has("cells"):
 			continue
