@@ -75,6 +75,14 @@ Zachary, 2 Dec, on when it starts: "once hotel reaches 5 stars, or maybe when yo
 - **The next morning** a letter from S.A.R.A.: "No orders" (`sara_no_orders`) if the Navy's claim was won, otherwise "A free port" (`sara_charter`). The banquet is gone from the pantry, cheapest dishes first.
 - **Testing:** Shift+F3 (debug builds) plays it now, as if the vision were seen and the envoys due today, and forgets how it went before.
 
+## The Leviathan's two scenes (built 2 Dec, not run in Godot)
+
+Zachary, 2 Dec: "no the name levaianthan is fine, 1. and 2. are fine", to Claude's suggestion of a scene before the fight and one after. Lines are Claude's drafts.
+
+- **Before: "Something in the Water"** (`story_scenes.gd "leviathan_heard"`, plays where you stand). The first time you step onto the sea's shore, cavern floor 45, Zaas calls you on the comm: his hydrophones on the mine's flooded hatch have heard its heartbeat for seven years (his 4), slow and asleep, and it woke when your boots touched the shingle. The double thud comes up through the rock; Merrow takes the comm and tells you to get your back to the rock; Zaas asks you to be careful. When the scene ends the Leviathan comes up out of the water as before (`main.gd _enter_cavern`, `_heart_event_done`, `_wake_leviathan`).
+- **After: "The Sea Is Quiet"** (`"leviathan_quiet"`). The first time you're in the Agri Complex once it's dead, 6 am to 8 pm, while the springs are still sealed (`main.gd _leviathan_quiet_due`): at the springs dome's north door, Merrow's pressure has held all night, Zaas hears only tide (and says the heartbeat is gone, if you heard it with him), and S.A.R.A.'s drone went down the spring pipes to the shore and found nothing but water. The sea is safe; she can repair the hot springs and fish ponds at last, and her repair page opens there and then. It takes the place of her letter "The springs are quiet" (`sara_ponds`, now in `mail_data.gd RETIRED`: no longer sent, kept so saves that have it can still open it).
+- **Testing:** Shift+F5 (debug builds) takes you straight down to the shore with Zaas's call first again. After the fight, the springs-door scene plays the next time you're in the Agri Complex in the day.
+
 ## What's built (24 Nov)
 
 - **The prologue** (`scripts/story_scenes.gd` "prologue"): plays after you make your character on a new game.
@@ -138,5 +146,4 @@ Zachary: "relic quest start cutscene needs some work, and the map here needs red
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
 - **The rewards that only set a flag:** the kiosks (waiting on what they sell), the Tidelight market and beacon.
 - **The dry dock's own art** in the Shuttle Bay (a gantry over the old cradle): for now it shows only at Freya's bench.
-- **The Leviathan's scenes** (next, after the Summit epilogue).
 - **The Summit's envoys:** the artist's sprites, and portraits if wanted (on the Art Fix List).

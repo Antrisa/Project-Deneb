@@ -1609,6 +1609,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event as InputEventKey).ctrl_pressed:
 		_debug_springs()               # Ctrl+F5: the hot springs repaired, and Merrow's plankton letter (30 Nov)
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and OS.is_debug_build() \
+			and (event as InputEventKey).shift_pressed:
+		_debug_leviathan()             # Shift+F5: down to the sea's shore, floor 45, and the Leviathan (2 Dec)
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and OS.is_debug_build():
 		# Debug: open or close every place in PLACE_FLAGS, and put the residents where today's schedule says.
 		var now_open := not _flag(PLACE_FLAGS[0])
@@ -2515,6 +2519,13 @@ func _heart_event_done(id: String) -> void:
 		_save_game()
 	elif id == "annex_secret":
 		send_mail("garrick_charges", 1)        # Garrick goes down to the magazine and looks (The Secret of Annex 4)
+		_save_game()
+	elif id == "leviathan_heard":
+		if current_area == cav_key and cav_floor == SEA_FLOOR and not leviathan_slain:
+			_wake_leviathan(cav_key)               # and up it comes
+	elif id == "leviathan_quiet":
+		if repair_view != null and not station_fixed.has("ponds"):
+			repair_view.open_at("ponds")           # S.A.R.A.'s repair page for the springs, there and then
 		_save_game()
 	elif id == "neutral_summit":
 		summit.done()                          # the banquet is eaten
@@ -7508,6 +7519,19 @@ func _debug_summit() -> void:
 	cutscene.play("neutral_summit")
 
 
+# Shift+F5: straight down to the sea's shore (cavern floor 45), with Zaas's call first again. Once it's dead, the
+# springs-door scene plays the next time you're in the Agri Complex in the day.
+func _debug_leviathan() -> void:
+	if cutscene == null or cutscene.running:
+		return
+	if leviathan_slain:
+		_toast("Debug: the Leviathan is already dead")
+		return
+	caverns_open = true
+	events_seen.erase("leviathan_heard")
+	_enter_cavern(SEA_FLOOR)
+
+
 func _debug_springs() -> void:
 	if not station_fixed.has("ponds"):
 		station_fixed.append("ponds")
@@ -8146,6 +8170,8 @@ func _process(delta: float) -> void:
 			cutscene.play("annex_secret")
 		elif summit.due():
 			cutscene.play("neutral_summit")
+		elif _leviathan_quiet_due():
+			cutscene.play("leviathan_quiet")
 	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE
@@ -11521,7 +11547,10 @@ func _enter_cavern(n: int) -> void:
 		_radar_ping(n + 1)
 	elif not leviathan_slain:
 		randomize()
-		_wake_leviathan(key)
+		if events_seen.has("leviathan_heard"):
+			_wake_leviathan(key)
+		else:
+			cutscene.play("leviathan_heard")   # Zaas hears it wake, first; it comes up when the scene ends (2 Dec)
 	else:
 		randomize()
 		_toast("The water is still. Somewhere far out, something is not breathing.")
@@ -11760,9 +11789,16 @@ func _wake_leviathan(key: String) -> void:
 		"Its eyes are the colour of the power core. It has seen you."])
 
 
+# The morning after, or any time after: the first time you're in the Agri Complex once the Leviathan is dead, while
+# the springs are still sealed, 6 am to 8 pm (StoryScenes "leviathan_quiet", at the springs dome's north door).
+func _leviathan_quiet_due() -> bool:
+	return leviathan_slain and current_area == "agri" and not events_seen.has("leviathan_quiet") \
+		and not station_fixed.has("ponds") and minutes >= 6 * 60 and minutes < 20 * 60 \
+		and cutscene != null and not cutscene.running
+
+
 func _leviathan_slain() -> void:
-	leviathan_slain = true
-	send_mail("sara_ponds", 1)           # S.A.R.A.: the springs are quiet now, so she can repair the fish ponds
+	leviathan_slain = true               # S.A.R.A. says the sea is safe at the springs door: "leviathan_quiet" (2 Dec)
 	sfx("quest")
 	_money(500, "The Leviathan, defeated")
 	_say("Underground ocean", ["The Leviathan sinks back into the dark water, and does not rise again.",

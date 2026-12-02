@@ -12,8 +12,8 @@ extends RefCounted
 #   Plain ASCII only: the datapad font has no curly quotes, long dashes or accents (Cafe, not Café).
 # DATED: letters that come on a fixed day (day 1 is the first morning of the game).
 # Everything else is sent by the story, with main.gd send_mail(id, days): it comes with the post that many
-# mornings later. "vzzket_caverns" is sent when you finish Job's north tunnels (job_quest 5); "sara_ponds" when the
-# Leviathan is slain (the fish ponds can be repaired then: scripts/station_repair.gd).
+# mornings later. "vzzket_caverns" is sent when you finish Job's north tunnels (job_quest 5); "sara_ponds" was sent when the
+# Leviathan was slain, and is retired (RETIRED, below).
 #
 # Heart events send letters with a ["mail", id, days] step (scripts/heart_events.gd; 23 Nov, Zachary: "if it makes
 # sense in any of the previous arcs add and next morning get mail from the person or gifts. and keep in mind for
@@ -21,6 +21,10 @@ extends RefCounted
 # the event that sends them; a letter sent from inside a choice only comes if you made that choice.
 #
 # The wording of these letters is a first draft by Claude, for Zachary to change.
+
+# Letters no longer sent, kept so saves that already have them can still open them: S.A.R.A.'s "The springs are
+# quiet" is now said at the springs door (StoryScenes "leviathan_quiet", 2 Dec).
+const RETIRED := ["sara_ponds"]
 
 const LETTERS := {
 	"welcome": {

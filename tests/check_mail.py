@@ -87,6 +87,8 @@ def steps_of(node):
 sent = {}
 for lid in DATED:
     sent.setdefault(lid, []).append('day %s' % DATED[lid])
+for lid in mail.get('RETIRED', []):      # no longer sent; kept for saves that already have them
+    sent.setdefault(lid, []).append('retired')
 for ev_id, ev in heart['EVENTS'].items():
     for s in steps_of(ev.get('steps', [])):
         if s[0] == 'mail':

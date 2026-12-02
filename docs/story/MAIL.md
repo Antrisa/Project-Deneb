@@ -66,7 +66,7 @@ About one letter per arc, rarely two. A gift shouldn't repeat the event's own pe
 | The museum, 5 relics given | `tarbesh_museum_5` | Tar'Besh | Five cases | Cavern geode x3 |
 | The museum, 10 relics given | `tarbesh_museum_10` | Tar'Besh | Ten | Void sapphire |
 
-Upstream's own letters are unchanged: S.A.R.A.'s welcome (day 1), Vzz'ket's "The gate" (when Job's north tunnels are done), and S.A.R.A.'s notes on the storage dome and the fish ponds.
+Upstream's own letters are unchanged: S.A.R.A.'s welcome (day 1), Vzz'ket's "The gate" (when Job's north tunnels are done), and S.A.R.A.'s notes on the storage dome and the fish ponds. (Her fish ponds letter, "The springs are quiet" (`sara_ponds`), is retired from 2 Dec: she says it at the springs door instead, in the scene "leviathan_quiet". It stays in `mail_data.gd`, listed in `RETIRED`, so saves that already have it can open it.)
 
 ### Two-person job (`freya_pump`): after Freya's 2, The Stubborn Heating Pump
 

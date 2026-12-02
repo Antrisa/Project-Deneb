@@ -1144,6 +1144,63 @@ const SCENES := {
 			["wait", 0.3],
 		],
 	},
+	# The Leviathan (2 Dec; Zachary: "the name levaianthan is fine", and yes to a scene either side of the fight).
+	# Before: the first time you step onto the sea's shore (cavern floor 45), Zaas hears it wake through the
+	# hydrophones on the mine's flooded hatch and calls you; the Leviathan comes up when the scene ends (main.gd
+	# _enter_cavern, _heart_event_done). Lines are Claude's drafts.
+	"leviathan_heard": {
+		"who": "Zaas", "hearts": 0, "title": "Something in the Water",
+		"area": "here",
+		"steps": [
+			["wait", 0.5],
+			["say", "", ["The shaft opens onto a shore of black shingle. Beyond it, water: flat, dark, and further than your lamp can reach."]],
+			["sfx", "radio_static"],
+			["say", "Zaas", ["[shocked] {name}! Are you on the shore? Don't answer. Listen."], "Zaas (comm)"],
+			["say", "Zaas", ["My hydrophones are on the hatch at the bottom of the mine. Seven years I have listened to that heartbeat. Slow. Asleep.",
+				"It is not slow now. It woke when your boots touched the shingle."], "Zaas (comm)"],
+			["sfx", "hit"], ["shake", 0.15, 1.5], ["wait", 0.45], ["sfx", "hit"], ["shake", 0.15, 1.5],
+			["say", "", ["Under your feet, slow and much deeper than the water: a double thud. Then again, closer."]],
+			["say", "Merrow", ["Chief, give me that. {name}, it's coming up under you. Get your back to the rock and keep the water in front of you."],
+				"Merrow (comm)"],
+			["say", "Zaas", ["[sad] Be careful. Please. I wanted to meet my sea, not lose a friend to it."], "Zaas (comm)"],
+			["sfx", "radio_static"],
+			["emote", "player", "surprise"],
+		],
+	},
+	# After: the first time you're in the Agri Complex once it's dead (6 am to 8 pm, while the springs are still
+	# sealed), at the springs dome's north door: the pipes held all night, S.A.R.A.'s drone found nothing but water,
+	# the sea is safe, and her hot springs repair opens there and then (main.gd _leviathan_quiet_due,
+	# _heart_event_done). It takes the place of her letter "The springs are quiet" (mail_data.gd RETIRED).
+	"leviathan_quiet": {
+		"who": "Zaas", "hearts": 0, "title": "The Sea Is Quiet",
+		"area": "agri", "player": [71, 43, "d"],
+		"cast": [["Zaas", 72, 45, "d", "survey d"], ["Merrow", 70, 45, "d"]],
+		"steps": [
+			["wait", 0.5],
+			["say", "", ["Water ticks in the pipes behind the sealed springs dome. Zaas kneels at its door with his hydrophone pressed to the steel,",
+				"and Merrow is reading a pressure gauge with her nose almost on the glass."]],
+			["face", "Merrow", "player"],
+			["say", "Merrow", ["Held all night. Not one crack in the spring pipes. First time since I took this job."]],
+			["pose", "Zaas", ""], ["face", "Zaas", "player"],
+			["if", {"seen": "zaas_4"}, [
+				["say", "Zaas", ["[happy] Listen, {name}. Only tide. The heartbeat is gone. It is just a sea now. My sea."]],
+			], [
+				["say", "Zaas", ["[happy] Listen, {name}. Only tide, under all that rock. Nothing else breathing down there. Just a sea."]],
+			]],
+			["sfx", "sara_holo"],
+			["sara", "place", 73, 45],
+			["sara", "greeting"],
+			["say", "Sara", ["I sent a drone down the spring pipes at four this morning, all the way to the shore. Nothing moved but the water."], "S.A.R.A."],
+			["sara", "clasp_hands"],
+			["say", "Sara", ["The sea is safe, {name}. You made it safe.",
+				"So I can finally repair the hot springs and the fish ponds. This dome has been sealed since before the first transport came down."],
+				"S.A.R.A."],
+			["say", "Merrow", ["[happy] A warm bath. On this rock. I'll believe it when I'm sitting in it."]],
+			["say", "Zaas", ["[love] And then fish. Real fish, swimming in real water."]],
+			["sara", "explain"],
+			["say", "Sara", ["It isn't cheap, I'm afraid. Here's what it needs."], "S.A.R.A."],
+		],
+	},
 	# The Neutral Zone Summit (2 Dec; scripts/summit.gd): the epilogue after the vision. The hotel dining room, three
 	# envoys and three claims; for each you choose who speaks for the Landing, and a speaker at 6 hearts or more wins
 	# it outright. There is no bad ending: the charter is always signed. Envoys and lines are Claude's drafts; the
