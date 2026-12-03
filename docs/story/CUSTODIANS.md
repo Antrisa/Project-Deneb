@@ -90,7 +90,8 @@ Zachary, 2 Dec: "classic boss fight, mainly it will throw rocks at you that you 
 - **Treasure floors** (Zachary: "like stardew every 10th floor you get a tresure room", then "no scripted loot, boots, chest, ring, blaster"): cavern floors 10, 20, 30 and 40 have no creatures or rock, a Navy survey cache near the ladder and the shaft already open. Survey boots (10), survey armour (20), the Leech ring (30) and the blaster pistol (40).
 - **The fight** (`scripts/leviathan_boss.gd`): it never leaves the water. It throws rocks (shadows show where they land) that only the blaster can answer; dives and sends tentacles up from four tide pools (melee a stunned tentacle for triple damage); and from half health beats the roof so rocks fall across the shore. 80 health alone, 2 hearts a hit.
 - **Winning:** as before: 500 credits, a Leviathan scale at the water's edge, the stair to the lake opens, and "The Sea Is Quiet" follows.
-- **Not yet:** co-op for the fight (next), and the artist's art (Claude's stand-ins until then).
+- **Co-op** (3 Dec, `c228548`): one fight on both screens, 120 health together, aimed at either of you; each of you gets a scale, the XP and your own cache loot, and the credits are paid once. Details in `echo-landing-leviathan-fight.md` section 5.
+- **Not yet:** the artist's art (Claude's stand-ins until then).
 
 ## What's built (24 Nov)
 
