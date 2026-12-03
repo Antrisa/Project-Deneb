@@ -329,6 +329,9 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- starting and ending
 
+const COOP_BOSS_HULL := 1.25     # a boss's hull in a co-op fight (Zachary, 3 Dec)
+
+
 # fight: {"enemy": id, "story": bool, "uplink": bool, "tutorial": bool}. hull_now: your hull coming in.
 func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	fight = new_fight
@@ -413,6 +416,10 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	foe_id = str(fight["enemy"])
 	foe = ShipData.enemy(foe_id)
 	e_hull_max = int(foe["hull"])
+	# Co-op (Zachary, 3 Dec): "for the boss fights in co op runs they have 125% health" (main.gd _begin_fight marks
+	# them: the story fights, the stronghold and the Nest)
+	if bool(fight.get("coop", false)) and bool(fight.get("boss", false)):
+		e_hull_max = int(ceil(e_hull_max * COOP_BOSS_HULL))
 	e_hull = e_hull_max
 	e_sys = _make_systems(foe["systems"])
 	e_layers = _layers_of(e_sys)
@@ -4506,7 +4513,7 @@ func _coop_frame(delta: float) -> void:
 		_coop_result = result
 		if result == "lost" or result == "fled":
 			_coop_send("out", [result])
-		elif coop_host and (result == "won" or result == "escaped" or result == "spared"):
+		elif coop_host and (result == "won" or result == "escaped" or result == "spared" or result == "break"):
 			_coop_send("result", [result, e_hull, result_text, captured])
 	_coop_t -= delta
 	if _coop_t <= 0.0:
@@ -4803,6 +4810,11 @@ func _coop_take_result(what: String, hull_left: int, words: String, was_captured
 			result_text = words
 			end_timer = 1.4
 			world.sfx("coin")
+		"break":                         # a story break (Ana's fight, 3 Dec): main.gd carries the story on
+			result = "break"
+			_end_boarding(false)
+			result_text = words
+			end_timer = 1.0
 
 
 # Your partner's ship has left the fight (beaten, folded away, or their game has gone). You fight on; a guest's

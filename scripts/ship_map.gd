@@ -31,6 +31,7 @@ var open := false
 var route: Array = []
 var at := -1                       # the stop the ship is at; -1 is the Landing
 var show_route := true             # false while S.A.R.A. is still asking for help
+var story_votes := false           # co-op: the first flight's locked route, flown together: jumps are votes (3 Dec)
 var title := ""
 var on_jump: Callable = Callable()
 var moving := 0.0                  # 0..1 while the ship travels to the next stop
@@ -97,6 +98,7 @@ func close() -> void:
 	on_jump = Callable()
 	on_fold = Callable()
 	free = false
+	story_votes = false
 
 
 # The stops linked to the one you're at (from the Landing: the first ring).
@@ -199,15 +201,20 @@ func _process(delta: float) -> void:
 func handle_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") or event.is_action_pressed("use"):
 		if _coop():
-			if target >= 0 and moving == 0.0:
-				world.link.vote("stop/%d" % target)
+			if _vote_target() >= 0 and moving == 0.0 and show_route:
+				world.link.vote("stop/%d" % _vote_target())
 			return
 		jump()
 
 
-# On a co-op run, clicks are votes (scripts/net.gd).
+# On a co-op run, clicks are votes (scripts/net.gd). Also on the first flight flown together (story_votes): the
+# route is locked, so the only vote is the next stop on it.
 func _coop() -> bool:
-	return free and world.link != null and world.link.coop_run
+	return (free or story_votes) and world.link != null and world.link.coop_run
+
+
+func _vote_target() -> int:
+	return target if free else next_index()
 
 
 func _click(id: String, _p: Vector2, button: int) -> void:
@@ -246,8 +253,9 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		# free flight: click a linked stop to pick it, click it again (or Jump, or E) to go
 		var i: int = int(id.get_slice("/", 1))
 		if _coop():
-			if moving == 0.0:
-				target = i
+			if moving == 0.0 and (free or (i == next_index() and show_route)):
+				if free:
+					target = i
 				world.link.vote("stop/%d" % i)
 			return
 		if target == i:
@@ -258,8 +266,8 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		return
 	if id == "jump" or id == "stop":
 		if _coop():
-			if target >= 0 and moving == 0.0:
-				world.link.vote("stop/%d" % target)
+			if _vote_target() >= 0 and moving == 0.0 and show_route:
+				world.link.vote("stop/%d" % _vote_target())
 			return
 		jump()
 
@@ -595,6 +603,8 @@ func _paint_side(n: int) -> void:
 				hint = "You've come apart. Pick the next stop together and you meet up there."
 			elif int(world.fuel) <= 0:
 				hint = "Out of fuel: you ride your partner's fold wake while they have some."
+	elif _coop():
+		hint = "Together: click the stop with the gold ring to vote for it. You jump once you both have."
 	if not show_route:
 		hint = "S.A.R.A. is calling."
 	elif n < 0:

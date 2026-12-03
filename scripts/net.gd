@@ -748,6 +748,11 @@ func _run_ready(id: int, on: bool, rings: int) -> void:
 		run_ready.erase(id)
 		_ready_rings.erase(id)
 	world._toast("Co-op run: %d/2 ready" % run_ready.size())
+	if mode == "host" and run_ready.size() >= 2 and int(world.flights) < 2:
+		# the story's first two flights, flown together (3 Dec; Zachary: "since they introduce new villigers i think
+		# we have to make them co op"): the first flight's locked route, or Ana's ambush (main.gd coop_story_flight)
+		_story_begin.rpc(int(world.flights), randi())
+		return
 	if mode == "host" and run_ready.size() >= 2:
 		var reach := 5                   # as far out as the smaller tank reaches
 		for id2 in run_ready:
@@ -771,6 +776,21 @@ func _run_begin(stops: Array, run_seed: int, rings: int) -> void:
 	world._toast("Co-op run! Click a stop to vote for it; you jump once you both pick the same one.")
 	if int(world.own_rings()) > rings:
 		world._toast("Rings 1 to %d are open: as far as your partner's tank reaches." % rings)
+
+
+@rpc("authority", "call_local", "reliable")
+func _story_begin(which: int, run_seed: int) -> void:
+	run_ready = {}
+	_ready_rings = {}
+	votes = {}
+	_vote_fuel = {}
+	apart = false
+	own_pay = false
+	coop_run = true
+	run_rings = 1
+	partner_cursor = Vector2(-99, -99)
+	world.run_rng.seed = run_seed
+	world.coop_story_flight(which)
 
 
 func vote(what: String) -> void:

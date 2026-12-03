@@ -3866,6 +3866,21 @@ func _launch_console() -> void:
 		_say("Launch control", ["The launch doors won't open for a ship that can't fly.", "Tikka is still repairing yours."])
 	elif ship_hull <= 0:
 		_say("Launch control", ["[sad] The board shows your ship in red from nose to engines.", "Freya can patch her up before she flies again."])
+	elif link != null and link.together() and link.am_ready():
+		_say("Launch control", ["Ready to fly with your partner (%d/2). Waiting for them at their launch control." % link.run_ready.size()],
+			Callable(link, "set_run_ready").bind(false), "Cancel co-op", Callable(), "Keep waiting")
+	elif flights < 2 and link != null and link.together():
+		# the story's first two flights, alone or together (3 Dec: coop_story_flight)
+		var solo := Callable(self, "_second_flight") if flights == 1 else Callable(self, "_lift_off" if said_goodbye else "_send_off")
+		var lines: Array = ["The board shows your ship in green.",
+			"Fly this one alone, or wait for your partner and fly it together (%d/2 ready)?" % link.run_ready.size()]
+		if flights == 0 and not said_goodbye:
+			lines = ["The board shows your ship in green. The launch doors are waiting on your code.",
+				"Once you go, you're gone. Have you said your goodbyes?",
+				"Alone, or with your partner (%d/2 ready)?" % link.run_ready.size()]
+		elif flights == 0:
+			lines[0] = "The Chernobog are still out there, and the Landing is still in their way."
+		_say("Launch control", lines, solo, "Fly solo", Callable(link, "set_run_ready").bind(true), "Fly together")
 	elif flights == 0 and not said_goodbye:
 		_say("Launch control", ["The board shows your ship in green. The launch doors are waiting on your code.",
 			"Once you go, you're gone. Have you said your goodbyes?", "Take her out?"],
@@ -3875,9 +3890,6 @@ func _launch_console() -> void:
 			Callable(self, "_lift_off"), "Launch")
 	elif flights == 1:
 		_say("Launch control", ["The board shows your ship in green.", "Take her out?"], Callable(self, "_second_flight"), "Launch")
-	elif link != null and link.together() and link.am_ready():
-		_say("Launch control", ["Ready for a co-op run (%d/2). Waiting for your partner at their launch control." % link.run_ready.size()],
-			Callable(link, "set_run_ready").bind(false), "Cancel co-op", Callable(), "Keep waiting")
 	elif link != null and link.together():
 		# co-op (29 Nov): fly alone, or ready up and go out together once your partner is ready too
 		_say("Launch control", ["The board shows your ship in green. Fuel: %d cells." % fuel,
@@ -3999,6 +4011,8 @@ func coop_act(what: String, act_seed: int = 0, sync: Dictionary = {}) -> void:
 
 # Host: the run as it stands, to go out with a jump you both voted for.
 func coop_sync() -> Dictionary:
+	if story_flight >= 0:
+		return {}                    # (the first flight's route is fixed: nothing to put right)
 	var marks := RandomNumberGenerator.new()      # (its own numbers: both games' run_rng must stay in step)
 	marks.seed = run_stop * 7919 + run_stops.size()
 	for q in _partner_quests():
@@ -4110,6 +4124,9 @@ func coop_fight_from_host(base: Dictionary) -> void:
 	if link == null or not link.coop_run or link.apart:
 		return
 	if battle.open:
+		if story_flight >= 0 and battle.result != "":
+			coop_fight_base = base       # (a story fight just ended and its scene is still up: the next one waits for it)
+			return
 		# you're still in a fight of your own: the two games have come apart. The host fights this one alone.
 		link.set_apart("the guest's game was still in another fight")
 		return
@@ -4341,12 +4358,16 @@ func _run_fight(enemy_id: String) -> void:
 # two games have come apart, each fights its own until the next stop you both pick.) after: which of the
 # functions below takes the result, "run" (_after_run_fight) or "nest" (_after_nest_fight); it goes with the
 # fight, so a guest's game pulled into it knows too.
+const COOP_BOSSES := ["ivan_flagship", "ana_corsair", "loyalist_gunship", "pirate_stronghold", "rabble_nest"]
+
+
 func _begin_fight(base: Dictionary, after: String) -> void:
 	var enemy_id: String = str(base["enemy"])
 	base["after"] = after
 	if link != null and link.coop_run and not link.apart:
 		base["coop"] = true
 		base["boards"] = _enemy_boards(enemy_id)     # their pods go for whichever of the two ships has a crew
+		base["boss"] = COOP_BOSSES.has(enemy_id)    # 125% hull together (Zachary, 3 Dec)
 		if link.is_host():
 			base["seed"] = randi()
 			run_rng.seed = int(base["seed"])
@@ -4361,8 +4382,12 @@ func _begin_fight(base: Dictionary, after: String) -> void:
 	battle.start(_my_fight(base), _fight_after(after), ship_hull)
 
 
+const FIGHT_AFTER := {"nest": "_after_nest_fight", "picket": "_after_picket", "ivan": "_after_ivan", "ana": "_after_ana",
+	"loyalists": "_after_loyalists"}
+
+
 func _fight_after(after: String) -> Callable:
-	return Callable(self, "_after_nest_fight" if after == "nest" else "_after_run_fight")
+	return Callable(self, str(FIGHT_AFTER.get(after, "_after_run_fight")))
 
 
 func _after_run_fight(result: String, hull_left: int) -> void:
@@ -4652,6 +4677,7 @@ func _home_at_eight() -> void:
 			link.clock_to_eight()      # the host keeps the clock
 		else:
 			home_clock()
+	story_flight = -1
 	if link != null:
 		link.leave_run()               # co-op: your partner flies on alone
 
@@ -5091,10 +5117,44 @@ func _send_off_sara() -> void:
 	_say_then(Callable(self, "_lift_off"))
 
 
+# ---------------------------------------------------------------- the story's flights together (3 Dec)
+# Zachary, 3 Dec: "since they introduce new villigers i think we have to make them co op". Both ready at launch
+# control (scripts/net.gd _story_begin): the first flight's locked route, jumps voted as on a co-op run, its two
+# fights (the picket, Ivan) one enemy for both ships; or the second flight, Ana and then her loyalists. Bosses have
+# 125% hull in co-op (ship_battle.gd COOP_BOSS_HULL). Alone, the flights are as before.
+var story_flight := -1               # the story flight you're flying together (0 or 1), -1 when not
+
+
+func coop_story_flight(which: int) -> void:
+	story_flight = which
+	if which == 0:
+		if said_goodbye:
+			_lift_off()
+		else:
+			_send_off()
+	else:
+		_second_flight()
+
+
+func _story_coop() -> bool:
+	return story_flight >= 0 and link != null and link.coop_run and not link.apart
+
+
+# A story fight: one enemy for both ships if you're flying it together, otherwise as it always was.
+func _story_fight(base: Dictionary, after: String) -> void:
+	if _story_coop():
+		if battle.open:
+			battle.close()             # (Ana's loyalists come straight after her: the co-op fight needs a fresh start)
+		_begin_fight(base, after)
+	else:
+		battle.start(base, _fight_after(after), ship_hull)
+
+
 func _lift_off() -> void:
 	fuel = maxi(fuel, ShipData.FIRST_FLIGHT_FUEL)
 	sfx("launch")
 	ship_map.open_route(ShipData.FIRST_FLIGHT, -1, Callable(self, "_arrive"), false, "First flight")
+	ship_map.story_votes = _story_coop()
 	_say("Sara", [
 		"You're clear of the crater. The fold drive is spinning up. Safe travels...",
 		"[surprised] Station alert. Station alert. Ships coming round the gas giant, Chernobog markings, a whole pack of them.",
@@ -5301,7 +5361,7 @@ func apply_space_effects(effects: Array) -> Dictionary:
 
 func _stop_fight(stop: Dictionary) -> void:
 	ship_map.visible = false
-	battle.start({"enemy": str(stop["enemy"]), "story": true, "tutorial": true, "player_def": _ship_def("starter"), "backdrop": "ringed_planet"}, Callable(self, "_after_picket"), ship_hull)
+	_story_fight({"enemy": str(stop["enemy"]), "story": true, "tutorial": true, "player_def": _ship_def("starter"), "backdrop": "ringed_planet"}, "picket")
 	_say("Sara", [
 		"That's a Chernobog Cutter, scouting ahead of the others. You'll have to go through it.",
 		"Space pauses the fight. You can give every order while it's paused.",
@@ -5321,7 +5381,7 @@ func _hold_battle() -> void:
 func _flight_reward(enemy_id: String) -> void:
 	var reward: Array = ShipData.REWARDS.get(enemy_id, [0, {}])
 	var cash: int = int(reward[0])
-	if cash > 0:
+	if cash > 0 and _run_scrip_mine():     # (together, the shared money is paid once, on the host's game)
 		_money(cash, "Salvage from the fight")
 	var loot: Dictionary = reward[1]
 	var got := PackedStringArray()
@@ -5347,7 +5407,7 @@ func _after_picket(result: String, hull_left: int) -> void:
 
 func _stop_ivan(stop: Dictionary) -> void:
 	ship_map.visible = false
-	battle.start({"enemy": str(stop["enemy"]), "story": true, "uplink": true, "player_def": _ship_def("starter"), "backdrop": "eclipse"}, Callable(self, "_after_ivan"), ship_hull)
+	_story_fight({"enemy": str(stop["enemy"]), "story": true, "uplink": true, "player_def": _ship_def("starter"), "backdrop": "eclipse"}, "ivan")
 	_say("Ivan", [
 		"[angry] You. The one who got away from me at the jump.",
 		"I'll take that station apart plate by plate, and you can watch from what's left of your ship.",
@@ -5441,7 +5501,7 @@ func _ship_lost() -> void:
 
 func _second_flight() -> void:
 	sfx("launch")
-	battle.start({"enemy": "ana_corsair", "story": true, "player_def": _ship_def("starter"), "backdrop": "comet"}, Callable(self, "_after_ana"), ship_hull)
+	_story_fight({"enemy": "ana_corsair", "story": true, "player_def": _ship_def("starter"), "backdrop": "comet"}, "ana")
 	_say("Sara", [
 		"You're clear of the crater. Where are we headed today?",
 		"[surprised] Wait. Something just dropped out of fold right on top of you. Chernobog colours.",
@@ -5481,7 +5541,7 @@ func _loyalists_speak() -> void:
 
 
 func _loyalist_fight() -> void:
-	battle.start({"enemy": "loyalist_gunship", "story": true, "player_def": _ship_def("starter"), "backdrop": "moons"}, Callable(self, "_after_loyalists"), ship_hull)
+	_story_fight({"enemy": "loyalist_gunship", "story": true, "player_def": _ship_def("starter"), "backdrop": "moons"}, "loyalists")
 	_say("Sara", [
 		"[surprised] A gunship just undocked from her. They've shot out her engines and they're coming for you.",
 		"Ana's ship is adrift. Deal with them first.",
