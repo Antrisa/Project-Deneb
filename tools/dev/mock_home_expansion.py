@@ -1,16 +1,23 @@
-"""Mock-up: your flat with a master bedroom and a child's room (3 Dec 2026).
+"""Mock-up: your flat growing to the right, a master bedroom, a spouse's room and a child's room (3 Dec 2026).
 
-Zachary: "we should add a home expansion mechanic like stardew where you can only getr married once you build a
-bigger house with a master bedroom and then can buy another room for children". Then: ordered from S.A.R.A. (Tobbin
-does the furniture), the master bedroom first, the child's room after; 10,000 and 30,000 credits and materials,
-three days each; each player does their own flat.
+Zachary, 3 Dec: "we should add a home expansion mechanic like stardew where you can only getr married once you build
+a bigger house with a master bedroom and then can buy another room for children". Then: ordered from S.A.R.A.
+(Tobbin does the furniture), the master bedroom first, the child's room after; each player does their own flat;
+"have the home get physically bigger with the upgrade not just unlocking a room, and dont make it just a giant
+rectable". Third pass, after the second mock-up: "maybe not on the south side where the door is, add like a hallway
+extension to the right side, and the master bedroom shoudlent be another room it hsould expand and add more detail
+to your bedroom, then like stardew when your spouse moved in add a room with details about your spouse."
 
-The flat grows south. Everything you have now keeps its place: the open room's south wall gets two sealed doors and
-the front door moves to the end of a short entrance hall between them. Behind the left door is the master bedroom,
-behind the right one the child's room; each opens when S.A.R.A.'s crew has finished it.
+So the flat grows east, through its right-hand wall, and nothing moves to the south:
+1. Master bedroom: your bedroom is knocked through into the washroom beside it and gets a double bed and more
+   furniture. A hall is built out of the right-hand wall of the living room, with a new, bigger washroom off it.
+2. Your spouse moves in (free, as in Stardew): the hall goes on to a room of their own, full of their things.
+3. Child's room: off the hall, on its south side.
+Every new room's outer corner is cut at 45 degrees, and each sits at a different height, so the outline steps.
+Everything already in the flat keeps its tile (the map only grows to the right).
 
-This draws the flat with the game's own floor and wall bakers and prop pictures, at three stages, side by side.
-Nothing in the game changes: the layout goes into tools/residences.py once Zachary has approved it.
+This draws the flat with the game's own floor and wall bakers and prop pictures. Nothing in the game changes: the
+layout goes into tools/residences.py once Zachary has approved it.
 
 Run: python3 -I tools/dev/mock_home_expansion.py out_dir
 """
@@ -31,19 +38,39 @@ import warm_shift  # noqa: E402
 
 PX = 24
 ART = os.path.join(ROOT, "art", "lunar")
-DOOR_MASTER, DOOR_CHILD = (7, 24), (22, 24)
+W_NEW = 50
 
-# The flat's footprint grows with each upgrade (Zachary, 3 Dec: "have the home get physically bigger with the
-# upgrade not just unlocking a room, and dont make it just a giant rectable"): each room is a wing built out from
-# the open room, the master bedroom down and to the west of the front door, the child's room down and to the east,
-# their outer corners cut at 45 degrees. The front door stays where it is, in the notch between them.
-H_NEW = 36
-MASTER_ROOM = (3, 11, 25, 32, "h", DOOR_MASTER, "left")      # interior x0, x1, y0, y1, floor, door, cut corner
-CHILD_ROOM = (20, 25, 25, 31, "j", DOOR_CHILD, "right")       # smaller, so the front door has room
-MASTER = [["bed_double", 4, 25, 3, 3], ["wardrobe", 9, 25, 2, 3], ["dresser", 9, 29, 2, 2],
-          ["rug_berry", 5, 29, 3, 2], ["tree_tub", 3, 27, 1, 2]]
-CHILD = [["bed", 20, 25, 2, 3], ["star_chart", 24, 25, 2, 3], ["footlocker", 20, 29, 2, 1],
-         ["hologame", 22, 29, 2, 2]]
+# The hall: through the living room's right-hand wall (x 26-27), two tiles tall, rows 14-15.
+HALL_Y = (14, 15)
+HALL_END = {1: 35, 2: 45, 3: 45}                    # its last floor column at each stage
+# rooms: interior x0, x1, y0, y1, floor, door (in the hall's wall), the corner cut at 45 degrees
+WASHROOM = (28, 35, 6, 12, "t", (31, 13), "top_right")
+SPOUSE_ROOM = (38, 45, 3, 12, "h", (41, 13), "top_right")
+CHILD_ROOM = (33, 41, 17, 22, "j", (37, 16), "bottom_right")
+
+# The master bedroom: the old bedroom (x 3-15) and the old washroom (x 17-25) as one room.
+MASTER = [["dresser", 3, 3, 2, 2], ["wardrobe", 6, 2, 2, 3], ["clothes", 9, 3, 3, 2],
+          ["bedside_lamp", 12, 3, 1, 2], ["bed_double", 13, 3, 3, 3], ["bedside_lamp", 16, 3, 1, 2],
+          ["rug_berry", 13, 7, 3, 2], ["laundry_basket", 18, 4, 1, 1], ["books", 22, 3, 2, 2],
+          ["potted_plant", 25, 3, 1, 2], ["armchair", 21, 7, 2, 2], ["bedside_lamp", 23, 7, 1, 2],
+          ["plants", 3, 8, 3, 2], ["tree_tub", 9, 8, 1, 2], ["footlocker", 13, 6, 2, 1]]
+WASH = [["shower", 28, 6, 2, 3], ["bath_sink", 30, 6, 1, 2], ["toilet", 32, 6, 1, 2], ["washer", 28, 10, 2, 2],
+        ["laundry_basket", 30, 11, 1, 1], ["potted_plant", 34, 10, 1, 2]]
+HALL = [["tree_tub", 35, 14, 1, 2]]          # (the hall's end, before it goes on to a spouse's room)
+# What a spouse's room holds: their own things (four examples here; every spouse would get one)
+SPOUSE_THINGS = {
+    "Freya (engineer)": [["tinker_bench", 38, 3, 3, 3], ["work_light", 41, 3, 1, 2], ["tool_wall", 42, 5, 3, 3],
+                         ["parts_shelf", 38, 8, 3, 3], ["toy_rocket", 41, 9, 1, 2], ["armchair", 43, 10, 2, 2]],
+    "Job (miner)": [["workbench", 38, 3, 3, 2], ["ore_cart", 41, 3, 2, 2], ["work_light", 44, 6, 1, 2],
+                    ["ore_pile", 38, 8, 3, 2], ["crystal_cluster", 42, 8, 2, 2], ["armchair", 43, 10, 2, 2]],
+    "Jasper (cook)": [["kitchen_stove", 38, 3, 2, 2], ["side_counter", 40, 3, 1, 2], ["paris_pictures", 42, 5, 3, 2],
+                      ["cafe_table", 39, 8, 2, 2], ["chair_e", 38, 8, 1, 2], ["menu_board", 43, 8, 2, 3],
+                      ["potted_plant", 41, 3, 1, 2]],
+    "Evarra (gardener)": [["planter_long", 38, 3, 4, 2], ["seed_rack", 43, 5, 2, 2], ["garden_tools", 38, 8, 2, 2],
+                          ["lumen_fern", 41, 8, 1, 2], ["flowers", 42, 8, 4, 3]],
+}
+CHILD = [["bed", 33, 17, 2, 3], ["toy_rocket", 35, 17, 1, 2], ["star_chart", 39, 17, 2, 3],
+         ["footlocker", 33, 21, 2, 1], ["hologame", 36, 20, 2, 2]]
 
 
 def load_map():
@@ -56,44 +83,71 @@ def load_map():
     return d["AREAS"]["aptPlayer"]["floor"], d["AREA_PROPS"]["aptPlayer"]
 
 
-def wing(out, room):
-    """A wing below the open room: its own walls two tiles thick (as the flat's), the wall it shares with the open
-    room one tile (its face seen from inside), and the outer bottom corner cut at 45 degrees, walls and all."""
-    x0, x1, y0, y1, ch, door, cut = room
-    for y in range(y0 - 1, y1 + 3):
+def walls_round(out, x0, x1, y0, y1):
+    """Walls two tiles thick round an interior, wherever there's nothing yet."""
+    for y in range(y0 - 2, y1 + 3):
         for x in range(x0 - 2, x1 + 3):
             if out[y][x] == "~":
                 out[y][x] = "#"
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            out[y][x] = ch
-    for x in range(x0, x1 + 1):
-        out[y0 - 1][x] = "W"
-    out[door[1]][door[0]] = "o"
-    # the 45-degree cut: three tiles of floor, then the walls follow it, and the void outside them
-    cx = x0 if cut == "left" else x1
-    sx = 1 if cut == "left" else -1
+
+
+def cut(out, room):
+    """The room's outer corner at 45 degrees: three tiles of floor become wall, the walls follow, void outside."""
+    x0, x1, y0, y1 = room[:4]
+    corner = room[6]
+    cx, ix = (x1, -1) if corner.endswith("right") else (x0, 1)
+    cy, iy = (y0, 1) if corner.startswith("top") else (y1, -1)
     for k in range(3):
         for j in range(3 - k):
-            out[y1 - k][cx + sx * j] = "#"
-    ox = x0 - 2 if cut == "left" else x1 + 2
+            out[cy + iy * k][cx + ix * j] = "#"
+    ox, oy = cx - ix * 2, cy - iy * 2
     for k in range(4):
         for j in range(4 - k):
-            out[y1 + 2 - k][ox + sx * j] = "~"
+            out[oy + iy * k][ox + ix * j] = "~"
+
+
+def faces(out):
+    """A wall with floor straight below it shows its face."""
+    floor = set("hjoktW") - {"W"}
+    for y in range(len(out) - 1):
+        for x in range(len(out[0])):
+            if out[y][x] == "#" and out[y + 1][x] in floor:
+                out[y][x] = "W"
 
 
 def stage(rows, n):
-    """The flat at upgrade n: 0 as it is now, 1 with the master bedroom wing, 2 with the child's room wing too."""
-    W = len(rows[0])
-    out = [list(r) for r in rows[:-1]]
-    while len(out) < H_NEW:
-        out.append(list("~" * W))
-    if n >= 1:
-        wing(out, MASTER_ROOM)
-    if n >= 2:
-        wing(out, CHILD_ROOM)
+    """The flat at upgrade n: 0 as it is now, 1 master bedroom (and the hall), 2 the spouse's room, 3 the child's."""
+    out = [list(r) + ["~"] * (W_NEW - len(r)) for r in rows]
     if n == 0:
-        out = out[:len(rows)]
+        return ["".join(r[:len(rows[0])]) for r in out]
+    # the master bedroom: the wall between bedroom and washroom goes, the second door is walled up
+    for y in range(3, 11):
+        for x in range(16, 26):
+            out[y][x] = "h"
+    out[2][16] = "W"
+    out[11][21] = "W"
+    # the hall, through the living room's right-hand wall
+    end = HALL_END[n]
+    walls_round(out, 26, end, HALL_Y[0], HALL_Y[1])
+    for y in HALL_Y:
+        for x in range(26, end + 1):
+            out[y][x] = "o"
+    rooms = [WASHROOM] + ([SPOUSE_ROOM] if n >= 2 else []) + ([CHILD_ROOM] if n >= 3 else [])
+    for room in rooms:
+        x0, x1, y0, y1, ch, door, _ = room
+        walls_round(out, x0, x1, y0, y1)
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                out[y][x] = ch
+        cut(out, room)
+    for y in range(len(out)):
+        for x in range(len(out[0])):
+            if out[y][x] == "W":
+                out[y][x] = "#"
+    faces(out)
+    for room in rooms:
+        dx, dy = room[5]
+        out[dy][dx] = "o"
     return ["".join(r) for r in out]
 
 
@@ -120,31 +174,53 @@ def render(rows, props, people=()):
     return Image.alpha_composite(canvas, top)
 
 
+def sheet_of(panels, cols, k, out_path, title_h=110):
+    pw = max(int(im.width * k) for _, _, im in panels)
+    ph = max(int(im.height * k) for _, _, im in panels)
+    rows_n = (len(panels) + cols - 1) // cols
+    sheet = Image.new("RGBA", (cols * (pw + 20) + 20, rows_n * (ph + title_h + 20) + 10), (30, 26, 36, 255))
+    d = ImageDraw.Draw(sheet)
+    bold = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
+    small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 14)
+    for i, (title, note, im) in enumerate(panels):
+        x = 20 + (i % cols) * (pw + 20)
+        y = 10 + (i // cols) * (ph + title_h + 20)
+        sheet.alpha_composite(im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS), (x, y + title_h))
+        d.text((x, y + 10), title, font=bold, fill=(255, 236, 200))
+        d.multiline_text((x, y + 40), note, font=small, fill=(220, 210, 200), spacing=4)
+    sheet.save(out_path)
+    print("wrote", out_path, sheet.size)
+
+
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out_dir, exist_ok=True)
     rows, props = load_map()
-    bold = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
-    small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 15)
+    old_bedroom = {"Your bed", "Your wardrobe", "Footlocker", "Armchair", "Plant", "Shower", "Toilet", "Washbasin"}
+    kept = [p for p in props if not (p[5] in old_bedroom and p[2] < 11)]
     you = ("player.png", 1, 14.5, 23.0)
+    freya = SPOUSE_THINGS["Freya (engineer)"]
     panels = [
         ("1. As it is now", "The flat you start in.", render(stage(rows, 0), props, [you])),
-        ("2. Master bedroom (10,000)", "A new wing out to the south-west. S.A.R.A.'s crew build\nit; Tobbin makes the bed and wardrobe. Needed to marry.",
-         render(stage(rows, 1), props + MASTER, [you])),
-        ("3. Child's room (30,000)", "A second, smaller wing to the south-east: a child's\nbed, a toy chest, a star chart and a holo-game.",
-         render(stage(rows, 2), props + MASTER + CHILD, [you])),
+        ("2. Master bedroom (10,000)",
+         "Your bedroom is knocked through into the washroom: a double bed,\nnightstands, a dresser, a clothes rail, a reading corner."
+         "\nA hall goes out of the living room's right-hand wall to a\nnew washroom. Needed to marry.",
+         render(stage(rows, 1), kept + MASTER + WASH + HALL, [you])),
+        ("3. Your spouse moves in (free)",
+         "As in Stardew: the hall goes on to a room of their own, with\ntheir things in it. Here Freya's: a tinker bench, her tool"
+         "\nwall, a parts shelf, a model ship. Each spouse's is different.",
+         render(stage(rows, 2), kept + MASTER + WASH + freya, [you])),
+        ("4. Child's room (30,000)",
+         "Off the hall, on its south side: a child's bed, a toy rocket,\na star chart, a toy chest and a holo-game.",
+         render(stage(rows, 3), kept + MASTER + WASH + freya + CHILD, [you])),
     ]
-    k = 0.75
-    pw, ph = int(panels[2][2].width * k), int(panels[2][2].height * k)
-    sheet = Image.new("RGBA", (pw * 3 + 80, ph + 130), (30, 26, 36, 255))
-    d = ImageDraw.Draw(sheet)
-    for i, (title, note, im) in enumerate(panels):
-        x = 20 + i * (pw + 20)
-        sheet.alpha_composite(im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS), (x, 110))
-        d.text((x, 18), title, font=bold, fill=(255, 236, 200))
-        d.multiline_text((x, 52), note, font=small, fill=(220, 210, 200), spacing=4)
-    sheet.save(os.path.join(out_dir, "home_expansion.png"))
-    print("wrote", os.path.join(out_dir, "home_expansion.png"), sheet.size)
+    sheet_of(panels, 2, 0.5, os.path.join(out_dir, "home_expansion.png"))
+    # the spouse's room for four of them, cropped to the room
+    crops = []
+    for name, things in SPOUSE_THINGS.items():
+        im = render(stage(rows, 2), kept + MASTER + WASH + things)
+        crops.append((name, "", im.crop((35 * PX, 0, 49 * PX, 18 * PX))))
+    sheet_of(crops, 4, 0.75, os.path.join(out_dir, "home_expansion_spouse_rooms.png"), title_h=44)
 
 
 if __name__ == "__main__":
