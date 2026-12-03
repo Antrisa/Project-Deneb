@@ -855,6 +855,7 @@ Tick what you want. **Built** means it's in the game now; **Agreed** means you'v
 - **Store Systems tab:** a system level for Scrip only, at 1.6x the parts' worth plus Freya's price.
 - **Crew skills:** hired hands get up to +50% at repairing (2% a repair) and fighting (over 3 minutes of fights); shown on the Crew tab.
 - **Freya and Ana cross:** knocked out on a run, the next time you talk to them (that day or the next) they're cross, -2 friendship, and they stay home until you ask again.
+- **Two enemy ships (co-op runs only, 3 Dec, `89cc1f7`).** An ordinary fight on a co-op run sometimes brings a second ship of the same lot: 10% on ring 1, 30% on ring 2, 35% on ring 3, 50% on ring 4, 75% on the outermost ring the run reaches (`ShipRuns.PAIR_CHANCE`, `pick_wingman`). Their windows stack on the right; both fire every volley at both player ships; each of your guns aims at a room on either. A ship wrecked or with its crew down is out, and the fight is won when both are. No surrender, fleeing or boarding with two. Never a boss, story fight, contract or quest. Details: Project doc `echo-landing-coop.md`, section 9e.
 
 ## 11. Real sounds and battle music (23 Nov; to fetch)
 The battle sounds are made-up placeholders (`tools/dev/ship_sounds.py`). A real sound replaces one by dropping `audio/sh_<name>.ogg` (or `.wav`) in; an `.ogg` wins over the placeholder `.wav`. Battle music: `audio/music/combat_1` and `combat_2` as `.mp3`, `.ogg` or `.wav`.
