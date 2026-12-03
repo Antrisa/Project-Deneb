@@ -10473,6 +10473,10 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 	sprite.offset = Vector2(0,-sprite.texture.get_height())
 	# Centred on its tiles and standing on its bottom edge.
 	sprite.position = Vector2(p[1]*16+(p[3]*16-fw*ART)*0.5,(p[2]+p[4])*16)
+	if p.size() > 6 and p[6] is Array:
+		# nudged in art pixels, without moving where it sorts: a counter or fridge drawn back against its wall
+		# (tools/residences.py flush_kitchen; Zachary, 3 Dec: "so the fridge and counter are fluth with the wall")
+		sprite.offset += Vector2(float(p[6][0]), float(p[6][1]))
 	if p[0] == "game_chair" or p[0] == "bar_stool" or p[0].begins_with("chair_") or p[0].begins_with("bench_"):
 		# The back of a chair sorts behind its occupant without moving the artwork (12 world units is
 		# 18 art pixels; it was 24, which drew these seats 4 units low).

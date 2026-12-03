@@ -22,6 +22,7 @@ Who lives where:
 Each room is decorated for whoever sleeps in it, and each resident's night stop is beside their own bed
 (HOME_SPOTS, used by SCHEDULES_RAW in tools/build.py).
 Drawn in the promenade style; floors and walls baked by tools/bake_floor.py."""
+import os
 import survey
 import engineering, spaceport, east     # their prop sizes
 from survey import Room, SIZES
@@ -154,6 +155,7 @@ class Home:
         g.setdefault('INNER_DOORS', []).extend(self.inner)
         import bake_floor
         bake_floor.AREA_FLOORS[self.key] = self.floors
+        flush_kitchen(self.F, r.props)
         g.setdefault('AREA_PROPS', {})[self.key] = r.props
         g.setdefault('AREA_ROOF_PROPS', {})[self.key] = []
         g.setdefault('AREA_LIGHTS', {})[self.key] = []
@@ -465,6 +467,49 @@ def coop_home(g):
             e[8] = True
 
 
+# ---------------------------------------------------------------- the kitchen against its wall (3 Dec)
+# Zachary, 3 Dec: "fix the kitchen area, so the fridge and counter are fluth with the wall". A prop's picture stands
+# centred on its tiles, on their bottom edge. The counter's picture is 8 pixels shorter and 8 narrower than its
+# tiles and the fridge's 12 narrower, so both stood off the wall behind them, the counter off the wall beside it and
+# the fridge off the counter, with the kitchen floor showing round them. Now, in every home: each one with a wall
+# behind it is lifted until its back is FLUSH_OVER pixels into that wall's face; one with a wall beside it moves
+# against it; and the next one along moves against it. The nudge goes with the prop as a seventh item, [dx, dy] in
+# art pixels (scripts/main.gd _spawn_prop).
+FLUSH_PROPS = ('kitchenette', 'fridge')
+FLUSH_OVER = 6
+_ART_SIZE = {}
+
+
+def _art_size(name):
+    if name not in _ART_SIZE:
+        from PIL import Image
+        _ART_SIZE[name] = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'lunar',
+                                                  name + '.png')).size
+    return _ART_SIZE[name]
+
+
+def flush_kitchen(F, props):
+    walls = '#W'
+    rights = {}                                    # (row, x just past it) -> its picture's right edge, in pixels
+    for p in sorted((p for p in props if p[0] in FLUSH_PROPS), key=lambda p: (p[2], p[1])):
+        name, x, y, w, h = p[:5]
+        if not all(F[y - 1][xx] in walls for xx in range(x, x + w)):
+            continue                               # nothing behind it
+        iw, ih = _art_size(name)
+        left = x * 24 + (w * 24 - iw) / 2.0
+        dy = min(0, ih - h * 24 - FLUSH_OVER)
+        dx = 0.0
+        if F[y][x - 1] in walls:
+            dx = x * 24 - left
+        elif (y, x) in rights:
+            dx = rights[(y, x)] - left
+        elif F[y][x + w] in walls:
+            dx = (x + w) * 24 - iw - left
+        rights[(y, x + w)] = left + dx + iw
+        if dx or dy:
+            p.append([int(round(dx)), int(dy)])
+
+
 # ---------------------------------------------------------------- home expansion (3 Dec)
 # Zachary, 3 Dec: "we should add a home expansion mechanic like stardew where you can only getr married once you build
 # a bigger house with a master bedroom and then can buy another room for children"; "have the home get physically
@@ -650,6 +695,7 @@ def _flat_finish(g, hm, base):
     g.setdefault('INNER_DOORS', []).extend(hm.inner)
     import bake_floor
     bake_floor.AREA_FLOORS[hm.key] = hm.floors
+    flush_kitchen(hm.F, r.props)
     g.setdefault('AREA_PROPS', {})[hm.key] = r.props
     g.setdefault('AREA_ROOF_PROPS', {})[hm.key] = []
     g.setdefault('AREA_LIGHTS', {})[hm.key] = []
