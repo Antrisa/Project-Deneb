@@ -601,9 +601,12 @@ const SCENES := {
 			["toast", "Everlight Falls: the shuttle on the landing pad flies you home"],
 		],
 	},
-	# The Warden of Tidelight, the first time you come near its clearing (main.gd _warden_due).
+	# The Warden of Solsetra, the first time you come near its clearing (main.gd _warden_due). Zachary, 3 Dec: "Warden of
+	# solsetra - sunrise and sunset", "add some personality about protecting the billigers and sadness about the dead
+	# starborn", and "some backstory about how the starborn used the last of its energy to lock the planet so some of it
+	# is liveable". Lines by Claude.
 	"warden_found": {
-		"who": "Tar'Besh", "hearts": 0, "title": "The Warden of Tidelight",
+		"who": "Tar'Besh", "hearts": 0, "title": "The Warden of Solsetra",
 		"area": "nightfall", "player": [80, 21, "r"],                 # Nightfall's clearing (29 Nov)
 		"steps": [
 			["wait", 0.4],
@@ -611,18 +614,27 @@ const SCENES := {
 			["face", "player", "u"],
 			["sfx", "custodian_call", 1.1225],
 			["emote", "player", "surprise"],
-			["say", "", ["On a pedestal in the clearing, a crystal the colour of the sunset. Somebody has left flowers at its foot."]],
+			["say", "", ["On a pedestal in the clearing, a crystal the colour of the sunset. Somebody has left flowers at its foot, fresh ones."]],
 			["say", "Warden", ["So the storm is gone, and someone came through where it was. I wondered which of you it would be."], "???"],
-			["say", "Warden", ["I am the Warden. When the old one began to die, the settlers here were cut off, and I stayed with them.",
-				"They leave me flowers. I keep their sun from setting. It seemed a fair trade."], "The Warden of Tidelight"],
+			["say", "Warden", ["I am the Warden of Solsetra. That was her word for this strip of land, where sunrise and sunset are the same moment."], "The Warden of Solsetra"],
+			["say", "Warden", ["Long ago, when the old one felt her end coming, she spent the last of her strength stopping this world from turning.",
+				"Between the burning day and the frozen night, she left one strip of it gentle enough to live on. She left me to keep it."], "The Warden of Solsetra"],
+			["say", "Warden", ["[sad] Then she lay down in the sky to die, and her dying was the storm. I heard her the whole time. There was nothing I could do."], "The Warden of Solsetra"],
+			["say", "Warden", ["When the storm closed over the settlers, they had no one else. They leave me flowers. I keep the dark from their doors.",
+				"It seemed a fair trade."], "The Warden of Solsetra"],
 			["choose", [
 				{"text": "\"The others are waiting for you.\"", "steps": [
-					["say", "Warden", ["[happy] I know. I can hear them singing, all the way from your moon."], "The Warden of Tidelight"]]},
+					["say", "Warden", ["[happy] I know. I can hear them singing, all the way from your moon."], "The Warden of Solsetra"]]},
 				{"text": "\"Who are the settlers?\"", "steps": [
-					["say", "Warden", ["Shy, after so long alone. Give them time. They'll come out when they're ready."], "The Warden of Tidelight"]]},
+					["say", "Warden", ["My people. Ilvessa climbed the mast every week of the storm to keep the beacon lit.",
+						"Garo walked in here alone and wasn't afraid of me. Mind them, Archivist. They have had hard years."], "The Warden of Solsetra"]]},
+				{"text": "\"I'm sorry about the old one.\"", "steps": [
+					["say", "Warden", ["[sad] Thank you. She made this place for whoever would come after her, and she never met any of them.",
+						"I think she would have liked them."], "The Warden of Solsetra"]]},
 			]],
-			["say", "Warden", ["But the dark side is restless. Bring me wood for the fires, thin out what crawls in the night, and set wards along the paths.",
-				"Then I will come home with you."], "The Warden of Tidelight"],
+			["say", "Warden", ["But since she went quiet, the dark side is restless. Things crawl out of the night that never dared to before."], "The Warden of Solsetra"],
+			["say", "Warden", ["Bring me wood for the fires, thin out what hunts in the night, and set wards along the paths, so my people are safe without me.",
+				"Then I will come home with you."], "The Warden of Solsetra"],
 			["emote", "player", "joy"],
 			["sfx", "quest"],
 			["toast", "The Warden's bundles are on your datapad's Relics page. It taught you the ward post (Crafting page)."],
@@ -775,7 +787,9 @@ const SCENES := {
 			["flash", "e0c6ff", 1.4],
 			["say", "Sovereign", ["And this is what THEY are."], "The Sovereign of Hydro-Flora"],
 			["say", "", ["Something vast turns through the dark: not a ship, not a creature. A thought the size of a nebula, bending toward a small grey world."]],
-			["say", "Warden", ["They seed and they tend. Small worlds, mostly, where life is only beginning. Yours was one, once."], "The Warden of Tidelight"],
+			["say", "Warden", ["They seed and they tend. Small worlds, mostly, where life is only beginning. Yours was one, once."], "The Warden of Solsetra"],
+			["say", "Warden", ["[sad] Even dying, they tend. Mine spent the last of herself stopping a world from turning, so a strip of it would stay warm.",
+				"She never met the people who live there now."], "The Warden of Solsetra"],
 			["say", "Harbinger", ["When one of them dies, it storms. You saw that, with the Shepherd. And when one is born..."], "The Harbinger"],
 			["board", "res://art/ships/backdrops/far/ion_storm.png"],
 			["flash", "8cc94a", 1.6],
@@ -789,7 +803,7 @@ const SCENES := {
 				["say", "Chancellor", ["[happy] And she never meant to raise it alone, bless her. On her way here she stopped at a little blue world and borrowed someone."], "The Chancellor of Hearths"],
 				["emote", "Tar'Besh", "surprise"],
 				["say", "Tar'Besh", ["[shocked] A silent silver light... Artie. The man from the pod."]],
-				["say", "Warden", ["A man who taught the young to tie knots and find north. She chose a teacher, and meant to bring him home again."], "The Warden of Tidelight"],
+				["say", "Warden", ["A man who taught the young to tie knots and find north. She chose a teacher, and meant to bring him home again."], "The Warden of Solsetra"],
 				["say", "Harbinger", ["[sad] When she fell, she let his pod go, so it would drift and he would live. It drifted a very long time. I'm sorry."], "The Harbinger"],
 				["say", "Forgemaster", ["Centuries on, a pirate's salvage crew fished it out of the dark. Then you took it off the pirate."], "The Forgemaster of Keels"],
 				["say", "Sara", ["[happy] So he got here in the end. And he's teaching the young after all: Pip, Kit and Nub tie better knots than my drones."], "S.A.R.A."],
@@ -800,7 +814,7 @@ const SCENES := {
 			["say", "Sovereign", ["Gods? No, scholar. Life comes in many forms. Some of them are very large, and very slow, and very young."], "The Sovereign of Hydro-Flora"],
 			["say", "Sara", ["[happy] And some of them are a station's operating system who has started having opinions."], "S.A.R.A."],
 			["say", "Sovereign", ["[happy] Yes. Exactly like that."], "The Sovereign of Hydro-Flora"],
-			["say", "Warden", ["It will grow. One day it will leave, to tend worlds of its own. Until then, it has a home. So do we."], "The Warden of Tidelight"],
+			["say", "Warden", ["It will grow. One day it will leave, to tend worlds of its own. Until then, it has a home. So do we."], "The Warden of Solsetra"],
 			["choose", [
 				{"text": "\"Can we talk to it?\"", "steps": [
 					["say", "Shepherd", ["Not yet. Not in words. But it knows your name. It has been listening since the cavern."], "The Shepherd of Storms"]]},

@@ -15,7 +15,7 @@ The Precursors, whom the Zaa'sh call the **Sky-Weavers** and some human scholars
 3. **The three Custodians of the Sanctum**: their bundles fix parts of the station.
 4. **The Harbinger**, a crystal on cavern floor 25. He needs volatile materials, and his blast opens the underground sea.
 5. **The Shepherd of Storms** (Claude), in a sector of Collective space under a severe storm. The storm is a dying Starborn; the Shepherd was left to tend it. Your materials let it lay the Starborn to rest, and the storm ends. That opens **Tidelight**.
-6. **The Warden** on Tidelight, the sixth Custodian (name to come).
+6. **The Warden of Solsetra** in Tidelight's Nightfall Forest, the sixth Custodian (named 3 Dec, below).
 7. Each Custodian found outside the Sanctum is carried there once its bundles are done.
 8. **The vision.** With all six together in the Sanctum, they share a vision with you, Tar'Besh and S.A.R.A. (the first time those two hear them): more about the Starborn, and how life can come in many forms.
 
@@ -30,13 +30,22 @@ Each has three bundles on the datapad's Reliquary tab; each finished bundle fixe
 | **Forgemaster of Keels** (gruff, naval) | Sanctum | the Shipwright's Suite; the shipyard; storm plating for your ship |
 | **Harbinger** (polite, sorry about his title) | cavern floor 25 | his blast opens the sea: the East Complex garden dome comes back to life, the Underground Lake opens, and the way down to the Leviathan on floor 45 |
 | **Shepherd of Storms** (Claude) | the storm sector, Collective space | the storm ends; Tidelight appears on the jump map |
-| **The Warden** (name to come) | Tidelight | to come |
+| **Warden of Solsetra** (protective of the villagers, grieving the old one) | Nightfall Forest, Tidelight | Okko ships timber to the station (Tobbin's wood furniture); fewer creatures in Nightfall; ward lamps along Nightfall's paths |
 
 Notes:
 
 - **Bees:** Evarra's bees already arrive in the Jasper & Evarra side arc (decided 22 Nov), so the Sovereign's third bundle gives fruit trees instead of the apiary.
 - **S.A.R.A.'s paid repairs:** the hot springs and fish ponds stay with her, after the Leviathan.
 - **The Leviathan:** it lives in the sea the Harbinger opens. Before the blast the caverns end at floor 44.
+
+## The Warden of Solsetra (3 Dec, not run in Godot)
+
+Zachary, 3 Dec: "how about somthing like Warden of solsetra - sunrise and sunset", "add some personality about protecting the billigers and sadness about the dead starborn", and "maybe some backstory about how the starborn used the last of its energy to lock the planet so some of it is liveable". On the names: "the planet is Tidelight, the villige is everlight falls".
+
+- **Solsetra** is the old one's word for the strip of Tidelight where sunrise and sunset are the same moment. Long ago, when the old one (the Starborn the Shepherd sings to rest) felt her end coming, she spent the last of her strength stopping the world from turning, so that one strip between the burning day and the frozen night would be gentle enough to live on. She left the Warden to keep it. Then she lay down in the sky to die, and her dying was the storm.
+- **The Warden** heard her dying the whole time and could do nothing. When the storm cut the settlers off, it stayed with them: they leave it flowers, and it keeps the dark from their doors. It calls them "my people". Since the old one went quiet, the night side is restless, which is why it wants wood for the fires, the night's creatures thinned out and wards along the paths before it will leave them.
+- **In the game:** its first scene ("warden_found", three answers now: the others are waiting; who the settlers are; "I'm sorry about the old one"), its lines at the crystal (`custodian_data.gd`), the Journal entry, and one line in the vision ("Even dying, they tend"). Lines by Claude.
+- **Names:** the planet is Tidelight, the village Everlight Falls, the forest Nightfall.
 
 ## Tidelight (to rework later)
 
@@ -133,7 +142,7 @@ Zachary, 2 Dec: "classic boss fight, mainly it will throw rocks at you that you 
 - **The Great Storm:** a stop on the outermost ring of every free flight, in Collective space (`ShipRuns.place_storm`). Without the Forgemaster's storm plating it throws you back (-3 hull). With it, the first visit plays "shepherd_found" (picture panels over the storm): the storm is a dying Starborn and the Shepherd was left to tend her. You give the Shepherd's bundles at the stop. The last one plays "storm_ends" at once: the lullaby, the dying Starborn's one line, and the storm going out. Overnight the stop becomes **Tidelight** (for now it only logs the old Collective beacon; landing comes with the planet), S.A.R.A. writes about the world and the beacon, and the Shepherd's crystal turns up in a Sanctum cradle, tinted violet.
 - **Tidelight** (`tools/tidelight.py`, 86 x 50): the sea on the west, a beach with a dock, the village (a landing pad, four prefab homes, the old Collective beacon on its mast, a market stall, a beach bar, lamps, a campfire), and the dusk forest running east into the night. Always sunset (`main.gd _light_color`). Floors drawn by `tools/dev/tidelight_art.py`. Twelve forage spots (sun-lilies, glow plankton, ember asters, dusk resin, duskwood, night moss) grow back every day.
 - **Getting there:** land from the Tidelight stop on the jump map (it ends the day's flight), or, once the Chancellor has opened the gates, board the shuttle at the Spaceport's Gate 2. The shuttle on Tidelight's landing pad flies you home. The first visit plays "tidelight_arrival".
-- **The Warden:** in the forest clearing at the far east. Coming near it plays "warden_found". Its bundles want Tidelight's forage, and its last one the Sovereign's star-apples. When it's done, Tar'Besh writes that the sixth cradle is full.
+- **The Warden:** in Nightfall Forest's clearing. Coming near it plays "warden_found". Its bundles (29 Nov, Zachary: wood and killing monsters): Kindling (hardwood and resin), The Hunt (20 shade crawlers, 10 hollow stalkers and the gloamhound), The Ward (6 ward posts). When it's done, Tar'Besh writes that the sixth cradle is full.
 - **The vision** ("the_vision"): once all six are complete and home, the next time you walk into the Sanctum. Tar'Besh and S.A.R.A. hear the Custodians for the first time; the six show you what the Starborn are, and that the green storm on the title screen is a young one, the Mother-Drone's child, learning from them to build instead of break. This is Claude's draft of Zachary's idea, and the end of the main story (1 Dec). If Artie is on the station, the Custodians also say who took him: the Mother-Drone, who borrowed a teacher on her way here and let his pod drift when she fell; the next morning Tar'Besh writes that he told him (`tarbesh_artie`).
 - **Debug:** F3 also gives what the Custodians you've found still need.
 

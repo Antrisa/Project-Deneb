@@ -8862,11 +8862,11 @@ func _story_journal() -> Array:
 				"Tidelight, the world the storm hid, never sees its night. Something waits in its forest.",
 				"Land on Tidelight" + (", or take the shuttle at Gate 2" if _flag("gates") else "")], false])
 		elif not custodian_complete("warden"):
-			out.append(["The Warden of Tidelight", [
+			out.append(["The Warden of Solsetra", [
 				"Its crystal stands in the clearing at the far east of Tidelight's forest.",
 				"Bundles finished: %d of 3" % _bundles_finished("warden")], false])
 		else:
-			out.append(["The Warden of Tidelight", ["The Warden has gone home to the others, in the Sanctum."], true])
+			out.append(["The Warden of Solsetra", ["The Warden has gone home to the others, in the Sanctum."], true])
 	# Refugee Night (scripts/story_scenes.gd)
 	if events_seen.has("refugee_night") and not events_seen.has("refugee_morning"):
 		out.append(["Refugee Night", [

@@ -97,13 +97,17 @@ const CUSTODIANS := {
 		],
 	},
 	"warden": {
-		"name": "The Warden of Tidelight", "wing": "Tidelight", "voice": "Warden",
+		# Zachary, 3 Dec: "Warden of solsetra - sunrise and sunset". Solsetra is the old one's word for the strip of
+		# Tidelight she left livable when, dying, she spent the last of her strength stopping it from turning (his
+		# backstory). Personality: protective of the villagers ("my people"), and grieving the old one.
+		"name": "The Warden of Solsetra", "wing": "Tidelight", "voice": "Warden",
 		"home": "nightfall", "spot": [85, 15],          # Nightfall's clearing (Zachary, 29 Nov: the Warden stays in Nightfall)
-		"hello": ["The sun has stood at the edge of this world since before your kind. I have stood here with it.",
-			"The dark side is restless. Bring me wood for the fires, and thin out what crawls in the night.",
-			"Then set wards along the paths, and I will come home with you."],
-		"thanks": ["[happy] The forest breathes easier. Thank you."],
-		"done": ["[happy] Take me home, Archivist. The others are calling."],
+		"hello": ["Solsetra was the old one's last gift: one strip of this world where it is always sunrise and always sunset. I keep it.",
+			"Since she went quiet, the dark side is restless. Bring me wood for the fires, and thin out what crawls in the night.",
+			"Then set wards along the paths, so my people are safe without me, and I will come home with you."],
+		"thanks": ["[happy] The forest breathes easier, and the children played by the stream tonight. Thank you."],
+		"done": ["[happy] The lamps will keep them now. Take me home, Archivist. The others are calling.",
+			"[sad] ...Ask them to keep leaving flowers. Not for me. For her."],
 		# Zachary, 29 Nov: the Warden's quest is wood and killing monsters (docs: echo-landing-everlight-falls-maps).
 		# "kills" is a bundle of creatures beaten rather than items given (main.gd _bundle_filled, hunt_kills).
 		"bundles": [

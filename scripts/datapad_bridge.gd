@@ -82,7 +82,7 @@ const QUEST_GIVER := {
 	"Tar'Besh's museum": ["Tar'Besh", "Town square"], "The Custodians": ["Tar'Besh", "Town square"],
 	"In the stone": ["Tar'Besh", "Mine"], "The Harbinger": ["Harbinger", "Mine"],
 	"In the storm": ["Tar'Besh", "Engineering"], "The Shepherd of Storms": ["Shepherd", "Engineering"],
-	"A world without night": ["Tar'Besh", "Spaceport"], "The Warden of Tidelight": ["Warden", "Spaceport"],
+	"A world without night": ["Tar'Besh", "Spaceport"], "The Warden of Solsetra": ["Warden", "Spaceport"],
 	"All six": ["Tar'Besh", "Town square"],
 	"Refugee Night": ["Sara", "Spaceport"], "The Secret of Annex 4": ["Owen", "Town square"],
 }
