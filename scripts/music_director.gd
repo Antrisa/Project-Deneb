@@ -397,7 +397,7 @@ func _place_now() -> String:
 	var area: String = world.current_area
 	if area == "mine" or area == "tunnels" or area.begins_with("cav_"):
 		return "mines"
-	if area == "aptPlayer" or area == "aptCoop":
+	if area.begins_with("aptPlayer") or area.begins_with("aptCoop"):     # (and their bigger versions, 3 Dec)
 		return "agri"          # the apartments open onto the farm's porch: the farm's songs carry on indoors
 	if area == "bram" or area == "mess" or area == "top" or area == "lounge" or area == "agri":
 		return area

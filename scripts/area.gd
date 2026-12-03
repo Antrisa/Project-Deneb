@@ -16,7 +16,8 @@ var wall_top: Texture2D    # overhead layer only: the wall tops that lean over t
 
 func setup(area_data: Dictionary, tex: Texture2D, is_overhead: bool = false) -> void:
 	data = area_data
-	lunar.key = MapData.LUNAR_AREAS.get(data["title"], "main")
+	# its baked pictures: by its title, or its own ("lunar": the bigger flats share their flat's title, 3 Dec)
+	lunar.key = str(data.get("lunar", MapData.LUNAR_AREAS.get(data["title"], "main")))
 	if data["title"] == "Community Concourse":
 		for tile in MapData.CONCOURSE_HIDDEN:
 			hidden_objects[Vector2i(int(tile[0]), int(tile[1]))] = true

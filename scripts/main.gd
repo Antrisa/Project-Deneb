@@ -1044,6 +1044,8 @@ func shared_value_set(what: String) -> void:
 			_show_museum_gifts()
 		"covered_stage":
 			_sync_covered(true)
+		"flat_works":
+			_refresh_flats()
 
 
 # Co-op: veins and rocks in the mine and the North Cave are the same for both players. index -> cuts left.
@@ -1343,6 +1345,7 @@ func _ready() -> void:
 	_sync_hotel_wing()
 	_deliver_mail()
 	wreck_sprite.frame = repair_stage
+	_refresh_flats()                 # your quarters as they stand (home expansion, 3 Dec)
 	_go_home()
 	_snap_residents()
 	_toast("Day %d" % day)
@@ -1600,7 +1603,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# F3 (editor and debug builds): the Scrip and materials for every station repair, to try them out
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3 and OS.is_debug_build():
-		if (event as InputEventKey).ctrl_pressed:
+		if (event as InputEventKey).ctrl_pressed and (event as InputEventKey).shift_pressed:
+			_debug_flat_works()        # Ctrl+Shift+F3: your quarters' works finish tonight (3 Dec)
+		elif (event as InputEventKey).ctrl_pressed:
 			_debug_refugee_night()     # Ctrl+F3: Refugee Night now, whatever the Custodians say (30 Nov)
 		elif (event as InputEventKey).shift_pressed:
 			_debug_summit()            # Shift+F3: the Neutral Zone Summit now, ready or not (2 Dec)
@@ -2134,7 +2139,7 @@ func _home() -> Array:
 
 func _go_home() -> void:
 	var start: Array = MapData.START
-	var area_name: String = _home()[0]
+	var area_name: String = flat_key(str(_home()[0]))    # your flat as it stands (home expansion)
 	_go_to(area_name, Vector2i(int(start[1]), int(start[2])), false)
 	# You wake in your own bed, under the covers, facing the room.
 	for p in MapData.AREA_PROPS.get(area_name, []):
@@ -2336,19 +2341,35 @@ func _day_schedule(who: String) -> Array:
 # Player 2's flat (story flag coop_home_<id>, set by _marry on the guest's game, shared). Their married days
 # (build.py) are written for the host's quarters, so their stops there move across: the table and the sofa are
 # in the same places in both flats, and the bed is Player 2's, the other side from the guest.
+# Home expansion (3 Dec): in a flat that has grown, the stops are in its bigger map (the table and the sofa where they
+# always were, the bed the double bed's other side: MapData.FLAT_SPOTS), and every other evening your spouse spends
+# the time before the sofa in their own room, among their things.
 func _spouse_flat(who: String, stops: Array) -> Array:
-	if not _flag("coop_home_" + _eid(who)):
+	var start := str(MapData.START[0])
+	var base: String = "aptCoop" if _flag("coop_home_" + _eid(who)) else start
+	var key: String = flat_key(base)
+	if key == start:
 		return stops
-	var dx: int = _bed_x("aptCoop") - _bed_x(str(MapData.START[0]))
+	var dx: int = _bed_x("aptCoop") - _bed_x(start)
+	var bed: Array = MapData.FLAT_SPOTS.get(key, {}).get("bed", [])
+	var own_room: bool = flat_spouse.get(base, "") == who and day % 2 == 1
 	var out: Array = []
 	for s in stops:
-		if str(s[1]) != str(MapData.START[0]):
+		if str(s[1]) != start:
 			out.append(s)
 			continue
 		var c: Array = (s as Array).duplicate()
-		c[1] = "aptCoop"
+		c[1] = key
 		if str(s[6]) == "sleep":
-			c[2] = int(s[2]) + dx
+			if not bed.is_empty():
+				c[2] = int(bed[0])
+				c[3] = int(bed[1])
+			else:
+				c[2] = int(s[2]) + dx
+		elif own_room and int(s[2]) == 20 and int(s[3]) == 19:
+			c[2] = 43                    # (SPOUSE_SOFA in tools/build.py: their room's middle instead, facing their things)
+			c[3] = 10
+			c[5] = "u"
 		out.append(c)
 	return out
 
@@ -2487,7 +2508,7 @@ func _check_heart_events() -> void:
 		if events_seen.has(id):
 			continue
 		var ev: Dictionary = _event_place(HeartEvents.EVENTS[id])
-		if str(ev["area"]) == current_area and _event_ready(ev):
+		if flat_key(str(ev["area"])) == current_area and _event_ready(ev):
 			cutscene.play(id)
 			return
 
@@ -3241,7 +3262,7 @@ func _interact(t: Dictionary) -> void:
 		_say("Garden tools", ["Hooks for a hoe and a watering can. Bram and Jasper brought yours on your first morning."])
 	elif kind == "seeds":
 		_say("Seed rack", ["Empty. Bram sells seeds at his Sundries on the town square."])
-	elif kind == "inspect" and current_area == "aptPlayer" and str(t["name"]) == "Kitchenette":
+	elif kind == "inspect" and flat_base(current_area) == "aptPlayer" and str(t["name"]) == "Kitchenette":
 		shops.open("Cook")
 	elif current_area == "hotel" and str(t["name"]) in ["Your desk", "Hotel plans"] and hotel.stage > 0:
 		shops.open("Hotel")         # the management desk (scripts/hotel.gd)
@@ -3518,9 +3539,8 @@ func _talk(who: String) -> void:
 		pass                         # married life: their lines for home, work and out, and what they did for you
 	elif SHOP_HELLO.has(who) and _in_shop(who):
 		_shop_offer(who, first_today)
-	elif who == "Sara" and _flag("perk_concierge"):
-		_say("Sara", ["[happy] Going somewhere? Any pad of mine, door to door."], Callable(shops, "open").bind("Concierge"),
-				"Travel", Callable(self, "_chat").bind("Sara", first_today), "Just talk")
+	elif who == "Sara" and (_flag("perk_concierge") or _home_works_offer()):
+		_sara_menu(first_today)      # travel (the Concierge perk) and your quarters' works (3 Dec)
 	else:
 		_chat(who, first_today)
 
@@ -6677,7 +6697,13 @@ func decor_area_ok(area: String) -> bool:
 
 # The map itself, ignoring what's been set down: a wall, rock or fixed object.
 func _map_solid(t: Vector2i) -> bool:
-	var data: Dictionary = MapData.AREAS[current_area]
+	return _solid_in(current_area, t)
+
+
+func _solid_in(area: String, t: Vector2i) -> bool:
+	var data: Dictionary = MapData.AREAS.get(area, {})
+	if data.is_empty():
+		return true
 	var floor_rows: Array = data["floor"]
 	if t.y < 0 or t.y >= floor_rows.size() or t.x < 0 or t.x >= str(floor_rows[t.y]).length():
 		return true
@@ -7773,6 +7799,8 @@ func _open_crafting() -> void:
 
 # "open" (repaired), "due" (paid for, opens tomorrow), "locked" (has to wait, e.g. for the Leviathan) or "ready".
 func repair_state(id: String) -> String:
+	if StationRepair.REPAIRS.get(id, {}).has("home"):
+		return _home_work_state(id)      # your quarters' works (home expansion, 3 Dec)
 	if station_fixed.has(id):
 		return "open"
 	if station_due.has(id):
@@ -7799,6 +7827,8 @@ func pay_station_repair(id: String) -> String:
 		"open":
 			return "S.A.R.A.: \"That one is done.\""
 		"due":
+			if r.has("home"):
+				return "S.A.R.A.: \"Tobbin and my drones are on it. %d more day%s.\"" % [home_work_days(id), "" if home_work_days(id) == 1 else "s"]
 			return "S.A.R.A.: \"My drones are on it tonight.\""
 		"locked":
 			sfx("deny")
@@ -7806,6 +7836,8 @@ func pay_station_repair(id: String) -> String:
 	if not can_pay_repair(id):
 		sfx("deny")
 		return "S.A.R.A.: \"Not yet. I need everything on the list.\""
+	if r.has("home"):
+		return _pay_home_work(id)
 	_money(-int(r["cost"]), "Repairs: " + str(r["name"]).to_lower())
 	var needs: Dictionary = r["needs"]
 	for item in needs:
@@ -7905,6 +7937,8 @@ func _sync_hotel_wing() -> void:
 # A repair S.A.R.A. could start today, if she hasn't brought one up yet today.
 func _repair_to_mention() -> String:
 	for id in StationRepair.ORDER:
+		if StationRepair.REPAIRS[id].has("home"):
+			continue                     # your quarters' works are under "Your quarters" (_sara_menu)
 		if repair_state(str(id)) == "ready":
 			return str(id)
 	return ""
@@ -7914,6 +7948,293 @@ func _sara_repairs(id: String) -> void:
 	repairs_said_day = day
 	var r: Dictionary = StationRepair.REPAIRS[id]
 	_say("Sara", [str(r["mention"])], Callable(repair_view, "open_at").bind(id), "Show me")
+
+
+# ---------------------------------------------------------------- home expansion (3 Dec)
+# Zachary: "a home expansion mechanic like stardew where you can only getr married once you build a bigger house with
+# a master bedroom and then can buy another room for children"; ordered "from sarah, but some text can say tobbin does
+# the furntuire"; "each player does their own". After three mock-ups (tools/dev/mock_home_expansion.py): the flat
+# grows to the right through a hall, "the master bedroom shoudlent be another room it hsould expand and add more
+# detail to your bedroom, then like stardew when your spouse moved in add a room with details about your spouse".
+# Each flat has four bigger versions, each its own map (tools/residences.py "home expansion", MapData.FLAT_STAGES):
+# the master bedroom ("_m"), with your spouse's room ("s") and with the child's room ("c"). Whichever stands now is
+# flat_now; the porch door, the residents' way in, your bed, your spouse's days and what you've set down follow it.
+# S.A.R.A. sells the works on her repairs page (scripts/station_repair.gd "home_master", "home_child"), from "Your
+# quarters" when you talk to her; they take FLAT_DAYS. Proposing needs the master bedroom (_propose); a marriage from
+# before the works came in gets it free. Your spouse's room comes with them, filled with their things
+# (MapData.SPOUSE_ROOMS), and goes if they leave. Each flat's works are shared (net.gd VALUES flat_works), so both
+# games draw both flats the same; each player orders their own.
+const FLAT_DAYS := 3
+var flat_works := {}                 # flat -> {"level": built (1 master bedroom, 2 the child's room too), "building": the level under way, "done": the day it's finished}
+var flat_now := {}                   # flat -> the map that stands for it now (worked out again on load: _refresh_flats)
+var flat_spouse := {}                # flat -> whose things are in its spouse's room ("" for no one)
+var spouse_props: Array = []         # {"base", "area", "sprite", "tiles", "thing"}: a spouse's things, to take away again
+
+
+# The map that stands for an area now: a flat's bigger version, or the area itself.
+func flat_key(area: String) -> String:
+	return str(flat_now.get(area, area))
+
+
+# The flat a map is a version of, or the map itself.
+func flat_base(area: String) -> String:
+	return str(MapData.FLAT_BASE.get(area, area))
+
+
+func flat_level(base: String) -> int:
+	return int((flat_works.get(base, {}) as Dictionary).get("level", 0))
+
+
+func _flat_building(base: String) -> int:
+	return int((flat_works.get(base, {}) as Dictionary).get("building", 0))
+
+
+# Your own flat: Player 2's if you're a co-op guest, the one you share if you're partners with the other player.
+func my_flat() -> String:
+	return str(_home()[0])
+
+
+# The resident who has married into a flat: the host's spouse lives in the first, a guest's in Player 2's. Both games
+# know it from the shared story flags (married_<id>, coop_home_<id>: _marry).
+func _flat_resident_spouse(base: String) -> String:
+	for who in ROMANCE:
+		if _flag("married_" + _eid(who)):
+			var theirs: String = "aptCoop" if _flag("coop_home_" + _eid(who)) else str(MapData.START[0])
+			if theirs == base:
+				return who
+	return ""
+
+
+# The works finished overnight (_next_day, before you wake): the new rooms are there in the morning.
+func _finish_flat_works() -> Array:
+	var done: Array = []
+	for base in flat_works.keys():
+		var w: Dictionary = (flat_works[base] as Dictionary).duplicate()
+		if int(w.get("building", 0)) > 0 and day >= int(w.get("done", 0)):
+			w["level"] = maxi(int(w.get("level", 0)), int(w["building"]))
+			w["building"] = 0
+			flat_works[base] = w
+			done.append(str(base))
+	return done
+
+
+# Puts each flat's right version in place: on load, each morning, at a wedding, and when your partner's game says
+# the works or a marriage have changed.
+func _refresh_flats() -> void:
+	for b in MapData.FLAT_STAGES:
+		var base := str(b)
+		var who: String = _flat_resident_spouse(base)
+		if who != "" and flat_level(base) < 1:
+			# married before the works came in (2 Dec saves): the master bedroom, free
+			var w: Dictionary = (flat_works.get(base, {}) as Dictionary).duplicate()
+			w["level"] = 1
+			flat_works[base] = w
+		var level: int = flat_level(base)
+		var stage := ""
+		if level >= 1:
+			stage = "m" + ("s" if who != "" else "") + ("c" if level >= 2 else "")
+		var key: String = base if stage == "" else str(MapData.FLAT_STAGES[base][stage])
+		var was: String = flat_key(base)
+		var theirs: String = who if stage.contains("s") else ""
+		if key != was:
+			_move_flat(base, was, key)
+		if key != was or str(flat_spouse.get(base, "")) != theirs:
+			_flat_spouse_props(base, key, theirs)
+			if theirs != "":
+				var r = _resident_named(theirs)
+				if r != null:
+					r.schedule = _day_schedule(theirs)     # their stops at home are in the new map now
+					r.snap(minutes)
+
+
+# A flat's map changes (was -> key): the ways in, what's set down there, and whoever is in it go across. Everything in
+# the old map has the same tile in the new one, except a spouse's room that has gone: what was set down there goes
+# back to the flat's owner, and anyone standing there to the front door.
+func _move_flat(base: String, was: String, key: String) -> void:
+	flat_now[base] = key
+	if base == key:
+		flat_now.erase(base)
+	# the residents' way in (the warp pads into the flat; the porch door asks flat_key: _enter_portal)
+	for a in warps:
+		if flat_base(str(a)) == base:
+			continue
+		for pad in warps[a]:
+			var w: Array = warps[a][pad]
+			if flat_base(str(w[0])) == base:
+				w[0] = key
+	for a in area_links:
+		if flat_base(str(a)) == base:
+			continue
+		var links: Dictionary = area_links[a]
+		for dest in links.keys():
+			if flat_base(str(dest)) == base and str(dest) != key:
+				links[key] = links[dest]
+				links.erase(dest)
+	# what you've set down (decorations: nothing else can be built in a flat)
+	for e in placed.duplicate():
+		if flat_base(str(e["area"])) != base or str(e["area"]) == key:
+			continue
+		_remove_placed(_placed_key(e))
+		if _fits_in(e, key):
+			e["area"] = key
+			placed.append(e)
+			_spawn_placed(e)
+		elif base == my_flat():
+			_give(str(e["item"]), 1)
+			_toast("%s is back in your pack: there's no room for it in your quarters now." % str(PLACEABLE.get(str(e["item"]), {}).get("name", "It")))
+	for r in residents:
+		if str(r.area) == was:
+			r.area = key
+			r.visible = key == current_area
+	for id in players:
+		var ps = players[id]
+		if ps != me and str(ps.area) == was:
+			ps.area = key
+	if current_area == was:
+		var t: Vector2i = _player_tile()
+		if _solid_in(key, t):
+			t = Vector2i(14, 23)                       # inside the front door
+		_go_to(key, t, false)
+
+
+# Can something set down in one version of a flat stand where it is in another? (A hung picture needs its wall.)
+func _fits_in(e: Dictionary, area: String) -> bool:
+	var item: String = str(e["item"])
+	var t0 := Vector2i(int(e["x"]), int(e["y"]))
+	if bool(PLACEABLE.get(item, {}).get("hung", false)):
+		return _solid_in(area, t0) and not _solid_in(area, t0 + DOWN)
+	var size: Vector2i = piece_size(item, str(e.get("f", "")))
+	for dy in size.y:
+		for dx in size.x:
+			if _solid_in(area, t0 + Vector2i(dx, dy)):
+				return false
+	return true
+
+
+# Your spouse's room (Zachary: "add a room with details about your spouse"): their things in it, or none. The map has
+# the room; the things are put in here, so one map serves every spouse.
+func _flat_spouse_props(base: String, key: String, who: String) -> void:
+	for i in range(spouse_props.size() - 1, -1, -1):
+		var sp: Dictionary = spouse_props[i]
+		if str(sp["base"]) != base:
+			continue
+		_unspawn_prop(sp["sprite"])
+		for t in sp["tiles"]:
+			blocked[str(sp["area"])].erase(t)
+		things.erase(sp["thing"])
+		spouse_props.remove_at(i)
+	flat_spouse[base] = who
+	if who == "":
+		return
+	for p in MapData.SPOUSE_ROOMS.get(who, []):
+		var x: int = int(p[1])
+		var y: int = int(p[2])
+		var w: int = int(p[3])
+		var h: int = int(p[4])
+		_spawn_prop([str(p[0]), x, y, w, h, str(p[5])], key)
+		var sprite: Sprite2D = area_sprites.back()[0]
+		sprite.visible = key == current_area
+		var tiles: Array = []
+		for yy in range(y + h - int(p[6]), y + h):
+			for xx in range(x, x + w):
+				tiles.append(Vector2i(xx, yy))
+				blocked[key][Vector2i(xx, yy)] = true
+		var th := {"kind": "look", "name": str(p[5]), "hint": "Look", "area": key,
+			"pos": Vector2(x * TILE + w * 8, (y + h) * TILE - 8), "radius": 26.0, "who": ""}
+		things.append(th)
+		spouse_props.append({"base": base, "area": key, "sprite": sprite, "tiles": tiles, "thing": th})
+
+
+# Takes a prop picture away again (_spawn_prop made it).
+func _unspawn_prop(sprite: Sprite2D) -> void:
+	area_sprites = area_sprites.filter(func(pair): return pair[0] != sprite)
+	anim_props = anim_props.filter(func(a): return a[0] != sprite)
+	prop_glows = prop_glows.filter(func(g): return g.get_parent() != sprite)
+	seasonal_props = seasonal_props.filter(func(sp): return sp[0] != sprite)
+	sprite.queue_free()
+
+
+# S.A.R.A.'s page: how one of the works stands for your flat. "open" (built), "due" (being built), "locked" (the
+# master bedroom first) or "ready".
+func _home_work_state(id: String) -> String:
+	var level: int = int(StationRepair.REPAIRS[id]["home"])
+	var base := my_flat()
+	if flat_level(base) >= level:
+		return "open"
+	if _flat_building(base) >= level:
+		return "due"
+	if _flat_building(base) > 0 or flat_level(base) < level - 1:
+		return "locked"
+	return "ready"
+
+
+# The page's line for works under way: how long Tobbin and the drones still need.
+func home_work_days(id: String) -> int:
+	var w: Dictionary = flat_works.get(my_flat(), {})
+	if not StationRepair.REPAIRS.get(id, {}).has("home") or int(w.get("building", 0)) != int(StationRepair.REPAIRS[id]["home"]):
+		return 0
+	return maxi(1, int(w.get("done", 0)) - day)
+
+
+# The map S.A.R.A.'s page shows for one of the works: your flat as it will be once it's built.
+func home_work_map(id: String) -> String:
+	var level: int = int(StationRepair.REPAIRS[id]["home"])
+	var base := my_flat()
+	var stage: String = "m" + ("s" if _flat_resident_spouse(base) != "" else "") + ("c" if level >= 2 else "")
+	return str(MapData.FLAT_STAGES.get(base, {}).get(stage, base))
+
+
+func _pay_home_work(id: String) -> String:
+	var r: Dictionary = StationRepair.REPAIRS[id]
+	_money(-int(r["cost"]), "Your quarters: " + str(r["name"]).to_lower())
+	var needs: Dictionary = r["needs"]
+	for item in needs:
+		_give(item, -int(needs[item]))
+	var base := my_flat()
+	flat_works[base] = {"level": flat_level(base), "building": int(r["home"]), "done": day + FLAT_DAYS}
+	sfx("repair_done")
+	_save_game()
+	return "S.A.R.A.: \"%s\"" % str(r["paid"])
+
+
+# Something to show in "Your quarters" (S.A.R.A.'s talk): works still to order or under way, once the station is up
+# and running (your first flight) or you're seeing someone.
+func _home_works_offer() -> bool:
+	return flat_level(my_flat()) < 2 and (flights > 0 or partner != "" or spouse != "")
+
+
+# Talking to S.A.R.A. with something to choose: travel (the Concierge perk) and your quarters' works.
+func _sara_menu(first_today: bool) -> void:
+	var options: Array = []
+	var acts: Array = []
+	if _flag("perk_concierge"):
+		options.append("Travel")
+		acts.append(Callable(shops, "open").bind("Concierge"))
+	if _home_works_offer():
+		options.append("Your quarters")
+		acts.append(Callable(repair_view, "open_at").bind("home_child" if flat_level(my_flat()) >= 1 else "home_master"))
+	options.append("Just talk")
+	acts.append(Callable(self, "_chat").bind("Sara", first_today))
+	var line := "[happy] Going somewhere? Any pad of mine, door to door." if _flag("perk_concierge") \
+		else "[happy] Tobbin has his tools out, if your quarters want anything doing."
+	_say_choice("Sara", [line], options, Callable(self, "_sara_pick").bind(acts), "", options.size() - 1)
+
+
+func _sara_pick(pick: int, acts: Array) -> void:
+	if pick >= 0 and pick < acts.size():
+		(acts[pick] as Callable).call()
+
+
+# Ctrl+Shift+F3 (debug builds): the works under way on your flat are done tonight, so you wake to them.
+func _debug_flat_works() -> void:
+	var base := my_flat()
+	if _flat_building(base) == 0:
+		_toast("Debug: nothing being built on your quarters (talk to S.A.R.A.: Your quarters)")
+		return
+	var w: Dictionary = (flat_works[base] as Dictionary).duplicate()
+	w["done"] = day + 1
+	flat_works[base] = w
+	_toast("Debug: your quarters' works finish tonight. Sleep, and they're done in the morning")
 
 
 # F3 (editor and debug builds only): enough Scrip and materials for every station repair.
@@ -9073,6 +9394,8 @@ func _next_day() -> void:
 	var repaired: Array = _finish_repairs()
 	if repaired.has("ponds"):
 		_springs_open()
+	var built: Array = _finish_flat_works()
+	_refresh_flats()                 # (before you wake: your quarters may have grown overnight)
 	_go_home()
 	_snap_residents()
 	# You wake at home: check its heart events again, as if you'd just arrived.
@@ -9088,6 +9411,8 @@ func _next_day() -> void:
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
 	for b in mended:
 		_toast("Overnight, the Custodians mended it: %s" % str(b["reward"]))
+	if built.has(my_flat()):
+		_toast("Your quarters are finished: %s. Tobbin left a note on the bed." % ("the master bedroom" if flat_level(my_flat()) == 1 else "the child's room"))
 	if spouse_deed == "water":
 		_toast("%s watered the crops before you woke." % spouse)
 
@@ -9758,6 +10083,7 @@ func _save_game() -> void:
 	cfg.set_value("mail", "due", mail_due)
 	cfg.set_value("farm", "shipping", shipping)
 	cfg.set_value("station", "fixed", station_fixed)
+	cfg.set_value("home", "works", flat_works)
 	cfg.set_value("station", "due", station_due)
 	if not appearance.is_empty():
 		cfg.set_value("game", "appearance", appearance)
@@ -9911,6 +10237,8 @@ func _load_game() -> void:
 	station_fixed = saved_fixed if saved_fixed is Array else []
 	var saved_repairs = cfg.get_value("station", "due", [])
 	station_due = saved_repairs if saved_repairs is Array else []
+	var saved_works = cfg.get_value("home", "works", {})
+	flat_works = saved_works if saved_works is Dictionary else {}
 	var saved_look = cfg.get_value("game", "appearance", {})
 	if saved_look is Dictionary and not saved_look.is_empty() and maker != null:
 		appearance = maker.tidy(saved_look)
@@ -10254,7 +10582,7 @@ func _check_bed() -> void:
 		return
 	if bed_prompted:
 		return
-	if current_area != str(_home()[0]) or not _is_own_bed(t):
+	if current_area != flat_key(str(_home()[0])) or not _is_own_bed(t):
 		return
 	bed_prompted = true
 	_say("Your bunk", ["Sleep until morning?"], Callable(self, "_try_sleep"), "Sleep")
@@ -10542,7 +10870,7 @@ func _enter_portal(t: Dictionary) -> void:
 	out.tween_property(fade,"color:a",1.0,0.22)
 	await out.finished
 	if is_lift: await get_tree().create_timer(0.7).timeout
-	_go_to(e[3],Vector2i(e[4],e[5]))
+	_go_to(flat_key(str(e[3])),Vector2i(e[4],e[5]))     # (a flat's door: its bigger version, if it has grown)
 	door.opening = 0.0
 	var inside := create_tween()
 	inside.tween_property(fade,"color:a",0.0,0.25)
@@ -10930,6 +11258,15 @@ func wed_to_other(who: String) -> bool:
 
 # Story flags have just arrived from your partner's game. If one says the resident you're seeing has married your
 # partner, the two of you aren't together any more.
+# Story flags your partner's game has changed or taken away: a marriage, or a parting, changes a flat (home
+# expansion: the spouse's room comes and goes).
+func flats_from_partner(changed: Dictionary, removed: Array) -> void:
+	for k in changed.keys() + removed:
+		if str(k).begins_with("married_") or str(k).begins_with("coop_home_"):
+			_refresh_flats()
+			return
+
+
 func flags_from_partner(changed: Dictionary) -> void:
 	if partner != "" and partner != spouse and changed.has("married_" + _eid(partner)):
 		var who: String = partner
@@ -10972,8 +11309,13 @@ func _propose(who: String) -> void:
 		_toast("Not yet. (After %s's 10-heart event.)" % who)
 	elif wedding_day != 0:
 		_toast("The wedding's already set, in %d day%s." % [wedding_day - day, "" if wedding_day - day == 1 else "s"])
-	else:
-		_give("oath_crest", -1)
+	elif flat_level(my_flat()) < 1:
+		# home expansion (3 Dec; Zachary: "you can only getr married once you build a bigger house with a master
+		# bedroom"): they say yes to you, not yet to the flat. The crest stays yours. (Claude's placeholder lines.)
+		_say(who, ["[surprised] Is that... an Oath-Crest?",
+			"[love] Yes. I want to. But not in that little flat of yours, with one narrow bed and a washroom you can't turn round in.",
+			"[happy] Ask me again when we have a room of our own. S.A.R.A. can build one: Tobbin's been itching to make a proper bed."])
+		_toast("Order the master bedroom from S.A.R.A. first (talk to her: Your quarters).")
 		wedding_day = day + WEDDING_DELAY
 		sfx("heart_up")
 		_say(who, ["[surprised] Is that... an Oath-Crest?", "[love] Yes. Of course yes. Ask me again so I can say it twice.",
@@ -11072,6 +11414,7 @@ func _marry() -> void:
 		story_flags["coop_home_" + _eid(spouse)] = true    # a guest's spouse lives in Player 2's flat (_spouse_flat)
 	_add_friendship(spouse, 100)
 	_toast("You married %s! They're moving into your quarters." % spouse)
+	_refresh_flats()                 # their room off the hall, with their things in it (home expansion)
 	_snap_residents()
 	_save_game()
 
@@ -11135,7 +11478,7 @@ func _spouse_pick(who: String, key: String) -> String:
 # Where they are, for which of their lines fits: "morning" or "evening" at home, "work" or "out".
 func _spouse_place(who: String) -> String:
 	var r = _resident_named(who)
-	if r != null and str(r.area) in ["aptPlayer", "aptCoop"]:
+	if r != null and flat_base(str(r.area)) in ["aptPlayer", "aptCoop"]:
 		return "morning" if minutes < 12 * 60 else "evening"
 	return "work" if _on_duty(who) else "out"
 

@@ -392,6 +392,7 @@ static func season_date(day: int) -> Array:
 
 
 func _place_for(area: String) -> String:
+	area = str(MapDataRef.FLAT_BASE.get(area, area))     # a flat's bigger version is the flat (home expansion, 3 Dec)
 	if AREA_PLACE.has(area):
 		return AREA_PLACE[area]
 	if area.begins_with("home"):
@@ -703,7 +704,7 @@ func _sector_refresh() -> void:
 	if area != _sector_area:
 		_sector_area = area
 		var title := str(data.get("title", area))
-		var key := str(MapDataRef.LUNAR_AREAS.get(title, area))
+		var key := str(data.get("lunar", MapDataRef.LUNAR_AREAS.get(title, area)))
 		var fit: float = minf(SECTOR_BOX.x / world_size.x, SECTOR_BOX.y / world_size.y)
 		var shown := (world_size * fit).floor().max(Vector2.ONE)
 		var px := Vector2i((shown * SECTOR_SHARP).floor())

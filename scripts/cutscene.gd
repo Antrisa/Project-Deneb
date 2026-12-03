@@ -168,10 +168,12 @@ func play(id: String) -> void:
 	_walkers = []
 	await _fade_to(1.0, 0.35)
 	var area: String = str(event.get("area", "here"))     # "here": wherever you are (the Harbinger's cavern floor)
+	if area != "here":
+		area = world.flat_key(area)      # your flat, as it stands (home expansion, 3 Dec)
 	if area != "here" and area != world.current_area:
 		# a story scene somewhere else (the prologue, from your flat to the Medbay): go there under the fade
 		var at: Array = event.get("player", [1, 1, "d"])
-		world._go_to(str(event["area"]), Vector2i(int(at[0]), int(at[1])), false)
+		world._go_to(area, Vector2i(int(at[0]), int(at[1])), false)
 		world._event_area = world.current_area
 	if event.has("player"):
 		var p: Array = event["player"]

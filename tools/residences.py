@@ -404,6 +404,7 @@ def build(g):
 
     player_home(g)
     coop_home(g)
+    flat_stages(g)
     survey.WALKABLE = saved
 
 
@@ -462,3 +463,231 @@ def coop_home(g):
     for e in g['RES_ENTRANCES']:                     # locked from the porch until there is a second player
         if e[0] == key and e[3] == 'aptCoop':
             e[8] = True
+
+
+# ---------------------------------------------------------------- home expansion (3 Dec)
+# Zachary, 3 Dec: "we should add a home expansion mechanic like stardew where you can only getr married once you build
+# a bigger house with a master bedroom and then can buy another room for children"; "have the home get physically
+# bigger with the upgrade not just unlocking a room, and dont make it just a giant rectable"; then, on the second
+# mock-up: "maybe not on the south side where the door is, add like a hallway extension to the right side, and the
+# master bedroom shoudlent be another room it hsould expand and add more detail to your bedroom, then like stardew
+# when your spouse moved in add a room with details about your spouse"; and on the third: "make that room and the kids
+# bedroom a bi tbigger but yes". (Mock-up: tools/dev/mock_home_expansion.py.)
+#
+# Each flat (yours, aptPlayer, and Player 2's, aptCoop) has four bigger versions, each a map of its own, built the
+# same way for both flats:
+#   _m    the master bedroom: the bedroom knocked through into the washroom, with a double bed and more furniture;
+#         a hall out of the living room's right-hand wall to a new washroom
+#   _ms   and your spouse's room at the end of the hall (filled with their own things by the game: SPOUSE_ROOMS)
+#   _mc   and the child's room, off the hall's south side
+#   _msc  both
+# Everything in the flat as it was keeps its tile (the maps only grow to the right), so the game can move what you've
+# set down from one version to the next (scripts/main.gd "home expansion"). The new rooms sit at different heights and
+# their outer corners are cut at 45 degrees, so the outline steps.
+FLAT_W = 54
+FLAT_HALL_Y = (14, 15)
+FLAT_ROOMS = {                                   # interior x0, y0, x1, y1, floor, door, the corner cut at 45 degrees
+    'wash': (28, 6, 35, 12, 't', (31, 13), 'top_right'),
+    'spouse': (38, 3, 48, 12, 'a', (43, 13), 'top_right'),
+    'child': (32, 17, 43, 23, 'j', (37, 16), 'bottom_right'),
+}
+FLAT_HALL_END = {'m': 35, 'ms': 48, 'mc': 43, 'msc': 48}
+SIZES.update({'med_cabinet': (2, 3, 1), 'med_scanner': (2, 3, 1), 'weapon_rack': (3, 3, 1), 'schematic_table': (2, 2, 1),
+              'desk_steel': (2, 2, 1), 'reading_table': (3, 2, 1), 'lab_bench': (2, 2, 1), 'tinker_bench': (3, 2, 1),
+              'tool_wall': (3, 3, 1), 'parts_shelf': (3, 3, 1), 'work_light': (1, 2, 1), 'toy_rocket': (1, 1, 1),
+              'crystal_cluster': (2, 2, 1), 'kitchen_stove': (2, 2, 1), 'side_counter': (1, 2, 1), 'lumen_fern': (1, 2, 1),
+              'menu_board': (2, 3, 1), 'dresser': (2, 2, 1), 'bedside_lamp': (1, 2, 1), 'nightwood_carving': (1, 2, 1),
+              'firefly_jar': (1, 1, 1)})
+# Your spouse's room (Zachary: "a room with details about your spouse"): their own things, by what they do. The game
+# puts them in when they move in (main.gd _flat_spouse_props), so one map serves every spouse. Claude's picks, from
+# the art there is: [picture, x, y, title]. The room is x 38-48, y 3-12; its door is at (43, 13), and its top-right
+# corner is cut (row 3 ends at x 45, row 4 at 46, row 5 at 47).
+SPOUSE_ROOM_THINGS = {
+    "Freya": [('tinker_bench', 38, 3, "Freya's tinker bench"), ('work_light', 41, 3, 'Work light'),
+              ('tool_wall', 42, 3, "Freya's tool wall"), ('parts_shelf', 38, 7, 'Ship parts'),
+              ('toy_rocket', 46, 6, 'A model of the covered fighter'), ('armchair', 46, 9, 'Armchair')],
+    "Job": [('workbench', 38, 3, "Job's bench"), ('ore_cart', 42, 3, 'Ore cart'), ('weight_bench', 38, 8, "Job's weights"),
+            ('punching_bag', 46, 6, 'Punching bag'), ('crystal_cluster', 45, 9, 'Geodes from the deep seams'),
+            ('work_light', 44, 4, 'Miner\'s lamp')],
+    "Artie": [('star_chart', 38, 3, "Artie's knot board"), ('books', 41, 3, "Artie's history books"),
+              ('reading_table', 38, 8, 'Scout plans'), ('toy_rocket', 44, 4, 'Scout badge rocket'),
+              ('firefly_jar', 46, 6, 'Firefly jar'), ('footlocker', 46, 9, 'Scout gear')],
+    "Ana": [('console', 38, 3, "Ana's nav console"), ('star_chart', 41, 3, 'Flight charts'), ('telescope', 43, 3, "Ana's telescope"),
+            ('weapon_rack', 38, 8, 'A pirate cutlass, never drawn'), ('armchair', 46, 9, 'Armchair')],
+    "Jasper": [('kitchen_stove', 38, 3, 'A second stove'), ('side_counter', 40, 3, 'Spice shelf'),
+               ('paris_pictures', 42, 3, 'Pictures of Paris'), ('cafe_table', 39, 8, 'Café table'),
+               ('menu_board', 45, 7, "Jasper's menu board"), ('potted_plant', 47, 10, 'Basil')],
+    "Wren": [('schematic_table', 38, 3, 'Station survey'), ('desk_steel', 41, 3, "Wren's desk"), ('books', 43, 3, 'Survey logs'),
+             ('star_chart', 38, 8, 'Maps of every deck'), ('telescope', 46, 7, 'Survey scope')],
+    "Evarra": [('planter_long', 38, 3, 'Herb planter'), ('seed_rack', 43, 3, "Evarra's seeds"),
+               ('garden_tools', 38, 8, 'Garden tools'), ('lumen_fern', 41, 9, 'Lumen fern'), ('flowers', 44, 8, 'Moonflowers')],
+    "Quill": [('med_cabinet', 38, 3, "Quill's medicine cabinet"), ('books', 41, 3, 'Medical texts'),
+              ('lab_bench', 43, 3, 'Tinctures'), ('reading_table', 38, 8, 'Case notes'), ('potted_plant', 46, 9, 'Healing herbs')],
+    "Ix'ali": [('weapon_rack', 38, 3, "Ix'ali's blades"), ('holy_banner', 42, 3, 'Clan banner'), ('prayer_mat', 39, 8, 'Prayer mat'),
+               ('punching_bag', 46, 6, 'Sparring bag'), ('brazier', 46, 9, 'Brazier')],
+    "Tav'rin": [('weight_bench', 38, 3, "Tav'rin's weights"), ('holy_banner', 42, 3, 'Clan banner'), ('gym_rack', 38, 8, 'Weights rack'),
+                ('punching_bag', 46, 6, 'Sparring bag'), ('prayer_mat', 43, 9, 'Prayer mat')],
+    "Stu": [('luggage_cart', 38, 3, "Stu's luggage cart"), ('cargo', 41, 3, 'The hydroponics crate'), ('hologame', 38, 8, 'Holo-game'),
+            ('chess', 42, 8, 'Chess set'), ('potted_plant', 46, 9, 'Plant')],
+}
+
+
+def _flat_walls(F, x0, y0, x1, y1):
+    """Walls two tiles thick round an interior, wherever there's nothing yet."""
+    for y in range(y0 - 2, y1 + 3):
+        for x in range(x0 - 2, x1 + 3):
+            if F[y][x] == '~':
+                F[y][x] = '#'
+
+
+def _flat_cut(F, room):
+    """The room's outer corner at 45 degrees: three tiles of floor become wall, the walls follow, void outside."""
+    x0, y0, x1, y1, _, _, corner = room
+    cx, ix = (x1, -1) if corner.endswith('right') else (x0, 1)
+    cy, iy = (y0, 1) if corner.startswith('top') else (y1, -1)
+    for k in range(3):
+        for j in range(3 - k):
+            F[cy + iy * k][cx + ix * j] = '#'
+    ox, oy = cx - ix * 2, cy - iy * 2
+    for k in range(4):
+        for j in range(4 - k):
+            F[oy + iy * k][ox + ix * j] = '~'
+
+
+def flat_stage(g, base, stage, title, floors, mine):
+    """One bigger version of a flat. mine: yours (the bed to sleep in, the wardrobe to change in) or Player 2's."""
+    key = '%s_%s' % (base, stage)
+    hm = Home(g, key, title, FLAT_W, False, 14, floors)
+    F = hm.F
+    for y in range(hm.H):
+        for x in range(hm.W):
+            F[y][x] = '~'
+    for y in range(1, 26):                         # the flat as it was: x 1-27, y 1-25
+        for x in range(1, 28):
+            F[y][x] = '#'
+    end = FLAT_HALL_END[stage]
+    rooms = ['wash'] + (['spouse'] if 's' in stage else []) + (['child'] if 'c' in stage else [])
+    _flat_walls(F, 26, FLAT_HALL_Y[0], end, FLAT_HALL_Y[1])
+    for name in rooms:
+        x0, y0, x1, y1 = FLAT_ROOMS[name][:4]
+        _flat_walls(F, x0, y0, x1, y1)
+    # the open room and the kitchen, as in the flat as it was
+    hm.carve(3, 12, 25, 23, 'o')
+    hm.open_plan(9, 15, (3, 16, 11, 23), (12, 12, 25, 23))
+    F[hm.door[1]][hm.door[0]] = 'o'                # the front door, where it always was
+    # the master bedroom: the old bedroom and washroom as one room (its one door where the bedroom's was)
+    hm.rect_room('Your bedroom' if mine else 'Bedroom', 3, 3, 25, 10, 'h', (9, 11))
+    # the hall, through the living room's right-hand wall
+    hm.carve(26, FLAT_HALL_Y[0], end, FLAT_HALL_Y[1], 'o')
+    hm.zones.append(['Hall', 26, FLAT_HALL_Y[0], end, FLAT_HALL_Y[1]])
+    labels = {'wash': ('Washroom', '', 'washroom'), 'spouse': ("Your spouse's room", '', 'bedroom'),
+              'child': ("Child's room", '', 'bedroom')}
+    for name in rooms:
+        x0, y0, x1, y1, ch, door, _ = FLAT_ROOMS[name]
+        label, owner, what = labels[name]
+        hm.rect_room(label, x0, y0, x1, y1, ch, door, owner, what)
+        _flat_cut(F, FLAT_ROOMS[name])
+    r = hm.r
+    r.keep_clear(26, FLAT_HALL_Y[0], 27, FLAT_HALL_Y[1])      # the way into the hall
+    # the open room, furnished as before
+    hm.put('kitchenette', 5, 14.5, 'Kitchenette', 'inspect'); hm.put('fridge', 8, 14.5, 'Fridge')
+    hm.put('table', 6.5, 19.5, 'Dining table', 'seat')
+    hm.put('sofa', 20.5, 17.5, 'Sofa', 'seat'); hm.put('cafe_table', 20.5, 20.5, 'Coffee table')
+    hm.put('armchair', 24.5, 18.5, 'Armchair', 'seat')
+    hm.put('books', 24.5, 13.5, 'Old bookshelf' if mine else 'Bookshelf', 'look' if mine else None)
+    if mine:
+        hm.put('curator_desk', 17, 13.5, 'Writing desk', 'look')
+    hm.put('tree_tub', 3.5, 22.5, 'Potted tree')
+    # the master bedroom: a double bed between two lamps, a dresser, the wardrobe, a clothes rail, a reading corner
+    if mine:
+        r.prop('bed_double', 13, 3, 'Your bed', 'bed', 'Sleep')
+        r.prop('wardrobe', 6, 3, 'Your wardrobe', 'wardrobe', 'Change your look')
+    else:
+        r.prop('bed_double', 13, 3, "Player 2's bed", 'look')
+        r.prop('wardrobe', 6, 3, 'Wardrobe', 'look')
+    r.prop('bedside_lamp', 12, 3, 'Bedside lamp'); r.prop('bedside_lamp', 16, 3, 'Bedside lamp')
+    r.prop('dresser', 3, 3, 'Dresser'); r.prop('clothes', 8, 3, 'Clothes rail')
+    r.prop('footlocker', 3, 9, 'Footlocker'); r.prop('plants', 18, 3, 'Plant')
+    r.prop('books', 22, 3, 'Bookshelf'); r.prop('potted_plant', 25, 3, 'Plant')
+    r.prop('armchair', 21, 7, 'Armchair', 'seat'); r.prop('bedside_lamp', 23, 7, 'Reading lamp')
+    r.prop('laundry_basket', 18, 6, 'Laundry basket'); r.prop('tree_tub', 9, 7, 'Potted tree')
+    # the new washroom
+    r.prop('shower', 28, 6, 'Shower'); r.prop('bath_sink', 30, 6, 'Washbasin'); r.prop('toilet', 32, 6, 'Toilet')
+    r.prop('washer', 28, 10, 'Washing machine'); r.prop('laundry_basket', 30, 11, 'Laundry basket')
+    r.prop('potted_plant', 34, 10, 'Plant')
+    if 'c' in stage:
+        r.prop('bed', 32, 17, "Child's bed"); r.prop('toy_rocket', 34, 17, 'Toy rocket')
+        r.prop('star_chart', 41, 17, 'Star chart'); r.prop('footlocker', 32, 22, 'Toy chest')
+        r.prop('hologame', 36, 20, 'Holo-game'); r.prop('potted_plant', 35, 17, 'Plant')
+    if 's' in stage:
+        r.keep_clear(38, 3, 48, 12)                # the spouse's own things go here (SPOUSE_ROOMS, in the game)
+    # the spouse's side of the double bed (main.gd _spouse_flat): the right of its foot row
+    g.setdefault('FLAT_SPOTS', {})[key] = {'bed': [15, 5]}
+    _flat_finish(g, hm, base)
+    return hm
+
+
+def _flat_finish(g, hm, base):
+    """Home.finish for a bigger version: no new door on the porch (the game sends the porch door to whichever version
+    stands: main.gd flat_key), just its own way out, the same as the flat's."""
+    r = hm.r
+    r.t.zones += hm.zones
+    for e in g['RES_ENTRANCES']:
+        if e[0] == base and (e[1], e[2]) == hm.door:
+            g['RES_ENTRANCES'].append([hm.key] + list(e[1:]))
+            r.t.warps.append([e[1], e[2], e[3], e[4], e[5]])
+            break
+    else:
+        raise AssertionError(('no way out of', base))
+    g['MAP_PARENT'][hm.key] = list(g['MAP_PARENT'][base])
+    g.setdefault('INNER_DOORS', []).extend(hm.inner)
+    import bake_floor
+    bake_floor.AREA_FLOORS[hm.key] = hm.floors
+    g.setdefault('AREA_PROPS', {})[hm.key] = r.props
+    g.setdefault('AREA_ROOF_PROPS', {})[hm.key] = []
+    g.setdefault('AREA_LIGHTS', {})[hm.key] = []
+    g.setdefault('EXTRA_THINGS', []).extend(r.things)
+    g.setdefault('LUNAR_MORE', []).append(hm.key)       # drawn from its own baked pictures (map_data.gd AREAS "lunar")
+    g.setdefault('FLAT_BASE', {})[hm.key] = base
+    hm.check()
+    for name, title in hm.notes:
+        raise AssertionError(('no room in %s for %s' % (hm.key, name), title))
+
+
+def _check_spouse_rooms(hm):
+    """Every spouse's things fit their room (one at a time, on a copy of the map), and leave its door and the way
+    into it clear."""
+    out = {}
+    for who, things in SPOUSE_ROOM_THINGS.items():
+        tmp = Room.__new__(Room)
+        tmp.A, tmp.key, tmp.t = hm.r.A, hm.key, hm.r.t
+        tmp.F, tmp.W, tmp.H = hm.r.F, hm.r.W, hm.r.H
+        tmp.obj = [row[:] for row in hm.r.obj]
+        tmp.props, tmp.things = [], []
+        tmp.clear = {(43, 12), (43, 11), (42, 12), (44, 12)}
+        for (name, x, y, title) in things:
+            tmp.prop(name, x, y, title, None)
+        # the whole room can still be walked round from its door
+        seen, todo = {(43, 12)}, [(43, 12)]
+        while todo:
+            x, y = todo.pop()
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 38 <= nx <= 48 and 3 <= ny <= 12 and (nx, ny) not in seen and tmp.F[ny][nx] == 'a' and tmp.obj[ny][nx] == ' ':
+                    seen.add((nx, ny)); todo.append((nx, ny))
+        for (name, x, y, title) in things:
+            w, h, solid = SIZES[name]
+            front = [(xx, y + h) for xx in range(x, x + w)] + [(x - 1, y + h - 1), (x + w, y + h - 1)]
+            assert any(t in seen for t in front), ('cannot get to', who, name, x, y)
+        out[who] = [[name, x, y, SIZES[name][0], SIZES[name][1], title, SIZES[name][2]] for (name, x, y, title) in things]
+    return out
+
+
+def flat_stages(g):
+    for base, title, floors, mine in (
+            ('aptPlayer', 'Your apartment', {'h': (CARPET, ('7a5a3a', .2)), 'j': (NAVY, None), 'a': (CARPET, ('6f5a9a', .3))}, True),
+            ('aptCoop', "Player 2's apartment", {'h': (CARPET, ('3a5a7a', .2)), 'j': (NAVY, None), 'a': (CARPET, ('6f5a9a', .3))}, False)):
+        for stage in ('m', 'ms', 'mc', 'msc'):
+            hm = flat_stage(g, base, stage, title, floors, mine)
+            if base == 'aptPlayer' and stage == 'ms':
+                g['SPOUSE_ROOMS'] = _check_spouse_rooms(hm)
+        g.setdefault('FLAT_STAGES', {})[base] = {s: '%s_%s' % (base, s) for s in ('m', 'ms', 'mc', 'msc')}

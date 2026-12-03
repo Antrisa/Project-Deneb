@@ -44,7 +44,10 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	"coop_bond",
 	# 3 Dec: Freya's work on the covered fighter is one restoration for both of you (Zachary: "maybe they jsut work
 	# on the one to unlock for both"). Either of you pays for a stage; when the last is done it's in both hangars.
-	"covered_stage"]
+	"covered_stage",
+	# 3 Dec: each flat's works (home expansion, main.gd flat_works). Each player orders their own flat's; both games
+	# draw both flats.
+	"flat_works"]
 # Each player's own hangar (Zachary, 29 Nov: "owned ships and upgrades should be separate, so we can fly our own
 # ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
 # and guns, and their crew. (Freya's work on the covered fighter was each player's own until 3 Dec: now VALUES.) The host's are in the save as always; a guest's
@@ -596,6 +599,7 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 		world.trees_changed()                # a tree your partner felled is a stump here too
 	if what == "story_flags":
 		world.flags_from_partner(changed)    # (the resident you're seeing has married your partner)
+		world.flats_from_partner(changed, removed)    # (a marriage or a parting changes a flat: home expansion)
 	if what == "story_flags" and world.wing_sealed and changed.has("hotel_wing"):
 		world._sync_hotel_wing()             # your partner's bundle unsealed the hotel's east wing (30 Nov)
 	if what == "machines":                   # a furnace you built at home lights or goes out with what's in it

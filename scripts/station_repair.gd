@@ -31,8 +31,31 @@ const REPAIRS := {
 		"wait": "Not while the Leviathan lives. Whatever cracks the pipes is down in that water, and I will not send my drones into it.",
 		"mention": "The springs have been quiet since the Leviathan went down. I can repair the hot springs and the fish ponds now, if you can spare the Scrip.",
 	},
+	# Your quarters (home expansion, 3 Dec; main.gd "home expansion"). Zachary: "a home expansion mechanic like stardew
+	# where you can only getr married once you build a bigger house with a master bedroom and then can buy another room
+	# for children", ordered "from sarah, but some text can say tobbin does the furntuire". Each player orders their
+	# own flat's ("home": the level it builds). They take three days, not a night. Prices and materials are Claude's
+	# first guess (Stardew: 10,000 and wood, then more), the wording Claude's draft.
+	"home_master": {
+		"name": "Your quarters: master bedroom",
+		"where": "Your apartment, off the agri complex's front porch",
+		"about": "I can knock your bedroom through into the washroom and make one proper room of it, with a double bed. My drones will open the living room's right-hand wall into a hall, with a new, bigger washroom off it. Tobbin asked to make the bed and the wardrobe himself, and I said yes. Three days.",
+		"cost": 10000, "needs": {"hardwood": 40, "steel_bar": 10, "glass_pane": 4},
+		"home": 1,
+		"paid": "Thank you. My drones start on the walls tonight, and Tobbin is already measuring for the bed. Three days. You can sleep through the noise; I've asked them to be quiet. They won't be.",
+		"wait": "Not while there's work under way on your quarters.",
+	},
+	"home_child": {
+		"name": "Your quarters: child's room",
+		"where": "Your apartment, off the new hall",
+		"about": "A room off the hall for a child: small, warm, with a star chart on the wall so they know where they are. Tobbin wants to make the bed and the toy chest. Three days.",
+		"cost": 30000, "needs": {"hardwood": 30, "steel_bar": 20, "glass_pane": 6},
+		"home": 2,
+		"paid": "Thank you. Three days. Tobbin has drawn the toy chest four times already. He says the fifth will be the one.",
+		"wait": "The master bedroom first: a child's room needs the hall to open off.",
+	},
 }
-const ORDER := ["ponds"]
+const ORDER := ["ponds", "home_master", "home_child"]
 
 const BAD := Color("a43a2a")
 const ROW := 40.0
@@ -130,7 +153,7 @@ func _paint() -> void:
 		else:
 			s.frame(row, Color("f0eee7"), Color("c3b8a5"), Color("fffdf6"), Color("d5cfc1"))
 		s.text_fit(row.position.x + 8, row.position.y + 4, row.size.x - 14, str(r["name"]), "label", ShipScreen.INK)
-		s.text_fit(row.position.x + 8, row.position.y + 21, row.size.x - 14, str(STATE_TEXT.get(state, "")), "micro",
+		s.text_fit(row.position.x + 8, row.position.y + 21, row.size.x - 14, _state_text(id, state), "micro",
 				ShipScreen.PIP_ON if state == "open" else (ShipScreen.OCHRE if state != "locked" else ShipScreen.MUTED))
 		if s.hovering(row):
 			s.outline(row, ShipScreen.ORANGE)
@@ -145,6 +168,21 @@ func _paint() -> void:
 	s.shift(s.bottom_right())
 	s.solid_button("close", Rect2(625, 388, 82, 22), "Close")
 	s.shift(Vector2.ZERO)
+
+
+# A repair's state on the list. Your quarters' works: built, being built (and for how long), or still to order.
+func _state_text(id: String, state: String) -> String:
+	if not REPAIRS[id].has("home"):
+		return str(STATE_TEXT.get(state, ""))
+	match state:
+		"open":
+			return "BUILT"
+		"due":
+			var n: int = int(world.home_work_days(id))
+			return "BEING BUILT  -  %d DAY%s LEFT" % [n, "" if n == 1 else "S"]
+		"locked":
+			return "NOT YET"
+	return "TO ORDER"
 
 
 func _paint_repair(d: Rect2, id: String) -> void:
@@ -184,14 +222,14 @@ func _paint_repair(d: Rect2, id: String) -> void:
 	var pay := Rect2(d.end.x - 12.0 - half, d.end.y - 36.0, half, 26.0)
 	match state:
 		"open":
-			s.button("", pay, "Repaired", false, "label", false)
+			s.button("", pay, "Built" if r.has("home") else "Repaired", false, "label", false)
 		"due":
-			s.button("", pay, "Opens in the morning", false, "label", false)
+			s.button("", pay, ("Being built (%d days)" % int(world.home_work_days(id))) if r.has("home") else "Opens in the morning", false, "label", false)
 		"locked":
 			s.button("", pay, "Not yet", false, "label", false)
 		_:
 			if world.can_pay_repair(id):
-				s.solid_button("pay", pay, "Pay S.A.R.A. (%d)" % int(r["cost"]))
+				s.solid_button("pay", pay, ("Order it (%d)" if r.has("home") else "Pay S.A.R.A. (%d)") % int(r["cost"]))
 			else:
 				s.button("", pay, "Not enough yet", false, "label", false)
 
@@ -201,6 +239,12 @@ func _paint_camera(r: Rect2, id: String, state: String) -> void:
 	var s := screen
 	s.scope(r, 1, state != "open")
 	var at: Array = MapData.SEALED_ROOMS.get(id, [])
+	if REPAIRS[id].has("home"):
+		# your quarters as they'll be once it's built: the whole bigger map (home expansion)
+		var key: String = world.home_work_map(id)
+		var rows: Array = MapData.AREAS.get(key, {}).get("floor", [])
+		if not rows.is_empty():
+			at = [key, 0, 0, str(rows[0]).length() - 1, rows.size() - 1]
 	if at.size() == 5:
 		var src := Rect2(float(at[1]) * 24.0, float(at[2]) * 24.0, float(int(at[3]) - int(at[1]) + 1) * 24.0, float(int(at[4]) - int(at[2]) + 1) * 24.0)
 		var area := Rect2(r.position + Vector2(8, 20), r.size - Vector2(16, 28))
@@ -212,7 +256,8 @@ func _paint_camera(r: Rect2, id: String, state: String) -> void:
 			if ResourceLoader.exists(path):
 				s.texture(load(path), dest, src, tint)
 	s.text(r.position.x + 8, r.position.y + 6, "CAMERA  " + str(REPAIRS[id]["name"]).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
-	s.text_right(r.end.x - 8, r.position.y + 6, "SEALED" if state != "open" else "OPEN", "micro",
+	var tag: String = ("PLANS" if state != "open" else "BUILT") if REPAIRS[id].has("home") else ("SEALED" if state != "open" else "OPEN")
+	s.text_right(r.end.x - 8, r.position.y + 6, tag, "micro",
 			ShipScreen.HOSTILE_TEXT if state != "open" else ShipScreen.SCOPE_TEXT)
 
 
