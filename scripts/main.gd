@@ -2329,7 +2329,35 @@ func _day_schedule(who: String) -> Array:
 			fits = fits and not _flag(f)
 		if fits:
 			pick = v[1]
-	return pick
+	return _spouse_flat(who, pick)
+
+
+# Co-op (3 Dec; Zachary: "spouse moves into the other players house"): a resident who married the guest lives in
+# Player 2's flat (story flag coop_home_<id>, set by _marry on the guest's game, shared). Their married days
+# (build.py) are written for the host's quarters, so their stops there move across: the table and the sofa are
+# in the same places in both flats, and the bed is Player 2's, the other side from the guest.
+func _spouse_flat(who: String, stops: Array) -> Array:
+	if not _flag("coop_home_" + _eid(who)):
+		return stops
+	var dx: int = _bed_x("aptCoop") - _bed_x(str(MapData.START[0]))
+	var out: Array = []
+	for s in stops:
+		if str(s[1]) != str(MapData.START[0]):
+			out.append(s)
+			continue
+		var c: Array = (s as Array).duplicate()
+		c[1] = "aptCoop"
+		if str(s[6]) == "sleep":
+			c[2] = int(s[2]) + dx
+		out.append(c)
+	return out
+
+
+func _bed_x(area_name: String) -> int:
+	for p in MapData.AREA_PROPS.get(area_name, []):
+		if p[0] in BED_PROPS:
+			return int(p[1])
+	return 0
 
 
 # A story flag: the ones the game already keeps, or story_flags.
@@ -10898,6 +10926,7 @@ func _do_break_up(who: String) -> void:
 	partner = ""
 	if was_spouse:
 		story_flags.erase("married_" + _eid(who))
+		story_flags.erase("coop_home_" + _eid(who))
 		spouse = ""
 		married_day = 0
 		spouse_deed = ""
@@ -10958,6 +10987,8 @@ func _marry() -> void:
 	spouse_deed = ""
 	spouse_heard = day
 	story_flags["married_" + _eid(spouse)] = true    # their married days (build.py) take over from today
+	if link != null and link.is_guest():
+		story_flags["coop_home_" + _eid(spouse)] = true    # a guest's spouse lives in Player 2's flat (_spouse_flat)
 	_add_friendship(spouse, 100)
 	_toast("You married %s! They're moving into your quarters." % spouse)
 	_snap_residents()
@@ -11023,7 +11054,7 @@ func _spouse_pick(who: String, key: String) -> String:
 # Where they are, for which of their lines fits: "morning" or "evening" at home, "work" or "out".
 func _spouse_place(who: String) -> String:
 	var r = _resident_named(who)
-	if r != null and str(r.area) == "aptPlayer":
+	if r != null and str(r.area) in ["aptPlayer", "aptCoop"]:
 		return "morning" if minutes < 12 * 60 else "evening"
 	return "work" if _on_duty(who) else "out"
 
