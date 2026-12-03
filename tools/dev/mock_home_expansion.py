@@ -31,13 +31,19 @@ import warm_shift  # noqa: E402
 
 PX = 24
 ART = os.path.join(ROOT, "art", "lunar")
-DOOR_MASTER, DOOR_CHILD, FRONT = (7, 24), (21, 24), (14, 32)
+DOOR_MASTER, DOOR_CHILD = (7, 24), (22, 24)
 
-# The new rooms, south of the open room (y 25..31), and their furniture: [picture, x, y, w, h]
-MASTER = [["bed_double", 4, 25, 3, 3], ["wardrobe", 9, 25, 2, 3], ["dresser", 3, 29, 2, 2],
-          ["rug_berry", 6, 29, 3, 2], ["armchair", 9, 29, 2, 2]]
-CHILD = [["bed", 18, 25, 2, 3], ["star_chart", 23, 25, 2, 3], ["footlocker", 18, 29, 2, 1],
-         ["play_piece", 21, 29, 3, 2], ["hologame", 24, 29, 2, 2]]
+# The flat's footprint grows with each upgrade (Zachary, 3 Dec: "have the home get physically bigger with the
+# upgrade not just unlocking a room, and dont make it just a giant rectable"): each room is a wing built out from
+# the open room, the master bedroom down and to the west of the front door, the child's room down and to the east,
+# their outer corners cut at 45 degrees. The front door stays where it is, in the notch between them.
+H_NEW = 36
+MASTER_ROOM = (3, 11, 25, 32, "h", DOOR_MASTER, "left")      # interior x0, x1, y0, y1, floor, door, cut corner
+CHILD_ROOM = (20, 25, 25, 31, "j", DOOR_CHILD, "right")       # smaller, so the front door has room
+MASTER = [["bed_double", 4, 25, 3, 3], ["wardrobe", 9, 25, 2, 3], ["dresser", 9, 29, 2, 2],
+          ["rug_berry", 5, 29, 3, 2], ["tree_tub", 3, 27, 1, 2]]
+CHILD = [["bed", 20, 25, 2, 3], ["star_chart", 24, 25, 2, 3], ["footlocker", 20, 29, 2, 1],
+         ["hologame", 22, 29, 2, 2]]
 
 
 def load_map():
@@ -50,26 +56,44 @@ def load_map():
     return d["AREAS"]["aptPlayer"]["floor"], d["AREA_PROPS"]["aptPlayer"]
 
 
-def grown(rows):
-    """The flat as it is, rows 0..23, then the new south wing: the wall with two doors and the hall opening at row
-    24, the two rooms (y 25..31) either side of the entrance hall (x 12..16), the front door at (14, 32)."""
+def wing(out, room):
+    """A wing below the open room: its own walls two tiles thick (as the flat's), the wall it shares with the open
+    room one tile (its face seen from inside), and the outer bottom corner cut at 45 degrees, walls and all."""
+    x0, x1, y0, y1, ch, door, cut = room
+    for y in range(y0 - 1, y1 + 3):
+        for x in range(x0 - 2, x1 + 3):
+            if out[y][x] == "~":
+                out[y][x] = "#"
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            out[y][x] = ch
+    for x in range(x0, x1 + 1):
+        out[y0 - 1][x] = "W"
+    out[door[1]][door[0]] = "o"
+    # the 45-degree cut: three tiles of floor, then the walls follow it, and the void outside them
+    cx = x0 if cut == "left" else x1
+    sx = 1 if cut == "left" else -1
+    for k in range(3):
+        for j in range(3 - k):
+            out[y1 - k][cx + sx * j] = "#"
+    ox = x0 - 2 if cut == "left" else x1 + 2
+    for k in range(4):
+        for j in range(4 - k):
+            out[y1 + 2 - k][ox + sx * j] = "~"
+
+
+def stage(rows, n):
+    """The flat at upgrade n: 0 as it is now, 1 with the master bedroom wing, 2 with the child's room wing too."""
     W = len(rows[0])
-    out = [list(r) for r in rows[:24]]
-    for y in range(24, 34):
-        out.append(list("~##" + "#" * (W - 6) + "##~"))
-    out.append(list("~" * W))
-    for x in range(3, W - 3):
-        out[24][x] = "W"                       # the new rooms' north wall, its face seen from inside them
-    for y in range(25, 32):
-        for x in range(3, 11):
-            out[y][x] = "h"                    # the master bedroom: the warm carpet of your bedroom
-        for x in range(18, 26):
-            out[y][x] = "j"                    # the child's room: navy carpet, as Pip's, Kit's and Nub's
-    for y in range(24, 32):
-        for x in range(12, 17):
-            out[y][x] = "o"                    # the entrance hall
-    for (x, y) in (DOOR_MASTER, DOOR_CHILD, FRONT):
-        out[y][x] = "o"
+    out = [list(r) for r in rows[:-1]]
+    while len(out) < H_NEW:
+        out.append(list("~" * W))
+    if n >= 1:
+        wing(out, MASTER_ROOM)
+    if n >= 2:
+        wing(out, CHILD_ROOM)
+    if n == 0:
+        out = out[:len(rows)]
     return ["".join(r) for r in out]
 
 
@@ -77,16 +101,13 @@ def paste_prop(canvas, im, x, y, w, h):
     canvas.alpha_composite(im, (int(round(x * PX + (w * PX - im.width) / 2.0)), int(round((y + h) * PX)) - im.height))
 
 
-def render(rows, props, sealed, people=()):
+def render(rows, props, people=()):
     bake_floor.AREA_FLOORS["aptPlayer"] = dict({"h": (residences.CARPET, ("7a5a3a", .2)), "j": (residences.NAVY, None)},
                                                o=residences.DECK, k=residences.KITCHEN, t=residences.BATH)
     floor = warm_shift.warm(bake_floor.bake_area("aptPlayer", list(rows), ART, None)).convert("RGBA")
     walls = warm_shift.warm(bake_floor.bake_walls("aptPlayer", [list(r) for r in rows], ART, None)).convert("RGBA")
     top = warm_shift.warm(bake_floor.LAST_TOP).convert("RGBA")
     canvas = Image.alpha_composite(floor, walls)
-    d = ImageDraw.Draw(canvas, "RGBA")
-    for (x0, x1) in sealed:                    # a sealed room: dark, as S.A.R.A. has it shut
-        d.rectangle((x0 * PX, 25 * PX, (x1 + 1) * PX - 1, 32 * PX - 1), fill=(14, 12, 22, 215))
     things = []
     for p in props:
         name, x, y, w, h = p[:5]
@@ -96,48 +117,32 @@ def render(rows, props, sealed, people=()):
         things.append((int(fy * PX), im, fx - .5, fy - 2, 1, 2))
     for _, im, x, y, w, h in sorted(things, key=lambda t: t[0]):
         paste_prop(canvas, im, x, y, w, h)
-    canvas = Image.alpha_composite(canvas, top)
-    d = ImageDraw.Draw(canvas, "RGBA")
-    for (x, y), shut in ((DOOR_MASTER, (3, 10) in sealed), (DOOR_CHILD, (18, 25) in sealed)):
-        col = (190, 70, 60, 255) if shut else (90, 170, 120, 255)
-        d.rectangle((x * PX + 2, y * PX + 6, x * PX + PX - 3, y * PX + PX - 4), outline=col, width=3)
-    return canvas
+    return Image.alpha_composite(canvas, top)
 
 
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out_dir, exist_ok=True)
     rows, props = load_map()
-    props = [p for p in props]
-    new_rows = grown(rows)
     bold = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
     small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 15)
-    you = ("player.png", 1, 14.5, 30.0)
+    you = ("player.png", 1, 14.5, 23.0)
     panels = [
-        ("1. To start", "The open room keeps everything. Two sealed\ndoors, and the entrance hall between them.",
-         render(new_rows, props, [(3, 10), (18, 25)], [you])),
-        ("2. Master bedroom (10,000)", "Opened up by S.A.R.A.'s crew; Tobbin builds the\nbed and the wardrobe. Needed to marry.",
-         render(new_rows, props + MASTER, [(18, 25)], [you])),
-        ("3. Child's room (30,000)", "The second door opens: a child's bed, a toy\nchest, a star chart, a play set and a holo-game.",
-         render(new_rows, props + MASTER + CHILD, [], [you])),
+        ("1. As it is now", "The flat you start in.", render(stage(rows, 0), props, [you])),
+        ("2. Master bedroom (10,000)", "A new wing out to the south-west. S.A.R.A.'s crew build\nit; Tobbin makes the bed and wardrobe. Needed to marry.",
+         render(stage(rows, 1), props + MASTER, [you])),
+        ("3. Child's room (30,000)", "A second, smaller wing to the south-east: a child's\nbed, a toy chest, a star chart and a holo-game.",
+         render(stage(rows, 2), props + MASTER + CHILD, [you])),
     ]
     k = 0.75
-    pw, ph = int(panels[0][2].width * k), int(panels[0][2].height * k)
-    sheet = Image.new("RGBA", (pw * 3 + 80, ph + 150), (30, 26, 36, 255))
+    pw, ph = int(panels[2][2].width * k), int(panels[2][2].height * k)
+    sheet = Image.new("RGBA", (pw * 3 + 80, ph + 130), (30, 26, 36, 255))
     d = ImageDraw.Draw(sheet)
     for i, (title, note, im) in enumerate(panels):
         x = 20 + i * (pw + 20)
-        sheet.alpha_composite(im.resize((pw, ph), Image.LANCZOS), (x, 110))
+        sheet.alpha_composite(im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS), (x, 110))
         d.text((x, 18), title, font=bold, fill=(255, 236, 200))
         d.multiline_text((x, 52), note, font=small, fill=(220, 210, 200), spacing=4)
-    lab = ImageDraw.Draw(sheet)
-    for i in range(3):
-        x = 20 + i * (pw + 20)
-        def at(tx, ty):
-            return (x + tx * PX * k, 110 + ty * PX * k)
-        for (tx, ty, text) in ((6.5, 33.2, "master bedroom"), (21.5, 33.2, "child's room"), (14.5, 33.8, "front door")):
-            px, py = at(tx, ty)
-            lab.text((px, py), text, font=small, fill=(255, 240, 200), anchor="mm")
     sheet.save(os.path.join(out_dir, "home_expansion.png"))
     print("wrote", os.path.join(out_dir, "home_expansion.png"), sheet.size)
 
