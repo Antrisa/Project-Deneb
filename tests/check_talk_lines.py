@@ -5,6 +5,7 @@
 - Every romance candidate has married lines (scripts/spouse_data.gd) for every situation, and the items they hand
   over are real items.
 - Vzz'ket's guard post (main.gd GUARD_POSTS) is a stop in his day.
+- Every date goes somewhere real, gives real things, and every spouse has lines for it.
 - No line is longer than the dialogue box takes.
 
 Run from the project folder: python3 tests/check_talk_lines.py
@@ -105,6 +106,34 @@ for dish in re.findall(r'"([a-z0-9_]+)"', re.search(r"const BREAKFASTS := \[(.*?
     if dish not in item_ids:
         fails.append(f"spouse_data: breakfast {dish} isn't a real item")
 
+# Dates: every date's place is a real area, its rewards real, and every spouse has a line for each and a favourite.
+dates_block = spouse[spouse.index("const DATES"):spouse.index("const FAVOURITE :=")]
+dates = re.findall(r'^\t"([a-z_]+)": \{$', dates_block, re.M)
+if len(dates) < 4:
+    fails.append(f"spouse_data: DATES not found ({dates})")
+for area in re.findall(r'"area": "([a-z0-9_]+)"', dates_block):
+    if area not in areas:
+        fails.append(f"DATES: no area {area}")
+for item in re.findall(r'"item": \["([a-z0-9_]+)"', dates_block):
+    if item not in item_ids:
+        fails.append(f"DATES: {item} isn't a real item")
+for skill in re.findall(r'"skill": \["([a-z]+)"', dates_block):
+    if f'"{skill}": {{' not in read("scripts/skill_data.gd"):
+        fails.append(f"DATES: no skill {skill}")
+fav = dict(re.findall(r'"([^"]+)": "([a-z_]+)"', spouse[spouse.index("const FAVOURITE :="):spouse.index("const DATE_LINES")]))
+date_lines = spouse[spouse.index("const DATE_LINES"):]
+by_spouse = dict(re.findall(r'\n\t"([^"]+)": \{(.*?)\n\t\},', date_lines, re.S))
+for who in romance:
+    if fav.get(who) not in dates:
+        fails.append(f"FAVOURITE: {who} has no favourite date")
+    body = by_spouse.get(who, "")
+    for k in ["ask", "favourite"] + dates:
+        if f'"{k}":' not in body:
+            fails.append(f"DATE_LINES: {who} has no {k}")
+    for line in re.findall(r'"((?:[^"\\]|\\.)*)",?$', body, re.M):
+        if len(strip(line)) > MAX_LEN:
+            fails.append(f"DATE_LINES: {who}: line too long: {line[:60]}...")
+
 # Vzz'ket's guard post is in his day.
 post = re.search(r'const GUARD_POSTS := \{"Vzz\'ket": \["(\w+)", (\d+), (\d+)\]\}', main)
 sched = re.search(r'^\t"Vzz\'ket": (.*)$', maps[maps.index("const SCHEDULES = {"):], re.M)
@@ -114,4 +143,4 @@ if not post or not sched or f'"{post.group(1)}", {post.group(2)}, {post.group(3)
 if fails:
     print("\n".join(fails))
     sys.exit(1)
-print(f"talk lines OK ({len(people)} residents, {len(spouses)} spouses)")
+print(f"talk lines OK ({len(people)} residents, {len(spouses)} spouses, {len(dates)} dates)")

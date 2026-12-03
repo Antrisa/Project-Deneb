@@ -381,3 +381,189 @@ const ANY := {
 	"late": "You're home late.",
 	"missed": "[sad] I've hardly seen you for days.",
 }
+
+
+# ---------------------------------------------------------------- dates (2 Dec; main.gd "dates")
+# Zachary, 2 Dec: "dates for married spouses where you get to do something together". Any evening (17:00 to 22:00)
+# when your spouse isn't working, talk to them and ask them out; pick where. A short scene plays there, the clock
+# moves on, and the date gives friendship and something of its own. One a day.
+const DATE_FROM := 17 * 60
+const DATE_UNTIL := 22 * 60
+const DATE_HEARTS := 40         # friendship for a date
+const FAVOURITE_BONUS := 30     # more for their favourite
+
+# Each date: where (area, your spot, their spot), what it costs, how long, and what it gives ("energy", "water",
+# "skill" [skill, xp], "item" [id, n]). "seen": a scene it waits for (Everlight: your first landing). "home": the
+# shuttle brings you back to the station after. "say": your two answers in the scene,
+# each with the reply anyone gives.
+const DATES := {
+	"dinner": {
+		"title": "Dinner in the mess hall", "menu": "Dinner at the mess (120 scrip)", "area": "mess",
+		"player": [16, 19, "r"], "spouse": [18, 19, "l"], "cost": 120, "minutes": 90, "energy": 60,
+		"intro": "The mess hall, after the rush. Someone has put a candle in a jar on your table.",
+		"say": [["Tell them about your day.", "[happy] I love it when you tell me the boring bits. They're my favourite bits."],
+			["Just listen to them.", "[love] You're a good listener. Has anyone told you? I'm telling you."]],
+		"outro": "You eat slowly, and nobody hurries you out.",
+	},
+	"drinks": {
+		"title": "Drinks at Rusk's", "menu": "Drinks at Rusk's (60 scrip)", "area": "bar",
+		"player": [12, 26, "l"], "spouse": [10, 25, "r"], "cost": 60, "minutes": 90,
+		"intro": "Rusk's bar, late. Rusk sets down two glasses and, for once, says nothing at all.",
+		"say": [["Raise a toast to them.", "[happy] To me? [love] Then to you, too. Clink."],
+			["Challenge them at darts.", "[happy] You're on. [surprised] ...Did that one hit the wall? Let's call it a draw."]],
+		"outro": "Rusk dims the lights a little earlier than usual. He pretends it's for the stock.",
+	},
+	"stars": {
+		"title": "Stargazing in the lounge", "menu": "Stargazing in the Observation Lounge", "area": "lounge",
+		"player": [36, 8, "u"], "spouse": [38, 8, "u"], "cost": 0, "minutes": 120,
+		"intro": "The Observation Lounge, lights down. The whole sky turns slowly past the window.",
+		"say": [["Point out a star and name it after them.", "[love] You can't just name a star. [happy] ...Which one? Show me again."],
+			["Say nothing. Just watch.", "[love] This is nice. Quiet. Us and about a billion suns."]],
+		"outro": "You stay until the station's night lights come on in the corridors below.",
+	},
+	"garden": {
+		"title": "A walk in the dome", "menu": "A walk through the Agri dome", "area": "agri",
+		"player": [45, 12, "l"], "spouse": [42, 12, "r"], "cost": 0, "minutes": 90, "water": true,
+		"intro": "The Agri dome in the evening. The grow-lamps go amber and the air smells green.",
+		"say": [["Pick them a flower.", "[surprised] For me? [love] I'm keeping it. In a jar. Forever, or until it wilts."],
+			["Water the rows together.", "[happy] Look at us. Farmers. [love] Very wet farmers."]],
+		"outro": "You water every row on the way back, taking turns with the can.",
+	},
+	"spar": {
+		"title": "Sparring at the cavern gate", "menu": "Sparring at the cavern gate", "area": "mine",
+		"player": [9, 29, "r"], "spouse": [11, 29, "l"], "cost": 0, "minutes": 60, "skill": ["combat", 60],
+		"intro": "The cavern gate, after the crawlers have gone quiet. Two practice staves lean on the barricade.",
+		"say": [["Go easy on them.", "[angry] Don't you dare. [happy] Again. Properly this time."],
+			["Fight to win.", "[surprised] Oof! [happy] All right. All right! You win this one."]],
+		"outro": "You're both out of breath and grinning. Vzz'ket, at his post, pretends very hard not to have watched.",
+	},
+	"falls": {
+		"title": "A picnic at Everlight Falls", "menu": "A picnic at Everlight Falls", "area": "tidelight",
+		"player": [66, 73, "u"], "spouse": [66, 71, "d"], "cost": 0, "minutes": 180, "seen": "tidelight_arrival", "home": true,
+		"item": ["sun_lily", 2], "energy": 30,
+		"intro": "Everlight Falls. The shuttle drops you by the water, and the light, as ever, doesn't set.",
+		"say": [["Skim a stone across the pool.", "[happy] Four! Four skips! [love] I'm telling everyone. I'm telling Moro."],
+			["Lie back and watch the falls.", "[love] I could stay here till the light goes. It never goes. So, forever."]],
+		"outro": "You gather a couple of sun-lilies to take home, and catch the last shuttle back.",
+	},
+}
+
+# Their favourite date (more friendship, and they say so).
+const FAVOURITE := {
+	"Freya": "drinks", "Job": "dinner", "Artie": "falls", "Ana": "stars", "Jasper": "dinner", "Wren": "falls",
+	"Evarra": "garden", "Quill": "stars", "Ix'ali": "spar", "Tav'rin": "spar", "Stu": "dinner",
+}
+
+# What they say when you ask them out ("ask"), at their favourite ("favourite"), and at each date.
+const DATE_LINES := {
+	"Freya": {
+		"ask": "A night out? [happy] Go on then. Somewhere without a spanner in it.",
+		"favourite": "[love] Rusk's, with you. This is my idea of a perfect night.",
+		"dinner": "Food I didn't burn and someone across the table I like. Can't ask for more.",
+		"drinks": "[happy] First round's on me. Second round, you're buying, I fixed his tap for free.",
+		"stars": "I used to look at the stars and think about what's broken on every ship out there. Now I just look.",
+		"garden": "All this grows because the pumps work. I make the pumps work. [happy] So, technically, my garden.",
+		"spar": "[angry] Ix'ali taught me three moves. I'm going to use all three. Brace.",
+		"falls": "Running water that I didn't have to plumb. [surprised] It's a miracle. It's a bit annoying.",
+	},
+	"Job": {
+		"ask": "Take me out? [happy] Sugar, I'll put on my good boots.",
+		"favourite": "[love] Supper with you. Mama always said that's the whole of it, right there.",
+		"dinner": "[happy] Jasper's stew ain't gumbo, but with you across from me it comes close.",
+		"drinks": "One drink. Maybe two. Then you walk me home slow.",
+		"stars": "Spent so long underground I forgot the sky. [love] Glad I got somebody to remember it with.",
+		"garden": "Green things growin' on the Moon. Lord. Mama would've stood here and cried.",
+		"spar": "[surprised] You want to fight me? [happy] I swing a pick all day, sugar. You sure?",
+		"falls": "Water, trees, a breeze. Feels like the bayou, if the bayou had no bugs and better light.",
+	},
+	"Artie": {
+		"ask": "A date! [happy] Let me find my good jacket. It's the same jacket. I'll brush it.",
+		"favourite": "[love] Real water, real trees, and you. That's a camp I'd never break.",
+		"dinner": "[happy] Back home we'd have had fish fry on a Friday. This'll do. You'll do. You'll more than do.",
+		"drinks": "Rusk makes a decent cider. Don't tell him I said decent. Tell him 'fine'.",
+		"stars": "There's no Big Dipper from here. I've been making new ones. That one's a canoe. That one's you.",
+		"garden": "I taught a hundred kids to tell a weed from a seedling. I still can't. Don't tell them.",
+		"spar": "[surprised] Sparring! At my age! [happy] All right. But we stop if my knee says so.",
+		"falls": "Smell that? Pine and cold water. I'm eleven again, at summer camp. With you, somehow.",
+	},
+	"Ana": {
+		"ask": "Out? Together? [happy] Plot the course. I'll follow, this once.",
+		"favourite": "[love] Stars and you. Ivan would laugh. He always said I'd end up a romantic.",
+		"dinner": "On the Chernobog we ate alone, guarding our plates. [happy] I'll share. A little.",
+		"drinks": "Rusk pours honest. I like honest. [happy] You're honest too.",
+		"stars": "That's the route to Ceres. That one's Mars. And that one, nobody's charted. Let's call it ours.",
+		"garden": "Plants don't lie to you. They just grow or they don't. I like that about them.",
+		"spar": "[angry] Garrick taught me to fight dirty. I won't. [happy] Probably.",
+		"falls": "Gravity, sky, water. A real planet. [sad] I'd forgotten what it felt like to stand on one.",
+	},
+	"Jasper": {
+		"ask": "[happy] A date! Wonderful. Somewhere I do not have to cook, s'il te plait.",
+		"favourite": "[love] Someone else cooks, and I sit with you and complain about it. Paradise.",
+		"dinner": "[happy] Evarra is cooking tonight. I will be a gracious guest. [angry] It needs salt.",
+		"drinks": "Rusk's wine is a crime against France. [happy] Pour me another.",
+		"stars": "In Paris the lights hid the stars. Here there is nothing hiding them. Only you, distracting me.",
+		"garden": "Herbs! Real herbs! [love] You bring me to the dome like other people bring flowers.",
+		"spar": "[surprised] With sticks? I am a chef! My hands are insured! [happy] By no one. Fine.",
+		"falls": "A picnic! I packed it myself. There is bread. There is cheese. There is, alas, still no butter.",
+	},
+	"Wren": {
+		"ask": "Out? [happy] I'll bring a pencil. Just in case somewhere needs drawing.",
+		"favourite": "[love] Home, and you in it. I always wanted to show someone the falls properly.",
+		"dinner": "I've mapped the mess hall twice. I never sat down in it with someone. This is better.",
+		"drinks": "Rusk's bar is the only room on the station that's the same shape from every angle. I find that restful.",
+		"stars": "Mapping stars is cheating. They stay still. [happy] Mostly.",
+		"garden": "Rows. Straight rows. [love] You know how to sweet-talk a mapmaker.",
+		"spar": "I don't fight. I draw. [surprised] Fine, I'll try. Don't aim for the hands.",
+		"falls": "There's the path I drew the summer I was twelve. Wrong, it turns out. I never fixed it.",
+	},
+	"Evarra": {
+		"ask": "[happy] A date! Can we go somewhere green? Please say green.",
+		"favourite": "[love] The dome, at night, with you. Every row of it smells like home.",
+		"dinner": "[happy] I'm off kitchen duty and I can taste every herb Jasper forgot. It's delightful.",
+		"drinks": "Rusk let me put mint in his gin once. He still talks about it. Not kindly.",
+		"stars": "I wonder what grows out there. [happy] Somewhere, someone's got the biggest tomatoes in the galaxy.",
+		"garden": "Look, the basil's flowering! [love] Oh, and you're here. Two good things at once.",
+		"spar": "[surprised] Sparring? I've got a trowel. [happy] Watch out, I'm very good at weeding.",
+		"falls": "Wild flowers, everywhere! I want to bring every seed home. [happy] I'm going to try.",
+	},
+	"Quill": {
+		"ask": "A date? [happy] I'll clear my evening. I'll write it in. In ink.",
+		"favourite": "[love] I counted the stars from this window once. I stopped at four thousand. I'd rather count with you.",
+		"dinner": "Balanced meal, good company, regular hours. [love] This is everything I recommend to patients.",
+		"drinks": "One drink, measured. [happy] Two, if you're carrying me home.",
+		"stars": "Do you know the light from that one left before the station was built? [happy] I looked it up for tonight.",
+		"garden": "Doctor Maren says green spaces lower blood pressure. [love] Mine's going up. Interesting.",
+		"spar": "I've stitched up enough sparring partners to know the risks. [angry] Mind your left side.",
+		"falls": "Fresh air, cold water, exercise. Clinically, this is the best evening possible.",
+	},
+	"Ix'ali": {
+		"ask": "You wish to go out? [happy] Good. I was hoping you would ask before I asked first.",
+		"favourite": "[love] A fight and a sweetheart, together. Zaa'sh poets would write ten verses about this.",
+		"dinner": "Jasper's food is soft. [happy] I will eat it softly, for you.",
+		"drinks": "Rusk keeps a Zaa'sh brandy behind the bar. It burns. [happy] Like a good blade should.",
+		"stars": "My ancestors steered by those. I have never steered anything. I have you instead.",
+		"garden": "So much green. Nothing here wants to kill us. [surprised] It makes me nervous.",
+		"spar": "[happy] Stance wide. Eyes on me. [love] Always eyes on me.",
+		"falls": "The Zaa'sh there call me sister. Here, they will call you family. Hold your head up.",
+	},
+	"Tav'rin": {
+		"ask": "[happy] Out? Yes! Where? Anywhere! Somewhere with something to chase!",
+		"favourite": "[love] Spar with me! Properly! I want to get a scar from you. A small one.",
+		"dinner": "[happy] They give you food AND you don't have to catch it. The station is amazing.",
+		"drinks": "Rusk says I'm too young for the strong stuff. I'm not. [sad] I'll have the juice.",
+		"stars": "Moro taught me the hunter stars. None of them are here. [happy] We'll make up new hunters.",
+		"garden": "Nothing to track in here. [surprised] Wait. A beetle. I'm tracking it.",
+		"spar": "Vzz'ket's watching. [happy] Let's show him I've learnt something!",
+		"falls": "[happy] Home! Moro will want to feed us. Let's run past his door very quietly.",
+	},
+	"Stu": {
+		"ask": "[happy] A date? Yes! I'll book us a table. There aren't tables to book. I'll book one anyway.",
+		"favourite": "[love] Dinner out! I've watched a thousand guests do this. Now it's my turn.",
+		"dinner": "[happy] Look, a candle! Like a real restaurant! I'm going to tip. In buttons.",
+		"drinks": "I don't drink much. [happy] I'll have whatever you're having. Smaller.",
+		"stars": "The hotel's going to have a sky lounge one day. I'm practising for it. With you.",
+		"garden": "I came here in a lettuce crate, you know. [love] Look at all the lettuce. My people.",
+		"spar": "[surprised] Fight? Me? [happy] I once wrestled a luggage cart. It won. Go easy.",
+		"falls": "A whole planet! I'm going to write the hotel brochure about this. Five stars. Five falls.",
+	},
+}

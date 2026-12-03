@@ -157,7 +157,12 @@ func play(id: String) -> void:
 	event_id = id
 	# a heart event at its backup place if the story hasn't opened its own, or a story scene (HeartEvents.SCENES,
 	# StoryScenes.SCENES)
-	event = world._event_place(world.wedding_scene() if id == "wedding" else scene_def(id))
+	if id == "wedding":
+		event = world._event_place(world.wedding_scene())
+	elif id == "date":
+		event = world.date_scene()                 # a date with your spouse (main.gd date_scene)
+	else:
+		event = world._event_place(scene_def(id))
 	running = true
 	_actors = {}
 	_walkers = []
@@ -224,8 +229,8 @@ func play(id: String) -> void:
 
 
 static func has_scene(id: String) -> bool:
-	# "wedding": built for whoever you're marrying (main.gd wedding_scene)
-	return id == "wedding" or HeartEvents.EVENTS.has(id) or HeartEvents.SCENES.has(id) or StoryScenes.SCENES.has(id)
+	# "wedding": built for whoever you're marrying (main.gd wedding_scene); "date": tonight's date (date_scene)
+	return id == "wedding" or id == "date" or HeartEvents.EVENTS.has(id) or HeartEvents.SCENES.has(id) or StoryScenes.SCENES.has(id)
 
 
 static func scene_def(id: String) -> Dictionary:

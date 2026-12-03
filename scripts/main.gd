@@ -492,6 +492,9 @@ var spouse_deed := ""               # what your spouse did for you this morning:
 var spouse_heard := 0               # the last day you talked to your spouse
 var spouse_talks := 0               # married talks today (SpouseData.SPOUSE_TALKS a day)
 var spouse_talks_day := 0
+var date_day := 0                   # the last day you went on a date with your spouse (one a day)
+var date_pick := ""                 # tonight's date (SpouseData.DATES), for date_scene
+var date_options: Array = []        # the dates offered in the menu, in order
 var partner: String:                # who you're dating ("" for no one): set when you accept a confession
 	get: return actor.partner
 	set(v): actor.partner = v
@@ -2510,6 +2513,9 @@ func _hm(t: String) -> float:
 
 # The cutscene calls this as it ends: remember the event, and put everyone back where their day says.
 func _heart_event_done(id: String) -> void:
+	if id == "date":
+		_date_done()             # a date isn't a seen event: it plays again whenever you go out
+		return
 	if not events_seen.has(id):
 		events_seen.append(id)
 	_festival_scene_done(id)
@@ -9617,6 +9623,7 @@ func _save_game() -> void:
 	cfg.set_value("game", "married_day", married_day)
 	cfg.set_value("game", "spouse_deed", spouse_deed)
 	cfg.set_value("game", "spouse_heard", spouse_heard)
+	cfg.set_value("game", "date_day", date_day)
 	cfg.set_value("game", "hearts_scale", FRIEND_PER_HEART)
 	cfg.set_value("game", "board_taken_day", board_taken_day)
 	cfg.set_value("game", "board_done_day", board_done_day)
@@ -9750,6 +9757,7 @@ func _load_game() -> void:
 	married_day = int(cfg.get_value("game", "married_day", wedding_day if spouse != "" else 0))
 	spouse_deed = str(cfg.get_value("game", "spouse_deed", ""))
 	spouse_heard = int(cfg.get_value("game", "spouse_heard", 0))
+	date_day = int(cfg.get_value("game", "date_day", 0))
 	board_taken_day = int(cfg.get_value("game", "board_taken_day", 0))
 	board_done_day = int(cfg.get_value("game", "board_done_day", 0))
 	el_board_taken_day = int(cfg.get_value("game", "el_board_taken_day", 0))
@@ -11037,8 +11045,104 @@ func _spouse_talk(who: String) -> bool:
 	spouse_heard = day
 	if first:
 		_emote(who, &"love")
-	_say(who, lines)
+	if _date_open(who):
+		_say(who, lines, Callable(self, "_ask_date").bind(who), "Go on a date", Callable(), "Not tonight")
+	else:
+		_say(who, lines)
 	return true
+
+
+# ---------------------------------------------------------------- dates (2 Dec; SpouseData.DATES)
+# Zachary, 2 Dec: "dates for married spouses where you get to do something together". Any evening, when your
+# spouse isn't at work, their talk ends with "Go on a date". Pick where; a scene plays there (date_scene), the clock
+# moves on, and the date gives friendship (more at their favourite) and something of its own: dinner and the falls
+# restore energy, the dome waters your crops, sparring trains combat, the falls bring home sun-lilies. One a day.
+func _date_open(who: String) -> bool:
+	return who == spouse and date_day != day and minutes >= SpouseData.DATE_FROM and minutes < SpouseData.DATE_UNTIL \
+		and not _on_duty(who) and festival_today() == "" and not (cutscene != null and cutscene.running)
+
+
+func _ask_date(who: String) -> void:
+	date_options = []
+	var texts: Array = []
+	for id in SpouseData.DATES:
+		var d: Dictionary = SpouseData.DATES[id]
+		if d.has("seen") and not events_seen.has(str(d["seen"])):
+			continue
+		date_options.append(id)
+		texts.append(str(d["menu"]))
+	texts.append("Not tonight")
+	var ask: String = str(SpouseData.DATE_LINES.get(who, {}).get("ask", "[happy] A date? Where shall we go?"))
+	_say_choice(who, [ask], texts, Callable(self, "_date_chosen").bind(who), "", texts.size() - 1)
+
+
+func _date_chosen(pick: int, who: String) -> void:
+	if pick < 0 or pick >= date_options.size():
+		_say(who, ["[happy] Another night, then. I'll hold you to it."])
+		return
+	var id: String = date_options[pick]
+	var cost: int = int(SpouseData.DATES[id].get("cost", 0))
+	if credits < cost:
+		_say(who, ["[sad] We can't quite run to that tonight. Somewhere free, maybe?"])
+		return
+	credits -= cost
+	date_pick = id
+	date_day = day
+	cutscene.play("date")
+
+
+# The scene for tonight's date (cutscene.gd plays it): you two at the place, their line for it, a choice of what you
+# say, their answer, and how the evening ends.
+func date_scene() -> Dictionary:
+	var d: Dictionary = SpouseData.DATES[date_pick]
+	var mine: Dictionary = SpouseData.DATE_LINES.get(spouse, {})
+	var steps: Array = [["wait", 0.4], ["say", "", [str(d["intro"])]]]
+	if mine.has(date_pick):
+		steps.append(["say", spouse, [str(mine[date_pick])]])
+	if SpouseData.FAVOURITE.get(spouse, "") == date_pick and mine.has("favourite"):
+		steps.append(["emote", spouse, "love"])
+		steps.append(["say", spouse, [str(mine["favourite"])]])
+	var options: Array = []
+	for a in d["say"]:
+		options.append({"text": str(a[0]), "steps": [["say", spouse, [str(a[1])]]]})
+	steps.append(["choose", options])
+	steps.append(["emote", "player", "love"])
+	steps.append(["emote", spouse, "love"])
+	steps.append(["sfx", "heart_up"])
+	steps.append(["say", "", [str(d["outro"])]])
+	var at: Array = d["spouse"]
+	return {"who": spouse, "hearts": 0, "title": str(d["title"]), "area": str(d["area"]), "player": d["player"],
+		"music": "nebula_waltz" if date_pick == "stars" else "", "cast": [[spouse, at[0], at[1], at[2]]], "steps": steps}
+
+
+# After the scene: the evening passes, and the date gives what it gives.
+func _date_done() -> void:
+	if not SpouseData.DATES.has(date_pick) or spouse == "":
+		_snap_residents()
+		return
+	var d: Dictionary = SpouseData.DATES[date_pick]
+	var fav: bool = SpouseData.FAVOURITE.get(spouse, "") == date_pick
+	minutes = minf(minutes + float(d.get("minutes", 60)), DAY_END - 1.0)
+	_add_friendship(spouse, SpouseData.DATE_HEARTS + (SpouseData.FAVOURITE_BONUS if fav else 0))
+	spouse_heard = day
+	var got: Array = []
+	if d.has("energy"):
+		energy = mini(max_energy, energy + int(d["energy"]))
+		got.append("energy restored")
+	if bool(d.get("water", false)) and _spouse_water():
+		got.append("crops watered")
+	if d.has("skill"):
+		add_skill_xp(str(d["skill"][0]), int(d["skill"][1]))
+		got.append("%s practice" % str(d["skill"][0]))
+	if d.has("item"):
+		_give(str(d["item"][0]), int(d["item"][1]))
+		got.append("%s x%d" % [_item_name(str(d["item"][0])), int(d["item"][1])])
+	if bool(d.get("home", false)):
+		_go_to("west", SHUTTLE_GATE)
+	_snap_residents()
+	_toast("A date with %s%s%s" % [spouse, " (their favourite!)" if fav else "", (": " + ", ".join(got)) if not got.is_empty() else ""])
+	date_pick = ""
+	_save_game()
 
 
 # ---------------------------------------------------------------- skills (30 Nov; scripts/skill_data.gd)
