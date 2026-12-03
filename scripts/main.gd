@@ -1594,7 +1594,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 and OS.is_debug_build():
 		if (event as InputEventKey).ctrl_pressed:
-			debug_coop_fight()
+			debug_coop_fight((event as InputEventKey).shift_pressed)      # Ctrl+Shift+F6: two raiders (3 Dec)
 		else:
 			_debug_boarding()
 		return
@@ -4098,7 +4098,10 @@ func coop_vote_odd(what: String) -> bool:
 # Ctrl+F6 (editor and debug builds): a co-op test fight, now, for both ships (Zachary, 29 Nov: quick ways to test
 # space). Both of you ready up at launch control first, so you're on a co-op run; then the host presses this on
 # the jump map and a Chernobog raider drops out of fold on you both. (The guest's game follows three seconds on.)
-func debug_coop_fight() -> void:
+# Ctrl+Shift+F6: two of them at once (two enemy ships, 3 Dec).
+var debug_pair := false
+
+func debug_coop_fight(pair := false) -> void:
 	if link == null or not link.coop_run or battle.open:
 		_toast("Debug: start a co-op run first (both ready up at launch control), then press this on the jump map")
 		return
@@ -4106,7 +4109,9 @@ func debug_coop_fight() -> void:
 		_toast("Debug: the host presses Ctrl+F6 for the test fight")
 		return
 	ship_event.close()
+	debug_pair = pair
 	_run_fight(str(ShipRuns.RAIDERS[0]))
+	debug_pair = false
 
 
 # ---------------------------------------------------------------- co-op fights (29 Nov, scripts/ship_battle.gd)
@@ -4350,6 +4355,9 @@ func _run_fight(enemy_id: String) -> void:
 		base["surrender"] = offer
 	if not enemy_id.contains("rabble") and not hard and str(stop.get("kind", "")) != "contract" and run_rng.randf() < 0.5:
 		base["flee"] = true
+	# on a co-op run an ordinary fight may bring a second ship (_begin_fight; never a boss, a contract or a quest)
+	if not hard and str(stop.get("kind", "")) != "contract" and str(stop.get("kind", "")) != "special":
+		base["pair_ring"] = ring
 	_begin_fight(base, "run")
 
 
@@ -4364,11 +4372,24 @@ const COOP_BOSSES := ["ivan_flagship", "ana_corsair", "loyalist_gunship", "pirat
 func _begin_fight(base: Dictionary, after: String) -> void:
 	var enemy_id: String = str(base["enemy"])
 	base["after"] = after
+	var pair_ring: int = int(base.get("pair_ring", 0))
+	base.erase("pair_ring")
 	if link != null and link.coop_run and not link.apart:
 		base["coop"] = true
 		base["boards"] = _enemy_boards(enemy_id)     # their pods go for whichever of the two ships has a crew
-		base["boss"] = COOP_BOSSES.has(enemy_id)    # 125% hull together (Zachary, 3 Dec)
+		# 125% hull together (Zachary, 3 Dec): the story's fights, the Nest and the stronghold (the loyalists' gunship
+		# met at an ordinary beacon is no boss)
+		base["boss"] = COOP_BOSSES.has(enemy_id) and (after != "run" or enemy_id == "pirate_stronghold")
 		if link.is_host():
+			# two enemy ships now and then (Zachary, 3 Dec; ship_battle.gd "two enemy ships"): the host's game decides,
+			# and the guest's starts the fight it sends. No surrender or running away with two.
+			if pair_ring > 0 and not bool(base.get("boss", false)) and (debug_pair or randf() < ShipRuns.pair_chance(pair_ring, ShipRuns._max_ring(run_stops))):
+				var second: String = ShipRuns.pick_wingman(enemy_id, run_rng, pair_ring)
+				if second != "":
+					base["enemy2"] = second
+					base["boards"] = false
+					base.erase("surrender")
+					base.erase("flee")
 			base["seed"] = randi()
 			run_rng.seed = int(base["seed"])
 			link.send_fight(base)

@@ -370,6 +370,47 @@ static func pick_enemy(zone: String, rng: RandomNumberGenerator, ring: int = 1) 
 	return raiders[rng.randi() % raiders.size()]
 
 
+# Two enemy ships at once, on a co-op run (Zachary, 3 Dec: "sometimes 2 enemy ships appear like how we have 2 co op
+# player ships"). The further out, the likelier: "low chance in first higher in second - third and really high in
+# the last" (the last: the outermost ring this run reaches). main.gd _begin_fight asks, for an ordinary fight only.
+const PAIR_CHANCE := [0.0, 0.10, 0.30, 0.35, 0.50, 0.50]
+const PAIR_LAST := 0.75
+const PAIR_SAME := 0.4                       # the second ship is the very same kind as the first
+
+static func pair_chance(ring: int, last_ring: int) -> float:
+	if ring >= 2 and ring >= last_ring:
+		return PAIR_LAST
+	return float(PAIR_CHANCE[clampi(ring, 0, PAIR_CHANCE.size() - 1)])
+
+
+# The second ship: one of the same lot as the first ("if its a pirate fight 2 pirate style ships, could be the same
+# of two different kinds. 2 zaa'sh ships for a rouge zaa'sh fight etc. could be the same exact ship or 2 ships of
+# the same faction"). Chernobog ships (raiders in anyone's repainted ship, the Reach's own, Ivan's loyalists) go with
+# another Chernobog ship; a zone's own ships with another of that zone's. "" for a one-off (a quest's or a
+# contract's ship): it comes alone.
+static func pick_wingman(first: String, rng: RandomNumberGenerator, ring: int) -> String:
+	var lot := ""
+	if first.contains("rabble") or RAIDERS.has(first) or (ZONE_SHIPS["Reach"] as Array).has(first):
+		lot = "Reach"
+	elif ShipData.ENEMY_VARIANTS.has(first):
+		lot = str(ShipData.ENEMY_VARIANTS[first]["zone"])
+	else:
+		for zone in ZONE_SHIPS:
+			if (ZONE_SHIPS[zone] as Array).has(first):
+				lot = zone
+	if lot == "":
+		return ""
+	if rng.randf() < PAIR_SAME:
+		return first
+	var pool: Array = (ZONE_SHIPS[lot] as Array).duplicate()
+	pool.append_array(ShipData.variants_for(lot, ring))
+	if lot == "Reach":
+		for id in RAIDERS:
+			if not pool.has(id):
+				pool.append(id)
+	return str(pool[rng.randi() % pool.size()])
+
+
 # What a won fight pays, as event effects (main.gd apply_space_effects): Scrip growing with the ring, a chance of
 # fuel, missiles or a drone part, and the ship's salvage for the player (23 Nov, Zachary: "ships should also give
 # loot for player like hull plating, rare resources. And rare pirate relics for musem."). Every item can turn up on

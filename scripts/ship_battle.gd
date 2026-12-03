@@ -413,38 +413,21 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	drone_work = 0.0
 	drone_selected = false
 
-	foe_id = str(fight["enemy"])
-	foe = ShipData.enemy(foe_id)
-	e_hull_max = int(foe["hull"])
-	# Co-op (Zachary, 3 Dec): "for the boss fights in co op runs they have 125% health" (main.gd _begin_fight marks
-	# them: the story fights, the stronghold and the Nest)
-	if bool(fight.get("coop", false)) and bool(fight.get("boss", false)):
-		e_hull_max = int(ceil(e_hull_max * COOP_BOSS_HULL))
-	e_hull = e_hull_max
-	e_sys = _make_systems(foe["systems"])
-	e_layers = _layers_of(e_sys)
-	e_weapons.clear()
-	for wid in foe["weapons"]:
-		# Enemies start part-charged so the first shots don't all land together.
-		e_weapons.append({"id": str(wid), "charge": randf_range(1.0, 4.0), "target": "", "on": true})
-	_fill_air(foe, foe_air)
-	_make_enemy_crew()
+	foes = []
+	foe_out = []
+	foe_at = 0
+	last_foe = 0
+	beam_foe = 0
+	beam_start = Vector2(-1, -1)
+	_foe_setup(str(fight["enemy"]))
 	_make_my_crew()
 	crew_sel = -1
 	pod_charge = POD_TIME            # fights start with the pod room charged (Zachary, 22 Nov)
 	pod_aim = false
 	tether = bool(fight.get("tether", false))
 	e_pods = boardable and (bool(fight.get("foe_pods", false)) or bool(foe.get("pods", false)))
-	e_pod_charge = 0.0
 	pods_flying.clear()
 	lost_words.clear()
-	overcharged = false
-	enemy_tex = _load_tex(str(foe.get("art", "")))
-	enemy_inside = _load_tex(str(foe.get("interior", "")))
-	enemy_frame_tex = _load_tex(str(foe.get("interior", "")).replace("interior", "frame"))
-	var art: String = str(foe.get("art", ""))
-	foe_gibs = _pieces(art.get_basename().replace("hull", "gib") + "_%d.png", foe) if art != "" else []
-	break_t = -1.0
 	lose_t = -1.0
 	jump_t = -1.0
 	# co-op: main.gd marks a fight on a co-op run (fight["coop"]); your partner's game starts the same one
@@ -468,6 +451,18 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 		# boarding in co-op (30 Nov): their pods go for whichever of the two ships carries a crew (_board_sides)
 		e_pods = bool(fight.get("boards", false)) or bool(fight.get("foe_pods", false)) or bool(foe.get("pods", false))
 		world.link.battle_send("hello", [my_def, true, str(fight.get("enemy", "")), int(fight.get("seed", 0))])
+	# a second enemy ship (co-op, 3 Dec; see "two enemy ships" below): it waits in foes[1], the first in the globals.
+	# Nobody boards with two ships about.
+	if str(fight.get("enemy2", "")) != "":
+		e_pods = false
+		foes = [_foe_state(), {}]
+		foe_out = ["", ""]
+		_foe_setup(str(fight["enemy2"]))
+		foe_at = 1
+		_use_foe(0)
+		_layout_page()
+		var both: Rect2 = (_foe_val(0, "FOE_WIN") as Rect2).merge(_foe_val(1, "FOE_WIN") as Rect2)
+		pops.append({"pos": both.get_center(), "text": "Two ships!", "t": 0.0, "color": GOLD, "told": true})
 	_fit_ships()
 	open = true
 	visible = true
@@ -480,6 +475,9 @@ func close() -> void:
 	on_end = Callable()
 	coop = false
 	partner_in = false
+	_use_foe(0)
+	foes = []
+	foe_out = []
 
 
 # Each ship fitted to its own window (the enemy's below the band with its name and hull).
@@ -488,8 +486,10 @@ func close() -> void:
 # art are mirrored to face you (art faces right), so the transform's x scale is negative for them.
 func _fit_ships() -> void:
 	my_xf = _fit(me_ship, _my_area(), false)
-	if not foe.is_empty():
-		foe_xf = _fit(foe, _foe_area(), foe.has("art"))
+	for k in range(_foe_count()):
+		var ship: Dictionary = _foe_val(k, "foe")
+		if not ship.is_empty():
+			_set_foe_val(k, "foe_xf", _fit(ship, _foe_area_of(k), ship.has("art")))
 
 
 func _fit(ship: Dictionary, area: Rect2, mirror: bool) -> Transform2D:
@@ -518,7 +518,12 @@ func _my_area() -> Rect2:
 
 
 func _foe_area() -> Rect2:
-	return Rect2(FOE_WIN.position + Vector2(0, FOE_HEAD), FOE_WIN.size - Vector2(0, FOE_HEAD))
+	return _foe_area_of(foe_at)
+
+
+func _foe_area_of(k: int) -> Rect2:
+	var win: Rect2 = _foe_val(k, "FOE_WIN")
+	return Rect2(win.position + Vector2(0, FOE_HEAD), win.size - Vector2(0, FOE_HEAD))
 
 
 # A point on a ship picture, on the page.
@@ -545,8 +550,12 @@ func _finish() -> void:
 		cb.call(what, maxi(0, hull))
 
 
-func _win() -> void:
+# final: a co-op guest's game told by the host's that the fight is won (on this ship, the last one out).
+func _win(final: bool = false) -> void:
 	if result != "": return
+	if not final and _foe_falls("destroyed" if e_hull <= 0 else "crew"):
+		return                       # (two ships: the other one fights on)
+	last_foe = foe_at
 	result = "won"
 	captured = e_hull > 0
 	_end_boarding(not captured)          # boarders on a captured ship just walk home
@@ -610,6 +619,7 @@ func _jump() -> void:
 func _process(delta: float) -> void:
 	if not open:
 		return
+	_use_foe(0)                      # (two enemy ships: the first is in the globals between frames; this is a safety net)
 	screen.redraw()
 	shake = maxf(0.0, shake - delta)
 	for p in pops:
@@ -634,8 +644,7 @@ func _process(delta: float) -> void:
 		return
 	if result != "":
 		end_timer -= delta
-		if break_t >= 0.0:
-			break_t += delta
+		_advance_breaks(delta)
 		if lose_t >= 0.0:
 			lose_t += delta
 			if lose_t >= JUMP_AT and jump_t < 0.0:
@@ -669,12 +678,9 @@ func _tick(delta: float) -> void:
 	if layers > top: layers = top
 	var mirror: bool = _mirror()     # co-op guest: the enemy is the host's to run (see the foot of this file)
 	shield_jam = maxf(0.0, shield_jam - delta)
-	if not mirror:
-		e_shield_jam = maxf(0.0, e_shield_jam - delta)
-	for systems in ([sys] if mirror else [sys, e_sys]):
-		for key in systems:
-			systems[key]["ion"] = maxf(0.0, float(systems[key].get("ion", 0.0)) - delta)
-	_tick_hazards(delta)
+	for key in sys:
+		sys[key]["ion"] = maxf(0.0, float(sys[key].get("ion", 0.0)) - delta)
+	_tick_hazards(delta, [true])
 	_tick_space(delta)
 	if layers < top and shield_jam <= 0.0:
 		shield_timer += delta
@@ -683,25 +689,9 @@ func _tick(delta: float) -> void:
 			layers += 1
 	else:
 		shield_timer = 0.0
-	var e_top := _layers_of(e_sys)
-	if mirror:
-		pass
-	elif e_layers > e_top:
-		e_layers = e_top
-	if mirror:
-		pass
-	elif e_layers < e_top and e_shield_jam <= 0.0:
-		e_shield_timer += delta
-		if e_shield_timer >= ShipData.SHIELD_RECHARGE * (0.9 if _manned("shields") else 1.0):
-			e_shield_timer = 0.0
-			e_layers += 1
-	else:
-		e_shield_timer = 0.0
 
 	_charge_weapons(weapons, sys, delta, true)
-	if not mirror:
-		_charge_weapons(e_weapons, e_sys, delta, false)
-	for w in weapons + e_weapons:
+	for w in weapons:
 		w["fired"] = maxf(0.0, float(w.get("fired", 0.0)) - delta)
 	_move_shots(delta, true)
 	_move_beams(delta)
@@ -711,18 +701,21 @@ func _tick(delta: float) -> void:
 	_tick_fights(delta)
 	if coop_host and partner_in:
 		_coop_crew_tick(delta)       # your partner's boarders over there, and their boarders on your partner's ship
-	if not mirror:
-		_enemy_crew(delta)
-		_enemy_pod_tick(delta)
+	# the enemy: its shields, guns, crew, doors, fires and air (each ship on its own clock when there are two)
+	for k in _foes_in():
+		_use_foe(k)
+		if mirror:
+			for w in e_weapons:
+				w["fired"] = maxf(0.0, float(w.get("fired", 0.0)) - delta)
+		else:
+			_tick_foe(delta)
+		_use_foe(0)
+	_advance_breaks(delta)           # (a ship already out of a fight with two breaking up)
 	_my_crew_tick(delta)
 	_boarders_tick(delta)
 	_tick_doors(me_ship, delta)
-	if not mirror:
-		_tick_doors(foe, delta)
 
 	_tick_air(true, delta)
-	if not mirror:
-		_tick_air(false, delta)
 	_breathe(delta)
 	if result != "":
 		return
@@ -789,7 +782,15 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 				continue
 			if int(data.get("ammo", 0)) > 0 and int(world.missiles) < int(data["ammo"]):
 				continue                 # charged, but no missiles left to fire
+			var at_foe: int = int(w.get("foe", 0))      # (which of two enemy ships it's aimed at)
+			if _foe_gone(at_foe):
+				w["target"] = ""
+				w.erase("aim_a")
+				continue
+			var was: int = foe_at
+			_use_foe(at_foe)
 			_fire(w, false)
+			_use_foe(was)
 			if not autofire:
 				w["target"] = ""
 				w.erase("aim_a")
@@ -802,7 +803,7 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 				# it too easy"). Your partner's game flies its own copy of the volley and lands it; the room
 				# of their ship it goes for is picked here, so the shots drawn here fly to the same room.
 				var theirs: String = _enemy_pick_room(partner_ship) if not partner_ship.is_empty() else ""
-				world.link.battle_send("volley", [list.find(w), float(w["charge"]), theirs, str(w["target"])])
+				world.link.battle_send("volley", [list.find(w), float(w["charge"]), theirs, str(w["target"]), foe_at])
 				_ghost_volley(w, theirs)
 			_fire(w, true)
 		w["charge"] = 0.0
@@ -973,7 +974,7 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 		# your partner sees these fly from your ship in their window (they're landed by the host's game)
 		var seen: int = 1 if kind == "beam" else int(data["shots"]) * volleys
 		if seen > 0:
-			_coop_send("shot", [str(w["id"]), slot, target, seen])
+			_coop_send("shot", [str(w["id"]), slot, target, seen, foe_at])
 	if kind == "beam":
 		# the cut: where you aimed it, or (theirs) the line from the target room that crosses the most rooms
 		var a: Vector2
@@ -983,7 +984,7 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 		else:
 			var cut: Array = _ai_beam(at_player, target, float(data.get("length", 60.0)))
 			a = cut[0]; b = cut[1]
-		beams.append({"at_player": at_player, "from": from, "a": a, "b": b, "t": -0.15,
+		beams.append({"at_player": at_player, "foe": foe_at, "from": from, "a": a, "b": b, "t": -0.15,
 			"dmg": int(data["damage"]), "color": data["color"], "hit": randf() * 100.0 >= dodge, "rooms": {}, "said": false,
 			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data), "pierce": int(data.get("pierce", 0))})
 		world.sfx("sh_beam", 1.0 if not at_player else 0.85, 0.0 if not at_player else -3.0)
@@ -1004,7 +1005,7 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 				room_id = str(pick["id"])
 				aim = (pick["rect"] as Rect2).get_center()
 		shots.append({"from": from, "to": aim + Vector2(randf_range(-3, 3), randf_range(-3, 3)),
-			"t": -0.3 * i, "dmg": int(data["damage"]), "at_player": at_player, "room": room_id, "kind": kind,
+			"t": -0.3 * i, "dmg": int(data["damage"]), "at_player": at_player, "foe": foe_at, "room": room_id, "kind": kind,
 			"ion": float(data.get("ion", 0.0)), "gas": float(data.get("gas", 0.0)),
 			"hit": randf() * 100.0 >= dodge, "color": data["color"], "heavy": int(data["damage"]) >= 3,
 			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data)})
@@ -1023,7 +1024,19 @@ func _move_shots(delta: float, resolve: bool) -> void:
 	shots = left
 
 
+# A shot arriving: at you, or at the enemy ship it was fired at (two ships: it's swapped in for the landing; a shot
+# at one already out of the fight flies on through the wreck).
 func _land(s: Dictionary) -> void:
+	var k: int = int(s.get("foe", 0))
+	if not bool(s["at_player"]) and _foe_gone(k):
+		return
+	var was: int = foe_at
+	_use_foe(k)
+	_land_on(s)
+	_use_foe(was)
+
+
+func _land_on(s: Dictionary) -> void:
 	if result != "":
 		return
 	var at_player: bool = s["at_player"]
@@ -1051,7 +1064,7 @@ func _land(s: Dictionary) -> void:
 		e_layers -= 1
 		e_shield_timer = 0.0
 		_pop(where + Vector2(10, 0), "Blocked", SHIELD_BLUE)
-		shield_hits.append({"mine": false, "pos": _shield_edge(false, where), "t": 0.0})
+		shield_hits.append({"mine": false, "foe": foe_at, "pos": _shield_edge(false, where), "t": 0.0})
 		world.sfx("sh_shield", 1.15, -4.0)
 		return
 	if kind == "poison":
@@ -1085,7 +1098,7 @@ func _set_breach(at_player: bool, room_id: String, where: Vector2) -> void:
 
 # A hit on a room: hull, the room's system, its crew. at_player: the hit is on you.
 func _damage(at_player: bool, room_id: String, dmg: int, where: Vector2) -> void:
-	if result != "" or dmg <= 0:
+	if result != "" or dmg <= 0 or (not at_player and _foe_gone(foe_at)):
 		return
 	blasts.append({"pos": where, "t": 0.0, "k": _ship_scale(at_player)})
 	if at_player:
@@ -1126,18 +1139,30 @@ func _damage(at_player: bool, room_id: String, dmg: int, where: Vector2) -> void
 func _aim_beam(p: Vector2) -> void:
 	var w: Dictionary = weapons[selected]
 	var wd: Dictionary = ShipData.WEAPONS[w["id"]]
-	var local: Vector2 = foe_xf.affine_inverse() * p
 	if beam_start.x < 0.0:
-		for room in foe["rooms"]:
-			if (room["rect"] as Rect2).has_point(local):
-				beam_start = local
-				world.sfx("click", 1.3)
-				return
+		for k in _foes_in():         # (two enemy ships: the start goes in whichever one's room was clicked)
+			_use_foe(k)
+			var at: Vector2 = foe_xf.affine_inverse() * p
+			for room in foe["rooms"]:
+				if (room["rect"] as Rect2).has_point(at):
+					beam_start = at
+					beam_foe = k
+					world.sfx("click", 1.3)
+					_use_foe(0)
+					return
+		_use_foe(0)
 		return
+	if _foe_gone(beam_foe):
+		beam_start = Vector2(-1, -1)
+		return
+	_use_foe(beam_foe)
+	var local: Vector2 = foe_xf.affine_inverse() * p
 	var dir: Vector2 = (local - beam_start).normalized() if local.distance_to(beam_start) > 2.0 else Vector2.DOWN
 	w["aim_a"] = beam_start
 	w["aim_b"] = beam_start + dir * float(wd.get("length", 60.0))
 	w["target"] = _room_at(foe, beam_start)
+	w["foe"] = beam_foe
+	_use_foe(0)
 	w["want"] = 1
 	selected = -1
 	beam_start = Vector2(-1, -1)
@@ -1179,35 +1204,43 @@ func _move_beams(delta: float) -> void:
 	for bm in beams:
 		bm["t"] = float(bm["t"]) + delta / BEAM_TIME
 		var t: float = float(bm["t"])
-		if t >= 0.0 and t <= 1.0 and result == "":
-			var at_player: bool = bm["at_player"]
-			var p: Vector2 = (bm["a"] as Vector2).lerp(bm["b"], t)
-			var where: Vector2 = _on_page(at_player, p)
-			if not bool(bm["hit"]):
-				if not bool(bm["said"]):
-					_pop(where, "Miss", DIM)
-					bm["said"] = true
-			else:
-				for room in (me_ship if at_player else foe)["rooms"]:
-					var rid: String = str(room["id"])
-					if (room["rect"] as Rect2).has_point(p) and not (bm["rooms"] as Dictionary).has(rid):
-						bm["rooms"][rid] = true
-						if not at_player and _mirror():
-							world.link.battle_send("beam", [rid, int(bm["dmg"]), int(bm.get("fire_chance", 0)), p, int(bm.get("breach_chance", 0)), int(bm.get("pierce", 0))])
-							continue
-						var shield: int = maxi(0, (layers if at_player else e_layers) - int(bm.get("pierce", 0)))
-						var dmg: int = int(bm["dmg"]) - shield
-						if shield >= maxi(1, int(bm["dmg"])):
-							if not bool(bm["said"]):
-								_pop(where, "Blocked", SHIELD_BLUE)
-								shield_hits.append({"mine": at_player, "pos": _shield_edge(at_player, where), "t": 0.0})
-								bm["said"] = true
-						else:
-							_damage(at_player, rid, dmg, where)
-							_roll_effects(at_player, rid, int(bm.get("fire_chance", 0)), int(bm.get("breach_chance", 0)), where)
+		var k: int = int(bm.get("foe", 0))        # (the enemy ship it's from or at, when there are two)
+		if t >= 0.0 and t <= 1.0 and result == "" and (bool(bm["at_player"]) or not _foe_gone(k)):
+			_use_foe(k)
+			_beam_step(bm, t)
+			_use_foe(0)
 		if t < 1.25:
 			left.append(bm)
 	beams = left
+
+
+# Where a beam has got to along its cut, t (0..1): each room it reaches takes the damage once.
+func _beam_step(bm: Dictionary, t: float) -> void:
+	var at_player: bool = bm["at_player"]
+	var p: Vector2 = (bm["a"] as Vector2).lerp(bm["b"], t)
+	var where: Vector2 = _on_page(at_player, p)
+	if not bool(bm["hit"]):
+		if not bool(bm["said"]):
+			_pop(where, "Miss", DIM)
+			bm["said"] = true
+		return
+	for room in (me_ship if at_player else foe)["rooms"]:
+		var rid: String = str(room["id"])
+		if (room["rect"] as Rect2).has_point(p) and not (bm["rooms"] as Dictionary).has(rid):
+			bm["rooms"][rid] = true
+			if not at_player and _mirror():
+				world.link.battle_send("beam", [rid, int(bm["dmg"]), int(bm.get("fire_chance", 0)), p, int(bm.get("breach_chance", 0)), int(bm.get("pierce", 0)), foe_at])
+				continue
+			var shield: int = maxi(0, (layers if at_player else e_layers) - int(bm.get("pierce", 0)))
+			var dmg: int = int(bm["dmg"]) - shield
+			if shield >= maxi(1, int(bm["dmg"])):
+				if not bool(bm["said"]):
+					_pop(where, "Blocked", SHIELD_BLUE)
+					shield_hits.append({"mine": at_player, "foe": foe_at, "pos": _shield_edge(at_player, where), "t": 0.0})
+					bm["said"] = true
+			else:
+				_damage(at_player, rid, dmg, where)
+				_roll_effects(at_player, rid, int(bm.get("fire_chance", 0)), int(bm.get("breach_chance", 0)), where)
 
 
 # Ion: on shields, knocks off a layer and jams them for a moment; with shields down, shuts the room's system off.
@@ -1224,7 +1257,7 @@ func _ion_hit(at_player: bool, room_id: String, secs: float, where: Vector2) -> 
 		e_layers -= 1
 		e_shield_timer = 0.0
 		e_shield_jam = SHIELD_JAM
-		shield_hits.append({"mine": false, "pos": _shield_edge(false, where), "t": 0.0})
+		shield_hits.append({"mine": false, "foe": foe_at, "pos": _shield_edge(false, where), "t": 0.0})
 		_pop(where, "Shields jammed", ion_col)
 		return
 	var systems: Dictionary = sys if at_player else e_sys
@@ -1246,8 +1279,11 @@ func _set_fire(at_player: bool, room_id: String, where: Vector2) -> void:
 
 # Fires burn: they damage the room's system a bar at a time and hurt the crew there, until they burn out or are put
 # out (their crew working in the room, or your drone in the bay, puts it out faster). Gas hurts the crew in its room.
-func _tick_hazards(delta: float) -> void:
-	for at_player in ([true] if _mirror() else [true, false]):
+# sides: [true] your ship, [false] the enemy in the globals; both (as a co-op guest, yours) when not given.
+func _tick_hazards(delta: float, sides: Array = []) -> void:
+	if sides.is_empty():
+		sides = [true] if _mirror() else [true, false]
+	for at_player in sides:
 		var fires: Dictionary = my_fires if at_player else foe_fires
 		var systems: Dictionary = sys if at_player else e_sys
 		var ship: Dictionary = me_ship if at_player else foe
@@ -1286,7 +1322,7 @@ func _tick_hazards(delta: float) -> void:
 				_pop(_on_page(at_player, _room_center(at_player, rid)), "Fire out", DIM)
 	# Breaches: the people working in the room patch them (yours put out a fire there first). Their crew only work
 	# while a breach is theirs to run (not a co-op guest's).
-	for at_player in ([true] if _mirror() else [true, false]):
+	for at_player in sides:
 		var holes: Dictionary = my_breaches if at_player else foe_breaches
 		var burning: Dictionary = my_fires if at_player else foe_fires
 		for rid in holes.keys():
@@ -1310,7 +1346,7 @@ func _tick_hazards(delta: float) -> void:
 				_pop(_on_page(at_player, _room_center(at_player, rid)), "Breach patched", GOOD)
 				if at_player:
 					world.sfx("click", 1.4, -4.0)
-	if _mirror():
+	if _mirror() or not sides.has(false):
 		return                       # their gas, their air and their crew are the host's game's to run
 	for rid in foe_gas.keys():
 		var gas: Dictionary = foe_gas[rid]
@@ -1848,7 +1884,7 @@ func _hurt_crew(room_id: String, dmg: int, where: Vector2) -> void:
 
 # How many of their crew are still standing; when none are, the fight is won.
 func _count_crew(_where: Vector2) -> void:
-	if _mirror():
+	if _mirror() or _foe_gone(foe_at):
 		return                       # co-op guest: the host's game counts them, and says when the fight is won
 	var standing := 0
 	for c2 in e_crew_list:
@@ -1856,6 +1892,9 @@ func _count_crew(_where: Vector2) -> void:
 			standing += 1
 	e_crew = standing
 	if e_crew == 0 and e_hull > 0 and result == "":
+		if _foe_falls("crew"):
+			return                   # (two ships: this one drifts dark, and the other fights on)
+		last_foe = foe_at
 		result = "won"
 		captured = true              # their crew is down and the ship is whole: it's yours (main.gd pays for it)
 		_end_boarding(false)
@@ -2083,15 +2122,20 @@ func _click(id: String, p: Vector2, button: int) -> void:
 		_aim_beam(p)
 		return
 	if selected >= 0:
-		for room in foe["rooms"]:
-			if (foe_xf * (room["rect"] as Rect2)).has_point(p):
-				weapons[selected]["target"] = str(room["id"])
-				var wd: Dictionary = ShipData.WEAPONS[weapons[selected]["id"]]
-				var have: int = _loaded(weapons[selected], wd)
-				weapons[selected]["want"] = have if have >= 1 else int(wd.get("stages", 1))
-				selected = -1
-				world.sfx("click", 1.2)
-				return
+		for k in _foes_in():         # (two enemy ships: whichever window the room is in)
+			_use_foe(k)
+			for room in foe["rooms"]:
+				if (foe_xf * (room["rect"] as Rect2)).has_point(p):
+					weapons[selected]["target"] = str(room["id"])
+					weapons[selected]["foe"] = k
+					var wd: Dictionary = ShipData.WEAPONS[weapons[selected]["id"]]
+					var have: int = _loaded(weapons[selected], wd)
+					weapons[selected]["want"] = have if have >= 1 else int(wd.get("stages", 1))
+					selected = -1
+					world.sfx("click", 1.2)
+					_use_foe(0)
+					return
+		_use_foe(0)
 
 
 # ---------------------------------------------------------------- your crew and boarding
@@ -2470,7 +2514,7 @@ func _tick_space(delta: float) -> void:
 	var offer: Array = fight.get("surrender", [])
 	if _mirror():
 		pass                         # whether they yield or run is the host's game's to say
-	elif not surrender_asked and not offer.is_empty() and e_hull > 0 and e_hull * 10 <= e_hull_max * 3:
+	elif foes.is_empty() and not surrender_asked and not offer.is_empty() and e_hull > 0 and e_hull * 10 <= e_hull_max * 3:
 		surrender_asked = true
 		paused = true
 		offer_open = true
@@ -2482,7 +2526,7 @@ func _tick_space(delta: float) -> void:
 		return
 	if _mirror():
 		pass
-	elif bool(fight.get("flee", false)) and e_hull > 0 and e_hull * 2 <= e_hull_max:
+	elif foes.is_empty() and bool(fight.get("flee", false)) and e_hull > 0 and e_hull * 2 <= e_hull_max:
 		if e_flee < 0.0:
 			e_flee = 0.0
 			_pop(_on_page(false, Vector2((foe["size"] as Vector2).x / 2.0, 0)), "They're charging their fold drive!", GOLD)
@@ -2504,6 +2548,11 @@ func _tick_space(delta: float) -> void:
 			if _mirror():
 				sides = sides.filter(func(mine): return mine)      # only what falls on your own ship
 			for at_player in sides:
+				if not at_player:
+					var still: Array = _foes_in()           # (two enemy ships: it falls on one of them)
+					if still.is_empty():
+						continue
+					_use_foe(int(still[randi() % still.size()]))
 				var ship: Dictionary = me_ship if at_player else foe
 				var rooms: Array = ship["rooms"]
 				if rooms.is_empty():
@@ -2516,6 +2565,7 @@ func _tick_space(delta: float) -> void:
 				else:
 					_pop(where + Vector2(0, -14), "Solar flare!", Color("ffb04a"))
 					_set_fire(at_player, str(room["id"]), where)
+			_use_foe(0)
 
 
 # The offer window's two buttons. In a co-op fight a click is a vote (Zachary, 30 Nov): you see what your partner
@@ -2808,7 +2858,7 @@ func _on_hatch(c: Dictionary) -> bool:
 
 
 func _can_launch() -> bool:
-	if result != "" or _eff(sys, "pods") <= 0 or pod_charge < POD_TIME:
+	if result != "" or _eff(sys, "pods") <= 0 or pod_charge < POD_TIME or not foes.is_empty():
 		return false
 	for c in my_crew:
 		if _on_hatch(c):
@@ -3044,6 +3094,8 @@ func _crew_click(id: String, p: Vector2, left: bool) -> bool:
 
 
 func _launch_why() -> String:
+	if not foes.is_empty():
+		return "No boarding with two ships about"
 	if _eff(sys, "pods") <= 0:
 		return "The pods need power"
 	if pod_charge < POD_TIME:
@@ -3345,8 +3397,14 @@ func _layout_page() -> void:
 	var total: float = pg.x - EDGE * 2.0
 	var mine_w: float = roundf((total - 6.0) * 0.59)
 	MY_WIN = Rect2(EDGE, top, mine_w, bottom - top)
-	FOE_WIN = Rect2(EDGE + mine_w + 6.0, top, total - mine_w - 6.0, bottom - top)
-	SCENE_WIN = Rect2(MY_WIN.position, FOE_WIN.end - MY_WIN.position)
+	var theirs := Rect2(EDGE + mine_w + 6.0, top, total - mine_w - 6.0, bottom - top)
+	SCENE_WIN = Rect2(MY_WIN.position, theirs.end - MY_WIN.position)
+	_set_foe_val(0, "FOE_WIN", theirs)
+	if foes.size() > 1:
+		# two enemy ships: one above the other, as yours and your partner's are
+		var first_h: float = roundf((theirs.size.y - 6.0) / 2.0)
+		_set_foe_val(0, "FOE_WIN", Rect2(theirs.position, Vector2(theirs.size.x, first_h)))
+		_set_foe_val(1, "FOE_WIN", Rect2(theirs.position + Vector2(0, first_h + 6.0), Vector2(theirs.size.x, theirs.size.y - first_h - 6.0)))
 	if coop:
 		# both ships on the left, yours above your partner's (the larger share is yours: it's the one you work)
 		var high: float = bottom - top
@@ -3363,7 +3421,10 @@ func _paint() -> void:
 	_paint_my_window()
 	if coop:
 		_paint_partner_window()
-	_paint_foe_window()
+	for k in range(_foe_count()):
+		_use_foe(k)
+		_paint_foe_window()
+	_use_foe(0)
 	_paint_shots()
 	_paint_pods()
 	_paint_beams()
@@ -3748,7 +3809,9 @@ func _paint_foe_window() -> void:
 		s.circle(c, 4.5, ShipScreen.SHIELD if i < e_layers else Color("5a524c"))
 		s.ring(c, 4.5, Color("3f6a78"))
 	var right: float = FOE_WIN.end.x - 11
-	s.text_right(right, y0 + 7, "HOSTILE", "micro", ShipScreen.HOSTILE_TEXT)
+	var out: String = str(foe_out[foe_at]) if not foes.is_empty() else ""      # (two ships: out of the fight)
+	s.text_right(right, y0 + 7, {"destroyed": "DESTROYED", "crew": "CREW DOWN"}.get(out, "HOSTILE"), "micro",
+			ShipScreen.HOSTILE_TEXT if out == "" else Color("c8b8a8"))
 	s.text_right(right, y0 + 19, "EVASION %d%%" % _enemy_evasion(), "micro", Color("c8b8a8"))
 	s.text_right(right, y0 + 31, "CREW %d" % e_crew, "micro", Color("c8b8a8"))
 	if overcharged:
@@ -3761,7 +3824,7 @@ func _paint_foe_window() -> void:
 		s.text(x0, y0 + 37, "FOLD DRIVE", "micro", GOLD)
 		s.rect(Rect2(x0 + 60, y0 + 40, 90, 3), Color("3c2a1e"))
 		s.rect(Rect2(x0 + 60, y0 + 40, 90.0 * e_flee / 100.0, 3), GOLD)
-	if hazard != "" and result == "":
+	if hazard != "" and result == "" and foe_at == 0:
 		s.text_right(right, y0 + 43, {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}.get(hazard, ""), "micro", GOLD)
 	var destroyed: bool = e_hull <= 0
 	if break_t >= 0.0:
@@ -3821,7 +3884,7 @@ func _paint_enemy() -> void:
 			for i in range(bars):
 				var bar := Rect2(rr.position + Vector2(3.0 * k + i * 4.0 * k, rr.size.y - 3.0 * k - 2.0 * k), Vector2(3.0 * k, 2.0 * k))
 				s.rect(bar, GOOD if i < bars - dmg else BAD)
-		if selected >= 0 and rr.has_point(s.mouse):
+		if selected >= 0 and not _foe_gone(foe_at) and rr.has_point(s.mouse):
 			s.outline(rr, BAD)
 		if (pod_aim or (crew_sel >= 0 and str(my_crew[crew_sel]["ship"]) == "foe")) and rr.has_point(s.mouse):
 			s.outline(rr, GOOD)
@@ -3857,7 +3920,7 @@ func _paint_enemy() -> void:
 	# where your weapons are aimed
 	for i in range(weapons.size()):
 		var tid: String = str(weapons[i]["target"])
-		if tid == "":
+		if tid == "" or int(weapons[i].get("foe", 0)) != foe_at:
 			continue
 		var at: Vector2 = xf * _room_center(false, tid)
 		var r: float = (6.0 + i * 2.0) * k
@@ -3894,7 +3957,7 @@ func _paint_shield(mine: bool, xf: Transform2D, size: Vector2, k: float, up: int
 	var r: Vector2 = shape[1]
 	var flash := 0.0
 	for h in shield_hits:
-		if bool(h["mine"]) == mine:
+		if bool(h["mine"]) == mine and (mine or int(h.get("foe", 0)) == foe_at):
 			flash = maxf(flash, 1.0 - float(h["t"]) / 0.5)
 	if up > 0:
 		var tex: Texture2D = _shield_tex(Vector2i(int(r.x * 2.0), int(r.y * 2.0)))
@@ -3903,7 +3966,7 @@ func _paint_shield(mine: bool, xf: Transform2D, size: Vector2, k: float, up: int
 			screen.ellipse(mid, r + Vector2(3, 3), Color(Color("9ae8ff"), 0.55), 1.0)
 	# ripples where shots were stopped
 	for h in shield_hits:
-		if bool(h["mine"]) != mine:
+		if bool(h["mine"]) != mine or (not mine and int(h.get("foe", 0)) != foe_at):
 			continue
 		var t: float = float(h["t"]) / 0.5
 		var p: Vector2 = h["pos"]
@@ -4076,8 +4139,15 @@ func _paint_blast() -> void:
 
 # Shots leave the firing ship's window and come in from the near edge of the target's, as in FTL.
 func _paint_shots() -> void:
+	for k in range(_foe_count()):    # (two enemy ships: each one's shots, and those at it, with it in the globals)
+		_use_foe(k)
+		_paint_shots_of(k)
+	_use_foe(0)
+
+
+func _paint_shots_of(k: int) -> void:
 	for sh in shots:
-		if float(sh["t"]) < 0.0:
+		if float(sh["t"]) < 0.0 or int(sh.get("foe", 0)) != k:
 			continue
 		var at_player: bool = sh["at_player"]
 		_paint_shot(sh, _on_page(not at_player, sh["from"]), _on_page(at_player, sh["to"]),
@@ -4085,7 +4155,7 @@ func _paint_shots() -> void:
 				(MY_WIN.end.x - 3.0) if at_player else (FOE_WIN.position.x + 3.0))
 	# co-op: the shots your partner's game flies (the enemy's at their ship, theirs at the enemy)
 	for g in ghosts:
-		if float(g["t"]) < 0.0 or partner_ship.is_empty():
+		if float(g["t"]) < 0.0 or partner_ship.is_empty() or int(g.get("foe", 0)) != k:
 			continue
 		var at_them: bool = str(g["to_side"]) == "partner"
 		var a: Vector2 = _side_page(str(g["from_side"]), g["from"])
@@ -4156,9 +4226,16 @@ func _paint_shot(sh: Dictionary, a: Vector2, b: Vector2, out_x: float, in_x: flo
 # Beams: from the gun, out of its window, in at the near edge of the target's, to the point cutting across the
 # rooms; the cut it leaves glows and fades.
 func _paint_beams() -> void:
+	for k in range(_foe_count()):    # (as _paint_shots)
+		_use_foe(k)
+		_paint_beams_of(k)
+	_use_foe(0)
+
+
+func _paint_beams_of(k: int) -> void:
 	for bm in beams:
 		var t: float = float(bm["t"])
-		if t < 0.0:
+		if t < 0.0 or int(bm.get("foe", 0)) != k:
 			continue
 		var at_player: bool = bm["at_player"]
 		var col: Color = bm["color"]
@@ -4186,11 +4263,11 @@ func _paint_beams() -> void:
 # Your beams' cuts on their ship: each aimed beam's line, faint, and the one you're aiming following the mouse.
 func _paint_beam_aims(xf: Transform2D) -> void:
 	for w in weapons:
-		if w.has("aim_a") and str(w["target"]) != "":
+		if w.has("aim_a") and str(w["target"]) != "" and int(w.get("foe", 0)) == foe_at:
 			var col: Color = ShipData.WEAPONS[w["id"]]["color"]
 			screen.line(xf * (w["aim_a"] as Vector2), xf * (w["aim_b"] as Vector2), Color(col, 0.55), 2.0)
 			screen.rect(Rect2(xf * (w["aim_a"] as Vector2) - Vector2(2, 2), Vector2(4, 4)), col)
-	if selected >= 0 and beam_start.x >= 0.0:
+	if selected >= 0 and beam_start.x >= 0.0 and beam_foe == foe_at:
 		var wd: Dictionary = ShipData.WEAPONS[weapons[selected]["id"]]
 		var a: Vector2 = xf * beam_start
 		var to: Vector2 = screen.mouse
@@ -4419,6 +4496,196 @@ func _paint_status() -> void:
 		s.text_center(box.get_center().x, box.position.y + 9, words, "strong", tone)
 
 
+# ---------------------------------------------------------------- two enemy ships (co-op, 3 Dec)
+# Zachary: "sometimes 2 enemy ships appear like how we have 2 co op player ships". Only on co-op runs, never for a
+# boss, a story fight, a contract or a quest (main.gd _begin_fight picks the second ship, fight["enemy2"]).
+# Everything above is written for one enemy, in the globals (foe, e_hull, e_weapons ...). With two, the other
+# ship's state waits in foes[] and is swapped in (_use_foe) whenever something is about it: its clock (_tick_foe),
+# its window, a shot or beam going to it, a click on it. Outside those, the first ship (0) is always the one in the
+# globals. Each ship has its own window, one above the other on the right, as yours and your partner's are on the
+# left. Both fire every volley at both player ships, as one enemy does in co-op ("if its too hard just have both
+# ships fire volley at both ships"). A ship wrecked or with its crew down is out (foe_out): it breaks up or drifts
+# dark, its guns go quiet, and your guns aimed at it lose their aim; the fight is won when both are out. No
+# surrender, no running and no boarding with two ships about. The pay is the usual one ("just keep the regular
+# pool").
+const FOE_VARS := ["foe", "foe_id", "e_hull", "e_hull_max", "e_sys", "e_layers", "e_shield_timer", "e_shield_jam",
+	"e_weapons", "e_crew", "e_crew_list", "e_room_repair", "foe_fires", "foe_breaches", "foe_gas", "foe_air",
+	"enemy_tex", "enemy_inside", "enemy_frame_tex", "foe_gibs", "break_t", "foe_xf", "FOE_WIN", "e_flee", "e_pods",
+	"e_pod_charge", "overcharged"]
+var foes: Array = []                 # with two ships: each one's state (FOE_VARS) while it isn't in the globals
+var foe_at := 0                      # which ship is in the globals
+var foe_out: Array = []              # with two ships: "" while each is in the fight, then "destroyed" or "crew"
+var last_foe := 0                    # the ship that went out last (the one the fight was won on)
+var beam_foe := 0                    # the ship your beam's first click (beam_start) was on
+
+
+func _foe_count() -> int:
+	return maxi(1, foes.size())
+
+
+# The ships still in the fight: [0] with one enemy (whatever has happened to it).
+func _foes_in() -> Array:
+	if foes.is_empty():
+		return [0]
+	var out: Array = []
+	for k in range(foes.size()):
+		if str(foe_out[k]) == "":
+			out.append(k)
+	return out
+
+
+func _foe_gone(k: int) -> bool:
+	return not foes.is_empty() and k >= 0 and k < foe_out.size() and str(foe_out[k]) != ""
+
+
+func _foe_state() -> Dictionary:
+	var st := {}
+	for v in FOE_VARS:
+		st[v] = get(v)
+	return st
+
+
+# Puts ship k in the globals (the one there now goes back to foes[]). Call it back with the one that was there.
+func _use_foe(k: int) -> void:
+	if foes.is_empty() or k == foe_at or k < 0 or k >= foes.size():
+		return
+	foes[foe_at] = _foe_state()
+	var st: Dictionary = foes[k]
+	for v in FOE_VARS:
+		set(v, st[v])
+	foe_at = k
+
+
+# One of ship k's values, wherever it is.
+func _foe_val(k: int, what: String) -> Variant:
+	if foes.is_empty() or k == foe_at or k < 0 or k >= foes.size():
+		return get(what)
+	return foes[k][what]
+
+
+func _set_foe_val(k: int, what: String, value: Variant) -> void:
+	if foes.is_empty() or k == foe_at:
+		set(what, value)
+	elif k >= 0 and k < foes.size():
+		foes[k][what] = value
+
+
+# A fresh enemy ship in the globals: its systems, guns, crew, air and pictures. Every dictionary and array is new,
+# so two of the same ship share nothing.
+func _foe_setup(id: String) -> void:
+	foe_id = id
+	foe = ShipData.enemy(foe_id)
+	e_hull_max = int(foe["hull"])
+	# Co-op (Zachary, 3 Dec): "for the boss fights in co op runs they have 125% health" (main.gd _begin_fight marks
+	# them: the story fights, the stronghold and the Nest)
+	if bool(fight.get("coop", false)) and bool(fight.get("boss", false)):
+		e_hull_max = int(ceil(e_hull_max * COOP_BOSS_HULL))
+	e_hull = e_hull_max
+	e_sys = _make_systems(foe["systems"])
+	e_layers = _layers_of(e_sys)
+	e_shield_timer = 0.0
+	e_shield_jam = 0.0
+	e_weapons = []
+	for wid in foe["weapons"]:
+		# Enemies start part-charged so the first shots don't all land together.
+		e_weapons.append({"id": str(wid), "charge": randf_range(1.0, 4.0), "target": "", "on": true})
+	foe_fires = {}
+	foe_breaches = {}
+	foe_gas = {}
+	foe_air = {}
+	_fill_air(foe, foe_air)
+	e_crew_list = []
+	e_room_repair = {}
+	_make_enemy_crew()
+	e_pods = false
+	e_pod_charge = 0.0
+	e_flee = -1.0
+	overcharged = false
+	enemy_tex = _load_tex(str(foe.get("art", "")))
+	enemy_inside = _load_tex(str(foe.get("interior", "")))
+	enemy_frame_tex = _load_tex(str(foe.get("interior", "")).replace("interior", "frame"))
+	var art: String = str(foe.get("art", ""))
+	foe_gibs = _pieces(art.get_basename().replace("hull", "gib") + "_%d.png", foe) if art != "" else []
+	break_t = -1.0
+
+
+# The ship in the globals is out of the fight: wrecked ("destroyed") or with its crew down ("crew"). True while the
+# other ship fights on (this one breaks up or drifts dark, and the fight goes on); false when it was the last (or
+# there's only one), and the fight ends as it always has.
+func _foe_falls(how: String) -> bool:
+	if foes.is_empty():
+		return false
+	if str(foe_out[foe_at]) != "":
+		return not _foes_in().is_empty()
+	foe_out[foe_at] = how
+	_drop_aims(foe_at)
+	if _foes_in().is_empty():
+		return false
+	if how == "destroyed":
+		break_t = 0.0                # (the break-up's flash and blasts, even for a ship with no pieces drawn)
+		shake = maxf(shake, 0.6)
+		world.sfx("sh_explode")
+	else:
+		world.sfx("quest", 1.2, -6.0)
+	if not _mirror():                # (a guest's game gets the words with the host's others, fx)
+		_pop(_on_page(false, Vector2((foe["size"] as Vector2).x / 2.0, 0)),
+				("%s destroyed" if how == "destroyed" else "%s: crew down") % str(foe.get("name", "Enemy")), GOLD)
+	return true
+
+
+# Your guns aimed at ship k lose their aim (it's out of the fight).
+func _drop_aims(k: int) -> void:
+	for w in weapons:
+		if str(w["target"]) != "" and int(w.get("foe", 0)) == k:
+			w["target"] = ""
+			w.erase("aim_a")
+	if beam_foe == k:
+		beam_start = Vector2(-1, -1)
+
+
+# The break-ups under way, on every ship.
+func _advance_breaks(delta: float) -> void:
+	for k in range(_foe_count()):
+		var t: float = float(_foe_val(k, "break_t"))
+		if t >= 0.0:
+			_set_foe_val(k, "break_t", t + delta)
+
+
+# The enemy ship whose window holds that point on the page (grown by grow), or -1.
+func _foe_slot_at(p: Vector2, grow: float) -> int:
+	for g in [0.0, grow]:
+		for k in range(_foe_count()):
+			if (_foe_val(k, "FOE_WIN") as Rect2).grow(g).has_point(p):
+				return k
+	return -1
+
+
+# One enemy ship's own clock (the one in the globals): its shields, guns, crew, doors, fires and air. Run by the
+# game that runs the enemy (not a co-op guest's while the host's ship is in the fight).
+func _tick_foe(delta: float) -> void:
+	e_shield_jam = maxf(0.0, e_shield_jam - delta)
+	for key in e_sys:
+		e_sys[key]["ion"] = maxf(0.0, float(e_sys[key].get("ion", 0.0)) - delta)
+	_tick_hazards(delta, [false])
+	var e_top := _layers_of(e_sys)
+	if e_layers > e_top:
+		e_layers = e_top
+	if e_layers < e_top and e_shield_jam <= 0.0:
+		e_shield_timer += delta
+		if e_shield_timer >= ShipData.SHIELD_RECHARGE * (0.9 if _manned("shields") else 1.0):
+			e_shield_timer = 0.0
+			e_layers += 1
+	else:
+		e_shield_timer = 0.0
+	_charge_weapons(e_weapons, e_sys, delta, false)
+	for w in e_weapons:
+		w["fired"] = maxf(0.0, float(w.get("fired", 0.0)) - delta)
+	_enemy_crew(delta)
+	_enemy_pod_tick(delta)
+	_tick_doors(foe, delta)
+	_tick_air(false, delta)
+
+
 # ---------------------------------------------------------------- co-op fights (29 Nov)
 # Zachary: "two player ships on same screen, synced combat ... like our FTL co-op mod". Design:
 # claude/echo-landing-coop.md, section 6.
@@ -4514,13 +4781,17 @@ func _coop_frame(delta: float) -> void:
 		if result == "lost" or result == "fled":
 			_coop_send("out", [result])
 		elif coop_host and (result == "won" or result == "escaped" or result == "spared" or result == "break"):
-			_coop_send("result", [result, e_hull, result_text, captured])
+			# (two enemy ships: the one it was won on, which a guest's game puts in its globals for the ending)
+			_coop_send("result", [result, int(_foe_val(last_foe, "e_hull")), result_text, captured, last_foe])
 	_coop_t -= delta
 	if _coop_t <= 0.0:
 		_coop_t = 0.125
 		_coop_send("me", [_coop_my_state()], false)
 		if coop_host:
-			_coop_send("foe", [_coop_foe_state()], false)
+			for k in range(_foe_count()):
+				_use_foe(k)
+				_coop_send("foe", [_coop_foe_state(), k], false)
+			_use_foe(0)
 	_coop_send_fx()
 
 
@@ -4550,7 +4821,7 @@ func _coop_foe_state() -> Dictionary:
 			flying.append([float(pd["t"]), pd["from"], str(pd["room"]), str(pd.get("side", "me"))])
 	return {"hull": e_hull, "layers": e_layers, "jam": e_shield_jam, "sys": e_sys, "w": e_weapons, "crew": e_crew_list,
 		"fires": foe_fires, "breaches": foe_breaches, "gas": foe_gas, "air": foe_air, "doors": doors, "flee": e_flee, "asked": surrender_asked,
-		"repair": e_room_repair, "pods": flying, "pod_t": e_pod_charge}
+		"repair": e_room_repair, "pods": flying, "pod_t": e_pod_charge, "out": str(foe_out[foe_at]) if not foes.is_empty() else ""}
 
 
 func _coop_take_foe(st: Dictionary) -> void:
@@ -4589,6 +4860,10 @@ func _coop_take_foe(st: Dictionary) -> void:
 	_foe_pods = st.get("pods", [])
 	for ep in _foe_pods:
 		ep[3] = "partner" if str(ep[3]) == "me" else "me"
+	# two ships: the host's game has this one out of the fight (the last one out comes with the result instead)
+	var out: String = str(st.get("out", ""))
+	if out != "" and not _foe_gone(foe_at):
+		_foe_falls(out)
 
 
 # Host: what has just happened over the enemy (words, blasts, shield ripples), for the guest's screen. Places go
@@ -4596,40 +4871,51 @@ func _coop_take_foe(st: Dictionary) -> void:
 func _coop_send_fx() -> void:
 	var out: Array = []                  # over the enemy (the host's game only: it lands everything there)
 	var own: Array = []                  # over your own ship, for your partner's window
-	var back: Transform2D = foe_xf.affine_inverse()
 	var back_me: Transform2D = my_xf.affine_inverse()
+	# each enemy ship's picture pixels, and which ship (the last item; two ships, 3 Dec)
 	for p in pops:
 		if not p.has("told"):
 			p["told"] = true
 			var at: Vector2 = p["pos"]
 			if MY_WIN.has_point(at):
 				own.append(["pop", back_me * at, str(p["text"]), p["color"]])
-			elif coop_host and FOE_WIN.grow(24.0).has_point(at) and not PARTNER_WIN.has_point(at):
-				out.append(["pop", back * at, str(p["text"]), p["color"]])
+			elif coop_host and not PARTNER_WIN.has_point(at):
+				var k: int = _foe_slot_at(at, 24.0)
+				if k >= 0:
+					out.append(["pop", _foe_back(k) * at, str(p["text"]), p["color"], k])
 	for b in blasts:
 		if not b.has("told"):
 			b["told"] = true
 			if MY_WIN.has_point(b["pos"]):
 				own.append(["blast", back_me * (b["pos"] as Vector2)])
-			elif coop_host and FOE_WIN.has_point(b["pos"]):
-				out.append(["blast", back * (b["pos"] as Vector2)])
+			elif coop_host:
+				var k: int = _foe_slot_at(b["pos"], 0.0)
+				if k >= 0:
+					out.append(["blast", _foe_back(k) * (b["pos"] as Vector2), k])
 	for h in shield_hits:
 		if not h.has("told"):
 			h["told"] = true
 			if bool(h["mine"]):
 				own.append(["shield", back_me * (h["pos"] as Vector2)])
 			elif coop_host:
-				out.append(["shield", back * (h["pos"] as Vector2)])
+				var k: int = int(h.get("foe", 0))
+				out.append(["shield", _foe_back(k) * (h["pos"] as Vector2), k])
 	if not out.is_empty():
 		_coop_send("fx", [out])
 	if not own.is_empty():
 		_coop_send("pfx", [own])
 
 
+# Page -> enemy ship k's picture pixels.
+func _foe_back(k: int) -> Transform2D:
+	return (_foe_val(k, "foe_xf") as Transform2D).affine_inverse()
+
+
 # A message from your partner's game (scripts/net.gd).
 func coop_got(what: String, args: Array) -> void:
 	if not open or not coop:
 		return
+	_use_foe(0)                      # (a safety net: the first enemy ship is the one in the globals between frames)
 	_coop_quiet = 0.0
 	_coop_heard = true
 	match what:
@@ -4657,10 +4943,17 @@ func coop_got(what: String, args: Array) -> void:
 				list[i]["open"] = bool(doors[i][0])
 				list[i]["pass"] = float(doors[i][1])
 		"foe":
-			_coop_take_foe(args[0])
+			var k: int = int(args[1]) if args.size() > 1 else 0      # (which of two enemy ships)
+			if k < _foe_count():
+				_use_foe(k)
+				_coop_take_foe(args[0])
+				_use_foe(0)
 		"volley":
 			var gun := int(args[0])
-			if result == "" and gun >= 0 and gun < e_weapons.size():
+			var k: int = int(args[4]) if args.size() > 4 else 0      # (which of two enemy ships fires it)
+			if k < _foe_count():
+				_use_foe(k)
+			if result == "" and k < _foe_count() and gun >= 0 and gun < e_weapons.size():
 				var w: Dictionary = e_weapons[gun]
 				w["charge"] = float(args[1])
 				# the room of your ship the host's game picked for it, and the room of the host's ship its own
@@ -4670,6 +4963,7 @@ func coop_got(what: String, args: Array) -> void:
 				if args.size() > 3:
 					_ghost_volley(w, str(args[3]))
 				_fire(w, true)
+			_use_foe(0)
 		"land":
 			if _mirror() or result != "":
 				return
@@ -4677,21 +4971,20 @@ func coop_got(what: String, args: Array) -> void:
 			shot["at_player"] = false
 			_land(shot)
 		"beam":
-			if _mirror() or result != "":
+			var k: int = int(args[6]) if args.size() > 6 else 0      # (which of two enemy ships it crosses)
+			if _mirror() or result != "" or k >= _foe_count() or _foe_gone(k):
 				return
-			var raw := int(args[1])
-			var where: Vector2 = _on_page(false, args[3])
-			var held: int = maxi(0, e_layers - (int(args[5]) if args.size() > 5 else 0))
-			if held >= maxi(1, raw):
-				_pop(where, "Blocked", SHIELD_BLUE)
-				shield_hits.append({"mine": false, "pos": _shield_edge(false, where), "t": 0.0})
-			else:
-				_damage(false, str(args[0]), raw - held, where)
-				var fire_pc: int = (100 if bool(args[2]) else 0) if typeof(args[2]) == TYPE_BOOL else int(args[2])
-				_roll_effects(false, str(args[0]), fire_pc, int(args[4]) if args.size() > 4 else 0, where)
+			_use_foe(k)
+			_coop_beam(args)
+			_use_foe(0)
 		"fx":
 			for item in args[0]:
-				var at: Vector2 = foe_xf * (item[1] as Vector2)
+				# which of two enemy ships it's over: the last item (a pop's fifth, a blast's or ripple's third)
+				var last: int = 4 if str(item[0]) == "pop" else 2
+				var k: int = int(item[last]) if item.size() > last else 0
+				if k >= _foe_count():
+					k = 0
+				var at: Vector2 = (_foe_val(k, "foe_xf") as Transform2D) * (item[1] as Vector2)
 				match str(item[0]):
 					"pop":
 						var words := str(item[2])
@@ -4701,9 +4994,9 @@ func coop_got(what: String, args: Array) -> void:
 						elif words == "Miss":
 							world.sfx("sh_miss", randf_range(0.9, 1.1), -6.0)
 					"blast":
-						blasts.append({"pos": at, "t": 0.0, "k": _ship_scale(false), "told": true})
+						blasts.append({"pos": at, "t": 0.0, "k": absf((_foe_val(k, "foe_xf") as Transform2D).y.y), "told": true})
 					"shield":
-						shield_hits.append({"mine": false, "pos": at, "t": 0.0, "told": true})
+						shield_hits.append({"mine": false, "foe": k, "pos": at, "t": 0.0, "told": true})
 						world.sfx("sh_shield", 1.15, -4.0)
 		"sabo":
 			# guest: one of its boarders has wrecked a bar of that system
@@ -4746,7 +5039,11 @@ func coop_got(what: String, args: Array) -> void:
 						partner_hits.append({"mine": true, "pos": spot, "t": 0.0, "told": true})
 		"shot":
 			# your partner's guns have fired at the enemy: drawn here from their ship, landed by the host's game
-			_ghost_shots(str(args[0]), "partner", "foe", int(args[1]), str(args[2]), int(args[3]))
+			var k: int = int(args[4]) if args.size() > 4 else 0      # (at which of two enemy ships)
+			if k < _foe_count():
+				_use_foe(k)
+				_ghost_shots(str(args[0]), "partner", "foe", int(args[1]), str(args[2]), int(args[3]))
+				_use_foe(0)
 			var gun_kind: String = str(ShipData.WEAPONS.get(str(args[0]), {}).get("type", "laser"))
 			var gun_sound: String = {"missile": "sh_missile", "ion": "sh_ion", "flak": "sh_flak", "poison": "sh_dart", "beam": "sh_beam"}.get(gun_kind, "sh_laser")
 			world.sfx(gun_sound, randf_range(0.95, 1.05), -9.0)
@@ -4775,9 +5072,28 @@ func coop_got(what: String, args: Array) -> void:
 		"hold":
 			partner_hold = bool(args[0])
 		"result":
+			var k: int = int(args[4]) if args.size() > 4 else 0      # (the enemy ship it was won on)
+			if k < _foe_count():
+				_use_foe(k)
 			_coop_take_result(str(args[0]), int(args[1]), str(args[2]), bool(args[3]))
+			_use_foe(0)
 		"out":
 			coop_partner_gone(str(args[0]))
+
+
+# Host: a guest's beam crossing a room of the enemy ship in the globals: [room, damage, fire chance, where, breach
+# chance, pierce, (which ship)].
+func _coop_beam(args: Array) -> void:
+	var raw := int(args[1])
+	var where: Vector2 = _on_page(false, args[3])
+	var held: int = maxi(0, e_layers - (int(args[5]) if args.size() > 5 else 0))
+	if held >= maxi(1, raw):
+		_pop(where, "Blocked", SHIELD_BLUE)
+		shield_hits.append({"mine": false, "foe": foe_at, "pos": _shield_edge(false, where), "t": 0.0})
+	else:
+		_damage(false, str(args[0]), raw - held, where)
+		var fire_pc: int = (100 if bool(args[2]) else 0) if typeof(args[2]) == TYPE_BOOL else int(args[2])
+		_roll_effects(false, str(args[0]), fire_pc, int(args[4]) if args.size() > 4 else 0, where)
 
 
 # Guest: the host's game says how the fight ended.
@@ -4789,9 +5105,10 @@ func _coop_take_result(what: String, hull_left: int, words: String, was_captured
 	match what:
 		"won":
 			if e_hull <= 0:
-				_win()                   # it breaks up here too
+				_win(true)               # it breaks up here too
 				_coop_result = result
 			else:
+				last_foe = foe_at
 				result = "won"
 				captured = was_captured
 				_end_boarding(false)
@@ -4945,12 +5262,12 @@ func _ghost_shots(wid: String, from_side: String, to_side: String, slot: int, ro
 	var to: Vector2 = _side_center(to_side, room)
 	var kind: String = str(data.get("type", "laser"))
 	if kind == "beam":
-		ghosts.append({"from_side": from_side, "to_side": to_side, "from": from, "to": to, "t": -0.15, "kind": kind,
+		ghosts.append({"from_side": from_side, "to_side": to_side, "foe": foe_at, "from": from, "to": to, "t": -0.15, "kind": kind,
 			"color": data["color"], "heavy": false, "dir": Vector2.DOWN.rotated(randf_range(-0.6, 0.6)),
 			"len": float(data.get("length", 40.0))})
 		return
 	for i in range(clampi(count, 1, 12)):
-		ghosts.append({"from_side": from_side, "to_side": to_side, "from": from,
+		ghosts.append({"from_side": from_side, "to_side": to_side, "foe": foe_at, "from": from,
 			"to": to + Vector2(randf_range(-3, 3), randf_range(-3, 3)), "t": -0.3 * i, "kind": kind,
 			"color": data["color"], "heavy": int(data["damage"]) >= 3})
 
