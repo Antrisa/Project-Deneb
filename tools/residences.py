@@ -540,18 +540,24 @@ def _flat_walls(F, x0, y0, x1, y1):
                 F[y][x] = '#'
 
 
-def _flat_cut(F, room):
-    """The room's outer corner at 45 degrees: three tiles of floor become wall, the walls follow, void outside."""
+def _flat_cut(F, room, others):
+    """The room's outer corner at 45 degrees: three tiles of floor become wall, the walls follow, void outside. Only
+    where the corner is outside: if another room or the hall has its walls there (the washroom's corner, once the
+    spouse's room is built beside it), the corner stays square, or the cut would open a hole in their wall
+    (Zachary, 3 Dec: "missung walls")."""
     x0, y0, x1, y1, _, _, corner = room
     cx, ix = (x1, -1) if corner.endswith('right') else (x0, 1)
     cy, iy = (y0, 1) if corner.startswith('top') else (y1, -1)
+    ox, oy = cx - ix * 2, cy - iy * 2
+    void = [(ox + ix * j, oy + iy * k) for k in range(4) for j in range(4 - k)]
+    for (ax, ay, bx, by) in others:
+        if any(ax - 2 <= x <= bx + 2 and ay - 2 <= y <= by + 2 for (x, y) in void):
+            return
     for k in range(3):
         for j in range(3 - k):
             F[cy + iy * k][cx + ix * j] = '#'
-    ox, oy = cx - ix * 2, cy - iy * 2
-    for k in range(4):
-        for j in range(4 - k):
-            F[oy + iy * k][ox + ix * j] = '~'
+    for (x, y) in void:
+        F[y][x] = '~'
 
 
 def flat_stage(g, base, stage, title, floors, mine):
@@ -586,7 +592,8 @@ def flat_stage(g, base, stage, title, floors, mine):
         x0, y0, x1, y1, ch, door, _ = FLAT_ROOMS[name]
         label, owner, what = labels[name]
         hm.rect_room(label, x0, y0, x1, y1, ch, door, owner, what)
-        _flat_cut(F, FLAT_ROOMS[name])
+        others = [(26, FLAT_HALL_Y[0], end, FLAT_HALL_Y[1])] + [FLAT_ROOMS[n][:4] for n in rooms if n != name]
+        _flat_cut(F, FLAT_ROOMS[name], others)
     r = hm.r
     r.keep_clear(26, FLAT_HALL_Y[0], 27, FLAT_HALL_Y[1])      # the way into the hall
     # the open room, furnished as before
