@@ -13,6 +13,8 @@ var area := ""
 var damage := 1
 var dir := Vector2.RIGHT
 var _gone := 0.0
+var ghost := false               # co-op: your partner's bolt on your screen. It stops where it hits, but their game
+                                 # does the damage (and tells yours: creatures by enemy_was_hit, the Leviathan by net)
 
 
 func setup(main, area_key: String, at: Vector2, aim: Vector2, dmg: int) -> void:
@@ -38,11 +40,13 @@ func tick(delta: float) -> bool:
 		_gone += step * 0.5
 		for en in world.enemies:
 			if en.alive and en.area == area and (en.position + Vector2(0, -6)).distance_to(position) < 9.0:
-				en.hurt(damage, dir)
+				if not ghost:
+					en.hurt(damage, dir)
 				_spark()
 				return true
 		var boss = world.leviathan_boss
-		if boss != null and is_instance_valid(boss) and boss.area == area and boss.bolt_hit(position, damage):
+		if boss != null and is_instance_valid(boss) and boss.area == area \
+				and (boss.bolt_touches(position) if ghost else boss.bolt_hit(position, damage)):
 			_spark()
 			return true
 		if world.bolt_blocked(position) or _gone >= RANGE:

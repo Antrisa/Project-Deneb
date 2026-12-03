@@ -1252,6 +1252,36 @@ func _enemy_places(area: String, ids: Array, places: PackedVector2Array) -> void
 			en.follow_host(places[i])
 
 
+# ---------------------------------------------------------------- the Leviathan fight (scripts/leviathan_boss.gd, 3 Dec)
+
+# Your copy of the fight to your partner's: who runs it, each phase, throw and tentacle, the health, your hits.
+# to_id 0 = everyone else; else just that player (an answer).
+func boss_send(what: String, args: Array, to_id: int = 0) -> void:
+	if not together():
+		return
+	for id in _others():
+		if to_id == 0 or id == to_id:
+			_boss.rpc_id(id, what, args)
+
+
+@rpc("any_peer", "reliable")
+func _boss(what: String, args: Array) -> void:
+	world.leviathan_net(what, args, multiplayer.get_remote_sender_id())
+
+
+# Your blaster bolt, for your partner's screen if they're where you are (main.gd partner_bolt).
+func send_bolt(area: String, floor_n: int, at: Vector2, aim: Vector2) -> void:
+	if not together():
+		return
+	for id in _others():
+		_bolt.rpc_id(id, area, floor_n, at, aim)
+
+
+@rpc("any_peer", "unreliable")
+func _bolt(area: String, floor_n: int, at: Vector2, aim: Vector2) -> void:
+	world.partner_bolt(multiplayer.get_remote_sender_id(), area, floor_n, at, aim)
+
+
 # ---------------------------------------------------------------- furniture set down at home
 
 func send_placed(e: Dictionary) -> void:

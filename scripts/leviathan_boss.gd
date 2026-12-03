@@ -15,15 +15,24 @@ extends Node2D
 #   surface    it comes back up
 #   slam       from half health on, between tentacles and rocks: it beats the cavern roof and rocks fall at random
 #              (and some where you stand), each with a shadow that grows before it lands. It can be shot meanwhile.
-# Numbers agreed 2 Dec: 80 health alone (half again with a partner, later), each rock or tentacle takes 2 of your 10
+# Numbers agreed 2 Dec: 80 health alone (half again with a partner), each rock or tentacle takes 2 of your 10
 # hearts, triple melee damage on a stunned tentacle. All the numbers are the constants below.
+#
+# Co-op (3 Dec; Zachary: "lets work on the levian fight then adding co op for the fight"): both games keep a copy of
+# the fight. One copy runs it (role "auth": it picks every throw, tentacle and falling rock, aims them at either
+# player, keeps the health, and tells the other game); the other follows ("puppet"): it sends its player's hits to
+# the runner and plays the rocks and tentacles it's told about by itself, so each game judges whether its own player
+# was hit. A copy that has just arrived (or come back) follows and asks who's running it; if nobody answers for
+# 1.5 s, it runs the fight itself. Messages go through scripts/net.gd boss_send. Played together it has half again
+# the health (120), whichever of you is down there.
 #
 # Art (Claude's stand-ins, tools/dev/mine_boss_art.py; what the artist's must hold is in the Project doc
 # claude/echo-landing-leviathan-art-handoff.md): art/boss/leviathan_boss.png, tentacle_segment.png, tentacle_tip.png,
 # boss_rock.png; the tide pools are main.gd's (art/boss/tide_pool.png). Shadows, the strike marks, the water round it
 # and the health bar are drawn here in code.
-# Made by main.gd _wake_leviathan; main.gd ticks it with the creatures, sends it melee swings (_swing_hits) and
-# blaster bolts (scripts/blaster_bolt.gd), and is told when it dies (leviathan_defeated).
+# Made by main.gd _wake_leviathan; main.gd ticks it with the creatures, sends it melee swings (_swing_hits), blaster
+# bolts (scripts/blaster_bolt.gd) and the other game's messages (leviathan_net), and is told when it dies
+# (leviathan_defeated).
 
 const SHEET = preload("res://art/boss/leviathan_boss.png")
 const SEGMENT = preload("res://art/boss/tentacle_segment.png")
@@ -60,6 +69,9 @@ const T_REAR := 0.6
 const T_SLAM := 0.1
 const T_STUN := 1.5
 const T_BACK := 0.35
+const HP_TOGETHER := 120         # in co-op (agreed 2 Dec: half again)
+const SYNC_EVERY := 0.5          # co-op: the runner's copy sends where the fight stands this often
+const QUIET_FOR := 1.5           # co-op: a following copy that hears nothing this long runs the fight itself
 
 # frames of art/boss/leviathan_boss.png
 const F_IDLE := 0
@@ -83,7 +95,7 @@ var _next := 0.0                 # countdown to the next throw, tentacle or fall
 var _hurt := 0.0
 var _rocks: Array = []           # {"from", "to", "t", "dur", "fall"}: thrown or falling
 var _bits: Array = []            # broken rock flying apart: {"at", "v", "t"}
-var _tents: Array = []           # {"node", "pool", "phase", "t", "dir", "blows"}
+var _tents: Array = []           # {"id", "node", "pool", "aim", "phase", "t", "dir", "blows"}
 var _tents_left := 0
 var _slammed := false            # this time round, it has beaten the roof
 var _shake := 0.0
@@ -96,6 +108,11 @@ var _ground: Node2D              # shadows and strike marks, under everyone (in 
 var _air: Node2D                 # rocks in the air, over everyone
 var _bar_layer: CanvasLayer
 var _bar: Control
+var role := "auth"               # co-op: "auth" runs the fight, "puppet" follows the partner's game (see the top)
+var _quiet := 0.0                # co-op, following: seconds since the runner last said anything
+var _sync_t := 0.0
+var _tid := 0                    # the last tentacle's number (both games name tentacles by it)
+var _was_here := false
 
 
 func setup(main, area_key: String, at: Vector2, tide_pools: Array) -> void:
@@ -104,6 +121,10 @@ func setup(main, area_key: String, at: Vector2, tide_pools: Array) -> void:
 	position = at
 	pools = tide_pools
 	_rng.randomize()
+	if _linked():
+		max_hp = HP_TOGETHER
+		hp = max_hp
+		role = "puppet"                 # until it hears who's running the fight (tick asks)
 	_body = Sprite2D.new()
 	_body.texture = SHEET
 	_body.hframes = 8
@@ -177,69 +198,80 @@ func tick(delta: float) -> void:
 	_ground.visible = here
 	_air.visible = here
 	_bar_layer.visible = here and not (state in ["wait", "gone"])
+	if here and not _was_here and _linked():
+		role = "puppet"                    # just come (back) down: ask who's running the fight
+		_quiet = 0.0
+		_tell("hello", [_snapshot()])
+	_was_here = here
 	if state == "gone" or not here:
 		return                             # (you've climbed away: it waits for you)
 	_t += delta
 	_anim += delta
 	_hurt = maxf(0.0, _hurt - delta)
+	var runs: bool = role == "auth"
+	if not runs:
+		_quiet += delta
+		if _quiet >= QUIET_FOR or not _linked():
+			role = "auth"                  # nobody else is running it (or the link has gone): this copy does
+			runs = true
+	else:
+		_sync_t += delta
+		if _sync_t >= SYNC_EVERY and _linked():
+			_sync_t = 0.0
+			_tell("sync", [state, _t, hp, max_hp, _next, _tents_left, _slammed])
 	match state:
 		"wait":
-			if not world.dialogue.active:
+			if runs and not world.dialogue.active:
 				_go("rise")
-				world.sfx("fish_splash", 0.5)
-				world.sfx("hull_groan", 0.6, -2.0)
-				_shake = 0.6
 		"rise":
-			if _t >= 1.4:
-				_go("rocks")
+			if runs and _t >= 1.4:
 				_next = 0.6
+				_go("rocks")
 		"rocks":
-			_next -= delta
-			if _next <= 0.0:
+			_next -= delta                 # (following, only for the wind-up pose: the runner says when it throws)
+			if runs and _next <= 0.0:
 				_throw()
 				_next = ROCK_EVERY_HURT if hp * 2 <= max_hp else ROCK_EVERY
-			if _t >= ROCKS_FOR:
+			if runs and _t >= ROCKS_FOR:
 				_go("dive")
-				world.sfx("fish_splash", 0.6)
 		"dive":
-			if _t >= 1.2:
-				_go("tentacles")
+			if runs and _t >= 1.2:
 				_tents_left = TENTACLES_HURT if hp * 2 <= max_hp else TENTACLES
 				_next = 0.4
+				_go("tentacles")
 		"tentacles":
-			_next -= delta
-			if _tents_left > 0 and _next <= 0.0 and _tents.size() < 2:
-				_send_tentacle()
-				_tents_left -= 1
-				_next = 99.0                   # the next waits for this one to strike
-			if _tents_left <= 0 and _tents.is_empty():
-				_go("surface")
-				world.sfx("fish_splash", 0.5)
+			if runs:
+				_next -= delta
+				if _tents_left > 0 and _next <= 0.0 and _tents.size() < 2:
+					_send_tentacle()
+					_tents_left -= 1
+					_next = 99.0               # the next waits for this one to strike
+				if _tents_left <= 0 and _tents.is_empty():
+					_go("surface")
 		"surface":
-			if _t >= 1.2:
+			if runs and _t >= 1.2:
 				if hp * 2 <= max_hp and not _slammed:
-					_go("slam")
 					_slammed = true
 					_next = 0.9
+					_go("slam")
 				else:
 					_slammed = false
-					_go("rocks")
 					_next = 0.5
+					_go("rocks")
 		"slam":
-			if _t < 0.9:
-				pass
-			else:
+			if _t >= 0.9:
 				if _t - delta < 0.9:
 					world.sfx("crash_impact", 0.55)
 					world.sfx("rock_crack", 0.6)
 					_shake = 0.8
-				_next -= delta
-				if _next <= 0.0 and _t < 0.9 + SLAM_FOR:
-					_drop_rock()
-					_next = FALL_EVERY
-				if _t >= 0.9 + SLAM_FOR + FALL_TIME:
-					_go("rocks")
-					_next = 0.8
+				if runs:
+					_next -= delta
+					if _next <= 0.0 and _t < 0.9 + SLAM_FOR:
+						_drop_rock()
+						_next = FALL_EVERY
+					if _t >= 0.9 + SLAM_FOR + FALL_TIME:
+						_next = 0.8
+						_go("rocks")
 		"dead":
 			if _t >= 2.2:
 				state = "gone"
@@ -258,9 +290,21 @@ func tick(delta: float) -> void:
 	_bar.queue_redraw()
 
 
+# A new phase: what both games see and hear as it starts. The runner tells the other game.
 func _go(next: String) -> void:
 	state = next
 	_t = 0.0
+	match next:
+		"rise":
+			world.sfx("fish_splash", 0.5)
+			world.sfx("hull_groan", 0.6, -2.0)
+			_shake = 0.6
+		"dive":
+			world.sfx("fish_splash", 0.6)
+		"surface":
+			world.sfx("fish_splash", 0.5)
+	if role == "auth":
+		_tell("go", [next, hp, max_hp, _next, _tents_left, _slammed])
 
 
 func _cam_offset(o: Vector2) -> void:
@@ -270,8 +314,31 @@ func _cam_offset(o: Vector2) -> void:
 		world.player._cam.offset = o
 
 
+# Who it can aim at: you, and your partner if they're on the shore with you (by peer id).
+func _target_ids() -> Array:
+	var out: Array = []
+	for id in world.players:
+		var ps = world.players[id]
+		if ps == world.me or (world._with_me(ps) and not bool(ps.in_scene)):
+			out.append(id)
+	return out
+
+
+func _player_pos(id) -> Vector2:
+	var ps = world.players.get(id)
+	if ps == null or ps == world.me:
+		return world.player.position
+	return ps.pos
+
+
+# One of you, at random.
 func _target() -> Vector2:
-	return world.player.position
+	return _player_pos(_pick())
+
+
+func _pick():
+	var ids: Array = _target_ids()
+	return ids[_rng.randi() % ids.size()] if not ids.is_empty() else world.me.id
 
 
 # How it looks this frame.
@@ -308,6 +375,7 @@ func _throw() -> void:
 	var to: Vector2 = _target() + Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-8, 8))
 	_rocks.append({"from": position + _mouth, "to": to, "t": 0.0, "dur": ROCK_FLIGHT, "fall": false})
 	world.sfx("weapon_swing", 0.55, -2.0)
+	_tell("rock", [position + _mouth, to, ROCK_FLIGHT, false])
 
 
 func _drop_rock() -> void:
@@ -317,6 +385,7 @@ func _drop_rock() -> void:
 	else:
 		to = _shore_spot()
 	_rocks.append({"from": to + Vector2(0, -200), "to": to, "t": 0.0, "dur": FALL_TIME, "fall": true})
+	_tell("rock", [to + Vector2(0, -200), to, FALL_TIME, true])
 
 
 # A random spot on the shore (floor you could stand on, not the sea, a wall or a pool).
@@ -356,7 +425,8 @@ func _send_tentacle() -> void:
 	if pools.is_empty():
 		_tents_left = 0
 		return
-	var me: Vector2 = _target()
+	var aim = _pick()                     # the one of you it goes for
+	var me: Vector2 = _player_pos(aim)
 	var best := 0
 	var order: Array = range(pools.size())
 	order.sort_custom(func(a, b): return (pools[a]["at"] as Vector2).distance_to(me) < (pools[b]["at"] as Vector2).distance_to(me))
@@ -364,13 +434,22 @@ func _send_tentacle() -> void:
 		if not _tents.any(func(tt): return int(tt["pool"]) == int(i)):
 			best = int(i)
 			break
+	_tid += 1
+	_spawn_tentacle(_tid, best, aim, false)
+	_tell("tent", [_tid, best, aim])
+
+
+func _spawn_tentacle(id: int, pool: int, aim, quiet: bool) -> Dictionary:
 	var node := Node2D.new()
-	node.position = pools[best]["at"]
+	node.position = pools[clampi(pool, 0, pools.size() - 1)]["at"]
 	world.actors.add_child(node)
-	var tt := {"node": node, "pool": best, "phase": "bubble", "t": 0.0, "dir": Vector2.RIGHT, "blows": 0}
+	var tt := {"id": id, "node": node, "pool": pool, "aim": aim, "phase": "bubble", "t": 0.0, "dir": Vector2.RIGHT,
+		"blows": 0}
 	node.draw.connect(_draw_tentacle.bind(tt))
 	_tents.append(tt)
-	world.sfx("water_pour", 0.6, -6.0)
+	if not quiet:
+		world.sfx("water_pour", 0.6, -6.0)
+	return tt
 
 
 func _tick_tentacles(delta: float) -> void:
@@ -385,8 +464,9 @@ func _tick_tentacles(delta: float) -> void:
 			"rise":
 				if t >= T_RISE:
 					_phase(tt, "rear")
-					var to: Vector2 = _target() - (tt["node"] as Node2D).position
+					var to: Vector2 = _player_pos(tt["aim"]) - (tt["node"] as Node2D).position
 					tt["dir"] = to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+					_tell_if_runs("taim", [tt["id"], tt["dir"]])     # (the following game's guess is put right)
 			"rear":
 				if t >= T_REAR:
 					_phase(tt, "slam")
@@ -401,6 +481,7 @@ func _tick_tentacles(delta: float) -> void:
 			"stun":
 				if t >= T_STUN or int(tt["blows"]) >= TENTACLE_BLOWS:
 					_phase(tt, "back")
+					_tell_if_runs("tback", [tt["id"]])
 			"back":
 				if t >= T_BACK:
 					(tt["node"] as Node2D).queue_free()
@@ -448,38 +529,58 @@ func melee(origin: Vector2, dir: Vector2, reach: float, half_angle: float, damag
 		var v: Vector2 = near - origin
 		if v.length() <= reach + 6.0 and (v.length() < 4.0 or absf(dir.angle_to(v)) <= half_angle + 0.3):
 			tt["blows"] = int(tt["blows"]) + 1
-			take(damage * MELEE_MULT)
+			if role == "auth":
+				take(damage * MELEE_MULT)
+			else:
+				_feel()
+				_tell("thit", [tt["id"], damage * MELEE_MULT])     # the runner counts the blow on its copy too
 			return true
 	return false
 
 
 # A blaster bolt at this point (scripts/blaster_bolt.gd): any of it above the water, or any tentacle that's out.
 func bolt_hit(p: Vector2, damage: int) -> bool:
+	if not bolt_touches(p):
+		return false
+	take(damage)
+	return true
+
+
+# Would a bolt here hit it? (Your partner's bolts on your screen stop here too, without doing anything.)
+func bolt_touches(p: Vector2) -> bool:
 	if not alive():
 		return false
 	var local: Vector2 = p - position - Vector2(0, _body.position.y)
 	var up: bool = state in ["rocks", "slam"] or (state in ["rise", "surface"] and _t >= 0.8)     # (not while sunk)
 	if _body.visible and up and _hit.has_point(local):
-		take(damage)
 		return true
 	for tt in _tents:
 		var ph: String = str(tt["phase"])
 		var up_at: Vector2 = (tt["node"] as Node2D).position + Vector2(0, -30)
 		if (ph == "stun" and _on_strike(tt, p, 8.0)) or (ph in ["rear", "slam"] and p.distance_to(up_at) < 14.0):
-			take(damage)
 			return true
 	return false
 
 
+# Damage to the Leviathan. A following copy only shows it and sends it to the runner, which keeps the health.
 func take(amount: int) -> void:
 	if not alive():
 		return
+	_feel()
+	if role != "auth":
+		_tell("hit", [amount])
+		return
 	hp -= amount
-	_hurt = 0.3
-	world.sfx("hit", _rng.randf_range(0.6, 0.75))
 	if hp <= 0:
 		hp = 0
 		_die()
+	else:
+		_tell("hp", [hp, max_hp])
+
+
+func _feel() -> void:
+	_hurt = 0.3
+	world.sfx("hit", _rng.randf_range(0.6, 0.75))
 
 
 func _die() -> void:
@@ -490,7 +591,153 @@ func _die() -> void:
 	world.sfx("hull_groan", 0.5)
 	world.sfx("fish_splash", 0.4)
 	_shake = 0.8
-	world.leviathan_defeated(self)
+	world.leviathan_defeated(self, role == "auth")       # (in co-op the 500 credits are paid once, by the runner)
+
+
+# ---------------------------------------------------------------- co-op (see the top; scripts/net.gd boss_send)
+
+func _linked() -> bool:
+	return world.link != null and world.link.together()
+
+
+func _tell(what: String, args: Array, to_id: int = 0) -> void:
+	if _linked():
+		world.link.boss_send(what, args, to_id)
+
+
+func _tell_if_runs(what: String, args: Array) -> void:
+	if role == "auth":
+		_tell(what, args)
+
+
+func _snapshot() -> Dictionary:
+	var tents: Array = []
+	for tt in _tents:
+		tents.append({"id": tt["id"], "pool": tt["pool"], "aim": tt["aim"], "phase": tt["phase"], "t": tt["t"],
+			"dir": tt["dir"], "blows": tt["blows"]})
+	var rocks: Array = []
+	for r in _rocks:
+		rocks.append((r as Dictionary).duplicate())
+	return {"role": role, "state": state, "t": _t, "hp": hp, "max_hp": max_hp, "next": _next, "left": _tents_left,
+		"slammed": _slammed, "tid": _tid, "tents": tents, "rocks": rocks}
+
+
+# Take on the fight as the runner's game has it.
+func _adopt(snap: Dictionary) -> void:
+	state = str(snap["state"])
+	_t = float(snap["t"])
+	hp = int(snap["hp"])
+	max_hp = int(snap["max_hp"])
+	_next = float(snap["next"])
+	_tents_left = int(snap["left"])
+	_slammed = bool(snap["slammed"])
+	_tid = int(snap["tid"])
+	for tt in _tents:
+		if is_instance_valid(tt["node"]):
+			tt["node"].queue_free()
+	_tents.clear()
+	for d in snap["tents"]:
+		var tt: Dictionary = _spawn_tentacle(int(d["id"]), int(d["pool"]), d["aim"], true)
+		tt["phase"] = str(d["phase"])
+		tt["t"] = float(d["t"])
+		tt["dir"] = d["dir"]
+		tt["blows"] = int(d["blows"])
+	_rocks.clear()
+	for r in snap["rocks"]:
+		_rocks.append((r as Dictionary).duplicate())
+
+
+# Who runs the fight, once two copies have met: a runner already at it keeps it; two that have both just come
+# down leave it to the host's.
+func _settle(theirs: Dictionary) -> void:
+	if str(theirs.get("role", "")) == "auth":
+		if role != "auth" or not world.link.is_host():
+			_adopt(theirs)
+			role = "puppet"
+			_quiet = 0.0
+		else:
+			_tell("snap", [_snapshot()])       # two runners at once (a slow link): the host's goes on
+	elif role == "puppet" and world.link.is_host():
+		role = "auth"
+		_tell("snap", [_snapshot()])
+
+
+func _tent_by_id(id) -> Variant:
+	for tt in _tents:
+		if int(tt["id"]) == int(id):
+			return tt
+	return null
+
+
+# A message from the other game's copy (main.gd leviathan_net).
+func net_in(what: String, args: Array, from_id: int) -> void:
+	if world.current_area != area:
+		return                             # (you've climbed away: this copy is paused, and doesn't answer for the fight)
+	if what in ["go", "sync", "rock", "tent", "taim", "tback", "hp"]:
+		if role == "auth":
+			return                         # (a runner going on from where it was, before the two have settled)
+		_quiet = 0.0
+	match what:
+		"hello":                           # they've just come down: tell them how it stands, then settle
+			_tell("snap", [_snapshot()], from_id)
+			_settle(args[0])
+		"snap":
+			_settle(args[0])
+			if role == "puppet":
+				_quiet = 0.0
+		"go":
+			hp = int(args[1])
+			max_hp = int(args[2])
+			_next = float(args[3])
+			_tents_left = int(args[4])
+			_slammed = bool(args[5])
+			if str(args[0]) == "dead":
+				if alive():
+					_die()
+			elif alive():
+				_go(str(args[0]))
+		"sync":
+			if alive() and str(args[0]) != state and str(args[0]) != "dead":
+				state = str(args[0])
+				_t = float(args[1])
+			elif absf(_t - float(args[1])) > 0.4:
+				_t = float(args[1])
+			hp = int(args[2])
+			max_hp = int(args[3])
+			_next = float(args[4])
+			_tents_left = int(args[5])
+			_slammed = bool(args[6])
+		"rock":
+			_rocks.append({"from": args[0], "to": args[1], "t": 0.0, "dur": float(args[2]), "fall": bool(args[3])})
+			if not bool(args[3]):
+				world.sfx("weapon_swing", 0.55, -2.0)
+				_next = ROCK_EVERY_HURT if hp * 2 <= max_hp else ROCK_EVERY      # (the throw pose)
+		"tent":
+			if _tent_by_id(args[0]) == null:
+				_tid = maxi(_tid, int(args[0]))
+				_spawn_tentacle(int(args[0]), int(args[1]), args[2], false)
+		"taim":
+			var tt = _tent_by_id(args[0])
+			if tt != null:
+				tt["dir"] = args[1]
+		"tback":
+			var tt = _tent_by_id(args[0])
+			if tt != null and str(tt["phase"]) != "back":
+				_phase(tt, "back")
+		"hp":
+			if int(args[0]) < hp:
+				_hurt = maxf(_hurt, 0.2)       # your partner's hit
+			hp = int(args[0])
+			max_hp = int(args[1])
+		"hit":                             # your partner's game hit it: the runner takes it
+			if role == "auth":
+				take(int(args[0]))
+		"thit":                            # ... on a stunned tentacle, with their melee weapon
+			if role == "auth":
+				var tt = _tent_by_id(args[0])
+				if tt != null:
+					tt["blows"] = int(tt["blows"]) + 1
+				take(int(args[1]))
 
 
 # ---------------------------------------------------------------- drawing

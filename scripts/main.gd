@@ -9500,7 +9500,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := ["perk_", "keepsake_"]
+const OWN_FLAGS := ["perk_", "keepsake_", "treasure_"]     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -10705,10 +10705,24 @@ func _fire_blaster(item: String) -> void:
 	b.setup(self, current_area, from + aim.normalized() * 8.0, aim, int(ItemData.ITEMS[item].get("damage", 1)))
 	actors.add_child(b)
 	bolts.append(b)
+	if link != null:
+		link.send_bolt(current_area, int(me.cav_floor), from + aim.normalized() * 8.0, aim)     # (your partner sees it)
 	blaster_shots -= 1
 	blaster_cd = BLASTER_EVERY
 	player.show_tool(_item_icon(item))
 	sfx("sh_blaster", randf_range(1.35, 1.5), -8.0)
+
+
+# Co-op: your partner fired their blaster where you are. Yours shows the bolt; theirs does the damage.
+func partner_bolt(from_id: int, area: String, floor_n: int, at: Vector2, aim: Vector2) -> void:
+	if area != current_area or floor_n != int(me.cav_floor) or not players.has(from_id):
+		return
+	var b = BoltScript.new()
+	b.ghost = true
+	b.setup(self, area, at, aim, 0)
+	actors.add_child(b)
+	bolts.append(b)
+	sfx("sh_blaster", randf_range(1.35, 1.5), -14.0)
 
 
 # Holding the fire button keeps shooting.
@@ -12548,17 +12562,28 @@ func _wake_leviathan(key: String) -> void:
 	cav_sprites.append(boss)               # it goes with the floor (main.gd _drop_floor)
 	leviathan_boss = boss
 	sfx("hurt", 0.4)
+	if _partner_here():                # co-op: your partner came down first (the two copies settle who runs it)
+		_say("The Leviathan", ["Far out in the black water, something the size of a shuttle is up, its eyes the colour of the power core.",
+			"Your partner is here already. It has seen you both."])
+		return
 	_say("The Leviathan", ["The black water bulges, and something the size of a shuttle rises out of it, far out from the shore.",
 		"Its eyes are the colour of the power core. It has seen you."])
 
 
-# The fight is won (scripts/leviathan_boss.gd _die): its scale washes up at the water's edge.
-func leviathan_defeated(_boss) -> void:
+# Co-op: a message from your partner's copy of the fight (scripts/net.gd _boss), if yours is there.
+func leviathan_net(what: String, args: Array, from_id: int) -> void:
+	if leviathan_boss != null and is_instance_valid(leviathan_boss) and not leviathan_boss.is_queued_for_deletion():
+		leviathan_boss.net_in(what, args, from_id)
+
+
+# The fight is won (scripts/leviathan_boss.gd _die): its scale washes up at the water's edge. In co-op each of you
+# gets a scale and the XP; the credits (shared) are paid once, by the game that ran the fight.
+func leviathan_defeated(_boss, paid: bool = true) -> void:
 	var at: Vector2 = Vector2(22 * TILE, LEVIATHAN_AT.y * TILE)
 	_give("leviathan_scale", 1)
 	_pop_item("leviathan_scale", at)
 	add_skill_xp("combat", SkillData.XP["boss"])
-	_leviathan_slain()
+	_leviathan_slain(paid)
 
 
 # The morning after, or any time after: the first time you're in the Agri Complex once the Leviathan is dead, while
@@ -12569,10 +12594,11 @@ func _leviathan_quiet_due() -> bool:
 		and cutscene != null and not cutscene.running
 
 
-func _leviathan_slain() -> void:
+func _leviathan_slain(paid: bool = true) -> void:
 	leviathan_slain = true               # S.A.R.A. says the sea is safe at the springs door: "leviathan_quiet" (2 Dec)
 	sfx("quest")
-	_money(500, "The Leviathan, defeated")
+	if paid:
+		_money(500, "The Leviathan, defeated")
 	_say("Underground ocean", ["The Leviathan sinks back into the dark water, and does not rise again.",
 		"For the first time, the ocean is quiet. Zaas is going to want to see this.",
 		"You pull a scale the size of a dinner plate from the shingle. (+500 credits)",
