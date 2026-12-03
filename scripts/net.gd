@@ -41,10 +41,13 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	"hotel.room_open", "hotel.lunch_dish", "hotel.plan",
 	# 2 Dec: the hearts between the two players, whether they're partners and the flat they keep. Only the host's
 	# game changes it (main.gd bond_add, bond_asked); a guest's game asks (bond_ask below).
-	"coop_bond"]
+	"coop_bond",
+	# 3 Dec: Freya's work on the covered fighter is one restoration for both of you (Zachary: "maybe they jsut work
+	# on the one to unlock for both"). Either of you pays for a stage; when the last is done it's in both hangars.
+	"covered_stage"]
 # Each player's own hangar (Zachary, 29 Nov: "owned ships and upgrades should be separate, so we can fly our own
 # ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
-# and guns, Freya's work on their covered fighter, and their crew. The host's are in the save as always; a guest's
+# and guns, and their crew. (Freya's work on the covered fighter was each player's own until 3 Dec: now VALUES.) The host's are in the save as always; a guest's
 # are kept with their own things in the host's save (PlayerState.ship) and put back when they join.
 # Each player's own progress (30 Nov; decided 29 Nov: "recipes can be shared, everything else separate"). These
 # are plain variables in main.gd, so a guest's game got the host's with every morning's save and lost its own.
@@ -57,7 +60,7 @@ const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spou
 	"mail_waiting", "mail_days", "mail_due"]
 const OWN_MAIL := ["mail_waiting", "mail_days", "mail_due"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
-	"ships_owned", "ship_ups", "augments", "covered_stage", "said_covered", "crew_roster", "crew_taking", "crew_cross",
+	"ships_owned", "ship_ups", "augments", "said_covered", "crew_roster", "crew_taking", "crew_cross",
 	"starter_two_guns", "weapon_stock", "space_quests", "space_quests_done"]
 # (2 Dec: space quest chains are each player's own too, like the hangar: each of you follows your own leads, and on
 # a co-op run the host's game marks both players' next steps on the map; main.gd make_run_stops, coop_sync.)

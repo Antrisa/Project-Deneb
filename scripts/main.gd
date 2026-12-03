@@ -1042,6 +1042,8 @@ func shared_value_set(what: String) -> void:
 			_sync_forage()
 		"museum_gifts":
 			_show_museum_gifts()
+		"covered_stage":
+			_sync_covered(true)
 
 
 # Co-op: veins and rocks in the mine and the North Cave are the same for both players. index -> cuts left.
@@ -4673,8 +4675,7 @@ func fresh_hangar() -> void:
 	ship_hulls = {}
 	ship_loadouts = {}
 	augments = []
-	covered_stage = 0
-	said_covered = false
+	said_covered = false           # (covered_stage is shared, 3 Dec: _sync_covered)
 	crew_roster = []
 	crew_taking = {"Freya": false, "Ana": false}
 	crew_cross = {}
@@ -4685,6 +4686,7 @@ func fresh_hangar() -> void:
 	drone_parts = 0
 	fuel = ShipData.FIRST_FLIGHT_FUEL
 	ship_hull = _hull_max()
+	_sync_covered(false)
 
 
 # ... and one that has come back from the host's save: only ships this game knows, one of them flying.
@@ -4700,6 +4702,7 @@ func check_hangar() -> void:
 		active_ship = str(ships_owned[0])
 	ship_hull = clampi(ship_hull, 0, _hull_max())
 	_second_gun()
+	_sync_covered(false)
 
 
 # The first fighter starts with two guns now (Zachary, 30 Nov; scripts/ship_data.gd STARTER). A hangar from before
@@ -4815,6 +4818,17 @@ func _pay_covered() -> void:
 		_say("Freya", ["[happy] She's done. A real ship, crew deck and all. Boarding pods, a medbay...",
 			"Choose which one flies at my bench. And you'll want hands aboard: Eshu pins hirelings on the crew board."])
 	_save_game()
+
+
+# Co-op (3 Dec): the restoration is shared (net.gd VALUES covered_stage). Once it's done, the covered fighter is in
+# this player's hangar too, whoever paid for the last stage. told: it was just finished on your partner's game.
+func _sync_covered(told: bool) -> void:
+	if covered_stage < COVERED_REPAIRS.size() or ships_owned.has("covered_fighter"):
+		return
+	ships_owned.append("covered_fighter")
+	ship_hulls["covered_fighter"] = int(_ship_def("covered_fighter")["hull"])
+	if told:
+		_toast("Freya has finished the covered fighter. She's yours to fly too: pick her at Freya's bench.")
 
 
 # Chernobog ships and the stronghold send boarding pods at a ship with a crew aboard.
