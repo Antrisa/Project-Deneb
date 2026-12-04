@@ -9765,8 +9765,8 @@ func _festival_scene_done(id: String) -> void:
 		story_flags["fest_" + festival_today()] = true          # you've been to it once (next year's lines)
 		if str(f.get("mail", "")) != "":
 			send_mail(str(f["mail"]))                          # the next morning (tests/check_mail.py)
-		for id in _fest_partners():
-			bond_add(int(id), "fest")                          # co-op: a festival together (the host's game counts it)
+		for pid in _fest_partners():
+			bond_add(int(pid), "fest")                         # co-op: a festival together (the host's game counts it)
 		_festival_end()
 		if int(grade[1]) > 0:
 			_toast("Everyone who came: +%d friendship. The pot was %s." % [int(grade[1]), FestivalData.POT_WORDS.get(str(grade[0]), "")])
