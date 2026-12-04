@@ -1,5 +1,6 @@
 from make_sector import *
 import buildings as B
+import natural as NA                 # 4 Dec: natural detail (natural.py)
 T = 24
 NP = dict(S.NIGHT_PINE)
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
@@ -8,11 +9,16 @@ R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonl
 # deep Nightfall sectors (sec_nightdeep.py) that lead to the Hollow.
 def _trail(g, cls):
     carve(g, cls, 85, 3, 86, 16, 6, 'p')
+    cm = np.zeros(cls.shape, bool); cm[13 * T:18 * T, 83 * T:88 * T] = True; cm[22 * T:29 * T, 0:9 * T] = True
+    NA.copses(g, cls, 31, avoid=NA.avoid_points('nightfall') + [(2, 27), (85, 6)], n=4, night=True, clear=cm)
 g, cls, canvas, clearm = base('nightfall', 31, night=True, keep_clear=[(83, 13, 88, 18)], edit=_trail)
+canvas = NA.vary_ground(canvas, cls, 31, night=True, clear=clearm)
 ground_detail(canvas, cls, 31, night=True, clear=clearm)
 L = R.Layer()
 R.forest(L, cls, 31, night=True)
 props(L, cls, 31, night=True, clear=clearm)
+NA.natural_props(L, cls, 31, night=True, clear=clearm)
+NA.stone_props(L, cls, 31)          # the old Warden's clearing: rubble, moss and crystals on the warden stone
 lights = []
 # hollows: glowing fungus rims and violet seams
 rr = random.Random(32)

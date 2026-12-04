@@ -89,13 +89,35 @@ def octagon(d, x0, y0, x1, y1, cut, col):
 
 
 def trail(d, pts, col=PATH, width=2):
-    """A trail `width` tiles wide through tile points (straight or 45-degree legs)."""
+    """A trail `width` tiles wide through tile points (every leg straight or at exactly 45 degrees). Each leg is the square of the
+    trail's width swept from one point to the next, so a 45-degree leg has straight 45-degree sides. (Until 4 Dec
+    the squares were stamped a tile apart, so every diagonal came out as a staircase of tile steps: one of the
+    terrain glitches Zachary saw.)"""
+    k = width * TS
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        n = max(abs(x1 - x0), abs(y1 - y0))
-        for i in range(n + 1):
-            x = x0 + (x1 - x0) * i // max(n, 1)
-            y = y0 + (y1 - y0) * i // max(n, 1)
-            d.rectangle([x * TS, y * TS, (x + width) * TS - 1, (y + width) * TS - 1], fill=col)
+        a, b = (x0 * TS, y0 * TS), (x1 * TS, y1 * TS)
+        corners = [(a[0] + ox, a[1] + oy) for ox in (0, k) for oy in (0, k)] + \
+                  [(b[0] + ox, b[1] + oy) for ox in (0, k) for oy in (0, k)]
+        d.polygon(_hull(corners), fill=col)
+
+
+def _hull(pts):
+    """The convex hull of a few points (monotone chain), in order round the outside."""
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
 
 
 def ravines():
@@ -120,9 +142,9 @@ def ravines():
     octagon(d, 40, 10, 45, 14, 2, HOLLOW)
     # the natural bridge: a spine of warden stone over the chasm
     poly(d, [(33, 17), (45, 17), (45, 21), (33, 21)], STONE)
-    trail(d, [(12, 40), (12, 31), (18, 25), (27, 25), (31, 21), (35, 18), (45, 18), (50, 13), (60, 13), (64, 9), (80, 9)])
+    trail(d, [(12, 40), (12, 31), (18, 25), (27, 25), (31, 21), (34, 18), (45, 18), (50, 13), (60, 13), (64, 9), (80, 9)])
     trail(d, [(12, 25), (12, 18), (12, 12), (9, 9)])                  # up to the pocket
-    trail(d, [(60, 13), (64, 19), (64, 26), (68, 30)])                # down to the south-east pocket
+    trail(d, [(60, 13), (64, 17), (64, 26), (68, 30)])                # down to the south-east pocket
     return im
 
 
@@ -145,8 +167,8 @@ def seams():
     poly(d, [(3, 30), (24, 30), (28, 26), (53, 26), (53, 30), (29, 30), (25, 34), (3, 34)], CLIFF)
     poly(d, [(45, 26), (48, 26), (48, 30), (45, 30)], FALLS)
     trail(d, [(0, 49), (12, 49), (25, 49)])
-    trail(d, [(33, 49), (38, 44), (38, 25), (34, 20), (24, 12), (20, 8), (20, 0)])
-    trail(d, [(24, 12), (12, 12), (9, 15)])                           # to the hollow's rim
+    trail(d, [(33, 49), (38, 44), (38, 25), (34, 21), (25, 12), (20, 7), (20, 0)])
+    trail(d, [(25, 12), (12, 12), (9, 15)])                           # to the hollow's rim
     return im
 
 
@@ -163,7 +185,7 @@ def approach():
     octagon(d, 3, 3, 44, 21, 6, HOLLOW)
     poly(d, [(21, 0), (27, 0), (27, 22), (21, 22)], STONE)
     octagon(d, 17, 9, 30, 15, 2, STONE)       # a landing halfway over
-    trail(d, [(22, 64), (22, 57), (14, 50), (18, 46), (30, 46), (30, 40), (24, 36), (24, 28), (23, 22), (23, 0)])
+    trail(d, [(22, 64), (22, 57), (15, 50), (19, 46), (30, 46), (30, 40), (26, 36), (24, 36), (24, 24), (23, 23), (23, 0)])
     return im
 
 

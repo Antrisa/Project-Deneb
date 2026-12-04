@@ -8,6 +8,7 @@ import buildings as B
 import leafy as LF
 from PIL import Image as _I
 import plan_nightdeep as PL
+import natural as NA                 # 4 Dec: natural detail (natural.py)
 T = 24
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
 SECTORS = {          # key: (out name, seed, crystals on the stone, extra scattered crystals)
@@ -114,10 +115,12 @@ def paint(key):
     clear = [(x0, y0, x1, y1) for (_, x0, y0, x1, y1) in boxes(key)]
     g, cls, canvas, clearm = base(key, seed, night=True, keep_clear=clear,
                                   stair_boxes=PL.STAIRS.get(key, ()), bridge_boxes=PL.BRIDGES.get(key, ()))
+    canvas = NA.vary_ground(canvas, cls, seed, night=True, clear=clearm)
     ground_detail(canvas, cls, seed, night=True, clear=clearm)
     L = R.Layer()
     R.forest(L, cls, seed, night=True)
     props(L, cls, seed, night=True, clear=clearm)
+    NA.natural_props(L, cls, seed, night=True, clear=clearm)
     lights = []
     rr = random.Random(seed + 1)
     rim = (cls == 11) & nd.binary_dilation(cls == 13, iterations=3)

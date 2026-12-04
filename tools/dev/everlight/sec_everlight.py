@@ -1,5 +1,6 @@
 from make_sector import *
 import buildings as B
+import natural as NA                 # 4 Dec: natural detail and the terrain fixes (natural.py)
 T = 24
 BLD = [  # (id, name, x0, y0, x1, y1) in tiles, from the plan key
  (1, 'Shuttle apron', 14, 63, 24, 70), (2, 'Distress mast', 24, 62, 27, 67), (3, 'Ship-bow house', 48, 50, 53, 54),
@@ -66,8 +67,21 @@ def _trails(g, cls):
         for x in range(49, 57):
             if g[y][x] == 'p' and (y < 46 or x < 56):
                 g[y][x] = 'h'
+# 4 Dec, Zachary: "there was some glitchies in the terrain and not enough details on the map, just empty grass fields
+# didnt look natural". The grass levels become one ground and the stone slivers go (natural.tidy_levels), and small
+# copses of trees grow out in the open fields (natural.copses: solid, kept off paths and everyone's spots).
+COPSE_CLEAR = clear + [(12, 60, 27, 72)]          # and the shuttle apron
+def _edit(g, cls):
+    _trails(g, cls)
+    NA.tidy_levels(g, cls)
+    cm = np.zeros(cls.shape, bool)
+    for (x0, y0, x1, y1) in COPSE_CLEAR:
+        cm[max(0, int(y0 * T)):int(y1 * T), max(0, int(x0 * T)):int(x1 * T)] = True
+    NA.copses(g, cls, 7, avoid=NA.avoid_points('tidelight'), n=16, clear=cm)
 g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear,
-                              edit=_trails)
+                              edit=_edit)
+canvas = NA.vary_ground(canvas, cls, 7, clear=clearm)
+canvas = NA.crags(canvas, cls, 7)
 # landing pad is ground-level
 pad = B.landing_pad(10, 7)
 canvas.alpha_composite(pad, (14 * T, 63 * T))
@@ -75,7 +89,9 @@ ground_detail(canvas, cls, 7, clear=clearm)
 L = R.Layer()
 R.forest(L, cls, 7)            # 4 Dec: green all the way east (it used to turn to night pines past x 118)
 props(L, cls, 7, clear=clearm, grass=(1, 2, 3, 4))
-R.scatter(L, cls, [9], 0.12, lambda r: S.rock(r.randint(8, 30), r.randint(6, 18), ROCK, r.random()), 74)
+NA.natural_props(L, cls, 7, clear=clearm)
+NA.crag_props(L, cls, 7)
+R.scatter(L, cls, [9], 0.03, lambda r: S.rock(r.randint(8, 30), r.randint(6, 18), ROCK, r.random()), 74)   # fewer since 4 Dec (natural.crag_props)
 R.scatter(L, cls, [9], 0.05, lambda r: __import__("leafy").bush(r.randint(16, 24), r.randint(12, 16), __import__("leafy").DUSK, r.randrange(999)), 75)
 # ravine and warden clearing: night dressing
 R.scatter(L, cls, [10], 0.05, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), NROCK, r.random()), 71, clearm)

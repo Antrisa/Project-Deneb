@@ -2,14 +2,17 @@
 # (Zachary: "the warden crystal should be its own map sector"). Plan: plan_warden.py. Painted like Nightfall.
 from make_sector import *
 import buildings as B
+import natural as NA                 # 4 Dec: natural detail (natural.py)
 T = 24
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
 WX, WY = 22, 11                                   # the crystal (tools/everlight.py WARDEN)
 g, cls, canvas, clearm = base('warden', 37, night=True, keep_clear=[(WX - 3, WY - 1, WX + 4, WY + 4), (20, 26, 24, 32)])
+canvas = NA.vary_ground(canvas, cls, 37, night=True, clear=clearm)
 ground_detail(canvas, cls, 37, night=True, clear=clearm)
 L = R.Layer()
 R.forest(L, cls, 37, night=True)
 props(L, cls, 37, night=True, clear=clearm)
+NA.natural_props(L, cls, 37, night=True, clear=clearm)
 lights = []
 rr = random.Random(38)
 # the hollows' rims glow with fungus, as in Nightfall
