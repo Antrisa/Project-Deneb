@@ -1902,6 +1902,8 @@ func person_in_way(p: Vector2, from: Vector2) -> bool:
 # floor tile just north of a wall is covered by it. The player keeps off it (scripts/player.gd _blocked),
 # except where it is a way through: a lift or ramp pad, a doorway, or a one-tile gap with wall above too.
 func wall_face_at(p: Vector2) -> bool:
+	if _outdoors():
+		return false
 	var floor_rows: Array = MapData.AREAS[current_area]["floor"]
 	var tx := int(floor(p.x / TILE))
 	var ty := int(floor(p.y / TILE))
@@ -2119,8 +2121,8 @@ func _light_color() -> Color:
 		c = Color(1.0, 0.82, 0.68)          # Everlight Falls: tidally locked, so always the same low golden sunset
 	elif current_area == "timber":
 		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
-	elif current_area == "nightfall":
-		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest: the night side, where the sun never reaches
+	elif current_area == "nightfall" or current_area == "warden":
+		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest and the Warden's Hollow: the night side, no sun
 	elif current_area.begins_with("el_"):
 		c = Color(1.0, 0.9, 0.8)            # inside the villagers' houses: lamplight, and the dusk through the windows
 	return c
@@ -3485,12 +3487,14 @@ func _talk(who: String) -> void:
 		# anywhere else, they say hello plainly and keep the proper welcome for their own place.
 		if _at_workplace(who):
 			_say(who, st["first"])
+			_shop_after_intro(who)
 		else:
 			st["intro_due"] = true
 			_say(who, [_plain_intro(who)])
 	elif bool(st.get("intro_due", false)) and _at_workplace(who):
 		st["intro_due"] = false
 		_say(who, st["first"])
+		_shop_after_intro(who)
 	elif _festival_talk(who):
 		pass                         # a festival's on: their line for the day, and the host starts the main event
 	elif _board_delivery(who):
@@ -3543,6 +3547,23 @@ func _talk(who: String) -> void:
 		_sara_menu(first_today)      # travel (the Concierge perk) and your quarters' works (3 Dec)
 	else:
 		_chat(who, first_today)
+		if first_today and SHOP_HOURS.has(who) and not _in_shop(who):
+			_toast(SHOP_HOURS[who])
+
+
+# Zachary, 3 Dec: Moro "doesn't have a shop", and he couldn't get an axe from Okko. Meeting a shopkeeper at their
+# shop, the welcome now goes straight on to the shop (before, the first talk was only the welcome); and met away
+# from it, Everlight's keepers say when they're open.
+func _shop_after_intro(who: String) -> void:
+	if SHOP_HELLO.has(who) and _in_shop(who):
+		_say_then(Callable(self, "_shop_offer").bind(who, false))
+
+
+const SHOP_HOURS := {
+	"Okko": "Okko's saw shed is open 8:00 to 18:00 (lunch at noon), not Sundays. Axes, planks, saplings.",
+	"Moro": "Moro's stream bar is open 8:00 to 22:00 (from noon at weekends, supper at 18:00). Rods, bait and his fish recipes.",
+	"Corvin": "Corvin's stall is open 8:45 to 18:00 (lunch at 12:30), not Sundays.",
+}
 
 
 # Everyday talk: two chats a day, as in Stardew; business (jobs, shops, quests) and birthdays are not counted.
@@ -6683,7 +6704,7 @@ func _pick_up(key: String) -> void:
 # but not floors") walk their routes as if pieces weren't there and break what they bump into; a one-of-a-kind
 # piece ("unique") is knocked over instead ("yah knocked onto floor") and waits for you to pick it up. In the
 # hotel, decorations count as furniture: residents and guests walk round them there.
-const DECOR_OFF := ["mine", "tunnels", "crash_site", "nightfall"]
+const DECOR_OFF := ["mine", "tunnels", "crash_site", "nightfall", "warden"]
 const DOWN := Vector2i(0, 1)
 var decor_facing := "down"           # which way the next seat or bench you set down faces (T turns it)
 var decor_solid := {}                # area -> {tile: placed key}: decorations a resident walking through would bump
@@ -12480,7 +12501,18 @@ const TRAILBLAZER_SPEED := 1.2
 
 
 func _in_everlight() -> bool:
-	return current_area in ["tidelight", "upperlake", "timber", "nightfall"] or current_area.begins_with("el_")
+	return current_area in EVERLIGHT_OUTDOORS or current_area.begins_with("el_")
+
+
+# Everlight's open-air sectors (painted maps, no station walls). wall_face_at keeps you off the tile in front of a
+# wall, which is how a room's south wall works on the station; out here it turned the bottom row of every bridge
+# and every bank with water below it into a wall, so you couldn't cross the bridges or reach the northwest islet
+# (Zachary, 3 Dec). Out here there are no wall faces.
+const EVERLIGHT_OUTDOORS := ["tidelight", "upperlake", "timber", "nightfall", "warden"]
+
+
+func _outdoors() -> bool:
+	return current_area in EVERLIGHT_OUTDOORS
 
 
 func _forage_key(t: Dictionary) -> String:

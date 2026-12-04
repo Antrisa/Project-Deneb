@@ -353,19 +353,19 @@ const EVENTS := {
 	},
 	"tavrin_10": {
 		"who": "Tav'rin", "hearts": 10, "title": "His Own Name",
-		# the Warden's clearing
-		"area": "nightfall", "windows": [[null, "17:00", "22:00"]],
+		# by the Warden's crystal (its Hollow, up the trail from Nightfall's clearing, since 3 Dec)
+		"area": "warden", "windows": [[null, "17:00", "22:00"]],
 		"partner": true, "seen": ["tavrin_8"],
-		"player": [82, 22, "u"],
-		"cast": [["Tav'rin", 84, 20, "d"]],
+		"player": [20, 18, "u"],
+		"cast": [["Tav'rin", 22, 15, "d"]],
 		"steps": [
 			["wait", 0.5],
 			["if", {"flag": "ward_lamps"},
-				[["say", "", ["The ward lamps burn steady round the Warden's clearing. In their light the dark forest is just a forest."]]],
-				[["say", "", ["The Warden's clearing is quiet. Tav'rin has lit a ring of glow-moss lanterns of his own around it."]]]],
+				[["say", "", ["The ward lamps burn steady all the way up the trail to the Warden's Hollow. In their light the dark forest is just a forest."]]],
+				[["say", "", ["The Warden's Hollow is quiet. Tav'rin has lit a ring of glow-moss lanterns of his own around the dais."]]]],
 			["face", "Tav'rin", "player"], ["pose", "Tav'rin", "wave"],
 			["say", "Tav'rin", ["[happy] You came! Good. I need a witness. A Zaa'sh hunter carves his mark once, and somebody has to see it."]],
-			["pose", "Tav'rin", ""], ["emote", "Tav'rin", "joy"], ["walk", "Tav'rin", 84, 21], ["walk", "player", 83, 21],
+			["pose", "Tav'rin", ""], ["emote", "Tav'rin", "joy"], ["walk", "Tav'rin", 22, 16], ["walk", "player", 21, 16],
 			["face", "player", "r"], ["face", "Tav'rin", "l"],
 			["say", "", ["He sets his first spear across his knees, the one with the head you bound together, and cuts a mark into the shaft by the grip."]],
 			["say", "Tav'rin", ["[neutral] On Kesh'ra they'd carve their clan's sign. I don't have a clan's sign.",

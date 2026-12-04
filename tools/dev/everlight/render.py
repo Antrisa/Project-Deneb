@@ -400,6 +400,17 @@ def forest(layer, cls, seed, night=False, hide=None, night_mix=None):
         return cache[v]
     step = 18
     f = cls == 0
+    # 3 Dec: no crown over a path, bridge or stair. Zachary found the trails out of the village "in weird spots and
+    # glitched": they ran on under the trees, so you walked into the canopy and out of sight. A tree whose crown
+    # would cover any path pixel isn't planted, so each trail reads as a gap through the forest.
+    way = np.isin(cls, (6, 14, 16)).astype(np.int32)
+    acc = np.pad(way.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    def covers_way(x, y, w, h):
+        x0, x1 = max(0, x - w // 2 + 4), min(W, x + w // 2 - 4)
+        y0, y1 = max(0, y - int(h * 0.9)), min(H, y + 6)
+        if x1 <= x0 or y1 <= y0:
+            return False
+        return acc[y1, x1] - acc[y0, x1] - acc[y1, x0] + acc[y0, x0] > 0
     nfield = rng_noise((H, W), 96, seed + 31) if night_mix is not None else None
     for gy in range(0, H + 40, step):
         for gx in range(0, W + 24, step - 2):
@@ -409,6 +420,8 @@ def forest(layer, cls, seed, night=False, hide=None, night_mix=None):
                 continue
             # depth from the forest edge -> bigger trees deeper in
             size = r.choice([(50, 80), (46, 74), (40, 64), (52, 84), (36, 58)])
+            if covers_way(x, y + 3, size[0], size[1]):
+                continue
             if night_mix is not None:
                 pi = 2 if nfield[min(y, H - 1), min(x, W - 1)] * 0.5 + 0.25 < night_mix(x) else r.randrange(2)
             else:

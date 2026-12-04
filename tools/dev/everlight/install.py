@@ -19,7 +19,8 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 OUT = os.path.join(HERE, 'out')
 LUNAR = os.path.join(ROOT, 'art', 'lunar')
 DATA = os.path.join(ROOT, 'tools', 'everlight_data')
-AREAS = {'tidelight': 'everlight_falls', 'upperlake': 'upper_lake', 'timber': 'timber_reach', 'nightfall': 'nightfall_forest'}
+AREAS = {'tidelight': 'everlight_falls', 'upperlake': 'upper_lake', 'timber': 'timber_reach', 'nightfall': 'nightfall_forest',
+         'warden': 'warden_hollow'}
 
 os.makedirs(DATA, exist_ok=True)
 for key, name in AREAS.items():

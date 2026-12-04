@@ -13,10 +13,12 @@ import sprites as S
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 
-def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None):
+def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None, edit=None):
     g = R.clean_grid(name)
     cls, tile = R.pixel_classes(name, g)
     cls = G2.bumpy_edges(cls, seed)
+    if edit is not None:                       # changes to the plan made in code (3 Dec): edit(g, cls) in place
+        edit(g, cls)
     for (x0, y0, x1, y1) in bridge_boxes:
         sl = (slice(int(y0 * 24), int(y1 * 24)), slice(int(x0 * 24), int(x1 * 24)))
         sub = cls[sl]; sub[sub == 7] = 14
@@ -30,10 +32,20 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     img = R.bridges(img, cls)
     img = R.stairs(img, stair_boxes)
     canvas = Image.fromarray(img).convert('RGBA')
+    global LAST_CLS
+    LAST_CLS = cls
     clear = np.zeros(cls.shape, bool)
     for (x0, y0, x1, y1) in keep_clear:
         clear[int(y0 * 24):int(y1 * 24), int(x0 * 24):int(x1 * 24)] = True
     return g, cls, canvas, clear
+
+def carve(g, cls, x0, y0, x1, y1, code, ch):
+    """Paint tiles x0..x1, y0..y1 (inclusive) of the plan as one class: cls pixels and the tile grid."""
+    cls[y0 * 24:(y1 + 1) * 24, x0 * 24:(x1 + 1) * 24] = code
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            g[y][x] = ch
+
 
 def ground_detail(canvas, cls, seed, night=False, clear=None):
     if night:
@@ -72,11 +84,45 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
         R.scatter(layer, cls, list(grass), 0.04, lambda r: S.fern(BUSH, r.random()), seed + 2, clear)
     R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
 
+LAST_CLS = None
+
+
+def walk_grid(cls, plan_grid):
+    """The tile grid as painted (3 Dec): Zachary found bridges you couldn't cross, an islet you couldn't reach and
+    shores that didn't match the water, because the plan's tiles (sampled from the flat plan) and the painted
+    picture (drawn pixel by pixel from the same plan, with bumpy edges) disagree by up to a tile. Each tile now
+    takes its class from the painted pixels under a character's feet (the middle 16 x 16): walkable if at least
+    half of them are, as the most common walkable class; otherwise the most common solid one. A terrace face (the
+    stone banks round Flower Hill and the village terraces) blocks from 35%, so you can't walk through a thin one."""
+    H, W = len(plan_grid), len(plan_grid[0])
+    out = []
+    for ty in range(H):
+        row = []
+        for tx in range(W):
+            sub = cls[ty * 24 + 4:ty * 24 + 20, tx * 24 + 4:tx * 24 + 20].ravel()
+            vals, counts = np.unique(sub, return_counts=True)
+            walk = [(c, v) for v, c in zip(vals, counts) if int(v) in R.WALK]
+            solid = [(c, v) for v, c in zip(vals, counts) if int(v) not in R.WALK]
+            nwalk = sum(c for c, _ in walk)
+            ncliff = sum(c for c, v in solid if int(v) == 8)
+            if ncliff * 100 >= sub.size * 35:      # a terrace face blocks even where it's a thin diagonal band
+                pick = 8
+            else:
+                pick = max(walk)[1] if nwalk * 2 >= sub.size else max(solid)[1]
+            row.append(R.INV.get(int(pick), plan_grid[ty][tx]))
+        out.append(row)
+    return out
+
+
 def save(canvas, name, tile_grid, layer=None):
     import os
     os.makedirs(OUT, exist_ok=True)
     canvas.convert('RGB').save(OUT + name + '.png', optimize=True)
     if layer is not None and getattr(layer, 'top', None) is not None:
         layer.top.save(OUT + name + '_top.png', optimize=True)
+    if LAST_CLS is not None:
+        with open(OUT + name + '_plan_tiles.txt', 'w') as f:            # the plan's own tiles, for comparison
+            f.write('\n'.join(''.join(r) for r in tile_grid) + '\n')
+        tile_grid = walk_grid(LAST_CLS, tile_grid)
     with open(OUT + name + '_tiles.txt', 'w') as f:
         f.write('\n'.join(''.join(r) for r in tile_grid) + '\n')

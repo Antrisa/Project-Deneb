@@ -101,7 +101,7 @@ const CUSTODIANS := {
 		# Tidelight she left livable when, dying, she spent the last of her strength stopping it from turning (his
 		# backstory). Personality: protective of the villagers ("my people"), and grieving the old one.
 		"name": "The Warden of Solsetra", "wing": "Tidelight", "voice": "Warden",
-		"home": "nightfall", "spot": [85, 15],          # Nightfall's clearing (Zachary, 29 Nov: the Warden stays in Nightfall)
+		"home": "warden", "spot": [22, 11],             # the Warden's Hollow, up the trail from Nightfall's clearing (3 Dec)
 		"hello": ["Solsetra was the old one's last gift: one strip of this world where it is always sunrise and always sunset. I keep it.",
 			"Since she went quiet, the dark side is restless. Bring me wood for the fires, and thin out what crawls in the night.",
 			"Then set wards along the paths, so my people are safe without me, and I will come home with you."],

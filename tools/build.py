@@ -3867,7 +3867,7 @@ def walk_length(src, dst):
 
 
 def _on_everlight(a):
-    return a in ("tidelight", "upperlake", "timber", "nightfall") or a.startswith("el_")
+    return a in ("tidelight", "upperlake", "timber", "nightfall", "warden") or a.startswith("el_")
 
 
 LONGEST_WALK = ["", 0]

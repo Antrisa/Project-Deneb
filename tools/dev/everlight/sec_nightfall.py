@@ -3,7 +3,11 @@ import buildings as B
 T = 24
 NP = dict(S.NIGHT_PINE)
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
-g, cls, canvas, clearm = base('nightfall', 31, night=True, keep_clear=[(83, 13, 88, 18)])
+# 3 Dec (Zachary: "the warden crystal should be its own map sector"): the crystal has moved to the Warden's Hollow
+# (sec_warden.py). Where it stood, a trail runs north out of the clearing into the trees, to the way in.
+def _trail(g, cls):
+    carve(g, cls, 85, 3, 86, 16, 6, 'p')
+g, cls, canvas, clearm = base('nightfall', 31, night=True, keep_clear=[(83, 13, 88, 18)], edit=_trail)
 ground_detail(canvas, cls, 31, night=True, clear=clearm)
 L = R.Layer()
 R.forest(L, cls, 31, night=True)
@@ -27,8 +31,8 @@ for (cx, cy, n) in ((40, 13, 10), (51, 34, 12), (25, 20, 3)):  # crystal ledge, 
 big = S.pine(60, 96, NP, seed=2)
 L.add(big, 26 * T, 18 * T)
 L.add(S.log(70, seed=3), 21 * T, 23 * T)
-L.add(B.warden_crystal(seed=6), 85.5 * T, 17 * T)
-lights.append((int(85.5 * T), int(17 * T - 60), 80, (150, 100, 255), 0.5))
+# the Warden's light, through the trees at the head of the trail
+lights.append((int(86 * T), int(3 * T), 90, (150, 100, 255), 0.4))
 G2.place_tall_grass(L, cls, 91, clearm if 'clearm' in dir() else None, night=True, density=0.6)
 L.draw(canvas)
 for _ in range(90):  # floating motes over the night ground

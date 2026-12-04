@@ -7,6 +7,7 @@ stop, the arrival scene and saved games all carry on working; its title is now "
     upperlake   Upper Lake: the lake, the northwest islet and Flower Hill (88 x 64)
     timber      Timber Reach: the logging loop and the spring hollow (96 x 56)
     nightfall   Nightfall Forest: the dark side, with the ravines and the Warden's clearing (96 x 56)
+    warden      The Warden's Hollow: the Warden's crystal on its dais, up a trail from Nightfall's clearing (44 x 32)
 
 The maps are painted pictures, not tiles: tools/dev/everlight/ paints each sector from Zachary's plans and
 install.py copies them to art/lunar/floor_<key>.png (+ walls_<key>.png, empty, and walls_<key>_top.png, the tree tops
@@ -15,11 +16,15 @@ on (read from the same plans, tools/everlight_data/<key>_tiles.txt), the houses'
 sectors, the shuttle, things to look at, forage and zones. These areas are not in bake_floor.AREA_FLOORS, so the
 build never rebakes their pictures.
 
-Exits (trailheads where a path ends at the forest):
-    Everlight, north-west trail (37, 32)  <->  Upper Lake, the village stair at the south edge (24-25, 63)
+Exits (trailheads where a path ends at the forest; 3 Dec: at the trails' painted ends, and the trees no longer
+grow over a trail, so you can see where it goes):
+    Everlight, north-west trail (36-37, 33)  <->  Upper Lake, the village stair at the south edge (24-25, 63)
+    Everlight, the spur east of the falls (50, 34)  <->  Upper Lake, the falls lip path (39, 58)
     Everlight, east trail past the ravine (179-180, 45)  <->  Timber Reach, west edge (0, 27-28)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
-The Warden's crystal is in Nightfall's clearing (Zachary, 29 Nov: "warden stays in nightfall").
+    Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Warden's Hollow, south edge (21-22, 31)
+The Warden's crystal was in Nightfall's clearing (29 Nov); Zachary, 3 Dec: "the warden crystal should be its own map
+sector", so it has the Warden's Hollow, up the trail from the clearing.
 """
 import json
 import os
@@ -46,10 +51,11 @@ FIRE_PROPS = [('log_seat_s', 67, 69, 'Log bench [N]'), ('log_seat_n', 67, 73, 'L
 FIRE_SEATS = {(67, 69), (68, 69), (69, 69), (67, 73), (68, 73), (69, 73), (66, 71), (66, 72), (70, 71), (70, 72)}
 SIZES.update({'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1, 0), 'stump_w': (1, 1, 0)})
 LANDING = (19, 69)                                # the foot of the shuttle apron, where the shuttle sets you down
-WARDEN_AREA = 'nightfall'
-WARDEN = (85, 15)                                 # the Warden's crystal, in Nightfall's clearing
-SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56)}
-TITLE = {'tidelight': 'Everlight Falls', 'upperlake': 'Upper Lake', 'timber': 'Timber Reach', 'nightfall': 'Nightfall Forest'}
+WARDEN_AREA = 'warden'
+WARDEN = (22, 11)                                 # the Warden's crystal, on its dais in the Warden's Hollow (3 Dec)
+SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32)}
+TITLE = {'tidelight': 'Everlight Falls', 'upperlake': 'Upper Lake', 'timber': 'Timber Reach', 'nightfall': 'Nightfall Forest',
+         'warden': "The Warden's Hollow"}
 
 # The village houses (tools/dev/everlight/sec_everlight.py PLACED): who lives where (docs: echo-landing-everlight-cast)
 HOUSES = {
@@ -136,12 +142,12 @@ def build(g):
     survey.WALKABLE = WALK
     rnd = random.Random(29)
     rooms = {}
-    for key in ('tidelight', 'upperlake', 'timber', 'nightfall'):
+    for key in ('tidelight', 'upperlake', 'timber', 'nightfall', 'warden'):
         W, H = SIZE[key]
         T = Room(g, key, TITLE[key], W, H)
         lay(T, key)
         rooms[key] = T
-    E, U, TR, N = rooms['tidelight'], rooms['upperlake'], rooms['timber'], rooms['nightfall']
+    E, U, TR, N, WH = rooms['tidelight'], rooms['upperlake'], rooms['timber'], rooms['nightfall'], rooms['warden']
 
     # ---- Everlight Falls: the bridge over the stream, the two stairs up the terraces, the shuttle apron
     fill(E, 40, 55, 43, 56, 'p')
@@ -176,8 +182,7 @@ def build(g):
                 E.F[y][x] = 'u'
     fill(U, 24, 60, 26, 63, 'u')                  # Upper Lake: the village stair at the south edge, down to Everlight
     E.prop('tarp_fighter', 15, 62, 'The shuttle', 'shuttle', 'Fly home')
-    fill(E, 36, 31, 38, 33, 'u')
-    fill(N, WARDEN[0] - 1, WARDEN[1], WARDEN[0] + 1, WARDEN[1] + 1, '#')     # the Warden crystal's pedestal is solid
+    fill(WH, WARDEN[0] - 1, WARDEN[1], WARDEN[0] + 1, WARDEN[1] + 1, '#')    # the Warden crystal's pedestal is solid
     # The campfire (30 Nov): log benches north and south of the stone ring and two stumps each side, so the village
     # sits down to supper (main.gd SEATS; art by tools/dev/everlight/fire_seats.py). The ring itself is solid.
     for name, x, y, title in FIRE_PROPS:
@@ -187,6 +192,7 @@ def build(g):
     REACH['upperlake'] = rU = reach(U, (25, 60))
     REACH['timber'] = rT = reach(TR, (2, 27))
     REACH['nightfall'] = rN = reach(N, (2, 27))
+    REACH['warden'] = rW = reach(WH, (21, 29))
     E.keep_clear(LANDING[0] - 2, LANDING[1] - 1, LANDING[0] + 2, LANDING[1])
     for name, hx, hy in HOUSE_SPOTS:
         look(E, rE, HOUSES[name][0], hx, hy, 34)
@@ -210,17 +216,25 @@ def build(g):
     look(N, rN, 'The split cedar', 26, 19, 40)
     look(N, rN, 'Fungus ravine', 36, 36, 60)
     look(N, rN, 'Violet seam', 51, 33, 50)
-    look(N, rN, 'Precursor crystal', WARDEN[0], WARDEN[1] + 1, 40)
-    assert min(abs(x - WARDEN[0]) + abs(y - WARDEN[1]) for x, y in rN) <= 3, 'cannot get near the Warden'
-    N.keep_clear(WARDEN[0] - 2, WARDEN[1] + 2, WARDEN[0] + 2, WARDEN[1] + 4)
+    look(N, rN, "The trail to the Warden's Hollow", 85.5, 6, 40)
     N.t.zones += [["The Warden's clearing", 78, 8, 94, 24], ['Nightfall Forest', 0, 0, 95, 55]]
+    # ---- the Warden's Hollow (3 Dec; tools/dev/everlight/plan_warden.py, sec_warden.py)
+    look(WH, rW, 'Precursor crystal', WARDEN[0], WARDEN[1] + 2, 40)
+    assert min(abs(x - WARDEN[0]) + abs(y - WARDEN[1]) for x, y in rW) <= 3, 'cannot get near the Warden'
+    WH.keep_clear(WARDEN[0] - 2, WARDEN[1] + 2, WARDEN[0] + 2, WARDEN[1] + 4)
+    look(WH, rW, 'Dark hollow', 9.5, 22, 40)
+    look(WH, rW, 'Dark hollow', 33.5, 21, 40)
+    WH.t.zones += [["The Warden's dais", 15, 5, 29, 17], ["The Warden's Hollow", 0, 0, 43, 31]]
 
     # ---- the ways between the sectors
-    link(g, 'tidelight', [(37, 32)], (37, 34), 'upperlake', [(24, 63), (25, 63)], (25, 60))
+    link(g, 'tidelight', [(36, 33), (37, 33)], (35, 35), 'upperlake', [(24, 63), (25, 63)], (25, 60))
+    link(g, 'tidelight', [(50, 34)], (51, 36), 'upperlake', [(39, 58)], (40, 56))
     link(g, 'tidelight', [(179, 45), (180, 45)], (180, 47), 'timber', [(0, 27), (0, 28)], (2, 27))
     link(g, 'timber', [(95, 27), (95, 28)], (93, 27), 'nightfall', [(0, 27), (0, 28)], (2, 27))
-    for (T, x, y) in ((E, 37, 32), (E, 179, 45), (E, 180, 45), (U, 24, 63), (U, 25, 63), (TR, 0, 27), (TR, 0, 28),
-                      (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28)):
+    link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'warden', [(21, 31), (22, 31)], (21, 28))
+    for (T, x, y) in ((E, 36, 33), (E, 37, 33), (E, 50, 34), (E, 179, 45), (E, 180, 45), (U, 24, 63), (U, 25, 63),
+                      (U, 39, 58), (TR, 0, 27), (TR, 0, 28), (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28),
+                      (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31)):
         assert T.F[y][x] in WALK, ('exit on a solid tile', T.key, x, y, T.F[y][x])
         assert (x, y) in REACH[T.key], ('cannot walk to the exit', T.key, x, y)
 
@@ -354,7 +368,7 @@ def build(g):
         "Okko": [("07:00", inside('Okko', 'table'), "u", "eat"), ("08:00", SAW, "u", "work"),
                  ("12:00", seat['Okko'], "l", "eat"), ("13:00", SAW, "u", "work"),
                  ("18:00", seat['Okko'], "l", "eat"), ("19:30", out(45, 69), "u", "idle"), ("21:00", inside('Okko'), "u", "idle")],
-        "Moro": [("06:00", out(42, 58), "u", "idle"), ("11:00", BAR, "d", "work"),
+        "Moro": [("06:00", out(42, 58), "u", "idle"), ("08:00", BAR, "d", "work"),       # the bar opens at 8 (3 Dec)
                  ("18:00", seat['Moro'], "u", "eat"), ("19:00", BAR, "d", "work"), ("22:00", inside('Moro'), "u", "idle")],
         "Garo": [("08:00", inside('Garo', 'table'), "d", "eat"), ("10:00", out(160, 40), "r", "work"),
                  ("13:00", inside('Garo', 'table'), "d", "eat"), ("15:30", seat['Garo'], "u", "idle"),
@@ -429,17 +443,17 @@ def build(g):
          ("11:00", ('main!', (140, 60)), "u", "work"), ("12:30", ('mess!', (18, 12)), "u", "eat"),
          ("13:30", ('lounge!', (30, 10)), "u", "work"), ("16:30", ('west!', (24, 31)), "l", "idle"),
          ("17:00", out(24, 65), "d", "idle"), ("18:00", seat['Wren'], "r", "eat"), ("21:30", inside('Wren'), "u", "idle")]))
-    # The ward lamps lit along Nightfall's paths: on weekday evenings Tav'rin drills and old Garo keeps watch in the
-    # Warden's clearing, after supper at the fire
+    # The ward lamps lit along Nightfall's paths: on weekday evenings Tav'rin drills and old Garo keeps watch by the
+    # Warden's crystal (in its Hollow since 3 Dec), after supper at the fire
     CLEAR = WARDEN
     days["Tav'rin"].append((
         {"days": [0, 1, 2, 3, 4], "flags": ["ward_lamps"]}, None,
         [st for st in week["Tav'rin"] if st[0] < "19:00"] +
-        [("19:00", ('nightfall', (CLEAR[0] - 4, CLEAR[1] + 4)), "r", "work"), ("21:30", inside("Tav'rin"), "u", "idle")]))
+        [("19:00", ('warden', (CLEAR[0] - 4, CLEAR[1] + 4)), "r", "work"), ("21:30", inside("Tav'rin"), "u", "idle")]))
     days["Garo"].append((
         {"days": [0, 1, 2, 3, 4, 6], "flags": ["ward_lamps"]}, None,
         [st for st in week['Garo'] if st[0] < "19:00"] +
-        [("19:00", ('nightfall', (CLEAR[0] + 3, CLEAR[1] + 4)), "l", "work"), ("21:15", inside('Garo'), "u", "idle")]))
+        [("19:00", ('warden', (CLEAR[0] + 3, CLEAR[1] + 4)), "l", "work"), ("21:15", inside('Garo'), "u", "idle")]))
 
     def resolve(who, stops):
         rows = []
@@ -486,7 +500,8 @@ def build(g):
     forage += [('ember_aster', E, p) for p in scatter(E, 3, 'e', (30, 52, 75, 88), rnd, avoid)]
     forage += [('sun_lily', E, p) for p in scatter(E, 2, 'e', (20, 30, 60, 52), rnd, avoid)]
     forage += [('sun_lily', U, p) for p in scatter(U, 3, 'e', (54, 36, 84, 60), rnd, avoid)]
-    forage += [('bio_plankton', U, p) for p in scatter(U, 2, 'e', (8, 24, 50, 58), rnd, avoid)]
+    # (3 Dec: glow plankton grows in water, not on the grass; Zachary found it "sitting on the ground")
+    forage += [('ember_aster', U, p) for p in scatter(U, 2, 'e', (8, 24, 50, 58), rnd, avoid)]
     forage += [('hardwood', TR, p) for p in scatter(TR, 3, 'e', (5, 5, 90, 50), rnd, avoid)]
     forage += [('resin', TR, p) for p in scatter(TR, 2, 'e', (40, 25, 90, 50), rnd, avoid)]
     forage += [('glow_moss', N, p) for p in scatter(N, 3, 'k', (10, 5, 75, 50), rnd, avoid)]
@@ -502,7 +517,7 @@ def build(g):
         return any(0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]) and rows[y + dy][x + dx] == 'd'
                    for dx in range(-3, 4) for dy in range(-3, 4))
     ground = sorted(t for t in rN if N.F[t[1]][t[0]] == 'k' and abs(t[0] - 2) + abs(t[1] - 27) > 14
-                    and abs(t[0] - WARDEN[0]) + abs(t[1] - WARDEN[1]) > 8)
+                    and abs(t[0] - 85) + abs(t[1] - 8) > 8)          # and away from the trail to the Hollow
     erng = random.Random(45)
     def spread(cands, n, gap):
         picks = []

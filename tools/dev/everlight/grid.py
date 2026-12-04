@@ -20,6 +20,9 @@ SECT={
  'timber':dict(file='Timber_Reach_and_Nightfall_Forest.png',ox=44,oy=186,ts=10.01,w=96,h=56,pal={
    (62,90,72):F,(166,172,120):G0,(187,194,140):G1,(234,205,150):P,(97,94,84):K,(100,141,137):W,
    (255,243,207):X,(73,57,52):X}),
+ # the Warden's Hollow (3 Dec): drawn in code by plan_warden.py, in Nightfall's colours
+ 'warden':dict(file='Warden_Hollow.png',ox=0,oy=0,ts=10,w=44,h=32,pal={
+   (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H}),
  'nightfall':dict(file='Timber_Reach_and_Nightfall_Forest.png',ox=44,oy=872,ts=10.01,w=96,h=56,pal={
    (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H,(67,82,86):H,(97,94,84):K,
    (255,243,207):X,(73,57,52):X}),

@@ -577,6 +577,6 @@ func _stream(song: String) -> AudioStream:
 # ---------------------------------------------------------------- Everlight Falls (29 Nov)
 # The twilight planet's sectors and the villagers' houses (keys starting "el_"): no clock, one long dusk.
 static func _everlight(area: String) -> bool:
-	return area in ["tidelight", "upperlake", "timber", "nightfall"] or area.begins_with("el_")
+	return area in ["tidelight", "upperlake", "timber", "nightfall", "warden"] or area.begins_with("el_")
 
 

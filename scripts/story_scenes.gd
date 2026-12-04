@@ -607,10 +607,10 @@ const SCENES := {
 	# is liveable". Lines by Claude.
 	"warden_found": {
 		"who": "Tar'Besh", "hearts": 0, "title": "The Warden of Solsetra",
-		"area": "nightfall", "player": [80, 21, "r"],                 # Nightfall's clearing (29 Nov)
+		"area": "warden", "player": [21, 26, "u"],                     # the Warden's Hollow (3 Dec; was Nightfall's clearing)
 		"steps": [
 			["wait", 0.4],
-			["walk", "player", 85, 19],
+			["walk", "player", 22, 15],
 			["face", "player", "u"],
 			["sfx", "custodian_call", 1.1225],
 			["emote", "player", "surprise"],
