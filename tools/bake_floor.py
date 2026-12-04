@@ -1118,13 +1118,18 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
         wing = face & (by >= 62*PX)
         steel = np.asarray(Image.open(os.path.join(art_dir, "hotel/exposed_steel_mix.png"))) / 255.
         fc[wing] = steel[v[wing], xx[wing] % steel.shape[1]]
+    want_map = key.startswith(WALLPAPER_FLATS)                       # a wallpaper map too (4 Dec; only the flats: memory)
+    deco_px = np.zeros((H, W), bool) if want_map else None           # pictures and lamps on the wall (wallpaper goes round them)
     if varied_walls:
         indices = ((xx // (2*PX))*7 + (by // PX)*3) % 11
         for index, suffix in ((3, "_a"), (8, "_b")):
             mask = face & (indices == index)
             if key == "hotel": mask &= ~wing                         # no paintings or sconces on the bare ribs
             tile = np.asarray(Image.open(os.path.join(art_dir, wall_name + suffix + ".png"))) / 255.
-            fc[mask] = tile[v[mask], xx[mask] % (2*PX)]
+            new_ = tile[v[mask], xx[mask] % (2*PX)]
+            if want_map:
+                deco_px[mask] = np.abs(new_[..., :3] - fc[mask][..., :3]).sum(-1) > 0.12
+            fc[mask] = new_
     for hf_ in HOUSE_FRONTS.get(key, []):
         hx0, hy0, hx1, hy1 = hf_["front"]
         mw_ = np.asarray(Image.open(os.path.join(art_dir, hf_["wall_art"] + ".png")).convert("RGB"), dtype=np.float32) / 255.0
@@ -1136,6 +1141,7 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
         is_win = chars[np.clip(fty, 0, th - 1), np.clip(ftx, 0, tw - 1)] == ord("w")
         wc = win[np.clip(v, 0, win.shape[0] - 1), np.clip(xx, 0, win.shape[1] - 1)]
         fc = np.where(is_win[..., None], wc, fc)
+    shade_map = np.ones((H, W), np.float32) if want_map else None
     if cozy:
         # Cozy depth on the wall face: lit just under the cornice, darker towards the floor, with a soft
         # occlusion where a face runs into a wall that comes forward at either end.
@@ -1150,6 +1156,8 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
         for k in range(1, 7):
             side = np.maximum(side, ((right(Wl & ~face, k) | left(Wl & ~face, k)) & face) * (1 - (k - 1) / 6.0))
         fc = fc * (1 - .3 * side[..., None])
+        if want_map:
+            shade_map = (g * (1 - .3 * side)).astype(np.float32)
     out[face, :3] = fc[face]
     out[Wl, 3] = 1.0
     # seams between roof plates
@@ -1224,10 +1232,46 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     del out
     top = np.zeros_like(img8); top[over] = img8[over]
     LAST_TOP = Image.fromarray(top, "RGBA")
+    # The wallpaper map (4 Dec) for your own quarters: where the plain wall face shows (not its cornice lip, its foot
+    # line, a window, or a picture or lamp hung on it), how far down the 2-tile face each pixel is (red, 0-47 of 47)
+    # and its baked shading (green, x 1.25). main.gd draws a wallpaper over it with shaders/wallpaper.gdshader.
+    global LAST_WALLMAP
+    LAST_WALLMAP = None
+    # Which room a face belongs to (blue, 32 x its place in ROOM_KINDS): the room whose floor it stands on, found by
+    # splitting the open floor at the inner doors (ROOM_CUTS) and naming each part by its commonest floor (the
+    # bedroom's carpet "h", the washroom's tiles "t" and so on), so a room is the same in every version of the flat.
+    # Faces with no room (the outside of the south wall) get no wallpaper.
+    if want_map:
+        from scipy.ndimage import label
+        room_open = open_.copy()
+        for x0_, y0_, w_, h_ in ROOM_CUTS.get(key, []):
+            room_open[y0_:y0_ + h_, x0_:x0_ + w_] = False
+        lab_, n_ = label(room_open)
+        kind = np.zeros((th, tw), np.int32)
+        for i_ in range(1, n_ + 1):
+            cs_, cnt_ = np.unique(chars[lab_ == i_], return_counts=True)
+            kind[lab_ == i_] = ROOM_KINDS.find(chr(int(cs_[np.argmax(cnt_)]))) + 1     # 0: not one of the rooms
+        fy_, fx_ = np.clip((by + 1) // PX, 0, th - 1), np.clip(xx // PX, 0, tw - 1)
+        room_px = kind[fy_, fx_]
+        room_px = np.where(room_px > 0, room_px, kind[np.clip(fy_ + 1, 0, th - 1), fx_])   # under a 45-degree wall the
+        # pixel below the face is still in the wall's own (cut) tile: its room is the tile below that
+        paper = face & ~lip & ~down(lip, 1) & ~foot & ~deco_px & ~(lft | right(lft)) & ~(rgt | left(rgt)) & (room_px > 0)
+        if window is not None:
+            paper &= ~is_win
+        wm = np.zeros((H, W, 4), np.uint8)
+        wm[..., 0] = np.clip(v * 255.0 / (2 * PX - 1), 0, 255).astype(np.uint8)
+        wm[..., 1] = np.clip(shade_map / 1.25 * 255.0, 0, 255).astype(np.uint8)
+        wm[..., 2] = np.clip(room_px * 32, 0, 255).astype(np.uint8)
+        wm[..., 3] = np.where(paper, 255, 0).astype(np.uint8)
+        LAST_WALLMAP = Image.fromarray(wm, "RGBA")
     return Image.fromarray(img8, "RGBA")
 
 
 DOOR_CUTS = {}      # key -> [(x0, y0, x1, y1) in tiles]: no overhead wall top here (doors), set by build.py
+WALLPAPER_FLATS = ("aptPlayer", "aptCoop")     # the players' own quarters, every version (4 Dec: wallpaper)
+ROOM_KINDS = "ohtaj"   # living room (and kitchen), bedroom, washroom, spouse's room, child's room: home_style_data.gd
+ROOM_CUTS = {}         # key -> [(x, y, w, h)]: the inner doors, which split a flat into its rooms (set by build.py)
+LAST_WALLMAP = None
 LAST_TOP = None     # the overhead part of the walls bake_walls made last
 
 

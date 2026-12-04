@@ -27,6 +27,7 @@ func setup(area_data: Dictionary, tex: Texture2D, is_overhead: bool = false) -> 
 	if MapData.LUNAR_AREAS.has(data["title"]) and not overhead:
 		_make_chunks()
 		_add_water()
+		_add_paper()
 
 
 # Animated water (23 Nov): where tools/bake_floor.py saved a water outline for this level (the lake, the underground
@@ -48,6 +49,46 @@ func _add_water() -> void:
 	mat.set_shader_parameter("art_size", Vector2(mask.get_width(), mask.get_height()))
 	s.material = mat
 	add_child(s)
+
+
+# Wallpaper (4 Dec; scripts/home_style_data.gd): in the players' quarters, a sprite over the baked walls draws each
+# room's chosen paper on the wall map tools/bake_floor.py made (shaders/wallpaper.gdshader). Hidden until a room has
+# a paper; main.gd _refresh_paper calls set_paper.
+var paper: Sprite2D
+
+
+func _add_paper() -> void:
+	var path := "res://art/lunar/wallmap_%s.png" % lunar.key
+	if not ResourceLoader.exists(path) or not ResourceLoader.exists("res://art/lunar/wallpapers.png"):
+		return
+	var wall_map: Texture2D = load(path)
+	var rows: Array = data["floor"]
+	paper = Sprite2D.new()
+	paper.texture = wall_map
+	paper.centered = false
+	paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	paper.scale = Vector2.ONE * (rows[0].length() * TILE) / float(wall_map.get_width())
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/wallpaper.gdshader")
+	mat.set_shader_parameter("papers", load("res://art/lunar/wallpapers.png"))
+	mat.set_shader_parameter("map_size", Vector2(wall_map.get_width(), wall_map.get_height()))
+	paper.material = mat
+	paper.visible = false
+	add_child(paper)
+
+
+# Each room's paper: room ("o", "h", ...: home_style_data.gd ROOM_KINDS) -> its place in PAPERS, rooms left out keep
+# the wall as built.
+func set_paper(by_room: Dictionary) -> void:
+	if paper == null:
+		return
+	var kinds: String = preload("res://scripts/home_style_data.gd").ROOM_KINDS
+	var any := false
+	for i in kinds.length():
+		var idx: int = int(by_room.get(kinds[i], -1))
+		(paper.material as ShaderMaterial).set_shader_parameter("room%d" % (i + 1), float(idx))
+		any = any or idx >= 0
+	paper.visible = any
 
 
 # Levels in the promenade style are far bigger than the screen. Drawn as one item, Godot had to handle every tile of it

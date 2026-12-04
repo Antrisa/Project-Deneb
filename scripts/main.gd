@@ -28,6 +28,7 @@ const ResidentScript = preload("res://scripts/resident.gd")
 const PropFx = preload("res://scripts/prop_fx.gd")
 const ItemData = preload("res://scripts/item_data.gd")
 const DecorData = preload("res://scripts/decor_data.gd")       # decorations you can set down anywhere (30 Nov)
+const HomeStyle = preload("res://scripts/home_style_data.gd")   # wallpaper for your quarters, the gloak floors (4 Dec)
 const UiScript = preload("res://scripts/ui.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const DialogueScript = preload("res://scripts/dialogue_box.gd")
@@ -1046,6 +1047,8 @@ func shared_value_set(what: String) -> void:
 			_sync_covered(true)
 		"flat_works":
 			_refresh_flats()
+		"home_paper":
+			_refresh_paper()
 
 
 # Co-op: veins and rocks in the mine and the North Cave are the same for both players. index -> cuts left.
@@ -1346,6 +1349,7 @@ func _ready() -> void:
 	_deliver_mail()
 	wreck_sprite.frame = repair_stage
 	_refresh_flats()                 # your quarters as they stand (home expansion, 3 Dec)
+	_refresh_paper()                 # and their wallpaper (4 Dec)
 	_go_home()
 	_snap_residents()
 	_toast("Day %d" % day)
@@ -6025,6 +6029,8 @@ func _use_tool() -> void:
 		_farm_use(use, item)
 	elif use == "build":
 		_build(item)
+	elif use == "paper":
+		_hang_paper(item)
 
 
 # The tool art folder for an item (art/tools/<id>), for the hand animations. "" if it has none.
@@ -6362,7 +6368,7 @@ const BASE_PLACEABLE := {
 	"deputy_badge": {"art": "deputy_badge", "w": 1, "h": 1, "name": "Kit's deputy badge", "station": "", "decor": true},   # Kit's 8
 }
 # Everything you can set down: BASE_PLACEABLE and the hotel's walls, doors and furniture (scripts/hotel.gd).
-var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE)
+var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE).merged(HomeStyle.FLOORS)
 const BUILD_AREAS := ["agri", "hotel"]
 const STATION_REACH := 40.0         # how near a station you must stand to use its recipes (world units)
 var placed: Array = []              # [{"item", "area", "x", "y"}], saved
@@ -7097,6 +7103,10 @@ func _debug_decor_kit() -> void:
 	for id in DecorData.PLACEABLE:
 		var spec: Dictionary = DecorData.PLACEABLE[id]
 		_give(id, 10 if (bool(spec.get("floor", false)) or bool(spec.get("fence", false))) else 1)
+	for id in HomeStyle.FLOORS:
+		_give(id, 10)
+	for id in HomeStyle.PAPERS:
+		_give(id, 1)
 	_toast("Decor kit: every decoration. T turns seats; Space sets one down.")
 
 
@@ -8031,6 +8041,77 @@ func my_flat() -> String:
 	return str(_home()[0])
 
 
+# ---------------------------------------------------------------- wallpaper (4 Dec)
+# Zachary: "and some themed wallpapers and floors/paths for it too" (the gloak set). Like Stardew, each room of your
+# quarters takes its own paper: use a roll standing in the room. The rooms are the same in every version of the flat
+# (home_style_data.gd ROOM_KINDS), so the paper stays up when the flat grows. How it's drawn: home_style_data.gd.
+var home_paper := {}                 # flat -> {room ("o", "h", ...) -> wallpaper id}: saved, shared in co-op (net.gd VALUES)
+
+
+# Draws every version of every flat with the papers chosen for it.
+func _refresh_paper() -> void:
+	for area_name in area_nodes:
+		var base: String = flat_base(str(area_name))
+		if not MapData.FLAT_STAGES.has(base):
+			continue
+		var by_room := {}
+		var chosen: Dictionary = home_paper.get(base, {})
+		for room in chosen:
+			by_room[str(room)] = HomeStyle.PAPERS.find(str(chosen[room]))
+		area_nodes[area_name].set_paper(by_room)
+
+
+# The room of your quarters you're standing in ("" outside them, or in a doorway between rooms of no kind).
+func _paper_room() -> String:
+	var rows: Array = MapData.AREAS[current_area]["floor"]
+	var t: Vector2i = _player_tile()
+	if t.y < 0 or t.y >= rows.size() or t.x < 0 or t.x >= str(rows[t.y]).length():
+		return ""
+	return str(HomeStyle.ROOM_OF.get(str(rows[t.y])[t.x], ""))
+
+
+func _paper_room_name(base: String, room: String) -> String:
+	if room == "a":
+		var who: String = _flat_resident_spouse(base)
+		if who != "":
+			return "%s's room" % who
+	return str(HomeStyle.ROOM_NAMES.get(room, "room"))
+
+
+# A roll of wallpaper, used: up on the walls of the room you're in. The same paper again takes it down; another paper
+# replaces it. Either way the roll that comes down goes back in your bag.
+func _hang_paper(item: String) -> void:
+	var base: String = flat_base(current_area)
+	if not MapData.FLAT_STAGES.has(base) or base != my_flat():
+		sfx("deny")
+		_toast("Wallpaper goes up in your own quarters: stand in the room you want papered")
+		return
+	var room: String = _paper_room()
+	if room == "":
+		sfx("deny")
+		_toast("Step into a room to paper its walls")
+		return
+	var rooms: Dictionary = (home_paper.get(base, {}) as Dictionary).duplicate()
+	var was: String = str(rooms.get(room, ""))
+	var where: String = _paper_room_name(base, room)
+	var paper_name: String = str(ItemData.ITEMS[item]["name"])
+	if was == item:
+		rooms.erase(room)
+		_give(item, 1)
+		_toast("You take the %s down in the %s. The roll's back in your bag." % [paper_name, where])
+	else:
+		rooms[room] = item
+		_give(item, -1)
+		if was != "":
+			_give(was, 1)
+			_toast("%s up in the %s. The %s comes down and goes in your bag." % [paper_name, where, str(ItemData.ITEMS[was]["name"])])
+		else:
+			_toast("%s up in the %s. Use it here again to take it down." % [paper_name, where])
+	home_paper[base] = rooms
+	sfx("build_place", randf_range(0.95, 1.05))
+	_refresh_paper()
+
+
 # The resident who has married into a flat: the host's spouse lives in the first, a guest's in Player 2's. Both games
 # know it from the shared story flags (married_<id>, coop_home_<id>: _marry).
 func _flat_resident_spouse(base: String) -> String:
@@ -8683,7 +8764,7 @@ func _eat(item: String) -> void:
 # Holding the selected item up over your head, as in Stardew (30 Nov): everything but tools, weapons and
 # things you place (furniture, decor, hotel pieces, chests, machines). Seeds and food are held up too. Put
 # away while carrying a crate, sitting, asleep, fishing, eating or in a cutscene.
-const NOT_OVERHEAD := ["mine", "weapon", "chop", "fish", "hoe", "water", "build", "place"]
+const NOT_OVERHEAD := ["mine", "weapon", "chop", "fish", "hoe", "water", "build", "place", "paper"]
 
 func _update_overhead() -> void:
 	if player == null:
@@ -10121,6 +10202,7 @@ func _save_game() -> void:
 	cfg.set_value("farm", "shipping", shipping)
 	cfg.set_value("station", "fixed", station_fixed)
 	cfg.set_value("home", "works", flat_works)
+	cfg.set_value("home", "paper", home_paper)
 	cfg.set_value("station", "due", station_due)
 	if not appearance.is_empty():
 		cfg.set_value("game", "appearance", appearance)
@@ -10276,6 +10358,8 @@ func _load_game() -> void:
 	station_due = saved_repairs if saved_repairs is Array else []
 	var saved_works = cfg.get_value("home", "works", {})
 	flat_works = saved_works if saved_works is Dictionary else {}
+	var saved_paper = cfg.get_value("home", "paper", {})
+	home_paper = saved_paper if saved_paper is Dictionary else {}
 	var saved_look = cfg.get_value("game", "appearance", {})
 	if saved_look is Dictionary and not saved_look.is_empty() and maker != null:
 		appearance = maker.tidy(saved_look)

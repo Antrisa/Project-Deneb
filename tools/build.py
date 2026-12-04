@@ -4145,10 +4145,13 @@ for e_ in ENTRANCES:
                                                    (x_ - 1, y_ - 2, x_ + 2, y_ + 2) if f_ in ("E", "W") else (x_ - 2, y_ - 3, x_ + 3, y_ + 1))
 for d_ in globals().get("INNER_DOORS", []):
     bake_floor.DOOR_CUTS.setdefault(d_[0], []).append((d_[1] - 1, d_[2] - 2, d_[1] + d_[3] + 1, d_[2] + d_[4] + 1))
+    bake_floor.ROOM_CUTS.setdefault(d_[0], []).append((d_[1], d_[2], d_[3], d_[4]))     # rooms for wallpaper (4 Dec)
 for key_ in ["main"] + list(bake_floor.AREA_FLOORS):
     win_ = os.path.join(OUT, "art", "lunar", "window_%s.png" % key_)
     warm_shift.warm(bake_floor.bake_walls(key_, A[key_].floor, os.path.join(OUT, "art", "lunar"), bake_floor.Image.open(win_) if os.path.exists(win_) else None)).save(os.path.join(OUT, "art", "lunar", "walls_%s.png" % key_))
     warm_shift.warm(bake_floor.LAST_TOP).save(os.path.join(OUT, "art", "lunar", "walls_%s_top.png" % key_))
+    if bake_floor.LAST_WALLMAP is not None:          # your quarters: where wallpaper goes (4 Dec, main.gd wallpaper)
+        bake_floor.LAST_WALLMAP.save(os.path.join(OUT, "art", "lunar", "wallmap_%s.png" % key_))
     print("walls baked: art/lunar/walls_%s.png (+ _top)" % key_)
     water_ = os.path.join(OUT, "art", "lunar", "watermask_%s.png" % key_)
     if os.path.exists(water_):

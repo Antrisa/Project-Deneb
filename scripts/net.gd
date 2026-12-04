@@ -47,7 +47,9 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	"covered_stage",
 	# 3 Dec: each flat's works (home expansion, main.gd flat_works). Each player orders their own flat's; both games
 	# draw both flats.
-	"flat_works"]
+	"flat_works",
+	# 4 Dec: the wallpaper in each flat's rooms (main.gd home_paper), so both games draw both flats papered.
+	"home_paper"]
 # Each player's own hangar (Zachary, 29 Nov: "owned ships and upgrades should be separate, so we can fly our own
 # ships no matter the type"): the ships they own and which one flies, its upgrades and augments, its hull, fuel
 # and guns, and their crew. (Freya's work on the covered fighter was each player's own until 3 Dec: now VALUES.) The host's are in the save as always; a guest's
