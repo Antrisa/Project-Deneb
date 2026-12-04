@@ -14,7 +14,7 @@ import sprites as S
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 
 def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None, edit=None,
-         hills=False):
+         hills=False, hill_avoid=(), hill_region=None, hill_clear=None):
     g = R.clean_grid(name)
     cls, tile = R.pixel_classes(name, g)
     cls = G2.bumpy_edges(cls, seed)
@@ -31,13 +31,19 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
         _wet_under(cls, box, g)
     global HILL_WALK
     HILL_WALK = None
-    if hills and not night:                    # 4 Dec: the banks in grass become grassy rises (ground_sd4 HILLS),
-        ground_sd4.soften_banks(cls)           # and you can walk over them like the meadow round them
-        HILL_WALK = ground_sd4.hill_mask(cls)
+    ground_sd4.HILL_AREA = ground_sd4.HILL_FACE = ground_sd4.OUTCROPS = None
+    if hills and not night:                    # 4 Dec: the banks in grass become separate hills (ground_sd4),
+        cm = np.zeros(cls.shape, bool)         # walkable except where rock shows through their slopes
+        for (x0, y0, x1, y1) in (keep_clear if hill_clear is None else hill_clear):
+            cm[max(int(y0 * 24), 0):int(y1 * 24), max(int(x0 * 24), 0):int(x1 * 24)] = True
+        HILL_WALK = ground_sd4.reshape_hills(cls, seed, clear=cm, avoid=hill_avoid, stairs=stair_boxes,
+                                             region=hill_region)
     ground_sd4.HILLS = bool(hills)
     deck = _decks(cls, stair_boxes)
     wcls = cls.copy()
     wcls[deck] = 7
+    if ground_sd4.HILL_AREA is not None:       # the hills are painted as meadow, then shaded (ground_sd4._hill)
+        wcls[ground_sd4.HILL_AREA & ~ground_sd4.OUTCROPS] = 1
     img = R.paint_ground(wcls, seed, night)
     if night_path is not None:
         nm = night_path(cls)

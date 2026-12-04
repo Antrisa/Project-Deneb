@@ -15,6 +15,19 @@ clear = [(x0 - 3, y0 - 6, x1 + 3, y1 + 1) for _, _, x0, y0, x1, y1 in BLD] + [(a
 # gardens and pieces (village.py) keep the grass dressing off them too.
 VBOX = [(cx - 4, fy - 9, cx + 4, fy + 1) for _, _, cx, fy, _ in V.BUILDINGS] + V.all_boxes() + [(58, 69, 74, 79)]
 clear += VBOX
+# 4 Dec: the hills keep off the buildings (a tile round each, three behind), the village's pieces, the square, the
+# stairs and the bridge (ground_sd4.reshape_hills)
+def _vbuild_boxes():
+    out = []
+    for _, make, cx, fy, dy in V.BUILDINGS:
+        im = make(); w, h = im.width / T, im.height / T
+        out.append((cx - w / 2 - 1, fy + dy / T - h - 1, cx + w / 2 + 1, fy + dy / T + 1))
+    for e in V.solid_tiles():
+        xs = [t[0] for t in e['tiles']]; ys = [t[1] for t in e['tiles']]
+        out.append((min(xs) - 1, min(ys) - 2, max(xs) + 2, max(ys) + 2))
+    return out
+HILL_CLEAR = ([(x0 - 1, y0 - 3, x1 + 1, y1 + 1) for _, _, x0, y0, x1, y1 in BLD] + _vbuild_boxes() + [(58, 69, 74, 79)]
+              + [(a - 1, b - 1, c + 1, d + 1) for a, b, c, d in STAIRS + BRIDGE])
 def npath(cls):
     near = nd.binary_dilation(cls == 10, iterations=40)
     return (cls == 6) & near
@@ -92,7 +105,9 @@ def _edit(g, cls):
         cm[max(0, int(y0 * T)):int(y1 * T), max(0, int(x0 * T)):int(x1 * T)] = True
     NA.copses(g, cls, 7, avoid=NA.avoid_points('tidelight'), n=16, clear=cm)
 g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear,
-                              edit=_edit, hills=True)
+                              edit=_edit, hills=True,
+                              hill_avoid=NA.avoid_points('tidelight'), hill_region=(36, 24, 110, 82),
+                              hill_clear=HILL_CLEAR)
 canvas = NA.vary_ground(canvas, cls, 7, clear=clearm)
 canvas = NA.crags(canvas, cls, 7)
 # landing pad is ground-level
