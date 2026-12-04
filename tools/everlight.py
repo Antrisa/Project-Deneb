@@ -303,7 +303,7 @@ def build(g):
         INSIDE[key] = dict(R=R_, W=W, H=H, door=dx, outside=ex, beds=room['beds'])
         assert ex in REACH['tidelight'] or E.F[ex[1]][ex[0]] in WALK, ('the way out of %s lands nowhere' % key, ex)
 
-    # ---- trees you can chop (29 Nov): duskwood out on the grass, nightwood in Nightfall. Each blocks only its trunk
+    # ---- trees you can chop (29 Nov): duskwood out on the grass, nightwood in Nightfall, gloak past it. Each blocks only its trunk
     # tile, and stands with open ground all round it so it can never cut a way off. They grow back (main.gd).
     trees = []
     def plant(T, kind, n, box, ok, rnd, gap=4):
@@ -335,6 +335,10 @@ def build(g):
     plant(TR, 'duskwood', 12, (4, 4, 92, 52), 'e', trng)
     plant(U, 'duskwood', 4, (50, 34, 86, 62), 'e', trng)
     plant(N, 'nightwood', 6, (8, 4, 76, 52), 'k', trng, gap=6)
+    # the gloak (4 Dec): the gloam oak, blue-violet, only in the deep sectors past Nightfall Forest
+    plant(N2, 'gloak', 4, (2, 2, 77, 37), 'k', trng, gap=8)
+    plant(N3, 'gloak', 4, (2, 2, 53, 57), 'k', trng, gap=8)
+    plant(N4, 'gloak', 3, (2, 2, 45, 61), 'k', trng, gap=8)
     g['TREES'] = trees
     REACH['tidelight'] = rE = reach(E, LANDING)                     # the trunks are solid now
 

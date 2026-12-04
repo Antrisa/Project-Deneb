@@ -55,6 +55,9 @@ const VALUE := {
 	"moss_lamp": 90, "crystal_lamp": 140, "ward_lamp": 150, "flower_frame": 70, "silk_curtains": 160,
 	"everlight_painting": 180, "firefly_jar": 50, "wind_chime": 90, "nightwood_carving": 480, "glowmoth_case": 360,
 	"singing_crystal": 560, "gloam_pearl": 600, "sun_lily_seeds": 12, "ember_aster_seeds": 16,
+	# the gloak (4 Dec): rarer than duskwood, only past Nightfall's root gate
+	"gloak_wood": 30, "gloak_table": 180, "gloak_chair": 80, "gloak_bed": 260, "gloak_bookcase": 200,
+	"gloak_nightstand": 90, "gloak_lamp": 110, "gloak_planter": 120,
 	# fish (Moro, 29 Nov); the rod and bait are worth little second-hand
 	"fishing_rod": 100, "bait": 1, "duskwood_rod": 500, "crystal_rod": 1500, "glow_bait": 5,
 	"moon_carp": 40, "ghost_koi": 160, "blind_cavefish": 45, "lantern_eel": 190,
@@ -135,6 +138,8 @@ const STOCK := {
 		["plan:plan_dusk_dining", 250, ""], ["plan:plan_dusk_storage", 300, ""], ["plan:plan_dusk_bed", 350, ""],
 		["plan:plan_lantern_post", 150, ""], ["plan:plan_moss_lamp", 200, ""], ["plan:plan_crystal_lamp", 400, ""],
 		["plan:plan_flower_frame", 150, ""], ["plan:plan_ward_lamp", 500, "ward"], ["plan:plan_silk_curtains", 300, "hunt"],
+		# the gloak set (4 Dec), once you've felled a gloak in Nightfall's deep sectors
+		["plan:plan_gloak_dining", 400, "gloak"], ["plan:plan_gloak_bedroom", 500, "gloak"], ["plan:plan_gloak_study", 450, "gloak"],
 		["firefly_jar", 120, ""], ["wind_chime", 220, ""], ["everlight_painting", 450, ""],
 		["nightwood_carving", 1200, "week:0"], ["glowmoth_case", 900, "week:1"], ["gloam_pearl", 1500, "week:2"],
 		["singing_crystal", 1400, "week:3"]],

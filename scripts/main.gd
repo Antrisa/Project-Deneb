@@ -6050,6 +6050,11 @@ func _item_icon(item: String) -> int:
 const TREE_HITS := {1: 6, 2: 4}         # swings to fell one, by the axe's tier
 const TREE_REGROW := 5
 const TREE_SAPLING_CHANCE := 0.3
+# 4 Dec: what each kind is called and what it gives (wood, and a sapling now and then). The gloak (gloam oak) grows
+# in Nightfall's deep sectors and gives gloak wood, for Corvin's gloak furniture (shops.gd rule "gloak").
+const TREE_NAMES := {"duskwood": "Duskwood tree", "nightwood": "Nightwood tree", "gloak": "Gloak tree"}
+const TREE_WOOD := {"duskwood": "hardwood", "nightwood": "hardwood", "gloak": "gloak_wood"}
+const TREE_SAPLINGS := {"duskwood": "duskwood_sapling", "nightwood": "duskwood_sapling"}
 var tree_list: Array = []               # {"kind", "area", "tile", "sprite", "thing", "hits"}
 var trees_felled: Dictionary = {}       # "area:x:y" -> the day it was felled
 
@@ -6079,7 +6084,7 @@ func _spawn_trees() -> void:
 		s.visible = area_name == current_area
 		actors.add_child(s)
 		area_sprites.append([s, area_name])
-		var t := {"kind": "tree", "name": "Duskwood tree" if kind == "duskwood" else "Nightwood tree",
+		var t := {"kind": "tree", "name": str(TREE_NAMES.get(kind, "Tree")),
 			"hint": "Chop it with an axe", "area": area_name, "pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8),
 			"radius": 26.0, "who": "", "tree": tree_list.size()}
 		things.append(t)
@@ -6093,7 +6098,7 @@ func _show_trees(reset_hits: bool = true) -> void:
 	for e in tree_list:
 		var down: bool = trees_felled.has(_tree_key(e))
 		(e["sprite"] as Sprite2D).frame = 1 if down else 0
-		e["thing"]["name"] = "Stump" if down else ("Duskwood tree" if e["kind"] == "duskwood" else "Nightwood tree")
+		e["thing"]["name"] = "Stump" if down else str(TREE_NAMES.get(str(e["kind"]), "Tree"))
 		e["thing"]["hint"] = "Look" if down else "Chop it with an axe"
 		if reset_hits or down:
 			e["hits"] = 0
@@ -6133,7 +6138,8 @@ func _tree_look(t: Dictionary) -> void:
 	if trees_felled.has(_tree_key(e)):
 		_say("Stump", ["A clean stump, the rings still pale. A new shoot is already pushing up beside it."])
 	elif _axe_tier() == 0:
-		_say(str(t["name"]), ["Dense, dark wood. You'd need an axe. Okko sells them at his saw shed."])
+		var about: String = "Blue-violet bark, heavy wood. A gloam oak, the villagers' gloak." if str(e["kind"]) == "gloak" else "Dense, dark wood."
+		_say(str(t["name"]), [about + " You'd need an axe. Okko sells them at his saw shed."])
 	else:
 		_toast("Select your axe and swing (Space or the left button)")
 
@@ -6177,19 +6183,27 @@ func _chop(item: String) -> void:
 	trees_felled[_tree_key(e)] = day
 	_show_trees()
 	sfx("tree_fall", randf_range(0.95, 1.05))
+	var kind: String = str(e["kind"])
+	var wood_item: String = str(TREE_WOOD.get(kind, "hardwood"))
 	var wood: int = randi_range(3, 5) + (1 if _skill_extra("foraging") else 0)
+	if kind == "gloak":
+		wood = randi_range(2, 4) + (1 if _skill_extra("foraging") else 0)       # heavier wood, fewer boards
+		if not _flag("gloak_found"):
+			story_flags["gloak_found"] = true
+			_toast("Corvin would want to see this wood. He might draw up plans for it.")
 	if has_perk("forester"):
 		wood = int(ceil(wood * 1.25))
-	_give("hardwood", wood)
+	_give(wood_item, wood)
 	add_skill_xp("foraging", SkillData.XP["tree"])
-	var got: Array = ["+%d %s" % [wood, _item_name("hardwood")]]
+	var got: Array = ["+%d %s" % [wood, _item_name(wood_item)]]
 	if randf() < 0.5:
 		_give("resin", 1)
 		got.append("+1 %s" % _item_name("resin"))
-	if randf() < TREE_SAPLING_CHANCE:
-		_give("duskwood_sapling", 1)
-		got.append("+1 %s" % _item_name("duskwood_sapling"))
-	_pop_item("hardwood", Vector2(t["pos"]) + Vector2(0, -12))
+	var sapling: String = str(TREE_SAPLINGS.get(kind, ""))
+	if sapling != "" and randf() < TREE_SAPLING_CHANCE:
+		_give(sapling, 1)
+		got.append("+1 %s" % _item_name(sapling))
+	_pop_item(wood_item, Vector2(t["pos"]) + Vector2(0, -12))
 	_toast("  ".join(got))
 
 

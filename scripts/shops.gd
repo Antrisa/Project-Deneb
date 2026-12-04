@@ -122,6 +122,8 @@ func unlocked(rule: String) -> bool:
 			return world._flag("fishing_taught")
 		"timber":                     # the Warden's Kindling bundle: Okko ships duskwood to the station (30 Nov)
 			return world._flag("timber_trade")
+		"gloak":                      # you've felled a gloak (4 Dec): Corvin draws up plans for its wood
+			return world._flag("gloak_found")
 		"hunt":                       # the Warden's Hunt bundle is done
 			return world.bundles_done.has("warden/hunt")
 	if rule.begins_with("week:"):     # Corvin's rare piece: one of four, turn and turn about, a new one each week
