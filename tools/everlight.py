@@ -199,10 +199,10 @@ def build(g):
         look(E, rE, HOUSES[name][0], hx, hy, 34)
     E.thing('look', 'Campfire', 'Look', 68, 71.5, 30)
     look(E, rE, 'Fishing spot: the stream', 41.5, 57, 40)
-    look(E, rE, 'The falls', 38, 30, 60)
+    look(E, rE, 'The stream, down from Upper Lake', 43.5, 30, 60)
     E.t.zones += [["Okko's saw shed", 105, 54, 118, 63], ["Corvin's stall", 60, 57, 73, 66], ["Moro's stream bar", 42, 62, 52, 70],
                   ['The shuttle apron', 13, 61, 25, 70], ['Lower Landing', 0, 56, 30, 119],
-                  ['Bridge Commons', 30, 52, 75, 90], ['Cedar Rise', 55, 12, 112, 52], ['The falls', 15, 0, 55, 30],
+                  ['Bridge Commons', 30, 52, 75, 90], ['Cedar Rise', 55, 12, 112, 52], ['The upper stream', 15, 0, 55, 33],
                   ['Timber Reach', 108, 25, 150, 90], ['Deepwood ravine', 150, 20, 191, 90], ['Everlight Falls', 0, 0, 191, 119]]
 
     # ---- Upper Lake

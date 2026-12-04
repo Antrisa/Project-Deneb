@@ -24,6 +24,23 @@ def _trails(g, cls):
         for x in range(28, 41):
             if g[y][x] == 'p':
                 g[y][x] = 'F'
+    # 4 Dec, Zachary: "we shouldn't see the lake from that map sector ... push up the trees and remove the lake or
+    # just give it a hint of getting bigger". The plunge pool, the falls and the cliff above them are forest now; the
+    # stream runs on north through the trees and off the top edge, widening a little as it goes (towards the lake).
+    T_ = T
+    for y in range(0, 34):                 # forest over the rock band too, from the west edge to Cedar Rise
+        for x in range(0, 110):
+            if g[y][x] in 'rk~' or 22 <= x < 59:
+                g[y][x] = 'F'
+                cls[y * T_:(y + 1) * T_, x * T_:(x + 1) * T_] = 0
+    for y in range(0, 34):
+        w = 0 if y >= 8 else (3 if y >= 5 else 0)
+        lo, hi = 42, 45
+        if y < 8:
+            lo, hi = 42 - (8 - y) // 2 - (1 if y < 5 else 0), 45 + (8 - y) // 2 + (1 if y < 5 else 0)
+        cls[y * T_:(y + 1) * T_, lo * T_:(hi + 1) * T_] = 7
+        for x in range(lo, hi + 1):
+            g[y][x] = 'w'
     spur = np.zeros(cls.shape, bool)
     spur[33 * T:46 * T, 49 * T:57 * T] = True
     spur[46 * T:47 * T, 49 * T:56 * T] = True
