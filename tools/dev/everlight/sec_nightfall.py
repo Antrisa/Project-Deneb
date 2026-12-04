@@ -4,7 +4,8 @@ T = 24
 NP = dict(S.NIGHT_PINE)
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
 # 3 Dec (Zachary: "the warden crystal should be its own map sector"): the crystal has moved to the Warden's Hollow
-# (sec_warden.py). Where it stood, a trail runs north out of the clearing into the trees, to the way in.
+# (sec_warden.py). Where it stood, a trail runs north out of the clearing into the trees: since 4 Dec, on into the
+# deep Nightfall sectors (sec_nightdeep.py) that lead to the Hollow.
 def _trail(g, cls):
     carve(g, cls, 85, 3, 86, 16, 6, 'p')
 g, cls, canvas, clearm = base('nightfall', 31, night=True, keep_clear=[(83, 13, 88, 18)], edit=_trail)
@@ -31,9 +32,13 @@ for (cx, cy, n) in ((40, 13, 10), (51, 34, 12), (25, 20, 3)):  # crystal ledge, 
 big = S.pine(60, 96, NP, seed=2)
 L.add(big, 26 * T, 18 * T)
 L.add(S.log(70, seed=3), 21 * T, 23 * T)
-# the Warden's light, through the trees at the head of the trail
+# a glow through the trees at the head of the trail, deeper in
 lights.append((int(86 * T), int(3 * T), 90, (150, 100, 255), 0.4))
 G2.place_tall_grass(L, cls, 91, clearm if 'clearm' in dir() else None, night=True, density=0.6)
+# 4 Dec: the ward lamp, the quick way between Nightfall's root gate and the Warden's Hollow (main.gd _ward_lamp)
+import creatures3 as C3
+L.add(C3.ward_post(True), (4 + 0.5) * T, (25 + 1) * T)
+lights.append((int((4 + 0.5) * T), int((25 + 1) * T - 30), 40, (110, 240, 210), 0.45))
 L.draw(canvas)
 for _ in range(90):  # floating motes over the night ground
     ys, xs = np.nonzero(cls[::10, ::10] == 11); i = rr.randrange(len(ys))

@@ -23,6 +23,13 @@ SECT={
  # the Warden's Hollow (3 Dec): drawn in code by plan_warden.py, in Nightfall's colours
  'warden':dict(file='Warden_Hollow.png',ox=0,oy=0,ts=10,w=44,h=32,pal={
    (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H}),
+ # the deep Nightfall sectors (4 Dec): drawn in code by plan_nightdeep.py, in Nightfall's colours
+ 'nightfall2':dict(file='Nightfall_Ravines.png',ox=0,oy=0,ts=10,w=64,h=44,pal={
+   (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H}),
+ 'nightfall3':dict(file='Nightfall_Seams.png',ox=0,oy=0,ts=10,w=64,h=44,pal={
+   (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H}),
+ 'nightfall4':dict(file='Nightfall_Approach.png',ox=0,oy=0,ts=10,w=64,h=44,pal={
+   (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H}),
  'nightfall':dict(file='Timber_Reach_and_Nightfall_Forest.png',ox=44,oy=872,ts=10.01,w=96,h=56,pal={
    (51,69,63):F,(115,126,119):N0,(203,181,159):P,(150,144,141):N1,(65,78,80):H,(67,82,86):H,(97,94,84):K,
    (255,243,207):X,(73,57,52):X}),

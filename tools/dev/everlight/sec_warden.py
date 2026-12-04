@@ -30,6 +30,10 @@ lights.append((int((WX + 0.5) * T), int((WY + 2) * T - 60), 90, (150, 100, 255),
 for i, col in enumerate(((236, 120, 120), (250, 220, 120), (240, 240, 250), (190, 140, 230), (250, 160, 90))):
     canvas.alpha_composite(S.flower(col), (int((WX - 1 + i * 0.6) * T), int((WY + 2.3) * T)))
 G2.place_tall_grass(L, cls, 93, clearm, night=True, density=0.6)
+# 4 Dec: the ward lamp, the quick way between Nightfall's root gate and the Warden's Hollow (main.gd _ward_lamp)
+import creatures3 as C3
+L.add(C3.ward_post(True), (24 + 0.5) * T, (25 + 1) * T)
+lights.append((int((24 + 0.5) * T), int((25 + 1) * T - 30), 40, (110, 240, 210), 0.45))
 L.draw(canvas)
 for _ in range(40):  # floating motes over the night ground
     ys, xs = np.nonzero(cls[::10, ::10] == 11); i = rr.randrange(len(ys))

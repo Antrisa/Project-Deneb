@@ -23,7 +23,11 @@ grow over a trail, so you can see where it goes):
         off to the lake; the spur east of the falls that also led up, 3 Dec, is grassed over.)
     Everlight, east trail out of the Deepwood clearing to the east edge (191, 48-49)  <->  Timber Reach, west edge (0, 27-28)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
-    Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Warden's Hollow, south edge (21-22, 31)
+    Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Hollow Ravines, south edge (30-31, 43)
+    the Hollow Ravines, east edge (63, 12-13)  <->  the Crystal Seams, west edge (0, 22-23)
+    the Crystal Seams, north edge (40-41, 0)  <->  the Warden's Approach, south edge (31-32, 43)
+    the Warden's Approach, north edge (31-32, 0)  <->  the Warden's Hollow, south edge (21-22, 31)
+    The ward lamps at Nightfall's root gate (4, 25) and in the Hollow (24, 25): the quick way, once you've been.
 The Warden's crystal was in Nightfall's clearing (29 Nov); Zachary, 3 Dec: "the warden crystal should be its own map
 sector", so it has the Warden's Hollow, up the trail from the clearing.
 """
@@ -54,9 +58,18 @@ SIZES.update({'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1
 LANDING = (19, 69)                                # the foot of the shuttle apron, where the shuttle sets you down
 WARDEN_AREA = 'warden'
 WARDEN = (22, 11)                                 # the Warden's crystal, on its dais in the Warden's Hollow (3 Dec)
-SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32)}
+SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32),
+        'nightfall2': (64, 44), 'nightfall3': (64, 44), 'nightfall4': (64, 44)}
 TITLE = {'tidelight': 'Everlight Falls', 'upperlake': 'Upper Lake', 'timber': 'Timber Reach', 'nightfall': 'Nightfall Forest',
-         'warden': "The Warden's Hollow"}
+         'warden': "The Warden's Hollow", 'nightfall2': 'Nightfall: the Hollow Ravines',
+         'nightfall3': 'Nightfall: the Crystal Seams', 'nightfall4': "Nightfall: the Warden's Approach"}
+# 4 Dec, Zachary: "kind of like the caverns we should do like different map sectors you have to fight through to get
+# to the warden". A fixed chain: Nightfall Forest -> the Hollow Ravines -> the Crystal Seams -> the Warden's
+# Approach -> the Warden's Hollow, each with more of the forest's creatures (you can run past them). Once you've
+# reached the Warden, the ward lamp at Nightfall's root gate takes you straight to the Hollow and back
+# (WARD_LAMPS; main.gd _ward_lamp).
+DEEP = ('nightfall2', 'nightfall3', 'nightfall4')
+WARD_LAMPS = {'nightfall': (4, 25), 'warden': (24, 25)}
 
 # The village houses (tools/dev/everlight/sec_everlight.py PLACED): who lives where (docs: echo-landing-everlight-cast)
 HOUSES = {
@@ -143,7 +156,7 @@ def build(g):
     survey.WALKABLE = WALK
     rnd = random.Random(29)
     rooms = {}
-    for key in ('tidelight', 'upperlake', 'timber', 'nightfall', 'warden'):
+    for key in ('tidelight', 'upperlake', 'timber', 'nightfall', 'warden') + DEEP:
         W, H = SIZE[key]
         T = Room(g, key, TITLE[key], W, H)
         lay(T, key)
@@ -193,7 +206,13 @@ def build(g):
     REACH['upperlake'] = rU = reach(U, (25, 60))
     REACH['timber'] = rT = reach(TR, (2, 27))
     REACH['nightfall'] = rN = reach(N, (2, 27))
+    N2, N3, N4 = rooms['nightfall2'], rooms['nightfall3'], rooms['nightfall4']
+    for (lk, (lx, ly)) in WARD_LAMPS.items():          # the ward lamps stand on their tiles
+        fill(rooms[lk], lx, ly, lx, ly, '#')
     REACH['warden'] = rW = reach(WH, (21, 29))
+    REACH['nightfall2'] = r2 = reach(N2, (30, 41))
+    REACH['nightfall3'] = r3 = reach(N3, (2, 22))
+    REACH['nightfall4'] = r4 = reach(N4, (31, 41))
     E.keep_clear(LANDING[0] - 2, LANDING[1] - 1, LANDING[0] + 2, LANDING[1])
     for name, hx, hy in HOUSE_SPOTS:
         look(E, rE, HOUSES[name][0], hx, hy, 34)
@@ -217,7 +236,8 @@ def build(g):
     look(N, rN, 'The split cedar', 26, 19, 40)
     look(N, rN, 'Fungus ravine', 36, 36, 60)
     look(N, rN, 'Violet seam', 51, 33, 50)
-    look(N, rN, "The trail to the Warden's Hollow", 85.5, 6, 40)
+    look(N, rN, 'The trail north, deeper into Nightfall', 85.5, 6, 40)
+    look(N, rN, 'Ward lamp', WARD_LAMPS['nightfall'][0] + 0.5, WARD_LAMPS['nightfall'][1] + 1, 30)
     N.t.zones += [["The Warden's clearing", 78, 8, 94, 24], ['Nightfall Forest', 0, 0, 95, 55]]
     # ---- the Warden's Hollow (3 Dec; tools/dev/everlight/plan_warden.py, sec_warden.py)
     look(WH, rW, 'Precursor crystal', WARDEN[0], WARDEN[1] + 2, 40)
@@ -226,15 +246,28 @@ def build(g):
     look(WH, rW, 'Dark hollow', 9.5, 22, 40)
     look(WH, rW, 'Dark hollow', 33.5, 21, 40)
     WH.t.zones += [["The Warden's dais", 15, 5, 29, 17], ["The Warden's Hollow", 0, 0, 43, 31]]
+    look(WH, rW, 'Ward lamp', WARD_LAMPS['warden'][0] + 0.5, WARD_LAMPS['warden'][1] + 1, 30)
+    # ---- the deep sectors (4 Dec; tools/dev/everlight/plan_nightdeep.py, sec_nightdeep.py)
+    look(N2, r2, 'Dark hollow', 13.5, 19, 50)
+    look(N3, r3, 'Crystal seam', 22, 28, 50)
+    look(N4, r4, 'The causeway', 31.5, 30, 40)
+    N2.t.zones += [['The Hollow Ravines', 0, 0, 63, 43]]
+    N3.t.zones += [['The Crystal Seams', 0, 0, 63, 43]]
+    N4.t.zones += [["The Warden's Approach", 0, 0, 63, 43]]
 
     # ---- the ways between the sectors
     link(g, 'tidelight', [(33, 43), (34, 43)], (33, 46), 'upperlake', [(24, 63), (25, 63)], (25, 60))
     link(g, 'tidelight', [(191, 48), (191, 49)], (189, 48), 'timber', [(0, 27), (0, 28)], (2, 27))
     link(g, 'timber', [(95, 27), (95, 28)], (93, 27), 'nightfall', [(0, 27), (0, 28)], (2, 27))
-    link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'warden', [(21, 31), (22, 31)], (21, 28))
+    link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'nightfall2', [(30, 43), (31, 43)], (30, 41))
+    link(g, 'nightfall2', [(63, 12), (63, 13)], (61, 12), 'nightfall3', [(0, 22), (0, 23)], (2, 22))
+    link(g, 'nightfall3', [(40, 0), (41, 0)], (40, 2), 'nightfall4', [(31, 43), (32, 43)], (31, 41))
+    link(g, 'nightfall4', [(31, 0), (32, 0)], (31, 2), 'warden', [(21, 31), (22, 31)], (21, 28))
     for (T, x, y) in ((E, 33, 43), (E, 34, 43), (E, 191, 48), (E, 191, 49), (U, 24, 63), (U, 25, 63),
                       (TR, 0, 27), (TR, 0, 28), (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28),
-                      (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31)):
+                      (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31), (N2, 30, 43), (N2, 31, 43),
+                      (N2, 63, 12), (N2, 63, 13), (N3, 0, 22), (N3, 0, 23), (N3, 40, 0), (N3, 41, 0),
+                      (N4, 31, 43), (N4, 32, 43), (N4, 31, 0), (N4, 32, 0)):
         assert T.F[y][x] in WALK, ('exit on a solid tile', T.key, x, y, T.F[y][x])
         assert (x, y) in REACH[T.key], ('cannot walk to the exit', T.key, x, y)
 
@@ -512,33 +545,43 @@ def build(g):
     # ---- Nightfall's creatures (the Warden's Hunt): shade crawlers over the night ground, hollow stalkers by the
     # ravines, the gloamhound by the split cedar. They come back each morning; "thin" ones stop coming back once the
     # Hunt bundle is done (main.gd _reset_enemies). Kept well away from the root gate where you arrive.
-    rows = grid('nightfall')
-    def by_hollow(x, y):
-        return any(0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]) and rows[y + dy][x + dx] == 'd'
-                   for dx in range(-3, 4) for dy in range(-3, 4))
-    ground = sorted(t for t in rN if N.F[t[1]][t[0]] == 'k' and abs(t[0] - 2) + abs(t[1] - 27) > 14
-                    and abs(t[0] - 85) + abs(t[1] - 8) > 8)          # and away from the trail to the Hollow
+    # 4 Dec: spread over the chain, more of them and more stalkers the deeper you go, the gloamhound on the Warden's
+    # Approach. Each sector's are kept away from where you come in and go out.
     erng = random.Random(45)
-    def spread(cands, n, gap):
-        picks = []
-        cands = cands[:]
-        erng.shuffle(cands)
-        for t in cands:
-            if all(abs(t[0] - p[0]) + abs(t[1] - p[1]) >= gap for p in picks + taken):
-                picks.append(t)
-                if len(picks) == n:
-                    break
-        assert len(picks) == n, ('no room for creatures', n)
-        taken.extend(picks)
-        return picks
     taken = []
-    cedar = min(ground, key=lambda t: (t[0] - 26) ** 2 + (t[1] - 21) ** 2)
-    taken.append(cedar)
-    enemies = [['gloamhound', 'nightfall', cedar[0], cedar[1], False]]
-    for i, (x, y) in enumerate(spread([t for t in ground if by_hollow(*t)], 5, 6)):
-        enemies.append(['hollow_stalker', 'nightfall', x, y, i % 2 == 1])
-    for i, (x, y) in enumerate(spread([t for t in ground if not by_hollow(*t)], 10, 6)):
-        enemies.append(['shade_crawler', 'nightfall', x, y, i % 2 == 1])
+    enemies = []
+    def place(key, room, rch, ends, crawlers, stalkers, hound=None):
+        rows = grid(key)
+        def by_hollow(x, y):
+            return any(0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]) and rows[y + dy][x + dx] == 'd'
+                       for dx in range(-3, 4) for dy in range(-3, 4))
+        ground = sorted(t for t in rch if room.F[t[1]][t[0]] == 'k'
+                        and all(abs(t[0] - ex) + abs(t[1] - ey) > 9 for ex, ey in ends))
+        here = []
+        def spread(cands, n, gap):
+            picks = []
+            cands = cands[:]
+            erng.shuffle(cands)
+            for t in cands:
+                if all(abs(t[0] - p[0]) + abs(t[1] - p[1]) >= gap for p in picks + here):
+                    picks.append(t)
+                    if len(picks) == n:
+                        break
+            assert len(picks) == n, ('no room for creatures', key, n)
+            here.extend(picks)
+            return picks
+        if hound:
+            spot = min(ground, key=lambda t: (t[0] - hound[0]) ** 2 + (t[1] - hound[1]) ** 2)
+            here.append(spot)
+            enemies.append(['gloamhound', key, spot[0], spot[1], False])
+        for i, (x, y) in enumerate(spread([t for t in ground if by_hollow(*t)], stalkers, 6)):
+            enemies.append(['hollow_stalker', key, x, y, i % 2 == 1])
+        for i, (x, y) in enumerate(spread([t for t in ground if not by_hollow(*t)], crawlers, 6)):
+            enemies.append(['shade_crawler', key, x, y, i % 2 == 1])
+    place('nightfall', N, rN, [(2, 27), (85, 6)], 7, 2)
+    place('nightfall2', N2, r2, [(30, 41), (61, 12)], 3, 4)
+    place('nightfall3', N3, r3, [(2, 22), (40, 2)], 4, 3)
+    place('nightfall4', N4, r4, [(31, 41), (31, 2)], 4, 3, hound=(31, 14))
     g['EVERLIGHT_ENEMIES'] = enemies
 
     for key, T in rooms.items():

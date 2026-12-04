@@ -2121,8 +2121,8 @@ func _light_color() -> Color:
 		c = Color(1.0, 0.82, 0.68)          # Everlight Falls: tidally locked, so always the same low golden sunset
 	elif current_area == "timber":
 		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
-	elif current_area == "nightfall" or current_area == "warden":
-		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest and the Warden's Hollow: the night side, no sun
+	elif _night_side(current_area):
+		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest, its deep sectors and the Warden's Hollow: no sun
 	elif current_area.begins_with("el_"):
 		c = Color(1.0, 0.9, 0.8)            # inside the villagers' houses: lamplight, and the dusk through the windows
 	return c
@@ -3386,6 +3386,8 @@ func _interact(t: Dictionary) -> void:
 	elif kind == "look" and str(t["name"]) == "Gate 2 (sealed)" and _flag("gates") and _flag("storm_ends"):
 		_say("Gate 2", ["The Chancellor's gate is open, and a shuttle waits on the other side: TIDELIGHT, it says on the board. Twenty minutes."],
 			Callable(self, "_shuttle_to").bind("tidelight"), "Board")
+	elif kind == "look" and str(t["name"]) == "Ward lamp" and _in_everlight():
+		_ward_lamp()
 	elif kind == "look" and str(t["name"]) in ["Precursor crystal", "Empty crystal cradle"] and _custodian_here() != "":
 		_custodian_crystal(_custodian_here())
 	elif kind == "look":
@@ -6704,7 +6706,7 @@ func _pick_up(key: String) -> void:
 # but not floors") walk their routes as if pieces weren't there and break what they bump into; a one-of-a-kind
 # piece ("unique") is knocked over instead ("yah knocked onto floor") and waits for you to pick it up. In the
 # hotel, decorations count as furniture: residents and guests walk round them there.
-const DECOR_OFF := ["mine", "tunnels", "crash_site", "nightfall", "warden"]
+const DECOR_OFF := ["mine", "tunnels", "crash_site", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
 const DOWN := Vector2i(0, 1)
 var decor_facing := "down"           # which way the next seat or bench you set down faces (T turns it)
 var decor_solid := {}                # area -> {tile: placed key}: decorations a resident walking through would bump
@@ -7396,7 +7398,7 @@ func _place_loops_tick() -> void:
 		if not p.playing:
 			p.play()
 	var ms := Time.get_ticks_msec()
-	if current_area != "nightfall" or _flag("ward_lamps") or (cutscene != null and cutscene.running):
+	if not current_area.begins_with("nightfall") or _flag("ward_lamps") or (cutscene != null and cutscene.running):
 		_spooky_next = ms + randi_range(5000, 12000)
 	elif ms >= _spooky_next:
 		_spooky_next = ms + randi_range(10000, 24000)
@@ -8513,7 +8515,7 @@ func _reset_enemies() -> void:
 		# forest's creatures come back each morning (the ones marked "thin" in tools/everlight.py).
 		if en.kind == "gloamhound" and int(hunt_kills.get("gloamhound", 0)) > 0:
 			en.alive = false
-		elif en.area == "nightfall" and _flag("nightfall_quiet") and en.get_meta("thin", false):
+		elif str(en.area).begins_with("nightfall") and _flag("nightfall_quiet") and en.get_meta("thin", false):
 			en.alive = false
 		en.visible = en.alive and en.area == current_area
 
@@ -12508,7 +12510,36 @@ func _in_everlight() -> bool:
 # wall, which is how a room's south wall works on the station; out here it turned the bottom row of every bridge
 # and every bank with water below it into a wall, so you couldn't cross the bridges or reach the northwest islet
 # (Zachary, 3 Dec). Out here there are no wall faces.
-const EVERLIGHT_OUTDOORS := ["tidelight", "upperlake", "timber", "nightfall", "warden"]
+const EVERLIGHT_OUTDOORS := ["tidelight", "upperlake", "timber", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
+
+
+# The ward lamps (4 Dec; tools/everlight.py WARD_LAMPS). Zachary chose a fixed chain of night sectors to fight
+# through to the Warden, with a ward lamp as the quick way back. Once you've reached the Warden, the lamp at
+# Nightfall's root gate takes you straight to the Hollow, and the Hollow's lamp back to the root gate. Before that
+# the root-gate lamp is cold.
+func _warden_reached() -> bool:
+	return custodians_found.has("warden") or events_seen.has("warden_found")
+
+
+func _ward_lamp() -> void:
+	if current_area == "warden":
+		_say("Ward lamp", ["The lamp burns teal and steady. Its twin is lit at the root gate, at the forest's edge."],
+			Callable(self, "_ward_lamp_go").bind("nightfall", Vector2i(4, 27)), "Follow it back")
+	elif not _warden_reached():
+		_say("Ward lamp", ["A ward lamp, cold and dark. Somewhere at the far end of the forest, its twin is waiting to be lit."])
+	else:
+		_say("Ward lamp", ["The lamp burns teal and steady. Its light runs on through the trees, all the way to the Warden."],
+			Callable(self, "_ward_lamp_go").bind("warden", Vector2i(23, 27)), "Follow it to the Warden")
+
+
+func _ward_lamp_go(area_name: String, tile: Vector2i) -> void:
+	sfx("warp")
+	_go_to(area_name, tile)
+
+
+# The night side of Everlight (4 Dec): Nightfall Forest, the deep sectors past it, and the Warden's Hollow.
+func _night_side(area: String) -> bool:
+	return area.begins_with("nightfall") or area == "warden"
 
 
 func _outdoors() -> bool:
