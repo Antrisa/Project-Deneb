@@ -34,6 +34,7 @@ sector", so it has the Warden's Hollow, up the trail from the clearing.
 import json
 import os
 import random
+import re
 
 import survey
 from survey import Room, SIZES
@@ -82,6 +83,14 @@ HOUSES = {
     'corvin': ("Corvin's stall", "Duskwood furniture, glow lamps and pressed flowers. Everything made on Everlight."),
     'saw': ("Okko's saw shed", "Log stacks, a sawhorse and a bandsaw."),
     'mast': ("The old Collective beacon", "The distress mast that called for years through the storm. Its light still blinks."),
+    # 4 Dec, Zachary: "it just doesnt look quite like a villige yet just a couple of houses" (tools/dev/everlight/village.py)
+    'hall': ("The meeting hall", "Where the settlers vote, mend nets and eat when the fire is rained out."),
+    'store': ("The village storehouse", "Grain, salt, dried fish and seed, kept against the next storm."),
+    'hens': ("The hen house", "A little hen house. Someone inside is complaining."),
+    'smoke': ("Moro's smokehouse", "Fish curing over duskwood smoke."),
+    'cott_w': ("The west cottage", "Built for settlers who never came down."),
+    'cott_e': ("The east cottage", "Its family went back up on the last shuttle before the storm."),
+    'cott_l': ("The lane cottage", "Kept ready for whoever comes next."),
 }
 
 
@@ -186,6 +195,16 @@ def build(g):
                     E.F[y][x] = '#'
         HOUSE_SPOTS.append((p['name'], fx - .5, y1 + 1))
         FOOT[p['name']] = (x0, y0, x1, y1)
+    # the village's smaller pieces (4 Dec, village.py): the well, signposts, gardens, lamp posts, the cart, woodpiles,
+    # barrels, benches and planters are solid on their tiles; some can be looked at
+    VILLAGE_LOOKS = []
+    for piece in json.load(open(os.path.join(DATA, 'tidelight_solid.json'))):
+        for x, y in piece['tiles']:
+            if E.F[y][x] in WALK:
+                E.F[y][x] = '#'
+        if piece['look']:
+            xs = [t[0] for t in piece['tiles']]; ys = [t[1] for t in piece['tiles']]
+            VILLAGE_LOOKS.append((piece['look'], (min(xs) + max(xs)) / 2.0, max(ys) + 1))
     # the front doors (tools/dev/everlight/interiors.py found them on the house pictures): a short path up the porch
     # steps to the door, which you step onto to go in
     inside = json.load(open(os.path.join(DATA, 'rooms.json')))
@@ -216,10 +235,13 @@ def build(g):
     E.keep_clear(LANDING[0] - 2, LANDING[1] - 1, LANDING[0] + 2, LANDING[1])
     for name, hx, hy in HOUSE_SPOTS:
         look(E, rE, HOUSES[name][0], hx, hy, 34)
+    for title, lx, ly in VILLAGE_LOOKS:
+        look(E, rE, title, lx, ly, 30)
     E.thing('look', 'Campfire', 'Look', 68, 71.5, 30)
     look(E, rE, 'Fishing spot: the stream', 41.5, 57, 40)
     look(E, rE, 'The stream, down from Upper Lake', 43.5, 30, 60)
-    E.t.zones += [["Okko's saw shed", 105, 54, 118, 63], ["Corvin's stall", 60, 57, 73, 66], ["Moro's stream bar", 42, 62, 52, 70],
+    E.t.zones += [['The village green', 56, 68, 76, 81], ['The meeting hall', 45, 66, 57, 81],
+                  ["Okko's saw shed", 105, 54, 118, 63], ["Corvin's stall", 60, 57, 73, 66], ["Moro's stream bar", 42, 62, 52, 70],
                   ['The shuttle apron', 13, 61, 25, 70], ['Lower Landing', 0, 56, 30, 119],
                   ['Bridge Commons', 30, 52, 75, 90], ['Cedar Rise', 55, 12, 112, 52], ['The upper stream', 15, 0, 55, 33],
                   ['Timber Reach', 108, 25, 150, 90], ['Deepwood ravine', 150, 20, 191, 90], ['Everlight Falls', 0, 0, 191, 119]]
@@ -306,10 +328,22 @@ def build(g):
     # ---- trees you can chop (29 Nov): duskwood out on the grass, nightwood in Nightfall, gloak past it. Each blocks only its trunk
     # tile, and stands with open ground all round it so it can never cut a way off. They grow back (main.gd).
     trees = []
+    def scene_spots(area):
+        """Where heart events, story scenes, festivals and dates put people in this area (4 Dec: a nightwood trunk
+        had landed on Tav'rin's walk in his 8-heart event)."""
+        pts = set()
+        for f in ('heart_events.gd', 'story_scenes.gd', 'festival_data.gd', 'spouse_data.gd'):
+            src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', f)).read()
+            for part in re.split(r'"area": ', src)[1:]:
+                if part.startswith('"%s"' % area):
+                    pts |= {(int(x), int(y)) for x, y in re.findall(r'\[\s*(\d+),\s*(\d+)', part)}
+                    pts |= {(int(x), int(y)) for x, y in re.findall(r'"[^"]+",\s*(\d+),\s*(\d+)', part)}
+        return pts
     def plant(T, kind, n, box, ok, rnd, gap=4):
         x0, y0, x1, y1 = box
         busy = {(int(th[4][0] // 16), int(th[4][1] // 16)) for th in T.things}
         busy |= {(w[0], w[1]) for w in T.t.warps}
+        busy |= scene_spots(T.key)
         picks, tries = [], 0
         while len(picks) < n and tries < 6000:
             tries += 1
@@ -404,8 +438,8 @@ def build(g):
     week = {
         # who: [(time, (area, (x, y)), face, act)]; before the first stop they are where they slept (in bed)
         "Wren": [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(35, 42), "l", "work"),
-                 ("12:30", out(52, 72), "d", "eat"), ("13:30", out(60, 40), "u", "work"),
-                 ("18:00", seat['Wren'], "r", "eat"), ("19:30", out(47, 69), "u", "idle"), ("21:30", inside('Wren'), "u", "idle")],
+                 ("12:30", out(62, 73), "d", "eat"), ("13:30", out(60, 40), "u", "work"),      # lunch on the green (4 Dec)
+                 ("18:00", seat['Wren'], "r", "eat"), ("19:30", out(58, 74), "u", "idle"), ("21:30", inside('Wren'), "u", "idle")],
         "Okko": [("07:00", inside('Okko', 'table'), "u", "eat"), ("08:00", SAW, "u", "work"),
                  ("12:00", seat['Okko'], "l", "eat"), ("13:00", SAW, "u", "work"),
                  ("18:00", seat['Okko'], "l", "eat"), ("19:30", out(45, 69), "u", "idle"), ("21:00", inside('Okko'), "u", "idle")],
@@ -418,8 +452,8 @@ def build(g):
                     ("12:00", inside('Ilvessa', 'table'), "d", "eat"), ("14:00", front('mast'), "u", "work"),
                     ("18:00", seat['Ilvessa'], "u", "eat"), ("20:00", inside('Ilvessa'), "u", "idle")],
         "Corvin": [("08:00", inside('Corvin', 'table'), "u", "eat"), ("08:45", STALL, "d", "work"),
-                   ("12:30", out(49, 69), "u", "eat"), ("13:15", STALL, "d", "work"), ("18:00", seat['Corvin'], "d", "eat"),
-                   ("19:30", out(47, 70), "u", "idle"), ("21:30", inside('Corvin'), "u", "idle")],
+                   ("12:30", out(64, 77), "u", "eat"), ("13:15", STALL, "d", "work"), ("18:00", seat['Corvin'], "d", "eat"),
+                   ("19:30", out(60, 78), "u", "idle"), ("21:30", inside('Corvin'), "u", "idle")],
         "Tav'rin": [("07:00", out(58, 59), "r", "work"), ("11:00", out(172, 48), "r", "idle"),
                     ("13:00", inside("Tav'rin", 'table'), "d", "eat"), ("14:00", out(58, 59), "r", "work"),
                     ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(64, 74), "r", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],

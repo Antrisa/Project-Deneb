@@ -577,6 +577,18 @@ const LOOKS = {
 	"Okko's saw shed": ["Log stacks, a sawhorse and a bandsaw. Sawdust drifts like snow."],
 	"The old Collective beacon": ["The distress mast that called for years through the storm. Its light still blinks."],
 	"Campfire": ["The village fire pit, ringed with log benches. It never quite goes out."],
+	# The village proper (4 Dec, tools/dev/everlight/village.py). Claude's placeholder lines.
+	"The meeting hall": ["The settlers' meeting hall. Pennants on the porch, a carved board over the door, and a long table inside for votes, net-mending and suppers when the fire is rained out.", "Ilvessa keeps the key. Nobody has ever seen the door locked."],
+	"The village storehouse": ["Grain, salt, dried fish and seed, kept against the next storm. Everyone has a key and a tally stick.", "The tallies are carved very neatly. Several are in Ilvessa's hand."],
+	"The hen house": ["A little hen house. Dusk hens, small and speckled, brought down on the first landing. Someone inside is complaining."],
+	"Moro's smokehouse": ["Fish curing over duskwood smoke. It smells wonderful.", "A board on the door: SMOKED TROUT FRIDAYS. ASK MORO. DO NOT ASK TAV'RIN."],
+	"The west cottage": ["An empty cottage, built before the storm for the second landing party, the one the storm kept away.", "Ilvessa airs it out every spring. The beds are made."],
+	"The east cottage": ["An empty cottage. Its family went back up on the last shuttle before the storm. Wren checks the roof after every rain."],
+	"The lane cottage": ["An empty cottage, kept ready for whoever comes next. There's fresh linen on the bed and a jar of dried flowers on the sill."],
+	"The village well": ["Cold, clear water from under the hill. Someone has carved a tally of the storm years into the rim: nine rows of marks."],
+	"Signpost": ["Arrows carved in Wren's hand: UPPER LAKE. TIMBER REACH. THE SHUTTLE. THE GREEN.", "Someone has added a small one underneath, pointing nowhere in particular: HOME."],
+	"The village garden": ["Cabbages, leeks, beans and squash, grown for everyone. The scarecrow wears one of Moro's old shirts."],
+	"A kitchen garden": ["A fenced kitchen garden: beans up their poles, leeks and cabbages in neat rows."],
 	"The falls": ["The falls come down off the high lake in one long white rope. The spray glows in the half-light."],
 	"Flower Hill": ["Sun-lilies and ember asters, all leaning the same way: toward a sun that never quite rises."],
 	# The mess hall, common room and shops rebuilt in the promenade style (tools/public_rooms.py, 24 Nov)

@@ -1,6 +1,7 @@
 from make_sector import *
 import buildings as B
 import natural as NA                 # 4 Dec: natural detail and the terrain fixes (natural.py)
+import village as V                  # 4 Dec: the village proper (village.py)
 T = 24
 BLD = [  # (id, name, x0, y0, x1, y1) in tiles, from the plan key
  (1, 'Shuttle apron', 14, 63, 24, 70), (2, 'Distress mast', 24, 62, 27, 67), (3, 'Ship-bow house', 48, 50, 53, 54),
@@ -10,6 +11,10 @@ BLD = [  # (id, name, x0, y0, x1, y1) in tiles, from the plan key
 STAIRS = [(57, 48, 59, 51), (92, 38, 94, 41)]
 BRIDGE = [(40, 55, 44, 57)]
 clear = [(x0 - 3, y0 - 6, x1 + 3, y1 + 1) for _, _, x0, y0, x1, y1 in BLD] + [(a - 1, b, c + 1, d) for a, b, c, d in STAIRS + BRIDGE]
+# 4 Dec, Zachary: "it just doesnt look quite like a villige yet just a couple of houses". The village's new buildings,
+# gardens and pieces (village.py) keep the grass dressing off them too.
+VBOX = [(cx - 4, fy - 9, cx + 4, fy + 1) for _, _, cx, fy, _ in V.BUILDINGS] + V.all_boxes() + [(58, 69, 74, 79)]
+clear += VBOX
 def npath(cls):
     near = nd.binary_dilation(cls == 10, iterations=40)
     return (cls == 6) & near
@@ -70,10 +75,17 @@ def _trails(g, cls):
 # 4 Dec, Zachary: "there was some glitchies in the terrain and not enough details on the map, just empty grass fields
 # didnt look natural". The grass levels become one ground and the stone slivers go (natural.tidy_levels), and small
 # copses of trees grow out in the open fields (natural.copses: solid, kept off paths and everyone's spots).
-COPSE_CLEAR = clear + [(12, 60, 27, 72)]          # and the shuttle apron
+COPSE_CLEAR = clear + [(12, 60, 27, 72), (52, 64, 80, 82), (30, 62, 60, 84)]   # the apron, the green, the west commons
 def _edit(g, cls):
     _trails(g, cls)
     NA.tidy_levels(g, cls)
+    # the paths joining the village square (village.py) to the lanes and the hall: packed earth over the grass. The
+    # square itself stays grass underneath; its flagstones are painted on (village.paint_square), with gaps.
+    gm = V.green_mask(cls.shape, square=False) & np.isin(cls, (1, 2, 3, 4, 6))
+    cls[gm] = 6
+    tiles = gm.reshape(len(g), T, len(g[0]), T).mean(axis=(1, 3)) > 0.5
+    for y, x in zip(*np.nonzero(tiles)):
+        g[y][x] = 'p'
     cm = np.zeros(cls.shape, bool)
     for (x0, y0, x1, y1) in COPSE_CLEAR:
         cm[max(0, int(y0 * T)):int(y1 * T), max(0, int(x0 * T)):int(x1 * T)] = True
@@ -153,6 +165,7 @@ def campfire():
     return _grade(_reshade(_outline(im)))
 fp = campfire(); L.add(fp, 68.5 * T, 72.3 * T)
 lights.append((int(68.5 * T), int(71.2 * T), 72, (255, 150, 60), 0.5))
+V.place(L, canvas, lights, put)      # 4 Dec: the meeting hall, storehouse, hen house, smokehouse, three cottages, gardens
 put(B2.ilvessa_hull(), 75, 81, 33, 8, name='ilvessa')
 put(B2.garo_house()[0], 84, 88, 25, -22, name='garo')
 put(B2.wren_house()[0], 90, 94, 33, 8, name='wren')
@@ -177,4 +190,5 @@ for _ in range(60 if len(ys) else 0):    # (none since 4 Dec: the ravine's night
 canvas = R.add_lights(canvas, lights)
 save(canvas, 'everlight_falls', g, L)
 json.dump(PLACED, open(OUT + 'everlight_falls_placed.json', 'w'), indent=1)
+json.dump(V.solid_tiles(), open(OUT + 'everlight_falls_solid.json', 'w'), indent=1)
 json.dump([dict(id=i, name=n, x0=a, y0=b, x1=c, y1=d) for i, n, a, b, c, d in BLD], open(OUT + 'everlight_falls_buildings.json', 'w'), indent=1)

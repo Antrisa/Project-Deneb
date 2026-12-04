@@ -33,6 +33,7 @@ for key, name in AREAS.items():
     shutil.copy(os.path.join(OUT, name + '_tiles.txt'), os.path.join(DATA, key + '_tiles.txt'))
     print('installed', key, floor.size)
 shutil.copy(os.path.join(OUT, 'everlight_falls_placed.json'), os.path.join(DATA, 'tidelight_placed.json'))
+shutil.copy(os.path.join(OUT, 'everlight_falls_solid.json'), os.path.join(DATA, 'tidelight_solid.json'))   # 4 Dec: village.py
 
 # The houses' insides (interiors.py): art/lunar/floor_el_<owner>.png and its walls, their tile grids and int_rooms.json.
 rooms_json = os.path.join(OUT, 'int_rooms.json')
