@@ -6,13 +6,31 @@ BLD = [  # (id, name, x0, y0, x1, y1) in tiles, from the plan key
  (4, 'Stream bar', 47, 60, 50, 62), (5, 'Market stall', 60, 61, 63, 63), (6, 'Fire and benches', 66, 66, 71, 69),
  (7, 'Hull house', 75, 30, 81, 33), (8, 'Boulder cottage', 85, 22, 89, 25), (9, 'Porch cottage', 90, 30, 94, 33),
  (10, 'Chimney cottage', 80, 45, 84, 48), (11, 'Saw shed', 109, 54, 114, 57)]
-STAIRS = [(57, 48, 59, 51), (92, 38, 94, 41)]
+STAIRS = [(57, 48, 59, 51), (92, 38, 94, 41),
+          (33, 13, 35, 20)]   # 4 Dec: steps cut up the cliff west of the falls, to Upper Lake
 BRIDGE = [(40, 55, 44, 57)]
 clear = [(x0 - 3, y0 - 6, x1 + 3, y1 + 1) for _, _, x0, y0, x1, y1 in BLD] + [(a - 1, b, c + 1, d) for a, b, c, d in STAIRS + BRIDGE]
 def npath(cls):
     near = nd.binary_dilation(cls == 10, iterations=40)
     return (cls == 6) & near
-g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear, night_path=npath)
+# 4 Dec, Zachary: the trail to Upper Lake "just leads into the pond", and the spur east of the falls (made a second
+# way up on 3 Dec) made no sense. The west trail now climbs on past the plunge pool to steps cut up the cliff beside
+# the falls (the way up to Upper Lake); the east spur is grassed over.
+def _trails(g, cls):
+    carve(g, cls, 35, 30, 36, 32, 6, 'p')
+    carve(g, cls, 34, 26, 35, 30, 6, 'p')
+    carve(g, cls, 33, 20, 34, 26, 6, 'p')
+    carve(g, cls, 33, 13, 34, 19, 16, '=')
+    spur = np.zeros(cls.shape, bool)
+    spur[33 * T:46 * T, 49 * T:57 * T] = True
+    spur[46 * T:47 * T, 49 * T:56 * T] = True
+    cls[spur & (cls == 6)] = 2
+    for y in range(33, 47):
+        for x in range(49, 57):
+            if g[y][x] == 'p' and (y < 46 or x < 56):
+                g[y][x] = 'h'
+g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear, night_path=npath,
+                              edit=_trails)
 # landing pad is ground-level
 pad = B.landing_pad(10, 7)
 canvas.alpha_composite(pad, (14 * T, 63 * T))
