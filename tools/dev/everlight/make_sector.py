@@ -13,7 +13,8 @@ import sprites as S
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 
-def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None, edit=None):
+def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None, edit=None,
+         hills=False):
     g = R.clean_grid(name)
     cls, tile = R.pixel_classes(name, g)
     cls = G2.bumpy_edges(cls, seed)
@@ -28,6 +29,12 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     # counts as water for the ground and its edges), the planks go over it, and the bridge casts a shadow on the water.
     for box in bridge_boxes:
         _wet_under(cls, box, g)
+    global HILL_WALK
+    HILL_WALK = None
+    if hills and not night:                    # 4 Dec: the banks in grass become grassy rises (ground_sd4 HILLS),
+        ground_sd4.soften_banks(cls)           # and you can walk over them like the meadow round them
+        HILL_WALK = ground_sd4.hill_mask(cls)
+    ground_sd4.HILLS = bool(hills)
     deck = _decks(cls, stair_boxes)
     wcls = cls.copy()
     wcls[deck] = 7
@@ -45,6 +52,7 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
         under |= np.roll(deck, k, axis=1)
     under &= (cls == 7)
     img[under] = (img[under].astype(np.float32) * np.array([0.6, 0.62, 0.7])).astype(np.uint8)
+    ground_sd4.HILLS = False
     img = R.stairs(img, stair_boxes)
     canvas = Image.fromarray(img).convert('RGBA')
     global LAST_CLS
@@ -152,6 +160,7 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
     R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
 
 LAST_CLS = None
+HILL_WALK = None                               # the grassy rises of the last base(hills=True): walkable
 BLOCKS = set()                                 # tiles made solid by what's painted on them (sec_nightdeep.py)
 
 
@@ -191,7 +200,11 @@ def save(canvas, name, tile_grid, layer=None):
     if LAST_CLS is not None:
         with open(OUT + name + '_plan_tiles.txt', 'w') as f:            # the plan's own tiles, for comparison
             f.write('\n'.join(''.join(r) for r in tile_grid) + '\n')
-        tile_grid = walk_grid(LAST_CLS, tile_grid)
+        wc = LAST_CLS
+        if HILL_WALK is not None and HILL_WALK.shape == LAST_CLS.shape:
+            wc = LAST_CLS.copy()
+            wc[HILL_WALK] = 1
+        tile_grid = walk_grid(wc, tile_grid)
     for (bx, by) in BLOCKS:                    # props painted in that stand in the way (logs, boulders): solid
         tile_grid[by][bx] = 'r'
     BLOCKS.clear()

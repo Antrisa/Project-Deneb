@@ -92,7 +92,7 @@ def _edit(g, cls):
         cm[max(0, int(y0 * T)):int(y1 * T), max(0, int(x0 * T)):int(x1 * T)] = True
     NA.copses(g, cls, 7, avoid=NA.avoid_points('tidelight'), n=16, clear=cm)
 g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear,
-                              edit=_edit)
+                              edit=_edit, hills=True)
 canvas = NA.vary_ground(canvas, cls, 7, clear=clearm)
 canvas = NA.crags(canvas, cls, 7)
 # landing pad is ground-level
