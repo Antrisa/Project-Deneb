@@ -18,9 +18,9 @@ build never rebakes their pictures.
 
 Exits (trailheads where a path ends at the forest; 3 Dec: at the trails' painted ends, and the trees no longer
 grow over a trail, so you can see where it goes):
-    Everlight, the steps up the cliff west of the falls, at the head of the north-west trail (33-34, 13)  <->
-        Upper Lake, the village stair at the south edge (24-25, 63). (4 Dec: the trail used to stop at the plunge
-        pool, "just leads into the pond"; the spur east of the falls that also led up, 3 Dec, is grassed over.)
+    Everlight, the north-west trail, where it goes into the forest (33-34, 43)  <->  Upper Lake, the village stair
+        at the south edge (24-25, 63). (4 Dec: shortened, with the forest over the rest of it, so it reads as a path
+        off to the lake; the spur east of the falls that also led up, 3 Dec, is grassed over.)
     Everlight, east trail past the ravine (179-180, 45)  <->  Timber Reach, west edge (0, 27-28)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
     Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Warden's Hollow, south edge (21-22, 31)
@@ -228,11 +228,11 @@ def build(g):
     WH.t.zones += [["The Warden's dais", 15, 5, 29, 17], ["The Warden's Hollow", 0, 0, 43, 31]]
 
     # ---- the ways between the sectors
-    link(g, 'tidelight', [(33, 13), (34, 13)], (33, 17), 'upperlake', [(24, 63), (25, 63)], (25, 60))
+    link(g, 'tidelight', [(33, 43), (34, 43)], (33, 46), 'upperlake', [(24, 63), (25, 63)], (25, 60))
     link(g, 'tidelight', [(179, 45), (180, 45)], (180, 47), 'timber', [(0, 27), (0, 28)], (2, 27))
     link(g, 'timber', [(95, 27), (95, 28)], (93, 27), 'nightfall', [(0, 27), (0, 28)], (2, 27))
     link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'warden', [(21, 31), (22, 31)], (21, 28))
-    for (T, x, y) in ((E, 33, 13), (E, 34, 13), (E, 179, 45), (E, 180, 45), (U, 24, 63), (U, 25, 63),
+    for (T, x, y) in ((E, 33, 43), (E, 34, 43), (E, 179, 45), (E, 180, 45), (U, 24, 63), (U, 25, 63),
                       (TR, 0, 27), (TR, 0, 28), (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28),
                       (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31)):
         assert T.F[y][x] in WALK, ('exit on a solid tile', T.key, x, y, T.F[y][x])
