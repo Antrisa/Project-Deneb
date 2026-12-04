@@ -1,20 +1,119 @@
-# The deep Nightfall sectors (4 Dec; plans: plan_nightdeep.py): painted like Nightfall Forest. Zachary: "different map
-# sectors you have to fight through to get to the warden". Run with no argument for all three, or one name.
+# The deep Nightfall sectors (4 Dec; plans and roadblocks: plan_nightdeep.py): painted like Nightfall Forest. Zachary:
+# "different map sectors you have to fight through to get to the warden", then "variety in sizes and shapes, some
+# natural roadblocks". Run with no argument for all three, or name one.
 import sys
 from make_sector import *
+import make_sector as MS
 import buildings as B
+import leafy as LF
+from PIL import Image as _I
+import plan_nightdeep as PL
 T = 24
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
 SECTORS = {          # key: (out name, seed, crystals on the stone, extra scattered crystals)
-    'nightfall2': ('nightfall_ravines', 51, 0, 10),
-    'nightfall3': ('nightfall_seams', 52, 40, 14),
-    'nightfall4': ('nightfall_approach', 53, 18, 6),
+    'nightfall2': ('nightfall_ravines', 51, 10, 10),
+    'nightfall3': ('nightfall_seams', 52, 46, 14),
+    'nightfall4': ('nightfall_approach', 53, 24, 6),
 }
+THORN = ((200, 150, 255), (120, 70, 200), (240, 220, 255))
+
+
+BARK = [(22, 16, 20), (40, 30, 34), (62, 46, 46), (88, 66, 60), (116, 92, 78)]
+WOOD = [(70, 50, 44), (112, 84, 64), (150, 116, 86), (182, 148, 108)]
+
+
+def fallen_log(length, vertical=False, seed=0):
+    """A fallen trunk, night-shaded, length art pixels long and 22 thick: bark with grooves, a sawn-looking end cap
+    (an octagon of rings, no circles) at the east end or, lying north-south, at the south end facing you, a
+    splintered end at the other, and glow fungus along the top."""
+    from PIL import ImageDraw as _D
+    rnd = random.Random(seed)
+    if vertical:
+        im = _I.new('RGBA', (24, length), (0, 0, 0, 0)); d = _D.Draw(im)
+        d.rectangle([3, 4, 20, length - 9], fill=BARK[2])
+        d.rectangle([3, 4, 6, length - 9], fill=BARK[3]); d.rectangle([4, 4, 5, length - 9], fill=BARK[4])
+        d.rectangle([16, 4, 20, length - 9], fill=BARK[1])
+        for _ in range(length // 5):
+            y = rnd.randint(6, length - 12); x = rnd.randint(7, 15)
+            d.line([(x, y), (x, y + rnd.randint(3, 6))], fill=BARK[1])
+        for x in range(3, 21, 3):                     # splintered top end
+            d.polygon([(x, 4), (x + 2, 4), (x + 1, rnd.randint(0, 3))], fill=BARK[3])
+        c = length - 15                               # the end cap
+        d.polygon([(7, c), (16, c), (20, c + 4), (20, c + 10), (16, c + 14), (7, c + 14), (3, c + 10), (3, c + 4)], fill=WOOD[1])
+        d.polygon([(9, c + 3), (14, c + 3), (17, c + 6), (17, c + 8), (14, c + 11), (9, c + 11), (6, c + 8), (6, c + 6)], fill=WOOD[2])
+        d.polygon([(10, c + 6), (13, c + 6), (13, c + 8), (10, c + 8)], fill=WOOD[0])
+        d.line([(7, c), (16, c)], fill=WOOD[3])
+        tops = [(rnd.randint(4, 8), rnd.randint(8, length - 20)) for _ in range(length // 30 + 1)]
+    else:
+        im = _I.new('RGBA', (length, 24), (0, 0, 0, 0)); d = _D.Draw(im)
+        d.rectangle([4, 3, length - 9, 20], fill=BARK[2])
+        d.rectangle([4, 3, length - 9, 6], fill=BARK[3]); d.line([(4, 4), (length - 9, 4)], fill=BARK[4])
+        d.rectangle([4, 16, length - 9, 20], fill=BARK[1])
+        for _ in range(length // 5):
+            x = rnd.randint(6, length - 14); y = rnd.randint(8, 14)
+            d.line([(x, y), (x + rnd.randint(3, 7), y)], fill=BARK[1])
+        for y in range(3, 21, 3):                     # splintered west end
+            d.polygon([(4, y), (4, y + 2), (rnd.randint(0, 3), y + 1)], fill=BARK[3])
+        c = length - 15
+        d.polygon([(c + 4, 2), (c + 10, 2), (c + 14, 6), (c + 14, 17), (c + 10, 21), (c + 4, 21), (c, 17), (c, 6)], fill=WOOD[1])
+        d.polygon([(c + 5, 5), (c + 9, 5), (c + 11, 8), (c + 11, 15), (c + 9, 18), (c + 5, 18), (c + 3, 15), (c + 3, 8)], fill=WOOD[2])
+        d.polygon([(c + 6, 10), (c + 8, 10), (c + 8, 13), (c + 6, 13)], fill=WOOD[0])
+        d.line([(c + 4, 2), (c + 10, 2)], fill=WOOD[3])
+        tops = [(rnd.randint(8, length - 24), rnd.randint(1, 4)) for _ in range(length // 30 + 1)]
+    out = S.outline(im) if hasattr(S, 'outline') else im
+    for (x, y) in tops:                               # glow fungus
+        out.alpha_composite(S.mushroom_glow(rnd.random()).crop((0, 0, 8, 8)), (x, y))
+    return out
+
+
+def boxes(key):
+    """Each roadblock as (kind, x0, y0, x1, y1, args): its tiles x0..x1-1, y0..y1-1."""
+    out = []
+    for o in PL.OBSTACLES.get(key, []):
+        k = o[0]
+        if k == 'log':
+            out.append((k, o[1], o[2], o[1] + o[3], o[2] + 1))
+        elif k == 'vlog':
+            out.append((k, o[1], o[2], o[1] + 1, o[2] + o[3]))
+        elif k == 'stone':
+            out.append((k, o[1], o[2], o[1] + 2, o[2] + 2))
+        else:
+            out.append((k, o[1], o[2], o[3], o[4]))
+    return out
+
+
+def roadblocks(L, key, rr, lights):
+    for (k, x0, y0, x1, y1) in boxes(key):
+        if k == 'log':
+            L.add(fallen_log((x1 - x0) * T + 6, seed=rr.random()), (x0 + x1) / 2 * T, y1 * T)
+        elif k == 'vlog':
+            L.add(fallen_log((y1 - y0) * T + 10, vertical=True, seed=rr.random()), (x0 + 0.5) * T, y1 * T + 2)
+        elif k == 'boulders':
+            for ty in range(y0, y1):
+                for tx in range(x0, x1):
+                    w = rr.randint(20, 30); h = rr.randint(14, 22)
+                    L.add(S.rock(w, h, NROCK, rr.random()), (tx + 0.5) * T + rr.randint(-4, 4), (ty + 1) * T - rr.randint(0, 4))
+        elif k == 'bramble':
+            for ty in range(y0, y1):
+                for tx in range(x0, x1):
+                    for _ in range(2):
+                        L.add(LF.bush(rr.randint(24, 34), rr.randint(20, 28), LF.NIGHT, rr.randrange(999),
+                                      rr.choice(('blossom', None)), THORN),
+                              (tx + rr.random()) * T, (ty + 1) * T - rr.randint(0, 6))
+        elif k == 'stone':
+            L.add(S.rock(42, 70, NROCK, rr.random()), (x0 + 1) * T, y1 * T - 2)
+            L.add(S.crystal(16, seed=rr.random()), (x0 + 1) * T, y1 * T - 68)
+            lights.append((int((x0 + 1) * T), int(y1 * T - 74), 40, (150, 90, 240), 0.4))
+        for ty in range(y0, y1):
+            for tx in range(x0, x1):
+                MS.BLOCKS.add((tx, ty))
 
 
 def paint(key):
     out, seed, stone_crystals, loose = SECTORS[key]
-    g, cls, canvas, clearm = base(key, seed, night=True)
+    clear = [(x0, y0, x1, y1) for (_, x0, y0, x1, y1) in boxes(key)]
+    g, cls, canvas, clearm = base(key, seed, night=True, keep_clear=clear,
+                                  stair_boxes=PL.STAIRS.get(key, ()), bridge_boxes=PL.BRIDGES.get(key, ()))
     ground_detail(canvas, cls, seed, night=True, clear=clearm)
     L = R.Layer()
     R.forest(L, cls, seed, night=True)
@@ -22,18 +121,19 @@ def paint(key):
     lights = []
     rr = random.Random(seed + 1)
     rim = (cls == 11) & nd.binary_dilation(cls == 13, iterations=3)
-    ys, xs = np.nonzero(rim)
-    for _ in range(70 if len(ys) else 0):           # glow fungus on the hollows' rims
+    ys, xs = np.nonzero(rim & ~clearm)
+    for _ in range(80 if len(ys) else 0):           # glow fungus on the hollows' rims
         i = rr.randrange(len(ys)); L.add(S.mushroom_glow(rr.random()), xs[i], ys[i])
         if rr.random() < 0.5:
             lights.append((int(xs[i]), int(ys[i] - 5), 16, (60, 200, 180), 0.25))
-    way = nd.binary_dilation(np.isin(cls, (6,)), iterations=14)
-    for want, where in ((stone_crystals, (cls == 12) & ~way), (loose, (cls == 11) & ~way & ~rim)):
+    way = nd.binary_dilation(np.isin(cls, (6, 14)), iterations=14)
+    for want, where in ((stone_crystals, (cls == 12) & ~way & ~clearm), (loose, (cls == 11) & ~way & ~rim & ~clearm)):
         ys, xs = np.nonzero(where[::6, ::6])
         for _ in range(want if len(ys) else 0):     # crystals on the warden stone, and a few on the night ground
             i = rr.randrange(len(ys)); x, y = int(xs[i] * 6), int(ys[i] * 6)
             L.add(S.crystal(rr.randint(12, 22), seed=rr.random()), x, y)
             lights.append((x, y - 10, 24, (150, 90, 240), 0.28))
+    roadblocks(L, key, rr, lights)
     G2.place_tall_grass(L, cls, seed + 40, clearm, night=True, density=0.6)
     L.draw(canvas)
     for _ in range(50):                             # floating motes over the night ground

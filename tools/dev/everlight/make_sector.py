@@ -85,6 +85,7 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
     R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
 
 LAST_CLS = None
+BLOCKS = set()                                 # tiles made solid by what's painted on them (sec_nightdeep.py)
 
 
 def walk_grid(cls, plan_grid):
@@ -124,5 +125,8 @@ def save(canvas, name, tile_grid, layer=None):
         with open(OUT + name + '_plan_tiles.txt', 'w') as f:            # the plan's own tiles, for comparison
             f.write('\n'.join(''.join(r) for r in tile_grid) + '\n')
         tile_grid = walk_grid(LAST_CLS, tile_grid)
+    for (bx, by) in BLOCKS:                    # props painted in that stand in the way (logs, boulders): solid
+        tile_grid[by][bx] = 'r'
+    BLOCKS.clear()
     with open(OUT + name + '_tiles.txt', 'w') as f:
         f.write('\n'.join(''.join(r) for r in tile_grid) + '\n')

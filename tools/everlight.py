@@ -23,10 +23,10 @@ grow over a trail, so you can see where it goes):
         off to the lake; the spur east of the falls that also led up, 3 Dec, is grassed over.)
     Everlight, east trail out of the Deepwood clearing to the east edge (191, 48-49)  <->  Timber Reach, west edge (0, 27-28)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
-    Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Hollow Ravines, south edge (30-31, 43)
-    the Hollow Ravines, east edge (63, 12-13)  <->  the Crystal Seams, west edge (0, 22-23)
-    the Crystal Seams, north edge (40-41, 0)  <->  the Warden's Approach, south edge (31-32, 43)
-    the Warden's Approach, north edge (31-32, 0)  <->  the Warden's Hollow, south edge (21-22, 31)
+    Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Hollow Ravines, south edge (12-13, 39)
+    the Hollow Ravines, east edge (79, 9-10)  <->  the Crystal Seams, west edge (0, 49-50)
+    the Crystal Seams, north edge (20-21, 0)  <->  the Warden's Approach, south edge (22-23, 63)
+    the Warden's Approach, north edge (23-24, 0)  <->  the Warden's Hollow, south edge (21-22, 31)
     The ward lamps at Nightfall's root gate (4, 25) and in the Hollow (24, 25): the quick way, once you've been.
 The Warden's crystal was in Nightfall's clearing (29 Nov); Zachary, 3 Dec: "the warden crystal should be its own map
 sector", so it has the Warden's Hollow, up the trail from the clearing.
@@ -59,7 +59,7 @@ LANDING = (19, 69)                                # the foot of the shuttle apro
 WARDEN_AREA = 'warden'
 WARDEN = (22, 11)                                 # the Warden's crystal, on its dais in the Warden's Hollow (3 Dec)
 SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32),
-        'nightfall2': (64, 44), 'nightfall3': (64, 44), 'nightfall4': (64, 44)}
+        'nightfall2': (80, 40), 'nightfall3': (56, 60), 'nightfall4': (48, 64)}
 TITLE = {'tidelight': 'Everlight Falls', 'upperlake': 'Upper Lake', 'timber': 'Timber Reach', 'nightfall': 'Nightfall Forest',
          'warden': "The Warden's Hollow", 'nightfall2': 'Nightfall: the Hollow Ravines',
          'nightfall3': 'Nightfall: the Crystal Seams', 'nightfall4': "Nightfall: the Warden's Approach"}
@@ -210,9 +210,9 @@ def build(g):
     for (lk, (lx, ly)) in WARD_LAMPS.items():          # the ward lamps stand on their tiles
         fill(rooms[lk], lx, ly, lx, ly, '#')
     REACH['warden'] = rW = reach(WH, (21, 29))
-    REACH['nightfall2'] = r2 = reach(N2, (30, 41))
-    REACH['nightfall3'] = r3 = reach(N3, (2, 22))
-    REACH['nightfall4'] = r4 = reach(N4, (31, 41))
+    REACH['nightfall2'] = r2 = reach(N2, (12, 37))
+    REACH['nightfall3'] = r3 = reach(N3, (2, 49))
+    REACH['nightfall4'] = r4 = reach(N4, (22, 61))
     E.keep_clear(LANDING[0] - 2, LANDING[1] - 1, LANDING[0] + 2, LANDING[1])
     for name, hx, hy in HOUSE_SPOTS:
         look(E, rE, HOUSES[name][0], hx, hy, 34)
@@ -248,26 +248,30 @@ def build(g):
     WH.t.zones += [["The Warden's dais", 15, 5, 29, 17], ["The Warden's Hollow", 0, 0, 43, 31]]
     look(WH, rW, 'Ward lamp', WARD_LAMPS['warden'][0] + 0.5, WARD_LAMPS['warden'][1] + 1, 30)
     # ---- the deep sectors (4 Dec; tools/dev/everlight/plan_nightdeep.py, sec_nightdeep.py)
-    look(N2, r2, 'Dark hollow', 13.5, 19, 50)
-    look(N3, r3, 'Crystal seam', 22, 28, 50)
-    look(N4, r4, 'The causeway', 31.5, 30, 40)
-    N2.t.zones += [['The Hollow Ravines', 0, 0, 63, 43]]
-    N3.t.zones += [['The Crystal Seams', 0, 0, 63, 43]]
-    N4.t.zones += [["The Warden's Approach", 0, 0, 63, 43]]
+    look(N2, r2, 'The stone bridge', 39, 19.5, 50)
+    look(N2, r2, 'The chasm', 30, 12, 50)
+    look(N3, r3, 'Crystal seam', 16, 18, 50)
+    look(N3, r3, 'Waterfall', 44, 33, 50)
+    look(N3, r3, 'Log bridge', 29.5, 48, 40)
+    look(N4, r4, 'Standing stones', 20, 30, 50)
+    look(N4, r4, 'The causeway', 22, 12, 40)
+    N2.t.zones += [['The stone bridge', 32, 15, 47, 23], ['The Hollow Ravines', 0, 0, 79, 39]]
+    N3.t.zones += [['The Crystal Seams', 4, 2, 52, 30], ['The basin', 0, 30, 55, 59]]
+    N4.t.zones += [['The ring of stones', 6, 20, 42, 40], ["The Warden's Approach", 0, 0, 47, 63]]
 
     # ---- the ways between the sectors
     link(g, 'tidelight', [(33, 43), (34, 43)], (33, 46), 'upperlake', [(24, 63), (25, 63)], (25, 60))
     link(g, 'tidelight', [(191, 48), (191, 49)], (189, 48), 'timber', [(0, 27), (0, 28)], (2, 27))
     link(g, 'timber', [(95, 27), (95, 28)], (93, 27), 'nightfall', [(0, 27), (0, 28)], (2, 27))
-    link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'nightfall2', [(30, 43), (31, 43)], (30, 41))
-    link(g, 'nightfall2', [(63, 12), (63, 13)], (61, 12), 'nightfall3', [(0, 22), (0, 23)], (2, 22))
-    link(g, 'nightfall3', [(40, 0), (41, 0)], (40, 2), 'nightfall4', [(31, 43), (32, 43)], (31, 41))
-    link(g, 'nightfall4', [(31, 0), (32, 0)], (31, 2), 'warden', [(21, 31), (22, 31)], (21, 28))
+    link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'nightfall2', [(12, 39), (13, 39)], (12, 37))
+    link(g, 'nightfall2', [(79, 9), (79, 10)], (77, 9), 'nightfall3', [(0, 49), (0, 50)], (2, 49))
+    link(g, 'nightfall3', [(20, 0), (21, 0)], (20, 2), 'nightfall4', [(22, 63), (23, 63)], (22, 61))
+    link(g, 'nightfall4', [(23, 0), (24, 0)], (23, 2), 'warden', [(21, 31), (22, 31)], (21, 28))
     for (T, x, y) in ((E, 33, 43), (E, 34, 43), (E, 191, 48), (E, 191, 49), (U, 24, 63), (U, 25, 63),
                       (TR, 0, 27), (TR, 0, 28), (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28),
-                      (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31), (N2, 30, 43), (N2, 31, 43),
-                      (N2, 63, 12), (N2, 63, 13), (N3, 0, 22), (N3, 0, 23), (N3, 40, 0), (N3, 41, 0),
-                      (N4, 31, 43), (N4, 32, 43), (N4, 31, 0), (N4, 32, 0)):
+                      (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31), (N2, 12, 39), (N2, 13, 39),
+                      (N2, 79, 9), (N2, 79, 10), (N3, 0, 49), (N3, 0, 50), (N3, 20, 0), (N3, 21, 0),
+                      (N4, 22, 63), (N4, 23, 63), (N4, 23, 0), (N4, 24, 0)):
         assert T.F[y][x] in WALK, ('exit on a solid tile', T.key, x, y, T.F[y][x])
         assert (x, y) in REACH[T.key], ('cannot walk to the exit', T.key, x, y)
 
@@ -579,9 +583,9 @@ def build(g):
         for i, (x, y) in enumerate(spread([t for t in ground if not by_hollow(*t)], crawlers, 6)):
             enemies.append(['shade_crawler', key, x, y, i % 2 == 1])
     place('nightfall', N, rN, [(2, 27), (85, 6)], 7, 2)
-    place('nightfall2', N2, r2, [(30, 41), (61, 12)], 3, 4)
-    place('nightfall3', N3, r3, [(2, 22), (40, 2)], 4, 3)
-    place('nightfall4', N4, r4, [(31, 41), (31, 2)], 4, 3, hound=(31, 14))
+    place('nightfall2', N2, r2, [(12, 37), (77, 9)], 3, 4)
+    place('nightfall3', N3, r3, [(2, 49), (20, 2)], 4, 3)
+    place('nightfall4', N4, r4, [(22, 61), (23, 2)], 4, 3, hound=(24, 30))
     g['EVERLIGHT_ENEMIES'] = enemies
 
     for key, T in rooms.items():
