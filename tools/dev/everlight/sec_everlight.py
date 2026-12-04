@@ -41,6 +41,23 @@ def _trails(g, cls):
         cls[y * T_:(y + 1) * T_, lo * T_:(hi + 1) * T_] = 7
         for x in range(lo, hi + 1):
             g[y][x] = 'w'
+    # 4 Dec, Zachary: the east side "needs work, why does it turn purple?? the path to the forest also is just in
+    # the middle of an opening and goes up". The Deepwood clearing is grass like the rest of the valley (no night
+    # ground; Timber Reach, next door, is daylight), and the trail to Timber Reach runs east out of it into the
+    # trees to the map's east edge, instead of stopping in the open.
+    cls[cls == 10] = 2
+    for y in range(len(g)):
+        for x in range(len(g[0])):
+            if g[y][x] == 's':
+                g[y][x] = 'h'
+    stub = np.zeros(cls.shape, bool)
+    stub[40 * T_:48 * T_, 176 * T_:184 * T_] = True
+    cls[stub & (cls == 6)] = 2
+    for y in range(40, 48):
+        for x in range(176, 184):
+            if g[y][x] == 'p':
+                g[y][x] = 'h'
+    carve(g, cls, 179, 48, 191, 49, 6, 'p')
     spur = np.zeros(cls.shape, bool)
     spur[33 * T:46 * T, 49 * T:57 * T] = True
     spur[46 * T:47 * T, 49 * T:56 * T] = True
@@ -49,14 +66,14 @@ def _trails(g, cls):
         for x in range(49, 57):
             if g[y][x] == 'p' and (y < 46 or x < 56):
                 g[y][x] = 'h'
-g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear, night_path=npath,
+g, cls, canvas, clearm = base('everlight', 7, stair_boxes=STAIRS, bridge_boxes=BRIDGE, keep_clear=clear,
                               edit=_trails)
 # landing pad is ground-level
 pad = B.landing_pad(10, 7)
 canvas.alpha_composite(pad, (14 * T, 63 * T))
 ground_detail(canvas, cls, 7, clear=clearm)
 L = R.Layer()
-R.forest(L, cls, 7, night_mix=lambda x: min(1, max(0, (x / T - 118) / 50)))
+R.forest(L, cls, 7)            # 4 Dec: green all the way east (it used to turn to night pines past x 118)
 props(L, cls, 7, clear=clearm, grass=(1, 2, 3, 4))
 R.scatter(L, cls, [9], 0.12, lambda r: S.rock(r.randint(8, 30), r.randint(6, 18), ROCK, r.random()), 74)
 R.scatter(L, cls, [9], 0.05, lambda r: __import__("leafy").bush(r.randint(16, 24), r.randint(12, 16), __import__("leafy").DUSK, r.randrange(999)), 75)
@@ -139,7 +156,7 @@ H, W = cls.shape
 rr = random.Random(5)
 ys, xs = np.nonzero(cls[::12, ::12] == 10)
 PATHNIGHT = None
-for _ in range(60):
+for _ in range(60 if len(ys) else 0):    # (none since 4 Dec: the ravine's night ground is grass)
     i = rr.randrange(len(ys)); lights.append((int(xs[i] * 12), int(ys[i] * 12), 18, (80, 200, 190), 0.18))
 canvas = R.add_lights(canvas, lights)
 save(canvas, 'everlight_falls', g, L)
