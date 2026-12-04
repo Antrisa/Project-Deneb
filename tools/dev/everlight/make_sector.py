@@ -23,13 +23,28 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
         sl = (slice(int(y0 * 24), int(y1 * 24)), slice(int(x0 * 24), int(x1 * 24)))
         sub = cls[sl]; sub[sub == 7] = 14
         sub[(sub != 14)] = 6
-    img = R.paint_ground(cls, seed, night)
+    # 4 Dec, Zachary: "there is dirt under the bridge". The water used to stop at a bridge, so the painter drew a
+    # bank (earth and a shoreline) along its underside. Now the water is painted on under the bridge (the bridge
+    # counts as water for the ground and its edges), the planks go over it, and the bridge casts a shadow on the water.
+    for box in bridge_boxes:
+        _wet_under(cls, box, g)
+    deck = _decks(cls, stair_boxes)
+    wcls = cls.copy()
+    wcls[deck] = 7
+    img = R.paint_ground(wcls, seed, night)
     if night_path is not None:
         nm = night_path(cls)
         img[nm] = (img[nm].astype(int) * np.array([0.72, 0.74, 0.86])).astype(np.uint8)
-    img = R.edges(img, cls, seed, night)
-    img = R.falls(img, cls, seed)
+    img = R.edges(img, wcls, seed, night)
+    img = R.falls(img, wcls, seed)
     img = R.bridges(img, cls)
+    under = np.zeros(cls.shape, bool)
+    for k in range(1, 7):
+        under |= np.roll(deck, k, axis=0)
+    for k in range(1, 4):
+        under |= np.roll(deck, k, axis=1)
+    under &= (cls == 7)
+    img[under] = (img[under].astype(np.float32) * np.array([0.6, 0.62, 0.7])).astype(np.uint8)
     img = R.stairs(img, stair_boxes)
     canvas = Image.fromarray(img).convert('RGBA')
     global LAST_CLS
@@ -38,6 +53,58 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     for (x0, y0, x1, y1) in keep_clear:
         clear[int(y0 * 24):int(y1 * 24), int(x0 * 24):int(x1 * 24)] = True
     return g, cls, canvas, clear
+
+def _decks(cls, stair_boxes=()):
+    """The bridge and boardwalk pixels that stand over water: class 14 that touches the water (the plan also has stray
+    lines of 14 inside its stairs, which stay as they are). Gaps of a few pixels between a deck's planks in the plan
+    (Upper Lake's stream bridge was four strips with grass between) are filled in as deck. Changes cls in place."""
+    import math
+    b = cls == 14
+    for (x0, y0, x1, y1) in stair_boxes:
+        b[int(y0 * 24):int(math.ceil(y1 * 24)), int(x0 * 24):int(math.ceil(x1 * 24))] = False
+    lab, n = nd.label(b)
+    if not n:
+        return b
+    near = nd.binary_dilation(cls == 7, iterations=2)
+    wet = np.isin(lab, np.unique(lab[near & b]))
+    wet &= b
+    fill = nd.binary_closing(wet, np.ones((1, 9), bool)) | nd.binary_closing(wet, np.ones((9, 1), bool))
+    fill &= ~wet & (cls != 7)
+    cls[fill] = 14
+    return wet | fill
+
+
+def _wet_under(cls, box, g, reach=30):
+    """Close the water up to the bridge deck: the plan's paths run a few pixels past the bridge box, which left a
+    strip of bank between the deck and the river on each side. Column by column (row by row for a bridge running
+    north-south), whatever lies between the deck and the nearest water within reach becomes water, on water and
+    bridge tiles only (a path tile beside the river stays dry)."""
+    def wet_tile(x, y):
+        return g[y // 24][x // 24] in 'wb'
+    x0, y0, x1, y1 = (int(v * 24) for v in box)
+    H, W = cls.shape
+    horiz = (x1 - x0) >= (y1 - y0)
+    if horiz:
+        for x in range(max(x0, 0), min(x1, W)):
+            col = cls[:, x]
+            for a, b, step in ((y0 - 1, max(y0 - reach, 0) - 1, -1), (y1, min(y1 + reach, H), 1)):
+                ys = list(range(a, b, step))
+                hit = next((i for i, y in enumerate(ys) if col[y] == 7), None)
+                if hit:
+                    for y in ys[:hit]:
+                        if col[y] != 14 and wet_tile(x, y):
+                            col[y] = 7
+    else:
+        for y in range(max(y0, 0), min(y1, H)):
+            row = cls[y]
+            for a, b, step in ((x0 - 1, max(x0 - reach, 0) - 1, -1), (x1, min(x1 + reach, W), 1)):
+                xs = list(range(a, b, step))
+                hit = next((i for i, x in enumerate(xs) if row[x] == 7), None)
+                if hit:
+                    for x in xs[:hit]:
+                        if row[x] != 14 and wet_tile(x, y):
+                            row[x] = 7
+
 
 def carve(g, cls, x0, y0, x1, y1, code, ch):
     """Paint tiles x0..x1, y0..y1 (inclusive) of the plan as one class: cls pixels and the tile grid."""

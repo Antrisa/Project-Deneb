@@ -589,6 +589,8 @@ const LOOKS = {
 	"Signpost": ["Arrows carved in Wren's hand: UPPER LAKE. TIMBER REACH. THE SHUTTLE. THE GREEN.", "Someone has added a small one underneath, pointing nowhere in particular: HOME."],
 	"The village garden": ["Cabbages, leeks, beans and squash, grown for everyone. The scarecrow wears one of Moro's old shirts."],
 	"A kitchen garden": ["A fenced kitchen garden: beans up their poles, leeks and cabbages in neat rows."],
+	"The community gardens": ["Plots anyone can work: lettuce, carrots, cabbages, squash, beans and a row of sunflowers turned to the sun that never quite rises.", "A slate on the gate lists whose turn it is to water. Garo's name has been rubbed out and written back in several times."],
+	"The garden shed": ["The community gardens' shed. Rakes, hoes and spades on pegs, each with a name burned into the handle, and a water barrel by the door."],
 	"The falls": ["The falls come down off the high lake in one long white rope. The spray glows in the half-light."],
 	"Flower Hill": ["Sun-lilies and ember asters, all leaning the same way: toward a sun that never quite rises."],
 	# The mess hall, common room and shops rebuilt in the promenade style (tools/public_rooms.py, 24 Nov)

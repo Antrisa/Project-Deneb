@@ -18,6 +18,7 @@ looked at. Everything is straight-edged or at 45 degrees, nothing round.
 import random
 import numpy as np
 from PIL import Image
+from scipy import ndimage as nd
 from creatures3 import Spr, P, R
 import buildings3 as B3
 from buildings2 import (tex, pat_flat, ROOF_RED, ROOF_SLATE, ROOF_TEAL, ROOF_TURF, WALL_SAGE, WALL_BLUE, WALL_CREAM,
@@ -129,6 +130,26 @@ def hen_house():
     tex(s, STONE, R(4, 61, 79, 66), pat_stones2(5), k=2)
     for x, y in ((12, 54), (66, 56)):                       # straw poking out
         s.px([(x, y), (x + 1, y - 1), (x + 2, y)], STRAW[3])
+    return s.image()
+
+
+def garden_shed():
+    """The community gardens' shed: teal boards under a mossy roof, tools by the door, a water barrel."""
+    s = Spr(84, 72)
+    tex(s, ROOF_TURF, P([(7, 10), (76, 10), (81, 34), (2, 34)]), B3.pat_shingles2(9, 6, 7), k=3)
+    B3.eave(s, 1, 82, 34, ROOF_TURF, thick=3, under=4)
+    tex(s, WALL_SAGE, R(6, 39, 77, 60), pat_boards2(6, 8), k=3)
+    B3.shade_band(s, 6, 77, 39, 6, 0.45)
+    outline_box(s, 32, 43, 47, 60, DARKWOOD[0])                      # the door: boards and a Z-brace
+    tex(s, WOOD, R(32, 43, 47, 60), pat_boards2(4), k=2)
+    for k in range(13):
+        s.px([(33 + k, 58 - k)], DARKWOOD[1])
+    s.rect(33, 46, 46, 46, DARKWOOD[1]); s.rect(33, 57, 46, 57, DARKWOOD[1]); s.px([(44, 52)], (230, 200, 120))
+    for i, x in enumerate((14, 19, 24)):                    # a rake, a hoe and a spade against the wall
+        s.rect(x, 41, x, 59, DARKWOOD[3])
+        s.rect(x - 2, 41, x + 2, 42, METAL[2 + i % 2])
+    barrel(s, 58, 46)
+    tex(s, STONE, R(4, 61, 79, 66), pat_stones2(8), k=2)
     return s.image()
 
 
@@ -307,7 +328,8 @@ def scarecrow():
 
 
 def crop(kind, seed=0):
-    """One plant of the garden: cabbage, leeks, beans on a pole, or squash."""
+    """One plant of the garden: cabbage, leeks, beans on a pole, squash, carrots, lettuce, a sunflower or cut
+    flowers."""
     rnd = random.Random(seed)
     s = Spr(22, 30)
     if kind == 'cabbage':
@@ -320,13 +342,39 @@ def crop(kind, seed=0):
             s.rect(x, 18, x + 1, 26, (210, 220, 190))
             for k in range(6):
                 s.px([(x - k // 2, 17 - k), (x + 1 + k // 2, 17 - k)], LEAF[3 if k < 3 else 2])
-    elif kind == 'beans':
-        s.rect(10, 0, 11, 27, DARKWOOD[3]); s.rect(11, 0, 11, 27, DARKWOOD[1])
-        for y in range(2, 26, 4):
-            side = 1 if (y // 4) % 2 else -1
-            s.px([(10 + side * 2, y), (10 + side * 3, y + 1), (10 + side * 2, y + 2)], LEAF[3])
-            if rnd.random() < 0.4:
-                s.px([(10 + side * 4, y + 2), (10 + side * 4, y + 3)], (120, 170, 70))
+    elif kind == 'beans':                      # a pale cane with the vine wound up it, leaves both sides, a few pods
+        s.rect(10, 0, 11, 27, (196, 170, 120)); s.rect(11, 0, 11, 27, (150, 124, 84))
+        for y in range(1, 25, 3):
+            side = 1 if (y // 3) % 2 else -1
+            lx = 10 + side * 3 if side > 0 else 10 + side * 3 - 1
+            s.rect(lx, y, lx + 2, y + 2, LEAF[2]); s.px([(lx + 1, y), (lx + (2 if side > 0 else 0), y + 1)], LEAF[4])
+            s.px([(10 + (2 if side > 0 else -1), y + 1)], LEAF[3])
+            if rnd.random() < 0.45:
+                px = 10 + side * 6 if side > 0 else 10 + side * 5
+                s.rect(px, y + 1, px, y + 4, (130, 180, 80))
+    elif kind == 'carrot':
+        for dx in (-5, 0, 5):
+            x = 10 + dx
+            s.px([(x, 24), (x + 1, 24)], (236, 130, 50))
+            for k in range(7):
+                s.px([(x - k // 2, 23 - k), (x + 1 + (k + 1) // 2, 23 - k)], LEAF[4] if k > 4 else LEAF[3])
+    elif kind == 'lettuce':
+        tex(s, [(30, 80, 40), (90, 160, 70), (140, 206, 96), (180, 230, 130), (220, 250, 180)],
+            P([(5, 19), (9, 15), (13, 15), (17, 19), (17, 23), (14, 26), (8, 26), (5, 23)]), pat_flat(2), k=3)
+        s.px([(10, 19), (11, 20), (12, 19)], (220, 250, 180))
+    elif kind == 'sunflower':
+        s.rect(10, 8, 11, 27, (70, 120, 50)); s.px([(8, 18), (7, 17), (13, 15), (14, 14)], LEAF[3])
+        tex(s, [(120, 80, 10), (220, 160, 30), (250, 206, 60), (255, 230, 120), (255, 246, 190)],
+            P([(7, 1), (14, 1), (18, 5), (18, 9), (14, 13), (7, 13), (3, 9), (3, 5)]), pat_flat(3), k=2)
+        s.rect(8, 5, 13, 9, (96, 60, 30)); s.px([(9, 6), (11, 7)], (140, 90, 40))
+    elif kind == 'flowers':                    # a clump of leaves with blooms held up on stems above it
+        tex(s, LEAF, P([(3, 23), (7, 19), (15, 19), (19, 23), (17, 27), (5, 27)]), pat_flat(3), k=3)
+        for (x, y) in ((5, 12), (10, 9), (15, 12), (7, 16), (13, 15), (17, 17), (3, 18)):
+            c = FLOWERS[rnd.randrange(len(FLOWERS))]
+            s.rect(x, y + 2, x, 21, (70, 120, 50))
+            s.px([(x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)], c)
+            s.px([(x - 1, y - 1), (x + 1, y + 1)], tuple(int(v * 0.75) for v in c))
+            s.px([(x, y)], (255, 236, 150))
     else:  # squash
         tex(s, LEAF, P([(2, 20), (7, 15), (12, 17), (16, 14), (20, 19), (18, 24), (4, 24)]), pat_flat(3), k=3)
         tex(s, [(110, 50, 20), (196, 100, 40), (236, 150, 60), (250, 196, 110), (255, 230, 170)],
@@ -367,6 +415,7 @@ BUILDINGS = [
     ('cott_w', cottage_north, 56.0, 43, 0),
     ('cott_e', cottage_east, 101.0, 31, 0),
     ('cott_l', cottage_lane, 80.0, 61, 0),
+    ('shed', garden_shed, 95.0, 64, 0),
 ]
 # Fenced gardens: (x0, y0, x1, y1) tiles inclusive, the fence on the edge; the beds inside. All solid.
 GARDENS = [
@@ -374,6 +423,16 @@ GARDENS = [
     ('A kitchen garden', (60, 35, 63, 39), 'beans leek cabbage', False),
     ('A kitchen garden', (84, 56, 88, 60), 'cabbage squash beans', False),
 ]
+# The community gardens (allotments): (title, (x0, y0, x1, y1) tiles inclusive, beds, gate side). The fence runs
+# round the edge; inside, beds of soil (each its own crop) between grass walkways. All solid.
+#   beds: list of ((bx0, by0, bx1, by1), crop)
+ALLOTMENTS = [
+    ('The community gardens', (76, 37, 89, 40), [((77, 38, 78, 39), 'beans'), ((80, 38, 81, 39), 'sunflower'),
+                                                 ((83, 38, 84, 39), 'carrot'), ((86, 38, 88, 39), 'flowers')], 'top'),
+    ('The community gardens', (97, 58, 107, 64), [((98, 59, 101, 60), 'lettuce'), ((103, 59, 106, 60), 'cabbage'),
+                                                  ((98, 62, 101, 63), 'carrot'), ((103, 62, 106, 63), 'squash')], 'bottom'),
+]
+
 # The village square: flagstones round the campfire and the well (tile polygon, cut at 45 degrees), the hall's
 # forecourt, and paths joining it to the lane above (through the gap in the bank) and to the storehouse.
 GREEN = [(60, 69), (72, 69), (74, 71), (74, 77), (72, 79), (60, 79), (58, 77), (58, 71)]
@@ -404,7 +463,7 @@ PIECES = [
     ('planter', 74, 70, {}, None),
 ]
 LAMPS = [(57, 69), (73, 69), (56, 79), (74, 79), (62, 62), (76, 62), (60, 53), (70, 48), (82, 63), (88, 66),
-         (100, 66), (73, 34), (86, 37), (87, 27), (52, 57), (37, 54)]
+         (100, 66), (73, 34), (91, 37), (87, 27), (52, 57), (37, 54)]
 SIZES = {'well': 2, 'cart': 2, 'woodpile': 2, 'stores': 2, 'bench': 1, 'planter': 1, 'sign': 1, 'washing': 0}
 
 
@@ -432,6 +491,8 @@ def solid_tiles():
         out.append(dict(name=kind, tiles=tiles, look=title))
     for title, (x0, y0, x1, y1), _, _ in GARDENS:
         out.append(dict(name='garden', tiles=[(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)], look=title))
+    for title, (x0, y0, x1, y1), _, _ in ALLOTMENTS:
+        out.append(dict(name='allotment', tiles=[(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)], look=title))
     for (x, y) in LAMPS:
         out.append(dict(name='lamp', tiles=[(x, y)], look=None))
     return out
@@ -442,8 +503,96 @@ def all_boxes():
     boxes = []
     for e in solid_tiles():
         xs = [t[0] for t in e['tiles']]; ys = [t[1] for t in e['tiles']]
-        boxes.append((min(xs) - 1, min(ys) - 2, max(xs) + 2, max(ys) + 1))
+        boxes.append((min(xs) - 1, min(ys) - 2, max(xs) + 2, max(ys) + 2))
     return boxes
+
+
+# ------------------------------------------------------------------ the streets: smoothed and cobbled
+# 4 Dec, Zachary (circling the junctions by the market stall and the gap down to the square): "fix some of the
+# highlighted sharp pathing, add some more of that cobblestone pathing". The plan's lanes meet at square corners, and
+# the paths added to reach the square were plain rectangles. Inside the village core the paths are now smoothed (every
+# inside corner filled and every outside corner cut, at 45 degrees) and cobbled; the trails out of the village stay
+# dirt, the cobbles thinning out as they leave.
+CORE = (36, 24, 100, 82)                  # tiles x0, y0, x1, y1
+COBBLE = [(66, 54, 50), (100, 86, 76), (128, 112, 96), (154, 138, 118), (182, 166, 142)]
+
+
+def _oct_grow(m, r):
+    """m grown by an octagon of radius r px (r across, 1.4 r along the diagonals): straight and 45-degree edges."""
+    cheb = nd.distance_transform_cdt(~m, metric='chessboard')
+    taxi = nd.distance_transform_cdt(~m, metric='taxicab')
+    return (cheb <= r) & (taxi <= int(1.4 * r))
+
+
+def tidy_streets(g, cls, box=CORE, fill=22, cut=10, keep_out=()):
+    """Smooth the paths inside box: a closing fills the inside corners of every junction and bend (only over grass),
+    then an opening cuts the outside corners."""
+    x0, y0, x1, y1 = box
+    sl = (slice(y0 * T, (y1 + 1) * T), slice(x0 * T, (x1 + 1) * T))
+    sub = cls[sl]
+    grass = np.isin(sub, (1, 2, 3, 4))
+    for (a, b, c, d) in keep_out:                 # not round the stairs and the bridge
+        grass[max(0, int((b - y0) * T) - 12):max(0, int((d - y0) * T) + 12), max(0, int((a - x0) * T) - 12):max(0, int((c - x0) * T) + 12)] = False
+    P = sub == 6
+    closed = ~_oct_grow(~_oct_grow(P, fill), fill)
+    sub[closed & ~P & grass] = 6
+    P = sub == 6
+    opened = _oct_grow(~_oct_grow(~P, cut), cut)
+    sub[P & ~opened] = 1
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            share = (cls[y * T:(y + 1) * T, x * T:(x + 1) * T] == 6).mean()
+            if g[y][x] in 'ghit' and share > 0.5:
+                g[y][x] = 'p'
+            elif g[y][x] == 'p' and share < 0.3:
+                g[y][x] = 'g'
+
+
+def cobble(canvas, cls, box=CORE, keep_out=(), seed=5):
+    """Cobbles over the paths inside box: courses of small stones, each lit on its top and left and shaded on its
+    bottom and right, set in dark earth, the path's own edge left as it is. Towards the edge of box more and more
+    stones are missing, so the cobbles give way to the dirt trails."""
+    x0, y0, x1, y1 = box
+    X0, Y0, X1, Y1 = x0 * T, y0 * T, (x1 + 1) * T, (y1 + 1) * T
+    P = cls[Y0:Y1, X0:X1] == 6
+    inner = P & (nd.distance_transform_cdt(P, metric='chessboard') >= 3)
+    for (a, b, c, d) in keep_out:
+        inner[max(0, int(b * T) - Y0 - 4):max(0, int(d * T) - Y0 + 4), max(0, int(a * T) - X0 - 4):max(0, int(c * T) - X0 + 4)] = False
+    a_ = np.array(canvas.convert('RGB')).astype(np.int16)
+    view = a_[Y0:Y1, X0:X1]
+    hh, ww = P.shape
+    rnd = random.Random(seed)
+    joint = (78, 58, 44)
+    cy = 0
+    while cy < hh:
+        ch = rnd.randint(7, 9)
+        x = -rnd.randint(0, 10)
+        while x < ww:
+            w = rnd.randint(7, 13)
+            ya, yb, xa, xb = cy, min(cy + ch, hh), max(0, x), min(x + w, ww)
+            x += w
+            if xb - xa < 3 or yb - ya < 3:
+                continue
+            m = inner[ya:yb, xa:xb]
+            if not m.any():
+                continue
+            ex = min((xa + xb) / 2, ww - (xa + xb) / 2, (ya + yb) / 2, hh - (ya + yb) / 2) / T    # tiles from the edge
+            if rnd.random() < (0.04 + max(0.0, (3.0 - ex) / 3.0) * 0.9):
+                continue
+            t = rnd.choice((1, 2, 2, 3))
+            st = np.empty((yb - ya, xb - xa, 3), np.int16); st[:] = COBBLE[t]
+            st[0, :] = COBBLE[min(4, t + 1)]; st[:, 0] = COBBLE[min(4, t + 1)]
+            st[-2, :] = COBBLE[t - 1]; st[:, -2] = COBBLE[t - 1]
+            st[-1, :] = joint; st[:, -1] = joint
+            if rnd.random() < 0.3:
+                st[1 + rnd.randrange(max(1, yb - ya - 3)), 1 + rnd.randrange(max(1, xb - xa - 3))] = COBBLE[min(4, t + 1)]
+            if rnd.random() < 0.12:                       # moss in a joint
+                st[-1, :min(4, xb - xa)] = (70, 100, 52)
+            region = view[ya:yb, xa:xb]
+            region[m] = st[m]
+        cy += ch
+    a_[Y0:Y1, X0:X1] = view
+    canvas.paste(Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8)).convert('RGBA'))
 
 
 FLAG = [(64, 58, 60), (100, 90, 84), (130, 120, 108), (156, 146, 130), (184, 174, 156)]       # warm sandstone
@@ -505,9 +654,26 @@ def paint_square(canvas):
     canvas.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA'))
 
 
-def place(L, canvas, lights, put):
-    """Draw it all: the square's flagstones and the garden beds onto the ground, then buildings and pieces into the
-    layer L."""
+def fence_box(L, x0, y0, x1, y1, gate_side='bottom'):
+    """A rail fence round the edge of tiles x0..x1, y0..y1, with a closed gate in the middle of the top or bottom."""
+    gx = (x0 + x1) // 2
+    gy = y1 if gate_side == 'bottom' else y0
+    for x in range(x0, x1 + 1):
+        for y in (y0, y1):
+            if y == gy and x == gx:
+                L.add(gate(), x * T + 12, y * T + 23)
+            else:
+                L.add(fence_h(end=(x == x1)), x * T + 12, y * T + 23)
+    for y in range(y0 + 1, y1):
+        for x in (x0, x1):
+            L.add(fence_v(), x * T + 3 + (0 if x == x0 else 18), y * T + 23)
+
+
+def place(L, canvas, lights, put, cls=None, keep_out=()):
+    """Draw it all: the cobbled streets, the square's flagstones and the garden beds onto the ground, then buildings
+    and pieces into the layer L."""
+    if cls is not None:
+        cobble(canvas, cls, CORE, keep_out)
     paint_square(canvas)
     for _, (x0, y0, x1, y1), crops, _ in GARDENS:
         paint_beds(canvas, x0 + 1, y0 + 1, x1 - 1, y1 - 1, seed=x0 * 7 + y0)
@@ -534,6 +700,13 @@ def place(L, canvas, lights, put):
         for y in range(y0 + 1, y1):
             for x in (x0, x1):
                 L.add(fence_v(), x * T + 3 + (0 if x == x0 else 18), y * T + 23)
+    for title, (x0, y0, x1, y1), beds, gate_side in ALLOTMENTS:
+        for (bx0, by0, bx1, by1), kind in beds:
+            paint_beds(canvas, bx0, by0, bx1, by1, seed=bx0 * 5 + by0)
+            for y in range(by0, by1 + 1):
+                for x in range(bx0, bx1 + 1):
+                    L.add(crop(kind, x * 13 + y * 7), x * T + 12, y * T + 20)
+        fence_box(L, x0, y0, x1, y1, gate_side)
     for kind, x, y, args, title in PIECES:
         fx = x * T + (SIZES.get(kind, 1) or 1) * T / 2
         fy = y * T + 22

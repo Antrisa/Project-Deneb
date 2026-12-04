@@ -86,6 +86,7 @@ def _edit(g, cls):
     tiles = gm.reshape(len(g), T, len(g[0]), T).mean(axis=(1, 3)) > 0.5
     for y, x in zip(*np.nonzero(tiles)):
         g[y][x] = 'p'
+    V.tidy_streets(g, cls, keep_out=STAIRS + BRIDGE)   # the village's junctions and bends at 45 degrees (village.py)
     cm = np.zeros(cls.shape, bool)
     for (x0, y0, x1, y1) in COPSE_CLEAR:
         cm[max(0, int(y0 * T)):int(y1 * T), max(0, int(x0 * T)):int(x1 * T)] = True
@@ -165,7 +166,7 @@ def campfire():
     return _grade(_reshade(_outline(im)))
 fp = campfire(); L.add(fp, 68.5 * T, 72.3 * T)
 lights.append((int(68.5 * T), int(71.2 * T), 72, (255, 150, 60), 0.5))
-V.place(L, canvas, lights, put)      # 4 Dec: the meeting hall, storehouse, hen house, smokehouse, three cottages, gardens
+V.place(L, canvas, lights, put, cls, STAIRS + BRIDGE)      # 4 Dec: the meeting hall, storehouse, hen house, smokehouse, three cottages, gardens
 put(B2.ilvessa_hull(), 75, 81, 33, 8, name='ilvessa')
 put(B2.garo_house()[0], 84, 88, 25, -22, name='garo')
 put(B2.wren_house()[0], 90, 94, 33, 8, name='wren')

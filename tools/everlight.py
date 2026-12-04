@@ -91,6 +91,7 @@ HOUSES = {
     'cott_w': ("The west cottage", "Built for settlers who never came down."),
     'cott_e': ("The east cottage", "Its family went back up on the last shuttle before the storm."),
     'cott_l': ("The lane cottage", "Kept ready for whoever comes next."),
+    'shed': ("The garden shed", "Tools for the community gardens."),
 }
 
 
@@ -474,7 +475,7 @@ def build(g):
                                                   ("14:00", out(58, 59), "r", "work"), ("18:00", seat["Tav'rin"], "d", "eat"),
                                                   ("19:00", out(64, 74), "r", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
         # Sunday Corvin counts the week's takings in his loft, then sees what Moro's selling
-        "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("13:00", out(49, 69), "u", "eat"),
+        "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("13:00", out(65, 77), "u", "eat"),
                                            ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]),
                    ({"days": [5]}, "23:00", None)],
         "Garo": [({"days": [5]}, "23:00", None)],
