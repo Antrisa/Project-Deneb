@@ -28,6 +28,9 @@ var on_leave: Callable = Callable()
 var tab := 0
 var selling := false
 var picked := -1                   # index into the current slot list
+# The row picked on a list tab (trade goods, systems, augments): its details show on the right before you buy.
+# Zachary, 5 Dec: "i cant select diffrent augemtns to see what they do befor ebuying".
+var list_picked := -1
 var status := ""
 var screen: ShipScreen
 
@@ -87,6 +90,9 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		return
 	var action: String = id.get_slice("/", 0)
 	var raw: String = id.get_slice("/", 1) if id.contains("/") else "0"
+	if id.contains("@"):                         # a list row's button: "<action>/<arg>@<row>" picks the row too
+		list_picked = int(id.get_slice("@", 1))
+		raw = raw.get_slice("@", 0)
 	_act(action, raw if action == "augbuy" else int(raw))
 
 
@@ -145,11 +151,16 @@ func _act(action: String, arg) -> void:
 		"tab":
 			tab = int(arg)
 			picked = -1
+			list_picked = -1
 			world.sfx("click")
 		"mode":
 			selling = not selling
 			picked = -1
+			list_picked = -1
 			world.sfx("click")
+		"lpick":
+			list_picked = int(arg)
+			world.sfx("click", 1.3, -6.0)
 		"slot":
 			picked = int(arg)
 			world.sfx("click", 1.3, -6.0)
@@ -172,6 +183,8 @@ func _act(action: String, arg) -> void:
 				status = "One drone part. You have %d. (Drones come later.)" % int(world.drone_parts)
 		"good", "goodall":
 			_trade(int(arg), action == "goodall")
+			if action == "goodall":
+				list_picked = -1                  # (that row is gone; the ones below move up)
 		"sysbuy":
 			var offers: Array = _system_offers()
 			var k: int = int(arg)
@@ -193,6 +206,7 @@ func _act(action: String, arg) -> void:
 			if k2 >= 0 and k2 < world.augments.size():
 				var a2: String = world.augments[k2]
 				world.augments.remove_at(k2)
+				list_picked = -1                  # (the rows below it move up)
 				world._money(int(ShipData.AUGMENTS[a2]["price"]) / 2, "Sold an augment")
 				world.sfx("coin")
 				status = "Sold the %s." % str(ShipData.AUGMENTS[a2]["name"]).to_lower()
@@ -414,7 +428,14 @@ func _paint_list() -> void:
 	for i in range(mini(12, rows.size())):
 		var row: Array = rows[i]
 		var r := Rect2(56 + (i / 6) * 208, 84 + (i % 6) * 19, 204, 17)
-		s.frame(r, Color("f0ede4"), Color("d0c9bb"))
+		# the whole row picks it (its buttons, drawn after, still buy or sell); the picked row is shaded like a tab
+		s.hit("lpick/%d" % i, r)
+		if i == list_picked:
+			s.frame(r, Color("f3dcc4"), OCHRE)
+		else:
+			s.frame(r, Color("f0ede4"), Color("d0c9bb"))
+			if s.hovering(r):
+				s.outline(r, Color("c9a78a"))
 		var tx: float = r.position.x + 6
 		if tex != null and str(row[2]) != "" and ItemData.ITEMS.has(row[2]):
 			var cell: int = tex.get_height()
@@ -428,13 +449,52 @@ func _paint_list() -> void:
 		s.text_right(r.end.x - bw - 4, r.position.y + 4, str(row[1]), "micro", OCHRE)
 		var bx: float = r.end.x - bw
 		for b in buttons:
-			s.button(str(b[0]), Rect2(bx, r.position.y + 1, 36, 15), str(b[1]), false, "micro", bool(b[2]))
+			s.button("%s@%d" % [str(b[0]), i], Rect2(bx, r.position.y + 1, 36, 15), str(b[1]), false, "micro", bool(b[2]))
 			bx += 38.0
+
+
+# The picked row on a list tab: what it is, what it does, and what it costs here.
+func _paint_list_details(r: Rect2) -> void:
+	var s := screen
+	var title := ""
+	var facts: Array = []          # short lines in capitals, under the heading
+	var about := ""
+	match TABS[tab]:
+		"Trade goods":
+			var g: Array = _goods()[list_picked]
+			var it: Dictionary = ItemData.ITEMS.get(g[0], {})
+			title = str(it.get("name", g[0]))
+			facts = [("SELLS FOR %d" if selling else "COSTS %d") % int(g[1]), "YOU HAVE %d" % int(g[2])]
+			about = str(it.get("desc", ""))
+		"Systems":
+			var o: Array = _system_offers()[list_picked]
+			title = str(ShipData.SYSTEM_LABELS[o[0]])
+			facts = ["LEVEL %d TO %d" % [int(o[1]), int(o[1]) + 1], "COSTS %d, NO PARTS" % int(o[2])]
+			about = str(ShipData.SYSTEM_ABOUT.get(o[0], ""))
+		"Augments":
+			var a: String = str(world.augments[list_picked] if selling else stock.get("augments", [])[list_picked])
+			var aug: Dictionary = ShipData.AUGMENTS[a]
+			title = str(aug["name"])
+			if selling:
+				facts = ["SELLS FOR %d" % (int(aug["price"]) / 2)]
+			else:
+				facts = ["COSTS %d" % int(round(int(aug["price"]) * float(stock.get("markup", 1.0))))]
+				if world.augments.has(a):
+					facts.append("ALREADY ON YOUR SHIP")
+			facts.append("AUGMENTS: %d OF %d" % [world.augments.size(), ShipData.AUGMENT_SLOTS])
+			about = str(aug["desc"])
+	s.panel(r, "blaster", title)
+	for i in range(facts.size()):
+		s.text(486, 112 + i * 14, str(facts[i]), "micro", OCHRE if i == 0 else INK)
+	s.wrap_text(486, 112 + facts.size() * 14 + 8, 219, about, "label", MUTED)
 
 
 func _paint_details(slots: Array) -> void:
 	var s := screen
 	var r := Rect2(476, 84, 239, 200)
+	if TABS[tab] in LIST_TABS and list_picked >= 0 and list_picked < _list().size():
+		_paint_list_details(r)
+		return
 	if TABS[tab] in LIST_TABS:
 		s.panel(r, "blaster", str(TABS[tab]))
 		var hint: String = ""
@@ -443,15 +503,10 @@ func _paint_details(slots: Array) -> void:
 				hint = "Sell salvage from your bag. This store pays %s." % _pay_words() if selling \
 						else "Goods for the station: parts for ship repairs and machines. Switch to Selling to sell your salvage here."
 			"Systems":
-				hint = "Out here they'll fit a system level for Scrip alone, no parts, at a steep price. Freya does it cheaper with parts." \
+				hint = "Out here they'll fit a system level for Scrip alone, no parts, at a steep price. Freya does it cheaper with parts. Click one to see what it does." \
 						if not selling else "Nothing to sell here."
 			"Augments":
-				hint = "Small fittings that stay on your ship: %d at most (you have %d). Hover a row's name to compare; they sell back for half." % [ShipData.AUGMENT_SLOTS, world.augments.size()]
-				var lines: Array = []
-				for a in (world.augments if selling else stock.get("augments", [])):
-					lines.append("%s: %s" % [str(ShipData.AUGMENTS[a]["name"]), str(ShipData.AUGMENTS[a]["desc"])])
-				if not lines.is_empty():
-					hint = "\n".join(lines) + "\n\nYou have %d of %d." % [world.augments.size(), ShipData.AUGMENT_SLOTS]
+				hint = "Small fittings that stay on your ship: %d at most (you have %d). They sell back for half.\n\nClick one to see what it does." % [ShipData.AUGMENT_SLOTS, world.augments.size()]
 		s.wrap_text(486, 114, 219, hint, "label", MUTED)
 		return
 	if picked < 0 or picked >= slots.size():
