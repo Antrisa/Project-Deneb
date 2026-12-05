@@ -2020,6 +2020,11 @@ func _pick_weapon(i: int) -> void:
 	if _eff(sys, "weapons") < cost:
 		_add_power("weapons")
 	selected = i if selected != i else -1
+	if selected == i:
+		# picking a gun drops its old aim, so it holds fire until you click a room (Zachary, 5 Dec: "selecting the
+		# weapon should clear the target until you reclick somthing"; it used to fire at the old room meanwhile)
+		w["target"] = ""
+		w.erase("aim_a")
 	beam_start = Vector2(-1, -1)
 	drone_selected = false
 	crew_sel = -1
@@ -2111,6 +2116,9 @@ func _click(id: String, p: Vector2, button: int) -> void:
 				_pop(p, "Click the drone first", DIM)
 			return
 	if right:
+		if selected >= 0 and selected < weapons.size():
+			weapons[selected]["target"] = ""       # right click with a gun picked: no target (Zachary, 5 Dec)
+			weapons[selected].erase("aim_a")
 		selected = -1
 		beam_start = Vector2(-1, -1)
 		drone_selected = false
@@ -4480,7 +4488,8 @@ func _paint_status() -> void:
 	s.shift(Vector2.ZERO)
 	if result != "" and result != "done":
 		var box := Rect2(roundf(screen.page.x / 2.0 - 150.0), roundf(MY_WIN.get_center().y - 17.0), 300, 34)
-		s.frame(box, Color("f8f7f1"))
+		if not calm:
+			s.frame(box, Color("f8f7f1"))      # (after a win the banner sits lower, below; this one was left empty)
 		var tone := OCHRE
 		if result == "won":
 			tone = Color("3f7a4c")
