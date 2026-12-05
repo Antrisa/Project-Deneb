@@ -1,0 +1,671 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "kiss": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        160,
+        160,
+        150,
+        150,
+        420,
+        150,
+        180,
+        180
+      ],
+      "loop": false
+    },
+    "luggage": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        390,
+        290,
+        340,
+        380
+      ],
+      "loop": true
+    },
+    "bell": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        340,
+        250,
+        270,
+        330
+      ],
+      "loop": true
+    },
+    "sweep": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        300,
+        280,
+        300,
+        280
+      ],
+      "loop": true
+    },
+    "rub_neck": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        340,
+        260,
+        310,
+        430
+      ],
+      "loop": true
+    },
+    "nudge_duffel": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        390,
+        280,
+        280,
+        540
+      ],
+      "loop": false
+    },
+    "fitting": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        420,
+        270,
+        320,
+        450
+      ],
+      "loop": true
+    },
+    "straighten_collar": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        360,
+        260,
+        280,
+        520
+      ],
+      "loop": true
+    },
+    "read_nameplate": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        430,
+        350,
+        440,
+        620
+      ],
+      "loop": false
+    },
+    "unpack": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        380,
+        280,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "two_cocoas": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        470,
+        370,
+        420,
+        380
+      ],
+      "loop": true
+    },
+    "offer_cocoa": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        350,
+        280,
+        320,
+        660
+      ],
+      "loop": false
+    },
+    "sip_cocoa": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        440,
+        310,
+        410,
+        380
+      ],
+      "loop": true
+    },
+    "celebrate_bell": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        280,
+        210,
+        280,
+        450
+      ],
+      "loop": false
+    },
+    "offer_silver_bell": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        380,
+        290,
+        360,
+        850
+      ],
+      "loop": false
+    },
+    "watch_freighters": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        510,
+        430,
+        550,
+        440
+      ],
+      "loop": true
+    },
+    "people_watch": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        480,
+        390,
+        450,
+        420
+      ],
+      "loop": true
+    },
+    "bashful": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        410,
+        340,
+        390,
+        440
+      ],
+      "loop": true
+    },
+    "hold_luggage": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        420,
+        360,
+        460,
+        360
+      ],
+      "loop": true
+    },
+    "hold_duffel": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        440,
+        360,
+        390,
+        370
+      ],
+      "loop": true
+    },
+    "greet_guests": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        350,
+        290,
+        330,
+        450
+      ],
+      "loop": true
+    },
+    "welcome_picnic": {
+      "group": "Hotel and heart events",
+      "width": 36,
+      "ms": [
+        410,
+        340,
+        370,
+        470
+      ],
+      "loop": true
+    },
+    "sofa_cocoas": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        370,
+        420,
+        380
+      ],
+      "loop": true
+    },
+    "sofa_offer": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        350,
+        280,
+        320,
+        660
+      ],
+      "loop": false
+    },
+    "sofa_sip": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        440,
+        310,
+        410,
+        380
+      ],
+      "loop": true
+    },
+    "sofa_blush": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        410,
+        340,
+        390,
+        440
+      ],
+      "loop": true
+    },
+    "seated_watch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        510,
+        430,
+        550,
+        440
+      ],
+      "loop": true
+    },
+    "luggage_walk": {
+      "group": "Walking with luggage",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "sofa_sad": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    }
+  }
+}

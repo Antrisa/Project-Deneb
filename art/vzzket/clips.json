@@ -1,0 +1,1063 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "guard": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "walk_stop": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "bedroll_watch": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "watch_door": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "stew_at_wall": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "kneel_blessing": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "hold_blessing": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "listen_speaker": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "respect_cleric": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "turn_whetstone": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "remember_tzzar": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "quiet_watch": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "hear_sensor": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "open_kit": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": true
+    },
+    "hold_bundle": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "unwrap_keepsake": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "offer_first_spear": {
+      "group": "Everlight and friendship",
+      "width": 36,
+      "ms": [
+        400,
+        310,
+        410,
+        790
+      ],
+      "loop": false
+    },
+    "thank_sara": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "maintain_spear": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "lantern_watch": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "study_shell": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": true
+    },
+    "share_flask": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "signal_wait": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "accept_reserve": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "tell_true_story": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "raise_glass": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "listen_stage": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "guard_kit": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "guard_quill": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "spot_spiders": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "watch_practice": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "practice_stance": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        300,
+        190,
+        215,
+        340
+      ],
+      "loop": true
+    },
+    "study_relic": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": true
+    },
+    "holo_darts": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        300,
+        190,
+        215,
+        340
+      ],
+      "loop": true
+    },
+    "feel_stone": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "show_choices": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "lend_spear": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "lend_sword": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "cavern_map": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "unbolt_gate": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        300,
+        190,
+        215,
+        340
+      ],
+      "loop": true
+    },
+    "camp_recovery": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "hold_spear": {
+      "group": "The cavern guard",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "seated_watch_door": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_stew_at_wall": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_turn_whetstone": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_remember_tzzar": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_quiet_watch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_maintain_spear": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_tell_true_story": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_raise_glass": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_listen_stage": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_share_flask": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_study_relic": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": true
+    },
+    "seated_accept_reserve": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "seated_guard_kit": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_respect_cleric": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        520,
+        350,
+        480,
+        630
+      ],
+      "loop": true
+    },
+    "seated_cavern_map": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        240,
+        330,
+        380
+      ],
+      "loop": true
+    },
+    "seated_show_choices": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "seated_lend_spear": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "seated_lend_sword": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        290,
+        230,
+        320,
+        700
+      ],
+      "loop": false
+    },
+    "seated_unbolt_gate": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        300,
+        190,
+        215,
+        340
+      ],
+      "loop": true
+    },
+    "bundle_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "lantern_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "spear_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "point_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    }
+  }
+}

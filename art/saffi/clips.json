@@ -1,0 +1,579 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "seated_watch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        480,
+        370
+      ],
+      "loop": true
+    },
+    "sweep": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        390,
+        290
+      ],
+      "loop": true
+    },
+    "browse": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        420,
+        280,
+        330,
+        430
+      ],
+      "loop": true
+    },
+    "watch": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        480,
+        370
+      ],
+      "loop": true
+    },
+    "carry_basket": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        390,
+        330,
+        350,
+        420
+      ],
+      "loop": true
+    },
+    "offer_basket": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        340,
+        280,
+        380,
+        950
+      ],
+      "loop": false
+    },
+    "signup": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        430,
+        260,
+        320,
+        370
+      ],
+      "loop": true
+    },
+    "hold_signup": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        360,
+        280,
+        350,
+        850
+      ],
+      "loop": false
+    },
+    "trace_handprint": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        420,
+        340,
+        500,
+        560
+      ],
+      "loop": true
+    },
+    "stir_soup": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        355,
+        280,
+        320,
+        375
+      ],
+      "loop": true
+    },
+    "serve_plate": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        450,
+        290,
+        350,
+        440
+      ],
+      "loop": true
+    },
+    "carry_broth": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        360,
+        320,
+        300,
+        410
+      ],
+      "loop": true
+    },
+    "set_broth": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        400,
+        300,
+        370,
+        800
+      ],
+      "loop": false
+    },
+    "hold_kettle": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        450,
+        300,
+        380,
+        410
+      ],
+      "loop": true
+    },
+    "reassure": {
+      "group": "Home and potluck",
+      "width": 36,
+      "ms": [
+        370,
+        300,
+        470,
+        500
+      ],
+      "loop": true
+    },
+    "seated_browse": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        420,
+        280,
+        330,
+        430
+      ],
+      "loop": true
+    },
+    "seated_signup": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        260,
+        320,
+        370
+      ],
+      "loop": true
+    },
+    "seated_stir": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        355,
+        280,
+        320,
+        375
+      ],
+      "loop": true
+    },
+    "seated_serve": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        450,
+        290,
+        350,
+        440
+      ],
+      "loop": true
+    },
+    "basket_walk": {
+      "group": "Carrying while walking",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "broth_walk": {
+      "group": "Carrying while walking",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    }
+  }
+}

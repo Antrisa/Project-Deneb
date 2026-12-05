@@ -307,6 +307,10 @@ func _step(s: Array) -> void:
 			var r = _actor(str(s[1]))
 			if r != null:
 				r.scene_pose(str(s[2]))
+		"kiss":
+			var partner_actor = _actor(str(s[1]))
+			if partner_actor != null:
+				await world.play_spouse_kiss(partner_actor, true)
 		"emote":
 			if str(s[1]) == "player":
 				world.player.show_emote(StringName(str(s[2])))

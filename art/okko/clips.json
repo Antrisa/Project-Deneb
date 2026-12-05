@@ -1,0 +1,436 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        950,
+        520,
+        110,
+        780
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        230,
+        205,
+        230,
+        205
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        245,
+        185,
+        270,
+        205
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        300,
+        260,
+        360,
+        300
+      ],
+      "loop": false
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        270,
+        225,
+        300,
+        255
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        200,
+        210,
+        300
+      ],
+      "loop": false
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        425,
+        280,
+        345,
+        450
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        360,
+        280,
+        370,
+        360
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        580,
+        530,
+        560,
+        540
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        480,
+        450,
+        370,
+        520
+      ],
+      "loop": true
+    },
+    "observe": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        400,
+        340,
+        470,
+        420
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        450,
+        380,
+        420,
+        440
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        640,
+        590,
+        650,
+        620
+      ],
+      "loop": true
+    },
+    "chop": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        330,
+        215,
+        160,
+        330
+      ],
+      "loop": true
+    },
+    "saw": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        275,
+        210,
+        255,
+        210
+      ],
+      "loop": true
+    },
+    "measure": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        320,
+        310,
+        510,
+        365
+      ],
+      "loop": false
+    },
+    "sharpen": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        280,
+        225,
+        300,
+        245
+      ],
+      "loop": true
+    },
+    "seal": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        310,
+        260,
+        330,
+        270
+      ],
+      "loop": true
+    },
+    "offer_sapling": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        330,
+        300,
+        440,
+        300
+      ],
+      "loop": false
+    },
+    "stack": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        350,
+        270,
+        240,
+        350
+      ],
+      "loop": false
+    },
+    "fish": {
+      "group": "Saw shed",
+      "width": 36,
+      "ms": [
+        460,
+        380,
+        430,
+        410
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Handling objects",
+      "width": 36,
+      "ms": [
+        280,
+        275,
+        200,
+        335
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Handling objects",
+      "width": 36,
+      "ms": [
+        280,
+        260,
+        235,
+        400
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Handling objects",
+      "width": 36,
+      "ms": [
+        190,
+        175,
+        190,
+        175
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Handling objects",
+      "width": 36,
+      "ms": [
+        310,
+        250,
+        390,
+        330
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Handling objects",
+      "width": 36,
+      "ms": [
+        300,
+        230,
+        380,
+        310
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        240,
+        180,
+        235,
+        190
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        360,
+        420,
+        390,
+        470
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        230,
+        170,
+        200,
+        300
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        265,
+        430,
+        350
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        410,
+        430,
+        410,
+        420
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        425,
+        280,
+        345,
+        450
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        360,
+        280,
+        370,
+        360
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        480,
+        450,
+        370,
+        520
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        270,
+        225,
+        300,
+        255
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        580,
+        530,
+        560,
+        540
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        200,
+        210,
+        300
+      ],
+      "loop": true
+    }
+  }
+}

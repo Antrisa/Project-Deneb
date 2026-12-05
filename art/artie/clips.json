@@ -1,0 +1,319 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        900,
+        400,
+        110,
+        750
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        260,
+        220
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        190,
+        250,
+        210
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        390,
+        300,
+        360,
+        290
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        610,
+        420,
+        240,
+        470
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        530,
+        560,
+        510,
+        590
+      ],
+      "loop": true
+    },
+    "knots": {
+      "group": "Fieldwork",
+      "width": 36,
+      "ms": [
+        330,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "campfire": {
+      "group": "Fieldwork",
+      "width": 36,
+      "ms": [
+        380,
+        300,
+        320,
+        440
+      ],
+      "loop": true
+    },
+    "recover": {
+      "group": "Fieldwork",
+      "width": 36,
+      "ms": [
+        500,
+        380,
+        500,
+        520
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Events and marriage",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events and marriage",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events and marriage",
+      "width": 36,
+      "ms": [
+        130,
+        165,
+        185,
+        240
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events and marriage",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Events and marriage",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "kiss": {
+      "group": "Events and marriage",
+      "width": 36,
+      "ms": [
+        160,
+        160,
+        150,
+        150,
+        420,
+        150,
+        180,
+        180
+      ],
+      "loop": false
+    }
+  }
+}

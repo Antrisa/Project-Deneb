@@ -1,0 +1,385 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        850,
+        520,
+        115,
+        500
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        250,
+        220
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        490,
+        380,
+        470,
+        520
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": false
+    },
+    "hammer": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        210,
+        270,
+        140,
+        290
+      ],
+      "loop": true
+    },
+    "weld": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "repair": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "tinker": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "console": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "inspect": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "mine": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "water": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "sweep": {
+      "group": "Workshop and chores",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "laugh": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        170,
+        140,
+        180,
+        260
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        333,
+        333,
+        334,
+        333
+      ],
+      "loop": true
+    },
+    "kiss": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        160,
+        160,
+        150,
+        150,
+        420,
+        150,
+        180,
+        180
+      ],
+      "loop": false
+    }
+  }
+}

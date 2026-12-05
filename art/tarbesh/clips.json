@@ -1,0 +1,766 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "study": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "ponder": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "chess": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        400,
+        310,
+        300,
+        520
+      ],
+      "loop": true
+    },
+    "pray": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        560,
+        460,
+        580,
+        510
+      ],
+      "loop": true
+    },
+    "turn_astrolabe": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        330,
+        400,
+        350
+      ],
+      "loop": true
+    },
+    "offer_astrolabe": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        320,
+        280,
+        300,
+        730
+      ],
+      "loop": false
+    },
+    "slip_astrolabe": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        180,
+        140,
+        150,
+        750
+      ],
+      "loop": false
+    },
+    "kneel_slate": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "hold_assignment": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "read_assignment": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        390,
+        270,
+        390,
+        560
+      ],
+      "loop": true
+    },
+    "put_slate_away": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        320,
+        280,
+        360,
+        660
+      ],
+      "loop": false
+    },
+    "hold_teas": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        470,
+        380,
+        460,
+        400
+      ],
+      "loop": true
+    },
+    "listen_summons": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "reply_temple": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "raise_tea": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        390,
+        330,
+        400,
+        840
+      ],
+      "loop": false
+    },
+    "leave_tea": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "kneel_plaque": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "hold_plaque": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "show_plaque": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        400,
+        330,
+        410,
+        760
+      ],
+      "loop": false
+    },
+    "trace_line": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        420,
+        330,
+        340,
+        550
+      ],
+      "loop": true
+    },
+    "mount_plaque": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        340,
+        380,
+        840
+      ],
+      "loop": false
+    },
+    "inspect_alloy": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "catalogue": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "send_catalogue": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": false
+    },
+    "guide_case": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "hear_crystals": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "testify": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "offer_crest": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        390,
+        330,
+        410,
+        730
+      ],
+      "loop": false
+    },
+    "invite_donation": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "officiate": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        460,
+        340,
+        470,
+        400
+      ],
+      "loop": true
+    },
+    "speak_oath": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "bless_couple": {
+      "group": "Museum, shrine and ceremonies",
+      "width": 36,
+      "ms": [
+        400,
+        360,
+        430,
+        850
+      ],
+      "loop": false
+    },
+    "seated_study": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "seated_ponder": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "seated_chess": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        400,
+        310,
+        300,
+        520
+      ],
+      "loop": true
+    },
+    "seated_offer_crest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        390,
+        330,
+        410,
+        730
+      ],
+      "loop": false
+    },
+    "seated_invite_donation": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        410,
+        320,
+        390,
+        450
+      ],
+      "loop": true
+    },
+    "plaque_walk": {
+      "group": "Walking with an item",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    }
+  }
+}

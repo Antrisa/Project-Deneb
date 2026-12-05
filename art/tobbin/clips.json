@@ -1,0 +1,832 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "build": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "sketch": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "measure_rail": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "home_bench": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "garden_sketch": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "show_plans": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        280,
+        200,
+        300,
+        650
+      ],
+      "loop": false
+    },
+    "inspect_break": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "pin_chair": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "watch_branch": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        460,
+        310,
+        550,
+        630
+      ],
+      "loop": true
+    },
+    "smell_branch": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        460,
+        310,
+        550,
+        630
+      ],
+      "loop": true
+    },
+    "hold_branch": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "carve_ship": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "hide_ship": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        260,
+        180,
+        180,
+        1100
+      ],
+      "loop": false
+    },
+    "inscribe_ship": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "hold_ship": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "place_ship": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        280,
+        200,
+        300,
+        650
+      ],
+      "loop": false
+    },
+    "explain_joint": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "offer_chair": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        300,
+        250,
+        290,
+        340
+      ],
+      "loop": true
+    },
+    "listen_creak": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        460,
+        310,
+        550,
+        630
+      ],
+      "loop": true
+    },
+    "hold_towel": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "dry_nub": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "admire_seedling": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        460,
+        310,
+        550,
+        630
+      ],
+      "loop": true
+    },
+    "show_frame": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        280,
+        200,
+        300,
+        650
+      ],
+      "loop": false
+    },
+    "fit_nameplate": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "carry_cots": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "make_bed": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "hold_picnic": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "family_greeting": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        300,
+        250,
+        290,
+        340
+      ],
+      "loop": true
+    },
+    "trace_frame": {
+      "group": "Workshop and family",
+      "width": 36,
+      "ms": [
+        300,
+        250,
+        290,
+        340
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "seated_sketch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "seated_carve_ship": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "seated_build": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "seated_show_plans": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        280,
+        200,
+        300,
+        650
+      ],
+      "loop": false
+    },
+    "seated_home_bench": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "seated_garden_sketch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "seated_inscribe_ship": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        190,
+        350
+      ],
+      "loop": true
+    },
+    "seated_hide_ship": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        260,
+        180,
+        180,
+        1100
+      ],
+      "loop": false
+    },
+    "seated_hold_ship": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "seated_hold_picnic": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        350,
+        260,
+        320,
+        400
+      ],
+      "loop": true
+    },
+    "ship_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "branch_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "towel_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "cot_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "picnic_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    }
+  }
+}

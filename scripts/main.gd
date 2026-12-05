@@ -487,6 +487,46 @@ var appearance: Dictionary:         # the player's chosen look; empty until chos
 	get: return actor.appearance
 	set(v): actor.appearance = v
 var spouse := ""                    # who you married ("" for no one): main.gd _marry (30 Nov)
+const PAIRED_RESIDENTS := {
+	"Freya": preload("res://scripts/freya_resident.gd"),
+	"Jasper": preload("res://scripts/jasper_resident.gd"),
+	"Ana": preload("res://scripts/ana_resident.gd"),
+	"Artie": preload("res://scripts/artie_resident.gd"),
+	"Evarra": preload("res://scripts/evarra_resident.gd"),
+	"Ix'ali": preload("res://scripts/ixali_resident.gd"),
+	"Job": preload("res://scripts/job_resident.gd"),
+	"Quill": preload("res://scripts/quill_resident.gd"),
+	"Stu": preload("res://scripts/stu_resident.gd"),
+	"Tav'rin": preload("res://scripts/tavrin_resident.gd"),
+	"Wren": preload("res://scripts/wren_resident.gd"),
+}
+var _resident_models: Dictionary = PAIRED_RESIDENTS.merged({
+	"Bram": preload("res://scripts/bram_resident.gd"),
+	"Corvin": preload("res://scripts/corvin_resident.gd"),
+	"Eshu": preload("res://scripts/eshu_resident.gd"),
+	"Garo": preload("res://scripts/garo_resident.gd"),
+	"Garrick": preload("res://scripts/garrick_resident.gd"),
+	"Ilvessa": preload("res://scripts/ilvessa_resident.gd"),
+	"Kit": preload("res://scripts/kit_resident.gd"),
+	"Maren": preload("res://scripts/maren_resident.gd"),
+	"Merrow": preload("res://scripts/merrow_resident.gd"),
+	"Moro": preload("res://scripts/moro_resident.gd"),
+	"Nub": preload("res://scripts/nub_resident.gd"),
+	"Okko": preload("res://scripts/okko_resident.gd"),
+	"Ooma": preload("res://scripts/ooma_resident.gd"),
+	"Owen": preload("res://scripts/owen_resident.gd"),
+	"Pip": preload("res://scripts/pip_resident.gd"),
+	"Rusk": preload("res://scripts/rusk_resident.gd"),
+	"Saffi": preload("res://scripts/saffi_resident.gd"),
+	"Sesska": preload("res://scripts/sesska_resident.gd"),
+	"Tar'Besh": preload("res://scripts/tarbesh_resident.gd"),
+	"Tikka": preload("res://scripts/tikka_resident.gd"),
+	"Tobbin": preload("res://scripts/tobbin_resident.gd"),
+	"Vzz'ket": preload("res://scripts/vzzket_resident.gd"),
+	"Zaas": preload("res://scripts/zaas_resident.gd"),
+})
+const FreyaKissScene = preload("res://scripts/freya_kiss.gd")
+var _freya_pairing: FreyaKissScene = null
 var wedding_day := 0                # the day of your wedding once you've proposed, 0 before
 var married_day := 0                # the day you married (for anniversaries): _marry
 var spouse_deed := ""               # what your spouse did for you this morning: "water", "breakfast" or "gift"
@@ -1422,6 +1462,11 @@ func _add_keys(action: String, keys: Array) -> void:
 # window size setting equals the monitor's (godotengine/godot#120283); ours is 1280x720, which avoids that. Alt+Enter switches to a window sized to the largest whole multiple that fits the
 # desktop, so windowed play stays sharp too. F8 checks all this on the player's own screen (_display_check).
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_freya_pairing):
+		get_viewport().set_input_as_handled()
+		if event.is_action_pressed("ui_cancel"):
+			_freya_pairing.finish()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER and event.alt_pressed:
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
@@ -2266,7 +2311,7 @@ func _add_resident(who: String, entries: Array) -> void:
 		"pos": Vector2.ZERO, "radius": 26.0, "who": who,
 	}
 	things.append(t)
-	var r = ResidentScript.new()
+	var r = _resident_models.get(who, ResidentScript).new()
 	# Hand-made activity frames are optional: art/npc_<id>_act.png
 	var act_tex: Texture2D = null
 	var act_path: String = "res://art/npc_%s_act.png" % id
@@ -2307,6 +2352,8 @@ func _snap_residents() -> void:
 			var days: Array = MapData.VISITOR_DAYS[r.who]
 			gone = gone or not (days.has(weekday) or days.has(float(weekday)))
 		r.away = gone
+		if r.who == "Ana":
+			r.set_flight_gear(not gone and _first_days(r.who))
 		if MapData.SCHEDULES_ALT.has(r.who) and _first_days(r.who):
 			r.schedule = MapData.SCHEDULES_ALT[r.who]
 		else:
@@ -3333,7 +3380,12 @@ func _interact(t: Dictionary) -> void:
 		if sleeper != null and sleeper._settled and sleeper._act == "sleep":
 			_toast("%s is asleep." % t["who"])
 		elif not _try_gift(str(t["who"])):
-			_talk(t["who"])
+			var name_of_spouse := str(t["who"])
+			if name_of_spouse == spouse and PAIRED_RESIDENTS.has(spouse) and sleeper != null and bool(persons[spouse].get("talked_today", false)):
+				var greeting := "[love] Mon amour. A moment together?" if spouse == "Jasper" else "[love] Hey, you."
+				_say_choice(spouse, [greeting], ["Talk", "Kiss", "Leave"], _spouse_choice.bind(spouse), "", 2)
+			else:
+				_talk(t["who"])
 	elif kind == "ore":
 		if _can_cut(t):
 			_toast("Hold Space (or the left button) with the laser to cut it")
@@ -3640,6 +3692,10 @@ func _in_shop(who: String) -> bool:
 
 
 func _shop_offer(who: String, first_today := false) -> void:
+	if who == "Tobbin":
+		var craftsperson = _resident_named(who)
+		if is_instance_valid(craftsperson) and craftsperson.has_method("present_dialogue_gesture"):
+			craftsperson.present_dialogue_gesture("show_plans")
 	var line: String = SHOP_HELLO[who]
 	if who == "Tikka" and repair_stage < REPAIRS.size():
 		_say(who, [line], Callable(shops, "open_later").bind(who), "Shop", Callable(self, "_tikka_repair"), "Ship repairs")
@@ -3763,7 +3819,14 @@ func _next_repeat(who: String) -> String:
 
 # ---------------------------------------------------------------- ship repair
 
+func _tikka_gesture(action: String) -> void:
+	var resident = _resident_named("Tikka")
+	if is_instance_valid(resident) and resident.area == current_area and resident.has_method("present_dialogue_gesture"):
+		resident.present_dialogue_gesture(action)
+
+
 func _tikka_repair() -> void:
+	_tikka_gesture("repair_quote")
 	var r: Dictionary = REPAIRS[repair_stage]
 	var cost: int = r["cost"]
 	var needs: Dictionary = r["needs"]
@@ -3788,6 +3851,7 @@ func _pay_repair() -> void:
 	repair_stage += 1
 	sfx("repair_done")
 	wreck_sprite.frame = repair_stage
+	_tikka_gesture("signoff")
 	_toast("Ship repair %d of %d done" % [repair_stage, REPAIRS.size()])
 	if repair_stage >= REPAIRS.size():
 		_say("Tikka", [
@@ -7591,7 +7655,17 @@ func _take_laser() -> void:
 	])
 
 
+func _vzzket_gesture(action: String) -> void:
+	var guard = _resident_named("Vzz'ket")
+	if not is_instance_valid(guard) or guard.area != current_area or not guard.has_method("present_dialogue_gesture"):
+		return
+	if action == "unbolt_gate" and (guard.area != "mine" or Vector2(guard.tile).distance_to(Vector2(8,27)) > 4.0):
+		return
+	guard.present_dialogue_gesture(action)
+
+
 func _vzzket_weapon() -> void:
+	_vzzket_gesture("show_choices")
 	_say("Vzz'ket", [
 		"[angry] Job wants the north tunnels opened. Bugs and rock lizards. Small, but they bite. You will not go unarmed.",
 		"These are old Zaa'sh arms. The spear stabs, far and narrow. The sword swings, near and wide. Choose.",
@@ -7599,6 +7673,7 @@ func _vzzket_weapon() -> void:
 
 
 func _choose_weapon(kind: String) -> void:
+	_vzzket_gesture("lend_spear" if kind == "spear" else "lend_sword")
 	weapon = kind
 	_give(kind, 1)
 	job_quest = 4
@@ -8510,6 +8585,9 @@ func _board_delivery(who: String) -> bool:
 # the sea under the mine): once the sea is open, the next time you talk to him he gives you his old rod and some
 # bait and explains the dial. After that Bram sells rods and bait too; Moro on Everlight sells better ones.
 func _zaas_teaches_fishing() -> void:
+	var officer = _resident_named("Zaas")
+	if is_instance_valid(officer) and officer.area == current_area and officer.has_method("present_fishing_lesson"):
+		officer.present_fishing_lesson()
 	story_flags["fishing_taught"] = true
 	_give("fishing_rod", 1)
 	_give("bait", 10)
@@ -9001,7 +9079,7 @@ func _toast(msg: String) -> void:
 func _process(delta: float) -> void:
 	if music_director != null:
 		music_director.update(delta)
-	var paused: bool = (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
+	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
 		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
@@ -9908,7 +9986,14 @@ var derby_wait := 0.0
 var derby_others := {}              # co-op: player id -> [points, fish, done]
 
 
+func _moro_derby_pose(elapsed: float) -> void:
+	var host = _resident_named("Moro")
+	if host != null and host.has_method("show_derby_pose"):
+		host.show_derby_pose(elapsed)
+
+
 func _derby_start() -> void:
+	_moro_derby_pose(0.0)
 	derby_on = true
 	derby_left = FestivalData.DERBY_SECONDS
 	derby_score = 0
@@ -9952,6 +10037,7 @@ func derby_partner_rows() -> Array:
 
 func _derby_tick(delta: float) -> void:
 	derby_left = maxf(0.0, derby_left - delta)
+	_moro_derby_pose(FestivalData.DERBY_SECONDS - derby_left)
 	if derby_left > 0.0 or fishing.active():
 		return
 	if not derby_done:
@@ -9968,6 +10054,7 @@ func _derby_tick(delta: float) -> void:
 
 
 func _derby_end() -> void:
+	_moro_derby_pose(-1.0)
 	derby_on = false
 	# [name, points, order]: the order settles ties the same way on both games (players first, the host before a
 	# guest, then the rivals as listed)
@@ -10813,6 +10900,7 @@ func _offer_relic(speaker: String) -> void:
 		return
 	var lines: Array
 	if speaker == "Tar'Besh":
+		_tarbesh_gesture("invite_donation")
 		lines = ["[happy] Is that... a %s? Where did you find it? No, tell me later." % str(ItemData.ITEMS[have]["name"]).to_lower(),
 			"Choose a case for it yourself. Group things however you like; I trust your eye."]
 	elif have != "":
@@ -11350,7 +11438,14 @@ func _oath_crest_due() -> bool:
 		and events_seen.has(_eid(partner) + "_10")
 
 
+func _tarbesh_gesture(action: String) -> void:
+	var resident = _resident_named("Tar'Besh")
+	if is_instance_valid(resident) and resident.area == current_area and resident.has_method("present_dialogue_gesture"):
+		resident.present_dialogue_gesture(action)
+
+
 func _offer_oath_crest() -> void:
+	_tarbesh_gesture("offer_crest")
 	var flier := _crest_player()
 	if flier != 0:                     # the same crest, for your co-op partner (lines are Claude's placeholders)
 		var them := _player_called(flier)
@@ -11503,7 +11598,7 @@ func wedding_scene() -> Dictionary:
 	for g in WEDDING_GUESTS:
 		if g != partner and persons.has(g) and _arrived(g) and guests.size() < 3:
 			guests.append(g)
-	var cast: Array = [["Tar'Besh", 38, 8, "d"], [partner, 39, 10, "l"]]
+	var cast: Array = [["Tar'Besh", 38, 8, "d", "officiate d"], [partner, 39, 10, "l"]]
 	var seats := [[34, 14], [38, 14], [42, 14]]
 	for i in guests.size():
 		cast.append([guests[i], seats[i][0], seats[i][1], "u"])
@@ -11514,19 +11609,59 @@ func wedding_scene() -> Dictionary:
 		["say", "Tar'Besh", ["We are here because two people have chosen each other, and have said so in front of their friends.",
 			"Among my people, the oath is short. It does not need to be long. It needs to be true."]],
 		["face", "Tar'Besh", partner],
+		["pose", "Tar'Besh", "speak_oath"],
 		["say", "Tar'Besh", ["%s. Will you stand with {name}, in the dark and in the light, until the stars go out?" % partner]],
 		["say", partner, ["[love] I will."]],
 		["face", "Tar'Besh", "player"],
+		["pose", "Tar'Besh", "speak_oath"],
 		["say", "Tar'Besh", ["{name}. Will you stand with %s, in the dark and in the light, until the stars go out?" % partner]],
 		["emote", "player", "love"],
+		["pose", "Tar'Besh", "bless_couple"],
 		["say", "Tar'Besh", ["[happy] Then it is sworn. Wear your star. Go home together."]],
 	]
+	if PAIRED_RESIDENTS.has(partner):
+		steps.append(["kiss", partner])
 	for g in guests:
 		steps.append(["emote", g, "joy"])
 	steps.append(["sfx", "heart_up"])
 	steps.append(["say", partner, ["[love] Home. Our home. I like the sound of that."]])
 	return {"who": partner, "hearts": 10, "title": "The Wedding", "area": "lounge", "player": [37, 10, "r"],
 		"music": "nebula_waltz", "cast": cast, "steps": steps}
+
+
+func _freya_married_choice(choice: int) -> void:
+	await _spouse_choice(choice, "Freya")
+
+
+func _spouse_choice(choice: int, who: String) -> void:
+	if spouse != who:
+		return
+	if choice == 0:
+		_talk(who)
+	elif choice == 1:
+		await play_spouse_kiss(_resident_named(who))
+
+
+func play_freya_kiss(resident, ceremony := false) -> void:
+	if is_instance_valid(resident) and resident.who == "Freya":
+		await play_spouse_kiss(resident, ceremony)
+
+
+func play_spouse_kiss(resident, ceremony := false) -> void:
+	if is_instance_valid(_freya_pairing) or not is_instance_valid(resident) or not PAIRED_RESIDENTS.has(resident.who):
+		return
+	if (ceremony and partner != resident.who) or (not ceremony and spouse != resident.who):
+		return
+	if resident.area != current_area or (not ceremony and (resident._act == "sleep" or not resident.visible or player.position.distance_to(resident.position) > 40.0)):
+		return
+	var effect := FreyaKissScene.new()
+	actors.add_child(effect)
+	_freya_pairing = effect
+	if effect.begin(player, resident, 2 if ceremony else -1, int(appearance.get("hair", 0))):
+		await effect.finished
+	else:
+		effect.queue_free()
+	_freya_pairing = null
 
 
 func _marry() -> void:
@@ -11705,6 +11840,8 @@ func date_scene() -> Dictionary:
 	var d: Dictionary = SpouseData.DATES[date_pick]
 	var mine: Dictionary = SpouseData.DATE_LINES.get(spouse, {})
 	var steps: Array = [["wait", 0.4], ["say", "", [str(d["intro"])]]]
+	if spouse == "Wren" and date_pick == "falls":
+		steps.append(["pose", spouse, "show_old_trail"])
 	if mine.has(date_pick):
 		steps.append(["say", spouse, [str(mine[date_pick])]])
 	if SpouseData.FAVOURITE.get(spouse, "") == date_pick and mine.has("favourite"):
@@ -11717,6 +11854,8 @@ func date_scene() -> Dictionary:
 	steps.append(["emote", "player", "love"])
 	steps.append(["emote", spouse, "love"])
 	steps.append(["sfx", "heart_up"])
+	if spouse == "Wren" and date_pick == "falls":
+		steps.append(["pose", spouse, "quiet_date"])
 	steps.append(["say", "", [str(d["outro"])]])
 	var at: Array = d["spouse"]
 	return {"who": spouse, "hearts": 0, "title": str(d["title"]), "area": str(d["area"]), "player": d["player"],
@@ -12754,6 +12893,7 @@ func _cavern_gate() -> void:
 		else:
 			_vzzket_caverns_talk()
 		return
+	_vzzket_gesture("unbolt_gate")
 	if cav_lift > 0:
 		_say("Cavern gate", ["Vzz'ket unbolts the barricade. The old cage lift still runs.", "Take the lift down to floor %d?" % cav_lift],
 				Callable(self, "_enter_cavern").bind(cav_lift), "Floor %d" % cav_lift, Callable(self, "_enter_cavern").bind(1), "Floor 1")
@@ -12765,6 +12905,7 @@ func _cavern_gate() -> void:
 # After his letter (scripts/mail_data.gd "vzzket_caverns"): Vzz'ket says what is under the gate, then opens it.
 # Draft lines by Claude, for Zachary to change.
 func _vzzket_caverns_talk() -> void:
+	_vzzket_gesture("cavern_map")
 	_say("Vzz'ket", [
 		"You came. Good. Listen. I will say this once.",
 		"Under the gate the rock goes down a long way. Floor under floor. It is never the same twice: the rock moves, and so does what lives in it.",

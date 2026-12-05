@@ -1,0 +1,957 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "bashful": {
+      "group": "Everlight and friendship",
+      "width": 36,
+      "ms": [
+        430,
+        350,
+        430,
+        400
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "kiss": {
+      "group": "Story and marriage",
+      "width": 36,
+      "ms": [
+        160,
+        160,
+        150,
+        150,
+        420,
+        150,
+        180,
+        180
+      ],
+      "loop": false
+    },
+    "sketch": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "village_survey": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "draw_falls": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "flower_survey": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "trail_notes": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "station_survey": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "corridor_survey": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "window_survey": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "check_case": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "watch_water": {
+      "group": "Mapmaking",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "hold_map": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "map_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "press_lily": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "show_lily": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "wince": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "unroll_map": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    },
+    "lap_map": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "lap_wave": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "trace_blank": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "share_sunset": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "brace_ledge": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "scramble_down": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    },
+    "sit_in_moss": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "ears_back": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "draw_shore": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "show_shore": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    },
+    "invite_walk": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    },
+    "pack_for_two": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "hold_pack": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "trail_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "sight_sun": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        280,
+        230,
+        260,
+        520
+      ],
+      "loop": false
+    },
+    "offer_framed_map": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    },
+    "show_old_trail": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "hold_frame": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "frame_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "fish": {
+      "group": "Everlight and friendship",
+      "width": 36,
+      "ms": [
+        540,
+        420,
+        430,
+        510
+      ],
+      "loop": true
+    },
+    "derby_ready": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        390,
+        260,
+        340,
+        450
+      ],
+      "loop": true
+    },
+    "derby_fish": {
+      "group": "Everlight and friendship",
+      "width": 36,
+      "ms": [
+        430,
+        330,
+        380,
+        480
+      ],
+      "loop": true
+    },
+    "quiet_date": {
+      "group": "Life at Everlight",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "seated_bashful": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        350,
+        430,
+        400
+      ],
+      "loop": true
+    },
+    "seated_sketch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_draw_shore": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_trace_blank": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_show_shore": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    },
+    "seated_show_old_trail": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_lap_map": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "seated_share_sunset": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "seated_quiet_date": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        480,
+        340,
+        400,
+        640
+      ],
+      "loop": true
+    },
+    "seated_station_survey": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_corridor_survey": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_window_survey": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        320,
+        430
+      ],
+      "loop": true
+    },
+    "seated_fish": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        540,
+        420,
+        430,
+        510
+      ],
+      "loop": true
+    },
+    "seated_offer_framed_map": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        230,
+        200,
+        270,
+        620
+      ],
+      "loop": false
+    }
+  }
+}

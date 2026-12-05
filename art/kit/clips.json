@@ -1,0 +1,584 @@
+{
+  "character": "Kit",
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": true
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        730,
+        260,
+        95,
+        780
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        310,
+        180,
+        200,
+        380
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        850,
+        620,
+        720,
+        750
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        150,
+        130,
+        180,
+        240
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": false
+    },
+    "bench": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "run": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        52,
+        53
+      ],
+      "loop": true
+    },
+    "cap_walk": {
+      "group": "Gestures",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "point": {
+      "group": "Gestures",
+      "width": 36,
+      "ms": [
+        150,
+        160,
+        210,
+        450
+      ],
+      "loop": false
+    },
+    "study": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        390,
+        180,
+        245,
+        365
+      ],
+      "loop": true
+    },
+    "play": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        270,
+        145,
+        180,
+        340
+      ],
+      "loop": true
+    },
+    "toy": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        280,
+        160,
+        275,
+        310
+      ],
+      "loop": true
+    },
+    "hologame": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        230,
+        160,
+        170,
+        250
+      ],
+      "loop": true
+    },
+    "observe_beacon": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        370,
+        220,
+        620,
+        260
+      ],
+      "loop": true
+    },
+    "log_beacon": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        320,
+        180,
+        215,
+        310
+      ],
+      "loop": true
+    },
+    "model_ship": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        330,
+        240,
+        235,
+        415
+      ],
+      "loop": true
+    },
+    "check_seal": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        310,
+        195,
+        270,
+        355
+      ],
+      "loop": true
+    },
+    "poster": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        240,
+        165,
+        240,
+        520
+      ],
+      "loop": false
+    },
+    "helmet": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        430,
+        230,
+        240,
+        510
+      ],
+      "loop": true
+    },
+    "return_helmet": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        270,
+        210,
+        200,
+        500
+      ],
+      "loop": false
+    },
+    "cap_wait": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "officer_salute": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        180,
+        140,
+        260,
+        560
+      ],
+      "loop": false
+    },
+    "cap_jump": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        120,
+        125,
+        180,
+        245
+      ],
+      "loop": false
+    },
+    "stamp": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        170,
+        120,
+        180,
+        520
+      ],
+      "loop": false
+    },
+    "badge": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        215,
+        195,
+        210,
+        620
+      ],
+      "loop": false
+    },
+    "blanket_cup": {
+      "group": "Friendship and family",
+      "width": 36,
+      "ms": [
+        510,
+        190,
+        400,
+        420
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "seated_study": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        390,
+        180,
+        245,
+        365
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        330,
+        220,
+        250,
+        410
+      ],
+      "loop": true
+    },
+    "seated_toy": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        280,
+        160,
+        275,
+        310
+      ],
+      "loop": true
+    },
+    "seated_hologame": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        230,
+        160,
+        170,
+        250
+      ],
+      "loop": true
+    },
+    "seated_model_ship": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        330,
+        240,
+        235,
+        415
+      ],
+      "loop": true
+    }
+  }
+}

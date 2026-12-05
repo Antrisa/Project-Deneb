@@ -1,0 +1,1107 @@
+{
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": false
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        940,
+        450,
+        110,
+        720
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        285,
+        230,
+        325,
+        260
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        220,
+        220,
+        190,
+        270
+      ],
+      "loop": true
+    },
+    "laugh": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "bashful": {
+      "group": "Station life",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        220,
+        230,
+        230
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        145,
+        165,
+        195,
+        235
+      ],
+      "loop": false
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        220,
+        180,
+        270,
+        195
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        500,
+        340,
+        310,
+        470
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "bench": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        540,
+        560,
+        510,
+        570
+      ],
+      "loop": true
+    },
+    "observe": {
+      "width": 36,
+      "loop": true,
+      "ms": [
+        320,
+        240,
+        280,
+        350
+      ],
+      "group": "Daily life"
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        560,
+        410,
+        255,
+        490
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        260,
+        370,
+        300
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        380,
+        270,
+        430,
+        290
+      ],
+      "loop": true
+    },
+    "pickup": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "give": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Hands and objects",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "gift": {
+      "group": "Events",
+      "width": 36,
+      "ms": [
+        310,
+        290,
+        320,
+        360
+      ],
+      "loop": false
+    },
+    "survey": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "stargaze": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "listen_hatch": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "sound_pipes": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "test_current": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "log_readings": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "lake_watch": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "observe_falls": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "visit_waterfront": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "shore_lunch": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "polish_buckle": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "read_log": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "present_rod": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "cast_line": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "offer_earpiece": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "record_heartbeat": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "hear_tide": {
+      "group": "Water reclamation",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "try_helmet": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "hold_helmet": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "helmet_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "wear_helmet": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "fogged_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "bump_scrubber": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "tend_pump": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "dive_in": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "surface": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "wet_laugh": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "wet_talk": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "name_the_deep": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "retrieve_hat": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "replace_hat": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "inspect_winch": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "lower_bell": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "count_descent": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "safety_report": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "pin_badge": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "offer_lure": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "check_sonar_crate": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "hold_crate": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "crate_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "haul_crate": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "quiet_pipes": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "salute": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "hold_receiver": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "receiver_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "seated_idle": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_wave": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_laugh": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_sad": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_bashful": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_observe": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "seated_survey": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_stargaze": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "seated_safety_report": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_read_log": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_log_readings": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_hear_tide": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "seated_offer_earpiece": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "seated_polish_buckle": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "seated_shore_lunch": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "seated_offer_lure": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "seated_gift": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "seated_pin_badge": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "seated_count_descent": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        310,
+        380,
+        540
+      ],
+      "loop": true
+    },
+    "seated_present_rod": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        200,
+        190,
+        220,
+        470
+      ],
+      "loop": false
+    },
+    "seated_cast_line": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "wet_stand": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        440,
+        270,
+        310,
+        480
+      ],
+      "loop": true
+    },
+    "hold_boots": {
+      "group": "The Merrow Deep",
+      "width": 36,
+      "ms": [
+        340,
+        240,
+        310,
+        450
+      ],
+      "loop": true
+    },
+    "shore_walk": {
+      "group": "Carrying on foot",
+      "width": 36,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    }
+  }
+}

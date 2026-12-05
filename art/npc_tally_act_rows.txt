@@ -4,6 +4,7 @@ eat d
 rest d
 mail u
 eat u
+sleep d
 mail l
 mail r
 crate u
@@ -14,4 +15,3 @@ eat r
 rest u
 rest l
 rest r
-sleep d

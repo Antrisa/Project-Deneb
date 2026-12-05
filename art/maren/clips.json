@@ -1,0 +1,508 @@
+{
+  "character": "Maren",
+  "directions": [
+    "front",
+    "back",
+    "left",
+    "right"
+  ],
+  "outfits": [
+    "clinic",
+    "weekend",
+    "winter"
+  ],
+  "clips": {
+    "stand": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        1000
+      ],
+      "loop": true
+    },
+    "walk": {
+      "group": "Movement",
+      "width": 24,
+      "ms": [
+        167,
+        166,
+        167,
+        166
+      ],
+      "loop": true
+    },
+    "idle": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        720,
+        260,
+        100,
+        780
+      ],
+      "loop": true
+    },
+    "talk": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        280,
+        170,
+        200,
+        330
+      ],
+      "loop": true
+    },
+    "wave": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": false
+    },
+    "laugh": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "sad": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "gift": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": false
+    },
+    "give": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": false
+    },
+    "receive": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": false
+    },
+    "pickup": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": false
+    },
+    "lift": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": false
+    },
+    "carry": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "eat": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "drink": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "sit": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "bench": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "rest": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "read": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "group": "Daily life",
+      "width": 36,
+      "ms": [
+        830,
+        610,
+        750,
+        810
+      ],
+      "loop": true
+    },
+    "stretch": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "dance": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        210,
+        190,
+        210,
+        190
+      ],
+      "loop": true
+    },
+    "jumping_jacks": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        250,
+        170,
+        220,
+        170
+      ],
+      "loop": true
+    },
+    "jump": {
+      "group": "Movement",
+      "width": 36,
+      "ms": [
+        160,
+        130,
+        180,
+        245
+      ],
+      "loop": false
+    },
+    "treat": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        310,
+        220,
+        330,
+        280
+      ],
+      "loop": true
+    },
+    "scan": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        250,
+        190,
+        340,
+        250
+      ],
+      "loop": true
+    },
+    "chart": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        250,
+        170,
+        180,
+        340
+      ],
+      "loop": true
+    },
+    "medkit": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        250,
+        310
+      ],
+      "loop": false
+    },
+    "pour_tea": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        350,
+        240,
+        330,
+        300
+      ],
+      "loop": false
+    },
+    "hot_tea": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        470,
+        260,
+        420,
+        480
+      ],
+      "loop": true
+    },
+    "steady_pip": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        260,
+        180,
+        230,
+        540
+      ],
+      "loop": false
+    },
+    "let_go": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        340,
+        320,
+        410,
+        570
+      ],
+      "loop": false
+    },
+    "mix_stim": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        250,
+        210,
+        260,
+        320
+      ],
+      "loop": true
+    },
+    "give_stim": {
+      "group": "Clinic and family",
+      "width": 36,
+      "ms": [
+        300,
+        200,
+        230,
+        480
+      ],
+      "loop": false
+    },
+    "seated_eat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "seated_drink": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "seated_rest": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "seated_read": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        320,
+        210,
+        245,
+        390
+      ],
+      "loop": true
+    },
+    "seated_chart": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        250,
+        170,
+        180,
+        340
+      ],
+      "loop": true
+    },
+    "seated_hot_tea": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        470,
+        260,
+        420,
+        480
+      ],
+      "loop": true
+    },
+    "seated_talk": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        280,
+        170,
+        200,
+        330
+      ],
+      "loop": true
+    },
+    "seated_treat": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        220,
+        330,
+        280
+      ],
+      "loop": true
+    },
+    "seated_scan": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        250,
+        190,
+        340,
+        250
+      ],
+      "loop": true
+    },
+    "seated_medkit": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        310,
+        210,
+        250,
+        310
+      ],
+      "loop": false
+    },
+    "seated_pour_tea": {
+      "group": "Seated",
+      "width": 36,
+      "ms": [
+        350,
+        240,
+        330,
+        300
+      ],
+      "loop": false
+    }
+  }
+}

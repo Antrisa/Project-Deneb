@@ -1,0 +1,122 @@
+{
+  "art/npc_ivan.png": [
+    "8ef3c3f35595bebd787f17c1ee6728182d901b7d661b950819c4986946b4e700",
+    "605d174f828fd6fd70f8303a2f64d70a8664e079d88c495c781fc0231b5e1b22"
+  ],
+  "art/npc_owen.png": [
+    "dc39afdd1226fbb63fe1db10ab77b809ee8e2717cdbaf25d9ddbe8905c053db9",
+    "6f19e949a08823a74a3c5331bee4ff59237ba02f07aef3d77ab71f41c61fed0c"
+  ],
+  "art/npc_pip.png": [
+    "412324d73a2b5c618281aea254c9813df5098aa1de66232bc4469479afd35b74",
+    "e433fe5e2009466a1d0e159b661115ae864ec766f065ac2cd7f19ed70e47bbdc"
+  ],
+  "art/npc_quill.png": [
+    "8d97199372c8d6e51c4522fcbea7aa192b50addedfa2d3d4e89e7e840d5a3293",
+    "c2132bd9f291ca2c6d145f3c8d45860a11025cd177ae31afa7829b50e6d11b31"
+  ],
+  "art/npc_rusk.png": [
+    "40d491fc5e578cf2875cc822ea122d00e947a4a06100325eb4c96f2a7c55034c",
+    "7b1637405419d8addfd10a3e7746dc93ddf897a0a7d314e50abe8a114a3e64bb"
+  ],
+  "art/npc_saffi.png": [
+    "427a63c0520317297896e28fa25ea0d08c185f2a966ca1519aa2da98e1eb8865",
+    "486cfa47688e2a41eee2e2b1c0a3425d9e900ac151a052a4f6eece17434c6a9b"
+  ],
+  "art/npc_sara_solid.png": [
+    "fc61ce00f91ead96f907f8546636ebca45456b001faf67b5803f1b9d8fd2251c",
+    "bfb912e4e95908c0a8ad6fc14ecd61b839c2e3f4f0412fda8c862a55b081e91c"
+  ],
+  "art/npc_sesska.png": [
+    "708558ede26c1e9fe8a82de2609cc9ecb4b9cd9123ebe5f7ad74df652c220ec1",
+    "67c3118e8ede7a5f91ef63b3fd4046c4510ccfb3654980c5000e5ad32f690117"
+  ],
+  "art/npc_stu.png": [
+    "4c5938a3406865a3452697bb81343d098b3d90b337c1d6057f2d11b9c8249dce",
+    "ab41857ace64bf09f988240ba79d9b5548fac044b1be937105bab0e4f57471bd"
+  ],
+  "art/npc_tarbesh.png": [
+    "a0c7400c30b172321ccae9d2b424476a37a1e6b189f6ffb17b014dfd39835e82",
+    "2cff4ed9d584b3db9ec8b018ee9e4d5ba0fc9fb92b92fd5dccd365ab500b11c7"
+  ],
+  "art/npc_tavrin.png": [
+    "b982f8126b4aaeb5fda9605bc802f55bc12a1ea15eea7d61b6532b7821860199",
+    "3ead353acfe04d9cb77092409c8390da7d4f80a69a7e41d5d4b128ad12181011"
+  ],
+  "art/npc_tikka.png": [
+    "9b0653a2989e1b46e9402e6495936f8a4abada6fbbbac9eea82ef9ef235de8eb",
+    "f4ecef5ccfda879c434b1597f683dc05725e53590d9430b6508b22f7b809f8bc"
+  ],
+  "art/npc_tobbin.png": [
+    "fa9f90ca6ba1c19f0ff6a9c3c021032d80dde26c8b61edadb04b9d0154f516b2",
+    "411b18a252f5c6dd9bc08f82d9d5c1d09952701657e28841cc70445aa4c0b15e"
+  ],
+  "art/npc_vzzket.png": [
+    "c50d4f74370c750058800707b6a0b7733d199d2b1d4ba61ca8c365ce656e01d0",
+    "28b254ee8d43b2cf9517b1581c5cf4979029a2edb1d167ac48802991d9e139d0"
+  ],
+  "art/npc_wren.png": [
+    "76302e83d0d0f226ae6858a7f0faafcaae7863ce60ded2159aee5a093a05c7ae",
+    "369a4417cffbb16cfae98491c094c7f92630b97981db5c0c8346ef54c4967ad2"
+  ],
+  "art/npc_zaas.png": [
+    "88849bffb0d223be6e2ecec077cb34be9ded1c9dd87ec62bff09a7928d0c69de",
+    "f0ff5e7952a2a58675dbed392ff0b4c50d486f3298bcf07decf3b564bcc2939f"
+  ],
+  "art/summer/npc_corvin.png": [
+    "b58bb55544964a1c375f9cd2438332414a0d1e259859ad4004561c2cf9d81b08",
+    "f4cc44ecf546cc4e23b9b7f5f81e9ac83ce26e3f20f9e29195db03bbb409cb3e"
+  ],
+  "art/summer/npc_garo.png": [
+    "c874d5dce77540346fbd590f49a50c4aa45764d6f1300b1dd828a36559efde67",
+    "16c08ce92b9063d34a1c780763d174d68a3958dfdd653b31fea21845e891e599"
+  ],
+  "art/summer/npc_ilvessa.png": [
+    "f35be93f8f5ce69645e0c07a4060fb83d89b86a06966baff6a7bdd89943551cb",
+    "0ac1bb19eab13dd851d1216a24a07a760f220c6ac63aeaa690231e336228a947"
+  ],
+  "art/summer/npc_moro.png": [
+    "55d79fb0379e197226d7d112584af637aecc3a8f9e2a1e307d7531b2140447e7",
+    "e1f1e6e52cc8b19b5ce168b3d70d9becb77f005993da9a2f32ccde7c3d829758"
+  ],
+  "art/summer/npc_okko.png": [
+    "333c374ddc1833c27e997bfe7e48cd9589f1100bd36f98363ead3378c6ea7f87",
+    "e906c9e78123e761f038ab81d52c131bb7b96cd94608ccdd633497f4e59d07c5"
+  ],
+  "art/summer/npc_tavrin.png": [
+    "2e96290a8f5d803d1ade3cdf4ea52d569138c4a259f363ca3a65883db68d9f37",
+    "2f8d0128cf4d0117e9b114c3eee0d0e64f2abd107641d18d7d74ab3b3f46ea35"
+  ],
+  "art/summer/npc_wren.png": [
+    "a90e892673e90a89af7c1ada3c168fa30c43452295cace6407936acce5a6db89",
+    "e3591d231ad5376ac1a4998d82c1320b25cb223a340a60687f2c9cef33d30722"
+  ],
+  "art/winter/npc_corvin.png": [
+    "4318d0ba5b731235d19ea1774463f53f764e24405b1500b20e7c38886fe18e9f",
+    "396d9bcd42a2e3e9711b12881e265e7a7b3967693ca725ac7cb004dbf743e536"
+  ],
+  "art/winter/npc_garo.png": [
+    "e01afaa20a5df3c996a29829dfe44fa972594a4fcd73b12809d39e6ed00e1d7d",
+    "dd3d1ed0bbbb5c3948547622e5f07f31d40e1b734921633c776cb01eb94fba9a"
+  ],
+  "art/winter/npc_ilvessa.png": [
+    "29cac7e2014384d2df85f118c5e0d6f509e7950a639d30120fe62f213194ece7",
+    "d2a85af1e6fd18dea666fb2cd8f89e10e46c1159e91c7de116e3901a08923cca"
+  ],
+  "art/winter/npc_moro.png": [
+    "90ff83068c185d74d55b1b1c21d6a5b3f266ff69a231b3d803925dcf7095ecc5",
+    "ff0dcd843021d512ae090858bcb2311d1f1d18c0e6ce1c136051f184c72e7354"
+  ],
+  "art/winter/npc_okko.png": [
+    "93814d6345c4021a305148798429b37a6add827a81ce83bdd101b2c13f554e8f",
+    "421daf3c9d6a1df30d239fe3b35a3525573f1aad0f6d7c755b6e333191ddbbae"
+  ],
+  "art/winter/npc_tavrin.png": [
+    "9bfd197477b4310ffb5dd27be4442951aa224332188f6d65df2cab73f23f1788",
+    "25b7900b7139b0e134c7c0e4427bca01d9197845dc9dc7c2774d11d85b610e5b"
+  ],
+  "art/winter/npc_wren.png": [
+    "4aa967841573313d146ab33d2931c3c32ce93ea7aeb11a178d90f8eec6b584f7",
+    "dda127a05fd4acbb75c45d5fdedb42709607f697a5fe93c65700cae429fdf8df"
+  ]
+}

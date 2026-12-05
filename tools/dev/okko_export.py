@@ -1,0 +1,100 @@
+"""Rebuild Okko's Godot resources after editing his native PNGs or clip timings."""
+import argparse
+import json
+from pathlib import Path
+
+from PIL import Image
+
+
+FACINGS = "dulr"
+HEIGHT = 48
+EVENT_ROWS = ("talk d", "laugh d", "sad d", "jump d", "gift r", "bench d", "wave d")
+
+
+def load_sheets(folder, clips):
+    sheets = {}
+    for name, clip in clips.items():
+        with Image.open(folder / f"{name}.png") as source:
+            expected = (clip["width"] * len(clip["ms"]), HEIGHT * len(FACINGS))
+            if source.size != expected or any(ms <= 0 for ms in clip["ms"]):
+                raise ValueError(f"{name} needs a {expected} sheet and positive key durations")
+            sheets[name] = source.convert("RGBA")
+    return sheets
+
+
+def frame(clip, sheet, facing, key):
+    w = clip["width"]
+    x, y = key * w, facing * HEIGHT
+    return sheet.crop((x, y, x + w, y + HEIGHT))
+
+
+def walking_atlas(clips, sheets):
+    atlas = Image.new("RGBA", (4 * 24, 5 * HEIGHT))
+    # The resident loader stores direction in columns and alternates its walk rows.
+    for row, (name, key) in enumerate((("stand", 0), ("walk", 0), ("walk", 2), ("walk", 1), ("walk", 3))):
+        for facing in range(4):
+            atlas.paste(frame(clips[name], sheets[name], facing, key), (facing * 24, row * HEIGHT))
+    return atlas
+
+
+def activity_atlas(clips, sheets, rows):
+    atlas = Image.new("RGBA", (4 * 36, len(rows) * HEIGHT))
+    for row, label in enumerate(rows):
+        name, face = label.split()
+        if clips[name]["width"] != 36 or len(clips[name]["ms"]) != 4:
+            raise ValueError(f"{label} must keep four 36-pixel-wide keys for the resident loader")
+        for key in range(4):
+            atlas.paste(frame(clips[name], sheets[name], FACINGS.index(face), key), (key * 36, row * HEIGHT))
+    return atlas
+
+
+def spriteframes(clips):
+    sources, regions, tracks = [], [], []
+    for name, clip in clips.items():
+        sources.append(f'[ext_resource type="Texture2D" path="res://art/okko/{name}.png" id="{name}"]')
+        width = clip["width"]
+        for row, face in enumerate(FACINGS):
+            keys = []
+            for index, ms in enumerate(clip["ms"]):
+                region_id = f"{name}_{face}_{index}"
+                regions.append(
+                    f'[sub_resource type="AtlasTexture" id="{region_id}"]\n'
+                    f'atlas = ExtResource("{name}")\n'
+                    f'region = Rect2({index * width}, {row * HEIGHT}, {width}, {HEIGHT})\nfilter_clip = true'
+                )
+                keys.append(f'{{"duration": {ms / 1000:.3f}, "texture": SubResource("{region_id}")}}')
+            loop = json.dumps(clip["loop"])
+            tracks.append(f'{{"frames": [{", ".join(keys)}], "loop": {loop}, "name": &"{name}_{face}", "speed": 1.0}}')
+    header = f'[gd_resource type="SpriteFrames" load_steps={len(sources) + len(regions) + 1} format=3]'
+    animations = "[resource]\nanimations = [" + ",\n".join(tracks) + "]\n"
+    return "\n\n".join([header, "\n".join(sources), *regions, animations])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    default_art_dir = Path(__file__).resolve().parents[2] / "art"
+    parser.add_argument("--art-dir", type=Path, default=default_art_dir)
+    art = parser.parse_args().art_dir
+    folder = art / "okko"
+    manifest = json.loads((folder / "clips.json").read_text(encoding="utf-8"))
+    if manifest["directions"] != ["front", "back", "left", "right"]:
+        raise ValueError("The resident loader uses front, back, left, right row order")
+    clips = manifest["clips"]
+    sheets = load_sheets(folder, clips)
+    rows = (art / "npc_okko_act_rows.txt").read_text(encoding="utf-8").splitlines()
+    outputs = {
+        "npc_okko.png": walking_atlas(clips, sheets),
+        "npc_okko_act.png": activity_atlas(clips, sheets, rows),
+        "npc_okko_event.png": activity_atlas(clips, sheets, EVENT_ROWS),
+    }
+    resource = spriteframes(clips)
+    for filename, image in outputs.items():
+        image.save(art / filename, optimize=True)
+    poses = art / "resident_poses"
+    labels = (poses / "npc_okko_rows.txt").read_text(encoding="utf-8").splitlines()
+    activity_atlas(clips, sheets, labels).save(poses / "npc_okko.png", optimize=True)
+    (folder / "okko_animations.tres").write_text(resource, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
