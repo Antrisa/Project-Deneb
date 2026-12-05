@@ -31,7 +31,7 @@ Each picture has a prompt in `PROMPTS.md`, under a heading that names the file. 
 
 ### A. Six hulls
 
-**A flat plate behind the ship (5 hulls).** The Duelist's Fang, the Ervani courier, the Zaa'sh skiff, the Chernobog cutter and the loyalist gunship each have a flat tan or brown rectangle drawn behind the ship. It is the size of the rooms and has a dark edge. It shows round the ship wherever the hull is narrower than the rooms: on Freya's bench, in event windows and on the break-up pieces. In a fight the cut-away mostly hides it.
+**A flat plate behind the ship (5 hulls).** The Duelist's Fang, the Ervani courier, the Zaa'sh skiff, the Chernobog cutter and the loyalist gunship each have a flat tan or brown plate drawn behind the ship, in the shape of its rooms, with a dark edge. It shows round the ship wherever the hull is narrower than the rooms: on Freya's bench, in event windows and on the break-up pieces. In a fight the cut-away mostly hides it.
 - **Remove the plate.** The ship's own armour must cover every room (the cyan boxes) with some armour round it. Where the hull is too narrow or too short, it gets wider or longer.
   - For example, the Fang's spear has to stay thick until it is past the cockpit, and only then taper to its point.
 - **Keep everything else:** the design, colours, details, fins, bells and banners.
