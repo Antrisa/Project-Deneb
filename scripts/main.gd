@@ -1699,6 +1699,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# F4 (editor and debug builds): straight into a free flight, whatever the story says. Ctrl+F4: straight to
 	# Everlight Falls (Tidelight) by the shuttle, the storm over (30 Nov); from there, Ctrl+F4 again flies you home.
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build() \
+			and (event as InputEventKey).ctrl_pressed and (event as InputEventKey).shift_pressed:
+		_debug_fishing()               # Ctrl+Shift+F4: Everlight's stream bank with a rod and bait in hand (6 Dec)
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and OS.is_debug_build() \
 			and (event as InputEventKey).ctrl_pressed:
 		_debug_everlight()
 		return
@@ -13065,7 +13069,72 @@ func _debug_everlight() -> void:
 	_toast("Debug: to Everlight Falls")
 
 
-const SHUTTLE_GATE := Vector2i(24, 28)    # where the shuttle sets you down in the Spaceport, by Gate 2
+# Debug (Ctrl+Shift+F4; Zachary, 6 Dec: "add a fishing debug to go to everlight with a fishing pole"): Everlight
+# Falls by the shuttle as Ctrl+F4 does (the storm over, the gates open), a fishing rod if you have none, 20 bait and
+# 5 glow bait, the rod in your hand, and Zaas's lesson counted as given (so Bram sells rods and bait too). You're
+# set down on the stream bank nearest the landing, facing the water; the first time, after the arrival scene.
+# Pressed anywhere on Everlight, it takes you back to that bank.
+func _debug_fishing() -> void:
+	if cutscene != null and cutscene.running:
+		return
+	if not Fishing.RODS.keys().any(func(r): return _count(r) > 0):
+		_give("fishing_rod", 1)
+	_give("bait", 20)
+	_give("glow_bait", 5)
+	story_flags["fishing_taught"] = true
+	_hold_rod()
+	if not _in_everlight():
+		story_flags["storm_ends"] = true
+		story_flags["gates"] = true
+		_shuttle_to("tidelight")
+	if cutscene != null and cutscene.running:
+		cutscene.finished.connect(func(_id): _to_fishing_bank(), CONNECT_ONE_SHOT)
+	else:
+		_to_fishing_bank()
+	_toast("Debug: fishing at Everlight Falls (+20 bait, +5 glow bait)")
+
+
+# The best rod you have into your hand: selected if it's on the hotbar, else swapped into the selected slot.
+func _hold_rod() -> void:
+	for r in ["crystal_rod", "duskwood_rod", "fishing_rod"]:
+		var at: int = slots.find(r)
+		if at == -1:
+			continue
+		if at < 8:
+			selected = at
+		else:
+			swap_slots(selected, at)
+		return
+
+
+# On Tidelight's stream bank: the open tile nearest the landing with water right beside it, facing the water.
+func _to_fishing_bank() -> void:
+	var land: Array = MapData.TIDELIGHT["landing"]
+	var from := Vector2i(int(land[0]), int(land[1]))
+	if current_area != "tidelight":
+		_go_to("tidelight", from, false)
+	var rows: Array = MapData.AREAS["tidelight"]["floor"]
+	var is_water := func(t: Vector2i) -> bool:
+		return t.y >= 0 and t.y < rows.size() and t.x >= 0 and t.x < (rows[t.y] as String).length() \
+				and (rows[t.y] as String)[t.x] == Fishing.WATER
+	var best := Vector2i(-1, -1)
+	var water := Vector2i(-1, -1)
+	var best_d := 1 << 30
+	for dy in range(-12, 13):
+		for dx in range(-12, 13):
+			var t := from + Vector2i(dx, dy)
+			if is_water.call(t) or solid_at(Vector2(t) * TILE + Vector2(TILE, TILE) / 2.0):
+				continue
+			for step in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+				if is_water.call(t + step) and dx * dx + dy * dy < best_d:
+					best_d = dx * dx + dy * dy
+					best = t
+					water = t + step
+					break
+	if best.x < 0:
+		return
+	player.position = _feet(best)
+	player.face(_feet(water))
 
 
 # Wren's Trailblazer perk (her 6 hearts): a fifth quicker on Everlight's ground, and the sector map marks the
