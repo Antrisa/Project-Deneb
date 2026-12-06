@@ -5,9 +5,8 @@ extends Node
 # for where and when you are. Each place and time has a small playlist; the song is picked at random from it,
 # never the same one twice running.
 #   character screen                   A New Path (it carries on into the first morning)
-#   flying (launch to landing)         Next Beacon, Nebula Waltz
-#   a space battle                     the combat songs (audio/music/combat_1.mp3, combat_2.mp3) once they're in;
-#                                      until then the flying songs carry on through fights
+#   flying (launch to landing)         Next Beacon, Nebula Waltz, Clearing the Rings (6 Dec)
+#   a space battle                     Space Battle (the prologue's ambush), Battle 2 (6 Dec)
 #   the Mine, North Cave, caverns      Crystal Seam
 #   Bram's Sundries                    Bram's Stall Chirp
 #   the Mess hall                      Lit Mess-Window
@@ -20,9 +19,9 @@ extends Node
 #     12:00                            Lunch Ran Long, Station Beeps at Echo Landing
 #     18:00                            Lit Window Across the Station
 #     21:00                            Stary Night, Lit Window Across the Station
-#   the season's songs                 Spring: Moon-Green Awakening, Spring Shift. Summer: Sun Under the Dome.
-#                                      Autumn: Fall in the Landing. Winter: Frost on the Glass (and Winter in the
-#                                      Station once that file is in).
+#   the season's songs                 Spring: Moon-Green Awakening, Spring Shift. Summer: Sun Under the Dome,
+#                                      Recycling Summer Breeze. Autumn: Fall in the Landing, Autumn in Space.
+#                                      Winter: Frost on the Glass, Winter Lights in the Station.
 # Walking into a place with its own songs plays one at once (fading out whatever was on). Coming back out onto the
 # station picks up a song that visit cut short, from where it stopped, if it was within a minute and a half (a
 # quick visit to Bram's); otherwise the station stays quiet until its next song is due. Walking about the station
@@ -48,7 +47,9 @@ const SONGS := {
 	"sun_under_the_dome": ["sun_under_the_dome.mp3", -0.8],
 	"fall_in_the_landing": ["fall_in_the_landing.mp3", 0.5],
 	"frost_on_the_glass": ["frost_on_the_glass.mp3", -1.2],
-	"winter_in_the_station": ["winter_in_the_station.mp3", 0.0],   # not in yet: the upload was a copy of Lunch Ran Long
+	"recycling_summer_breeze": ["recycling_summer_breeze.mp3", -0.2],          # 6 Dec
+	"autumn_in_space": ["autumn_in_space.mp3", -0.4],                          # 6 Dec
+	"winter_lights_in_the_station": ["winter_lights_in_the_station.mp3", -0.5],   # 6 Dec (the Winter song at last)
 	"station_beeps": ["station_beeps.mp3", -0.3],
 	"echo_landing": ["echo_landing.mp3", 0.2],             # added 22 Nov
 	"lunch_ran_long": ["lunch_ran_long.mp3", -0.1],
@@ -59,8 +60,8 @@ const SONGS := {
 	"lit_mess_window": ["lit_mess_window.mp3", -2.9],
 	"the_ai_core": ["the_ai_core.mp3", 0.9],
 	"nebula_waltz": ["nebula_waltz.mp3", -0.7],
-	"combat_1": ["combat_1.mp3", 0.0],        # not in yet (23 Nov): battle music to come
-	"combat_2": ["combat_2.mp3", 0.0],
+	"battle_2": ["battle_2.mp3", -0.4],                  # 6 Dec: fights, with Space Battle
+	"clearing_the_rings": ["clearing_the_rings.mp3", -0.9],   # 6 Dec: flying
 	"greenhouse_plucks": ["greenhouse_plucks.mp3", 0.1],
 	"tram_past_greenhouses": ["tram_past_greenhouses.mp3", -0.2],
 	"next_beacon": ["next_beacon.mp3", -1.0],
@@ -79,8 +80,8 @@ const SCORE_GRID := {
 }
 const PLACE_SONGS := {
 	"creator": ["a_new_path"],
-	"space": ["next_beacon", "nebula_waltz"],
-	"battle": ["combat_1", "combat_2"],
+	"space": ["next_beacon", "nebula_waltz", "clearing_the_rings"],
+	"battle": ["space_battle", "battle_2"],
 	"mines": ["crystal_seam"],
 	"bram": ["brams_stall_chirp"],
 	"mess": ["lit_mess_window"],
@@ -95,9 +96,9 @@ const NIGHT_SONGS := ["stary_night", "lit_window_across_the_station"]
 const DAY_SONGS := ["station_beeps", "echo_landing"]          # join the season's songs at 09:00 and 15:00
 const SEASON_SONGS := {
 	"Spring": ["moon_green_awakening", "spring_shift"],
-	"Summer": ["sun_under_the_dome"],
-	"Autumn": ["fall_in_the_landing"],
-	"Winter": ["frost_on_the_glass", "winter_in_the_station"],
+	"Summer": ["sun_under_the_dome", "recycling_summer_breeze"],
+	"Autumn": ["fall_in_the_landing", "autumn_in_space"],
+	"Winter": ["frost_on_the_glass", "winter_lights_in_the_station"],
 }
 const Bridge = preload("res://scripts/datapad_bridge.gd")
 
@@ -390,7 +391,7 @@ func _place_now() -> String:
 		return "creator"
 	if world.has_method("festival_song") and world.festival_song() != "":
 		return "fest:" + world.festival_song()        # a festival's own song while you're at it (29 Nov)
-	if world.battle != null and world.battle.open and (_exists("combat_1") or _exists("combat_2")):
+	if world.battle != null and world.battle.open and (PLACE_SONGS["battle"] as Array).any(_exists):
 		return "battle"
 	if (world.ship_map != null and world.ship_map.open) or (world.battle != null and world.battle.open):
 		return "space"
