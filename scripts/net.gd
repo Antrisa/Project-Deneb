@@ -1202,16 +1202,26 @@ func in_partner_call() -> bool:
 	return id != 0 and id != multiplayer.get_unique_id()
 
 
-# Your axe has bitten into one of Everlight's trees (main.gd _chop): it's that far through for your partner too.
-func send_tree(index: int, hits: int) -> void:
-	if together():
-		for id in _others():
-			_tree.rpc_id(id, index, hits)
+# Send blade contact to the host so simultaneous swings choose one final hitter and one fall direction.
+func request_tree_hit(index: int, tier: int, away: Vector2, hit_day: int) -> void:
+	_tree_contact.rpc_id(1, index, tier, away, hit_day)
 
 
 @rpc("any_peer", "reliable")
-func _tree(index: int, hits: int) -> void:
-	world.partner_tree(index, hits)
+func _tree_contact(index: int, tier: int, away: Vector2, hit_day: int) -> void:
+	var hitter := multiplayer.get_remote_sender_id()
+	if is_host() and ready_peers.has(hitter):
+		world.resolve_tree_hit(index, tier, away, hitter, hit_day)
+
+
+func send_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int, hit_day: int) -> void:
+	for id in _others():
+		_tree_result.rpc_id(id, index, hits, need, away, hitter, hit_day)
+
+
+@rpc("authority", "reliable")
+func _tree_result(index: int, hits: int, need: int, away: Vector2, hitter: int, hit_day: int) -> void:
+	world.apply_tree_hit(index, hits, need, away, hitter, hit_day)
 
 
 # ---------------------------------------------------------------- veins, rocks and creatures on the station

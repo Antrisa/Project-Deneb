@@ -1341,6 +1341,7 @@ func _ready() -> void:
 	player = PlayerScript.new()
 	player.world = self
 	actors.add_child(player)
+	player.axe_contact.connect(_axe_contact)
 	cut_bar = load("res://scripts/cut_bar.gd").new()
 	cut_bar.z_index = 50
 	cut_bar.visible = false
@@ -1932,6 +1933,8 @@ func solid_at(p: Vector2) -> bool:
 	for d in inner_doors:
 		if d.area == current_area and d.blocks() and d.tiles.has(Vector2i(tx,ty)): return true
 	if wing_sealed and current_area == "hotel" and EAST_WING_DOOR.has_point(Vector2i(tx, ty)): return true
+	if _log_blocks(current_area, Vector2i(tx, ty)):
+		return true
 	var fch: String = frow[tx]
 	if MapData.SOLID_FLOOR.contains(fch):
 		return true
@@ -2953,7 +2956,7 @@ func _npc_walkable(area_name: String, t: Vector2i, goal_set: Dictionary) -> bool
 	if t.x < 0 or t.x >= frow.length():
 		return false
 	var fch: String = frow[t.x]
-	if MapData.SOLID_FLOOR.contains(fch):
+	if MapData.SOLID_FLOOR.contains(fch) or _log_blocks(area_name, t):
 		return false
 	# Residents only get into a bed to sleep in it, never to cut across it.
 	var bed_here: Dictionary = beds.get(area_name, {})
@@ -3143,11 +3146,22 @@ func _usable(t: Dictionary) -> bool:
 	var kind: String = t["kind"]
 	if kind == "pickup" or kind == "drop":
 		return false                 # Bram's crate-hauling job is gone (Zachary, 23 Nov)
+	if t.has("bounds") and kind == "tree":
+		return not trees_felled.has(_tree_key(tree_list[int(t["tree"])]))
 	if kind == "forage":
 		return int(forage_taken.get(_forage_key(t), -1)) != day
 	if kind == "sealed":
 		return not station_fixed.has(str(t["repair"]))
 	return true
+
+
+# A long target can be worked from either end or either side.
+func _target_point(t: Dictionary, from: Vector2) -> Vector2:
+	if t.has("bounds"):
+		var bounds: Rect2 = t["bounds"]
+		bounds = bounds.grow(-3.0)
+		return from.clamp(bounds.position, bounds.end)
+	return t["pos"]
 
 
 func _nearest_thing():
@@ -3158,7 +3172,7 @@ func _nearest_thing():
 	for t in things:
 		if not _usable(t):
 			continue
-		var pos: Vector2 = t["pos"]
+		var pos := _target_point(t, from)
 		var radius: float = t["radius"]
 		var d: float = from.distance_to(pos)
 		if d <= radius and d < best_d:
@@ -6057,7 +6071,9 @@ func _nearest_of_kind(kind: String):
 	for t in things:
 		if t["kind"] != kind or t["area"] != current_area:
 			continue
-		var pos: Vector2 = t["pos"]
+		if kind == "tree" and trees_felled.has(_tree_key(tree_list[int(t["tree"])])):
+			continue
+		var pos := _target_point(t, from)
 		var radius: float = t["radius"]
 		var d: float = from.distance_to(pos)
 		if d <= radius and d < best_d:
@@ -6135,6 +6151,11 @@ func _item_icon(item: String) -> int:
 # tree, then its stump, 72 x 120 art pixels each). Swing an axe at one (Space or the left button) until it falls:
 # duskwood, sometimes resin, and now and then a sapling to plant at home (it grows into a resin tree on the farm).
 # The stump stays; a new tree has grown there TREE_REGROW days later. Felled trees are saved.
+const FallingTree = preload("res://scripts/falling_tree.gd")
+const FallenLog = preload("res://scripts/fallen_log.gd")
+var log_tiles := {}  # area -> tile -> persistent clearance key
+var _chop_target := -1
+var _chop_tier := 1
 const TREE_HITS := {1: 6, 2: 4}         # swings to fell one, by the axe's tier
 const TREE_REGROW := 5
 const TREE_SAPLING_CHANCE := 0.3
@@ -6148,7 +6169,8 @@ var trees_felled: Dictionary = {}       # "area:x:y" -> the day it was felled
 
 
 func _tree_key(e: Dictionary) -> String:
-	return "%s:%d:%d" % [str(e["area"]), int(e["tile"].x), int(e["tile"].y)]
+	var key := "%s:%d:%d" % [str(e["area"]), int(e["tile"].x), int(e["tile"].y)]
+	return "log:" + key if e["kind"] == "fallen_log" else key
 
 
 func _spawn_trees() -> void:
@@ -6177,53 +6199,97 @@ func _spawn_trees() -> void:
 			"radius": 26.0, "who": "", "tree": tree_list.size()}
 		things.append(t)
 		tree_list.append({"kind": kind, "area": area_name, "tile": tile, "sprite": s, "thing": t, "hits": 0})
+	for area: String in FallenLog.SITES:
+		log_tiles[area] = {}
+		for footprint: Rect2i in FallenLog.SITES[area]:
+			var log_sprite := FallenLog.new()
+			log_sprite.setup(area, footprint, TILE, ART)
+			log_sprite.visible = area == current_area
+			actors.add_child(log_sprite)
+			area_sprites.append([log_sprite, area])
+			var bounds := Rect2(Vector2(footprint.position) * TILE, Vector2(footprint.size) * TILE)
+			var target := {"kind": "tree", "name": "Fallen log", "hint": "Split it with an axe",
+				"area": area, "pos": bounds.get_center(), "bounds": bounds, "radius": 17.0,
+				"who": "", "tree": tree_list.size()}
+			var entry := {"kind": "fallen_log", "area": area, "tile": footprint.position,
+				"sprite": log_sprite, "thing": target, "hits": 0}
+			var key := _tree_key(entry)
+			for y in range(footprint.position.y, footprint.end.y):
+				for x in range(footprint.position.x, footprint.end.x):
+					log_tiles[area][Vector2i(x, y)] = key
+			things.append(target)
+			tree_list.append(entry)
 	_show_trees()
+
+
+func _log_blocks(area: String, tile: Vector2i) -> bool:
+	var cells: Dictionary = log_tiles.get(area, {})
+	return cells.has(tile) and not trees_felled.has(cells[tile])
 
 
 # Stumps for the felled ones, trees for the rest (after loading, and each morning). reset_hits false: the swings
 # already in the standing ones are kept (co-op: your partner has just felled one somewhere).
 func _show_trees(reset_hits: bool = true) -> void:
+	if reset_hits:
+		_chop_target = -1
 	for e in tree_list:
 		var down: bool = trees_felled.has(_tree_key(e))
-		(e["sprite"] as Sprite2D).frame = 1 if down else 0
+		var sprite: Sprite2D = e["sprite"]
+		if sprite is FallenLog:
+			sprite.restore(down, reset_hits)
+			if reset_hits or down:
+				e["hits"] = 0
+			if not down:
+				e.erase("last_fall_day")
+			continue
+		if reset_hits or (not down and sprite.frame == 1):
+			_stop_tree_shake(sprite)
+			var fall := sprite.get_node_or_null("Fall")
+			if fall != null:
+				sprite.remove_child(fall)
+				fall.queue_free()
+		sprite.frame = 1 if down else 0
 		e["thing"]["name"] = "Stump" if down else str(TREE_NAMES.get(str(e["kind"]), "Tree"))
 		e["thing"]["hint"] = "Look" if down else "Chop it with an axe"
+		if not down:
+			e.erase("last_fall_day")
 		if reset_hits or down:
 			e["hits"] = 0
 
 
-# Co-op: the trees are the same for both players (30 Nov; they were each game's own, as the ore was). Felled trees
-# are a shared value (scripts/net.gd SHARED "trees_felled"); each swing goes across too (partner_tree), so a tree
-# your partner has half cut is half cut for you.
+# A shared save or a late join shows the current stump without replaying its fall.
 func trees_changed() -> void:
 	_show_trees(false)
 
 
-func partner_tree(index: int, hits: int) -> void:
-	if index < 0 or index >= tree_list.size():
-		return
-	var e: Dictionary = tree_list[index]
-	if trees_felled.has(_tree_key(e)):
-		return
-	e["hits"] = maxi(int(e["hits"]), hits)
-	var s: Sprite2D = e["sprite"]
-	if s.visible:
-		var home: float = float((e["tile"] as Vector2i).x * TILE + 8)
-		var shake := create_tween()
-		shake.tween_property(s, "position:x", home + 1.5, 0.05)
-		shake.tween_property(s, "position:x", home, 0.08)
+func _stop_tree_shake(sprite: Sprite2D) -> void:
+	if sprite.has_meta("chop_shake"):
+		(sprite.get_meta("chop_shake") as Tween).kill()
+		sprite.remove_meta("chop_shake")
+	sprite.offset.x = -sprite.texture.get_width() / (2.0 * sprite.hframes)
+
+
+func _shake_tree(sprite: Sprite2D) -> void:
+	_stop_tree_shake(sprite)
+	var home := sprite.offset.x
+	var shake := sprite.create_tween()
+	sprite.set_meta("chop_shake", shake)
+	shake.tween_property(sprite, "offset:x", home + 2.0, 0.05)
+	shake.tween_property(sprite, "offset:x", home, 0.08)
 
 
 func _regrow_trees() -> void:
 	for k in trees_felled.keys():
-		if day - int(trees_felled[k]) >= TREE_REGROW:
+		if not str(k).begins_with("log:") and day - int(trees_felled[k]) >= TREE_REGROW:
 			trees_felled.erase(k)
 	_show_trees()
 
 
 func _tree_look(t: Dictionary) -> void:
 	var e: Dictionary = tree_list[int(t["tree"])]
-	if trees_felled.has(_tree_key(e)):
+	if e["kind"] == "fallen_log":
+		_say("Fallen log", ["The bark has split along the grain. An axe could finish the job."])
+	elif trees_felled.has(_tree_key(e)):
 		_say("Stump", ["A clean stump, the rings still pale. A new shoot is already pushing up beside it."])
 	elif _axe_tier() == 0:
 		var about: String = "Blue-violet bark, heavy wood. A gloam oak, the villagers' gloak." if str(e["kind"]) == "gloak" else "Dense, dark wood."
@@ -6243,34 +6309,105 @@ func _axe_tier() -> int:
 func _chop(item: String) -> void:
 	if swing_cd > 0.0:
 		return
-	swing_cd = 0.45
-	player.show_tool(_item_icon(item))
+	swing_cd = PlayerScript.CHOP_LENGTH
 	sfx("tool_swing", randf_range(0.9, 1.05), -4.0)
 	energy = maxi(0, energy - (0 if has_perk("lumberjack") else 2))
-	var t = _thing_under_mouse()
-	if t == null or t["kind"] != "tree" or not _in_reach(t):
-		t = _nearest_of_kind("tree")
-	if t == null:
+	var target = _thing_under_mouse()
+	var can_chop: bool = target != null and target["kind"] == "tree" and _in_reach(target)
+	if can_chop:
+		can_chop = not trees_felled.has(_tree_key(tree_list[int(target["tree"])]))
+	if not can_chop:
+		target = _nearest_of_kind("tree")
+	_chop_target = -1
+	if target != null:
+		_chop_target = int(target["tree"])
+		_chop_tier = int(ItemData.ITEMS[item].get("tier", 1))
+		var base: Vector2 = tree_list[_chop_target]["sprite"].position
+		if target.has("bounds"):
+			base = _target_point(target, player.position)
+		if not base.is_equal_approx(player.position):
+			player.face(base)
+	player.tool_action(item, "chop")
+
+
+# The actor's feet and the stable trunk base are in the same world coordinates. Capture the
+# direction on blade contact, including diagonal approaches, before another swing can start.
+func _axe_contact() -> void:
+	var index := _chop_target
+	_chop_target = -1
+	if index < 0:
 		return
-	var e: Dictionary = tree_list[int(t["tree"])]
-	if trees_felled.has(_tree_key(e)):
+	var e: Dictionary = tree_list[index]
+	if e["area"] != current_area or trees_felled.has(_tree_key(e)) or not _in_reach(e["thing"]):
 		return
+	var base: Vector2 = e["sprite"].position
+	var away := FallingTree.away_from(base, player.position, player.facing())
+	if link != null and link.together() and link.is_guest():
+		link.request_tree_hit(index, _chop_tier, away, day)
+	else:
+		resolve_tree_hit(index, _chop_tier, away, multiplayer.get_unique_id(), day)
+
+
+# The host orders contacts on a shared tree. Only the accepted final hitter receives its wood.
+func resolve_tree_hit(index: int, tier: int, away: Vector2, hitter: int, hit_day: int) -> void:
+	if index < 0 or index >= tree_list.size() or not TREE_HITS.has(tier) or hit_day != day:
+		return
+	var e: Dictionary = tree_list[index]
+	if trees_felled.has(_tree_key(e)) or not away.is_finite() or away.is_zero_approx():
+		return
+	var hits := int(e["hits"]) + 1
+	var need: int = FallenLog.HITS[tier] if e["kind"] == "fallen_log" else TREE_HITS[tier]
+	if link != null and link.together():
+		link.send_tree_hit(index, hits, need, away, hitter, hit_day)
+	apply_tree_hit(index, hits, need, away, hitter, hit_day)
+
+
+func apply_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int, hit_day: int) -> void:
+	if index < 0 or index >= tree_list.size() or day != hit_day:
+		return
+	var e: Dictionary = tree_list[index]
+	var key := _tree_key(e)
 	var s: Sprite2D = e["sprite"]
-	e["hits"] = int(e["hits"]) + 1
-	if link != null:
-		link.send_tree(int(t["tree"]), int(e["hits"]))       # co-op: it's that far through on your partner's game too
-	var need: int = int(TREE_HITS.get(int(ItemData.ITEMS[item].get("tier", 1)), 6))
-	sfx("axe_chop", randf_range(0.92, 1.08))
-	var shake := create_tween()
-	shake.tween_property(s, "position:x", s.position.x + 1.5, 0.05)
-	shake.tween_property(s, "position:x", s.position.x, 0.08)
-	if int(e["hits"]) < need:
-		if int(e["hits"]) == need - 1:
-			sfx("tree_crack", 1.0, -2.0)
+	var mine := hitter == multiplayer.get_unique_id()
+	if trees_felled.has(key) and (hits < need or int(trees_felled[key]) != hit_day):
 		return
-	trees_felled[_tree_key(e)] = day
-	_show_trees()
-	sfx("tree_fall", randf_range(0.95, 1.05))
+	if hits >= need and int(e.get("last_fall_day", -1)) == hit_day:
+		return
+	_tree_sound(hitter, "axe_chop", randf_range(0.92, 1.08))
+	if hits < need:
+		e["hits"] = hits
+		if s is FallenLog:
+			s.set_notch(hits, need)
+		elif s.visible:
+			_shake_tree(s)
+		if hits == need - 1:
+			_tree_sound(hitter, "tree_crack", 1.0, -2.0)
+		return
+	e["last_fall_day"] = hit_day
+	trees_felled[key] = hit_day
+	if s is FallenLog:
+		e["hits"] = 0
+		if s.visible:
+			s.split()
+		else:
+			s.restore(true, true)
+		_tree_sound(hitter, "log_split", randf_range(0.95, 1.05))
+		if mine:
+			_give("hardwood", 2)
+			add_skill_xp("foraging", SkillData.XP["tree"])
+			_pop_item("hardwood", e["thing"]["pos"])
+			_toast("+2 %s" % _item_name("hardwood"))
+		return
+	_stop_tree_shake(s)
+	_show_trees(false)
+	if s.visible:
+		var fall := FallingTree.new()
+		fall.name = "Fall"
+		fall.start(s, away, str(e["kind"]))
+	_tree_sound(hitter, "tree_fall", randf_range(0.95, 1.05))
+	if not mine:
+		return
+	var t: Dictionary = e["thing"]
 	var kind: String = str(e["kind"])
 	var wood_item: String = str(TREE_WOOD.get(kind, "hardwood"))
 	var wood: int = randi_range(3, 5) + (1 if _skill_extra("foraging") else 0)
@@ -6293,6 +6430,14 @@ func _chop(item: String) -> void:
 		got.append("+1 %s" % _item_name(sapling))
 	_pop_item(wood_item, Vector2(t["pos"]) + Vector2(0, -12))
 	_toast("  ".join(got))
+
+
+# The result reaches each peer once. Use the game's normal distance falloff for a partner's axe.
+func _tree_sound(hitter: int, sound: String, pitch: float, volume: float = 0.0) -> void:
+	if hitter == multiplayer.get_unique_id():
+		_play_sound(sound, pitch, volume)
+	elif players.has(hitter):
+		partner_sound(players[hitter], sound, pitch, volume)
 
 
 # ---------------------------------------------------------------- mining and smelting
@@ -6832,7 +6977,7 @@ func _solid_in(area: String, t: Vector2i) -> bool:
 	var floor_rows: Array = data["floor"]
 	if t.y < 0 or t.y >= floor_rows.size() or t.x < 0 or t.x >= str(floor_rows[t.y]).length():
 		return true
-	if MapData.SOLID_FLOOR.contains(str(floor_rows[t.y])[t.x]):
+	if MapData.SOLID_FLOOR.contains(str(floor_rows[t.y])[t.x]) or _log_blocks(area, t):
 		return true
 	var och: String = str(data["obj"][t.y])[t.x]
 	return och != " " and not MapData.OPEN_OBJ.contains(och)
@@ -8946,6 +9091,11 @@ func _thing_under_mouse():
 	for t in things:
 		if not _usable(t):
 			continue
+		if t.has("bounds"):
+			var bounds: Rect2 = t["bounds"]
+			if bounds.has_point(at):
+				return t
+			continue
 		var pos: Vector2 = t["pos"]
 		var radius: float = t["radius"]
 		if radius >= 40.0:
@@ -8958,9 +9108,9 @@ func _thing_under_mouse():
 
 func _in_reach(t: Dictionary) -> bool:
 	var ppos: Vector2 = player.position
-	var pos: Vector2 = t["pos"]
+	var from := ppos + Vector2(0, -4)
 	var radius: float = t["radius"]
-	return (ppos + Vector2(0, -4)).distance_to(pos) <= radius + 6.0
+	return from.distance_to(_target_point(t, from)) <= radius + 6.0
 
 
 # Interact with what was clicked if it is close enough; otherwise with whatever is nearest.
@@ -11179,9 +11329,10 @@ const CROPS := {
 	"star_aubergine": {"days": 8, "stages": 4, "regrow": 4, "item": "star_aubergine"},
 	"ion_pepper": {"days": 7, "stages": 4, "regrow": 3, "item": "ion_pepper"},
 	# fruit trees, from the Sovereign of Hydro-Flora's saplings (24 Nov): art/farm/crops/<id>.png, 48 x 72 a stage
-	"moon_peach_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "moon_peach"},
-	"star_apple_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "star_apple"},
-	"sun_fig_tree": {"days": 21, "stages": 4, "regrow": 4, "item": "sun_fig"},
+	# The three orchard sheets show growing trees in frames 0–2, ripe fruit in 3 and bare branches in 4.
+	"moon_peach_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "moon_peach"},
+	"star_apple_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "star_apple"},
+	"sun_fig_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "sun_fig"},
 	# from Everlight Falls (29 Nov): a duskwood sapling grows into a tree you tap for resin
 	"duskwood_tree": {"days": 14, "stages": 4, "regrow": 3, "item": "resin"},
 	# Corvin's seeds (30 Nov): Everlight's flowers, on the farm (art/farm/crops, 4 frames: 3 stages and the bloom)

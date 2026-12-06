@@ -37,6 +37,7 @@ import random
 import re
 
 import survey
+from dev.everlight.plan_nightdeep import OBSTACLES
 from survey import Room, SIZES
 
 REACH = {}
@@ -171,6 +172,18 @@ def build(g):
         T = Room(g, key, TITLE[key], W, H)
         lay(T, key)
         rooms[key] = T
+    # Keep original spawn positions and tree IDs when building a world with removable logs.
+    # The underlying floor is restored for export once the fixed scenery and creatures are placed.
+    under_logs = []
+    for key, obstacles in OBSTACLES.items():
+        for kind, x, y, *size in obstacles:
+            if kind in ('log', 'vlog'):
+                for step in range(size[0]):
+                    tx = x + (step if kind == 'log' else 0)
+                    ty = y + (step if kind == 'vlog' else 0)
+                    room = rooms[key]
+                    under_logs.append((room, tx, ty, room.F[ty][tx]))
+                    room.F[ty][tx] = '#'
     E, U, TR, N, WH = rooms['tidelight'], rooms['upperlake'], rooms['timber'], rooms['nightfall'], rooms['warden']
 
     # ---- Everlight Falls: the bridge over the stream, the two stairs up the terraces, the shuttle apron
@@ -626,6 +639,8 @@ def build(g):
     place('nightfall3', N3, r3, [(2, 49), (20, 2)], 4, 3)
     place('nightfall4', N4, r4, [(22, 61), (23, 2)], 4, 3, hound=(24, 30))
     g['EVERLIGHT_ENEMIES'] = enemies
+    for room, x, y, floor in under_logs:
+        room.F[y][x] = floor
 
     for key, T in rooms.items():
         g.setdefault('AREA_PROPS', {})[key] = T.props

@@ -1,0 +1,200 @@
+{
+  "units": "native art pixels; y increases downward",
+  "tile_px": 24,
+  "axe_swing": {
+    "files": [
+      "axe_swing.png",
+      "steel_axe_swing.png"
+    ],
+    "frame_size": [
+      80,
+      80
+    ],
+    "pivot_from_top_left": [
+      40,
+      65
+    ],
+    "columns": 9,
+    "row_order": [
+      "south",
+      "north",
+      "west",
+      "east"
+    ],
+    "duration_ms": [
+      40,
+      60,
+      75,
+      35,
+      28,
+      42,
+      65,
+      40,
+      65
+    ],
+    "cycle_ms": 450,
+    "contact_frame": 5,
+    "contact_ms": 238,
+    "player_sheet": "art/player_actions.png",
+    "player_cell": [
+      24,
+      48
+    ],
+    "player_foot": [
+      12,
+      45
+    ],
+    "body_rows": [
+      5,
+      9,
+      6,
+      6,
+      10,
+      7,
+      11,
+      15,
+      16
+    ],
+    "body_pose_names": [
+      "GRIP",
+      "WINDUP",
+      "LIFT",
+      "LIFT",
+      "SWEEP",
+      "STRIKE",
+      "FOLLOW",
+      "RECOIL",
+      "RECOVER"
+    ],
+    "layer_relative_to_body": {
+      "south": [
+        "front",
+        "behind",
+        "behind",
+        "front",
+        "front",
+        "front",
+        "front",
+        "front",
+        "front"
+      ],
+      "north": [
+        "behind",
+        "behind",
+        "behind",
+        "behind",
+        "behind",
+        "behind",
+        "behind",
+        "behind",
+        "behind"
+      ],
+      "west": [
+        "front",
+        "behind",
+        "behind",
+        "front",
+        "front",
+        "front",
+        "front",
+        "front",
+        "front"
+      ],
+      "east": [
+        "front",
+        "behind",
+        "behind",
+        "front",
+        "front",
+        "front",
+        "front",
+        "front",
+        "front"
+      ]
+    }
+  },
+  "tree": {
+    "file": "duskwood_fall_right.png",
+    "columns": 17,
+    "rows": 1,
+    "frame_size": [
+      208,
+      176
+    ],
+    "root_pivot": [
+      55,
+      151
+    ],
+    "duration_ms": [
+      75,
+      65,
+      65,
+      60,
+      55,
+      50,
+      45,
+      40,
+      55,
+      55,
+      70,
+      90,
+      70,
+      70,
+      80,
+      115,
+      200
+    ],
+    "fall_direction": "screen right",
+    "start_frame": 0,
+    "ground_impact_frame": 9,
+    "stump_frame": 16,
+    "use": "Original right-facing art study."
+  },
+  "fallen_log": {
+    "file": "fallen_log_split.png",
+    "columns": 13,
+    "rows": 1,
+    "frame_size": [
+      112,
+      62
+    ],
+    "ground_pivot": [
+      52,
+      43
+    ],
+    "duration_ms": [
+      120,
+      100,
+      90,
+      45,
+      45,
+      55,
+      60,
+      75,
+      85,
+      100,
+      120,
+      160,
+      200
+    ],
+    "whole_frame": 0,
+    "first_notch": 1,
+    "deep_notch": 2,
+    "break_frame": 3,
+    "cleared_frame": 12
+  },
+  "directional_felling": {
+    "install": "game/directional_felling.patch",
+    "renderer": "scripts/falling_tree.gd",
+    "trees": [
+      "duskwood",
+      "nightwood",
+      "gloak"
+    ],
+    "bearing": "normalized(tree_ground_position - final_hitter_feet) at contact, in world coordinates",
+    "contact_ms": 238,
+    "ground_impact_after_contact_ms": 720,
+    "crown_breakup_after_contact_ms": 960,
+    "end_after_contact_ms": 1230
+  }
+}

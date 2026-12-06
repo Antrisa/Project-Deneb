@@ -48,6 +48,15 @@ var _held_kind := ""
 var _held_time := 0.0
 var _held_facing := 0
 var _held_length := 0.42
+signal axe_contact
+const CHOP_LENGTH := 0.45
+const CHOP_ENDS := [0.040, 0.100, 0.175, 0.210, 0.238, 0.280, 0.345, 0.385]
+const CHOP_POSES := [Poses.GRIP, Poses.WINDUP, Poses.LIFT, Poses.LIFT, Poses.SWEEP,
+	Poses.STRIKE, Poses.FOLLOW, Poses.RECOIL, Poses.RECOVER]
+const AXE_SHEETS := {
+	"axe": preload("res://art/woodcutting/axe_swing.png"),
+	"steel_axe": preload("res://art/woodcutting/steel_axe_swing.png"),
+}
 const HELD_LEN := 0.42
 const HELD_VIEWS := ["south", "north", "west", "east"]                 # by _dir
 const HELD_GRIP := [Vector2(1, -9), Vector2(0, -12), Vector2(-4, -11), Vector2(4, -11)]   # hand on legacy 8-row sheets, by _dir
@@ -288,6 +297,9 @@ func _fire_laser(target: Vector2, icon: int, tool_id: String) -> void:
 # Held tool art has its grip in the centre of the texture.
 func tool_action(tool_id: String, kind: String, beam_to: Vector2 = Vector2.INF) -> bool:
 	_tell("tool_action", [tool_id, kind, beam_to])
+	if kind == "chop" and AXE_SHEETS.has(tool_id):
+		_start_held(AXE_SHEETS[tool_id], kind, CHOP_LENGTH)
+		return true
 	var path := "res://art/tools/%s/%s.png" % [tool_id, HELD_VIEWS[_dir]]
 	if not ResourceLoader.exists(path):
 		return false
@@ -315,7 +327,13 @@ func show_pickup(picture: Texture2D) -> void:
 
 func _start_held(picture: Texture2D, kind: String, duration: float) -> void:
 	_tool.visible = false
+	_held.frame = 0
+	_held.hframes = 1
+	_held.vframes = 1
 	_held.texture = picture
+	if kind == "chop":
+		_held.hframes = CHOP_POSES.size()
+		_held.vframes = HELD_VIEWS.size()
 	_held_kind = kind
 	_held_facing = _dir
 	_held_length = duration
@@ -333,11 +351,30 @@ func _start_held(picture: Texture2D, kind: String, duration: float) -> void:
 	_refresh_body_pose()
 
 
+func _chop_frame() -> int:
+	var time := _held_length - _held_time
+	for i in CHOP_ENDS.size():
+		if time < CHOP_ENDS[i]:
+			return i
+	return CHOP_ENDS.size()
+
+
 func _held_pose() -> int:
+	if _held_kind == "chop":
+		return CHOP_POSES[_chop_frame()]
 	return Poses.tool_row(_held_kind, 1.0 - _held_time / _held_length, _action_body.vframes if _action_body.texture != null else 0)
 
 
 func _animate_held() -> void:
+	if _held_kind == "chop":
+		var frame := _chop_frame()
+		_held.frame_coords = Vector2i(frame, _held_facing)
+		# 80 × 80 tool cells. The player's foot is at (40, 65) in each.
+		_held.position = Vector2(0, -25) * Poses.ART_SCALE
+		_held.rotation = 0.0
+		_held.flip_v = false
+		_behind(_held, _held_facing == 1 or frame in [1, 2])
+		return
 	var t := clampf(1.0 - _held_time / _held_length, 0.0, 1.0)
 	var row := _held_pose()
 	var side := -1.0 if _held_facing == 2 else 1.0
@@ -584,7 +621,11 @@ func _process(delta: float) -> void:
 		if _tool_time <= 0.0:
 			_tool.visible = false
 	if _held_time > 0.0:
+		var before := _held_time
 		_held_time -= delta
+		var contact_at: float = CHOP_LENGTH - CHOP_ENDS[4]
+		if _held_kind == "chop" and before > contact_at and _held_time <= contact_at:
+			axe_contact.emit()
 		_animate_held()
 		if _held_time <= 0.0:
 			_held.visible = false

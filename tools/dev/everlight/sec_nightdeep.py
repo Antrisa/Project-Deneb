@@ -7,6 +7,7 @@ import make_sector as MS
 import buildings as B
 import leafy as LF
 from PIL import Image as _I
+from log_motion import split_sheet
 import plan_nightdeep as PL
 import natural as NA                 # 4 Dec: natural detail (natural.py)
 T = 24
@@ -85,11 +86,18 @@ def boxes(key):
 
 def roadblocks(L, key, rr, lights):
     for (k, x0, y0, x1, y1) in boxes(key):
-        if k == 'log':
-            L.add(fallen_log((x1 - x0) * T + 6, seed=rr.random()), (x0 + x1) / 2 * T, y1 * T)
-        elif k == 'vlog':
-            L.add(fallen_log((y1 - y0) * T + 10, vertical=True, seed=rr.random()), (x0 + 0.5) * T, y1 * T + 2)
-        elif k == 'boulders':
+        if k in ('log', 'vlog'):
+            # Godot owns these obstacles so a cleared trunk reveals the original ground.
+            vertical = k == 'vlog'
+            length = (y1 - y0) * T + 10 if vertical else (x1 - x0) * T + 6
+            source = fallen_log(length, vertical=vertical, seed=rr.random())
+            sheet = split_sheet(source, vertical, x0 * 100 + y0)
+            root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+            out = os.path.join(root, 'art', 'woodcutting')
+            os.makedirs(out, exist_ok=True)
+            sheet.save(os.path.join(out, 'log_%s_%d_%d.png' % (key, x0, y0)), optimize=True)
+            continue
+        if k == 'boulders':
             for ty in range(y0, y1):
                 for tx in range(x0, x1):
                     w = rr.randint(20, 30); h = rr.randint(14, 22)
