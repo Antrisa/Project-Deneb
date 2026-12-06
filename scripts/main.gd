@@ -8053,12 +8053,12 @@ func _cooked(item: String) -> bool:
 # the day's recap shows it as "Shipped to Bram". Use the crate with something that sells picked on your hotbar to put
 # that whole stack in, or with nothing that sells picked to ship everything you carry that sells.
 
-# What everything you carry that sells is worth at the crate (worn clothes and armour stay on you).
+# What everything you carry that sells is worth at the crate (worn clothes and armour aren't in the bag).
 func _bars_value() -> int:
 	var total := 0
 	for item in items:
 		if ShopData.VALUE.has(item):
-			total += (_count(str(item)) - shops._worn(str(item))) * ShopData.value(str(item))
+			total += _count(str(item)) * ShopData.value(str(item))
 	return total
 
 
@@ -8126,7 +8126,7 @@ func ship_slot(k: int) -> void:
 	var item: String = str(slots[k])
 	if item == "" or not ShopData.VALUE.has(item):
 		return
-	var n: int = _count(item) - shops._worn(item)
+	var n: int = _count(item)
 	if n > 0:
 		_ship(item, n)
 
@@ -8147,7 +8147,7 @@ func unship_last() -> void:
 
 func _ship_all() -> void:
 	for item in items.keys():
-		var n: int = _count(str(item)) - shops._worn(str(item))
+		var n: int = _count(str(item))
 		if n > 0 and ShopData.VALUE.has(item):
 			_ship(str(item), n)
 	_toast("Shipped  (Bram pays %d cr in the morning)" % _shipping_value())
@@ -10618,6 +10618,7 @@ func _save_game() -> void:
 	hotel.save(cfg)
 	cfg.set_value("shops", "known_recipes", shops.known_recipes)
 	cfg.set_value("shops", "wearing", shops.wearing)
+	cfg.set_value("shops", "worn_apart", true)      # worn gear is out of the bag (6 Dec)
 	cfg.set_value("access", "doors", door_locks)
 	cfg.set_value("ship", "hull", ship_hull)
 	cfg.set_value("ship", "flights", flights)
@@ -10788,6 +10789,8 @@ func _load_game() -> void:
 	shops.known_recipes = saved_recipes if saved_recipes is Array else []
 	var saved_wearing = cfg.get_value("shops", "wearing", {})
 	shops.wearing = saved_wearing if saved_wearing is Dictionary else {}
+	if not bool(cfg.get_value("shops", "worn_apart", false)):
+		shops.take_worn_from_bag()
 	var saved_placed = cfg.get_value("home", "placed", [])
 	var saved_chests = cfg.get_value("home", "chests", {})
 	chests = saved_chests if saved_chests is Dictionary else {}

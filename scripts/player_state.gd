@@ -38,6 +38,7 @@ var sleeping := false          # in bed, waiting for the other player
 var dir := 0                   # which way their figure faces (player.gd _dir), sent with where they are
 var moving := false            # walking now, by their game (keeps the walk cycle going on your screen)
 var wearing := {}              # a guest's gear (scripts/shops.gd wearing), kept with their own things
+var worn_apart := true         # false for a guest block from before 6 Dec, when worn gear stayed in the bag too
 var ship := {}                 # a guest's own hangar: ships, upgrades, hull, fuel, guns, crew (scripts/net.gd SHIP_OWN)
 var own := {}                  # a guest's own progress: skills, gift tastes learned, the fish log, who they married
                                # (scripts/net.gd SELF_OWN; the host's are main.gd's plain variables)
@@ -61,7 +62,7 @@ func to_dict() -> Dictionary:
 			"gifts_this_week": st.get("gifts_this_week", 0), "sulk_until": st.get("sulk_until", 0)}
 	return {"items": items.duplicate(true), "slots": slots.duplicate(), "selected": selected, "weapon": weapon,
 		"hp": hp, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
-		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate(),
+		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate(), "worn_apart": worn_apart,
 		"ship": ship.duplicate(true), "own": own.duplicate(true)}
 
 
@@ -80,6 +81,7 @@ func from_dict(d: Dictionary) -> void:
 	partner = str(d.get("partner", ""))
 	events_seen = (d.get("events_seen", []) as Array).duplicate()
 	wearing = (d.get("wearing", {}) as Dictionary).duplicate()
+	worn_apart = bool(d.get("worn_apart", d.is_empty()))
 	ship = (d.get("ship", {}) as Dictionary).duplicate(true)
 	own = (d.get("own", {}) as Dictionary).duplicate(true)
 	var bonds: Dictionary = d.get("bonds", {})

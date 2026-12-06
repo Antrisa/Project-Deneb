@@ -234,16 +234,7 @@ func set_clock(total_minutes: int, day: int, season_name: String, day_of_week: S
 	refresh()
 
 func set_inventory(counts: Dictionary, slots: Array, selected: int = 0) -> void:
-	item_counts = counts.duplicate()
-	var before := equipment.duplicate()
-	var reserved := {}
-	for key in equipment.keys():
-		var id:String=equipment[key]
-		if int(item_counts.get(id,0))<=int(reserved.get(id,0)):
-			equipment.erase(key)
-		else:
-			reserved[id]=int(reserved.get(id,0))+1
-	if before!=equipment: equipment_changed.emit(equipment.duplicate())
+	item_counts = counts.duplicate()     # (worn gear isn't in these: it leaves the bag when put on, 6 Dec)
 	hotbar = slots.duplicate()
 	hotbar.resize(8)
 	for i in 8:
@@ -754,8 +745,6 @@ func _inventory() -> void:
 			_txt(x+3,y+1,str(k+1),"micro",MUTED)
 		if id!="" and not (by_slot and k==_held):
 			_img(id,x+4,y+2,29,29)
-			if equipment.values().has(id):
-				_rect(x+2,y+2,4,4,"#688776")
 			if int(item_counts[id])>1: _stack_count(x+35,y+23,int(item_counts[id]))
 		if by_slot:
 			_hit("bagslot/"+str(k),x,y,38,36)
@@ -903,12 +892,12 @@ func set_equipment(assignment: Dictionary) -> void:
 	for slot in GEAR_SLOTS:
 		var key: String=slot[0]
 		var id: String=desired.get(key,"")
-		if gear_types.get(id,"")==slot[2] and _spare_copies(id)>0:
-			equipment[key]=id
+		if gear_types.get(id,"")==slot[2]:
+			equipment[key]=id          # (the game has already checked you own it)
 	refresh()
 
 func _spare_copies(id: String) -> int:
-	return maxi(0,int(item_counts.get(id,0))-equipment.values().count(id))
+	return maxi(0,int(item_counts.get(id,0)))     # worn gear is out of the bag, so every copy there is spare
 
 func set_player_portrait(sprite: Texture2D) -> void:
 	if sprite:

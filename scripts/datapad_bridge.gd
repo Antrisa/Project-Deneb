@@ -164,6 +164,7 @@ func setup(game) -> bool:
 func _on_equipment_changed(slots: Dictionary) -> void:
 	if world.shops != null:
 		world.shops.set_wearing(slots)
+		pad.set_equipment(world.shops.wearing)
 
 
 # True while a datapad page, the station menu, the emote picker or the day summary is open: the game pauses.

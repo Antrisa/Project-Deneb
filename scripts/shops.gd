@@ -180,11 +180,10 @@ func _sell_rows(who: String) -> Array:
 	for id in world.items:
 		var n: int = world._count(str(id))
 		var each: int = ShopData.pays(who, str(id))
-		if n <= 0 or each <= 0 or _worn(str(id)) >= n:
+		if n <= 0 or each <= 0:
 			continue
-		var spare: int = n - _worn(str(id))
-		rows.append([id, _name(id), "You have %d" % spare, "%d scrip each" % each,
-			[["sell1/" + str(id), "Sell 1", true], ["sellall/" + str(id), "Sell all (%d)" % (spare * each), true]]])
+		rows.append([id, _name(id), "You have %d" % n, "%d scrip each" % each,
+			[["sell1/" + str(id), "Sell 1", true], ["sellall/" + str(id), "Sell all (%d)" % (n * each), true]]])
 	rows.sort_custom(func(a, b): return str(a[1]) < str(b[1]))
 	return rows
 
@@ -274,7 +273,7 @@ func on_action(action: String) -> void:
 		"learn": _learn(id)
 		"plan": _learn_plan(id)
 		"sell1": _sell(id, 1)
-		"sellall": _sell(id, world._count(id) - _worn(id))
+		"sellall": _sell(id, world._count(id))
 		"buyn", "selln", "cookn", "crackn":
 			# the quantity picker (30 Nov): "<verb>n/<item>/<how many>"
 			var item: String = id.get_slice("/", 0)
@@ -362,7 +361,7 @@ func _learn_plan(flag: String) -> void:
 
 func _sell(id: String, n: int) -> void:
 	var each: int = ShopData.pays(shop, id)
-	n = mini(n, world._count(id) - _worn(id))
+	n = mini(n, world._count(id))
 	if each <= 0 or n <= 0:
 		return
 	world._give(id, -n)
@@ -495,19 +494,31 @@ func defence() -> int:
 	return total
 
 
-# How many of an item are being worn (so they can't be sold or eaten out from under you).
-func _worn(id: String) -> int:
-	return wearing.values().count(id)
-
-
-# The datapad's gear page changed: keep only what fits each slot and is in the bag.
+# The datapad's gear page changed. As in Stardew (6 Dec), what you put on leaves the bag and what you take off
+# goes back into it: worn gear is never in the bag as well.
 func set_wearing(slots: Dictionary) -> void:
-	wearing = {}
-	for slot in slots:
+	for slot in wearing.keys():          # taken off or swapped: back into the bag first
+		if str(slots.get(slot, "")) != str(wearing[slot]):
+			world._give(str(wearing[slot]), 1)
+			wearing.erase(slot)
+	for slot in slots:                   # put on: out of the bag, if it fits the slot and you have one
 		var id: String = str(slots[slot])
+		if str(wearing.get(slot, "")) == id:
+			continue
 		var kind: String = "ring" if str(slot).begins_with("ring") else str(slot)     # two ring slots, ring1 and ring2
-		if ShopData.WEAR.has(id) and str(ShopData.WEAR[id][0]) == kind and world._count(id) > wearing.values().count(id):
-			wearing[slot] = id         # (one ring can't fill both ring slots)
+		if ShopData.WEAR.has(id) and str(ShopData.WEAR[id][0]) == kind and world._count(id) > 0:
+			world._give(id, -1)
+			wearing[slot] = id
+
+
+# Saves from before 6 Dec kept worn gear in the bag too: take the worn copies out once.
+func take_worn_from_bag() -> void:
+	for slot in wearing.keys():
+		var id: String = str(wearing[slot])
+		if world._count(id) > 0:
+			world._give(id, -1)
+		else:
+			wearing.erase(slot)          # (worn but not owned: it was never really on)
 
 
 # ---------------------------------------------------------------- words

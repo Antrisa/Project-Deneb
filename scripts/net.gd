@@ -367,6 +367,9 @@ func take_guest_seat() -> void:
 	world.actor = g
 	if world.shops != null:
 		world.shops.wearing = (g.wearing as Dictionary).duplicate()      # your gear, not the host's
+		if not g.worn_apart:
+			world.shops.take_worn_from_bag()
+			g.worn_apart = true
 	# your own hangar as you left it, not the host's. A guest who has no hangar here yet (new, or from before
 	# hangars were each player's own) starts with the first fighter, as the host did.
 	if (g.ship as Dictionary).has("ships_owned"):
