@@ -1,6 +1,11 @@
 """Builds the fix-round handoff for the space combat art pack that came back on 5 Dec 2026.
 
     python3 -I tools/dev/ship_art/chatgpt/fix_handoff.py <pack>/project/art [out.zip]
+    python3 -I tools/dev/ship_art/chatgpt/fix_handoff.py --round2 art [out.zip]
+
+Round 2 (6 Dec, after the second pack went into the game): the plates still behind Ana's corsair, Ivan's flagship,
+the Long Wren and the Arachnay weaver, the weaver's repaint to follow, and (optional) a slimmer Zaa'sh skiff. Zachary,
+6 Dec, on the skiff: "im not 100 on they super bulbus one but they better" (docs/SPACE_ART_FIX_ROUND2.md).
 
 Zachary, 5 Dec: "new space art, anythiung missing check if it follows art rules, see if we need anything else", then
 "write a new handoff". Most of the pack (Echo_Landing_Space_Combat_Art.zip) is ready; this pack lists what's
@@ -25,10 +30,12 @@ import ship_handoff as H                      # ship_info, FACTION, SHIPS, STYLE
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "space_art"))
 import space_handoff as EVENT_PACK            # the event pictures' prompts
 
-if len(sys.argv) < 2:
+ROUND2 = "--round2" in sys.argv
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+if not ARGS:
     sys.exit(__doc__)
-PACK = os.path.abspath(sys.argv[1])           # the pack's project/art folder
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "Echo_Landing_Space_Art_Fix_Round.zip")
+PACK = os.path.abspath(ARGS[0])               # the pack's project/art folder (round 2: the game's art)
+OUT = ARGS[1] if len(ARGS) > 1 else os.path.join(ROOT, "Echo_Landing_Space_Art_Fix_Round%s.zip" % ("_2" if ROUND2 else ""))
 GAME = os.path.join(ROOT, "art")
 MAGENTA = (255, 0, 255, 255)
 CYAN = (0, 255, 255, 255)
@@ -48,6 +55,18 @@ PLATE_SHIPS = {   # id -> (the plate's colour, what has to change; Claude, from 
     "loyalist_gunship": ("brown", "The armour plates must reach over the right-hand end of the rooms before the "
                          "hazard-striped nose."),
 }
+PLATE_SHIPS_2 = {   # round 2: the plates that were left (Claude, from looking at each hull in the game, 6 Dec)
+    "ana_corsair": ("brown", "The body must cover the rooms between and behind the engines, and the nose must cover "
+                    "the cockpit's corners; keep it sleek."),
+    "ivan_flagship": ("brown", "The armour must reach down over the rooms' lower right-hand corner, under the "
+                      "hazard-striped nose."),
+    "long_wren": ("tan", "The wing roots must cover the rooms beside the engines, so no plate shows between the "
+                  "wings and the body."),
+    "arachnay_weaver": ("purple", "The body must cover the rooms at the right-hand end, round the head, without the "
+                        "flat rectangle that sticks out past it now."),
+}
+if ROUND2:
+    PLATE_SHIPS = PLATE_SHIPS_2
 REPAINTS = H.REPAINTS
 FIXED_FIRST = {"ervani_courier", "zaash_skiff", "terran_patrol"}     # their repaints start from the batch A hull
 STYLE_SHIPS = ["covered_fighter", "collective_freighter", "moogli_trader", "scyldar_lantern", "vuultam_garden", "ana_corsair"]
@@ -329,6 +348,72 @@ def prompts():
     return "\n".join(o)
 
 
+def skiff_ref():
+    k, pad = 2, 24
+    im = H.on_magenta(pack("zaash_skiff"), k, pad)
+    boxes(im, "zaash_skiff", k, pad)
+    return label(im, "Zaa'sh skiff (optional): keep the style, the plates, the bronze bands and no bells or banners, but "
+                     "slimmer and longer instead of a round gourd. It must still cover every cyan box.")
+
+
+def repaint_now_ref(sid):
+    return label(H.on_magenta(pack(sid, "hull_rabble.png"), 2, 16),
+                 "%s, Chernobog repaint as it is now: keep its pirate details, on the fixed outline." % who(sid))
+
+
+def prompts2():
+    o = ["# Prompts: space art, fix round 2 (6 Dec 2026)\n",
+         "Each heading is the file name to save the picture as in `returns/`. Attach the pictures named under it from "
+         "`refs/`, then paste the grey block.\n", "\n# Plates\n"]
+    for sid, (colour, what) in PLATE_SHIPS.items():
+        fac = faction(sid)
+        txt = ("Fix a spaceship I drew for a game: %s (%s style: %s). The first attached picture (%s_hull_now.png) is "
+               "the ship. Keep its design, colours and details, but it has a flat %s plate the shape of its rooms drawn "
+               "behind it, which shows round its edges (outlined in red in the second picture, %s_fix.png, where the "
+               "cyan boxes are the rooms; the third, %s_rooms.png, has the rooms at the ship's exact size, and its grey "
+               "is the least the hull must cover). Remove that plate. Make the ship's own armour cover every cyan box "
+               "completely, with some armour round each: where the hull is narrower or shorter than the rooms, widen "
+               "or lengthen it, keeping its character. %s Nothing flat may show behind the ship.\n\n%s\n\n%s"
+               % (who(sid), fac, H.FACTION[fac], sid, colour, sid, sid, what, H.STYLE, SHIP_TAIL))
+        o.append("## %s_hull.png\n\n%s. Attach `refs/%s_hull_now.png`, `refs/%s_fix.png` and `refs/%s_rooms.png`.\n\n```\n%s\n```\n"
+                 % (sid, who(sid), sid, sid, sid, txt))
+    txt = ("Repaint this spaceship (the first attached picture, my fixed arachnay_weaver_hull.png) as the Chernobog "
+           "pirates' captured copy, exactly as the second attached picture (arachnay_weaver_rabble_now.png) does it: the "
+           "same skulls, spikes, patches, stripes and scorch marks, moved onto the new outline. Same outline, size and "
+           "layout as the fixed hull; spikes and trophies may stick out past the edge a little.\n\n%s\n\n%s"
+           % (H.STYLE, SHIP_TAIL))
+    o.append("## arachnay_weaver_hull_rabble.png\n\nAfter the weaver's fixed hull. Attach your new `arachnay_weaver_hull.png`, "
+             "then `refs/arachnay_weaver_rabble_now.png`.\n\n```\n%s\n```\n" % txt)
+    txt = ("Reshape a spaceship I drew for a game: the Zaa'sh skiff (Zaa'sh style, but no bells, banners or shrine "
+           "mast). The first attached picture (zaash_skiff_hull_now.png) is the ship. Keep its colours, bone-white "
+           "plates, bronze bands, rivets, two engines and the cockpit glass at the nose, but make it slimmer and longer "
+           "instead of a round gourd; a gentle waist is fine. In the second picture (zaash_skiff_fix.png) the cyan boxes "
+           "are its rooms: the new hull must still cover every one, with some armour round each, on the same %d x %d "
+           "canvas.\n\n%s\n\n%s" % (pack("zaash_skiff").size + (H.STYLE, SHIP_TAIL)))
+    o.append("\n# Optional: a slimmer skiff\n\n## zaash_skiff_hull.png\n\nAttach `refs/zaash_skiff_hull_now.png` and "
+             "`refs/zaash_skiff_fix.png`. If you redo it, redo its repaint too (`zaash_skiff_hull_rabble.png`), "
+             "keeping its pirate details on the new outline.\n\n```\n%s\n```\n" % txt)
+    return "\n".join(o)
+
+
+def main2():
+    refs = {}
+    for sid in PLATE_SHIPS:
+        refs["%s_fix.png" % sid] = plate_ref(sid)
+        refs["%s_rooms.png" % sid] = rooms_template(sid)
+        refs["%s_hull_now.png" % sid] = H.on_magenta(pack(sid), 2, 24)
+    refs["arachnay_weaver_rabble_now.png"] = repaint_now_ref("arachnay_weaver")
+    refs["zaash_skiff_hull_now.png"] = H.on_magenta(pack("zaash_skiff"), 2, 24)
+    refs["zaash_skiff_fix.png"] = skiff_ref()
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.md", open(os.path.join(ROOT, "docs", "SPACE_ART_FIX_ROUND2.md")).read())
+        z.writestr("PROMPTS.md", prompts2())
+        for n, im in sorted(refs.items()):
+            z.writestr("refs/" + n, png(im))
+        z.writestr("returns/PUT_CHATGPT_PICTURES_HERE.txt", "Save each picture here under the exact name from its heading in PROMPTS.md.\n")
+    print("wrote", OUT, "with", len(refs), "references")
+
+
 # ---------------------------------------------------------------- build
 
 def main():
@@ -358,4 +443,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main2() if ROUND2 else main()
