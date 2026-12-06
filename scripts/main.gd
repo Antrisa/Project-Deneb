@@ -246,6 +246,8 @@ var active_ship := "starter"
 var ship_ups: Dictionary = {}       # ship id -> {"systems": {system: level}, "reactor", "hull", "tank", "tether"}
 var ship_hulls: Dictionary = {}
 var ship_loadouts: Dictionary = {}
+var ship_power: Dictionary = {}     # ship id -> {"sys": {system: bars}, "guns": [[id, on]]}: the power bars as you
+                                    # last set them, kept from fight to fight (ship_battle.gd _keep_power, 6 Dec)
 var covered_stage := 0              # Freya's repairs on the covered fighter done (COVERED_REPAIRS)
 var said_covered := false           # Freya has told you about it
 var crew_roster: Array = []         # hired crew: {"id", "name", "kind"}
@@ -4989,6 +4991,7 @@ func fresh_hangar() -> void:
 	ship_ups = {}
 	ship_hulls = {}
 	ship_loadouts = {}
+	ship_power = {}
 	augments = []
 	said_covered = false           # (covered_stage is shared, 3 Dec: _sync_covered)
 	crew_roster = []
@@ -10628,6 +10631,7 @@ func _save_game() -> void:
 	cfg.set_value("ships", "ups", ship_ups)
 	cfg.set_value("ships", "hulls", ship_hulls)
 	cfg.set_value("ships", "loadouts", ship_loadouts)
+	cfg.set_value("ships", "power", ship_power)
 	cfg.set_value("ships", "taking", crew_taking)
 	cfg.set_value("ships", "covered_stage", covered_stage)
 	cfg.set_value("ships", "said_covered", said_covered)
@@ -10800,13 +10804,14 @@ func _load_game() -> void:
 	active_ship = str(cfg.get_value("ships", "active", "starter"))
 	if not ships_owned.has(active_ship):
 		active_ship = "starter"
-	for key in ["ups", "hulls", "loadouts", "taking"]:
+	for key in ["ups", "hulls", "loadouts", "taking", "power"]:
 		var v = cfg.get_value("ships", key, {})
 		if v is Dictionary:
 			match key:
 				"ups": ship_ups = v
 				"hulls": ship_hulls = v
 				"loadouts": ship_loadouts = v
+				"power": ship_power = v
 				"taking": crew_taking = v
 	covered_stage = int(cfg.get_value("ships", "covered_stage", 0))
 	said_covered = bool(cfg.get_value("ships", "said_covered", false))

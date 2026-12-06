@@ -32,6 +32,8 @@ var on_done: Callable = Callable()
 var screen: ShipScreen
 var ship_tex: Texture2D
 var cache_seconds := 0.0
+var _mine_id := ""                 # the ship in the picture: the one you're flying (_my_ship)
+var _mine: Dictionary = {}
 
 
 func _ready() -> void:
@@ -310,15 +312,22 @@ func _paint_scene(r: Rect2) -> void:
 		s.text(r.position.x + 11, r.position.y + 7, "NEAR ECHO LANDING", "micro", ShipScreen.SCOPE_TEXT)
 	if not stop.is_empty():
 		s.text_right(r.end.x - 11, r.position.y + 7, str(stop.get("name", "")).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
-	var me: Dictionary = ShipData.STARTER
-	var size: Vector2 = me["size"]
+	# Your ship: the one you're flying (Zachary, 6 Dec: "these events dont show your ship just the starter ship").
+	# In co-op each game shows its own player's ship.
+	var me: Dictionary = _my_ship()
+	var mine: Texture2D = _tex(str(me.get("art", "")), _hulls)
+	if mine == null:
+		me = ShipData.STARTER              # no picture for that hull: the first fighter, as before
+		mine = ship_tex
 	var area := Rect2(r.position + Vector2(16, 18), Vector2(240, r.size.y - 30))
 	# fitted on the picture's own pixels (double-resolution art has "art_scale" 2), so it stays crisp
 	var a: float = float(me.get("art_scale", 1))
-	var xf: Transform2D = s.fit_into(size * a, area)
-	if ship_tex != null:
-		var fw: float = ship_tex.get_width() / float(me["frames"])
-		s.texture(ship_tex, Rect2(xf.origin, size * a * xf.get_scale().x), Rect2(fw * int(me["frame"]), 0, fw, ship_tex.get_height()))
+	if mine != null:
+		var frames: int = maxi(1, int(me.get("frames", 1)))
+		var fw: float = mine.get_width() / float(frames)
+		var size: Vector2 = me.get("size", Vector2(fw, mine.get_height()) / a)
+		var xf: Transform2D = s.fit_into(size * a, area)
+		s.texture(mine, Rect2(xf.origin, size * a * xf.get_scale().x), Rect2(fw * int(me.get("frame", 0)), 0, fw, mine.get_height()))
 	_paint_prop(Rect2(r.position.x + 280, r.position.y + 18, r.size.x - 296, r.size.y - 30))
 
 
@@ -381,6 +390,15 @@ const EVENT_ART := {
 var _hulls: Dictionary = {}
 var _lamps = null                            # art/ships/events/lamps.json: where each picture's lamp is, once imported
 var _fx: Dictionary = {}
+
+
+# The ship you're flying, as ship_data.gd describes it (looked up again only when you change ships).
+func _my_ship() -> Dictionary:
+	var id: String = str(world.active_ship) if world != null else "starter"
+	if id != _mine_id or _mine.is_empty():
+		_mine_id = id
+		_mine = ShipData.ship_def(id)
+	return _mine
 
 
 func _tex(path: String, cache: Dictionary) -> Texture2D:

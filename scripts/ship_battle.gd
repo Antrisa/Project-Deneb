@@ -420,6 +420,8 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	var fitted: Array = world.ship_weapons if world.ship_weapons.size() == me["weapons"].size() else me["weapons"]
 	for wid in fitted:
 		weapons.append({"id": str(wid), "charge": 0.0, "target": "", "on": str(wid) != ""})
+	_restore_power()                 # the bars and guns as you last set them on this ship (6 Dec)
+	layers = _max_layers()
 	drone_room = "drones"
 	drone_last = "drones"
 	drone_pos = me.get("hub", Vector2.ZERO)
@@ -944,6 +946,7 @@ func _add_power(key: String) -> void:
 		return
 	s["power"] = int(s["power"]) + 1
 	world.sfx("power_bar", 1.0 + int(s["power"]) * 0.06, -3.0)     # each bar a little higher (30 Nov)
+	_keep_power()
 
 
 func _remove_power(key: String) -> void:
@@ -952,6 +955,51 @@ func _remove_power(key: String) -> void:
 		return
 	s["power"] = int(s["power"]) - 1
 	world.sfx("power_bar", 0.8, -5.0)
+	_keep_power()
+
+
+# ---- the power bars, kept from fight to fight (6 Dec)
+# Zachary: "the power bar doesnt save between fights like i had 4 to weapons one to engine and every jump it reset
+# back to defult". Every fight started each system at the ship's own figure. Now each ship keeps how you last set
+# its bars and which guns you'd switched off (main.gd ship_power, by ship, saved with the hangar and each
+# player's own in co-op). It's kept whenever you change a bar or a gun by hand. A bar that's down only because
+# its system is damaged or ionised keeps what you'd given it. The fight that teaches the bars starts as written.
+func _keep_power() -> void:
+	if world == null or bool(fight.get("tutorial", false)):
+		return
+	var id: String = str(world.active_ship)
+	var bars: Dictionary = ((world.ship_power.get(id, {}) as Dictionary).get("sys", {}) as Dictionary).duplicate()
+	for key in bar_sys:
+		var s: Dictionary = sys[key]
+		var now: int = int(s["power"])
+		if int(s["damage"]) > 0 or float(s.get("ion", 0.0)) > 0.0:
+			now = maxi(now, int(bars.get(key, now)))       # knocked down, not turned down
+		bars[key] = now
+	var guns: Array = []
+	for w in weapons:
+		guns.append([str(w["id"]), bool(w["on"])])
+	world.ship_power[id] = {"sys": bars, "guns": guns}
+
+
+# At the start of a fight: each system takes the bars you'd given it, up to its level now, in the bar's order
+# for as far as the reactor reaches (an ion storm halves it); a gun still in the slot you left it off in stays off.
+func _restore_power() -> void:
+	if world == null or bool(fight.get("tutorial", false)):
+		return
+	var kept: Dictionary = world.ship_power.get(str(world.active_ship), {})
+	if kept.is_empty():
+		return
+	var bars: Dictionary = kept.get("sys", {})
+	var left: int = reactor
+	for key in bar_sys:
+		var s: Dictionary = sys[key]
+		var give: int = clampi(int(bars.get(key, int(s["power"]))), 0, mini(int(s["max"]), maxi(0, left)))
+		s["power"] = give
+		left -= give
+	var guns: Array = kept.get("guns", [])
+	for i in mini(guns.size(), weapons.size()):
+		if str(weapons[i]["id"]) != "" and str(guns[i][0]) == str(weapons[i]["id"]):
+			weapons[i]["on"] = bool(guns[i][1])
 
 
 func _clip_power(systems: Dictionary) -> void:
@@ -2087,6 +2135,7 @@ func _pick_weapon(i: int) -> void:
 	var w: Dictionary = weapons[i]
 	if not bool(w["on"]):
 		w["on"] = true
+		_keep_power()
 	var cost: int = int(ShipData.WEAPONS[w["id"]]["power"])
 	if _eff(sys, "weapons") < cost:
 		_add_power("weapons")
@@ -2151,6 +2200,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 			weapons[i]["target"] = ""
 			weapons[i].erase("aim_a")
 			weapons[i]["on"] = false
+			_keep_power()
 			if selected == i:
 				selected = -1
 		return

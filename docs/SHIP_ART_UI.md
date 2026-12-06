@@ -378,12 +378,14 @@ Mock-up: `battle_two_windows_x2.png` (Zachary, 21 Nov: "seperate each ship in th
 - **The enemy window (447, 75, 268 × 218):** a band along the top with their name, hull, shields, evasion and crew; their ship below it, fitted the same way.
 - **Shots** leave one window and come in from the near edge of the other, as in FTL.
 - **Bottom panels (y 297 to 380):** Reactor (power bars per system; click to add, right-click to take away), Weapons (a card per slot: name, charge bar, what it's doing), Aboard (you and the drone; later the crew list).
+  - **The bars are kept from fight to fight (6 Dec).** Zachary: "i had 4 to weapons one to engine and every jump it reset back to defult". Each ship keeps how you last set its bars and which guns you'd switched off (`main.gd ship_power`, saved with the hangar, each player's own in co-op; `ship_battle.gd _keep_power`, `_restore_power`). A bar that's down only because its system is damaged or ionised keeps what you'd given it. The first flight's teaching fight starts as written. Not run in Godot.
 - **Bottom row:** what's happening or what to do next, and Pause / Resume.
 
 ### 4.4 Arriving at a stop, and the event window
 Built (21 Nov); mock-up `datapad_event_x2.png`. The stop is shown in a scope window at the top, the event in a panel below that grows with the text.
 - **Arriving (Zachary, 21 Nov):** your ship jumps to the stop, the backdrop changes, and **a window comes up**, like FTL, instead of dialogue boxes.
 - **The window:** a title, the text, then up to four choice buttons, and an outcome strip with resource icons and numbers.
+- **Your ship in the scope (6 Dec):** the ship you're flying, from its own hull picture; it was always the first fighter (Zachary: "these events dont show your ship just the starter ship"). In co-op each game shows its own player's ship (`ship_event.gd _my_ship`). Not run in Godot.
 - **Choice states:**
   - normal and hover;
   - **blue**: needs something you have (a crew member, a weapon, the drone);
