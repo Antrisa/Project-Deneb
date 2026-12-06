@@ -841,10 +841,26 @@ func bond_asked(guest_id: int, what: String, arg: String = "") -> void:
 		b["pair"] = false
 		b.erase("flat")
 		b["points"] = maxi(0, int(b.get("points", 0)) - BOND_PART_HEARTS * BOND_PER_HEART)
+	elif what == "debug" and OS.is_debug_build():
+		b["points"] = maxi(int(b.get("points", 0)), BOND_PAIR_AT * BOND_PER_HEART)      # Ctrl+Shift+F12 (_debug_bond)
 	else:
 		return
 	coop_bond[key] = b
 	_save_game()
+
+
+# Ctrl+Shift+F12 (editor and debug builds, co-op, 6 Dec): the hearts between you and your partner go straight to
+# 8, so Tar'Besh offers the Oath-Crest without a week of playing first. Either player can press it. He asks
+# 2,500 Scrip for it (F3 gives plenty), and won't offer it to someone who's dating or married to a resident
+# (Shift+F12 forgets who you're dating).
+func _debug_bond() -> void:
+	if link == null or not link.together():
+		_toast("Debug: this one needs your co-op partner aboard")
+		return
+	for id in players:
+		if players[id] != me:
+			_bond_set(int(id), "debug")
+	_toast("Debug: 8 hearts with your partner. Talk to Tar'Besh for the Oath-Crest.")
 
 
 # Either game: have the host's game make a change to your track with this player.
@@ -1682,7 +1698,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# HeartEvents.ORDER; Ctrl+F12 plays them all, one after another, until you press it again; Shift+F12 forgets
 		# the ones you've seen (and your partner), to start again from Freya's 2.
 		var k := event as InputEventKey
-		if k.ctrl_pressed:
+		if k.ctrl_pressed and k.shift_pressed:
+			_debug_bond()              # Ctrl+Shift+F12: co-op, 8 hearts with your partner (6 Dec)
+		elif k.ctrl_pressed:
 			debug_marathon = not debug_marathon
 			_toast("Debug: watching every heart event in a row" if debug_marathon else "Debug: stopping after this one")
 			if debug_marathon and not cutscene.running:
