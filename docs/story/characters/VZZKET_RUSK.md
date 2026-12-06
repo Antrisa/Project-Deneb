@@ -118,7 +118,7 @@ All three are playable cutscenes in `scripts/heart_events.gd` (`nightwatch_2`, `
   - **"Ix'ali does. Vzz'ket's coming for a drink."** (+High Friendship)
     - **VZZ'KET:** "...One drink."
     - **IX'ALI:** "[happy] Two. I am counting."
-    - *[Rusk's bar, a little after midnight. Rusk climbs onto a chair by the door with something wrapped in a sack.]*
+    - *[Rusk's bar, a little after midnight. Behind the counter, Rusk lifts a sack-wrapped sign to the two brass chains.]*
     - *[He pulls the sack away. Hand-painted, and only slightly crooked: THE NIGHT WATCH.]*
     - **RUSK:** "[happy] Had it in the back for a week. Every bar needs a name, and this one finally earned it."
     - **VZZ'KET:** "...You named your bar after my work."

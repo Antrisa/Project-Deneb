@@ -3743,3 +3743,65 @@ woodcutting/log_nightfall3_41_38.png
 woodcutting/log_nightfall4_18_55.png
 woodcutting/log_nightfall4_26_44.png
 woodcutting/steel_axe_swing.png
+# Pip’s Checked Twice keepsake
+items/toy_rocket.png
+lunar/pip_toy_rocket.png
+portrait_pip_rocket_detail.png
+pip_rocket_gift.png
+
+# The Kestrel family photograph
+lunar/family_bookshelf.png
+portrait_kestrel.png
+
+# The family's paper lanterns
+fx/paper_lantern.png
+fx/paper_lantern_reflection.png
+
+# Tobbin's first real-wood chair and planks
+lunar/heirloom_chair.png
+items/heirloom_chair.png
+items/real_wood.png
+
+# Nub's framed drawing and handoff
+lunar/nub_drawing.png
+items/nub_drawing.png
+portrait_framed.png
+nub_framed_gift.png
+
+# Moogli family story props
+lunar/moogli_story/wooden_starship.png
+lunar/moogli_story/tomato_drum.png
+lunar/moogli_story/bluebark_seedling.png
+lunar/moogli_story/bluebark_in_hand.png
+lunar/moogli_story/bluebark_sapling.png
+lunar/moogli_story/bluebark_planted.png
+lunar/moogli_story/bluebark_tub.png
+portrait_offcut.png
+portrait_star-tomatoes.png
+portrait_bluebark.png
+moogli_bluebark_hands.png
+
+# Kit's deputy badge
+items/deputy_badge.png
+lunar/deputy_badge.png
+portrait_deputy.png
+
+# Garrick, Saffi and Kit heart-event artwork
+lunar/west_family/basket.png
+lunar/west_family/chart.png
+lunar/west_family/chart_logged.png
+lunar/west_family/crash_photo.png
+lunar/west_family/model.png
+lunar/west_family/poster.png
+lunar/west_family/potluck.png
+portrait_basket.png
+portrait_logbook.png
+portrait_model.png
+portrait_poster.png
+portrait_potluck.png
+portrait_skychart.png
+
+# Kit's smuggler beacon
+ships/kit_beacon/map_marker.png
+ships/kit_beacon/debris_field.png
+ships/kit_beacon/tethered_pod.png

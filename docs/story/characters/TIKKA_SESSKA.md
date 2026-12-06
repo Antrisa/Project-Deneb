@@ -69,6 +69,8 @@ Both are playable cutscenes in `scripts/heart_events.gd` (`forty_4`, `forty_6`),
     - **TIKKA:** "[angry] She'll understand. That is the problem. She always understands."
     - **TIKKA:** "[sad] ...Will you help anyway?"
 - *[You spend the day running. Jasper says yes before you finish asking. Evarra sends flowers, and a cake she calls structurally sound.]*
+The music box sits on Tikka’s engineering bench in the morning. At dinner, the existing table holds a woven teal cloth, two lit tapers and a bow-tied coil of copper wire. Tikka sets the open box down when the wedding tune begins.
+
 - *If the hotel is open (after the Ivan fight): the hotel's dining room*
   - *[The hotel's dining room, that evening. The guests are out and the lights are low.]*
   - *[One table has a cloth, two candles, and a coil of copper wire tied with a bow.]*

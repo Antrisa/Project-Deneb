@@ -4,7 +4,7 @@
   art/items/deputy_badge.png     its icon, and art/items.png slot 139 (scripts/item_data.gd)
 
 Run from the repo root:  python3 -I tools/dev/kit_art.py
-Safe to run again: it rewrites the same files and slot. The Art Fix List has a row for it.
+Uses individually protected artwork when available and rebuilds inventory slot 139.
 """
 import os
 from PIL import Image, ImageDraw
@@ -49,11 +49,23 @@ def stand():
 
 
 def main():
-    prop = stand()
-    prop.save(os.path.join(ROOT, "art", "lunar", "deputy_badge.png"))
-    icon = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
-    icon.alpha_composite(badge(22), (1, 1))
-    icon.save(os.path.join(ROOT, "art", "items", "deputy_badge.png"))
+    art = os.path.join(ROOT, "art")
+    protected = set()
+    manifest = os.path.join(art, "hand_edited.txt")
+    if os.path.isfile(manifest):
+        with open(manifest, encoding="utf-8") as rules:
+            protected = {line.strip() for line in rules}
+    prop_path = os.path.join(art, "lunar", "deputy_badge.png")
+    if "lunar/deputy_badge.png" not in protected or not os.path.isfile(prop_path):
+        stand().save(prop_path)
+    icon_path = os.path.join(art, "items", "deputy_badge.png")
+    if "items/deputy_badge.png" in protected and os.path.isfile(icon_path):
+        with Image.open(icon_path) as drawn:
+            icon = drawn.convert("RGBA")
+    else:
+        icon = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+        icon.alpha_composite(badge(22), (1, 1))
+        icon.save(icon_path)
     atlas_path = os.path.join(ROOT, "art", "items.png")
     atlas = Image.open(atlas_path).convert("RGBA")
     need = (SLOT + 1) * CELL

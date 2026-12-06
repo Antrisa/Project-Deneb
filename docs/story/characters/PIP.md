@@ -31,7 +31,7 @@ His first line already says "Gran says I can't ask if there was fire." It now me
 
 All four are playable cutscenes (`pip_2` to `pip_8`), with his new heart-event sheet (`art/npc_pip_event.png`) and his action sheet (study, play). Not run in Godot yet.
 
-- **Pip's toy rocket** (`toy_rocket`, icon 122, prop `art/lunar/toy_rocket.png`, both stand-ins by Claude): you set it down at home from the hotbar like a storage chest (`main.gd PLACEABLE`, a new `"decor"` kind: using it shows its description, and you can pick it up again).
+- **Pip's toy rocket** (`toy_rocket`, icon 122, prop `art/lunar/pip_toy_rocket.png`, with a close-up of the hand-lettered label): you set it down at home from the hotbar like a storage chest (`main.gd PLACEABLE`, a new `"decor"` kind: using it shows its description, and you can pick it up again).
 - **Letter:** the morning after 4, "Found it", with a geode (not if you told him finders keepers).
 
 ---

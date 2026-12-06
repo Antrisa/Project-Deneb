@@ -33,7 +33,7 @@
 
 ## In the game (23 Nov)
 
-All four are playable cutscenes in `scripts/heart_events.gd` (`bram_2` to `bram_8`), staged like the other arcs: poses from his new heart-event sheet (`art/npc_bram_event.png`, from `tools/events.py`) and his action sheet (counter, restock, eat, drink), emote bubbles and sounds. Not run in Godot yet.
+All four are playable cutscenes in `scripts/heart_events.gd` (`bram_2` to `bram_8`), staged like the other arcs: poses from his new heart-event sheet (`art/npc_bram_event.png`, from `tools/events.py`) and his action sheet (counter, restock, eat, drink), emote bubbles and sounds. Both choices in The Night Pod have been tested in Godot.
 
 - **Pell**, his cousin, is only ever a voice on the comm, so he needs no art. So is the freighter pilot in 4.
 - **The beacon** (his 8): on a free flight, once you're at a stop, the jump map's Ship panel shows **Call trader: 1 fuel**. The Ollo family trader (the Moogli trader's stock) comes alongside and stays at that stop for the rest of the run (`ship_map.gd can_beacon`, `main.gd _call_trader`; `docs/SHIP_ART_UI.md`).
@@ -153,4 +153,5 @@ All four are playable cutscenes in `scripts/heart_events.gd` (`bram_2` to `bram_
 ## Still open
 
 - **His shop** is upstream's (23 Nov: `scripts/shop_data.gd`, `scripts/shops.gd`). It now shuts on his days off: `main.gd _at_workplace` counts his stall (`restock`) as work, and someone who usually works but has no work stop today is off, so on Thursdays and Sunday afternoons talking to him is a chat, not the shop. Fertiliser isn't in his stock yet.
-- **Art** (on the Art Fix List): the cargo pod on the yellow loading pad and its launch, the CLOSED THURSDAYS sign on his counter, the ledgers on his dining table in 6.
+- Bram loads and launches the cargo pod in *The Night Pod*. It also waits on the pad in Owen’s *The Freighter Log*.
+- Bram’s closing card appears on his supply counter on Thursdays and from noon on Sundays. In *The Long Column*, the ledgers sit on his dining table and he turns the open book toward the player.

@@ -24,9 +24,9 @@
 
 ## In the game (24 Nov)
 
-All four are playable cutscenes (`nub_2` to `nub_8`), with his new heart-event sheet (`art/npc_nub_event.png`) and his action sheet (draw, play). Not run in Godot yet.
+All four are playable cutscenes (`nub_2` to `nub_8`), with his new heart-event sheet (`art/npc_nub_event.png`) and his action sheet (draw, play). All three replies in Framed, the gift and the placed drawing have been tested in Godot.
 
-- **Nub's drawing** (`nub_drawing`, icon 138, prop `art/lunar/nub_drawing.png`, stand-ins by Claude): set it down at home from the hotbar, like Pip's toy rocket (`main.gd PLACEABLE`, `"decor"`).
+- **Nub's drawing** (`nub_drawing`, icon 138, prop `art/lunar/nub_drawing.png`, with a 128-pixel inspection picture): Nub hands over the frame in his flat. Set the little easel down at home from the hotbar, then right-click it to look again (`main.gd PLACEABLE`, `"decor"`).
 - **Letter:** the morning after 6, "JUNIOR CURATOR", with a bug shell (chitin) "for your museum".
 
 ---

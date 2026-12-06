@@ -36,7 +36,7 @@
 
 ## In the game (24 Nov)
 
-All four are playable cutscenes in `scripts/heart_events.gd` (`sesska_2` to `sesska_8`), staged like the other arcs: poses from her new heart-event sheet (`art/npc_sesska_event.png`, from `tools/events.py`; her rig side in `art/rig` is her own left-facing walk frame) and her action sheet (weave, chat, rest), emote bubbles and sounds. The glow-spiders in 6 are the code-drawn fireflies (`scripts/scene_fx.gd`) until there's art. Not run in Godot yet.
+All four are playable cutscenes in `scripts/heart_events.gd` (`sesska_2` to `sesska_8`), staged like the other arcs: poses from her new heart-event sheet (`art/npc_sesska_event.png`, from `tools/events.py`; her rig side in `art/rig` is her own left-facing walk frame) and her action sheet (weave, chat, rest), emote bubbles and sounds. In 4, the grey-and-gold cloth with one blue weft appears on the promenade loom. In 6, the spiders hang from actual webs on the North Cave roof and one descends on its thread. The colony returns at night after the event. All three dialogue choices in each scene have been tested in Godot.
 
 - **Letter:** the morning after 2, "Offcuts", with a knit cap made from your jacket's offcuts (not if you told her it was only a jacket).
 - **To test:** in a debug build, **F12** plays the next event in order, **Ctrl+F12** all of them in a row.

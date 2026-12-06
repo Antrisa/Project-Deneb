@@ -454,6 +454,17 @@ def rebuild(g):
     g['ROOF_PROPS']=roof
     g['SOCIAL_SPOTS']=[['garden',108,74],['garden',107,78],['chess',121,112],['chess',124,112],['hologame',124,114],['hologame',124,117],['observe',51,79],['read',54,85],['browse',140,90],['restock',140,87]]
     m.obj[89][122]='E'
+    # Clear the two former tavern signs and their interaction targets.
+    post = next(p for p in props if p[0] == 'front_bar_2' and p[5] == "Rusk's mug sign")
+    props.remove(post)
+    for x in range(post[1], post[1] + post[3]):
+        m.obj[post[2] + post[4] - 1][x] = ' '
+    old_marker = next(t for t in things if t[0] == 'sign' and t[1] == "Rusk's bar")
+    mx, my = (int(v // 16) for v in old_marker[4])
+    m.obj[my][mx] = ' '
+    things.remove(old_marker)
+    target = next(t for t in things if t[3] == "main" and t[1] == "Rusk's mug sign")
+    things.remove(target)
     invisible=[[x,y] for y in range(m.h) for x in range(m.w) if m.obj[y][x]=='x']
     g.update(ROOF_LIGHTS=lights,CONCOURSE_PROPS=props,CONCOURSE_FRONTS=fronts,CONCOURSE_LABELS=[],CONCOURSE_HIDDEN=invisible,ENTRANCES=entries,
              MESS_OBJECTS=[],DOORS=doors,BUILDINGS=buildings,FRONTS=[],SIGNS=[],PORCH_MOUTHS=[(v[3],v[4]) for v in doors.values()])

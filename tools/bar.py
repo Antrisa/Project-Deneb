@@ -85,7 +85,7 @@ def build(g):
     tables = []
     for (x, y) in ((6.5, 20.5), (11.5, 20.5), (16.5, 21.5), (24.5, 21.5), (6.5, 25.5), (11.5, 25.5), (25.5, 26.5), (6.5, 29.5), (11.5, 29.5)):
         tables.append(b.put('bar_table', x, y, 'Pub table', 'seat'))
-    b.put('front_bar_2', 15.5, 29.5, "Rusk's mug sign", 'look')
+    b.r.thing('look', "Rusk's mug sign", 'Look', 19, 15, 40)
     b.put('tree_tub', 28.5, 29.5, 'Potted fern')
     b.bed('bed', 15, 5.5, "Rusk's bed", ['Rusk'])
     b.put('wardrobe', 18, 5.5, 'Wardrobe')

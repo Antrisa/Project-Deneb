@@ -299,6 +299,7 @@ var overview := false
 var review_stop := -1
 var seated := false
 var seat_return := Vector2.ZERO
+var seated_piece_key := ""
 var dialogue
 var wreck_sprite: Sprite2D
 var hud_clock: Label
@@ -395,6 +396,7 @@ var leviathan_slain := false     # the sea monster on floor 45 (the Harbinger is
 # What the story has opened that has no state of its own yet (saved): "east_dome" (the garden dome in the East
 # Complex), and later the Shipwright's Suite, the hotel and so on. _flag() reads these and the ones the game
 # already keeps. Residents' weekly days (MapData.SCHEDULE_DAYS) change with them.
+var family_props := preload("res://scripts/family_story_props.gd").new()
 var story_flags := {}
 var rusk_cask := {}                # Rusk's cask (his 8): {"bottles": n, "ready": day} while your grapes ferment (saved)
 # Places the story opens. Nothing opens them in play yet (the Custodians' bundles will); in debug builds F5
@@ -403,7 +405,9 @@ const PLACE_FLAGS := ["east_dome", "suite_restored"]
 var hurt_cd := 0.0                 # seconds until the player can be hurt again
 var swing_cd := 0.0                # seconds until the player can swing again
 var tunnel_kills := 0
+var moogli_art = preload("res://scripts/moogli_story_art.gd").new()
 var area_sprites: Array = []       # [sprite, area name] for everyone and everything placed in an area
+var sesska_silk := preload("res://scripts/sesska_silk.gd").new()
 var anim_props: Array = []         # [sprite, frames, phase] for machinery with a looping strip in art/lunar/anim/
 const PROP_ANIM_FPS := 8.0
 var prop_glows: Array = []         # glow sprites on lamps and machines (scripts/prop_fx.gd), brighter at night
@@ -413,6 +417,12 @@ var portrait_season := ""          # the season the residents' portraits show no
 var museum_cases := {}             # "x:y" (tiles) -> the glass case sprite there, so exhibits can be put inside
 var warps := {}                    # area name -> {Vector2i tile: [area, x, y]}
 var blocked := {}                  # area name -> {Vector2i tile: true} (tiles people stand on)
+var rusk_wall_signs := preload("res://scripts/rusk_wall_signs.gd").new()
+enum BramHours { OPEN, THURSDAY, SUNDAY_PM }
+const BRAM_HOURS_CARDS := [null, preload("res://art/lunar/bram_closed_thursday.png"), preload("res://art/lunar/bram_closed_sunday.png")]
+var bram_hours_card: Sprite2D
+var bram_market_target: Dictionary
+
 var things: Array = []             # everything you can talk to or use
 var residents: Array = []          # residents who walk around on a schedule
 var placed_solid: Dictionary = {}  # area -> {tile: true} under what you've set down that can't be walked over
@@ -1347,6 +1357,9 @@ func _ready() -> void:
 	cut_bar.visible = false
 	add_child(cut_bar)
 	_spawn_concourse()
+	sesska_silk.scale = Vector2.ONE * ART
+	area_nodes.tunnels.add_child(sesska_silk)
+	rusk_wall_signs.setup(self)
 
 	_sync_slots()
 	_build_ui()
@@ -1397,6 +1410,9 @@ func _ready() -> void:
 	link.world = self
 	add_child(link)
 	_load_game()
+	sesska_silk.refresh(self)  # restore the loom as soon as the save loads
+	_sync_bram_hours_card()
+	rusk_wall_signs.refresh(self, true)
 	if link.guest_pending():
 		link.take_guest_seat()          # the save's player is the host; you play your own character in it
 	_sync_station()
@@ -1919,6 +1935,8 @@ func wall_at(p: Vector2) -> bool:
 
 
 func solid_at(p: Vector2) -> bool:
+	if family_props.blocks(current_area, Vector2i((p / TILE).floor())):
+		return true
 	var data: Dictionary = MapData.AREAS[current_area]
 	var floor_rows: Array = data["floor"]
 	var tx := int(floor(p.x / TILE))
@@ -1927,6 +1945,8 @@ func solid_at(p: Vector2) -> bool:
 		return true
 	var frow: String = floor_rows[ty]
 	if tx < 0 or tx >= frow.length():
+		return true
+	if moogli_art.blocks(current_area, Vector2i(tx, ty)):
 		return true
 	var portal_key := _portal_key(current_area,Vector2i(tx,ty))
 	if portals.has(portal_key) and portals[portal_key].opening < 0.95: return true
@@ -2019,6 +2039,8 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 		area_nodes[current_area].visible = false
 		area_tops[current_area].visible = false
 	current_area = area_name
+	if area_name == "aptSec":
+		family_props.refresh(self)
 	area_nodes[area_name].visible = true
 	area_tops[area_name].visible = true
 	for pair in area_sprites:
@@ -2029,6 +2051,7 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 		r.visible = r.area == area_name
 	for en in enemies:
 		en.visible = en.alive and en.area == area_name
+	moogli_art.refresh(self)
 	player.position = _feet(tile)
 	# (the mess hall's old window strip above the map went with its rebuild, 24 Nov: its windows are in the wall now)
 	player.set_limits(map_pixel_size(), 0)
@@ -2948,6 +2971,8 @@ func _add_person(who: String, area_name: String, tile: Vector2i, radius: float) 
 # ---------------------------------------------------------------- pathfinding for residents
 
 func _npc_walkable(area_name: String, t: Vector2i, goal_set: Dictionary) -> bool:
+	if family_props.blocks(area_name, t):
+		return false
 	var data: Dictionary = MapData.AREAS[area_name]
 	var floor_rows: Array = data["floor"]
 	if t.y < 0 or t.y >= floor_rows.size():
@@ -3141,6 +3166,8 @@ func player_overlaps_tile(area_name: String, t: Vector2i) -> bool:
 
 
 func _usable(t: Dictionary) -> bool:
+	if t.kind == "rusk_ilsa" and not _flag("rusk_sea_chest"):
+		return false
 	if t["area"] != current_area:
 		return false
 	var kind: String = t["kind"]
@@ -3196,6 +3223,7 @@ const SEATS := {
 	"sofa": [0, [Vector2(18, 18), Vector2(38, 18)], -1],
 	"armchair": [0, [Vector2(16, 19)], -1],
 	"chair_s": [0, [Vector2(11, 17)], -1],
+	"heirloom_chair": [0, [Vector2(11, 20)], -1],
 	"bench_n": [1, [Vector2(17, 17), Vector2(39, 17)], SEAT_BEHIND],
 	"chair_n": [1, [Vector2(11, 12)], SEAT_BEHIND],
 	"bar_stool": [1, [Vector2(8, 9)], -1],
@@ -3219,6 +3247,8 @@ const SEATS := {
 # their legs, and where they sort, worked out the same way as _sit_on does for the player. Empty if no seat.
 var _seat_cache := {}
 func seat_for(area_name: String, t: Vector2i) -> Dictionary:
+	if family_props.potluck and area_name == "main" and t == family_props.SEAT:
+		return family_props.potluck_seat()
 	var key := "%s:%d:%d" % [area_name, t.x, t.y]
 	if _seat_cache.has(key):
 		return _seat_cache[key]
@@ -3316,11 +3346,59 @@ func _sit_on(t: Dictionary) -> void:
 	player.set_sitting(true, int(info[0]), hip)
 
 
+# A single-place seat whose picture already exists in the scene or was set down by a player.
+func sit_on_chair_sprite(chair: Sprite2D) -> void:
+	var kind := chair.texture.resource_path.get_file().get_basename()
+	var info: Array = SEATS.get(kind, [])
+	if info.is_empty():
+		return
+	var slot: Vector2 = info[1][0]
+	var hip := chair.to_global(chair.get_rect().position + slot)
+	var behind: bool = int(info[2]) == SEAT_BEHIND
+	player.position = Vector2(round(hip.x), chair.global_position.y + (-1.0 if behind else 1.0))
+	player.set_sitting(true, int(info[0]), hip)
+
+
+func _heirloom_choice(pick: int, key: String) -> void:
+	if pick == 2 or not placed_nodes.has(key):
+		return
+	var info: Dictionary = placed_nodes[key]
+	var target: Dictionary = info["thing"]
+	if target["area"] != current_area or not _in_reach(target):
+		return
+	if pick == 1:
+		_pick_up(key)
+		return
+	seat_return = player.position
+	seated_piece_key = key
+	seated = true
+	player.frozen = true
+	sit_on_chair_sprite(info["sprite"])
+	_toast("Seated — interact or move to stand")
+
+
 func _stand_from_seat() -> void:
 	seated = false
+	seated_piece_key = ""
 	player.position = seat_return
 	player.set_sitting(false)
 	player.frozen = false
+
+func _bram_hours() -> BramHours:
+	var weekday := (day - 1) % 7
+	if weekday == 3:
+		return BramHours.THURSDAY
+	if weekday == 6 and minutes >= 12 * 60:
+		return BramHours.SUNDAY_PM
+	return BramHours.OPEN
+
+
+func _sync_bram_hours_card() -> void:
+	if bram_hours_card != null:
+		var texture: Texture2D = BRAM_HOURS_CARDS[_bram_hours()]
+		if bram_hours_card.texture != texture:
+			bram_hours_card.texture = texture
+
 
 func _interact(t: Dictionary) -> void:
 	var kind: String = t["kind"]
@@ -3339,6 +3417,8 @@ func _interact(t: Dictionary) -> void:
 			Callable(), "", Callable(), "Not now", "Sara")
 	elif kind == "placed":
 		_use_placed(t)
+	elif kind == "look" and current_area == "aptSec" and family_props.inspect(self, str(t["name"])):
+		return
 	elif kind == "festival":
 		_festival_use(t)
 	elif kind == "garden":
@@ -3382,16 +3462,23 @@ func _interact(t: Dictionary) -> void:
 		sfx("page_turn")
 		_say("Book exchange",[["A handwritten log of the first flowers grown at Echo Landing.","A battered collection of stories donated by passing crews.","A field guide to unfamiliar constellations, filled with notes in the margins."][day%3]])
 	elif kind == "market":
-		var company := _activity_near(t.pos,64.0,["restock"])
-		if company.has("Bram"): _talk("Bram")
-		elif (day - 1) % 7 == 3:
+		var hours := _bram_hours()
+		if hours == BramHours.THURSDAY:
 			# his day off (Zachary, 23 Nov: "only a dumb person would close wednesday... thats why i am closed on thursday!")
 			_say("Bram’s supplies",["A sign on the counter: CLOSED THURSDAYS.","Underneath, in smaller letters: \"Only a fool closes on a Wednesday.\""])
-		elif (day - 1) % 7 == 6 and minutes >= 12 * 60:
+		elif hours == BramHours.SUNDAY_PM:
 			_say("Bram’s supplies",["A sign on the counter: CLOSED SUNDAY AFTERNOONS. BACK MONDAY AT SEVEN."])
+		elif _activity_near(t.pos, 64.0, ["restock"]).has("Bram"):
+			_talk("Bram")
 		else: _say("Bram’s supplies",["Sealed provisions, spare fittings and seed packets. Bram handles work requests and metal sales when he is at the counter."])
 	elif kind == "repair":
 		_say("Public repair bench",["Clamped tools, labelled parts drawers and a clean cutting mat. The hub crew keeps this bench ready for small repairs."])
+	elif kind == "rusk_ilsa":
+		_say(t.name, ["ILSA'S. Three painted grapes survive beside the lettering. Rusk can see it from his bed."])
+	elif kind in ["look", "inspect"] and t.name == rusk_wall_signs.TITLE:
+		_say(t.name, ["Rusk painted the name in cream. The right end hangs a little lower than the left."])
+	elif kind in ["look", "inspect"] and t.name == rusk_wall_signs.MUG_TITLE:
+		_say(t.name, NpcData.LOOKS[rusk_wall_signs.MUG_TITLE])
 	elif kind == "inspect":
 		_say(t["name"], [_inspection(t["name"])])
 	elif kind == "seat":
@@ -3483,7 +3570,17 @@ func _interact(t: Dictionary) -> void:
 		var lines: Array = NpcData.LOOKS.get(thing_name, ["Nothing much to see."])
 		if _is_reading(thing_name):
 			sfx("page_turn")
+		if thing_name == "Family bookshelf" and t["area"] == "aptDoc":
+			_say(thing_name, lines, Callable(self, "_look_kestrel_photo"), "Look at the photo", Callable(), "Close")
+			return
+		if thing_name == "Nub's toy chest" and t["area"] == "aptMoog" and _flag("tobbin_starship"):
+			_say(thing_name, ["A little wooden starship points toward the window. Tobbin carved two lines underneath."] + lines, Callable(), "", Callable(), "Not now", "Offcut")
+			return
 		_say(thing_name, lines)
+
+
+func _look_kestrel_photo() -> void:
+	_say("Kestrel", ["Ines is laughing in her flight jacket. Tam pulls a face behind her. A green nebula fills the freighter's window."])
 
 
 # Opens the dialogue box, with a portrait and a voice when the speaker is a person.
@@ -6590,9 +6687,9 @@ const BASE_PLACEABLE := {
 	"plankton_vat": {"art": "plankton_vat", "w": 1, "h": 1, "name": "Plankton vat", "station": ""},
 	"protein_synthesizer": {"art": "protein_synthesizer", "w": 1, "h": 1, "name": "Protein synthesizer", "station": ""},
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
-	"toy_rocket": {"art": "toy_rocket", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
-	"nub_drawing": {"art": "nub_drawing", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
-	"deputy_badge": {"art": "deputy_badge", "w": 1, "h": 1, "name": "Kit's deputy badge", "station": "", "decor": true},   # Kit's 8
+	"toy_rocket": {"art": "pip_toy_rocket", "detail_face": "pip_rocket_detail", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
+	"nub_drawing": {"art": "nub_drawing", "detail_face": "Framed", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
+	"deputy_badge": {"art": "deputy_badge", "detail_face": "Deputy", "w": 1, "h": 1, "name": "Kit's deputy badge", "station": "", "decor": true},   # Kit's 8
 }
 # Everything you can set down: BASE_PLACEABLE and the hotel's walls, doors and furniture (scripts/hotel.gd).
 var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE).merged(HomeStyle.FLOORS)
@@ -6609,12 +6706,19 @@ func _placed_key(e: Dictionary) -> String:
 
 
 func _build(item: String) -> void:
-	if bool(PLACEABLE.get(item, {}).get("deco", false)):
+	if item == "deputy_badge" and current_area == flat_key(my_flat()):
 		_build_decor(item)
 		return
-	if not current_area in BUILD_AREAS:
+	if bool(PLACEABLE.get(item, {}).get("deco", false)) or (item == "heirloom_chair" and current_area == flat_key(my_flat())):
+		_build_decor(item)
+		return
+	var own_rocket := item == "toy_rocket" and current_area == flat_key(my_flat())
+	if item == "nub_drawing" and current_area == flat_key(my_flat()):
+		_build_decor(item)
+		return
+	if not current_area in BUILD_AREAS and not own_rocket:
 		sfx("deny")
-		_toast("Set it up at home: your Agri complex, or your rooms in the hotel")
+		_toast("Set Pip’s rocket down in your quarters, the Agri complex or your rooms in the hotel." if item == "toy_rocket" else "Set it up at home: your Agri complex, or your rooms in the hotel")
 		return
 	var spec: Dictionary = PLACEABLE[item]
 	var t0: Vector2i = farm_target()
@@ -6639,8 +6743,10 @@ func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 	if not PLACEABLE.has(item):
 		return "That can't be set down"
 	var spec: Dictionary = PLACEABLE[item]
-	var deco: bool = bool(spec.get("deco", false))
-	if deco:
+	var deco: bool = bool(spec.get("deco", false)) or item == "heirloom_chair"
+	deco = deco or item == "deputy_badge"
+	deco = deco or item == "nub_drawing"
+	if deco or item == "toy_rocket":
 		var why_not: String = _decor_blocked(item, t0, facing)
 		if why_not != "":
 			return why_not
@@ -6836,6 +6942,10 @@ func _use_placed(t: Dictionary) -> void:
 	if bool(spec.get("deco", false)):
 		_use_decor(key)
 		return
+	if str(t["item"]) == "heirloom_chair":
+		_say_choice(str(spec["name"]), [str(ItemData.ITEMS["heirloom_chair"]["desc"])],
+				["Sit down", "Pick it up", "Leave it"], Callable(self, "_heirloom_choice").bind(key), "", 2)
+		return
 	if str(t["item"]) == "arc_smelter":
 		var in_hand: String = slots[selected]
 		if machines.has(key) or ItemData.FURNACE.has(in_hand):
@@ -6856,7 +6966,7 @@ func _use_placed(t: Dictionary) -> void:
 		return
 	if spec.get("decor", false):
 		_say(str(spec["name"]), [str(ItemData.ITEMS.get(str(t["item"]), {}).get("desc", ""))],
-				Callable(self, "_pick_up").bind(key), "Pick it up")
+				Callable(self, "_pick_up").bind(key), "Pick it up", Callable(), "Not now", str(spec.get("detail_face", "")))
 		return
 	if str(spec["station"]) != "":
 		_say(str(spec["name"]), ["The %s hums, ready for work." % str(spec["name"]).to_lower()],
@@ -6886,6 +6996,8 @@ func _open_chest(key: String, title: String = "Storage chest") -> void:
 func _remove_placed(key: String) -> void:
 	if not placed_nodes.has(key):
 		return
+	if seated_piece_key == key:
+		_stand_from_seat()
 	var info: Dictionary = placed_nodes[key]
 	var th: Dictionary = info["thing"]
 	var item: String = str(th["item"])
@@ -6971,6 +7083,8 @@ func _map_solid(t: Vector2i) -> bool:
 
 
 func _solid_in(area: String, t: Vector2i) -> bool:
+	if moogli_art.blocks(area, t):
+		return true
 	var data: Dictionary = MapData.AREAS.get(area, {})
 	if data.is_empty():
 		return true
@@ -9088,9 +9202,18 @@ func _update_pops(delta: float) -> void:
 # The thing under the mouse pointer, if there is one.
 func _thing_under_mouse():
 	var at: Vector2 = get_global_mouse_position()
+	if bram_hours_card != null and bram_hours_card.texture != null and bram_hours_card.is_visible_in_tree():
+		var point := bram_hours_card.to_local(at)
+		if bram_hours_card.get_rect().has_point(point) and bram_hours_card.is_pixel_opaque(point):
+			return bram_market_target
+	var wall_sign := rusk_wall_signs.at_point(current_area, at)
+	if not wall_sign.is_empty():
+		return wall_sign
 	for t in things:
 		if not _usable(t):
 			continue
+		if current_area == "aptSec" and t.kind == "look" and family_props.drawn_at(str(t.name), at):
+			return t
 		if t.has("bounds"):
 			var bounds: Rect2 = t["bounds"]
 			if bounds.has_point(at):
@@ -9098,6 +9221,8 @@ func _thing_under_mouse():
 			continue
 		var pos: Vector2 = t["pos"]
 		var radius: float = t["radius"]
+		if t.get("sign_face_only", false):
+			continue
 		if radius >= 40.0:
 			if at.distance_to(pos) <= radius * 0.6:
 				return t
@@ -9245,6 +9370,10 @@ func _toast(msg: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if current_area == "aptSec":
+		family_props.refresh(self)
+	if current_area in ["aptMoog", "east"]:
+		moogli_art.refresh(self)
 	if music_director != null:
 		music_director.update(delta)
 	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
@@ -9271,6 +9400,7 @@ func _process(delta: float) -> void:
 	_animate()
 	_update_pops(delta)
 	_animate_props()
+	rusk_wall_signs.refresh(self)
 	_crystals_tick()
 	_fest_tell()
 	_bond_tick(delta)
@@ -9340,6 +9470,8 @@ func _process(delta: float) -> void:
 			r.tick(delta, minutes)
 		hotel.people.tick(delta)
 		_sara_rest_tick()
+	_sync_bram_hours_card()  # includes the moment the Sunday clock reaches noon
+	sesska_silk.refresh(self)  # includes the cave changing at dusk
 	if not here_busy or _partner_here():     # (co-op: the creatures don't stop for your menu while your partner is here)
 		for en in enemies.duplicate():       # a bite can end the day and clear a cavern floor mid-loop
 			en.tick(delta)
@@ -10806,6 +10938,7 @@ func _spawn_concourse() -> void:
 		for p in MapData.AREA_PROPS[area_name]:
 			_spawn_prop(p,area_name)
 	_spawn_prop(["crew_board", CREW_BOARD.x, CREW_BOARD.y, 2, 3, "Crew board"], "bay")   # Eshu's crew board (art 23 Nov)
+	moogli_art.add_garden(self)
 	_spawn_wing_seal()
 	# What the museum's cases hold (Tar'Besh's own pieces to start with); donations add more with show_exhibit().
 	for i in MapData.MUSEUM_SLOTS.size():
@@ -10858,6 +10991,28 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 		# 18 art pixels; it was 24, which drew these seats 4 units low).
 		sprite.position.y -= SEAT_SORT
 		sprite.offset.y += SEAT_SORT / ART
+	if area_name == "bar" and p[0] == "front_bar_1":
+		rusk_wall_signs.add_cask(sprite)
+	if area_name == "main" and p[0] == "market_counter" and p[5] == "Bram's supply counter":
+		bram_hours_card = Sprite2D.new()
+		bram_hours_card.name = "BramHoursCard"
+		bram_hours_card.centered = false
+		bram_hours_card.position = sprite.offset + Vector2(19, 11)
+		sprite.add_child(bram_hours_card)
+		for target in things:
+			if target.kind == "market" and target.area == area_name and target.name == p[5]:
+				bram_market_target = target
+				break
+	elif area_name == "aptB" and p[0] == "table" and p[5] == "Dining table":
+		sprite.name = "BramDiningTable"
+	if area_name == "main" and p[0] == "front_weaver_1" and p[5] == "Sesska's loom":
+		sesska_silk.mount_pattern(sprite)
+	if area_name == "eng" and p[0] == "workbench" and p[5] == "Tikka's workbench":
+		sprite.name = "AnniversaryWorkbench"
+	elif area_name == "hotel" and p[0] == "cafe_table" and Vector2i(p[1], p[2]) == Vector2i(26, 17):
+		sprite.name = "AnniversaryHotelTable"
+	elif area_name == "mess" and p[0] == "mess_table" and Vector2i(p[1], p[2]) == Vector2i(16, 10):
+		sprite.name = "AnniversaryMessTable"
 	if p[0] in BED_PROPS:
 		_spawn_bed(sprite, p, area_name)
 	if p[0] == "crystal_pedestal_empty" and area_name == "sanctum":
@@ -10870,6 +11025,8 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 	sprite.visible = false
 	actors.add_child(sprite)
 	area_sprites.append([sprite,area_name])
+	family_props.bind_fixture(self, p, area_name, sprite)
+	moogli_art.bind_fixture(self, p, area_name, sprite)
 	if p[0] in ["rubble", "glass_shards"]:
 		# wreckage in a broken dome: S.A.R.A.'s drones clear it when they repair the dome (_sync_station)
 		for id in MapData.SEALED_ROOMS:

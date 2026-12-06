@@ -426,6 +426,10 @@ func scene_pose(pose: String) -> bool:
 		row = labels.find(pose)
 		tex = _act_tex
 		rows = _act_rows
+	if who == "Merrow" and pose == "gift bluebark":
+		tex = preload("res://art/moogli_bluebark_hands.png")
+		row = 0
+		rows = 1
 	if tex == null or row < 0 or row >= rows:
 		return false
 	if not _seat_here().is_empty():

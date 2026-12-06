@@ -13,6 +13,7 @@ extends CanvasLayer
 
 const ShipData = preload("res://scripts/ship_data.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
+const KitCacheArt = preload("res://scripts/kit_cache_art.gd")
 
 # The page fills the window (Zachary, 22 Nov), so the map's scope, its middle and its scale are worked out each
 # frame (_layout): the hexagon grows with the scope. Map units are ShipData's (30 a ring).
@@ -459,8 +460,11 @@ func _paint_free() -> void:
 		var seen: bool = bool(stop.get("seen", false)) and i != at
 		if seen:
 			col = col.darkened(0.7)      # been there: dark, no pulse
-		_diamond(here, rad + 1.0, Color("20262a"))
-		_diamond(here, rad, col)
+		if str(stop["kind"]) == "cache":
+			KitCacheArt.draw_marker(s, here, roundi(pulse * 1000.0), bool(stop.get("seen", false)))
+		else:
+			_diamond(here, rad + 1.0, Color("20262a"))
+			_diamond(here, rad, col)
 		var hot := Rect2(here - Vector2(9, 9), Vector2(18, 18))
 		if reach.has(i) and moving == 0.0:
 			if seen:
@@ -499,6 +503,17 @@ const STOP_TAGS := {"distress": "DISTRESS", "store": "STORE", "nest": "NEST", "o
 func _paint_tags(skip: Array) -> void:
 	var s := screen
 	var taken: Array = []
+	for id in skip:
+		if id >= 0 and str(route[id]["kind"]) == "cache":
+			var seen_cache: bool = bool(route[id].get("seen", false)) and id != at
+			var caption := str(route[id]["name"]).to_upper() + ("  -  VISITED" if seen_cache else "")
+			var p: Vector2 = stop_pos(id)
+			var y := p.y - 23.0 if p.distance_to(CENTER) > 40.0 * zoom else p.y + 12.0
+			var w: float = s.width(caption, "micro") + 4.0
+			var bounds := Rect2(roundf(p.x - w * 0.5), roundf(y), w, 11.0)
+			taken.append(bounds)
+			s.rect(bounds, Color(0.08, 0.09, 0.1, 0.90))
+			break
 	for i in range(route.size()):
 		var stop: Dictionary = route[i]
 		var kind_id: String = str(stop["kind"])
@@ -540,11 +555,19 @@ func _paint_side(n: int) -> void:
 		var stop: Dictionary = route[n]
 		var kind: Dictionary = ShipData.STOP_KINDS[stop["kind"]]
 		s.text_fit(488, 78, 219, str(stop["name"]), "mid", INK)
-		_diamond(Vector2(491.5, 106.5), 5.0, Color("20262a"))
-		_diamond(Vector2(491.5, 106.5), 4.0, kind["color"])
+		var is_cache: bool = str(stop["kind"]) == "cache"
+		if is_cache:
+			KitCacheArt.draw_marker(s, Vector2(495, 107), roundi(pulse * 1000.0), bool(stop.get("seen", false)))
+		else:
+			_diamond(Vector2(491.5, 106.5), 5.0, Color("20262a"))
+			_diamond(Vector2(491.5, 106.5), 4.0, kind["color"])
 		var zone: Dictionary = ShipData.ZONES[ShipData.stop_zone_index(stop)]
 		var been: String = "  (BEEN HERE)" if bool(stop.get("seen", false)) else ""
-		s.text_fit(499, 102, 208, "%s, %s, RING %d%s" % [str(kind["label"]).to_upper(), str(zone["name"]).to_upper(), int(stop["ring"]), been], "micro", MUTED)
+		if is_cache:
+			var status := "SALVAGED" if bool(stop.get("seen", false)) else "CACHE"
+			s.text_fit(506, 102, 201, "RING %d  %s  %s" % [int(stop["ring"]), str(zone["name"]).to_upper(), status], "micro", MUTED)
+		else:
+			s.text_fit(499, 102, 208, "%s, %s, RING %d%s" % [str(kind["label"]).to_upper(), str(zone["name"]).to_upper(), int(stop["ring"]), been], "micro", MUTED)
 		var lines: Array = s.wrap_lines(str(stop["about"]), 219, "label")
 		for i in range(mini(3, lines.size())):
 			s.text(488, 117 + i * 15, lines[i], "label", INK)

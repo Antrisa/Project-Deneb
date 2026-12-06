@@ -35,6 +35,7 @@ extends Node
 #   ["sky", event]                     the Observation Lounge's window shows that sky event ("meteors", "aurora",
 #                                      "comet"...; scripts/lounge_sky.gd) until the scene ends
 #   ["energy", -points]                a small cost for a wrong choice (a bee sting): takes that much energy
+#   ["silk_spider", "lower"/"lift"]    the curious spider travels along its roof thread
 #   ["fx", kind, x, y, spread]         bees, fireflies, steam, heartbeats, spray or bubbles drawn round that tile
 #                                      (scripts/scene_fx.gd); the same kind again moves it there (bees settling on a hand);
 #                                      ["fx", kind, "off"] stops it (the pipe is mended); all gone when the scene ends
@@ -188,6 +189,7 @@ func play(id: String) -> void:
 	board_box_top = str(event.get("box", "top")) != "bottom"
 	music_mode = str(event.get("music", ""))
 	amb_mode = str(event.get("ambient", ""))
+	world.family_props.begin(world, id)
 	for st in event.get("setup", []):  # set dressing placed under the fade, before the scene shows (Tobbin's 8 chair)
 		await _step(st)
 	if event.has("board"):            # the scene opens on a picture (the prologue)
@@ -222,6 +224,8 @@ func play(id: String) -> void:
 	world.crystal_scene = {}
 	_board_clear()
 	_world_clear()
+	if world.moogli_art.phase != "":
+		world.moogli_art.stage(world, "")
 	music_mode = ""
 	amb_mode = ""
 	world._heart_event_done(id)
@@ -285,6 +289,9 @@ func _step(s: Array) -> void:
 			# the scene introduces them, so talking to them next isn't a first meeting
 			if world.persons.has(str(s[1])):
 				world.persons[str(s[1])]["met"] = true
+		"camera_offset":
+			# The cutscene restores the normal view under its closing fade.
+			world.player._cam.offset = Vector2(float(s[1]), float(s[2]))
 		"go":
 			# the scene moves to another map (best done under a fade): the player goes there; place the cast after
 			_world_clear()
@@ -338,6 +345,8 @@ func _step(s: Array) -> void:
 				await _run(s[2])
 			elif s.size() > 3:
 				await _run(s[3])
+		"moogli_prop":
+			world.moogli_art.stage(world, str(s[1]))
 		"flag":
 			world.story_flags[str(s[1])] = true
 		"friendship":
@@ -383,6 +392,16 @@ func _step(s: Array) -> void:
 					world.crystal_scene.erase(cid)
 				else:
 					world.crystal_scene[cid] = str(s[2])
+		"silk_spider":
+			await world.sesska_silk.move_visitor(world.player, str(s[1]) == "lower")
+		"paper_lanterns":
+			if s[1] == "hold" and not _fx.has("paper_lanterns"):
+				var lamps = preload("res://scripts/paper_lanterns.gd").new()
+				world.actors.add_child(lamps)
+				lamps.hold([_actor("Maren"), _actor("Pip"), _actor("Owen")])
+				_fx["paper_lanterns"] = lamps
+			elif s[1] == "release" and _fx.has("paper_lanterns"):
+				await _fx["paper_lanterns"].release(world._feet(Vector2i(int(s[2]), int(s[3]))))
 		"fx":
 			if s.size() == 3 and str(s[2]) == "off":
 				if _fx.has(str(s[1])):
@@ -402,6 +421,15 @@ func _step(s: Array) -> void:
 		"wsprite":
 			# ["wsprite", id, path, tile x, tile y, opts?]; ["wsprite", id, ""] takes it away
 			_world_sprite(str(s[1]), str(s[2]), float(s[3]) if s.size() > 3 else 0.0, float(s[4]) if s.size() > 4 else 0.0, s[5] if s.size() > 5 else {})
+		"wsit":
+			# Change the sort origin from the top of this scene prop to its feet, keeping its painted pixels still.
+			var chair: Sprite2D = _world_sprites.get(str(s[1]))
+			if chair != null:
+				var foot := Vector2(0, chair.get_rect().end.y)
+				chair.position += chair.transform.basis_xform(foot)
+				chair.offset -= foot
+				chair.z_index = 0
+				world.sit_on_chair_sprite(chair)
 		"wmove":
 			var wsp: Sprite2D = _world_sprites.get(str(s[1]))
 			if wsp != null:
@@ -730,15 +758,27 @@ func _world_sprite(id: String, path: String, tx: float, ty: float, opts: Diction
 	sp.texture = load(path)
 	sp.centered = false
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sp.scale = Vector2.ONE * ART
-	sp.position = Vector2(tx * 16.0, ty * 16.0)
-	sp.z_index = 40                                  # over the props and people
+	var parent: Node2D = world.actors
+	if opts.has("on_prop"):
+		# A tabletop prop inherits the furniture's scale and draw order. Its x/y are native art pixels.
+		var furniture := parent.get_node_or_null(NodePath(str(opts.on_prop))) as Sprite2D
+		if furniture == null:
+			push_warning("Missing furniture for cutscene sprite " + id + ": " + str(opts.on_prop))
+			sp.free()
+			return
+		sp.position = furniture.offset + Vector2(tx, ty)
+		parent = furniture
+	else:
+		sp.scale = Vector2.ONE * ART
+		sp.position = Vector2(tx * 16.0, ty * 16.0)
+		sp.z_index = 40                                  # over the props and people
 	_sprite_opts(sp, "w:" + id, opts)
-	world.actors.add_child(sp)
+	parent.add_child(sp)
 	_world_sprites[id] = sp
 
 
 func _world_clear() -> void:
+	world.family_props.clear(world)
 	for sp in _world_sprites.values():
 		sp.queue_free()
 	for id in _world_sprites:

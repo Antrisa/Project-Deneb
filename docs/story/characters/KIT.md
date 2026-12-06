@@ -33,7 +33,7 @@
 
 All four are playable cutscenes (`kit_2` to `kit_8`), with his new heart-event sheet (`art/npc_kit_event.png`) and his action sheet (study, play, toy, holo-game). Not run in Godot yet.
 
-- **Kit's deputy badge** (`deputy_badge`, icon 139, prop `art/lunar/deputy_badge.png`, stand-ins by Claude, `tools/dev/kit_art.py`): set it down at home from the hotbar, like Pip's rocket (`main.gd PLACEABLE`, `"decor"`).
+- **Kit's deputy badge** (`deputy_badge`, icon 139, prop `art/lunar/deputy_badge.png`, with a 128-pixel inspection picture in the scene and on the placed stand): set it down at home from the hotbar, like Pip's rocket (`main.gd PLACEABLE`, `"decor"`).
 - **Letter:** the morning after 4, "THE BEACON".
 
 ---

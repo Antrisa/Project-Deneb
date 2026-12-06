@@ -6,7 +6,7 @@
   art/items.png slots 136-138    real_wood, heirloom_chair, nub_drawing (scripts/item_data.gd)
 
 Run from the repo root:  python3 -I tools/dev/moogli_art.py
-Safe to run again: it rewrites the same files and slots. The Art Fix List has a row for each.
+Reuses individual sprites listed in art/hand_edited.txt and updates their inventory slots.
 """
 import os
 from PIL import Image, ImageDraw
@@ -105,15 +105,28 @@ def shrink(pic):
 
 
 def main():
-    chair = heirloom_chair()
-    chair.save(os.path.join(LUNAR, "heirloom_chair.png"))
-    drawing = nub_drawing()
-    drawing.save(os.path.join(LUNAR, "nub_drawing.png"))
-    wood = real_wood()
-    wood.save(os.path.join(ITEMS, "real_wood.png"))
-    icons = {"real_wood": wood, "heirloom_chair": shrink(chair), "nub_drawing": shrink(drawing)}
-    for name in ("heirloom_chair", "nub_drawing"):
-        icons[name].save(os.path.join(ITEMS, name + ".png"))
+    manifest = os.path.join(ROOT, "art", "hand_edited.txt")
+    protected = set()
+    if os.path.isfile(manifest):
+        with open(manifest, encoding="utf-8") as rules:
+            protected = {line.strip() for line in rules}
+
+    def art_for(filename, make):
+        path = os.path.join(ROOT, "art", filename)
+        if filename in protected:
+            with Image.open(path) as picture:
+                return picture.convert("RGBA")
+        picture = make()
+        picture.save(path)
+        return picture
+
+    chair = art_for("lunar/heirloom_chair.png", heirloom_chair)
+    drawing = art_for("lunar/nub_drawing.png", nub_drawing)
+    icons = {
+        "real_wood": art_for("items/real_wood.png", real_wood),
+        "heirloom_chair": art_for("items/heirloom_chair.png", lambda: shrink(chair)),
+        "nub_drawing": art_for("items/nub_drawing.png", lambda: shrink(drawing)),
+    }
     atlas = Image.open(ATLAS).convert("RGBA")
     need = (max(SLOTS.values()) + 1) * CELL
     if atlas.width < need:

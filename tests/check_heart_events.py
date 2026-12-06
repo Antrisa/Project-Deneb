@@ -7,11 +7,19 @@ An event with a backup place is checked at both places; a "go" step moves the ch
 Run from the repo: python3 tests/check_heart_events.py
 """
 import ast
+import json
 import re
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class GDScriptLiterals(ast.NodeTransformer):
+    def visit_Name(self, node):
+        constants = {"null": None, "true": True, "false": False}
+        return ast.Constant(constants[node.id]) if node.id in constants else node
 
 
 def gd_consts(path):
@@ -37,9 +45,9 @@ def gd_consts(path):
             i += 1
         text = src[start:i]
         text = re.sub(r'#[^\n"]*$', '', text, flags=re.M)          # comments (not inside strings on these lines)
-        text = re.sub(r'\bnull\b', 'None', text).replace('true', 'True').replace('false', 'False')
         try:
-            out[m.group(1)] = ast.literal_eval(text)
+            value = GDScriptLiterals().visit(ast.parse(text.strip(), mode="eval"))
+            out[m.group(1)] = ast.literal_eval(value)
         except (ValueError, SyntaxError):
             pass
     return out
@@ -60,9 +68,9 @@ SCENES = dict(SCENES, **_story['SCENES'])   # the main story (24 Nov): the prolo
 EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 EMOTES = {"surprise", "question", "love", "joy", "sad", "frustrated", "hello", "ready", "no", "wait", "help", "follow", "cute"}
 TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful"}
-STEPS = {"say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
-         "if", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "fx", "sara", "crystal",
-         "give", "mail", "board", "bsprite", "bmove", "bmoves", "bfade", "flash", "wsprite", "wmove", "wfade",
+STEPS = {"silk_spider", "say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
+         "if", "moogli_prop", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "paper_lanterns", "fx", "sara", "crystal",
+         "camera_offset", "give", "mail", "board", "bsprite", "bmove", "bmoves", "bfade", "flash", "wsit", "wsprite", "wmove", "wfade",
          "music", "ambient", "score", "score_cue", "score_wait", "score_end", "say_timed"}
 SONGS = set(re.findall(r'^\t"(\w+)": \[', (ROOT / 'scripts/music_director.gd').read_text(), re.M))
 # how long each song's file runs (for scene scores), from ffprobe when it's about
@@ -127,6 +135,15 @@ def event_sheet(who):
     return (ROOT / 'art' / ('npc_%s_event.png' % who.lower().replace("'", "").replace('.', ''))).exists()
 
 
+@lru_cache(maxsize=None)
+def native_clips(who):
+    folder = who.lower().replace("'", "").replace(".", "")
+    path = ROOT / "art" / folder / "clips.json"
+    if not path.is_file():
+        return set()
+    return set(json.loads(path.read_text(encoding="utf-8"))["clips"])
+
+
 problems = []
 count = {"steps": 0, "lines": 0}
 board_ids = set()   # the sprites on a scene's picture board so far
@@ -138,6 +155,10 @@ def check_sprite_opts(ev_id, op, path, opts):
     """A board or world sprite's options (scripts/cutscene.gd _sprite_opts): known keys, a whole-number scale (board
     only), a [pixels, seconds] bob, and a strip whose width the frame count divides."""
     for k in opts:
+        if k == "on_prop" and op == "wsprite":
+            if not isinstance(opts[k], str) or not opts[k]:
+                bad(ev_id, "on_prop needs the furniture node name")
+            continue
         if k not in SPRITE_OPTS or (k == "scale" and op == "wsprite"):
             bad(ev_id, "%s: unknown option %r" % (op, k))
     sc = opts.get("scale", 1)
@@ -183,6 +204,12 @@ def check_pose(ev_id, who, pose):
     if pose == "" or who == "player":
         return
     name = pose.split(" ")[0]
+    if pose == name or pose[len(name) + 1:] in {"u", "d", "l", "r"}:
+        action = "fitting" if (who, name) == ("Stu", "try_uniform") else name
+        if action in native_clips(who):
+            return
+        if (who, name) == ("Kit", "race_start") and (ROOT / "art/kit/run_motion.png").is_file():
+            return
     if name in EVENT_ROWS and event_sheet(who):
         return
     if pose not in ACTION_ROWS.get(who, []):
@@ -235,6 +262,9 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
             elif not (0 <= float(s[1]) <= SONG_LENGTHS.get(score_song[0], 1e9)): bad(ev_id, "%s: %r is past the song's end" % (op, s[1]))
         elif op == "ambient":
             if s[1] not in AMBIENT: bad(ev_id, "ambient: no bed %r" % s[1])
+        elif op == "camera_offset":
+            if len(s) != 3 or not all(type(n) in (int, float) for n in s[1:]):
+                bad(ev_id, "camera_offset needs two coordinates")
         elif op == "wsprite":
             if s[2] and not (ROOT / s[2].replace("res://", "")).exists():
                 bad(ev_id, "wsprite: no picture %s" % s[2])
@@ -242,6 +272,9 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
                 check_sprite_opts(ev_id, op, s[2], s[5] if len(s) > 5 else {})
             if s[2]: world_ids.add(s[1])
             else: world_ids.discard(s[1])
+        elif op == "wsit":
+            if len(s) != 2 or s[1] not in world_ids:
+                bad(ev_id, "wsit needs an existing chair sprite")
         elif op in ("wmove", "wfade"):
             if s[1] not in world_ids: bad(ev_id, "%s: no sprite %r in the world" % (op, s[1]))
         elif op in ("board", "bsprite"):
@@ -280,6 +313,9 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
             check_pose(ev_id, s[1], s[2])
         elif op == "emote":
             if s[2] not in EMOTES: bad(ev_id, "unknown emote %r" % s[2])
+        elif op == "moogli_prop":
+            if len(s) != 2 or s[1] not in ("carving", "clear", "on_chest", "tomatoes", "planted"):
+                bad(ev_id, "unknown Moogli story prop stage")
         elif op == "sfx":
             if s[1] not in SOUNDS: bad(ev_id, "no sound %r in audio/" % s[1])
             if len(s) > 2 and not (isinstance(s[2], (int, float)) and 0.25 <= s[2] <= 4):
@@ -298,6 +334,16 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
             if len(s) < 3 or s[2] not in ("", "stir", "awake"):
                 bad(ev_id, "crystal: state must be stir, awake or empty")
             if area != "sanctum": bad(ev_id, "crystal: the scene isn't in the Sanctum here")
+        elif op == "silk_spider":
+            if area != "tunnels" or len(s) != 2 or s[1] not in ("lower", "lift"):
+                bad(ev_id, "silk_spider needs lower or lift in the North Cave")
+        elif op == "paper_lanterns":
+            f = A[area]['floor']
+            if ev_id != 'family_6' or area != 'west':
+                bad(ev_id, "The family's lanterns belong in the West Terminal star dome.")
+            if s[1:] != ['hold'] and not (len(s) == 4 and s[1] == 'release' and
+                   all(type(n) is int for n in s[2:]) and 0 <= s[3] < len(f) and 0 <= s[2] < len(f[0])):
+                bad(ev_id, "paper_lanterns needs hold, or release and a glass tile")
         elif op == "fx":
             if s[1] not in FX: bad(ev_id, "fx: no effect %r" % s[1])
             f = A[area]['floor']

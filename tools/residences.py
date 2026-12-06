@@ -32,6 +32,8 @@ WALKABLE = '.shafkoteuj'
 SIZES.update({'textiles': (3, 2, 1), 'clothes': (3, 2, 1), 'medical': (2, 3, 1), 'hologame': (2, 2, 1),
               'chess': (2, 2, 1), 'play_piece': (3, 2, 1), 'mailbox': (1, 2, 1), 'bench_s': (2, 2, 1)})
 
+SIZES['family_bookshelf'] = SIZES['books']
+
 DECK = ('home/deck', None)
 KITCHEN = ('home/kitchen', None)
 BATH = ('home/bath', None)
@@ -293,7 +295,7 @@ def build(g):
     hm.put('hologame', 16, 13.5, "Pip's holo-game", 'look')
     hm.put('fireplace', 24.5, 14.5, 'Electric hearth', 'inspect'); hm.put('cafe_table', 24, 16.5, 'Coffee table')
     hm.put('sofa', 24.5, 18.5, 'Sofa', 'seat'); hm.put('armchair', 28.5, 17.5, 'Armchair', 'seat')
-    hm.put('armchair', 20, 17.5, 'Armchair', 'seat'); hm.put('books', 31, 13.5, 'Family bookshelf', 'look')
+    hm.put('armchair', 20, 17.5, 'Armchair', 'seat'); hm.put('family_bookshelf', 31, 13.5, 'Family bookshelf', 'look')
     hm.put('tree_tub', 13.5, 20.5, 'Potted tree')
     hm.finish()
 

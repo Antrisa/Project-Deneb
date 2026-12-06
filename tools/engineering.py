@@ -166,6 +166,7 @@ def build(g):
     N('pallet', 104, 55.5, 'Pallet of sacks', None); N('pallet', 113, 47.5, 'Pallet of sacks', None); N('barrel_stack', 113, 51.5, 'Fuel barrels', None)
     N('cargo_loader', 109.5, 56.5, 'Cargo loader', 'look', 'Look'); N('cargo', 104, 51.5, 'Cargo crates', None); N('breaker_panel', 114, 44.5, 'Loading panel')
     drop = (109, 50)
+    eng.t.outlines.append([108, 49, 4, 3])
     eng.keep_clear(107, 48, 111, 52)
     eng.thing('drop', 'Loading pad', 'Set down the crate', *drop, 22)
     # cooling & life support: three big coolant tanks, pumps, scrubbers

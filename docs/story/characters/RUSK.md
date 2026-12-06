@@ -37,7 +37,8 @@ All four are playable cutscenes in `scripts/heart_events.gd` (`rusk_2` to `rusk_
 
 - **His heart-event sheet** is `art/npc_rusk_event.png`; he also uses his pouring rows.
 - **New items:** `nebula_grape_seeds`, `nebula_grape`, `nebula_wine` (stand-in icons 53–55 in `art/items.png`), and the crop `nebula_grape` (`main.gd CROPS`, art `art/farm/crops/nebula_grape.png`).
-- **Not in yet:** Ilsa's sign and the cask as art; the bar's repair (2's lamp could become its first step).
+- Ilsa's sign hangs in his bedroom after his six-heart event. His wine cask appears beside the taps after his eight-heart event.
+- **Still to come:** the bar's repair (2's lamp could become its first step).
 
 ---
 
@@ -102,7 +103,7 @@ All four are playable cutscenes in `scripts/heart_events.gd` (`rusk_2` to `rusk_
   - **"Maybe it's time to let it go."**
     - **RUSK:** "[sad] I've let go of everything else, pilot. I'll keep the sign."
     - *(-20 friendship with Rusk)*
-- *[He doesn't put the sign back in the chest. He props it against the armchair, where he can see it from the bed.]*
+- *[Rusk hangs Ilsa's sign on the north wall, where he can see it from the bed.]*
 
 ## ♥8 The First Page
 

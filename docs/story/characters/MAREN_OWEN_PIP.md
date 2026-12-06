@@ -4,8 +4,8 @@
 
 **Two scenes** (side arcs are 2–3 scenes). All three need the hearts (`"who": "Maren", "with": ["Owen", "Pip"]`). Each of them also has an arc of their own ([MAREN.md](MAREN.md), [OWEN.md](OWEN.md), [PIP.md](PIP.md)), which carry the rewards.
 
-- 4: Sunday dinner at their flat, and the photo on the shelf.
-- 6: the anniversary, in the West Terminal's star dome. Pip asks how, and they tell him: a little part in the drive failed; nobody's fault; bad things happen sometimes. Three lanterns at the glass.
+- 4: Sunday dinner at their flat, and the photo on the shelf. The framed print sits on the middle shelf. The player can see the photograph with Pip at dinner or inspect the family bookshelf on a later visit.
+- 6: the anniversary, in the West Terminal's star dome. Pip asks how, and they tell him: a little part in the drive failed; nobody's fault; bad things happen sometimes. Three lanterns at the glass. Each relative holds a paper lantern. Pip lets his go first, and all three stay alight at the glass through his goodbye.
 
 **What's whose:** the background is Zachary's ("nobodys fault bad things happen somtimes" is his, in Maren's words); the scenes and lines are Claude's drafts. Right answers give +60 to Maren (and to Owen and Pip where the scene says).
 

@@ -101,6 +101,11 @@ func _make_chunks() -> void:
 			var chunk := Node2D.new()
 			chunk.draw.connect(_draw_chunk.bind(chunk, Rect2i(cx, cy, CHUNK, CHUNK)))
 			add_child(chunk)
+	if not data.get("outlines", []).is_empty():
+		var paint := Node2D.new()
+		paint.name = "FloorMarkings"
+		paint.draw.connect(_draw_outlines.bind(paint))
+		add_child(paint)
 
 
 func _draw_chunk(chunk: Node2D, r: Rect2i) -> void:
@@ -172,11 +177,15 @@ func _draw() -> void:
 			var och: String = orow[x]
 			if MapData.TILE_OBJ.has(och) and not hidden_objects.has(Vector2i(x, y)):
 				_tile(int(MapData.TILE_OBJ[och]), x, y)
+	_draw_outlines(self)
+
+
+func _draw_outlines(layer: Node2D) -> void:
 	# Painted outlines on the floor (loading pad, landing pad). Values are in tiles.
 	var outlines: Array = data["outlines"]   # (base layer only)
 	for o in outlines:
 		var r: Rect2 = Rect2(int(o[0]) * TILE, int(o[1]) * TILE, int(o[2]) * TILE, int(o[3]) * TILE)
-		draw_rect(r.grow(-1.0), Color("e6be3c"), false, 1.0)
+		layer.draw_rect(r.grow(-1.0), Color("e6be3c"), false, 1.0)
 
 
 # Each column of tiles.png is one cell wide and two cells tall: the tile is the lower half,

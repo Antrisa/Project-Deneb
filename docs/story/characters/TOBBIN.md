@@ -51,7 +51,7 @@ Talk to him at work (outside his workshop door) for **Tobbin's furniture** (`scr
 All four are playable cutscenes in `scripts/heart_events.gd` (`tobbin_2` to `tobbin_8`), with his new heart-event sheet (`art/npc_tobbin_event.png`, `tools/events.py`) and his action sheet (build, sketch). Not run in Godot yet.
 
 - **Letter:** the morning after 4, "Two planks", with two real-wood planks.
-- **Art:** the heirloom chair, the plank icon and the chair's icon are stand-ins by Claude (`tools/dev/moogli_art.py`), on the Art Fix List.
+- **Art:** the pale-wood chair has a carved back and a blue hide seat. Nub uncovers it in the workshop. Sit in it there, or set it down and sit in it at home or in the hotel. The plank and chair each have their own inventory icon.
 - **To test:** in a debug build, **F12** plays the next event in order, **Ctrl+F12** all of them in a row (and opens the garden dome for the ones that need it).
 
 ---

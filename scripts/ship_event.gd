@@ -13,6 +13,7 @@ extends CanvasLayer
 const ShipData = preload("res://scripts/ship_data.gd")
 const SpaceEvents = preload("res://scripts/space_events.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
+const KitCacheArt = preload("res://scripts/kit_cache_art.gd")
 
 const INK := Color("373b36")          # as ui/ship_screen.gd
 const MUTED := Color("595e55")          # as ui/ship_screen.gd
@@ -30,6 +31,7 @@ var stop: Dictionary = {}
 var on_done: Callable = Callable()
 var screen: ShipScreen
 var ship_tex: Texture2D
+var cache_seconds := 0.0
 
 
 func _ready() -> void:
@@ -47,6 +49,7 @@ func _ready() -> void:
 # The ship has arrived: show the stop behind whatever happens next.
 func show_backdrop(new_stop: Dictionary) -> void:
 	stop = new_stop
+	cache_seconds = 0.0
 	event = {}
 	outcome = {}
 	showing_window = false
@@ -83,8 +86,10 @@ func close() -> void:
 	on_done = Callable()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if open and visible:
+		if str(stop.get("kind", "")) == "cache":
+			cache_seconds = fmod(cache_seconds + delta, KitCacheArt.PERIOD_MS / 1000.0)
 		screen.redraw()
 
 
@@ -291,10 +296,15 @@ func _paint_choice(i: int, ch: Dictionary, r: Rect2) -> void:
 # scope (the page has no clipping).
 func _paint_scene(r: Rect2) -> void:
 	var s := screen
-	s.scope(r, 7)
+	var is_cache: bool = str(stop.get("kind", "")) == "cache"
+	if is_cache:
+		s.backdrop(r, KitCacheArt.FIELD, r)
+	else:
+		s.scope(r, 7)
 	var zone: Dictionary = _zone()
 	if not zone.is_empty():
-		s.rect(r.grow(-2.0), Color(zone["color"], 0.35))
+		if not is_cache:
+			s.rect(r.grow(-2.0), Color(zone["color"], 0.35))
 		s.text(r.position.x + 11, r.position.y + 7, str(zone["name"]).to_upper(), "micro", zone["text"])
 	else:
 		s.text(r.position.x + 11, r.position.y + 7, "NEAR ECHO LANDING", "micro", ShipScreen.SCOPE_TEXT)
@@ -316,6 +326,9 @@ func _paint_prop(r: Rect2) -> void:
 	var s := screen
 	var what: String = str(stop.get("event", ""))
 	var kind: String = str(stop.get("kind", ""))
+	if kind == "cache":
+		KitCacheArt.draw_pod(s, r, roundi(cache_seconds * 1000.0))
+		return
 	var c: Vector2 = r.get_center()
 	var u: float = clampf(r.size.y / 100.0, 0.4, 2.0)
 	if what == "ice_field":
