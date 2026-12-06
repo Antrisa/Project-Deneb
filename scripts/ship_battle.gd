@@ -51,11 +51,13 @@ const SHIELD_BLUE := Color("5ab4ff")
 # The shield bubble, FTL-style (Zachary, 21 Nov: "instead of a blue line an actual bubble"): see-through blue with a
 # faint hex pattern that thickens toward the edge and a bright rim, over the ship; a ripple where a shot is blocked.
 var shield_texes := {}          # bubble pictures by size, made once
+var mount_cover_texes := {}
 # Weapons (Zachary, 21 Nov: lasers, missiles and beams): each gun drawn on its mount from art/ships/weapons/<id>.png,
 # six frames (idle, charging 1 and 2, ready, firing 1 and 2; tools/dev/ship_art/weapons2x.py), missiles from
 # art/ships/shots/missile.png, and beams cutting a line across rooms.
 var weapon_texes := {}
 var missile_tex: Texture2D
+var repair_drone_tex: Texture2D
 var beams: Array = []            # {"at_player", "from", "a", "b" (target picture px), "t", "dmg", "color", "hit", "rooms"}
 const BEAM_TIME := 0.9
 # Crew sprites, FTL-style (Zachary, 21 Nov: "mini people sprites like ftl and player in a space suit"):
@@ -108,11 +110,15 @@ const FIRE_SPREAD := 8.0         # a fire with air to burn reaches the next room
 var fx_fire: Texture2D
 var fx_smoke: Texture2D
 var fx_hit: Texture2D
+var impact_sheets := {}
+var custodian_packets := {}
+var prism_contact: Texture2D
 var blasts: Array = []           # {"pos" (page), "t", "k"}
 const BLAST_FRAME := 0.07
 const FIRE_SPOTS := [Vector2(0.08, 0.46), Vector2(0.42, 0.29), Vector2(0.29, 0.5)]   # top-left of each small fire, in cells
 const GUN_FRAME := {"small": Vector2(64, 24), "big": Vector2(96, 32)}
 const GUN_MOUNT := {"small": Vector2(6, 12), "big": Vector2(8, 16)}
+const GUN_FLASH_X := {"small": 54.0, "big": 81.0}   # point inside the muzzle flash on the firing cel, in art pixels
 var shield_hits: Array = []      # {"mine", "pos" (page), "t"}
 const YOU := Color("ffc878")
 const DRONE := Color("f2c94c")
@@ -142,7 +148,7 @@ var enemy_inside: Texture2D      # their cut-away, when the art has one
 # the guns so their back ends tuck under it (Zachary, 22 Nov).
 var my_frame_tex: Texture2D
 var enemy_frame_tex: Texture2D
-const GUN_TUCK := 0.0            # art px a gun sits back from its mount (the mounts themselves sit on the hull now)
+const GUN_TUCK := 0.0            # art pixels a gun sits back from its mount
 # Breaking up, FTL-style (Zachary, 21 Nov): an enemy blown apart splits into pieces with its insides showing
 # (art/ships/<id>/gib_N.png, tools/dev/ship_art/gibs2x.py) that drift apart and spin; when you're beaten, bits break
 # off your fighter (chip_N.png, interior_broken.png) and it makes an emergency jump home. The fold jump streaks too.
@@ -177,6 +183,7 @@ var autofire := false
 var fold := 0.0                  # fold drive charge, 0..100
 var drone_pos := Vector2.ZERO    # in ship-picture pixels
 var drone_path: Array = []       # points still to walk
+var drone_tile := Vector2i(-1, -1)
 var drone_room := "drones"
 var drone_goal := ""
 var drone_work := 0.0
@@ -308,9 +315,17 @@ func _ready() -> void:
 	room_icons = _load_tex("res://art/ui/ship/icons_systems.png")
 	missile_tex = _load_tex("res://art/ships/shots/missile.png")
 	fx_fire = _load_tex("res://art/ships/fx/fire.png")
+	custodian_packets["choir_ion"] = _load_tex("res://art/ships/shots/choir_packet.png")
+	custodian_packets["seed_shard"] = _load_tex("res://art/ships/shots/seed_shard.png")
+	prism_contact = _load_tex("res://art/ships/fx/prism_contact.png")
 	fx_smoke = _load_tex("res://art/ships/fx/smoke.png")
 	fx_hit = _load_tex("res://art/ships/fx/hit.png")
+	for effect in ["shield_block", "ion_arc", "hull_strike"]:
+		var sheet := _load_tex("res://art/ships/fx/%s.png" % effect)
+		if sheet != null:
+			impact_sheets[effect] = sheet
 	pod_tex = _load_tex("res://art/ships/shots/pod.png")
+	repair_drone_tex = _load_tex("res://art/ships/drones/repair.png")
 	pod_rabble_tex = _load_tex("res://art/ships/shots/pod_rabble.png")
 	tabs_tex = _load_tex("res://art/ui/ship/pod_tabs.png")
 	for kind in ["player", "human", "freya", "ana", "rabble_pirate", "terran_marine", "zaash", "arachnay", "moogli", "ervani", "vuultam", "scyldar", "glass_mote"]:
@@ -408,6 +423,7 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	drone_room = "drones"
 	drone_last = "drones"
 	drone_pos = me.get("hub", Vector2.ZERO)
+	drone_tile = Vector2i(-1, -1)
 	drone_path = []
 	drone_goal = ""
 	drone_work = 0.0
@@ -421,6 +437,10 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	beam_start = Vector2(-1, -1)
 	_foe_setup(str(fight["enemy"]))
 	_make_my_crew()
+	if sys.has("drones"):
+		drone_tile = _pick_cell("me", me, drone_room, {}, false, true)
+		if drone_tile.x >= 0:
+			drone_pos = _floor_spot(me, drone_tile)
 	crew_sel = -1
 	pod_charge = POD_TIME            # fights start with the pod room charged (Zachary, 22 Nov)
 	pod_aim = false
@@ -492,9 +512,13 @@ func _fit_ships() -> void:
 			_set_foe_val(k, "foe_xf", _fit(ship, _foe_area_of(k), ship.has("art")))
 
 
+func _display_size(ship: Dictionary) -> Vector2:
+	return ship["size"] + Vector2(float(ship.get("bow_overhang", 0)), 0)
+
+
 func _fit(ship: Dictionary, area: Rect2, mirror: bool) -> Transform2D:
 	var a: float = float(ship.get("art_scale", 1))
-	var size: Vector2 = ship["size"]
+	var size := _display_size(ship)
 	var xf: Transform2D = screen.fit_into(size * a, area, SHIELD_ROOM, MOST_SCALE / a)
 	var k: float = xf.get_scale().y * a
 	if mirror:
@@ -749,7 +773,8 @@ func _after_overcharge() -> void:
 
 func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool) -> void:
 	var budget: int = _eff(systems, "weapons")
-	for w in list:
+	for slot in list.size():
+		var w: Dictionary = list[slot]
 		if str(w["id"]) == "":
 			continue
 		var data: Dictionary = ShipData.WEAPONS[w["id"]]
@@ -789,7 +814,7 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 				continue
 			var was: int = foe_at
 			_use_foe(at_foe)
-			_fire(w, false)
+			_fire(w, false, slot)
 			_use_foe(was)
 			if not autofire:
 				w["target"] = ""
@@ -803,9 +828,9 @@ func _charge_weapons(list: Array, systems: Dictionary, delta: float, mine: bool)
 				# it too easy"). Your partner's game flies its own copy of the volley and lands it; the room
 				# of their ship it goes for is picked here, so the shots drawn here fly to the same room.
 				var theirs: String = _enemy_pick_room(partner_ship) if not partner_ship.is_empty() else ""
-				world.link.battle_send("volley", [list.find(w), float(w["charge"]), theirs, str(w["target"]), foe_at])
-				_ghost_volley(w, theirs)
-			_fire(w, true)
+				world.link.battle_send("volley", [slot, float(w["charge"]), theirs, str(w["target"]), foe_at])
+				_ghost_volley(w, theirs, slot)
+			_fire(w, true, slot)
 		w["charge"] = 0.0
 		w["want"] = stages
 		if data.has("chain"):
@@ -953,15 +978,22 @@ func _room_center(at_player: bool, id: String) -> Vector2:
 	return e.get_center()
 
 
-func _fire(w: Dictionary, at_player: bool) -> void:
+func _shot_origin(ship: Dictionary, slot: int, wid: String, fallback: Vector2) -> Vector2:
+	var mounts: Array = ship.get("mounts", [])
+	if slot < 0 or slot >= mounts.size():
+		return fallback
+	var origin: Vector2 = mounts[slot]
+	if ship.get("mounts_under_hull", false) and weapon_texes.has(wid):
+		var size_key: String = "big" if int(ShipData.WEAPONS[wid]["damage"]) >= 3 else "small"
+		var socket: Vector2 = GUN_MOUNT[size_key]
+		origin.x += (float(GUN_FLASH_X[size_key]) - socket.x - GUN_TUCK) / float(ship.get("art_scale", 1))
+	return origin
+
+
+func _fire(w: Dictionary, at_player: bool, slot: int) -> void:
 	var data: Dictionary = ShipData.WEAPONS[w["id"]]
 	var target: String = str(w["target"])
-	var from: Vector2 = _room_center(not at_player, "weapons")
-	# Shots leave from the gun on that weapon's mount (the starter's wings, the cutter's gun platforms).
-	var slot: int = (e_weapons if at_player else weapons).find(w)
-	var mounts: Array = (foe if at_player else me_ship).get("mounts", [])
-	if slot >= 0 and slot < mounts.size():
-		from = mounts[slot]
+	var from := _shot_origin(foe if at_player else me_ship, slot, str(w["id"]), _room_center(not at_player, "weapons"))
 	var to: Vector2 = _room_center(at_player, target)
 	var dodge: int = _my_evasion() if at_player else _enemy_evasion()
 	var kind: String = str(data.get("type", "laser"))
@@ -984,7 +1016,7 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 		else:
 			var cut: Array = _ai_beam(at_player, target, float(data.get("length", 60.0)))
 			a = cut[0]; b = cut[1]
-		beams.append({"at_player": at_player, "foe": foe_at, "from": from, "a": a, "b": b, "t": -0.15,
+		beams.append({"weapon_id": str(w["id"]), "at_player": at_player, "foe": foe_at, "from": from, "a": a, "b": b, "t": -0.15,
 			"dmg": int(data["damage"]), "color": data["color"], "hit": randf() * 100.0 >= dodge, "rooms": {}, "said": false,
 			"fire_chance": ShipData.fire_chance(data), "breach_chance": ShipData.breach_chance(data), "pierce": int(data.get("pierce", 0))})
 		world.sfx("sh_beam", 1.0 if not at_player else 0.85, 0.0 if not at_player else -3.0)
@@ -1004,7 +1036,7 @@ func _fire(w: Dictionary, at_player: bool) -> void:
 				var pick: Dictionary = near[randi() % near.size()]
 				room_id = str(pick["id"])
 				aim = (pick["rect"] as Rect2).get_center()
-		shots.append({"from": from, "to": aim + Vector2(randf_range(-3, 3), randf_range(-3, 3)),
+		shots.append({"weapon_id": str(w["id"]), "from": from, "to": aim + Vector2(randf_range(-3, 3), randf_range(-3, 3)),
 			"t": -0.3 * i, "dmg": int(data["damage"]), "at_player": at_player, "foe": foe_at, "room": room_id, "kind": kind,
 			"ion": float(data.get("ion", 0.0)), "gas": float(data.get("gas", 0.0)),
 			"hit": randf() * 100.0 >= dodge, "color": data["color"], "heavy": int(data["damage"]) >= 3,
@@ -1100,7 +1132,8 @@ func _set_breach(at_player: bool, room_id: String, where: Vector2) -> void:
 func _damage(at_player: bool, room_id: String, dmg: int, where: Vector2) -> void:
 	if result != "" or dmg <= 0 or (not at_player and _foe_gone(foe_at)):
 		return
-	blasts.append({"pos": where, "t": 0.0, "k": _ship_scale(at_player)})
+	blasts.append({"impact": "hull_strike", "pos": where, "t": 0.0, "k": _ship_scale(at_player)})
+	var label_at := _impact_label_at(at_player, where, "hull_strike")
 	if at_player:
 		hull -= dmg
 		var room: Dictionary = _room(me_ship["rooms"], room_id)
@@ -1109,7 +1142,7 @@ func _damage(at_player: bool, room_id: String, dmg: int, where: Vector2) -> void
 			sys[sname]["damage"] = mini(int(sys[sname]["max"]), int(sys[sname]["damage"]) + dmg)
 			_clip_power(sys)
 		_hurt_aboard(room_id, dmg, where)
-		_pop(where, "-%d" % dmg, BAD)
+		_pop(label_at, "-%d" % dmg, BAD)
 		shake = 0.25
 		world.sfx("sh_hull", randf_range(0.9, 1.05))
 		if hull <= 0:
@@ -1128,7 +1161,7 @@ func _damage(at_player: bool, room_id: String, dmg: int, where: Vector2) -> void
 				if str(w["id"]) == "ivan_cannon" and float(w["charge"]) > 0.0:
 					w["charge"] = 0.0
 					_pop(where + Vector2(0, -8), "Cannon drained!", GOLD)
-		_pop(where, "-%d" % dmg, GOLD)
+		_pop(label_at, "-%d" % dmg, GOLD)
 		world.sfx("sh_hit", randf_range(0.95, 1.1), -2.0)
 		if e_hull <= 0:
 			e_hull = 0
@@ -1264,7 +1297,8 @@ func _ion_hit(at_player: bool, room_id: String, secs: float, where: Vector2) -> 
 	var sname: String = str(_room((me_ship if at_player else foe)["rooms"], room_id).get("sys", ""))
 	if systems.has(sname):
 		systems[sname]["ion"] = secs
-		_pop(where, "Ion! %s off" % sname.capitalize(), ion_col)
+		blasts.append({"impact": "ion_arc", "pos": where, "t": 0.0, "k": _ship_scale(at_player)})
+		_pop(_impact_label_at(at_player, where, "ion_arc"), "Ion! %s off" % sname.capitalize(), ion_col)
 	else:
 		_pop(where, "Ion: nothing to jam", DIM)
 
@@ -1539,15 +1573,38 @@ func _paint_frame_hull(ship: Dictionary, xf: Transform2D, k: float) -> void:
 		screen.rect((xf * (room["rect"] as Rect2)).grow(6.5 * k), Color("4a5266"))
 
 
-# Blasts where shots land on a hull.
+# Impacts over the room where the combat result was resolved.
 func _paint_blasts() -> void:
-	if fx_hit == null:
-		return
 	for b in blasts:
-		var f: int = mini(5, int(float(b["t"]) / BLAST_FRAME))
-		var size: float = 22.0 * float(b["k"])
 		var at: Vector2 = b["pos"]
-		screen.texture(fx_hit, Rect2(at - Vector2(size, size) / 2.0, Vector2(size, size)), Rect2(f * 48, 0, 48, 48))
+		var impact: String = b.get("impact", "blast")
+		var tex: Texture2D = impact_sheets.get(impact)
+		if tex != null:
+			var win := MY_WIN
+			var ship := me_ship
+			if coop and PARTNER_WIN.has_point(at):
+				win = PARTNER_WIN
+				ship = partner_ship
+			elif not MY_WIN.has_point(at):
+				var slot := _foe_slot_at(at, 0.0)
+				if slot < 0:
+					continue
+				win = _foe_val(slot, "FOE_WIN")
+				ship = _foe_val(slot, "foe")
+			var art_scale := float(b["k"]) / float(ship.get("art_scale", 1))
+			var frame := clampi(floori(float(b["t"]) * 4.0 / (6.0 * BLAST_FRAME)), 0, 3)
+			_paint_effect_cell(tex, at, frame, 0, 32, win, art_scale)
+		elif impact != "ion_arc" and fx_hit != null:
+			var f: int = mini(5, int(float(b["t"]) / BLAST_FRAME))
+			var size: float = 22.0 * float(b["k"])
+			screen.texture(fx_hit, Rect2(at - Vector2(size, size) / 2.0, Vector2(size, size)), Rect2(f * 48, 0, 48, 48))
+
+
+func _impact_label_at(at_player: bool, at: Vector2, effect: String) -> Vector2:
+	if not impact_sheets.has(effect):
+		return at
+	var win := MY_WIN if at_player else FOE_WIN
+	return Vector2(at.x, maxf(win.position.y + 12.0, at.y - 8.0 * _ship_scale(at_player)))
 
 
 func _pop(pos: Vector2, text: String, color: Color) -> void:
@@ -1575,16 +1632,29 @@ func send_drone(room_id: String) -> void:
 	var target: Dictionary = _room(me["rooms"], room_id)
 	if target.is_empty():
 		return
-	# Room to room through the doors (ShipData.route), from the room it's in now; then to the middle of the bay.
-	var steps: Array = ShipData.route(me, drone_last, room_id)
-	if steps.is_empty() and drone_last != room_id and not (me.get("door_list", []) as Array).is_empty():
-		return                       # no way through
+	# Finish a passage already entered before taking a new order.
+	var prefix: Array = []
+	var from_room := drone_last
+	if not drone_path.is_empty() and drone_path[0].has("door"):
+		prefix.append(drone_path[0])
+		from_room = str(drone_path[0]["room"])
+	var steps: Array = ShipData.route(me, from_room, room_id)
+	if steps.is_empty() and from_room != room_id and not (me.get("door_list", []) as Array).is_empty():
+		return
 	drone_goal = room_id
 	drone_work = 0.0
-	drone_path = []
+	drone_path = prefix
 	for st in steps:
-		drone_path.append({"pos": st["door"]["at"], "room": str(st["room"]), "door": st["door"]})
-	drone_path.append({"pos": (target["rect"] as Rect2).get_center(), "room": room_id})
+		var door: Dictionary = st["door"]
+		var next_room: String = str(st["room"])
+		var center: Vector2 = (_room(me["rooms"], next_room)["rect"] as Rect2).get_center()
+		var offset := _door_offset(door, center)
+		drone_path.append({"pos": door["at"] - offset, "room": from_room})
+		drone_path.append({"pos": door["at"] + offset, "room": next_room, "door": door})
+		from_room = next_room
+	drone_tile = _pick_cell("me", me, room_id, {}, false, true)
+	var berth: Vector2 = _floor_spot(me, drone_tile) if drone_tile.x >= 0 else (target["rect"] as Rect2).get_center()
+	drone_path.append({"pos": berth, "room": room_id})
 	drone_room = ""
 
 
@@ -1607,11 +1677,11 @@ func _move_drone(delta: float) -> void:
 		var next: Dictionary = drone_path[0]
 		var to: Vector2 = next["pos"]
 		var step: float = ShipData.DRONE_SPEED * slow * delta
+		if next.has("door"):
+			_door_pass(next["door"])
 		if drone_pos.distance_to(to) <= step:
 			drone_pos = to
 			drone_last = str(next["room"])
-			if next.has("door"):
-				_door_pass(next["door"])
 			drone_path.pop_front()
 			if drone_path.is_empty():
 				drone_room = drone_goal
@@ -1653,7 +1723,7 @@ func _crew_spot(room_id: String, i: int, on_station: bool = false) -> Vector2:
 	if on_station and str(room.get("sys", "")) in STATIONS:
 		return _station_spot(room)
 	var p: Vector2 = r.get_center() + CREW_SPOTS[i % CREW_SPOTS.size()]
-	return Vector2(clampf(p.x, r.position.x + 4, r.end.x - 4), clampf(p.y, r.position.y + 4, r.end.y - 4))
+	return _on_floor(r, p)
 
 
 # In front of a room's console, in ship-picture pixels: the cell the console is in, a little toward the console
@@ -1662,7 +1732,8 @@ func _station_spot(room: Dictionary, ship: Dictionary = {}) -> Vector2:
 	if not room.has("cells"):
 		var r: Rect2 = room["rect"]
 		return r.get_center()
-	return _cell_center(_desk_tile(foe if ship.is_empty() else ship, room))
+	var deck := foe if ship.is_empty() else ship
+	return _floor_spot(deck, _desk_tile(deck, room))
 
 
 # Which cell's wall holds a room's console, and which wall: [Vector2i cell, Vector2i side]. A console never sits
@@ -2214,7 +2285,7 @@ func _spot_on(ship: Dictionary, room_id: String, i: int, on_station: bool) -> Ve
 	if on_station and str(room.get("sys", "")) in STATIONS:
 		return _station_spot(room, ship)
 	var p: Vector2 = r.get_center() + CREW_SPOTS[i % CREW_SPOTS.size()]
-	return Vector2(clampf(p.x, r.position.x + 4, r.end.x - 4), clampf(p.y, r.position.y + 4, r.end.y - 4))
+	return _on_floor(r, p)
 
 
 func _my_spot(c: Dictionary, i: int) -> Vector2:
@@ -2238,8 +2309,22 @@ func _my_spot(c: Dictionary, i: int) -> Vector2:
 const TILE := 12.0                # ShipData.CELL / 2
 
 
-func _cell_center(tile: Vector2i) -> Vector2:
-	return (Vector2(tile) + Vector2(0.5, 0.5)) * TILE
+# Leave space for the inner wall face and the full sprite on the outer row of floor tiles.
+func _on_floor(room_rect: Rect2, pos: Vector2) -> Vector2:
+	var inset := Vector2(7.5, 8.0).min(room_rect.size * 0.5)
+	return pos.clamp(room_rect.position + inset, room_rect.end - inset)
+
+
+func _floor_spot(ship: Dictionary, tile: Vector2i) -> Vector2:
+	var center := (Vector2(tile) + Vector2(0.5, 0.5)) * TILE
+	var room: Dictionary = _room(ship["rooms"], _tile_room(ship, tile))
+	return _on_floor(room["rect"], center) if not room.is_empty() else center
+
+
+# Approach and leave each door at its center, clear of the jambs before turning.
+func _door_offset(door: Dictionary, destination: Vector2) -> Vector2:
+	var delta := destination - (door["at"] as Vector2)
+	return Vector2(signf(delta.x), 0) * 8.0 if door["across"] else Vector2(0, signf(delta.y)) * 8.0
 
 
 # The room cell a floor tile is in.
@@ -2261,16 +2346,15 @@ func _room_cells(room: Dictionary) -> Array:
 	return out
 
 
-# The floor tile in front of a station's console: the first of its cell's two tiles on that wall (the console is
-# drawn in front of it, kit2x.CONSOLE_ALONG).
+# Staff the inner tile facing the wall-mounted desk. The outer tile holds its artwork.
 func _desk_tile(ship: Dictionary, room: Dictionary) -> Vector2i:
 	var at: Array = _console_at(ship, room)
 	var cell: Vector2i = at[0]
 	var side: Vector2i = at[1]
 	var t := cell * 2
-	if side == Vector2i(0, 1):
+	if side == Vector2i(0, -1):
 		t.y += 1
-	elif side == Vector2i(1, 0):
+	elif side == Vector2i(-1, 0):
 		t.x += 1
 	return t
 
@@ -2297,25 +2381,33 @@ func _people_on(side: String) -> Array:
 
 # A free cell in the room for this person: the console's cell when they're going to man the station and nobody has
 # it, otherwise the first cell nobody is standing in or heading for. A full room squeezes them into its first cell.
-func _pick_cell(side: String, ship: Dictionary, rid: String, who: Dictionary, station: bool) -> Vector2i:
+func _pick_cell(side: String, ship: Dictionary, rid: String, who: Dictionary, station: bool, for_drone: bool = false) -> Vector2i:
 	var room: Dictionary = _room(ship["rooms"], rid)
 	var cells: Array = _room_cells(room)
 	if cells.is_empty():
 		return Vector2i(-1, -1)
 	var taken := {}
+	if for_drone:
+		cells.reverse()  # service berth opposite the first crew station
+	elif side == "me" and drone_tile.x >= 0:
+		taken[drone_tile] = true
 	for p in _people_on(side):
 		if not is_same(p, who):
 			taken[p.get("goal_cell", p.get("cell", Vector2i(-1, -1)))] = true
 	var desk := Vector2i(-1, -1)
+	var fixture := Vector2i(-1, -1)
 	if str(room.get("sys", "")) in STATIONS and room.has("cells"):
 		desk = _desk_tile(ship, room)
+		fixture = desk + Vector2i(_console_at(ship, room)[1])
 	if station and desk.x >= 0 and not taken.has(desk):
 		return desk
 	for cell in cells:                   # leave the console's cell for whoever mans it
-		if not taken.has(cell) and cell != desk:
+		if not taken.has(cell) and cell != desk and cell != fixture:
 			return cell
 	if desk.x >= 0 and not taken.has(desk):
 		return desk
+	if fixture.x >= 0 and not taken.has(fixture):
+		return fixture
 	return cells[0]
 
 
@@ -2371,10 +2463,11 @@ func _place_in(c: Dictionary, ship: Dictionary, side: String, rid: String, stati
 	c["path_to"] = rid
 	c["path"] = []
 	c["cells"] = []
+	c["door_steps"] = []
 	c["walking"] = false
 	c["cell"] = cell
 	c["goal_cell"] = cell
-	c["pos"] = _cell_center(cell) if cell.x >= 0 else (_room(ship["rooms"], rid).get("rect", Rect2()) as Rect2).get_center()
+	c["pos"] = _floor_spot(ship, cell) if cell.x >= 0 else (_room(ship["rooms"], rid).get("rect", Rect2()) as Rect2).get_center()
 
 
 # Walk someone cell by cell to a free cell of their target room. Sets "walking", and "room" once they're there.
@@ -2382,7 +2475,7 @@ func _move_person(c: Dictionary, ship: Dictionary, side: String, delta: float, s
 	if c.get("cell", Vector2i(-1, -1)).x < 0:
 		_walk(c, ship, _spot_on(ship, str(c["target"]), 0, station), delta)      # a ship without cells
 		return
-	if str(c["path_to"]) != str(c["target"]):
+	if str(c["path_to"]) != str(c["target"]) and c.get("door_steps", []).is_empty():
 		c["path_to"] = c["target"]
 		var goal: Vector2i = _pick_cell(side, ship, str(c["target"]), c, station)
 		c["goal_cell"] = goal
@@ -2391,7 +2484,7 @@ func _move_person(c: Dictionary, ship: Dictionary, side: String, delta: float, s
 	var step: float = CREW_SPEED * delta
 	var path: Array = c["cells"]
 	if path.is_empty():
-		var here: Vector2 = _cell_center(c["cell"])
+		var here: Vector2 = _floor_spot(ship, c["cell"])
 		if at.distance_to(here) > step:
 			c["pos"] = at + (here - at).normalized() * step
 			c["face"] = (here - at).normalized()
@@ -2404,18 +2497,27 @@ func _move_person(c: Dictionary, ship: Dictionary, side: String, delta: float, s
 			c["last"] = c["room"]
 		return
 	var next: Vector2i = path[0]
-	var to: Vector2 = _cell_center(next)
+	var to: Vector2 = _floor_spot(ship, next)
+	var passage: Array = c.get("door_steps", [])
 	var room_now: String = _tile_room(ship, c["cell"])
 	var room_next: String = _tile_room(ship, next)
 	if room_now != room_next:
 		var door: Dictionary = _door_between(ship, _parent(c["cell"]), _parent(next))
 		if not door.is_empty():
 			_door_pass(door)
+			if passage.is_empty():
+				var offset := _door_offset(door, to)
+				passage = [door["at"] - offset, door["at"] + offset, to]
+				c["door_steps"] = passage
+			to = passage[0]
 	if at.distance_to(to) <= step:
 		c["pos"] = to
-		c["cell"] = next
-		c["last"] = room_next
-		path.pop_front()
+		if not passage.is_empty():
+			passage.pop_front()
+		if passage.is_empty():
+			c["cell"] = next
+			c["last"] = room_next
+			path.pop_front()
 	else:
 		c["pos"] = at + (to - at).normalized() * step
 	if at.distance_to(to) > 0.01:
@@ -3129,7 +3231,7 @@ func _crew_at(p: Vector2) -> int:
 			continue
 		var mine: bool = str(c["ship"]) == "me"
 		var at: Vector2 = _on_page(mine, c["pos"])
-		if at.distance_to(p + Vector2(0, 3.0 * _ship_scale(mine))) <= 7.0 * _ship_scale(mine):
+		if at.distance_to(p) <= 7.0 * _ship_scale(mine):
 			return i
 	return -1
 
@@ -3219,14 +3321,14 @@ func _paint_person(ship: Dictionary, xf: Transform2D, k: float, c: Dictionary, k
 	var s := screen
 	var cpos: Vector2 = xf * (c["pos"] as Vector2)
 	if picked:
-		s.ring(cpos + Vector2(0, 2.0 * k), 6.0 * k, GOOD)
+		s.ring(cpos, 4.5 * k, GOOD)
 	if not _paint_crew(ship, xf, kind, c["pos"], _pose_of(c, ship, fires)):
 		s.circle(cpos, 3.0 * k, tone)
 		s.ring(cpos, 3.0 * k, Color("201010"))
 	_paint_bolt(c, xf, k)
 	var hp: float = float(c["hp"])
 	if hp > 0.0 and hp < CREW_HP:
-		var hp_bar := Rect2(cpos + Vector2(-4, -8) * k, Vector2(8.0 * k, maxf(1.0, k)))
+		var hp_bar := Rect2(cpos + Vector2(-4, 4) * k, Vector2(8.0 * k, maxf(1.0, k)))
 		s.rect(hp_bar, Color("3c2020"))
 		s.rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * hp / CREW_HP, hp_bar.size.y)), GOOD if hp > 35.0 else BAD)
 
@@ -3505,6 +3607,9 @@ func _paint_my_window() -> void:
 	# The cut-away when there is one; otherwise the hull with the rooms drawn over it.
 	var inside: bool = interior_tex != null
 	var bits_gone: bool = lose_t >= 0.3 and broken_tex != null
+	var mounts_under_hull: bool = me.get("mounts_under_hull", false) and not me.has("mount_cover")
+	if mounts_under_hull:
+		_paint_guns(me, weapons, xf)
 	if inside:
 		s.texture(broken_tex if bits_gone else interior_tex, Rect2(xf.origin, size * k))
 	elif ship_tex != null:
@@ -3513,6 +3618,7 @@ func _paint_my_window() -> void:
 	elif bool(me.get("frame_only", false)):
 		_paint_frame_hull(me, xf, k)
 	# the rooms: red while damaged, a name tag, and the system's bars
+	var occupants := _cutaway_occupants(true, xf)
 	for room in me["rooms"]:
 		var rr: Rect2 = xf * (room["rect"] as Rect2)
 		var sname: String = room["sys"]
@@ -3528,7 +3634,7 @@ func _paint_my_window() -> void:
 			s.rect(rr, fill)
 			s.outline(rr, Color("282834"))
 		if not _room_icon(rr, sname, k, dmg > 0, sys.has(sname) and float(sys[sname].get("ion", 0.0)) > 0.0):
-			_room_tag(rr, str(room["label"]), k)
+			_room_tag(rr, str(room["label"]), k, occupants)
 		if sys.has(sname) and sname != "pilot":
 			var bars: int = int(sys[sname]["max"])
 			for i in range(bars):
@@ -3539,10 +3645,11 @@ func _paint_my_window() -> void:
 		if crew_sel >= 0 and str(my_crew[crew_sel]["ship"]) == "me" and result == "" and rr.has_point(s.mouse):
 			s.outline(rr.grow(-1.0), GOOD, maxf(1.0, k * 0.5))
 	_paint_hazards(true, xf, k)
-	_paint_guns(me, weapons, xf)
+	if not mounts_under_hull:
+		_paint_guns(me, weapons, xf)
 	if my_frame_tex != null and lose_t < 0.0:
 		s.texture_xf(my_frame_tex, _art_xf(me, xf))
-	_paint_shield(true, xf, size, k, layers)
+	_paint_shield(true, xf, layers)
 	_paint_doors(me_ship, xf, k, true)
 	if crew_mode:
 		_paint_people(true, xf, k)
@@ -3556,7 +3663,7 @@ func _paint_my_window() -> void:
 	var cockpit_room: Dictionary = _room(me["rooms"], "cockpit")
 	var cockpit: Rect2 = cockpit_room["rect"]
 	var seat: Array = _console_at(me, cockpit_room)
-	var you_at: Vector2 = _cell_center(_desk_tile(me, cockpit_room))
+	var you_at: Vector2 = _floor_spot(me, _desk_tile(me, cockpit_room))
 	var t_ms: float = Time.get_ticks_msec() / 1000.0
 	if not _paint_crew(me, xf, "player", you_at, _work_pose(seat[1], t_ms)):
 		var you: Vector2 = xf * (cockpit.get_center() + Vector2(-2, 0))      # in the seat, under the canopy
@@ -3568,18 +3675,24 @@ func _paint_my_window() -> void:
 	_paint_paused_tag()
 
 
-# The repair drone: a little square, outlined green when picked, with a bar for the bar it's mending.
+# The repair drone shows its welding cycle while a system is being mended.
 func _paint_drone(xf: Transform2D, k: float) -> void:
 	var s := screen
 	var dp: Vector2 = xf * drone_pos
 	var dh: float = 3.0 * k
 	var body := Rect2(dp - Vector2(dh, dh), Vector2(dh, dh) * 2.0)
 	if drone_selected:
-		s.outline(body.grow(dh), GOOD, maxf(1.0, k * 0.5))
-	s.rect(body, DRONE)
-	s.outline(body, Color("282018"))
+		s.outline(body.grow(1.5 * k), GOOD, maxf(1.0, k * 0.5))
+	if repair_drone_tex != null:
+		var frame := int(Time.get_ticks_msec() / 140) % 4
+		var row := 1 if drone_room != "" and drone_work > 0.0 else 0
+		var sprite := Rect2(s.snap(dp - Vector2(5.0, 5.0) * k), Vector2(10.0, 10.0) * k)
+		s.texture(repair_drone_tex, sprite, Rect2(frame * 20, row * 20, 20, 20))
+	else:
+		s.rect(body, DRONE)
+		s.outline(body, Color("282018"))
 	if drone_room != "" and drone_work > 0.0:
-		s.rect(Rect2(dp + Vector2(-5, -7) * k, Vector2(10.0 * k * drone_work / ShipData.DRONE_REPAIR_TIME, maxf(1.0, k))), GOOD)
+		s.rect(Rect2(dp + Vector2(-3, 4) * k, Vector2(6.0 * k * drone_work / ShipData.DRONE_REPAIR_TIME, maxf(1.0, k))), GOOD)
 
 
 func _paint_paused_tag() -> void:
@@ -3638,6 +3751,12 @@ func _paint_guns(ship: Dictionary, list: Array, xf: Transform2D) -> void:
 		screen.rect(xf * Rect2(m + Vector2(-5, -2) * f, Vector2(6, 4) * f), Color("5d5868"))
 		screen.rect(xf * Rect2(m + Vector2(1, -1) * f, Vector2(10, 2) * f), Color("6e6a7c"))
 		screen.rect(xf * Rect2(m + Vector2(9, -1) * f, Vector2(2, 2) * f), data["color"])
+	# The asteroid platforms have metal sockets above the rock and below the room frame.
+	if ship.has("mount_cover"):
+		var path: String = ship["mount_cover"]
+		if not mount_cover_texes.has(path):
+			mount_cover_texes[path] = _load_tex(path)
+		screen.texture_xf(mount_cover_texes[path], art_xf)
 
 
 # Which frame a crew member shows: [row name, frame, mirrored]. Theirs on their ship; _pose_of for anyone else.
@@ -3677,15 +3796,15 @@ func _work_pose(side: Vector2i, t: float) -> Array:
 
 
 # One crew sprite standing at pos (ship-picture px) on a ship drawn through xf. False if there's no sprite for them.
-func _paint_crew(ship: Dictionary, xf: Transform2D, kind: String, pos: Vector2, pose: Array) -> bool:
+func _paint_crew(_ship: Dictionary, xf: Transform2D, kind: String, pos: Vector2, pose: Array) -> bool:
 	var tex: Texture2D = crew_texes.get(kind)
 	if tex == null:
 		return false
-	var a: float = float(ship.get("art_scale", 1))
 	var row: int = int(CREW_ROW[pose[0]])
 	var src := Rect2(int(pose[1]) * 48, row * 48, 48, 48)
-	# the figure's middle (its waist) at pos; in art pixels the frame is 48 x 48 and the figure's waist is at (24, 28)
-	var m: Transform2D = _art_xf(ship, xf) * Transform2D(0.0, pos * a - Vector2(24, 28))
+	# Crew sheets use two art pixels per ship unit, independent of the hull texture.
+	var m := xf * Transform2D(0.0, Vector2(0.5, 0.5), 0.0, pos - Vector2(12, 12))
+	m.origin = screen.snap(m.origin)
 	if bool(pose[2]):
 		m = m * Transform2D(Vector2(-1, 0), Vector2(0, 1), Vector2(48, 0))
 	screen.texture_xf(tex, m, src)
@@ -3698,14 +3817,36 @@ func _room_icon(rr: Rect2, sname: String, k: float, hurt: bool, ion: bool = fals
 	var i: int = ROOM_ICONS.find(sname)
 	if i < 0 or room_icons == null:
 		return false
-	var size := Vector2(16.0, 16.0) * k
+	var size := Vector2(8.0, 8.0) * k
 	var col: Color = ICON_ION if ion else (ICON_HIT if hurt else ICON_OK)
+	if not hurt and not ion:
+		col.a = 0.58
 	screen.texture(room_icons, Rect2(screen.snap(rr.get_center() - size / 2.0), size), Rect2(i * 32, 0, 32, 32), col)
 	return true
 
 
-# A room's name in a small dark tag in its top-left corner (cut to the room's width).
-func _room_tag(rr: Rect2, label: String, k: float) -> void:
+# Project the visible units once per deck, using the same side and shake as the ship.
+func _cutaway_occupants(mine: bool, xf: Transform2D) -> PackedVector2Array:
+	var centers := PackedVector2Array()
+	var side := "me" if mine else "foe"
+	var enemy_side := "partner" if mine and _painting_partner else side
+	for c in my_crew:
+		if not c.get("gone", false) and c.get("ship", "me") == side:
+			centers.append(xf * Vector2(c["pos"]))
+	for c in e_crew_list:
+		if c.get("ship", "foe") == enemy_side:
+			centers.append(xf * Vector2(c["pos"]))
+	if not mine and coop and partner_in:
+		for c in partner.get("crew", []):
+			if not c.get("gone", false) and c.get("ship", "") == "foe":
+				centers.append(xf * Vector2(c["pos"]))
+	if mine and sys.has("drones"):
+		centers.append(xf * drone_pos)
+	return centers
+
+
+# Ease the label out as a figure approaches its tile, then restore it in place.
+func _room_tag(rr: Rect2, label: String, k: float, occupants: PackedVector2Array) -> void:
 	if rr.size.y < 18.0:
 		return
 	var s := screen
@@ -3715,8 +3856,14 @@ func _room_tag(rr: Rect2, label: String, k: float) -> void:
 		words = words.left(words.length() - 1)
 	var w: float = s.width(words, "micro") + 4.0
 	var at := rr.position + Vector2(2.0 * k, 2.0 * k)
-	s.rect(Rect2(at, Vector2(w, 11)), Color(0.08, 0.09, 0.12, 0.78))
-	s.text(at.x + 2, at.y - 2, words, "micro", Color("fff6ea"))
+	var bounds := Rect2(at, Vector2(w, 11))
+	var opacity := 1.0
+	for center in occupants:
+		var nearest := center.clamp(bounds.position, bounds.end)
+		opacity = minf(opacity, smoothstep(5.0 * k, 8.0 * k, center.distance_to(nearest)))
+	if opacity > 0.0:
+		s.rect(bounds, Color(0.08, 0.09, 0.12, 0.78 * opacity))
+		s.text(at.x + 2, at.y - 2, words, "micro", Color(Color("fff6ea"), opacity))
 
 
 # A door's slab, on the page. Doors sit in the gap the interior art leaves in the wall: 10 x 4 picture pixels.
@@ -3851,6 +3998,9 @@ func _paint_enemy() -> void:
 	var k: float = _ship_scale(false)
 	var size: Vector2 = foe["size"]
 	var inside: bool = enemy_inside != null
+	var mounts_under_hull: bool = foe.get("mounts_under_hull", false) and not foe.has("mount_cover")
+	if mounts_under_hull:
+		_paint_guns(foe, e_weapons, xf)
 	if inside:
 		s.texture_xf(enemy_inside, _art_xf(foe, xf))
 	elif enemy_tex != null:
@@ -3870,6 +4020,7 @@ func _paint_enemy() -> void:
 		shape.append(shape[0])
 		s.polyline(shape, Color("241818"), 1.0)
 		s.line(xf * Vector2(30, size.y / 2.0), xf * Vector2(size.x - 10, size.y / 2.0), foe.get("trim", Color("962828")), 2.0)
+	var occupants := _cutaway_occupants(false, xf)
 	for room in foe["rooms"]:
 		var rr: Rect2 = xf * (room["rect"] as Rect2)
 		var sname: String = room["sys"]
@@ -3878,7 +4029,7 @@ func _paint_enemy() -> void:
 			if dmg > 0:
 				s.rect(rr.grow(-2.0 * k), Color(0.86, 0.22, 0.16, 0.38))
 			if not _room_icon(rr, sname, k, dmg > 0, e_sys.has(sname) and float(e_sys[sname].get("ion", 0.0)) > 0.0):
-				_room_tag(rr, str(room["label"]), k)
+				_room_tag(rr, str(room["label"]), k, occupants)
 		else:
 			var fill := Color(0.69, 0.59, 0.53, 0.92)
 			if dmg > 0:
@@ -3898,10 +4049,11 @@ func _paint_enemy() -> void:
 			s.outline(rr, GOOD)
 	_paint_hazards(false, xf, k)
 	_paint_beam_aims(xf)
-	_paint_guns(foe, e_weapons, xf)
+	if not mounts_under_hull:
+		_paint_guns(foe, e_weapons, xf)
 	if enemy_frame_tex != null and enemy_inside != null:
 		s.texture_xf(enemy_frame_tex, _art_xf(foe, xf))
-	_paint_shield(false, xf, size, k, e_layers)
+	_paint_shield(false, xf, e_layers)
 	_paint_doors(foe, xf, k, false)
 	# your boarders on their ship (and your partner's)
 	if crew_mode or (coop and partner_in):
@@ -3922,7 +4074,7 @@ func _paint_enemy() -> void:
 			s.ring(cpos, cr, Color("201010"))
 		_paint_bolt(c, xf, k)
 		if float(c["hp"]) < CREW_HP:
-			var hp_bar := Rect2(cpos + Vector2(-4, -6) * k, Vector2(8.0 * k, maxf(1.0, k)))
+			var hp_bar := Rect2(cpos + Vector2(-4, 4) * k, Vector2(8.0 * k, maxf(1.0, k)))
 			s.rect(hp_bar, Color("3c2020"))
 			s.rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * float(c["hp"]) / CREW_HP, hp_bar.size.y)), GOOD)
 	# where your weapons are aimed
@@ -3941,7 +4093,7 @@ func _paint_enemy() -> void:
 # The bubble round a ship: its middle and half-size on the page.
 func _shield_shape(mine: bool) -> Array:
 	var ship: Dictionary = me_ship if mine else foe
-	var size: Vector2 = ship["size"]
+	var size := _display_size(ship)
 	var xf: Transform2D = my_xf if mine else foe_xf
 	var k: float = _ship_scale(mine)
 	return [xf * (size / 2.0), (size * k / 2.0 + Vector2(10, 10)).round()]
@@ -3959,17 +4111,19 @@ func _shield_edge(mine: bool, where: Vector2) -> Vector2:
 	return mid + Vector2(cos(a) * r.x, sin(a) * r.y)
 
 
-func _paint_shield(mine: bool, xf: Transform2D, size: Vector2, k: float, up: int) -> void:
+func _paint_shield(mine: bool, xf: Transform2D, up: int) -> void:
 	var shape: Array = _shield_shape(mine)
-	var mid: Vector2 = xf * (size / 2.0)
+	var mid: Vector2 = shape[0] + xf.origin - (my_xf if mine else foe_xf).origin
 	var r: Vector2 = shape[1]
 	var flash := 0.0
 	for h in shield_hits:
 		if bool(h["mine"]) == mine and (mine or int(h.get("foe", 0)) == foe_at):
 			flash = maxf(flash, 1.0 - float(h["t"]) / 0.5)
-	if up > 0:
+	var fading_rim := up == 0 and flash > 0.0 and impact_sheets.has("shield_block")
+	if up > 0 or fading_rim:
 		var tex: Texture2D = _shield_tex(Vector2i(int(r.x * 2.0), int(r.y * 2.0)))
-		screen.texture(tex, Rect2(screen.snap(mid - r), r * 2.0), Rect2(), Color(1, 1, 1, minf(1.0, 0.6 + 0.1 * up + 0.4 * flash)))
+		var opacity := 0.75 * flash if fading_rim else minf(1.0, 0.6 + 0.1 * up + 0.4 * flash)
+		screen.texture(tex, Rect2(screen.snap(mid - r), r * 2.0), Rect2(), Color(1, 1, 1, opacity))
 		if up > 1:
 			screen.ellipse(mid, r + Vector2(3, 3), Color(Color("9ae8ff"), 0.55), 1.0)
 	# ripples where shots were stopped
@@ -3978,6 +4132,14 @@ func _paint_shield(mine: bool, xf: Transform2D, size: Vector2, k: float, up: int
 			continue
 		var t: float = float(h["t"]) / 0.5
 		var p: Vector2 = h["pos"]
+		if impact_sheets.has("shield_block"):
+			# Follow the local normal of the elliptical shield, including its far and near edges.
+			var normal := (p - mid) / (r * r)
+			var row := posmod(roundi(normal.angle() * 16.0 / TAU), 16)
+			var ship := me_ship if mine else foe
+			var art_scale := absf(xf.y.y) / float(ship.get("art_scale", 1))
+			_paint_effect_cell(impact_sheets["shield_block"], p, clampi(floori(t * 4.0), 0, 3), row, 32, MY_WIN if mine else FOE_WIN, art_scale)
+			continue
 		screen.ring(p, 2.0 + 12.0 * t, Color(0.85, 0.97, 1.0, 1.0 - t))
 		screen.ring(p, 1.0 + 6.0 * t, Color(0.6, 0.88, 1.0, (1.0 - t) * 0.8))
 
@@ -4159,8 +4321,7 @@ func _paint_shots_of(k: int) -> void:
 			continue
 		var at_player: bool = sh["at_player"]
 		_paint_shot(sh, _on_page(not at_player, sh["from"]), _on_page(at_player, sh["to"]),
-				(FOE_WIN.position.x + 3.0) if at_player else (MY_WIN.end.x - 3.0),
-				(MY_WIN.end.x - 3.0) if at_player else (FOE_WIN.position.x + 3.0))
+				FOE_WIN if at_player else MY_WIN, MY_WIN if at_player else FOE_WIN)
 	# co-op: the shots your partner's game flies (the enemy's at their ship, theirs at the enemy)
 	for g in ghosts:
 		if float(g["t"]) < 0.0 or partner_ship.is_empty() or int(g.get("foe", 0)) != k:
@@ -4173,7 +4334,7 @@ func _paint_shots_of(k: int) -> void:
 		if str(g["kind"]) == "beam":
 			_paint_ghost_beam(g, a, out_x, in_x)
 		else:
-			_paint_shot(g, a, b, out_x, in_x)
+			_paint_shot(g, a, b, FOE_WIN if at_them else PARTNER_WIN, PARTNER_WIN if at_them else FOE_WIN)
 
 
 # A beam your partner's game is firing (or the enemy's at your partner): the gun's beam out of its window and in
@@ -4192,6 +4353,9 @@ func _paint_ghost_beam(g: Dictionary, gun: Vector2, out_x: float, in_x: float) -
 	screen.line(a0, p, Color(1, 0.95, 0.85, 0.7 * fade), 1.0)
 	if t > 1.0:
 		return
+	if g.get("weapon_id", "") == "prism_lance" and prism_contact != null:
+		_paint_prism(gun, p, out_x, in_x, t, true, PARTNER_WIN if side == "partner" else FOE_WIN)
+		return
 	var wob: float = sin(Time.get_ticks_msec() / 30.0) * 0.5 + 0.5
 	for seg in [[gun, Vector2(out_x, gun.y)], [Vector2(in_x, p.y), p]]:
 		screen.line(seg[0], seg[1], Color(col, 0.35 + 0.15 * wob), 6.0)
@@ -4199,8 +4363,11 @@ func _paint_ghost_beam(g: Dictionary, gun: Vector2, out_x: float, in_x: float) -
 		screen.line(seg[0], seg[1], Color(1, 1, 1, 0.9), 1.0)
 
 
-# One shot in flight, from a to b on the page: out of the firing ship's window at out_x, in at the other's at in_x.
-func _paint_shot(sh: Dictionary, a: Vector2, b: Vector2, out_x: float, in_x: float) -> void:
+# Shots cross the facing edges of the firing and target windows.
+func _paint_shot(sh: Dictionary, a: Vector2, b: Vector2, source_win: Rect2, target_win: Rect2) -> void:
+	var to_right := target_win.get_center().x > source_win.get_center().x
+	var out_x := source_win.end.x - 3.0 if to_right else source_win.position.x + 3.0
+	var in_x := target_win.position.x + 3.0 if to_right else target_win.end.x - 3.0
 	var t: float = float(sh["t"])
 	var leave := Vector2(out_x, a.y)
 	var enter := Vector2(in_x, lerpf(b.y, a.y, 0.25))
@@ -4218,6 +4385,18 @@ func _paint_shot(sh: Dictionary, a: Vector2, b: Vector2, out_x: float, in_x: flo
 		head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
 		dir = (b - enter).normalized()
 		tail = minf(tail, head.distance_to(enter))
+	var packet: Texture2D = custodian_packets.get(sh.get("weapon_id", ""))
+	if packet != null:
+		var leaving := t < split
+		var window := source_win if leaving else target_win
+		# Crop at the emitter and at the pane boundary while a packet is only partly visible.
+		var begin_x := a.x if leaving else in_x
+		var left := maxf(window.position.x, begin_x) if to_right else window.position.x
+		var right := window.end.x if to_right else minf(window.end.x, begin_x)
+		window = Rect2(left, window.position.y, maxf(0.0, right - left), window.size.y)
+		var direction := posmod(roundi(dir.angle() * 16.0 / TAU), 16)
+		_paint_effect_cell(packet, head, floori(t * 10.0) % 4, direction, 48, window)
+		return
 	var col: Color = sh["color"]
 	if str(sh.get("kind", "")) == "missile" and missile_tex != null:
 		# the missile sprite, nose along its path, flame flickering
@@ -4229,6 +4408,30 @@ func _paint_shot(sh: Dictionary, a: Vector2, b: Vector2, out_x: float, in_x: flo
 	screen.line(head - dir * (tail + 2.0), head + dir, Color(col, 0.45), 5.0 if heavy else 4.0)
 	screen.line(head - dir * tail, head, col, 3.0 if heavy else 2.0)
 	screen.line(head - dir * tail * 0.6, head, Color(1, 1, 1, 0.9), 1.0)
+
+
+# Each atlas cell is drawn on whole device pixels, with its registered tip or contact at the given point.
+func _paint_effect_cell(tex: Texture2D, at: Vector2, frame: int, row: int, cell: int, clip: Rect2, art_scale: float = 1.0) -> void:
+	var unit := maxf(1.0, roundf(screen.px() * art_scale)) / screen.px()
+	var origin := screen.snap(at - Vector2.ONE * (cell / 2.0) * unit)
+	var first := ((clip.position - origin) / unit).ceil().max(Vector2.ZERO)
+	var last := ((clip.end - origin) / unit).floor().min(Vector2.ONE * cell)
+	if last.x <= first.x or last.y <= first.y:
+		return
+	var region := Rect2(Vector2(frame, row) * cell + first, last - first)
+	screen.texture(tex, Rect2(origin + first * unit, region.size * unit), region)
+
+
+func _paint_prism(gun: Vector2, contact: Vector2, out_x: float, in_x: float, t: float, show_glint: bool, target_win: Rect2) -> void:
+	var unit := maxf(1.0, roundf(screen.px())) / screen.px()
+	for span in [[gun, Vector2(out_x, gun.y)], [Vector2(in_x, contact.y), contact]]:
+		var a := screen.snap(span[0])
+		var b := screen.snap(span[1])
+		screen.line(a, b, Color("286779"), 3.0 * unit)
+		screen.line(a + Vector2.DOWN * unit, b + Vector2.DOWN * unit, Color("74c5cb"), unit)
+		screen.line(a, b, Color("fff6de"), unit)
+	if show_glint:
+		_paint_effect_cell(prism_contact, contact, floori(t * 13.0) % 4, 0, 16, target_win)
 
 
 # Beams: from the gun, out of its window, in at the near edge of the target's, to the point cutting across the
@@ -4259,6 +4462,9 @@ func _paint_beams_of(k: int) -> void:
 		var g0: Vector2 = _on_page(not at_player, bm["from"])
 		var out_x: float = (FOE_WIN.position.x + 3.0) if at_player else (MY_WIN.end.x - 3.0)
 		var in_x: float = (MY_WIN.end.x - 3.0) if at_player else (FOE_WIN.position.x + 3.0)
+		if bm.get("weapon_id", "") == "prism_lance" and prism_contact != null:
+			_paint_prism(g0, p, out_x, in_x, t, bool(bm["hit"]), MY_WIN if at_player else FOE_WIN)
+			continue
 		var wob: float = sin(Time.get_ticks_msec() / 30.0) * 0.5 + 0.5
 		for seg in [[g0, Vector2(out_x, g0.y)], [Vector2(in_x, p.y), p]]:
 			screen.line(seg[0], seg[1], Color(col, 0.35 + 0.15 * wob), 6.0)
@@ -4895,12 +5101,15 @@ func _coop_send_fx() -> void:
 	for b in blasts:
 		if not b.has("told"):
 			b["told"] = true
+			var impact: String = b.get("impact", "blast")
+			# Older peers can still show a regular hull hit. A room ion arc has its own visual message.
+			var tag := "ion_arc" if impact == "ion_arc" else "blast"
 			if MY_WIN.has_point(b["pos"]):
-				own.append(["blast", back_me * (b["pos"] as Vector2)])
+				own.append([tag, back_me * (b["pos"] as Vector2), impact])
 			elif coop_host:
 				var k: int = _foe_slot_at(b["pos"], 0.0)
 				if k >= 0:
-					out.append(["blast", _foe_back(k) * (b["pos"] as Vector2), k])
+					out.append([tag, _foe_back(k) * (b["pos"] as Vector2), k, impact])
 	for h in shield_hits:
 		if not h.has("told"):
 			h["told"] = true
@@ -4970,8 +5179,8 @@ func coop_got(what: String, args: Array) -> void:
 				var mine: String = str(args[2]) if args.size() > 2 else ""
 				w["target"] = mine if not _room(me_ship["rooms"], mine).is_empty() else _enemy_pick_room()
 				if args.size() > 3:
-					_ghost_volley(w, str(args[3]))
-				_fire(w, true)
+					_ghost_volley(w, str(args[3]), gun)
+				_fire(w, true, gun)
 			_use_foe(0)
 		"land":
 			if _mirror() or result != "":
@@ -5002,8 +5211,9 @@ func coop_got(what: String, args: Array) -> void:
 							world.sfx("sh_hit", randf_range(0.95, 1.1), -2.0)
 						elif words == "Miss":
 							world.sfx("sh_miss", randf_range(0.9, 1.1), -6.0)
-					"blast":
-						blasts.append({"pos": at, "t": 0.0, "k": absf((_foe_val(k, "foe_xf") as Transform2D).y.y), "told": true})
+					"blast", "ion_arc":
+						var impact := str(item[3]) if item.size() > 3 else str(item[0])
+						blasts.append({"impact": impact, "pos": at, "t": 0.0, "k": absf((_foe_val(k, "foe_xf") as Transform2D).y.y), "told": true})
 					"shield":
 						shield_hits.append({"mine": false, "foe": k, "pos": at, "t": 0.0, "told": true})
 						world.sfx("sh_shield", 1.15, -4.0)
@@ -5042,8 +5252,9 @@ func coop_got(what: String, args: Array) -> void:
 				match str(item[0]):
 					"pop":
 						pops.append({"pos": spot, "text": str(item[2]), "t": 0.0, "color": item[3], "told": true})
-					"blast":
-						blasts.append({"pos": spot, "t": 0.0, "k": absf(pxf.y.y), "told": true})
+					"blast", "ion_arc":
+						var impact := str(item[2]) if item.size() > 2 else str(item[0])
+						blasts.append({"impact": impact, "pos": spot, "t": 0.0, "k": absf(pxf.y.y), "told": true})
 					"shield":
 						partner_hits.append({"mine": true, "pos": spot, "t": 0.0, "told": true})
 		"shot":
@@ -5264,30 +5475,27 @@ func _ghost_shots(wid: String, from_side: String, to_side: String, slot: int, ro
 	if partner_ship.is_empty() or not ShipData.WEAPONS.has(wid):
 		return
 	var data: Dictionary = ShipData.WEAPONS[wid]
-	var from: Vector2 = _side_center(from_side, "weapons")
-	var mounts: Array = _ship_of(from_side).get("mounts", [])
-	if slot >= 0 and slot < mounts.size():
-		from = mounts[slot]
+	var from := _shot_origin(_ship_of(from_side), slot, wid, _side_center(from_side, "weapons"))
 	var to: Vector2 = _side_center(to_side, room)
 	var kind: String = str(data.get("type", "laser"))
 	if kind == "beam":
-		ghosts.append({"from_side": from_side, "to_side": to_side, "foe": foe_at, "from": from, "to": to, "t": -0.15, "kind": kind,
+		ghosts.append({"weapon_id": wid, "from_side": from_side, "to_side": to_side, "foe": foe_at, "from": from, "to": to, "t": -0.15, "kind": kind,
 			"color": data["color"], "heavy": false, "dir": Vector2.DOWN.rotated(randf_range(-0.6, 0.6)),
 			"len": float(data.get("length", 40.0))})
 		return
 	for i in range(clampi(count, 1, 12)):
-		ghosts.append({"from_side": from_side, "to_side": to_side, "foe": foe_at, "from": from,
+		ghosts.append({"weapon_id": wid, "from_side": from_side, "to_side": to_side, "foe": foe_at, "from": from,
 			"to": to + Vector2(randf_range(-3, 3), randf_range(-3, 3)), "t": -0.3 * i, "kind": kind,
 			"color": data["color"], "heavy": int(data["damage"]) >= 3})
 
 
 # The enemy's volley at your partner's ship, as it leaves this gun (called before _fire empties it).
-func _ghost_volley(w: Dictionary, room: String) -> void:
+func _ghost_volley(w: Dictionary, room: String, slot: int) -> void:
 	if room == "" or not ShipData.WEAPONS.has(str(w["id"])):
 		return
 	var data: Dictionary = ShipData.WEAPONS[w["id"]]
 	var volleys: int = maxi(1, _loaded(w, data)) if data.has("stages") else 1
-	_ghost_shots(str(w["id"]), "foe", "partner", e_weapons.find(w), room, int(data["shots"]) * volleys)
+	_ghost_shots(str(w["id"]), "foe", "partner", slot, room, int(data["shots"]) * volleys)
 
 
 func _move_ghosts(delta: float) -> void:

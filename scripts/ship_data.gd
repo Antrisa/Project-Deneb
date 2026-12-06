@@ -194,7 +194,8 @@ const STARTER := {
 	"interior": "res://art/ships/starter/interior.png", "art_scale": 2,    # double resolution: story2x.py
 	"hull": 12, "reactor": 7, "drones": 1, "door_level": 1,
 	"weapons": ["burst_laser", "heavy_laser"],   # one per slot ("" is an empty slot; bigger ships have more slots)
-	"mounts": [Vector2(66, 16), Vector2(66, 82)],   # each weapon slot's gun, on the housings near the wing tips
+	"mounts_under_hull": true,
+	"mounts": [Vector2(98, 21.5), Vector2(98, 74)],   # upper and lower hull lips, ahead of the wing roots
 	"systems": {"shields": [2, 2], "engines": [2, 1], "weapons": [3, 3], "life": [1, 1], "pilot": [1, 1], "drones": [1, 1]},
 	"rooms": [
 		{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2)},
@@ -223,7 +224,8 @@ const COVERED_FIGHTER := {
 	"interior": "res://art/ships/covered_fighter/interior.png", "art_scale": 2,
 	"hull": 16, "reactor": 8, "drones": 0, "door_level": 1,
 	"weapons": ["burst_laser", "", ""],
-	"mounts": [Vector2(169, 40), Vector2(170.5, 80), Vector2(108, 15.5), Vector2(108, 104.5)],
+	"mounts_under_hull": true,
+	"mounts": [Vector2(148.5, 32), Vector2(149, 87.5), Vector2(111, 10), Vector2(111.5, 109.5)],
 	# boarding pods and a medbay (Zachary, 22 Nov; claude/echo-landing-boarding.md); not used in battle until boarding
 	"systems": {"shields": [2, 2], "engines": [2, 1], "weapons": [3, 2], "life": [1, 1], "pilot": [1, 1],
 		"pods": [2, 1], "medbay": [1, 1]},
@@ -259,7 +261,8 @@ const ENEMIES := {
 		# Where guns attach to the hull's sides near the front, FTL-style (Zachary, 21 Nov): just outside the hull edge,
 		# in the order guns fill them: top front, bottom front, top back, bottom back. Whatever guns the ship spawns
 		# with go on the first ones; the game draws them there.
-		"mounts": [Vector2(93, 15.5), Vector2(93, 80.5), Vector2(60, 14), Vector2(60, 80)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(95.5, 9), Vector2(94.5, 86.5), Vector2(45.5, 7), Vector2(30.5, 89)],
 		"systems": {"shields": [2, 2], "engines": [1, 1], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2)},
@@ -285,7 +288,9 @@ const ENEMIES := {
 		"name": "Ivan's flagship", "size": Vector2(216, 144), "hull": 14, "crew": 5,
 		"art": "res://art/ships/ivan_flagship/hull.png", "interior": "res://art/ships/ivan_flagship/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser", "heavy_laser"],
-		"mounts": [Vector2(176.5, 39.5), Vector2(177.5, 104.5), Vector2(204, 72), Vector2(142.5, 15.5), Vector2(142.5, 128.5)],
+		"bow_overhang": 17,   # picture pixels reserved for the deployed cannon
+		"mounts_under_hull": true,
+		"mounts": [Vector2(158.5, 20.5), Vector2(158.5, 123.5), Vector2(193, 72), Vector2(72, 8), Vector2(50, 136)],
 		# "cannon": the room for his special weapon (Zachary, 21 Nov, like FTL's special weapon rooms). Crewed, the
 		# cannon charges faster; damaged, it can't charge, and a hit there drains it.
 		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1], "cannon": [1, 1]},
@@ -315,7 +320,9 @@ const ENEMIES := {
 		"name": "Pirate stronghold", "size": Vector2(192, 144), "hull": 16, "crew": 4,
 		"art": "res://art/ships/pirate_stronghold/hull.png", "interior": "res://art/ships/pirate_stronghold/interior.png", "art_scale": 2,
 		"weapons": ["heavy_laser", "rabble_laser"],
-		"mounts": [Vector2(147, 41), Vector2(147, 103), Vector2(57, 40), Vector2(57, 104)],
+		"mount_cover": "res://art/ships/pirate_stronghold/mount_cover.png",
+		"mounts_under_hull": true,
+		"mounts": [Vector2(145, 42), Vector2(145, 103.5), Vector2(56, 40.5), Vector2(57, 104.5)],
 		"systems": {"shields": [4, 4], "weapons": [3, 3], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Barracks", "sys": "", "cells": Rect2i(4, 2, 1, 2)},
@@ -332,7 +339,9 @@ const ENEMIES := {
 		"name": "The Nest", "size": Vector2(240, 144), "hull": 24, "crew": 6,
 		"art": "res://art/ships/rabble_nest/hull.png", "interior": "res://art/ships/rabble_nest/interior.png", "art_scale": 2,
 		"weapons": ["heavy_laser", "heavy_laser", "rabble_laser"],
-		"mounts": [Vector2(152, 40), Vector2(152, 104), Vector2(67, 40), Vector2(67, 106), Vector2(30, 70)],
+		"mount_cover": "res://art/ships/rabble_nest/mount_cover.png",
+		"mounts_under_hull": true,
+		"mounts": [Vector2(155, 34), Vector2(157, 112.5), Vector2(69.5, 33.5), Vector2(69.5, 113), Vector2(30, 60.5)],
 		"systems": {"shields": [4, 4], "weapons": [4, 4], "life": [2, 2], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Barracks", "sys": "", "cells": Rect2i(4, 2, 1, 2)},
@@ -358,7 +367,8 @@ const ANA_SHIPS := {
 		"name": "Ana's corsair", "size": Vector2(168, 120), "hull": 12, "crew": 4,
 		"art": "res://art/ships/ana_corsair/hull.png", "interior": "res://art/ships/ana_corsair/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser", "heavy_laser"],
-		"mounts": [Vector2(84, 40), Vector2(84, 80), Vector2(51, 14), Vector2(51, 106)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(109, 41), Vector2(104, 78), Vector2(49, 7.5), Vector2(48.5, 111)],
 		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"break_at": 0.5,
 		"rooms": [
@@ -381,7 +391,8 @@ const ANA_SHIPS := {
 		"name": "Loyalist gunship", "size": Vector2(120, 96), "hull": 8, "crew": 3,
 		"art": "res://art/ships/loyalist_gunship/hull.png", "interior": "res://art/ships/loyalist_gunship/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser", "rabble_laser"],
-		"mounts": [Vector2(80.5, 14), Vector2(84.5, 80.5), Vector2(47.5, 16), Vector2(51.5, 80)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(80, 7), Vector2(71, 89), Vector2(18, 7), Vector2(18.5, 89)],
 		"systems": {"shields": [2, 2], "engines": [1, 1], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(3, 1, 1, 1)},
@@ -409,7 +420,8 @@ const CULTURE_SHIPS := {
 		"name": "Terran patrol", "size": Vector2(168, 96), "hull": 10, "crew": 4,
 		"art": "res://art/ships/terran_patrol/hull.png", "interior": "res://art/ships/terran_patrol/interior.png", "art_scale": 2,
 		"weapons": ["burst_laser", "missile_launcher"],
-		"mounts": [Vector2(106, 15.5), Vector2(106, 80.5), Vector2(73, 14), Vector2(73, 80)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(110, 16.5), Vector2(109.5, 80.5), Vector2(50.5, 4), Vector2(50.5, 92)],
 		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [3, 3], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(3, 1, 2, 1)},
@@ -427,7 +439,8 @@ const CULTURE_SHIPS := {
 		"name": "Zaa'sh skiff", "size": Vector2(144, 96), "hull": 9, "crew": 3,
 		"art": "res://art/ships/zaash_skiff/hull.png", "interior": "res://art/ships/zaash_skiff/interior.png", "art_scale": 2,
 		"weapons": ["heavy_laser", "cutting_beam"],
-		"mounts": [Vector2(68, 16), Vector2(66, 81.5), Vector2(35, 16), Vector2(33, 82)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(104, 5.5), Vector2(103.5, 90), Vector2(20, 11), Vector2(18, 85)],
 		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(3, 2, 1, 1)},
@@ -445,7 +458,8 @@ const CULTURE_SHIPS := {
 		"name": "Vuultam garden ship", "size": Vector2(168, 96), "hull": 10, "crew": 3,
 		"art": "res://art/ships/vuultam_garden/hull.png", "interior": "res://art/ships/vuultam_garden/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser"],
-		"mounts": [Vector2(106, 15.5), Vector2(106, 80.5), Vector2(73, 16), Vector2(73, 80)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(106.5, 13), Vector2(104, 84.5), Vector2(70, 5), Vector2(65.5, 91)],
 		"systems": {"shields": [4, 4], "engines": [1, 1], "weapons": [1, 1], "life": [2, 2], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(1, 1, 1, 2)},
@@ -462,7 +476,8 @@ const CULTURE_SHIPS := {
 		"name": "Moogli trader", "size": Vector2(144, 96), "hull": 8, "crew": 3,
 		"art": "res://art/ships/moogli_trader/hull.png", "interior": "res://art/ships/moogli_trader/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser"],
-		"mounts": [Vector2(101.5, 15.5), Vector2(101, 80.5)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(104, 4), Vector2(103.5, 93.5)],
 		"systems": {"shields": [2, 2], "engines": [1, 1], "weapons": [1, 1], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(2, 2, 1, 1)},
@@ -481,7 +496,8 @@ const CULTURE_SHIPS := {
 		"name": "Ervani courier", "size": Vector2(144, 96), "hull": 7, "crew": 3,
 		"art": "res://art/ships/ervani_courier/hull.png", "interior": "res://art/ships/ervani_courier/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser", "rabble_laser"],
-		"mounts": [Vector2(41, 15), Vector2(42, 80.5), Vector2(131.5, 41), Vector2(131.5, 55)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(37.5, 9), Vector2(38, 85.5), Vector2(99, 12), Vector2(99, 83)],
 		"systems": {"shields": [2, 2], "engines": [3, 3], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(2, 1, 1, 1)},
@@ -499,7 +515,8 @@ const CULTURE_SHIPS := {
 		"name": "Scyldar lantern ship", "size": Vector2(168, 96), "hull": 10, "crew": 3,
 		"art": "res://art/ships/scyldar_lantern/hull.png", "interior": "res://art/ships/scyldar_lantern/interior.png", "art_scale": 2,
 		"weapons": ["heavy_laser"],
-		"mounts": [Vector2(107, 15.5), Vector2(107, 80.5), Vector2(74, 16), Vector2(74, 80)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(105.5, 15.5), Vector2(104.5, 80), Vector2(41.5, 1.5), Vector2(40, 94)],
 		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(2, 2, 1, 1)},
@@ -518,7 +535,8 @@ const CULTURE_SHIPS := {
 		"name": "Arachnay weaver", "size": Vector2(144, 96), "hull": 9, "crew": 4,
 		"art": "res://art/ships/arachnay_weaver/hull.png", "interior": "res://art/ships/arachnay_weaver/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser", "heavy_laser"],
-		"mounts": [Vector2(110.5, 8.5), Vector2(110.5, 87.5), Vector2(77.5, 15.5), Vector2(77.5, 80.5)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(104, 14.5), Vector2(101, 81.5), Vector2(34, 7), Vector2(34, 90.5)],
 		"systems": {"shields": [2, 2], "engines": [2, 2], "weapons": [2, 2], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(2, 2, 1, 1)},
@@ -537,7 +555,8 @@ const CULTURE_SHIPS := {
 		"name": "Collective freighter", "size": Vector2(192, 120), "hull": 12, "crew": 4,
 		"art": "res://art/ships/collective_freighter/hull.png", "interior": "res://art/ships/collective_freighter/interior.png", "art_scale": 2,
 		"weapons": ["rabble_laser"],
-		"mounts": [Vector2(154.5, 37.5), Vector2(154.5, 83.5), Vector2(41, 15.5), Vector2(121.5, 104.5)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(142, 13), Vector2(141, 105), Vector2(42.5, 9), Vector2(80, 112)],
 		"systems": {"shields": [2, 2], "engines": [1, 1], "weapons": [1, 1], "life": [1, 1], "pilot": [1, 1]},
 		"rooms": [
 			{"id": "crew", "label": "Crew", "sys": "", "cells": Rect2i(3, 3, 1, 1)},
@@ -908,7 +927,8 @@ const FRAME_SHIPS := {
 	"duelist_fang": {
 		"name": "Duelist's Fang", "size": Vector2(360, 192), "frame_only": true,
 		"art": "res://art/ships/duelist_fang/hull.png", "interior": "res://art/ships/duelist_fang/interior.png", "art_scale": 2,
-		"mounts": [Vector2(228, 64), Vector2(228, 128), Vector2(156, 64), Vector2(156, 128), Vector2(320, 96)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(224.5, 57.5), Vector2(224.5, 138.5), Vector2(90.5, 13), Vector2(92, 182.5), Vector2(296, 50)],
 		"rooms": [
 			{"id": "fin_top", "label": "Blade fin", "sys": "", "cells": Rect2i(2, 1, 2, 1), "crew": true},
 			{"id": "shrine", "label": "Shrine", "sys": "", "cells": Rect2i(3, 2, 2, 1), "crew": true},
@@ -928,7 +948,8 @@ const FRAME_SHIPS := {
 	"hearthbarge": {
 		"name": "Hearthbarge", "size": Vector2(336, 192), "frame_only": true,
 		"art": "res://art/ships/hearthbarge/hull.png", "interior": "res://art/ships/hearthbarge/interior.png", "art_scale": 2,
-		"mounts": [Vector2(204, 40), Vector2(204, 152), Vector2(132, 40), Vector2(132, 152), Vector2(296, 96)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(223.5, 36), Vector2(223.5, 160), Vector2(89, 36.5), Vector2(90, 160), Vector2(293, 96)],
 		"rooms": [
 			{"id": "hold_top", "label": "Cargo pod", "sys": "", "cells": Rect2i(6, 1, 2, 1), "crew": true},
 			{"id": "life", "label": "Oxygen", "sys": "life", "cells": Rect2i(4, 2, 2, 1), "crew": true},
@@ -949,7 +970,8 @@ const FRAME_SHIPS := {
 	"yard_breacher": {
 		"name": "Yard Breacher", "size": Vector2(336, 192), "frame_only": true,
 		"art": "res://art/ships/yard_breacher/hull.png", "interior": "res://art/ships/yard_breacher/interior.png", "art_scale": 2,
-		"mounts": [Vector2(204, 64), Vector2(204, 128), Vector2(132, 64), Vector2(132, 128), Vector2(296, 96)],
+		"mounts_under_hull": true,
+		"mounts": [Vector2(223, 59.5), Vector2(222, 129.5), Vector2(79.5, 60), Vector2(79.5, 129), Vector2(285.5, 96)],
 		"rooms": [
 			{"id": "pods", "label": "Pod bay", "sys": "pods", "cells": Rect2i(6, 1, 1, 2), "crew": true},
 			{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(2, 3, 2, 2), "crew": true},
@@ -968,7 +990,9 @@ const FRAME_SHIPS := {
 	"long_wren": {
 		"name": "Long Wren", "size": Vector2(264, 168), "frame_only": true,
 		"art": "res://art/ships/long_wren/hull.png", "interior": "res://art/ships/long_wren/interior.png", "art_scale": 2,
-		"mounts": [Vector2(156, 64), Vector2(156, 104), Vector2(108, 40), Vector2(108, 128), Vector2(224, 84)],
+		"mounts_under_hull": true,
+		"bow_overhang": 25,
+		"mounts": [Vector2(164, 53.5), Vector2(166.5, 113.5), Vector2(79, 17), Vector2(79.5, 152), Vector2(249, 84)],
 		"rooms": [
 			{"id": "fin_top", "label": "Sensor fin", "sys": "", "cells": Rect2i(2, 1, 2, 1), "crew": true},
 			{"id": "engines", "label": "Engines", "sys": "engines", "cells": Rect2i(2, 2, 1, 3), "crew": true},
@@ -986,7 +1010,9 @@ const FRAME_SHIPS := {
 	"seedship_hymn": {
 		"name": "Seedship Hymn", "size": Vector2(360, 192), "frame_only": true,
 		"art": "res://art/ships/seedship_hymn/hull.png", "interior": "res://art/ships/seedship_hymn/interior.png", "art_scale": 2,
-		"mounts": [Vector2(228, 40), Vector2(228, 152), Vector2(156, 16), Vector2(156, 176), Vector2(320, 96)],
+		"mounts_under_hull": true,
+		"bow_overhang": 10.5,
+		"mounts": [Vector2(311.5, 7), Vector2(311.5, 185), Vector2(172, 18), Vector2(172, 178), Vector2(330.5, 96)],
 		"rooms": [
 			{"id": "vane_top", "label": "Vane", "sys": "", "cells": Rect2i(6, 1, 2, 1), "crew": true},
 			{"id": "life", "label": "Breath", "sys": "life", "cells": Rect2i(4, 2, 2, 1), "crew": true},
@@ -1009,7 +1035,9 @@ const FRAME_SHIPS := {
 	"glass_warden": {
 		"name": "Glass warden", "size": Vector2(240, 144), "frame_only": true,
 		"art": "res://art/ships/glass_warden/hull.png", "interior": "res://art/ships/glass_warden/interior.png", "art_scale": 2,
-		"mounts": [Vector2(132, 16), Vector2(132, 128), Vector2(108, 16), Vector2(108, 128), Vector2(200, 72)],
+		"mounts_under_hull": true,
+		"bow_overhang": 16.5,
+		"mounts": [Vector2(158.5, 7), Vector2(144.5, 138), Vector2(105.5, 3), Vector2(96.5, 141), Vector2(216.5, 72)],
 		"rooms": [
 			{"id": "shields", "label": "Ward", "sys": "shields", "cells": Rect2i(3, 1, 2, 1)},
 			{"id": "weapons", "label": "Choir", "sys": "weapons", "cells": Rect2i(5, 1, 2, 1)},

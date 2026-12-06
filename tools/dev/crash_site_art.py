@@ -563,11 +563,18 @@ def scrap_props():
     return out
 
 
+# The Mother-Drone, her two light strips and her floor glow are the artist's now (space art pack, 6 Dec 2026): this
+# tool leaves those four files alone unless it's run with --drone (which puts Claude's drone back).
+ARTIST_DRONE = ("mother_drone_wake", "mother_drone_pulse", "drone_glow")
+
+
 def main():
+    mine = "--drone" in sys.argv
     wreck = crash_wreck()
     wreck.save(os.path.join(LUNAR, "crash_wreck.png"))
     drone, body, veins = mother_drone()
-    drone.save(os.path.join(LUNAR, "mother_drone.png"))
+    if mine:
+        drone.save(os.path.join(LUNAR, "mother_drone.png"))
     wake, pulse = drone_strips(body, veins)
     for name, cv in scrap_props().items():
         cv.save(os.path.join(LUNAR, name + ".png"))
@@ -577,6 +584,8 @@ def main():
     os.makedirs(os.path.join(ROOT, "art", "prologue"), exist_ok=True)
     for name, cv in out.items():
         check(cv, name)
+        if name in ARTIST_DRONE and not mine:
+            continue
         cv.save(os.path.join(ROOT, "art", "prologue", name + ".png"))
     print("beam at tile", at, "size", b.w // 4, b.h, "canopy", CANOPY, "; burning at (tiles)",
           {k: (round(WRECK_AT[0] + v[0] / TILE, 2), round(WRECK_AT[1] + v[1] / TILE, 2)) for k, v in HURT.items()})
