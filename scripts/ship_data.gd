@@ -1253,15 +1253,15 @@ static func apply_installs(d: Dictionary, installed: Dictionary) -> void:
 #   "art"   - art/ships/drones/<art>.png: 4 frames x 2 rows of 20 px (repair.png's layout); a drawn stand-in without
 const DRONES := {
 	"repair_drone": {"name": "Repair drone", "kind": "repair", "price": 45, "color": Color("f2c94c"), "art": "repair",
-		"about": "Works inside your ship. Click it, then a damaged room: it mends a bar every few seconds. Parked in a working shields, weapons or engines room it boosts that system. Never leaves the ship and costs no parts."},
+		"about": "Works inside your ship: click it, then a damaged room, and it mends it. Parked in a working shields, weapons or engines room, it boosts that system."},
 	"laser_drone": {"name": "Laser drone", "kind": "attack", "shot": "laser", "damage": 1, "every": 6.0, "price": 60,
 		"color": Color("ff6a5a"), "art": "laser",
-		"about": "Launches for a drone part and circles their ship, firing a 1-damage laser at one of its rooms every 6 seconds. A shield layer stops a shot, but each one it stops is a layer down."},
+		"about": "Circles their ship, firing at a room every 6 seconds. A shield layer stops a shot, but each one it stops is a layer down."},
 	"ion_drone": {"name": "Ion drone", "kind": "attack", "shot": "ion", "ion": 4.0, "every": 8.0, "price": 70,
 		"color": Color("5ac8ff"), "art": "ion",
-		"about": "Launches for a drone part and circles their ship, sending an ion bolt every 8 seconds: it jams a shield layer, or shuts the room's system off for 4 seconds. No hull damage."},
+		"about": "Circles their ship. Each ion bolt jams a shield layer, or shuts the room's system off for 4 seconds. No hull damage."},
 	"boarding_drone": {"name": "Boarding drone", "kind": "board", "price": 75, "color": Color("e0904a"), "art": "boarding",
-		"about": "Launches for a drone part: click a room on their ship and it punches in there, fighting their crew and wrecking the system while nobody stops it. It doesn't come back. Not with two ships about."},
+		"about": "Breaks into the room you click on their ship, fights their crew and wrecks the system there. It doesn't come back."},
 }
 const DRONE_LAUNCH := 1                      # drone parts a launch costs
 const DRONE_REARM := 8.0                     # seconds before a lost drone can launch again

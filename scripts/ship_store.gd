@@ -660,7 +660,8 @@ func _paint_offers() -> void:
 		Cards.system_icon(s, icons, str(o[0]), Rect2(r.position + Vector2(5, 5), Vector2(18, 18)), GREY if fit_in else Color("6e9a76"))
 		s.text_fit(r.position.x + 28, r.position.y + 1, 90, str(ShipData.SYSTEM_LABELS[o[0]]), "label", INK)
 		if fit_in:
-			s.text_fit(r.position.x + 28, r.position.y + 16, 82, "FIT IN: " + world.room_words(str(o[3])).to_upper(), "micro", OCHRE)
+			var room_w: float = r.size.x - 50.0 - s.width(str(int(o[2])), "micro")      # (up to the price)
+			s.text_fit(r.position.x + 28, r.position.y + 16, room_w, "INTO " + world.room_words(str(o[3])).to_upper(), "micro", OCHRE)
 		else:
 			var mx: int = ShipData.system_max(str(o[0]), world._flag("shipyard"))
 			s.pips(r.position.x + 28, r.position.y + 17, mini(mx, 8), int(o[1]), 5.0, 7.0, 2.0)
@@ -962,7 +963,7 @@ func _describe_drone(r: Rect2, kind: String, i: int, did: String) -> void:
 	match kind:
 		"d":
 			if bay.is_empty():
-				foot = "NO DRONE BAY: IT WAITS IN THE HOLD"
+				foot = "NO BAY YET: INTO THE HOLD"
 			else:
 				foot = "YOU HAVE %d   %s" % [_drones_owned(did), "A FREE SLOT" if bay.has("") else "BAY FULL: INTO THE HOLD"]
 			button = "Buy for %d" % _drone_price(did)

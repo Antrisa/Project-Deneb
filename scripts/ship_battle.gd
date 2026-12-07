@@ -201,7 +201,7 @@ var drones_out: Array = []        # laser and ion drones out: {"id", "slot", "fo
 var drone_aim := -1               # the boarding drone's slot, waiting for a room on their ship
 var drone_wait: Dictionary = {}   # slot -> seconds before a lost drone can launch again
 var bay_hits := 0                 # the bay's damage as last seen
-const DRONE_BAND := 24.0          # the strip along the foot of your window with the launch cards
+const DRONE_BAND := 30.0          # the strip along the foot of your window with the launch cards
 const DRONE_ORBIT := 0.45         # radians a second round their ship
 const DRONE_FLY := 1.2            # seconds to fly out to it
 
@@ -3658,8 +3658,8 @@ func _paint_launch_cards() -> void:
 	var s := screen
 	var band := Rect2(MY_WIN.position.x + 2, MY_WIN.end.y - DRONE_BAND, MY_WIN.size.x - 4, DRONE_BAND - 2)
 	s.rect(band, Color(0.04, 0.05, 0.08, 0.72))
-	s.text(band.position.x + 7, band.position.y + 7, "DRONES", "micro", ShipScreen.SCOPE_TEXT)
-	s.text_right(band.end.x - 7, band.position.y + 7, "PARTS %d" % int(world.drone_parts), "micro",
+	s.text(band.position.x + 7, band.position.y + 10, "DRONES", "micro", ShipScreen.SCOPE_TEXT)
+	s.text_right(band.end.x - 7, band.position.y + 10, "PARTS %d" % int(world.drone_parts), "micro",
 			ShipScreen.SCOPE_TEXT if int(world.drone_parts) > 0 else BAD)
 	var frame: int = int(Time.get_ticks_msec() / 140) % 4
 	for n in range(list.size()):
@@ -3671,9 +3671,9 @@ func _paint_launch_cards() -> void:
 		var aiming: bool = drone_aim == slot
 		s.rect(r, Color(0.17, 0.21, 0.2, 0.96) if can else Color(0.1, 0.11, 0.12, 0.92))
 		s.outline(r, ORANGE if aiming or (can and s.hovering(r)) else Color("4d5a4e"))
-		Cards.drone_icon(s, Rect2(r.position + Vector2(2, 1), Vector2(16, 16)), did, frame if _drone_is_out(slot) else 0)
-		s.text_fit(r.position.x + 21, r.position.y + 1, r.size.x - 24, str(ShipData.DRONES[did]["name"]).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
-		s.text_fit(r.position.x + 21, r.position.y + 10, r.size.x - 24, str(st[0]), "micro", GOOD if can else DIM)
+		Cards.drone_icon(s, Rect2(r.position + Vector2(2, 3), Vector2(18, 18)), did, frame if _drone_is_out(slot) else 0)
+		s.text_fit(r.position.x + 23, r.position.y + 2, r.size.x - 26, str(ShipData.DRONES[did]["name"]).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
+		s.text_fit(r.position.x + 23, r.position.y + 12, r.size.x - 26, str(st[0]), "micro", GOOD if can else DIM)
 		if drone_wait.has(slot):
 			var left: float = clampf(float(drone_wait[slot]) / ShipData.DRONE_REARM, 0.0, 1.0)
 			s.rect(Rect2(r.position.x + 1, r.end.y - 2, (r.size.x - 2) * (1.0 - left), 1), Color("6f9fb4"))
@@ -3687,7 +3687,7 @@ func _paint_drones_out() -> void:
 	var frame: int = int(Time.get_ticks_msec() / 140) % 4
 	for d in drones_out:
 		var k: int = int(d["foe"])
-		var dz: float = clampf(10.0 * absf((_foe_val(k, "foe_xf") as Transform2D).y.y), 12.0, 22.0)
+		var dz: float = clampf(10.0 * absf((_foe_val(k, "foe_xf") as Transform2D).y.y), 14.0, 22.0)
 		var p: Vector2 = _drone_page(d)
 		Cards.drone_icon(screen, Rect2(p - Vector2(dz, dz) / 2.0, Vector2(dz, dz)), str(d["id"]), frame)
 	if not coop or not partner_in:
@@ -3699,7 +3699,7 @@ func _paint_drones_out() -> void:
 		var xf: Transform2D = _foe_val(k2, "foe_xf")
 		var win: Rect2 = (_foe_val(k2, "FOE_WIN") as Rect2).grow(-8.0)
 		var at: Vector2 = (xf * Vector2(float(pd[1]), float(pd[2]))).clamp(win.position, win.end)
-		var dz2: float = clampf(10.0 * absf(xf.y.y), 12.0, 22.0)
+		var dz2: float = clampf(10.0 * absf(xf.y.y), 14.0, 22.0)
 		Cards.drone_icon(screen, Rect2(at - Vector2(dz2, dz2) / 2.0, Vector2(dz2, dz2)), str(pd[3]), frame)
 		screen.rect(Rect2(at + Vector2(-dz2 / 2.0, dz2 / 2.0 + 1.0), Vector2(dz2, 2)), world.link.partner_colour)
 

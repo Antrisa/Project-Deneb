@@ -201,10 +201,10 @@ static func drone_stats(s: ShipScreen, x: float, y: float, did: String) -> float
 			lines.append(["i_bolt", "LAUNCH: %d DRONE PART" % ShipData.DRONE_LAUNCH, OCHRE])
 		"board":
 			lines = [["i_blaster", "FIGHTS AND SABOTAGES", INK], ["i_bolt", "LAUNCH: %d DRONE PART" % ShipData.DRONE_LAUNCH, OCHRE],
-				["i_power", "ONE WAY: IT DOESN'T COME BACK", MUTED]]
+				["i_power", "ONE WAY: IT STAYS THERE", MUTED]]
 	for ln in lines:
 		s.img(str(ln[0]), Rect2(x, y, 10, 10), OCHRE)
-		s.text_fit(x + 15, y + 1, 150, str(ln[1]), "micro", ln[2])
+		s.text_fit(x + 15, y + 1, 138, str(ln[1]), "micro", ln[2])
 		y += 14.0
 	return y
 
