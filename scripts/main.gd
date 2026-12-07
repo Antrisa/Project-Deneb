@@ -9918,7 +9918,7 @@ func _story_journal() -> Array:
 		out.append(["All six", ["All six Custodians are home in the Sanctum, and they are waiting for you.",
 			"Go to the Precursor Sanctum"], false])
 	elif _flag("vision_seen"):
-		out.append(["All six", ["The six showed you, Tar'Besh and S.A.R.A. what the Starborn are."], true])
+		out.append(["All six", ["The six showed you, Tar'Besh and S.A.R.A. what the Starborn are, and the young one in the storm woke and learned to be calm."], true])
 	var epilogue: Array = summit.journal()         # the Neutral Zone Summit (scripts/summit.gd)
 	if not epilogue.is_empty():
 		out.append(epilogue)

@@ -640,10 +640,12 @@ const SCENES := {
 			["toast", "The Warden's bundles are on your datapad's Relics page. It taught you the ward post (Crafting page)."],
 		],
 	},
-	# The vision (main.gd _vision_due): all six Custodians home in the Sanctum. Tar'Besh and S.A.R.A. hear them for
-	# the first time, and the six show the three of you what the Starborn are. The ending is open (Zachary, 24 Nov:
-	# "maybe the space storm you see in the intro main menu is a young starborn using the station and custodians to
-	# learn how to control itself"); this is Claude's draft of that idea.
+	# The vision (main.gd _vision_due): all six Custodians home in the Sanctum, the first time you walk in after the
+	# last bundle. Tar'Besh and S.A.R.A. hear them for the first time, and the six show the three of you what the
+	# Starborn are (Zachary, 24 Nov: "maybe the space storm you see in the intro main menu is a young starborn using
+	# the station and custodians to learn how to control itself"). Then the end of the main story (7 Dec): the last
+	# bundle wakes the young one, the six teach it to calm itself, and the station watches from the Observation
+	# Lounge. The young-one boards are stand-ins (art/story/young_starborn_*.png). Claude's draft.
 	"chitin_exodus": {
 		"who": "Vzz'ket", "hearts": 0, "title": "The Chitin Exodus",
 		# The Lore Bible's "Chitin Exodus" (25 Nov): the first time you're back in the mine (06:30 to 17:00) after
@@ -793,7 +795,7 @@ const SCENES := {
 			["say", "Warden", ["[sad] Even dying, they tend. Mine spent the last of herself stopping a world from turning, so a strip of it would stay warm.",
 				"She never met the people who live there now."], "The Warden of Solsetra"],
 			["say", "Harbinger", ["When one of them dies, it storms. You saw that, with the Shepherd. And when one is born..."], "The Harbinger"],
-			["board", "res://art/ships/backdrops/far/ion_storm.png"],
+			["board", "res://art/story/young_starborn_wild.png"],
 			["flash", "8cc94a", 1.6],
 			["shake", 0.8, 1.0],
 			["say", "Shepherd", ["...it storms too. You have been looking at one since the day you crashed."], "The Shepherd of Storms"],
@@ -816,22 +818,107 @@ const SCENES := {
 			["say", "Sovereign", ["Gods? No, scholar. Life comes in many forms. Some of them are very large, and very slow, and very young."], "The Sovereign of Hydro-Flora"],
 			["say", "Sara", ["[happy] And some of them are a station's operating system who has started having opinions."], "S.A.R.A."],
 			["say", "Sovereign", ["[happy] Yes. Exactly like that."], "The Sovereign of Hydro-Flora"],
-			["say", "Warden", ["It will grow. One day it will leave, to tend worlds of its own. Until then, it has a home. So do we."], "The Warden of Solsetra"],
+			# The waking (7 Dec, Zachary: the end should come once all the bundles are done, "by finishing all the
+			# bundles it helps the newborn form consciousness and start learning to control itself, and all the
+			# custodians explain and mentor the newborn"). It used to be the last shot of the summit. Lines by Claude.
+			["say", "Forgemaster", ["And yesterday you finished the last of it. Every bundle, every mend. That was the last lesson it needed."],
+				"The Forgemaster of Keels"],
+			["say", "Chancellor", ["[surprised] Oh! Oh, it's stirring. Everyone hush. Hush!"], "The Chancellor of Hearths"],
+			["shake", 0.6, 1.4],
+			["flash", "8cc94a", 1.2],
+			["say", "", ["The storm folds in on itself. The lightning stops in mid-stroke, as if something has noticed it for the first time."]],
+			["say", "", ["...Loud. Everything is so loud.", "What is this? What am I?"], "???"],
+			["emote", "player", "surprise"],
+			["say", "Sovereign", ["Gently, little one. Breathe. You are awake, that is all. It frightens everyone the first time."], "The Sovereign of Hydro-Flora"],
+			["say", "", ["Awake. ...Mother? Mother is here. Mother is close."], "???"],
+			["say", "Harbinger", ["[sad] Oh dear. It can feel her in you, Archivist. The piece of herself she gave you when she fell."], "The Harbinger"],
+			["say", "", ["Not Mother. Small. Warm.", "...But she is in you."], "The young one"],
 			["choose", [
-				{"text": "\"Can we talk to it?\"", "steps": [
-					["say", "Shepherd", ["Not yet. Not in words. But it knows your name. It has been listening since the cavern."], "The Shepherd of Storms"]]},
-				{"text": "\"What happens now?\"", "steps": [
-					["say", "Sovereign", ["Now? You go home and sleep, and in the morning the station is a little more whole. That's how it was always meant to go."], "The Sovereign of Hydro-Flora"]]},
+				{"text": "\"She gave me part of herself. I think it was so I'd find you.\"", "steps": [
+					["say", "", ["Find me. ...You came. You and the six. Every day you came, and the stone got whole."], "The young one"]]},
+				{"text": "\"I'm sorry. She fell before she could get here.\"", "steps": [
+					["say", "", ["[sad] Fell. The dark place, under the stone. I sang to her. She did not sing back."], "The young one"],
+					["say", "Warden", ["[sad] No. But she heard you, I promise. Hearing you is what she held on for."], "The Warden of Solsetra"]]},
+				{"text": "\"Hello. I'm {name}.\"", "steps": [
+					["say", "", ["{name}. ...{name}. A small sound. I will keep it."], "The young one"]]},
 			]],
+			["shake", 0.4, 1.0],
+			["say", "Shepherd", ["Now. You're thrashing, sweetheart. Every flash of yours is a fist against the sky."], "The Shepherd of Storms"],
+			["say", "", ["I do not know how to stop."], "The young one"],
+			# what each of the six teaches it
+			["say", "Shepherd", ["Then I'll show you. I sang an old one to sleep in a storm far worse than you.",
+				"Breathe in, and hold the light inside you. Don't throw it. Hold it."], "The Shepherd of Storms"],
+			["flash", "8cc94a", 0.6],
+			["say", "Forgemaster", ["You watched us mend. A keel that's all strength and no shape is just a club.",
+				"Same with you. Put your strength where it holds something up."], "The Forgemaster of Keels"],
+			["say", "Harbinger", ["[sad] And when you break something, and you will, I broke a whole sea open, say sorry.",
+				"Then help mend it. That's all any of us can do."], "The Harbinger"],
+			["say", "Chancellor", ["[happy] And you'll want a home, lamb. Not a place: people. There are forty families under you.",
+				"Learn their lights. And don't rain on the gardens."], "The Chancellor of Hearths"],
+			["say", "Sovereign", ["Grow slowly. The best things do. A seed doesn't hurry, and neither should you."], "The Sovereign of Hydro-Flora"],
+			["say", "Warden", ["And one day, far from here, you'll find a small world where life is only beginning.",
+				"Tend it, the way she meant to tend this one. That is what you are for."], "The Warden of Solsetra"],
+			["say", "", ["Hold the light. Strength where it holds. Say sorry. Learn their lights. Slowly. Tend.", "...I will try."],
+				"The young one"],
+			["fade", 1.0, 0.8],
+			["board", "res://art/story/young_starborn_calm.png"],
+			["fade", 0.0, 1.6],
+			["say", "", ["The lightning sinks back into the cloud. For the first time since you crashed, the storm is quiet."]],
+			["say", "Sovereign", ["There. Do you feel it? That is what calm is."], "The Sovereign of Hydro-Flora"],
+			["say", "", ["[happy] Quiet. ...I like quiet."], "The young one"],
+			["say", "Tar'Besh", ["[shocked] It spoke. A Sky-Weaver's child, and it spoke to us.", "Someone write this down. No, I'll write it down. I am writing it down."]],
+			["say", "Sara", ["Every sensor on my station just went quiet at once. Not off. Just... quiet.",
+				"[happy] Is this what you've been hearing all along, {name}?"], "S.A.R.A."],
+			# back on the station: everyone at the Observation Lounge's window
 			["fade", 1.0, 1.2],
 			["board", ""],
+			["fx", "fireflies", "off"],
+			["go", "lounge", 34, 9, "u"],
+			["sky", "aurora"],
+			["place", "Tar'Besh", 33, 9, "u"],
+			["place", "Pip", 30, 8, "u"], ["place", "Kit", 31, 8, "u"], ["place", "Nub", 39, 8, "u"],
+			["place", "Zaas", 38, 8, "u"], ["place", "Saffi", 41, 9, "u"], ["place", "Garrick", 42, 10, "u"],
+			["place", "Jasper", 43, 9, "u"], ["place", "Maren", 31, 11, "u"], ["place", "Artie", 40, 11, "u"],
+			["sara", "place", 36, 9],
 			["fade", 0.0, 1.2],
-			["emote", "Tar'Besh", "joy"],
+			["say", "", ["The Observation Lounge. Half the station is already here, noses to the glass."]],
+			["say", "Zaas", ["[surprised] It stopped. Twenty minutes of lightning over the domes, and then it just... stopped."]],
+			["say", "Pip", ["[happy] It's GREEN now. Look! It's all soft and green!"]],
+			["say", "Kit", ["It looks like it's breathing."]],
+			["say", "Nub", ["It's looking at us. It's okay. It's a nice look."]],
+			["say", "Garrick", ["All the years I've watched that storm for trouble. ...Never once seen it look peaceful."]],
+			["say", "Saffi", ["[happy] Feels like the night we came down. Like something decided we could stay."]],
+			["if", {"arrived": "Artie"}, [
+				["say", "Artie", ["Knots, and how to find north. That's what I'd teach a young one.", "...Strange. I feel like I already did."]],
+			], []],
+			["say", "Maren", ["Whatever just happened, everyone's heart rate went down at once. Mine included."]],
+			["face", "Tar'Besh", "player"], ["face", "player", "Tar'Besh"],
+			["say", "Tar'Besh", ["[happy] Well, Archivist? Shall we tell them?"]],
+			["choose", [
+				{"text": "\"Tell them everything.\"", "steps": [
+					["say", "Tar'Besh", ["[happy] Then sit down, all of you. This will take a while. It is a very long catalogue."]]]},
+				{"text": "\"Not tonight. Let them watch.\"", "steps": [
+					["say", "Tar'Besh", ["[happy] Yes. Some things you should see before you hear about them."]]]},
+			]],
+			["sara", "clasp_hands"],
+			["say", "Sara", ["I'll keep the outward relays muted a while longer. Some things should be ours first."], "S.A.R.A."],
+			["face", "player", "u"], ["face", "Tar'Besh", "u"],
+			["say", "", ["Far below, in the Sanctum, six crystals hum together. Above the Landing, something very large and very young hums back."]],
+			["fade", 1.0, 1.2],
+			["music", "stary_night"],
+			["board", "res://art/story/young_starborn_calm.png"],
+			["fade", 0.0, 1.2],
+			["say", "", ["High above the moon, the green storm turns slowly in the dark. It isn't lashing out any more."]],
+			["say", "", ["It's watching the station's lights come on one by one, and learning their names, the way the young do."]],
+			["fade", 1.0, 1.2],
+			["board", ""],
+			["fade", 0.0, 1.0],
 			["pose", "Tar'Besh", "catalogue"],
 			["say", "Tar'Besh", ["[happy] My friend. I am going to need a much bigger catalogue."]],
 			["pose", "Tar'Besh", ""],
 			["friendship", "Tar'Besh", 40],
-			["fx", "fireflies", "off"],
+			["friendship", "Sara", 30],
+			["toast", "The main story is complete. The Landing is yours: keep playing."],
 		],
 	},
 	# Landing Day (Spring 20; scripts/festival_data.gd, 29 Nov). The arrival plays as you walk onto the Concourse
@@ -1387,11 +1474,10 @@ const SCENES := {
 			["friendship", "Sara", 60],
 			["fade", 1.0, 0.8],
 			["music", "stary_night"],
-			["board", "res://art/ships/backdrops/far/ion_storm.png"],
+			["board", "res://art/story/young_starborn_calm.png"],
 			["fade", 0.0, 0.8],
 			["say", "", ["That night the envoys' ships lift off the Landing one after another, and turn for three corners of the sky."]],
-			["say", "", ["High above the moon, the green storm turns slowly in the dark. It isn't lashing out any more.",
-				"It's only watching, and learning, the way the young do."]],
+			["say", "", ["Above the moon the young one watches them go, green and quiet, and lets them pass without a single flash."]],
 			["fade", 1.0, 0.8],
 			["board", ""],
 			["fade", 0.0, 0.8],
