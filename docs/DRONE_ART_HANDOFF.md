@@ -9,6 +9,8 @@ The game has four drones: the repair drone, which works inside your ship, and th
 
 The three launched drones are Claude's stand-ins for now. This pack is for drawing them properly in ChatGPT, in the style of the battle ships. The repair drone is in too, as an optional redraw so the four match.
 
+**The boarding drone aboard.** Once it breaks into their ship, it stands up as a **humanoid robot boarder**. You pick it in the crew panel and send it from room to room like any of your crew. Aboard, it's drawn from a crew sheet like the crew, so it walks, shoots and punches consoles. For now that sheet is Claude's stand-in, the Terran marine repainted as a robot. `boarding_drone_crew.png` is the last prompt, for the real one.
+
 ## Why round
 
 The game turns the **whole drone** so that its gun stays aimed at the room it's going for, as it circles the enemy. That's how FTL's combat drones work. A round body turning in place looks like a turret tracking its target. A long one would look like it was spinning. So:
@@ -37,6 +39,7 @@ The import makes all of that from the one picture. It builds a sheet of 4 frames
 | `PROMPTS.md` | One prompt per drone, ready to paste. Each heading is the file name to save it as. |
 | `refs/style_ships.png` | The battle art the drones sit beside: the fighter, the burst laser, the ion blast gun, the old repair drone and a crew member. Attach it to every prompt. |
 | `refs/<drone>_ref.png` | Each drone's stand-in (or, for the repair drone, the old one), enlarged on magenta. ChatGPT keeps the layout and draws it far better. |
+| `refs/boarding_drone_crew_ref.png` | The robot boarder's stand-in crew sheet, laid out in the 5 × 4 grid ChatGPT draws. |
 | `look/drones_turning.gif` | For you: the stand-ins circling an enemy ship, turning to keep their guns on it and firing, with the boarding drone flying in drill-first. |
 | `look/size_in_game.png` | For you: how small the drones are next to a ship in a fight. |
 | `returns/` | Put ChatGPT's pictures here. |
@@ -47,7 +50,7 @@ The import makes all of that from the one picture. It builds a sheet of 4 frames
 2. **Do the laser drone first.** The others attach it, so the set matches.
 3. **Attach the pictures** listed under the prompt's heading, then **paste the prompt** from `PROMPTS.md`.
 4. **Check what comes back** against the list below. If something's wrong, say so in one line and ask again, for example "make the body round, not long" or "point the gun right".
-5. **Save it** in `returns/` with the exact name from the heading: `laser_drone.png`, `ion_drone.png`, `boarding_drone.png`, and `repair_drone.png` if you redo that one.
+5. **Save it** in `returns/` with the exact name from the heading: `laser_drone.png`, `ion_drone.png`, `boarding_drone.png`, `boarding_drone_crew.png`, and `repair_drone.png` if you redo that one.
 6. **Zip `returns/`** and send it to Claude, or run the import yourself (below).
 
 ## What to check before saving
@@ -59,6 +62,7 @@ The import makes all of that from the one picture. It builds a sheet of 4 frames
 - **No effects:** no muzzle flash, sparks, glow, haze or thruster flames. The game adds them.
 - **One drone on flat magenta (#FF00FF),** with nothing else: no stars, frame, text or signature.
 - **The ion and boarding drones look like the laser drone's family:** the same plates and colours, a different weapon.
+- **The robot boarder** (`boarding_drone_crew.png`) is the same machine as the boarding drone, standing up: gunmetal plates with the drone's orange (cream would vanish on the ships' cream floors), a dark visor with an amber eye slit, clearly a robot. It has the crew sheet's 20 frames in a 5 × 4 grid, the same as the crew prompts in the big ship pack.
 
 ## Bringing the pictures in
 
@@ -75,6 +79,8 @@ For each `<name>_drone.png` it:
 3. makes the 4 × 2 sheet: the lamps pulsing, then the shot, the drilling or the mending;
 4. writes it into `art/ships/drones/`.
 
+`boarding_drone_crew.png` goes in like any crew sheet: it's cut, scaled to the crew's height and spread over the 12 rows the game uses (`art/ships/crew/boarding_drone.png`).
+
 The game picks the new pictures up by themselves. To see them in a fight, use a debug build:
 
 1. **Ctrl+Shift+F5** gives the flying ship a drone bay with the laser, ion and boarding drones, and 10 drone parts.
@@ -86,4 +92,4 @@ The store cards and Freya's bench show the first frame.
 
 `python3 -I tools/dev/ship_art/chatgpt/drone_handoff.py` rebuilds the zip.
 
-The stand-ins and the moving preview come from `python3 -I tools/dev/ship_art/drones2x.py --previews`. That command rewrites the laser, ion and boarding sheets with the stand-ins, so don't run it after ChatGPT's pictures are in.
+The stand-ins and the moving preview come from `python3 -I tools/dev/ship_art/drones2x.py --previews`. It only writes the stand-in sheets that aren't there yet, so it won't paint over ChatGPT's pictures. `--force` rewrites them.

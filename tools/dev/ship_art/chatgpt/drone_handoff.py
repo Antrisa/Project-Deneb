@@ -117,6 +117,15 @@ DRONE_PICS = [
 ]
 
 
+ROBOT = ("Draw a crew member for a game: the boarding drone after it has broken into an enemy ship. It unfolds and "
+         "stands up as a humanoid robot boarder, the same machine as the boarding drone (attach your boarding_drone.png): "
+         "gunmetal grey armour plates with pale edges (so it stands out on the ships' cream floors), dark joints, the "
+         "drone's orange hazard colour on its shoulders and chest, and a rounded helmet with a dark visor and one "
+         "glowing amber eye slit across it. Sturdy and a bit "
+         "squat, clearly a machine, not a person in armour. It fights with a blaster built into its right arm and "
+         "punches to wreck consoles.\n\n%s")
+
+
 def prompts():
     o = ["# Prompts: battle drones (7 Dec 2026)\n",
          "Each heading is the file name to save the picture as in `returns/`. Attach the pictures listed under it, "
@@ -126,6 +135,9 @@ def prompts():
                "its look) and a rough stand-in for this drone (keep its layout, draw it far better).\n\n%s\n\n%s"
                % (what, H.STYLE, DRONE_RULES.format(front=front)))
         o.append("## %s.png\n\n%s. Attach %s.\n\n```\n%s\n```\n" % (name, title, ", ".join("`%s`" % a for a in attach), txt))
+    o.append("## boarding_drone_crew.png\n\nThe boarding drone aboard, as a robot boarder: a crew sheet, 20 frames in a "
+             "5 by 4 grid. Do it after the boarding drone. Attach `refs/boarding_drone_crew_ref.png` and your "
+             "`boarding_drone.png`.\n\n```\n%s\n```\n" % (ROBOT % H.CREW_RULES.format(ref="boarding_drone_crew_ref.png")))
     return "\n".join(o)
 
 
@@ -134,6 +146,7 @@ def main():
     for art in ("laser", "ion", "boarding"):
         refs["%s_drone_ref.png" % art] = H.on_magenta(D.stand_in(art), 10, 24)
     refs["repair_drone_ref.png"] = H.on_magenta(frame0(os.path.join(SHIPS, "drones", "repair.png"), 4), 12, 24)
+    refs["boarding_drone_crew_ref.png"] = H.crew_sheet_ref("boarding_drone")
     look = {"size_in_game.png": size_ref()}
     gif = os.path.join(ROOT, "docs", "mockups", "drones_turning.gif")
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:

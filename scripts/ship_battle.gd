@@ -347,7 +347,7 @@ func _ready() -> void:
 	repair_drone_tex = _load_tex("res://art/ships/drones/repair.png")
 	pod_rabble_tex = _load_tex("res://art/ships/shots/pod_rabble.png")
 	tabs_tex = _load_tex("res://art/ui/ship/pod_tabs.png")
-	for kind in ["player", "human", "freya", "ana", "rabble_pirate", "terran_marine", "zaash", "arachnay", "moogli", "ervani", "vuultam", "scyldar", "glass_mote"]:
+	for kind in ["player", "human", "freya", "ana", "rabble_pirate", "terran_marine", "zaash", "arachnay", "moogli", "ervani", "vuultam", "scyldar", "glass_mote", "boarding_drone"]:
 		var ct: Texture2D = _load_tex("res://art/ships/crew/%s.png" % kind)
 		if ct != null:
 			crew_texes[kind] = ct
@@ -1857,14 +1857,16 @@ func _launch_drone(slot: int) -> void:
 
 
 # The boarding drone, sent at a room on their ship: one of your boarders from here on ("drone": true; it doesn't
-# breathe, can't be recalled, and is gone when it falls or the fight ends).
+# breathe, can't be recalled, and is gone when it falls or the fight ends). It flies over as the drone; aboard it
+# stands up as a robot boarder (art/ships/crew/boarding_drone.png), first in the crew panel, picked and sent from
+# room to room on their ship like any of your crew.
 func _launch_boarder(slot: int, room_id: String) -> void:
 	drone_aim = -1
 	if slot < 0 or slot >= bay_drones.size() or not bool(_launch_state(slot, str(bay_drones[slot]))[1]):
 		world.sfx("deny")
 		return
 	world.drone_parts = int(world.drone_parts) - ShipData.DRONE_LAUNCH
-	var c := {"name": "Boarding drone", "kind": "boarding_drone", "named": false, "you": false, "hp": CREW_HP, "ship": "pod",
+	var c := {"name": "Boarder", "kind": "boarding_drone", "named": false, "you": false, "hp": CREW_HP, "ship": "pod",
 		"fight_x": 1.2, "repair_x": 1.0, "heal_x": 1.0, "pilot_bonus": 0, "id": "", "drone": true, "drone_slot": slot,
 		"room": "", "last": "", "target": "", "path": [], "path_to": "", "walking": false, "face": Vector2.DOWN,
 		"brawl": false, "foe_x": 0.0, "work": 0.0, "gone": false, "pos": Vector2.ZERO, "cell": Vector2i(-1, -1), "cells": []}
@@ -3715,9 +3717,10 @@ func _paint_person(ship: Dictionary, xf: Transform2D, k: float, c: Dictionary, k
 	var cpos: Vector2 = xf * (c["pos"] as Vector2)
 	if picked:
 		s.ring(cpos, 4.5 * k, GOOD)
-	if kind == "boarding_drone":
-		# the boarding drone: its picture, not a crew sprite, turned the way it faces; drilling (the second row,
-		# faster) while it fights or wrecks a system (7 Dec)
+	if kind == "boarding_drone" and not crew_texes.has(kind):
+		# the boarding drone aboard is a robot boarder, drawn from its crew sheet like anyone (Zachary: "should look
+		# kinda like a person or humanid robot once it enters the ship"). Without the sheet: the drone itself,
+		# turned the way it faces, drilling while it fights or wrecks a system (7 Dec)
 		var busy: bool = bool(c.get("brawl", false)) or float(c.get("work", 0.0)) > 0.0
 		var bfr: int = int(Time.get_ticks_msec() / (70 if busy else 140)) % 4
 		var face: Vector2 = c.get("face", Vector2.RIGHT)
@@ -3907,7 +3910,10 @@ func _paint_crew_panel() -> void:
 	s.panel(r, "mark", "Crew")
 	var y := 322.0
 	var shown := 0
-	for i in range(my_crew.size()):
+	# a boarding drone first (7 Dec), so it's always there to pick and order about, however many crew you have
+	var order: Array = range(my_crew.size()).filter(func(j): return bool(my_crew[j].get("drone", false))) \
+			+ range(my_crew.size()).filter(func(j): return not bool(my_crew[j].get("drone", false)))
+	for i in order:
 		var c: Dictionary = my_crew[i]
 		if bool(c["gone"]) or shown >= 4:
 			continue

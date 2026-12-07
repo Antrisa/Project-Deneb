@@ -20,6 +20,16 @@ picture centred so it turns about its middle.
 
 drones2x.sheet(still, art) makes a sheet from any still (ChatGPT's, through ship_import.py, or a stand-in here).
 With --previews it also writes docs/mockups/drones_turning.gif: the stand-ins at work round an enemy ship.
+
+The boarding drone aboard (7 Dec; Zachary: "borading drone should look kinda like a person or humanid robot once
+it enters the ship ... you can order it around like its a npc boarder"): once it has broken in it stands up as a
+robot boarder, drawn from a crew sheet like anyone aboard (art/ships/crew/boarding_drone.png, the 12 rows of 4
+frames of 48 px the crew have). The stand-in here is the Terran marine's sheet repainted as a robot in the drone's
+colours: gunmetal plates (they stand out on the cream floors), the hazard orange trim, a dark visor with an
+amber eye slit for its lamp.
+ChatGPT's boarding_drone_crew.png replaces it (ship_import.py, as any crew).
+
+Only the sheets that aren't there yet are written, so ChatGPT's art is never painted over; --force rewrites them.
 """
 import math, os, sys
 import numpy as np
@@ -247,6 +257,65 @@ def write(art, still):
     return path
 
 
+# ---------------------------------------------------------------- the boarding drone aboard: a robot
+
+AMBER = [(255, 222, 140, 255), (246, 170, 70, 255), (208, 116, 40, 255), (126, 62, 30, 255)]
+VISOR = (36, 30, 44, 255)                                     # the dark visor glass; its top row is the eye
+GUN = [(198, 196, 204, 255), (140, 138, 152, 255), (108, 104, 120, 255), (84, 80, 96, 255)]
+BAND = [(250, 196, 128, 255), (240, 150, 70, 255), (196, 98, 40, 255)]
+
+
+def _robot_colour(px):
+    r, g, b, a = px
+    if a == 0:
+        return px
+    lum, low = max(r, g, b), min(r, g, b)
+    if lum < 50:
+        return OUTLINE
+    if r > 200 and g > 170 and b < 150:
+        return px                                             # a muzzle flash
+    if r > g + 60 and r > b + 40:
+        return px                                             # the extinguisher
+    if b > g + 15 and r > g + 10 and lum - low > 25:          # purples: the chest lamp amber, the rest dark metal
+        if lum > 160:
+            return AMBER[1]
+        return VISOR if lum > 120 else METAL[3]
+    if b > r + 25:                                            # the blue trim: the drone's hazard orange
+        return BAND[0] if lum > 200 else BAND[1] if lum > 150 else BAND[2]
+    # the plates: gunmetal with pale edges, so it stands out on the ships' cream floors
+    if lum > 210:
+        return GUN[0]
+    if lum > 180:
+        return GUN[1]
+    if lum > 135:
+        return GUN[2]
+    if lum > 100:
+        return GUN[3]
+    if lum > 70:
+        return METAL[2]
+    return METAL[3]
+
+
+def robot_sheet():
+    """The boarding drone stood up aboard: the Terran marine's crew sheet repainted as a robot. The helmet's visor
+    goes dark, with a glowing amber eye slit along its top row (a robot's, not a face), in every frame."""
+    src = Image.open(os.path.join(ROOT, "art", "ships", "crew", "terran_marine.png")).convert("RGBA")
+    a = np.array(src)
+    out = np.array([[_robot_colour(tuple(px)) for px in row] for row in a], dtype=np.uint8)
+    visor = (a[:, :, 0] == 109) & (a[:, :, 1] == 81) & (a[:, :, 2] == 136) & (a[:, :, 3] > 0)
+    for fy in range(0, a.shape[0], 48):
+        for fx in range(0, a.shape[1], 48):
+            cell = visor[fy:fy + 48, fx:fx + 48]
+            ys = np.where(cell.any(axis=1))[0]
+            if len(ys) == 0:
+                continue
+            top = ys[0]                                       # the visor's top row in this frame: the eye
+            xs = np.where(cell[top])[0]
+            for x in xs:
+                out[fy + top, fx + x] = AMBER[0] if x not in (xs[0], xs[-1]) else AMBER[1]
+    return Image.fromarray(out, "RGBA")
+
+
 # ---------------------------------------------------------------- a moving preview
 
 def preview(path):
@@ -293,7 +362,13 @@ def preview(path):
 
 
 if __name__ == "__main__":
+    force = "--force" in sys.argv
     for art in ("laser", "ion", "boarding"):
-        print(write(art, stand_in(art)))
+        if force or not os.path.exists(os.path.join(OUT, art + ".png")):
+            print(write(art, stand_in(art)))
+    robot = os.path.join(ROOT, "art", "ships", "crew", "boarding_drone.png")
+    if force or not os.path.exists(robot):
+        robot_sheet().save(robot)
+        print(robot)
     if "--previews" in sys.argv:
         print(preview(os.path.join(ROOT, "docs", "mockups", "drones_turning.gif")))
