@@ -4899,7 +4899,7 @@ func _stow_weapon(wid: String) -> String:
 		ship_weapons[free] = wid
 		return "%s, fitted on mount %d" % [gun, free + 1]
 	weapon_stock.append(wid)
-	return "%s, in your hold (fit it under Upgrade ship, Weapons)" % gun
+	return "%s, in your hold (fit it at Freya's bench, Equipment)" % gun
 
 
 # The Journal's space entries: each chain under way with its next step, the finished ones, and the hangar.
