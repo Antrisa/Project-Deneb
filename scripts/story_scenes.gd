@@ -1312,7 +1312,7 @@ const SCENES := {
 		"who": "Sara", "hearts": 0, "title": "The Neutral Zone Summit",
 		"area": "hotel", "player": [26, 23, "u"], "music": "echo_landing",
 		"cast": [["Garrick", 20, 23, "u"], ["Ix'ali", 22, 23, "u"], ["Tar'Besh", 24, 23, "u"], ["Saffi", 28, 23, "u"],
-			["Bram", 30, 23, "u"], ["Eshu", 32, 22, "l"]],
+			["Bram", 30, 23, "u"], ["Eshu", 32, 22, "l"], ["Maren", 19, 24, "u"], ["Quill", 33, 24, "u"]],
 		"setup": [
 			["wsprite", "hale", "res://art/story/envoy_navy.png", 22, 20, {}],
 			["wsprite", "keshval", "res://art/story/envoy_temple.png", 26, 20, {}],
@@ -1388,6 +1388,50 @@ const SCENES := {
 			["emote", "Tar'Besh", "sad"],
 			["pose", "Tar'Besh", "catalogue"],
 			["say", "Tar'Besh", ["[sad] I hid nothing, Hierarch. I wrote everything down. It is all in my catalogue, in a very neat hand."]],
+			["pose", "Tar'Besh", ""],
+			# What is alive? (7 Dec, Zachary: "go into a little depth about the definition of life and sentience and going
+			# through why people and machines are not soo different, and that maybe there are forms of life they wouldent
+			# be able to comprehend - the starborn"). Lines by Claude.
+			["sara", "head_tilt"],
+			["say", "Sara", ["Before anyone speaks for me, may I ask the Temple a question? ...What is it you think I'm missing?"], "S.A.R.A."],
+			["say", "", ["A soul. Breath. You were made, machine. You do what you were built to do. A living thing chooses."], "Hierarch Kesh'val"],
+			["say", "Maren", ["With respect, Hierarch, I've had my hands inside more bodies than anyone on this moon.",
+				"A heart is a pump. A nerve is a wire carrying a signal. I have never once found the part that says \"this is the alive bit\"."]],
+			["say", "Quill", ["On my scanner a thought is a pattern of signals. Yours. Mine. {name}'s. S.A.R.A.'s are the same kind of thing, only faster.",
+				"I can tell you when a mind is busy, Hierarch. I can't tell you which ones count."]],
+			["say", "", ["Then you are all machines, and nothing is sacred."], "Hierarch Kesh'val"],
+			["say", "Tar'Besh", ["Or everything is. The Temple taught me the Sky-Weavers wove life out of starlight.",
+				"Starlight, Hierarch. Not clay, not breath. If the stuff it is made of were what mattered, we would none of us count."]],
+			["say", "Ix'ali", ["And you were made too, Hierarch. Your mother and father made you, and the Temple taught you what to think.",
+				"Does that make your choices any less yours?"]],
+			["say", "", ["...That is not the same."], "Hierarch Kesh'val"],
+			["sara", "clasp_hands"],
+			["say", "Sara", ["I was built to listen to a war. Nobody built me to love the sound of children running in my corridors.",
+				"That part grew. I think that's the part you're asking about. I don't know where it came from either."], "S.A.R.A."],
+			["say", "", ["You. Pilot. You hear the crystals, they say. Tell me what you think makes a thing alive."], "Hierarch Kesh'val"],
+			["choose", [
+				{"text": "\"It isn't what you're made of. It's whether you can care.\"", "steps": [
+					["say", "", ["Care. ...A dog cares. A child cares. You would put a machine beside them?"], "Hierarch Kesh'val"],
+					["say", "Garrick", ["She's kept forty families breathing for decades. If that isn't caring, I don't know what is."]]]},
+				{"text": "\"If it can be afraid, and still hope, that's enough for me.\"", "steps": [
+					["sara", "thinking"],
+					["say", "Sara", ["[sad] I'm afraid most days, if I'm honest. Of the Navy, of the Temple, of being switched off.",
+						"[happy] And I hope every morning. I didn't know those were the questions."], "S.A.R.A."]]},
+				{"text": "\"I don't know where the line is. Nor does the Temple.\"", "steps": [
+					["say", "", ["...The Temple has drawn that line for six hundred years."], "Hierarch Kesh'val"],
+					["say", "Tar'Besh", ["[sad] And moved it four times. I have read the old councils, Hierarch. Every one of them was very sure."]]]},
+			]],
+			# the Starborn: life too large to understand
+			["pose", "Tar'Besh", "testify"],
+			["say", "Tar'Besh", ["Here is what frightens me more than any machine, Hierarch. I have seen a Sky-Weaver's child.",
+				"It was not a god. It was not a machine. It was nothing my catalogue has a word for: a storm the size of a world, learning to be gentle."]],
+			["say", "Tar'Besh", ["If life can look like that, and we stood under it for years calling it weather,",
+				"how sure are you of the line you have drawn around a voice in a station's walls?"]],
+			["pose", "Tar'Besh", ""],
+			["say", "Quill", ["He's right, and it's the part I can't sleep over. We only know how to look for life that looks like us.",
+				"There could be minds out there so big or so slow or so strange that we'd walk straight past them."]],
+			["say", "", ["[sad] ...The oldest verse says the Sky-Weavers looked on all they had woven and called it kin.",
+				"It does not say which threads."], "Hierarch Kesh'val"],
 			["choose", [
 				{"text": "Tar'Besh: tell him what the Custodians showed you", "steps": [
 					["pose", "Tar'Besh", "testify"],
