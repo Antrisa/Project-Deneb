@@ -2636,9 +2636,14 @@ func _my_spot(c: Dictionary, i: int) -> Vector2:
 const TILE := 12.0                # ShipData.CELL / 2
 
 
-# Leave space for the inner wall face and the full sprite on the outer row of floor tiles.
+# Keep a spot on the room's floor, no nearer a wall than the middle of the outer row of floor tiles. Zachary, 7 Dec:
+# "in FTL the floor is a grid and the the npcs can stand in each grid sqaure, our floors are also a grid but the
+# sqaures are not where the NPCs stand". The cut-aways' floors are drawn a square to a tile now, with thin walls
+# (tools/dev/ship_art/square_floors.py), so everyone stands in the middle of their square: no more pulling the
+# outer row in from the art pack's thick walls (6 Dec, 7.5 x 8).
 func _on_floor(room_rect: Rect2, pos: Vector2) -> Vector2:
-	var inset := Vector2(7.5, 8.0).min(room_rect.size * 0.5)
+	var inset := Vector2(TILE, TILE) * 0.5
+	inset = inset.min(room_rect.size * 0.5)
 	return pos.clamp(room_rect.position + inset, room_rect.end - inset)
 
 
@@ -2673,7 +2678,8 @@ func _room_cells(room: Dictionary) -> Array:
 	return out
 
 
-# Staff the inner tile facing the wall-mounted desk. The outer tile holds its artwork.
+# Staff the inner tile facing the wall-mounted desk. The outer tile holds its artwork: the system's machine stands
+# in it against that wall (square_floors.py puts it there, 7 Dec), so whoever mans it is right in front of it.
 func _desk_tile(ship: Dictionary, room: Dictionary) -> Vector2i:
 	var at: Array = _console_at(ship, room)
 	var cell: Vector2i = at[0]
