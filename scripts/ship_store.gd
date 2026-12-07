@@ -1,38 +1,58 @@
 extends CanvasLayer
-# The store window (21 Nov 2026), like FTL's (Zachary, 21 Nov): tabs for weapons, systems, crew, drones and
-# augments; buy or sell; fuel, missiles and drone parts; hull repair one point at a time or all at once.
-# Weapons go into an empty weapon slot on your ship (main.gd ship_weapons) and sell back for half.
-# Systems, crew, drones and augments have nothing in them yet: the starter ship has no room for them.
+# The store window (21 Nov 2026), like FTL's (Zachary, 21 Nov): buy or sell; fuel, missiles and drone parts; hull
+# repair one point at a time or all at once. Weapons go into an empty mount on your ship (main.gd ship_weapons), or
+# the hold (weapon_stock) when every mount is taken, and sell back for half.
+#
+# Laid out like FTL's store (7 Dec; Zachary: "its hard to tell what weapons you have equiped, whats in the hold. the
+# store page, and item/system descriptions. can we make it a bit more FTL", then "looks better" on the mock-ups
+# docs/mockups/space_store_buy_1080p.png, space_store_systems_goods_1080p.png, space_store_sell_1080p.png):
+#   Buy and Sell, each in two pages, so nothing scrolls or is cut off:
+#     Buy:  Weapons & augments (six weapon cards, three augments) | Systems & goods (a level for Scrip, ten goods)
+#     Sell: Guns & augments (your mounts, your hold, your augments) | Salvage & goods (what this store buys)
+#   On the left: supplies, hull repair, and Your ship (the guns on your mounts, the hold, augments).
+#   On the right: your Scrip, and the description panel: whatever the pointer is on (or the card you picked),
+#   with its picture, numbers, words and the Buy or Sell button. Click a card to pick it; a quick second click
+#   on the same card buys or sells it.
+# (The Crew and Drones & parts tabs went: both were always empty. Drone parts are under Supplies.)
 #
 # main.gd calls open_store(stock, cb); cb.call() when you leave. Stock is a ShipData.STORES entry.
-# Drawn on the Terran field datapad (ui/ship_screen.gd); mock-up: datapad_store_x2.png in the Drive folder.
-# Store pictures, when drawn, go in art/ships/store/<weapon id>.png (48 x 48).
-# Trade goods (23 Nov): each store sells some salvage and resources and buys what's in your bag, at its own prices
-# (ShipData.STORES "goods", "buys", TRADE_VALUE). Shown as a list instead of cards.
+# Store pictures: art/ships/store/<weapon id>.png (48 x 48). Cards and the panel: scripts/space_cards.gd.
 
 const ShipData = preload("res://scripts/ship_data.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
-
-const TABS := ["Weapons", "Trade goods", "Systems", "Crew", "Drones & parts", "Augments"]
 const ItemData = preload("res://scripts/item_data.gd")
-const SLOTS_SHOWN := 4
+const Cards = preload("res://scripts/space_cards.gd")
+
 const INK := Color("373b36")          # as ui/ship_screen.gd
-const MUTED := Color("595e55")          # as ui/ship_screen.gd
-const OCHRE := Color("a45736")          # as ui/ship_screen.gd
-const ORANGE := Color("ac5c36")          # as ui/ship_screen.gd
+const MUTED := Color("595e55")
+const OCHRE := Color("a45736")
+const ORANGE := Color("ac5c36")
+const BAD := Color("a43a2a")
+const GREY := Color("a8a69e")
+const PAGES := [["Weapons & augments", "Systems & goods"], ["Guns & augments", "Salvage & goods"]]
+const WEAPON_CARDS := 6               # two rows of three
+const AUG_CARDS := 3
+const OFFER_ROWS := 8                 # system offers: two columns of four
+const GOOD_TILES := 10                # trade goods: two rows of five
+const HOLD_CARDS := 3                 # the hold when selling: a row of three, in pages
+const DOUBLE_CLICK_MS := 400
 
 var world                          # main.gd
 var open := false
 var stock: Dictionary = {}
 var on_leave: Callable = Callable()
-var tab := 0
 var selling := false
-var picked := -1                   # index into the current slot list
-# The row picked on a list tab (trade goods, systems, augments): its details show on the right before you buy.
-# Zachary, 5 Dec: "i cant select diffrent augemtns to see what they do befor ebuying".
-var list_picked := -1
+var page := 0
+var pick := ""                     # the picked card: "w/i" weapon for sale, "a/i" augment for sale, "s/i" system
+                                   # offer, "g/i" trade good; selling: "m/i" a gun on mount i, "h/i" a gun in the
+                                   # hold, "o/i" an augment of yours
+var hover_key := ""                # the card under the pointer (this frame)
+var hold_page := 0
 var status := ""
 var screen: ShipScreen
+var _last_key := ""
+var _last_ms := 0
+var _icons: Texture2D                  # the system icons (art/ui/ship/icons_systems.png)
 
 
 func _ready() -> void:
@@ -43,14 +63,17 @@ func _ready() -> void:
 	screen.fill = true                  # the whole window, like the battle (Zachary, 22 Nov)
 	screen.paint = Callable(self, "_paint")
 	screen.on_click = Callable(self, "_click")
+	if ResourceLoader.exists("res://art/ui/ship/icons_systems.png"):
+		_icons = load("res://art/ui/ship/icons_systems.png")
 
 
 func open_store(new_stock: Dictionary, cb: Callable) -> void:
 	stock = new_stock
 	on_leave = cb
-	tab = 0
 	selling = false
-	picked = -1
+	page = 0
+	pick = ""
+	hold_page = 0
 	status = "Welcome! Have a look around."
 	open = true
 	visible = true
@@ -88,32 +111,67 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		return
 	if id == "":
 		return
+	if id.begins_with("card/"):
+		var key: String = id.substr(5)
+		var now: int = Time.get_ticks_msec()
+		var again: bool = key == _last_key and key == pick and now - _last_ms < DOUBLE_CLICK_MS
+		_last_key = key
+		_last_ms = now
+		pick = key
+		world.sfx("click", 1.3, -6.0)
+		if again:
+			_deal(pick, false)
+		return
 	var action: String = id.get_slice("/", 0)
-	var raw: String = id.get_slice("/", 1) if id.contains("/") else "0"
-	if id.contains("@"):                         # a list row's button: "<action>/<arg>@<row>" picks the row too
-		list_picked = int(id.get_slice("@", 1))
-		raw = raw.get_slice("@", 0)
-	_act(action, raw if action == "augbuy" else int(raw))
+	var arg: String = id.get_slice("/", 1) if id.contains("/") else ""
+	match action:
+		"mode":
+			selling = arg == "1"
+			page = 0
+			pick = ""
+			hold_page = 0
+			world.sfx("click")
+		"page":
+			page = int(arg)
+			pick = ""
+			world.sfx("click")
+		"holdpage":
+			hold_page = maxi(0, hold_page + int(arg))
+			world.sfx("click", 1.3, -6.0)
+		"deal":
+			_deal(pick, false)
+		"dealall":
+			_deal(pick, true)
+		"fuel":
+			if _pay(int(stock.get("fuel", 6)), "Fuel"):
+				world.fuel += 1
+				status = "One fuel cell. You have %d." % int(world.fuel)
+		"missiles":
+			if _pay(int(stock.get("missiles", 12)), "Store"):
+				world.missiles += 1
+				status = "One missile. You have %d. Missile launchers use one a shot." % int(world.missiles)
+		"parts":
+			if _pay(int(stock.get("drone_parts", 10)), "Store"):
+				world.drone_parts += 1
+				status = "One drone part. You have %d." % int(world.drone_parts)
+		"repair1", "repairall":
+			_repair(action == "repairall")
+		"leave":
+			_leave()
 
 
-# ---------------------------------------------------------------- what's for sale
+# ---------------------------------------------------------------- what's on offer
 
-# The slots on the current tab: [[weapon id, price], ...].
-func _slots() -> Array:
-	var out: Array = []
-	if TABS[tab] != "Weapons":
-		return out
-	if selling:
-		for wid in world.ship_weapons:
-			if str(wid) != "":
-				out.append([str(wid), int(ShipData.WEAPONS[wid].get("price", 0)) / 2])
-		for wid in world.weapon_stock:            # the hold (2 Dec): [id, price, true]
-			if ShipData.WEAPONS.has(str(wid)):
-				out.append([str(wid), int(ShipData.WEAPONS[wid].get("price", 0)) / 2, true])
-	else:
-		for wid in stock.get("weapons", []):
-			out.append([str(wid), int(round(int(ShipData.WEAPONS[wid].get("price", 0)) * float(stock.get("markup", 1.0))))])
-	return out
+func _weapons_for_sale() -> Array:
+	return stock.get("weapons", [])
+
+
+func _weapon_price(wid: String) -> int:
+	return int(round(int(ShipData.WEAPONS[wid].get("price", 0)) * float(stock.get("markup", 1.0))))
+
+
+func _aug_price(a: String) -> int:
+	return int(round(int(ShipData.AUGMENTS[a]["price"]) * float(stock.get("markup", 1.0))))
 
 
 # Trade goods on show: [[item id, price, how many you have]]. Buying: what the store sells. Selling: what it buys
@@ -135,85 +193,137 @@ func _goods() -> Array:
 	return out
 
 
-func _empty_text() -> String:
-	match TABS[tab]:
-		"Trade goods": return "Nothing they want in your bag." if selling else "No goods today."
-		"Systems": return "Nothing to sell here." if selling else "Every system is as good as it gets."
-		"Crew": return "Your ship has no crew deck. Bigger ships can take crew."
-		"Drones & parts": return "No drones for sale. Drone parts are below, with fuel and missiles."
-		"Augments": return "Nothing in stock today."
-	return "Nothing to sell." if selling else "Sold out."
+# System levels a store fits for Scrip alone (no parts), at a markup: [system, level now, price]. The flying ship's.
+func _system_offers() -> Array:
+	var out: Array = []
+	var d: Dictionary = world._ship_def()
+	for key in ShipData.SYSTEM_UPGRADES:
+		if not (d["systems"] as Dictionary).has(key):
+			continue
+		var lv: int = int(d["systems"][key][0])
+		if lv >= ShipData.system_max(key, world._flag("shipyard")):
+			continue
+		var cost: Array = ShipData.system_cost(key, lv + 1)
+		var parts := 0
+		for item in cost[1]:
+			parts += int(ShipData.TRADE_VALUE.get(item, 30)) * int(cost[1][item])
+		out.append([key, lv, int(round((int(cost[0]) + parts) * 1.6 * float(stock.get("markup", 1.0))))])
+	return out
 
 
-func _act(action: String, arg) -> void:
-	var price: int
-	match action:
-		"tab":
-			tab = int(arg)
-			picked = -1
-			list_picked = -1
-			world.sfx("click")
-		"mode":
-			selling = not selling
-			picked = -1
-			list_picked = -1
-			world.sfx("click")
-		"lpick":
-			list_picked = int(arg)
-			world.sfx("click", 1.3, -6.0)
-		"slot":
-			picked = int(arg)
-			world.sfx("click", 1.3, -6.0)
-		"deal":
-			_deal()
-		"fuel":
-			price = int(stock.get("fuel", 6))
-			if _pay(price, "Fuel"):
-				world.fuel += 1
-				status = "One fuel cell. You have %d." % int(world.fuel)
-		"missiles":
-			price = int(stock.get("missiles", 12))
-			if _pay(price, "Store"):
-				world.missiles += 1
-				status = "One missile. You have %d. Missile launchers use one a shot." % int(world.missiles)
-		"parts":
-			price = int(stock.get("drone_parts", 10))
-			if _pay(price, "Store"):
-				world.drone_parts += 1
-				status = "One drone part. You have %d. (Drones come later.)" % int(world.drone_parts)
-		"good", "goodall":
-			_trade(int(arg), action == "goodall")
-			if action == "goodall":
-				list_picked = -1                  # (that row is gone; the ones below move up)
-		"sysbuy":
-			var offers: Array = _system_offers()
-			var k: int = int(arg)
-			if k >= 0 and k < offers.size() and _pay(int(offers[k][2]), "Store fitting"):
-				var u: Dictionary = world._ups()
-				u["systems"][offers[k][0]] = int(offers[k][1]) + 1
-				status = "%s fitted: level %d." % [str(ShipData.SYSTEM_LABELS[offers[k][0]]), int(offers[k][1]) + 1]
-		"augbuy":
-			var a: String = str(arg)
-			price = int(round(int(ShipData.AUGMENTS[a]["price"]) * float(stock.get("markup", 1.0))))
-			if world.augments.size() >= ShipData.AUGMENT_SLOTS:
+# How many of a weapon you have: [on your mounts, in the hold].
+func _owned(wid: String) -> Array:
+	var on := 0
+	for w in world.ship_weapons:
+		if str(w) == wid:
+			on += 1
+	var held := 0
+	for w in world.weapon_stock:
+		if str(w) == wid:
+			held += 1
+	return [on, held]
+
+
+func _fitted_count() -> int:
+	var n := 0
+	for w in world.ship_weapons:
+		if str(w) != "":
+			n += 1
+	return n
+
+
+# ---------------------------------------------------------------- buying and selling
+
+# Buy or sell the picked card (all: every one of a trade good, when selling).
+func _deal(key: String, all: bool) -> void:
+	if key == "":
+		return
+	var kind: String = key.get_slice("/", 0)
+	var i: int = int(key.get_slice("/", 1))
+	match kind:
+		"w":
+			var ws: Array = _weapons_for_sale()
+			if i < 0 or i >= ws.size():
+				return
+			var wid: String = str(ws[i])
+			if not _pay(_weapon_price(wid), "Store"):
+				return
+			var mine: Array = world.ship_weapons
+			var free: int = mine.find("")
+			if free < 0:
+				# no free mount: it goes in the hold, to fit at Freya's bench or a field refit (2 Dec)
+				world.weapon_stock.append(wid)
+				status = "No free mount, so the %s goes in your hold. Fit it at Freya's bench (Equipment)." % str(ShipData.WEAPONS[wid]["name"])
+			else:
+				mine[free] = wid
+				status = "The %s is fitted on mount %d." % [str(ShipData.WEAPONS[wid]["name"]), free + 1]
+		"m":
+			var mine2: Array = world.ship_weapons
+			if i < 0 or i >= mine2.size() or str(mine2[i]) == "":
+				return
+			if _fitted_count() <= 1:
+				status = "Keep at least one gun fitted."
+				world.sfx("deny")
+				return
+			var sold: String = str(mine2[i])
+			mine2[i] = ""
+			var price: int = int(ShipData.WEAPONS[sold].get("price", 0)) / 2
+			world._money(price, "Sold at a store")
+			world.sfx("coin")
+			status = "Sold the %s off mount %d for %d Scrip." % [str(ShipData.WEAPONS[sold]["name"]), i + 1, price]
+			pick = ""
+		"h":
+			if i < 0 or i >= world.weapon_stock.size():
+				return
+			var held: String = str(world.weapon_stock[i])
+			world.weapon_stock.remove_at(i)
+			var hp: int = int(ShipData.WEAPONS[held].get("price", 0)) / 2 if ShipData.WEAPONS.has(held) else 0
+			world._money(hp, "Sold at a store")
+			world.sfx("coin")
+			status = "Sold the %s from your hold for %d Scrip." % [str(ShipData.WEAPONS.get(held, {}).get("name", held)), hp]
+			pick = ""
+			hold_page = mini(hold_page, maxi(0, (world.weapon_stock.size() - 1) / HOLD_CARDS))
+		"a":
+			var augs: Array = stock.get("augments", [])
+			if i < 0 or i >= augs.size():
+				return
+			var a: String = str(augs[i])
+			if world.augments.has(a):
+				status = "That's already on your ship."
+				world.sfx("deny")
+			elif world.augments.size() >= ShipData.AUGMENT_SLOTS:
 				status = "No room for another augment. Sell one first."
 				world.sfx("deny")
-			elif not world.augments.has(a) and _pay(price, "Augment"):
+			elif _pay(_aug_price(a), "Augment"):
 				world.augments.append(a)
 				status = "%s fitted." % str(ShipData.AUGMENTS[a]["name"])
-		"augsell":
-			var k2: int = int(arg)
-			if k2 >= 0 and k2 < world.augments.size():
-				var a2: String = world.augments[k2]
-				world.augments.remove_at(k2)
-				list_picked = -1                  # (the rows below it move up)
-				world._money(int(ShipData.AUGMENTS[a2]["price"]) / 2, "Sold an augment")
-				world.sfx("coin")
-				status = "Sold the %s." % str(ShipData.AUGMENTS[a2]["name"]).to_lower()
-		"repair1", "repairall":
-			_repair(action == "repairall")
-		"leave":
-			_leave()
+		"o":
+			if i < 0 or i >= world.augments.size():
+				return
+			var a2: String = str(world.augments[i])
+			world.augments.remove_at(i)
+			world._money(int(ShipData.AUGMENTS[a2]["price"]) / 2, "Sold an augment")
+			world.sfx("coin")
+			status = "Sold the %s." % str(ShipData.AUGMENTS[a2]["name"]).to_lower()
+			pick = ""
+		"s":
+			var offers: Array = _system_offers()
+			if i < 0 or i >= offers.size():
+				return
+			if _pay(int(offers[i][2]), "Store fitting"):
+				var u: Dictionary = world._ups()
+				u["systems"][offers[i][0]] = int(offers[i][1]) + 1
+				status = "%s fitted: level %d." % [str(ShipData.SYSTEM_LABELS[offers[i][0]]), int(offers[i][1]) + 1]
+				pick = ""                      # (the offers move: that system's next level, or gone)
+		"g":
+			var before: Array = _goods()
+			if i < 0 or i >= before.size():
+				return
+			var item_id: String = str(before[i][0])
+			_trade(i, all)
+			var after: Array = _goods()
+			if i >= after.size() or str(after[i][0]) != item_id:
+				pick = ""                      # sold the last of it: the tiles after it move up
 
 
 func _trade(i: int, all: bool) -> void:
@@ -244,47 +354,6 @@ func _pay(price: int, ledger: String) -> bool:
 	return true
 
 
-func _deal() -> void:
-	var slots: Array = _slots()
-	if picked < 0 or picked >= slots.size():
-		return
-	var wid: String = slots[picked][0]
-	var price: int = slots[picked][1]
-	var mine: Array = world.ship_weapons
-	if selling and slots[picked].size() > 2:
-		world.weapon_stock.erase(wid)
-		world._money(price, "Sold at a store")
-		world.sfx("coin")
-		status = "Sold the %s from your hold for %d Scrip." % [str(ShipData.WEAPONS[wid]["name"]), price]
-		picked = -1
-		return
-	if selling:
-		var count := 0
-		for w in mine:
-			if str(w) != "":
-				count += 1
-		if count <= 1:
-			status = "Keep at least one weapon."
-			world.sfx("deny")
-			return
-		mine[mine.find(wid)] = ""
-		world._money(price, "Sold at a store")
-		world.sfx("coin")
-		status = "Sold the %s for %d Scrip." % [str(ShipData.WEAPONS[wid]["name"]), price]
-		picked = -1
-	else:
-		var free: int = mine.find("")
-		if not _pay(price, "Store"):
-			return
-		if free < 0:
-			# no free mount: it goes in the hold, to fit at Freya's bench or Upgrade ship (2 Dec)
-			world.weapon_stock.append(wid)
-			status = "No free mount, so the %s goes in your hold. Fit it under Upgrade ship, Weapons." % str(ShipData.WEAPONS[wid]["name"])
-			return
-		mine[free] = wid
-		status = "The %s is fitted in weapon slot %d." % [str(ShipData.WEAPONS[wid]["name"]), free + 1]
-
-
 func _repair(all: bool) -> void:
 	var full: int = world._hull_max()
 	var missing: int = full - int(world.ship_hull)
@@ -304,234 +373,6 @@ func _repair(all: bool) -> void:
 	status = "Patched %d hull. Hull %d of %d." % [n, int(world.ship_hull), full]
 
 
-# ---------------------------------------------------------------- drawing
-
-func _paint() -> void:
-	var s := screen
-	s.case_fill(str(stock.get("name", "Store")))
-	s.shift(((s.page - ShipScreen.DESIGN) / 2.0).floor() + Vector2(0, -16))
-	for i in range(TABS.size()):
-		s.button("tab/%d" % i, Rect2(56 + i * 90, 54, 88, 24), str(TABS[i]), tab == i, "micro")
-	s.button("mode", Rect2(600, 54, 112, 24), "Selling" if selling else "Buying", selling)
-	var slots: Array = _slots()
-	if TABS[tab] in LIST_TABS:
-		_paint_list()
-	for k in range(SLOTS_SHOWN if not TABS[tab] in LIST_TABS else 0):
-		var r := Rect2(56 + k * 104, 84, 98, 112)
-		if k >= slots.size():
-			s.frame(r, Color("ece9e0"), Color("d0c9bb"), Color("f4f2ec"), Color("dcd7cc"))
-			continue
-		_paint_slot(k, slots[k], r)
-	if slots.is_empty() and (not TABS[tab] in LIST_TABS or _list().is_empty()):
-		var y: float = 128.0
-		for ln in s.wrap_lines(_empty_text(), 380, "label"):
-			s.text_center(262, y, ln, "label", MUTED)
-			y += 16.0
-	_paint_details(slots)
-	_paint_supplies()
-	_paint_repair()
-	s.shift(s.bottom_left())
-	s.status(status)
-	s.shift(s.bottom_right())
-	s.solid_button("leave", Rect2(625, 388, 82, 22), "Leave")
-	s.shift(Vector2.ZERO)
-
-
-func _paint_slot(k: int, slot: Array, r: Rect2) -> void:
-	var s := screen
-	var wid: String = slot[0]
-	var mine: bool = k == picked
-	s.frame(r, Color("f8f6ef") if mine else Color("f0ede4"), ORANGE if mine else Color("bdb4a5"))
-	if mine:
-		s.outline(r, ORANGE, 2.0)
-	var pic := Rect2(r.position + Vector2(25, 10), Vector2(48, 48))
-	var pic_path := "res://art/ships/store/%s.png" % wid
-	if not ResourceLoader.exists(pic_path):
-		pic_path = "res://art/ships/store/%s.png" % ShipData.weapon_art(wid)      # a variant: its base's picture
-	if ResourceLoader.exists(pic_path):
-		s.texture(load(pic_path), pic)
-	else:
-		s.rect(Rect2(pic.position + Vector2(2, 18), Vector2(32, 12)), Color("8a8e9c"))
-		s.outline(Rect2(pic.position + Vector2(2, 18), Vector2(32, 12)), Color("3a3e48"))
-		s.rect(Rect2(pic.position + Vector2(34, 21), Vector2(12, 6)), ShipData.WEAPONS[wid]["color"])
-	s.text_fit(r.position.x + 6, r.position.y + 74, r.size.x - 12, str(ShipData.WEAPONS[wid]["name"]), "label", INK)
-	s.text(r.position.x + 6, r.position.y + 90, "%s%d SCRIP" % ["+" if selling else "", int(slot[1])], "micro", OCHRE)
-	var cost: int = int(ShipData.WEAPONS[wid]["power"])
-	var px0: float = r.end.x - 6 - cost * 7.0 + 2
-	s.img("i_bolt", Rect2(px0 - 12, r.position.y + 94, 9, 9), OCHRE)
-	s.pips(px0, r.position.y + 94, cost, cost, 5.0, 9.0, 2.0)
-	if s.hovering(r) and not mine:
-		s.outline(r, ORANGE)
-	s.hit("slot/%d" % k, r)
-
-
-# The list tabs (23 Nov): trade goods, system levels for Scrip, and augments. Two columns of six rows: icon, name,
-# price, and buttons. Each row: [label, price text, icon item id or "", [[click id, button text, enabled]...]].
-const LIST_TABS := ["Trade goods", "Systems", "Augments"]
-
-func _list() -> Array:
-	var out: Array = []
-	match TABS[tab]:
-		"Trade goods":
-			var goods: Array = _goods()
-			for i in goods.size():
-				var g: Array = goods[i]
-				var label: String = "%s (%d)" % [str(ItemData.ITEMS[g[0]]["name"]) if ItemData.ITEMS.has(g[0]) else str(g[0]), int(g[2])]
-				var buttons: Array = [["good/%d" % i, "Sell", true], ["goodall/%d" % i, "All", true]] if selling \
-						else [["good/%d" % i, "Buy", int(world.credits) >= int(g[1])]]
-				out.append([label, "%s%d" % ["+" if selling else "", int(g[1])], str(g[0]), buttons])
-		"Systems":
-			if not selling:
-				var sysl: Array = _system_offers()
-				for i in sysl.size():
-					var o: Array = sysl[i]
-					out.append(["%s %d>%d" % [str(ShipData.SYSTEM_LABELS[o[0]]), int(o[1]), int(o[1]) + 1], str(o[2]), "",
-						[["sysbuy/%d" % i, "Fit", int(world.credits) >= int(o[2])]]])
-		"Augments":
-			if selling:
-				for i in world.augments.size():
-					var a: String = world.augments[i]
-					out.append([str(ShipData.AUGMENTS[a]["name"]), "+%d" % (int(ShipData.AUGMENTS[a]["price"]) / 2), "",
-						[["augsell/%d" % i, "Sell", true]]])
-			else:
-				var mine: Array = world.augments
-				for a in stock.get("augments", []):
-					var price: int = int(round(int(ShipData.AUGMENTS[a]["price"]) * float(stock.get("markup", 1.0))))
-					var owned: bool = mine.has(a)
-					out.append([str(ShipData.AUGMENTS[a]["name"]), "OWNED" if owned else str(price), "",
-						[["augbuy/" + str(a), "Buy", not owned and int(world.credits) >= price and mine.size() < ShipData.AUGMENT_SLOTS]]])
-	return out
-
-
-# System levels a store fits for Scrip alone (no parts), at a markup: [system, level now, price]. The flying ship's.
-func _system_offers() -> Array:
-	var out: Array = []
-	var d: Dictionary = world._ship_def()
-	for key in ShipData.SYSTEM_UPGRADES:
-		if not (d["systems"] as Dictionary).has(key):
-			continue
-		var lv: int = int(d["systems"][key][0])
-		if lv >= ShipData.system_max(key, world._flag("shipyard")):
-			continue
-		var cost: Array = ShipData.system_cost(key, lv + 1)
-		var parts := 0
-		for item in cost[1]:
-			parts += int(ShipData.TRADE_VALUE.get(item, 30)) * int(cost[1][item])
-		out.append([key, lv, int(round((int(cost[0]) + parts) * 1.6 * float(stock.get("markup", 1.0))))])
-	return out
-
-
-func _paint_list() -> void:
-	var s := screen
-	var rows: Array = _list()
-	var tex: Texture2D = world.items_tex
-	for i in range(mini(12, rows.size())):
-		var row: Array = rows[i]
-		var r := Rect2(56 + (i / 6) * 208, 84 + (i % 6) * 19, 204, 17)
-		# the whole row picks it (its buttons, drawn after, still buy or sell); the picked row is shaded like a tab
-		s.hit("lpick/%d" % i, r)
-		if i == list_picked:
-			s.frame(r, Color("f3dcc4"), OCHRE)
-		else:
-			s.frame(r, Color("f0ede4"), Color("d0c9bb"))
-			if s.hovering(r):
-				s.outline(r, Color("c9a78a"))
-		var tx: float = r.position.x + 6
-		if tex != null and str(row[2]) != "" and ItemData.ITEMS.has(row[2]):
-			var cell: int = tex.get_height()
-			s.texture(tex, Rect2(r.position + Vector2(2, 1), Vector2(15, 15)), Rect2(int(ItemData.ITEMS[row[2]]["icon"]) * cell, 0, cell, cell))
-			tx = r.position.x + 20
-		var buttons: Array = row[3]
-		var bw: float = 0.0
-		for b in buttons:
-			bw += 38.0
-		s.text_fit(tx, r.position.y + 4, r.end.x - bw - tx - 40, str(row[0]), "micro", INK)
-		s.text_right(r.end.x - bw - 4, r.position.y + 4, str(row[1]), "micro", OCHRE)
-		var bx: float = r.end.x - bw
-		for b in buttons:
-			s.button("%s@%d" % [str(b[0]), i], Rect2(bx, r.position.y + 1, 36, 15), str(b[1]), false, "micro", bool(b[2]))
-			bx += 38.0
-
-
-# The picked row on a list tab: what it is, what it does, and what it costs here.
-func _paint_list_details(r: Rect2) -> void:
-	var s := screen
-	var title := ""
-	var facts: Array = []          # short lines in capitals, under the heading
-	var about := ""
-	match TABS[tab]:
-		"Trade goods":
-			var g: Array = _goods()[list_picked]
-			var it: Dictionary = ItemData.ITEMS.get(g[0], {})
-			title = str(it.get("name", g[0]))
-			facts = [("SELLS FOR %d" if selling else "COSTS %d") % int(g[1]), "YOU HAVE %d" % int(g[2])]
-			about = str(it.get("desc", ""))
-		"Systems":
-			var o: Array = _system_offers()[list_picked]
-			title = str(ShipData.SYSTEM_LABELS[o[0]])
-			facts = ["LEVEL %d TO %d" % [int(o[1]), int(o[1]) + 1], "COSTS %d, NO PARTS" % int(o[2])]
-			about = str(ShipData.SYSTEM_ABOUT.get(o[0], ""))
-		"Augments":
-			var a: String = str(world.augments[list_picked] if selling else stock.get("augments", [])[list_picked])
-			var aug: Dictionary = ShipData.AUGMENTS[a]
-			title = str(aug["name"])
-			if selling:
-				facts = ["SELLS FOR %d" % (int(aug["price"]) / 2)]
-			else:
-				facts = ["COSTS %d" % int(round(int(aug["price"]) * float(stock.get("markup", 1.0))))]
-				if world.augments.has(a):
-					facts.append("ALREADY ON YOUR SHIP")
-			facts.append("AUGMENTS: %d OF %d" % [world.augments.size(), ShipData.AUGMENT_SLOTS])
-			about = str(aug["desc"])
-	s.panel(r, "blaster", title)
-	for i in range(facts.size()):
-		s.text(486, 112 + i * 14, str(facts[i]), "micro", OCHRE if i == 0 else INK)
-	s.wrap_text(486, 112 + facts.size() * 14 + 8, 219, about, "label", MUTED)
-
-
-func _paint_details(slots: Array) -> void:
-	var s := screen
-	var r := Rect2(476, 84, 239, 200)
-	if TABS[tab] in LIST_TABS and list_picked >= 0 and list_picked < _list().size():
-		_paint_list_details(r)
-		return
-	if TABS[tab] in LIST_TABS:
-		s.panel(r, "blaster", str(TABS[tab]))
-		var hint: String = ""
-		match TABS[tab]:
-			"Trade goods":
-				hint = "Sell salvage from your bag. This store pays %s." % _pay_words() if selling \
-						else "Goods for the station: parts for ship repairs and machines. Switch to Selling to sell your salvage here."
-			"Systems":
-				hint = "Out here they'll fit a system level for Scrip alone, no parts, at a steep price. Freya does it cheaper with parts. Click one to see what it does." \
-						if not selling else "Nothing to sell here."
-			"Augments":
-				hint = "Small fittings that stay on your ship: %d at most (you have %d). They sell back for half.\n\nClick one to see what it does." % [ShipData.AUGMENT_SLOTS, world.augments.size()]
-		s.wrap_text(486, 114, 219, hint, "label", MUTED)
-		return
-	if picked < 0 or picked >= slots.size():
-		s.panel(r, "blaster", "Details")
-		s.wrap_text(486, 114, 219, "Pick something to see it here.", "label", MUTED)
-		return
-	var wid: String = slots[picked][0]
-	var w: Dictionary = ShipData.WEAPONS[wid]
-	s.panel(r, "blaster", str(w["name"]))
-	var lines := [
-		"%s, NEEDS %d POWER" % [str(w.get("type", "weapon")).to_upper(), int(w["power"])],
-		"%d SHOT%s OF %d DAMAGE" % [int(w["shots"]), "S" if int(w["shots"]) > 1 else "", int(w["damage"])],
-		"CHARGES IN %.0f SECONDS" % float(w["charge"]),
-	]
-	if ShipData.effect_words(w) != "":
-		lines.append(ShipData.effect_words(w))
-	for i in range(lines.size()):
-		s.text(486, 112 + i * 14, str(lines[i]), "micro", OCHRE if i == 3 else INK)
-	var about: Array = s.wrap_lines(str(w.get("about", "")), 219, "label")
-	var top: float = 112.0 + lines.size() * 14.0 + 6.0
-	for i in range(mini(4 if lines.size() <= 3 else 3, about.size())):
-		s.text(486, top + i * 16, about[i], "label", MUTED)
-	s.solid_button("deal", Rect2(486, 250, 219, 24), ("Sell for %d" if selling else "Buy for %d") % int(slots[picked][1]))
-
-
 func _pay_words() -> String:
 	var all: float = float((stock.get("buys", {}) as Dictionary).get("*", 1.0))
 	if all >= 1.4:
@@ -543,28 +384,412 @@ func _pay_words() -> String:
 	return "about what Bram does, more for some things" if (stock.get("buys", {}) as Dictionary).size() > 1 else "about what Bram does"
 
 
+# ---------------------------------------------------------------- drawing
+
+func _paint() -> void:
+	var s := screen
+	s.case_fill(str(stock.get("name", "Store")))
+	s.shift(((s.page - ShipScreen.DESIGN) / 2.0).floor() + Vector2(0, -16))
+	hover_key = ""
+	s.button("mode/0", Rect2(56, 54, 68, 24), "Buy", not selling, "strong")
+	s.button("mode/1", Rect2(128, 54, 68, 24), "Sell", selling, "strong")
+	var names: Array = PAGES[1 if selling else 0]
+	for i in range(names.size()):
+		s.button("page/%d" % i, Rect2(202 + i * 170, 54, 166, 24), str(names[i]), page == i)
+	_paint_scrip()
+	_paint_supplies()
+	_paint_hull()
+	_paint_your_ship()
+	if not selling and page == 0:
+		_paint_buy_weapons()
+		_paint_buy_augments()
+	elif not selling:
+		_paint_offers()
+		_paint_goods(Rect2(202, 238, 336, 144))
+	elif page == 0:
+		_paint_sell_guns()
+	else:
+		_paint_goods(Rect2(202, 84, 336, 152))
+		s.panel(Rect2(202, 242, 336, 140), "map", "This store")
+		s.wrap_text(212, 270, 316, "%s pays %s for salvage. Systems can't be sold back.\n\nWhat Bram buys on the station sells here too; the shipping crate at home pays Bram's prices." % [str(stock.get("name", "This store")), _pay_words()], "label", MUTED, 16.0)
+	_paint_description()
+	s.shift(s.bottom_left())
+	s.status(status)
+	s.shift(s.bottom_right())
+	s.solid_button("leave", Rect2(625, 388, 82, 22), "Leave")
+	s.shift(Vector2.ZERO)
+
+
+func _paint_scrip() -> void:
+	var s := screen
+	s.frame(Rect2(544, 54, 171, 24), Color("f8f6ef"))
+	s.img("i_scrip", Rect2(550, 58, 16, 16), OCHRE)
+	s.text(570, 58, _commas(int(world.credits)), "strong", INK)
+	s.text_right(709, 62, "SCRIP", "micro", MUTED)
+
+
 func _paint_supplies() -> void:
 	var s := screen
-	s.panel(Rect2(56, 202, 412, 82), "bolt", "Supplies")
-	var rows := [["Fuel cell", "fuel", int(stock.get("fuel", 6)), int(world.fuel)],
-		["Missile", "missiles", int(stock.get("missiles", 12)), int(world.missiles)],
-		["Drone part", "parts", int(stock.get("drone_parts", 10)), int(world.drone_parts)]]
+	s.panel(Rect2(56, 84, 140, 112), "bolt", "Supplies")
+	var rows := [["Fuel", "power", "fuel", int(world.fuel), int(stock.get("fuel", 6))],
+		["Missiles", "blaster", "missiles", int(world.missiles), int(stock.get("missiles", 12))],
+		["Drone parts", "tool", "parts", int(world.drone_parts), int(stock.get("drone_parts", 10))]]
 	for i in range(rows.size()):
-		var y: float = 228.0 + i * 18.0
-		s.text(66, y, str(rows[i][0]), "label", INK)
-		s.text(170, y + 2, "YOU HAVE %d" % int(rows[i][3]), "micro", MUTED)
-		s.button(str(rows[i][1]), Rect2(360, y - 1, 100, 17), "Buy 1: %d" % int(rows[i][2]), false, "micro")
+		var y: float = 110.0 + i * 28.0
+		s.img("i_" + str(rows[i][1]), Rect2(62, y + 2, 14, 14), OCHRE)
+		s.text(81, y, str(rows[i][0]), "label", INK)
+		s.text(81, y + 13, "YOU HAVE %d" % int(rows[i][3]), "micro", MUTED)
+		var price: int = int(rows[i][4])
+		var b := Rect2(150, y + 1, 40, 22)
+		s.button(str(rows[i][2]), b, "", false, "micro", int(world.credits) >= price)
+		Cards.price_tag(s, b.end.x - 6, b.position.y + 7, str(price), OCHRE if int(world.credits) >= price else GREY)
 
 
-func _paint_repair() -> void:
+func _paint_hull() -> void:
 	var s := screen
-	s.panel(Rect2(56, 290, 659, 92), "power", "Hull repair")
+	s.panel(Rect2(56, 202, 140, 96), "power", "Hull")
 	var full: int = world._hull_max()
 	var hull: int = int(world.ship_hull)
+	s.text(64, 228, "HULL %d / %d" % [hull, full], "micro", INK if hull >= full else BAD)
+	var per_row: int = 15
+	var w: float = 6.0
+	if full > 30:                               # a big hull: thinner bars, still two rows
+		per_row = ceili(full / 2.0)
+		w = maxf(2.0, floorf(120.0 / per_row) - 2.0)
+	for i in range(full):
+		var r := Rect2(64 + (i % per_row) * (w + 2.0), 242 + (i / per_row) * 11, w, 9)
+		s.rect(r, ShipScreen.PIP_ON if i < hull else ShipScreen.PIP_OFF)
+		s.outline(r, Color("4d5a4e") if i < hull else Color("bdb4a5"))
 	var each: int = int(stock.get("repair", 8))
-	s.text(66, 320, "HULL %d / %d" % [hull, full], "micro", INK if hull >= full else Color("a43a2a"))
-	s.pips(150, 319, full, hull, 5.0, 9.0, 2.0, ShipScreen.PIP_RED if hull * 3 <= full else ShipScreen.PIP_ON)
 	var missing: int = maxi(0, full - hull)
-	s.button("repair1", Rect2(66, 340, 150, 24), "Repair 1: %d" % each, false, "label", missing > 0)
-	s.button("repairall", Rect2(224, 340, 150, 24), "Repair all: %d" % (each * missing), false, "label", missing > 0)
-	s.text(400, 320, "SCRIP %d   FUEL %d   MISSILES %d   PARTS %d" % [int(world.credits), int(world.fuel), int(world.missiles), int(world.drone_parts)], "micro", INK)
+	s.button("repair1", Rect2(62, 268, 58, 22), "FIX 1  %d" % each, false, "micro", missing > 0)
+	s.button("repairall", Rect2(124, 268, 66, 22), "ALL  %d" % (each * missing), false, "micro", missing > 0)
+
+
+# What you have now: the guns on your mounts (numbered), the hold and your augments.
+func _paint_your_ship() -> void:
+	var s := screen
+	s.panel(Rect2(56, 304, 140, 78), "system", "Your ship")
+	var guns: Array = world.ship_weapons
+	var n: int = guns.size()
+	var bw: float = minf(29.0, floorf((126.0 - (n - 1) * 3.0) / maxf(1.0, n)))
+	for i in range(n):
+		var b := Rect2(63 + i * (bw + 3.0), 332, bw, 24)
+		if str(guns[i]) != "":
+			s.frame(b, Color("f8f6ef"), Color("bdb4a5"))
+			var tex: Texture2D = Cards.gun_texture(str(guns[i]))
+			if tex != null:
+				var g: float = minf(24.0, bw)
+				s.texture(tex, Rect2(b.position + Vector2(floorf((bw - g) / 2.0), 0), Vector2(g, g)))
+		else:
+			Cards.empty_slot(s, b)
+		s.text(b.position.x + 2, b.position.y + 1, str(i + 1), "micro", MUTED)
+	s.text(64, 362, "HOLD %d   AUGMENTS %d/%d" % [world.weapon_stock.size(), world.augments.size(), ShipData.AUGMENT_SLOTS], "micro", MUTED)
+
+
+func _paint_buy_weapons() -> void:
+	var s := screen
+	var ws: Array = _weapons_for_sale()
+	s.panel(Rect2(202, 84, 336, 192), "blaster", "Weapons")
+	s.text_right(530, 92, "%d FOR SALE" % ws.size() if not ws.is_empty() else "SOLD OUT", "micro", MUTED)
+	for i in range(WEAPON_CARDS):
+		var r := Rect2(208 + (i % 3) * 110, 108 + (i / 3) * 84, 106, 80)
+		if i >= ws.size():
+			Cards.empty_slot(s, r, "SOLD OUT" if i == ws.size() and ws.size() < WEAPON_CARDS else "")
+			continue
+		var wid: String = str(ws[i])
+		var own: Array = _owned(wid)
+		var label: String = "FITTED" if int(own[0]) > 0 else ("IN HOLD" if int(own[1]) > 0 else "")
+		var key := "w/%d" % i
+		if Cards.weapon_card(s, r, wid, _commas(_weapon_price(wid)), label, pick == key):
+			hover_key = key
+		s.hit("card/" + key, r)
+
+
+func _paint_buy_augments() -> void:
+	var s := screen
+	var augs: Array = stock.get("augments", [])
+	s.panel(Rect2(202, 282, 336, 100), "system", "Augments")
+	s.text_right(530, 290, "YOU HAVE %d OF %d" % [world.augments.size(), ShipData.AUGMENT_SLOTS], "micro", MUTED)
+	for i in range(AUG_CARDS):
+		var r := Rect2(208 + i * 110, 306, 106, 70)
+		if i >= augs.size():
+			Cards.empty_slot(s, r, "NONE TODAY" if augs.is_empty() and i == 1 else "")
+			continue
+		var a: String = str(augs[i])
+		var key := "a/%d" % i
+		if Cards.card(s, r, pick == key):
+			hover_key = key
+		_aug_badge(Rect2(r.position.x + 39, r.position.y + 4, 28, 28), a)
+		s.text_fit(r.position.x + 5, r.position.y + 36, r.size.x - 10, str(ShipData.AUGMENTS[a]["name"]), "label", INK)
+		if world.augments.has(a):
+			s.text_center(r.get_center().x, r.position.y + 54, "ON YOUR SHIP", "micro", MUTED)
+		else:
+			Cards.price_tag(s, r.get_center().x + s.width(str(_aug_price(a)), "micro") / 2.0 + 6, r.position.y + 54, str(_aug_price(a)))
+		s.hit("card/" + key, r)
+
+
+# An augment's badge: a small dark plate with a mark (augments have no pictures yet).
+func _aug_badge(r: Rect2, a: String) -> void:
+	var s := screen
+	s.frame(r, Color("3d4946"), Color("343b35"), Color("71806b"), Color("2c332f"))
+	var marks := ["tool", "power", "bolt", "system", "armor", "craft"]
+	var keys: Array = ShipData.AUGMENTS.keys()
+	s.img("i_" + str(marks[maxi(0, keys.find(a)) % marks.size()]), Rect2(r.position + Vector2(6, 6), Vector2(16, 16)), ShipScreen.SCOPE_TEXT)
+
+
+func _paint_offers() -> void:
+	var s := screen
+	var offers: Array = _system_offers()
+	s.panel(Rect2(202, 84, 336, 148), "system", "Systems")
+	s.text_right(530, 92, "A LEVEL FOR SCRIP, NO PARTS", "micro", MUTED)
+	if offers.is_empty():
+		s.wrap_text(212, 116, 316, "Every system on your ship is as good as it gets here.", "label", MUTED, 16.0)
+	var icons: Texture2D = _icons
+	for i in range(mini(OFFER_ROWS, offers.size())):
+		var o: Array = offers[i]
+		var r := Rect2(208 + (i % 2) * 165, 108 + (i / 2) * 30, 161, 28)
+		var key := "s/%d" % i
+		if Cards.card(s, r, pick == key):
+			hover_key = key
+		Cards.system_icon(s, icons, str(o[0]), Rect2(r.position + Vector2(5, 5), Vector2(18, 18)))
+		s.text(r.position.x + 28, r.position.y + 1, str(ShipData.SYSTEM_LABELS[o[0]]), "label", INK)
+		var mx: int = ShipData.system_max(str(o[0]), world._flag("shipyard"))
+		s.pips(r.position.x + 28, r.position.y + 17, mini(mx, 8), int(o[1]), 5.0, 7.0, 2.0)
+		Cards.price_tag(s, r.end.x - 6, r.position.y + 16, str(int(o[2])))
+		s.hit("card/" + key, r)
+
+
+func _paint_goods(box: Rect2) -> void:
+	var s := screen
+	var goods: Array = _goods()
+	s.panel(box, "inventory", "Salvage they buy" if selling else "Trade goods")
+	s.text_right(box.end.x - 8, box.position.y + 8, ("YOU HAVE %d KINDS" if selling else "THEY SELL %d") % goods.size(), "micro", MUTED)
+	var tex: Texture2D = world.items_tex
+	for i in range(GOOD_TILES):
+		var r := Rect2(box.position.x + 6 + (i % 5) * 66, box.position.y + 24 + (i / 5) * 60, 62, 58)
+		if i >= goods.size():
+			Cards.empty_slot(s, r)
+			continue
+		var g: Array = goods[i]
+		var key := "g/%d" % i
+		if Cards.card(s, r, pick == key):
+			hover_key = key
+		Cards.item_icon(s, tex, str(g[0]), Rect2(r.position + Vector2(19, 3), Vector2(24, 24)))
+		var nm: String = str(ItemData.ITEMS[g[0]]["name"]).to_upper() if ItemData.ITEMS.has(g[0]) else str(g[0]).to_upper()
+		var lines: Array = s.wrap_lines(nm, 56, "micro")
+		for k in range(mini(2, lines.size())):
+			s.text(r.position.x + 4, r.position.y + 29 + k * 9, str(lines[k]), "micro", INK)
+		Cards.price_tag(s, r.position.x + 14 + s.width(str(int(g[1])), "micro"), r.end.y - 11, str(int(g[1])))
+		s.text_right(r.end.x - 4, r.end.y - 11, "x%d" % int(g[2]), "micro", MUTED)
+		s.hit("card/" + key, r)
+
+
+func _paint_sell_guns() -> void:
+	var s := screen
+	var guns: Array = world.ship_weapons
+	var n: int = maxi(1, guns.size())
+	s.panel(Rect2(202, 84, 336, 108), "blaster", "On your mounts")
+	s.text_right(530, 92, "THE LAST GUN STAYS", "micro", MUTED)
+	var cw: float = floorf((324.0 - (n - 1) * 4.0) / n)
+	for i in range(guns.size()):
+		var r := Rect2(208 + i * (cw + 4.0), 108, cw, 80)
+		var wid: String = str(guns[i])
+		if wid == "" or not ShipData.WEAPONS.has(wid):
+			Cards.empty_slot(s, r, "MOUNT %d" % (i + 1), "EMPTY")
+			continue
+		var key := "m/%d" % i
+		if Cards.weapon_card(s, r, wid, "+%d" % (int(ShipData.WEAPONS[wid].get("price", 0)) / 2), "MOUNT %d" % (i + 1), pick == key):
+			hover_key = key
+		s.hit("card/" + key, r)
+	# the hold, three at a time
+	var hold: Array = world.weapon_stock
+	var pages: int = maxi(1, ceili(hold.size() / float(HOLD_CARDS)))
+	hold_page = clampi(hold_page, 0, pages - 1)
+	s.panel(Rect2(202, 198, 336, 108), "inventory", "In the hold")
+	s.text_right(470 if pages > 1 else 530, 206, "%d GUN%s" % [hold.size(), "" if hold.size() == 1 else "S"], "micro", MUTED)
+	if pages > 1:
+		s.button("holdpage/-1", Rect2(476, 202, 18, 16), "<", false, "micro", hold_page > 0)
+		s.text_center(504, 206, "%d/%d" % [hold_page + 1, pages], "micro", MUTED)
+		s.button("holdpage/1", Rect2(514, 202, 18, 16), ">", false, "micro", hold_page < pages - 1)
+	for k in range(HOLD_CARDS):
+		var j: int = hold_page * HOLD_CARDS + k
+		var r := Rect2(208 + k * 110, 222, 106, 80)
+		if j >= hold.size() or not ShipData.WEAPONS.has(str(hold[j])):
+			Cards.empty_slot(s, r, "EMPTY" if hold.is_empty() and k == 1 else "")
+			continue
+		var key := "h/%d" % j
+		if Cards.weapon_card(s, r, str(hold[j]), "+%d" % (int(ShipData.WEAPONS[hold[j]].get("price", 0)) / 2), "", pick == key):
+			hover_key = key
+		s.hit("card/" + key, r)
+	# your augments
+	s.panel(Rect2(202, 312, 336, 70), "system", "Augments")
+	s.text_right(530, 320, "SELL FOR HALF", "micro", MUTED)
+	for i in range(ShipData.AUGMENT_SLOTS):
+		var r := Rect2(208 + i * 110, 336, 106, 40)
+		if i >= world.augments.size():
+			Cards.empty_slot(s, r, "EMPTY SLOT")
+			continue
+		var a: String = str(world.augments[i])
+		var key := "o/%d" % i
+		if Cards.card(s, r, pick == key):
+			hover_key = key
+		s.text_fit(r.position.x + 5, r.position.y + 4, r.size.x - 10, str(ShipData.AUGMENTS[a]["name"]), "label", INK)
+		s.text_center(r.get_center().x, r.position.y + 24, "+%d" % (int(ShipData.AUGMENTS[a]["price"]) / 2), "micro", OCHRE)
+		s.hit("card/" + key, r)
+
+
+# ---------------------------------------------------------------- the description panel
+
+func _paint_description() -> void:
+	var s := screen
+	var r := Rect2(544, 84, 171, 298)
+	var key: String = hover_key if hover_key != "" else pick
+	var kind: String = key.get_slice("/", 0) if key != "" else ""
+	var i: int = int(key.get_slice("/", 1)) if key != "" else -1
+	match kind:
+		"w", "m", "h":
+			var wid := ""
+			if kind == "w" and i < _weapons_for_sale().size():
+				wid = str(_weapons_for_sale()[i])
+			elif kind == "m" and i < world.ship_weapons.size():
+				wid = str(world.ship_weapons[i])
+			elif kind == "h" and i < world.weapon_stock.size():
+				wid = str(world.weapon_stock[i])
+			if wid != "" and ShipData.WEAPONS.has(wid):
+				_describe_weapon(r, kind, i, wid)
+				return
+		"a", "o":
+			var a := ""
+			if kind == "a" and i < (stock.get("augments", []) as Array).size():
+				a = str(stock["augments"][i])
+			elif kind == "o" and i < world.augments.size():
+				a = str(world.augments[i])
+			if a != "":
+				_describe_augment(r, kind, a)
+				return
+		"s":
+			var offers: Array = _system_offers()
+			if i < offers.size():
+				_describe_offer(r, offers[i])
+				return
+		"g":
+			var goods: Array = _goods()
+			if i < goods.size():
+				_describe_good(r, goods[i])
+				return
+	# nothing picked: what this page is for
+	var y: float = Cards.describe_panel(s, r, "inventory", str(stock.get("name", "Store")))
+	var hint := "Point at anything to read about it. Click a card to pick it, then the button here; or click it twice."
+	if selling and page == 0:
+		hint = "Your guns, on their mounts and in the hold, and your augments. Everything sells for half what it cost new. Keep one gun fitted."
+	elif selling:
+		hint = "This store pays %s for salvage." % _pay_words()
+	elif page == 1:
+		hint = "Out here they'll fit a system level for Scrip alone, no parts, at a steep price. Freya does it cheaper with parts.\n\nTrade goods are parts for ship repairs and machines."
+	Cards.wrap_upto(s, 553, y + 2, 153, hint, r.end.y - 8)
+
+
+func _describe_weapon(r: Rect2, kind: String, i: int, wid: String) -> void:
+	var s := screen
+	var wd: Dictionary = ShipData.WEAPONS[wid]
+	var y: float = Cards.describe_panel(s, r, "blaster", str(wd["name"]))
+	var sc: Rect2 = Cards.describe_scope(s, r, y)
+	var tex: Texture2D = Cards.gun_texture(wid)
+	if tex != null:
+		s.texture(tex, Rect2(sc.get_center() - Vector2(24, 24), Vector2(48, 48)))
+	y = Cards.weapon_stats(s, 553, sc.end.y + 6, wd) + 2.0
+	Cards.rule(s, r, y)
+	var own: Array = _owned(wid)
+	var foot := ""
+	var button := ""
+	var enabled := true
+	match kind:
+		"w":
+			var free: int = world.ship_weapons.find("")
+			foot = "YOU HAVE %d   %s" % [int(own[0]) + int(own[1]), "A FREE MOUNT" if free >= 0 else "GOES IN THE HOLD"]
+			button = "Buy for %d" % _weapon_price(wid)
+			enabled = int(world.credits) >= _weapon_price(wid)
+		"m":
+			foot = "ON MOUNT %d" % (i + 1)
+			button = "Sell for %d" % (int(wd.get("price", 0)) / 2)
+			if _fitted_count() <= 1:
+				button = "Your last gun stays"
+				enabled = false
+		"h":
+			foot = "IN YOUR HOLD, NOT FITTED"
+			button = "Sell for %d" % (int(wd.get("price", 0)) / 2)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(wd.get("about", "")), r.end.y - 56)
+	s.text_fit(553, r.end.y - 50, 153, foot, "micro", MUTED)
+	s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), button, enabled)
+
+
+func _describe_augment(r: Rect2, kind: String, a: String) -> void:
+	var s := screen
+	var aug: Dictionary = ShipData.AUGMENTS[a]
+	var y: float = Cards.describe_panel(s, r, "system", str(aug["name"]))
+	var sc: Rect2 = Cards.describe_scope(s, r, y, 48)
+	_aug_badge(Rect2(sc.get_center() - Vector2(14, 14), Vector2(28, 28)), a)
+	y = sc.end.y + 8
+	s.text(553, y, "AUGMENTS: %d OF %d" % [world.augments.size(), ShipData.AUGMENT_SLOTS], "micro", INK)
+	y += 14
+	s.text(553, y, "STAYS ON WHICHEVER SHIP FLIES", "micro", MUTED)
+	y += 16
+	Cards.rule(s, r, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(aug["desc"]), r.end.y - 56)
+	if kind == "o":
+		s.text_fit(553, r.end.y - 50, 153, "ON YOUR SHIP", "micro", MUTED)
+		s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), "Sell for %d" % (int(aug["price"]) / 2))
+		return
+	var owned: bool = world.augments.has(a)
+	var full: bool = world.augments.size() >= ShipData.AUGMENT_SLOTS
+	s.text_fit(553, r.end.y - 50, 153, "ALREADY ON YOUR SHIP" if owned else ("NO FREE SLOT: SELL ONE FIRST" if full else ""), "micro", MUTED)
+	s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), "Buy for %d" % _aug_price(a),
+			not owned and not full and int(world.credits) >= _aug_price(a))
+
+
+func _describe_offer(r: Rect2, o: Array) -> void:
+	var s := screen
+	var key: String = str(o[0])
+	var lv: int = int(o[1])
+	var y: float = Cards.describe_panel(s, r, "system", "%s: %d to %d" % [str(ShipData.SYSTEM_LABELS[key]), lv, lv + 1])
+	var sc: Rect2 = Cards.describe_scope(s, r, y, 48)
+	Cards.system_icon(s, _icons, key, Rect2(sc.get_center() - Vector2(16, 16), Vector2(32, 32)), Color("8fc39a"))
+	y = sc.end.y + 8
+	s.text(553, y, "NOW %d BAR%s, NEXT +1" % [lv, "" if lv == 1 else "S"], "micro", INK)
+	y += 14
+	y = Cards.wrap_upto(s, 553, y, 153, str(ShipData.SYSTEM_EFFECTS.get(key, "")).to_upper(), y + 26, "micro", OCHRE, 12.0) + 4
+	Cards.rule(s, r, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(ShipData.SYSTEM_ABOUT.get(key, "")), r.end.y - 56)
+	s.text_fit(553, r.end.y - 50, 153, "NO PARTS NEEDED HERE", "micro", MUTED)
+	s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), "Fit for %d" % int(o[2]), int(world.credits) >= int(o[2]))
+
+
+func _describe_good(r: Rect2, g: Array) -> void:
+	var s := screen
+	var item: String = str(g[0])
+	var it: Dictionary = ItemData.ITEMS.get(item, {})
+	var y: float = Cards.describe_panel(s, r, "inventory", str(it.get("name", item)))
+	var sc: Rect2 = Cards.describe_scope(s, r, y, 56)
+	Cards.item_icon(s, world.items_tex, item, Rect2(sc.get_center() - Vector2(24, 24), Vector2(48, 48)))
+	y = sc.end.y + 8
+	s.text(553, y, ("SELLS FOR %d EACH" if selling else "COSTS %d EACH") % int(g[1]), "micro", OCHRE)
+	y += 14
+	s.text(553, y, "YOU HAVE %d" % int(g[2]), "micro", INK)
+	y += 16
+	Cards.rule(s, r, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(it.get("desc", "")), r.end.y - (64 if selling else 40))
+	if selling:
+		s.button("deal", Rect2(552, r.end.y - 62, 155, 22), "Sell 1 for %d" % int(g[1]))
+		s.solid_button("dealall", Rect2(552, r.end.y - 34, 155, 26), "Sell all %d for %d" % [int(g[2]), int(g[1]) * int(g[2])])
+	else:
+		s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), "Buy 1 for %d" % int(g[1]), int(world.credits) >= int(g[1]))
+
+
+static func _commas(n: int) -> String:
+	var t := str(absi(n))
+	var out := ""
+	while t.length() > 3:
+		out = "," + t.right(3) + out
+		t = t.left(t.length() - 3)
+	return ("-" if n < 0 else "") + t + out

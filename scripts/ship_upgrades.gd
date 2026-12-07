@@ -4,21 +4,30 @@ extends CanvasLayer
 # upgrade each"). Opens from Freya's workbench in the Shuttle Bay, from the crew board there (on the Crew tab, with
 # hirelings), or out on a flight as a field refit (no switching ships or hiring out there): the jump map's Upgrade
 # ship button, and the same button on the window after a fight or a stop where nothing attacks (30 Nov).
-#   Systems      - each system's level, bought with Scrip and salvage (ShipData.SYSTEM_UPGRADES, system_cost)
-#   Hull & tank  - reactor bars, hull plating, the fuel tank (opens rings 4 and 5), the tether (crewed ships)
-#   Crew         - who flies with you on a crewed ship: Freya and Ana at 6 hearts, hired crew, and the board
-#   Contracts    - Eshu's bounties and captures: the ones you've taken, and (at the board) new ones
-# The ship buttons along the top pick which ship you're looking at; "Fly this ship" makes it the one that launches.
+#
+# Laid out like FTL's ship screens (7 Dec; Zachary: "its hard to tell what weapons you have equiped, whats in the
+# hold ... can we make it a bit more FTL", then "looks better" on docs/mockups/space_ship_*_1080p.png):
+#   Upgrades   - each system a column of bars with its price under it (click the price to upgrade); hull plating,
+#                the fuel tank and the tether as short columns; the reactor as FTL's long row. The panel on the
+#                right says what the next bar does and costs, against what you have.
+#   Equipment  - the ship with a numbered tag on each mount; a card per mount; the hold, six at a time; your
+#                augments. Click a gun, then a mount or a hold slot, to fit it, take it off or swap two (fitting is
+#                free, here or out on a field refit). Right-click lets go of the gun you picked.
+#   Crew       - who flies with you on a crewed ship: Freya and Ana at 6 hearts, hired crew, and the board
+#   Contracts  - Eshu's bounties and captures: the ones you've taken, and (at the board) new ones
+#   Hangar     - every ship you own on one page (it replaced the < > stepper); click one to look at it on the other
+#                tabs, and Fly this ship at the bench. Not out on a field refit.
 # Freya's 8-heart perk (Master Mechanic) takes 20% off the Scrip.
 # main.gd owns the state (ship_ups, ships_owned, crew_roster...) and its helpers (_ups, _ship_def, switch_ship).
+# Cards and the description panel: scripts/space_cards.gd (shared with the store).
 
 const ShipData = preload("res://scripts/ship_data.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
 const ItemData = preload("res://scripts/item_data.gd")
+const Cards = preload("res://scripts/space_cards.gd")
 
-const TABS := ["Systems", "Hull & tank", "Weapons", "Crew", "Contracts"]
+const TABS := ["Upgrades", "Equipment", "Crew", "Contracts", "Hangar"]
 const SYS_ORDER := ["shields", "engines", "weapons", "life", "pilot", "drones", "pods", "medbay"]
-const ICON_ORDER := ["shields", "engines", "weapons", "life", "pilot", "drones", "cannon", "medbay", "crew", "doors", "sensors", "pods"]
 const INK := Color("373b36")
 const MUTED := Color("595e55")
 const OCHRE := Color("a45736")
@@ -26,14 +35,21 @@ const ORANGE := Color("ac5c36")
 const BAD := Color("a43a2a")
 const GREY := Color("a8a69e")
 const ROSTER_MAX := 4
+const HOLD_SLOTS := 6                  # the hold on the Equipment tab, a page at a time
+const HANGAR_CARDS := 8                # the hangar, a page at a time
 
 var world                          # main.gd
 var open := false
 var where := "bench"               # "bench" (Freya's workbench), "board" (the crew board), "field" (from the map),
                                    # "restore" (the covered fighter under its tarp: Freya's restoration, stage by stage)
-var tab := 0
+var tab := 0                       # index into _tabs()
 var view_ship := "starter"
-var picked := 0
+var picked := 0                    # the upgrade picked (index into _rows())
+var hover_row := -1                # the upgrade under the pointer (this frame)
+var equip_pick := ""               # the gun picked on Equipment: "m/i" on mount i, "h/j" in the hold
+var hover_equip := ""              # the gun under the pointer (this frame)
+var hold_page := 0
+var hangar_page := 0
 var status := ""
 var on_leave: Callable = Callable()
 var screen: ShipScreen
@@ -56,8 +72,11 @@ func open_at(place: String, cb: Callable = Callable()) -> void:
 	where = place
 	on_leave = cb
 	view_ship = world.active_ship
-	tab = TABS.find("Crew") if place == "board" else 0
+	tab = _tabs().find("Crew") if place == "board" else 0
 	picked = 0
+	equip_pick = ""
+	hold_page = 0
+	hangar_page = 0
 	status = {"bench": "Freya: \"Bring me parts and Scrip and I'll fit anything.\"",
 		"board": "Eshu's notice: CREW WANTED, CREW AVAILABLE. Signing fee up front.",
 		"field": "Field refit: your drone fits what you've got on board.",
@@ -90,11 +109,26 @@ func handle_input(ev: InputEvent) -> void:
 		_leave()
 
 
+# The tabs here: no Hangar out on a field refit (you fly what you launched in).
+func _tabs() -> Array:
+	return TABS.filter(func(t): return t != "Hangar") if where == "field" else TABS
+
+
+func _tab_name() -> String:
+	var t: Array = _tabs()
+	return str(t[clampi(tab, 0, t.size() - 1)])
+
+
 func _click(id: String, _p: Vector2, button: int) -> void:
-	if button != MOUSE_BUTTON_LEFT or id == "":
-		return
-	if world.dialogue.active:
+	if world.dialogue.active and button == MOUSE_BUTTON_LEFT:
 		world.dialogue.advance()
+		return
+	if button == MOUSE_BUTTON_RIGHT and _tab_name() == "Equipment" and equip_pick != "":
+		equip_pick = ""                 # right-click lets go of the picked gun
+		status = "Nothing picked."
+		world.sfx("click", 1.3, -6.0)
+		return
+	if button != MOUSE_BUTTON_LEFT or id == "":
 		return
 	var action: String = id.get_slice("/", 0)
 	var arg: String = id.get_slice("/", 1) if id.contains("/") else ""
@@ -102,24 +136,36 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		"tab":
 			tab = int(arg)
 			picked = 0
+			equip_pick = ""
 			world.sfx("click")
 		"ship":
 			view_ship = arg
 			picked = 0
+			equip_pick = ""
+			hold_page = 0
+			status = "Looking at the %s%s." % [ShipData.ship_name(view_ship).to_lower(), " (flying)" if view_ship == world.active_ship else ""]
 			world.sfx("click")
-		"shipstep":
-			# the hangar stepper (2 Dec: up to sixteen ships, too many for a row of buttons)
-			var owned: Array = world.ships_owned
-			var at: int = owned.find(view_ship)
-			view_ship = str(owned[posmod(at + int(arg), owned.size())])
-			picked = 0
-			world.sfx("click")
+		"hangarpage":
+			hangar_page = maxi(0, hangar_page + int(arg))
+			world.sfx("click", 1.3, -6.0)
+		"holdpage":
+			hold_page = maxi(0, hold_page + int(arg))
+			world.sfx("click", 1.3, -6.0)
 		"row":
 			picked = int(arg)
 			world.sfx("click", 1.3, -6.0)
 		"buy":
+			picked = int(arg)
 			_buy(int(arg))
+		"mount":
+			_click_mount(int(arg))
+		"hold":
+			_click_hold(int(arg))
+		"equip":
+			_equip_button()
 		"fly":
+			if arg != "":
+				view_ship = arg
 			world.switch_ship(view_ship)
 			status = "The %s is on the launch clamps now." % ShipData.ship_name(view_ship).to_lower()
 			world.sfx("quest")
@@ -150,67 +196,44 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 			status = world.restore_covered()
 
 
-# ---------------------------------------------------------------- rows and costs
+# ---------------------------------------------------------------- upgrades and costs
 
-# The rows on the current tab for the ship being viewed: {key, kind, label, level, max, next, cost, about}.
+# The upgrades for the ship being viewed: its systems (in SYS_ORDER), then the reactor, hull plating, the fuel tank
+# and the tether. Each {key, kind, label, level, max, next, cost, about}.
 func _rows() -> Array:
 	var out: Array = []
 	var d: Dictionary = world._ship_def(view_ship)
 	var u: Dictionary = world._ups(view_ship)
 	var dock: bool = world._flag("shipyard")       # the dry dock raises the tops (ShipData.DOCK_*)
-	if TABS[tab] == "Systems":
-		for key in SYS_ORDER:
-			if not (d["systems"] as Dictionary).has(key):
-				continue
-			var lv: int = int(d["systems"][key][0])
-			var mx: int = ShipData.system_max(key, dock)
-			out.append({"key": key, "kind": "sys", "label": str(ShipData.SYSTEM_LABELS[key]), "level": lv, "max": mx,
-				"next": "+1 bar: " + str(ShipData.SYSTEM_EFFECTS[key]), "cost": ShipData.system_cost(key, lv + 1) if lv < mx else [],
-				"about": str(ShipData.SYSTEM_ABOUT[key])})
-	elif TABS[tab] == "Hull & tank":
-		var base: Dictionary = ShipData.ship_def(view_ship)
-		var radd: int = int(u["reactor"])
-		out.append({"key": "reactor", "kind": "reactor", "label": "Reactor", "level": int(d["reactor"]),
-			"max": int(base["reactor"]) + ShipData.reactor_max_add(dock), "next": "+1 power to share between systems",
-			"cost": ShipData.reactor_cost(radd) if radd < ShipData.reactor_max_add(dock) else [],
-			"about": "The reactor's bars are the power you move between systems in a fight."})
-		var hl: int = int(u["hull"])
-		var hmax: int = ShipData.hull_levels(dock)
-		out.append({"key": "hull", "kind": "hull", "label": "Hull plating", "level": hl, "max": hmax,
-			"next": "+%d hull (now %d)" % [ShipData.HULL_STEP, int(d["hull"])], "cost": ShipData.hull_cost(hl) if hl < hmax else [],
-			"about": "Thicker plating: more hull before she breaks. Freya patches it back to the new top after runs."})
-		var tl: int = int(u["tank"])
-		out.append({"key": "tank", "kind": "tank", "label": "Fuel tank", "level": 3 + tl, "max": 5,
-			"next": "Rings 1-%d open on runs, %d fuel at launch" % [mini(5, 4 + tl), 4 + tl],
-			"cost": ShipData.TANK_COSTS[tl] if tl < ShipData.TANK_LEVELS else [],
-			"about": "Runs open rings one to three. A bigger tank opens ring four, then ring five, where rare salvage is likeliest. Freya tops the tank up to more fuel at launch."})
-		if view_ship != "starter":
-			var has_t: bool = bool(u.get("tether", false))
-			out.append({"key": "tether", "kind": "tether", "label": "Emergency tether", "level": 1 if has_t else 0, "max": 1,
-				"next": "Pulls boarders home when they fall", "cost": [] if has_t else ShipData.TETHER_COST,
-				"about": "A line to every boarder. If one goes down over there, it hauls them back to your pod room instead of losing them."})
-		out.append({"key": "mounts", "kind": "mounts", "label": "Weapon mounts", "level": (base["weapons"] as Array).size(),
-			"max": (base["weapons"] as Array).size(), "next": "This hull has room for %d" % (base["weapons"] as Array).size(), "cost": [],
-			"about": "Guns are bought at stores and fitted into empty mounts."})
-	elif TABS[tab] == "Weapons":
-		# the guns on this ship's mounts, then the hold (quest rewards with no free mount; 2 Dec). Fitting is free.
-		var guns: Array = _guns()
-		for i in range(guns.size()):
-			var wid: String = str(guns[i])
-			if wid == "" or not ShipData.WEAPONS.has(wid):
-				out.append({"key": str(i), "kind": "slot", "wid": "", "label": "Mount %d: empty" % (i + 1), "level": 0, "max": 0,
-					"next": "Fit a gun from the hold, or buy one at a store", "cost": [], "about": "An empty gun mount."})
-			else:
-				var wd: Dictionary = ShipData.WEAPONS[wid]
-				out.append({"key": str(i), "kind": "slot", "wid": wid, "label": "Mount %d: %s" % [i + 1, str(wd["name"])], "level": 0,
-					"max": 0, "next": _gun_line(wd), "cost": [], "about": str(wd.get("about", ""))})
-		for j in range(mini(world.weapon_stock.size(), 7 - mini(guns.size(), 4))):
-			var hw: String = str(world.weapon_stock[j])
-			if not ShipData.WEAPONS.has(hw):
-				continue
-			var hd: Dictionary = ShipData.WEAPONS[hw]
-			out.append({"key": str(j), "kind": "hold", "wid": hw, "label": "In the hold: %s" % str(hd["name"]), "level": 0, "max": 0,
-				"next": _gun_line(hd), "cost": [], "about": str(hd.get("about", ""))})
+	for key in SYS_ORDER:
+		if not (d["systems"] as Dictionary).has(key):
+			continue
+		var lv: int = int(d["systems"][key][0])
+		var mx: int = ShipData.system_max(key, dock)
+		out.append({"key": key, "kind": "sys", "label": str(ShipData.SYSTEM_LABELS[key]), "level": lv, "max": mx,
+			"next": "+1 bar: " + str(ShipData.SYSTEM_EFFECTS[key]), "cost": ShipData.system_cost(key, lv + 1) if lv < mx else [],
+			"about": str(ShipData.SYSTEM_ABOUT[key])})
+	var base: Dictionary = ShipData.ship_def(view_ship)
+	var radd: int = int(u["reactor"])
+	out.append({"key": "reactor", "kind": "reactor", "label": "Reactor", "level": int(d["reactor"]),
+		"max": int(base["reactor"]) + ShipData.reactor_max_add(dock), "next": "+1 power to share between systems",
+		"cost": ShipData.reactor_cost(radd) if radd < ShipData.reactor_max_add(dock) else [],
+		"about": "The reactor's bars are the power you move between systems in a fight."})
+	var hl: int = int(u["hull"])
+	var hmax: int = ShipData.hull_levels(dock)
+	out.append({"key": "hull", "kind": "hull", "label": "Hull plating", "level": hl, "max": hmax,
+		"next": "+%d hull (now %d)" % [ShipData.HULL_STEP, int(d["hull"])], "cost": ShipData.hull_cost(hl) if hl < hmax else [],
+		"about": "Thicker plating: more hull before she breaks. Freya patches it back to the new top after runs."})
+	var tl: int = int(u["tank"])
+	out.append({"key": "tank", "kind": "tank", "label": "Fuel tank", "level": 3 + tl, "max": 5,
+		"next": "Rings 1-%d open on runs, %d fuel at launch" % [mini(5, 4 + tl), 4 + tl],
+		"cost": ShipData.TANK_COSTS[tl] if tl < ShipData.TANK_LEVELS else [],
+		"about": "Runs open rings one to three. A bigger tank opens ring four, then ring five, where rare salvage is likeliest. Freya tops the tank up to more fuel at launch."})
+	if view_ship != "starter":
+		var has_t: bool = bool(u.get("tether", false))
+		out.append({"key": "tether", "kind": "tether", "label": "Emergency tether", "level": 1 if has_t else 0, "max": 1,
+			"next": "Pulls boarders home when they fall", "cost": [] if has_t else ShipData.TETHER_COST,
+			"about": "A line to every boarder. If one goes down over there, it hauls them back to your pod room instead of losing them."})
 	return out
 
 
@@ -221,44 +244,6 @@ func _guns() -> Array:
 	if not world.ship_loadouts.has(view_ship):
 		world.ship_loadouts[view_ship] = (ShipData.ship_def(view_ship)["weapons"] as Array).duplicate()
 	return world.ship_loadouts[view_ship]
-
-
-func _gun_line(wd: Dictionary) -> String:
-	var odds: String = ShipData.effect_words(wd)
-	return "%s, %d power%s" % [str(wd.get("type", "weapon")), int(wd["power"]), ("   " + odds.to_lower()) if odds != "" else ""]
-
-
-# Fit a gun from the hold into the first free mount, or take one off a mount into the hold.
-func _fit_or_unfit(r: Dictionary) -> void:
-	var guns: Array = _guns()
-	if str(r["kind"]) == "slot":
-		var i: int = int(r["key"])
-		var wid: String = str(r.get("wid", ""))
-		if wid == "":
-			status = "An empty mount. Fit a gun from the hold below it, if you have one."
-			return
-		var fitted := 0
-		for g in guns:
-			if str(g) != "":
-				fitted += 1
-		if fitted <= 1:
-			status = "Keep at least one gun fitted."
-			world.sfx("deny")
-			return
-		guns[i] = ""
-		world.weapon_stock.append(wid)
-		status = "The %s goes into the hold." % str(ShipData.WEAPONS[wid]["name"])
-	else:
-		var j: int = int(r["key"])
-		var free: int = guns.find("")
-		if free < 0:
-			status = "No free mount. Take a gun off first."
-			world.sfx("deny")
-			return
-		guns[free] = str(r["wid"])
-		world.weapon_stock.remove_at(j)
-		status = "The %s is fitted on mount %d." % [str(ShipData.WEAPONS[r["wid"]]["name"]), free + 1]
-	world.sfx("tool_upgrade")
 
 
 func _discount() -> float:
@@ -302,9 +287,6 @@ func _buy(i: int) -> void:
 	if i < 0 or i >= rows.size():
 		return
 	var r: Dictionary = rows[i]
-	if str(r["kind"]) in ["slot", "hold"]:
-		_fit_or_unfit(r)
-		return
 	var cost: Array = r["cost"]
 	if not _can_pay(cost):
 		if not cost.is_empty():
@@ -366,6 +348,103 @@ func _hire(i: int) -> void:
 	status = "%s signs on. They'll be at the launch clamps when you fly the covered fighter." % str(o["name"])
 
 
+func _gun_name(wid: String) -> String:
+	return str(ShipData.WEAPONS[wid]["name"]) if ShipData.WEAPONS.has(wid) else wid
+
+
+func _fitted(guns: Array) -> int:
+	var n := 0
+	for g in guns:
+		if str(g) != "":
+			n += 1
+	return n
+
+
+# A click on mount i: fit (or swap in) the hold gun you picked, move or swap the mounted gun you picked, or pick
+# this one.
+func _click_mount(i: int) -> void:
+	var guns: Array = _guns()
+	if i < 0 or i >= guns.size():
+		return
+	var kind: String = equip_pick.get_slice("/", 0) if equip_pick != "" else ""
+	var j: int = int(equip_pick.get_slice("/", 1)) if equip_pick != "" else -1
+	if kind == "h" and j >= 0 and j < world.weapon_stock.size():
+		var incoming: String = str(world.weapon_stock[j])
+		var outgoing: String = str(guns[i])
+		guns[i] = incoming
+		if outgoing == "":
+			world.weapon_stock.remove_at(j)
+			status = "The %s is fitted on mount %d." % [_gun_name(incoming), i + 1]
+		else:
+			world.weapon_stock[j] = outgoing
+			status = "The %s goes on mount %d, and the %s into the hold." % [_gun_name(incoming), i + 1, _gun_name(outgoing)]
+		equip_pick = "m/%d" % i
+		world.sfx("tool_upgrade")
+		return
+	if kind == "m" and j >= 0 and j != i and j < guns.size() and str(guns[j]) != "":
+		var moved: String = str(guns[j])
+		guns[j] = guns[i]
+		guns[i] = moved
+		status = "The %s moves to mount %d." % [_gun_name(moved), i + 1]
+		equip_pick = "m/%d" % i
+		world.sfx("click")
+		return
+	if str(guns[i]) == "":
+		equip_pick = ""
+		status = "An empty mount. Click a gun in the hold, then this mount."
+	else:
+		equip_pick = "m/%d" % i
+		status = "Click a hold slot to take it off, another mount to move it, or Into the hold."
+	world.sfx("click", 1.3, -6.0)
+
+
+# A click on hold slot j (past the end of the hold: an empty slot): take the mounted gun you picked off into the
+# hold, or swap it with the gun in this slot; or pick this one.
+func _click_hold(j: int) -> void:
+	var guns: Array = _guns()
+	var kind: String = equip_pick.get_slice("/", 0) if equip_pick != "" else ""
+	var i: int = int(equip_pick.get_slice("/", 1)) if equip_pick != "" else -1
+	if kind == "m" and i >= 0 and i < guns.size() and str(guns[i]) != "":
+		var off: String = str(guns[i])
+		if j >= 0 and j < world.weapon_stock.size():
+			var on: String = str(world.weapon_stock[j])
+			guns[i] = on
+			world.weapon_stock[j] = off
+			status = "The %s goes on mount %d, and the %s into the hold." % [_gun_name(on), i + 1, _gun_name(off)]
+			equip_pick = "m/%d" % i
+		else:
+			if _fitted(guns) <= 1:
+				status = "Keep at least one gun fitted."
+				world.sfx("deny")
+				return
+			guns[i] = ""
+			world.weapon_stock.append(off)
+			status = "The %s goes into the hold." % _gun_name(off)
+			equip_pick = "h/%d" % (world.weapon_stock.size() - 1)
+		world.sfx("tool_upgrade")
+		return
+	if j >= 0 and j < world.weapon_stock.size():
+		equip_pick = "h/%d" % j
+		status = "Now click a mount to fit it there, or Fit in the panel."
+	else:
+		equip_pick = ""
+	world.sfx("click", 1.3, -6.0)
+
+
+# The panel's button: the picked mounted gun into the hold, or the picked hold gun onto the first free mount.
+func _equip_button() -> void:
+	var kind: String = equip_pick.get_slice("/", 0) if equip_pick != "" else ""
+	if kind == "m":
+		_click_hold(world.weapon_stock.size())
+	elif kind == "h":
+		var free: int = _guns().find("")
+		if free < 0:
+			status = "No free mount. Click a mounted gun to swap it for this one."
+			world.sfx("deny")
+			return
+		_click_mount(free)
+
+
 # ---------------------------------------------------------------- drawing
 
 func _paint() -> void:
@@ -380,24 +459,22 @@ func _paint() -> void:
 		s.solid_button("leave", Rect2(625, 388, 82, 22), "Leave")
 		s.shift(Vector2.ZERO)
 		return
-	for i in range(TABS.size()):
-		s.button("tab/%d" % i, Rect2(56 + i * 100, 54, 96, 24), str(TABS[i]), tab == i)
-	# the ship selector (only once you have more than one)
-	var owned: Array = world.ships_owned
-	if owned.size() > 1:
-		# a stepper: < ship name >, with how many you have (2 Dec: there can be sixteen)
-		s.button("shipstep/-1", Rect2(560, 54, 18, 24), "<", false, "micro")
-		s.button("shipstep/1", Rect2(697, 54, 18, 24), ">", false, "micro")
-		var label: String = ("Fighter" if view_ship == "starter" else ShipData.ship_name(view_ship)) + (" *" if view_ship == world.active_ship else "")
-		s.frame(Rect2(580, 54, 115, 24), Color("f8f6ef"))
-		s.text_fit(585, 57, 105, label, "micro", INK)
-		s.text_right(692, 67, "%d OF %d" % [owned.find(view_ship) + 1, owned.size()], "micro", MUTED)
-	if TABS[tab] == "Crew":
-		_paint_crew()
-	elif TABS[tab] == "Contracts":
-		_paint_contracts()
-	else:
-		_paint_rows()
+	var tabs: Array = _tabs()
+	tab = clampi(tab, 0, tabs.size() - 1)
+	for i in range(tabs.size()):
+		s.button("tab/%d" % i, Rect2(56 + i * 96, 54, 92, 24), str(tabs[i]), tab == i)
+	_paint_ship_label()
+	match _tab_name():
+		"Upgrades":
+			_paint_upgrades()
+		"Equipment":
+			_paint_equipment()
+		"Crew":
+			_paint_crew()
+		"Contracts":
+			_paint_contracts()
+		"Hangar":
+			_paint_hangar()
 	s.shift(s.bottom_left())
 	s.status(status)
 	s.shift(s.bottom_right())
@@ -405,121 +482,373 @@ func _paint() -> void:
 	s.shift(Vector2.ZERO)
 
 
-func _paint_rows() -> void:
+# Top right: the ship being looked at, and whether it's the one that flies.
+func _paint_ship_label() -> void:
 	var s := screen
-	var rows: Array = _rows()
-	var d: Dictionary = world._ship_def(view_ship)
-	s.panel(Rect2(56, 84, 412, 298), "power", {"Systems": "Systems", "Weapons": "Guns and hold"}.get(TABS[tab], "Hull, tank and reactor"))
-	if TABS[tab] == "Systems":
-		s.text(300, 88, "REACTOR %d" % int(d["reactor"]), "micro", MUTED)
-	var row_h: float = 44.0 if rows.size() <= 6 else 34.0
-	picked = clampi(picked, 0, maxi(0, rows.size() - 1))
-	for i in range(rows.size()):
-		var r: Dictionary = rows[i]
-		var box := Rect2(60, 112 + i * row_h, 404, row_h - 4.0)
-		var mine: bool = i == picked
-		s.frame(box, Color("f8f6ef") if mine else Color("f0ede4"), ORANGE if mine else Color("d0c9bb"))
-		if mine:
-			s.outline(box, ORANGE, 2.0)
-		var tx: float = box.position.x + 8.0
-		if str(r["kind"]) == "sys" and icons != null:
-			var ii: int = ICON_ORDER.find(str(r["key"]))
-			if ii >= 0:
-				s.texture(icons, Rect2(box.position + Vector2(6, 5), Vector2(16, 16)), Rect2(ii * 32, 0, 32, 32), Color("6e9a76"))
-				tx += 22.0
-		s.text(tx, box.position.y + 4, str(r["label"]), "strong", INK)
-		# level pips: owned green, the next one marked, the rest off
-		var mx: int = int(r["max"])
-		var lv: int = int(r["level"])
-		for p in range(mx):
-			var pr := Rect2(190 + p * 9, box.position.y + 6, 7, 10)
-			if p < lv:
-				s.rect(pr, ShipScreen.PIP_ON)
-				s.outline(pr, Color("4d5a4e"))
-			elif p == lv and not (r["cost"] as Array).is_empty():
-				s.rect(pr, Color("f0d4b9"))
-				s.outline(pr, ORANGE)
-			else:
-				s.rect(pr, ShipScreen.PIP_OFF)
-				s.outline(pr, Color("bdb4a5"))
-		var gun_row: bool = str(r["kind"]) in ["slot", "hold"]
-		s.text_fit(box.position.x + 8, box.end.y - 14, 300, str(r["next"]).to_upper() if gun_row or not (r["cost"] as Array).is_empty() else "AS GOOD AS IT GETS", "micro", MUTED)
-		if gun_row and (str(r["kind"]) == "hold" or str(r.get("wid", "")) != ""):
-			s.button("buy/%d" % i, Rect2(box.end.x - 64, box.end.y - 20, 60, 16), "Fit" if str(r["kind"]) == "hold" else "To hold", false, "micro", true)
-		var cost: Array = r["cost"]
-		if not cost.is_empty():
-			var cx: float = 290.0
-			s.text(cx, box.position.y + 6, "%d SCRIP" % _scrip(cost), "micro", OCHRE)
-			cx += 58.0
-			var items: Dictionary = cost[1]
-			for item in items:
-				_item_icon(item, Rect2(cx, box.position.y + 4, 12, 12))
-				var have_enough: bool = int(world._count(item)) >= int(items[item])
-				s.text(cx + 13, box.position.y + 6, "x%d" % int(items[item]), "micro", INK if have_enough else BAD)
-				cx += 34.0
-			s.button("buy/%d" % i, Rect2(box.end.x - 64, box.end.y - 20, 60, 16), "Upgrade", false, "micro", _can_pay(cost))
-		if s.hovering(box) and not mine:
-			s.outline(box, ORANGE)
-		s.hit("row/%d" % i, Rect2(box.position, Vector2(box.size.x - 70, box.size.y)))
-	_paint_details(rows)
+	var flying: bool = view_ship == world.active_ship
+	s.frame(Rect2(544, 54, 171, 24), Color("f8f6ef"))
+	s.text_fit(550, 57, 112, ShipData.ship_name(view_ship), "label", INK)
+	s.text_right(709, 62, "FLYING" if flying else "LOOKING", "micro", Color("62816e") if flying else MUTED)
+	if world.ships_owned.size() > 1 and where != "field":
+		s.hit("tab/%d" % _tabs().find("Hangar"), Rect2(544, 54, 171, 24))     # click it for the hangar
 
 
-func _paint_details(rows: Array) -> void:
+# A ship drawn into a scope: its hull and cut-away, or (no art yet) its rooms. Returns the transform from picture
+# pixels to the page, or an empty one when there's no picture.
+func _ship_scope(sc: Rect2, id: String, d: Dictionary, label := true) -> Transform2D:
 	var s := screen
-	# the ship in a scope
-	var sc := Rect2(476, 84, 239, 112)
 	s.scope(sc, 2)
-	var d: Dictionary = world._ship_def(view_ship)
-	var hull_tex: Texture2D = load(str(d["art"])) if ResourceLoader.exists(str(d["art"])) else null
-	var inside: Texture2D = load(str(d["interior"])) if ResourceLoader.exists(str(d["interior"])) else null
+	var hull_tex: Texture2D = load(str(d["art"])) if ResourceLoader.exists(str(d.get("art", ""))) else null
+	var inside: Texture2D = load(str(d["interior"])) if ResourceLoader.exists(str(d.get("interior", ""))) else null
+	var area := Rect2(sc.position + Vector2(8, 16 if label else 8), sc.size - Vector2(16, 24 if label else 16))
+	var xf := Transform2D()
 	if hull_tex != null:
-		var xf: Transform2D = s.fit_into(Vector2(hull_tex.get_size()), Rect2(sc.position + Vector2(8, 16), sc.size - Vector2(16, 24)))
+		xf = s.fit_into(Vector2(hull_tex.get_size()), area)
 		s.texture_xf(hull_tex, xf)
 		if inside != null:
 			s.texture_xf(inside, xf)
 	else:
-		_paint_frame(d, Rect2(sc.position + Vector2(8, 16), sc.size - Vector2(16, 24)))
-	var flying: bool = view_ship == world.active_ship
-	var hull_now: int = int(world.ship_hull) if flying else int(world.ship_hulls.get(view_ship, int(d["hull"])))
-	s.text(sc.position.x + 8, sc.position.y + 6, ShipData.ship_name(view_ship).to_upper() + ("  (FLYING)" if flying else ""), "micro", ShipScreen.SCOPE_TEXT)
-	s.text_right(sc.end.x - 8, sc.position.y + 6, "HULL %d / %d" % [hull_now, int(d["hull"])], "micro", ShipScreen.SCOPE_TEXT)
-	# fitted augments (they stay with whichever ship flies)
-	var aug_names: Array = []
-	for a in world.augments:
-		aug_names.append(str(ShipData.AUGMENTS[a]["name"]))
-	s.text_fit(sc.position.x + 8, sc.end.y - 14, sc.size.x - 16,
-			("AUGMENTS: " + ", ".join(aug_names)).to_upper() if not aug_names.is_empty() else "NO AUGMENTS (STORES SELL THEM)", "micro", ShipScreen.SCOPE_TEXT)
-	var box := Rect2(476, 202, 239, 180)
-	if rows.is_empty():
-		s.panel(box, "power", "Nothing here")
+		_paint_frame(d, area)
+	if label:
+		var flying: bool = id == world.active_ship
+		var hull_now: int = int(world.ship_hull) if flying else int(world.ship_hulls.get(id, int(d["hull"])))
+		s.text(sc.position.x + 12, sc.position.y + 6, ShipData.ship_name(id).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
+		s.text_right(sc.end.x - 12, sc.position.y + 6, "HULL %d / %d" % [hull_now, int(d["hull"])], "micro", ShipScreen.SCOPE_TEXT)
+	return xf
+
+
+# ---------------------------------------------------------------- Upgrades
+
+func _paint_upgrades() -> void:
+	var s := screen
+	var rows: Array = _rows()
+	picked = clampi(picked, 0, maxi(0, rows.size() - 1))
+	hover_row = -1
+	var sys_rows: Array = []
+	var other_rows: Array = []
+	var reactor_row := -1
+	for i in range(rows.size()):
+		match str(rows[i]["kind"]):
+			"sys":
+				sys_rows.append(i)
+			"reactor":
+				reactor_row = i
+			_:
+				other_rows.append(i)
+	# the systems: a column of bars each, FTL's upgrade screen
+	s.panel(Rect2(56, 84, 482, 176), "system", "Systems")
+	s.text_right(530, 92, "CLICK A PRICE TO UPGRADE", "micro", MUTED)
+	var n: int = maxi(1, sys_rows.size())
+	var cw: float = minf(55.0, floorf((470.0 - (n - 1) * 4.0) / n))
+	for c in range(sys_rows.size()):
+		var i: int = sys_rows[c]
+		var r: Dictionary = rows[i]
+		var col := Rect2(64 + c * (cw + 4.0), 108, cw, 146)
+		_column(col, i)
+		var lv: int = int(r["level"])
+		var mx: int = int(r["max"])
+		Cards.system_icon(s, icons, str(r["key"]), Rect2(floorf(col.get_center().x) - 10, 112, 20, 20), ShipScreen.PIP_ON if lv > 0 else GREY)
+		var bh: float = clampf(floorf(84.0 / maxf(1.0, mx)) - 3.0, 3.0, 8.0)
+		for b in range(mx):
+			_bar(Rect2(col.position.x + 12, 214 - b * (bh + 3.0), col.size.x - 24, bh), b, lv, not (r["cost"] as Array).is_empty())
+		var words: String = str(r["label"]).to_upper()
+		if s.width(words, "micro") > int(col.size.x - 4):
+			words = words.left(8)
+		s.text_center(col.get_center().x, 226, words, "micro", INK)
+		_price_button(i, r, Rect2(col.position.x + 4, 238, col.size.x - 8, 14))
+	# hull plating, the tank and the tether: short columns
+	s.panel(Rect2(56, 266, 236, 116), "power", "Hull & tank")
+	for c in range(mini(3, other_rows.size())):
+		var i: int = other_rows[c]
+		var r: Dictionary = rows[i]
+		var col := Rect2(64 + c * 75, 290, 71, 86)
+		_column(col, i)
+		var mx: int = int(r["max"])
+		var lv: int = int(r["level"])
+		var bw: float = clampf(floorf(55.0 / maxf(1.0, mx)) - 2.0, 3.0, 9.0)
+		for b in range(mx):
+			_bar(Rect2(col.position.x + 8 + b * (bw + 2.0), 298, bw, 22), b, lv, not (r["cost"] as Array).is_empty())
+		var kind: String = str(r["kind"])
+		s.text(col.position.x + 8, 326, {"hull": "HULL", "tank": "FUEL TANK", "tether": "TETHER"}.get(kind, kind.to_upper()), "micro", INK)
+		var next := ""
+		match kind:
+			"hull":
+				next = "+%d HULL" % ShipData.HULL_STEP
+			"tank":
+				next = "RING %d" % mini(5, lv + 1) if lv < 5 else "RING 5"
+			"tether":
+				next = "BOARDERS"
+		s.text(col.position.x + 8, 338, next, "micro", MUTED)
+		_price_button(i, r, Rect2(col.position.x + 6, 354, 59, 16))
+	# the reactor: FTL's long row of bars
+	if reactor_row >= 0:
+		var r: Dictionary = rows[reactor_row]
+		var box := Rect2(298, 266, 240, 116)
+		s.panel(box, "bolt", "Reactor")
+		s.text_right(530, 274, "%d POWER" % int(r["level"]), "micro", MUTED)
+		var mx: int = int(r["max"])
+		var lv: int = int(r["level"])
+		var bw: float = clampf(floorf(224.0 / maxf(1.0, mx)) - 3.0, 4.0, 12.0)
+		var area := Rect2(302, 292, 232, 38)
+		if s.hovering(area):
+			hover_row = reactor_row
+		for b in range(mx):
+			_bar(Rect2(306 + b * (bw + 3.0), 296, bw, 30), b, lv, not (r["cost"] as Array).is_empty())
+		if picked == reactor_row:
+			s.outline(area, ORANGE)
+		s.hit("row/%d" % reactor_row, area)
+		s.text(306, 334, "POWER TO SHARE BETWEEN SYSTEMS IN A FIGHT", "micro", MUTED)
+		var cost: Array = r["cost"]
+		var b2 := Rect2(306, 350, 224, 22)
+		if cost.is_empty():
+			s.button("buy/%d" % reactor_row, b2, "AS MUCH AS SHE TAKES", false, "micro", false)
+		else:
+			s.button("buy/%d" % reactor_row, b2, "", false, "micro", _can_pay(cost))
+			s.text(314, b2.position.y + 7, "+1 POWER", "micro", INK)
+			var cx: float = b2.end.x - 8
+			var items: Dictionary = cost[1]
+			for item in items:
+				var t := "x%d" % int(items[item])
+				s.text_right(cx, b2.position.y + 7, t, "micro", INK if int(world._count(item)) >= int(items[item]) else BAD)
+				cx -= s.width(t, "micro") + 2
+				_item_icon(item, Rect2(cx - 13, b2.position.y + 4, 13, 13))
+				cx -= 19
+			Cards.price_tag(s, cx, b2.position.y + 7, str(_scrip(cost)), OCHRE if int(world.credits) >= _scrip(cost) else BAD)
+	# right: the ship, then what the upgrade under the pointer (or the one picked) does and costs
+	_ship_scope(Rect2(544, 84, 171, 96), view_ship, world._ship_def(view_ship), false)
+	_describe_upgrade(rows, Rect2(544, 186, 171, 196))
+
+
+# A column's frame (picked: orange; under the pointer: an orange rim) and its hit area above the price button.
+func _column(col: Rect2, i: int) -> void:
+	var s := screen
+	var over: bool = s.hovering(col)
+	if over:
+		hover_row = i
+	var mine: bool = i == picked
+	s.frame(col, Color("f8f6ef") if mine else Color("f0ede4"), ORANGE if mine else Color("d0c9bb"))
+	if mine:
+		s.outline(col, ORANGE, 2.0)
+	elif over:
+		s.outline(col, ORANGE)
+	s.hit("row/%d" % i, Rect2(col.position, Vector2(col.size.x, col.size.y - 20)))
+
+
+# One bar of a column: owned (green), the next one if it can be bought (pale orange), or not yet (pale).
+func _bar(r: Rect2, b: int, level: int, can_grow: bool) -> void:
+	var s := screen
+	if b < level:
+		s.rect(r, ShipScreen.PIP_ON)
+		s.outline(r, Color("4d5a4e"))
+	elif b == level and can_grow:
+		s.rect(r, Color("f0d4b9"))
+		s.outline(r, ORANGE)
+	else:
+		s.rect(r, ShipScreen.PIP_OFF)
+		s.outline(r, Color("bdb4a5"))
+
+
+# The price under a column: a button with the Scrip it costs (the parts are in the panel), or MAX.
+func _price_button(i: int, r: Dictionary, b: Rect2) -> void:
+	var s := screen
+	var cost: Array = r["cost"]
+	if cost.is_empty():
+		s.text_center(b.get_center().x, b.position.y + 3, "MAX", "micro", MUTED)
 		return
-	var r: Dictionary = rows[picked]
+	var ok: bool = _can_pay(cost)
+	s.button("buy/%d" % i, b, "", false, "micro", ok)
+	var t := str(_scrip(cost))
+	Cards.price_tag(s, floorf(b.get_center().x + (s.width(t, "micro") + 12) / 2.0), b.position.y + 3, t, OCHRE if ok else GREY)
+
+
+func _describe_upgrade(rows: Array, box: Rect2) -> void:
+	var s := screen
+	if rows.is_empty():
+		s.panel(box, "system", "Nothing here")
+		return
+	var i: int = hover_row if hover_row >= 0 else picked
+	var r: Dictionary = rows[i]
 	var cost: Array = r["cost"]
 	var heading: String = str(r["label"]) if cost.is_empty() else "%s: %d to %d" % [str(r["label"]), int(r["level"]), int(r["level"]) + 1]
 	if str(r["kind"]) == "tank" and not cost.is_empty():
 		heading = "Fuel tank: ring %d" % (int(r["level"]) + 1)
-	s.panel(box, "power", heading)
-	var y: float = s.wrap_text(486, 230, 219, str(r["about"]), "label", MUTED, 16.0)
-	if not cost.is_empty():
-		y = maxf(y + 4.0, 290.0) - 4.0
-		s.text(486, y, "COSTS" + ("  (FREYA: 20% OFF)" if _discount() < 1.0 else ""), "micro", INK)
-		y += 14.0
+	var y: float = Cards.describe_panel(s, box, "system", heading)
+	if cost.is_empty():
+		s.text(553, y, "AS GOOD AS IT GETS" if world._flag("shipyard") or not str(r["kind"]) in ["sys", "reactor", "hull"] else "THE TOP WITHOUT A DRY DOCK", "micro", MUTED)
+		y += 16
+	else:
+		y = Cards.wrap_upto(s, 553, y, 153, str(r["next"]).to_upper(), y + 26, "micro", OCHRE, 12.0) + 4
+		s.text(553, y, "COSTS" + ("  (FREYA: 20% OFF)" if _discount() < 1.0 else ""), "micro", MUTED)
+		y += 14
 		var items: Dictionary = cost[1]
 		for item in items:
-			_item_icon(item, Rect2(486, y - 2, 12, 12))
+			_item_icon(item, Rect2(553, y - 2, 12, 12))
 			var have: int = int(world._count(item))
-			s.text(502, y, "%d %s   YOU HAVE %d" % [int(items[item]), _item_name(item).to_upper(), have], "micro", INK if have >= int(items[item]) else BAD)
-			y += 14.0
-		s.text(486, y, "%d SCRIP   YOU HAVE %d" % [_scrip(cost), int(world.credits)], "micro", OCHRE)
-	if str(r["kind"]) in ["slot", "hold"] and (str(r["kind"]) == "hold" or str(r.get("wid", "")) != ""):
-		s.solid_button("buy/%d" % picked, Rect2(486, 352, 219, 24), "Fit on a free mount" if str(r["kind"]) == "hold" else "Take it off, into the hold")
-	elif not flying and where == "bench":
-		s.button("fly", Rect2(486, 352, 219, 24), "Fly this ship", false)
-	elif not cost.is_empty():
-		if _can_pay(cost):
-			s.solid_button("buy/%d" % picked, Rect2(486, 352, 219, 24), "Upgrade for %d" % _scrip(cost))
+			s.text_fit(569, y, 137, "%d %s  HAVE %d" % [int(items[item]), _item_name(item).to_upper(), have], "micro", INK if have >= int(items[item]) else BAD)
+			y += 14
+		s.img("i_scrip", Rect2(554, y - 1, 10, 10), OCHRE)
+		s.text_fit(569, y, 137, "%d SCRIP  HAVE %d" % [_scrip(cost), int(world.credits)], "micro", OCHRE if int(world.credits) >= _scrip(cost) else BAD)
+		y += 16
+	Cards.rule(s, box, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(r["about"]), box.end.y - 40)
+	var b := Rect2(552, box.end.y - 34, 155, 26)
+	if cost.is_empty():
+		s.button("buy/%d" % i, b, "As far as it goes", false, "label", false)
+	elif _can_pay(cost):
+		s.solid_button("buy/%d" % i, b, "Upgrade for %d" % _scrip(cost))
+	else:
+		s.button("buy/%d" % i, b, _missing(cost), false, "label", false)
+
+
+# ---------------------------------------------------------------- Equipment
+
+func _paint_equipment() -> void:
+	var s := screen
+	var d: Dictionary = world._ship_def(view_ship)
+	var guns: Array = _guns()
+	hover_equip = ""
+	# the ship, with a numbered tag where each mount sits
+	var sc := Rect2(56, 84, 482, 112)
+	var xf: Transform2D = _ship_scope(sc, view_ship, d)
+	var mounts: Array = d.get("mounts", [])
+	var a: float = float(d.get("art_scale", 1))
+	if xf != Transform2D():
+		for i in range(mini(guns.size(), mounts.size())):
+			var at: Vector2 = (xf * (Vector2(mounts[i]) * a)).round()
+			var tag := Rect2(at - Vector2(5, 5), Vector2(11, 11))
+			var lit: bool = equip_pick == "m/%d" % i
+			s.rect(tag, Color("f2c94c") if str(guns[i]) != "" else Color("d8d2c2"))
+			s.outline(tag, ORANGE if lit else Color("1d201c"))
+			s.text_center(at.x + 0.5, tag.position.y + 1, str(i + 1), "micro", Color("1d201c"))
+	s.text(sc.position.x + 12, sc.end.y - 14, "TAGS: WHERE EACH MOUNT SITS", "micro", ShipScreen.SCOPE_TEXT)
+	# the mounts
+	var power := 0
+	for g in guns:
+		if str(g) != "" and ShipData.WEAPONS.has(str(g)):
+			power += int(ShipData.WEAPONS[g]["power"])
+	s.panel(Rect2(56, 202, 482, 96), "blaster", "Weapons")
+	s.text_right(530, 210, "%d OF %d MOUNTS FITTED   NEEDS %d POWER" % [_fitted(guns), guns.size(), power], "micro", MUTED)
+	var n: int = maxi(1, guns.size())
+	var cw: float = minf(154.0, floorf((470.0 - (n - 1) * 4.0) / n))
+	var holding: bool = equip_pick.begins_with("h/")
+	for i in range(guns.size()):
+		var r := Rect2(62 + i * (cw + 4.0), 226, cw, 66)
+		var wid: String = str(guns[i])
+		if wid == "" or not ShipData.WEAPONS.has(wid):
+			Cards.empty_slot(s, r, "MOUNT %d: EMPTY" % (i + 1), "FIT HERE" if holding else "CLICK A HOLD GUN", holding or s.hovering(r))
 		else:
-			s.button("buy/%d" % picked, Rect2(486, 352, 219, 24), _missing(cost), false, "label", false)
+			var key := "m/%d" % i
+			if Cards.weapon_card(s, r, wid, "", "MOUNT %d" % (i + 1), equip_pick == key):
+				hover_equip = key
+		s.hit("mount/%d" % i, r)
+	# the hold, six at a time
+	var hold: Array = world.weapon_stock
+	var pages: int = maxi(1, ceili((hold.size() + 1) / float(HOLD_SLOTS)))    # (+1: always a free slot to drop into)
+	hold_page = clampi(hold_page, 0, pages - 1)
+	s.panel(Rect2(56, 304, 482, 78), "inventory", "Hold")
+	s.text_right(470 if pages > 1 else 530, 312, "%d GUN%s" % [hold.size(), "" if hold.size() == 1 else "S"], "micro", MUTED)
+	if pages > 1:
+		s.button("holdpage/-1", Rect2(476, 308, 18, 16), "<", false, "micro", hold_page > 0)
+		s.text_center(504, 312, "%d/%d" % [hold_page + 1, pages], "micro", MUTED)
+		s.button("holdpage/1", Rect2(514, 308, 18, 16), ">", false, "micro", hold_page < pages - 1)
+	var taking: bool = equip_pick.begins_with("m/")
+	for k in range(HOLD_SLOTS):
+		var j: int = hold_page * HOLD_SLOTS + k
+		var r := Rect2(62 + k * 79, 328, 75, 48)
+		if j < hold.size() and ShipData.WEAPONS.has(str(hold[j])):
+			var key := "h/%d" % j
+			if Cards.hold_slot(s, r, str(hold[j]), equip_pick == key):
+				hover_equip = key
+		else:
+			Cards.empty_slot(s, r, "INTO THE HOLD" if taking and j == hold.size() else "", "", taking and s.hovering(r))
+		s.hit("hold/%d" % j, r)
+	# right: augments, supplies, and the gun under the pointer (or the one picked)
+	s.panel(Rect2(544, 84, 171, 92), "system", "Augments")
+	s.text_right(707, 92, "%d OF %d" % [world.augments.size(), ShipData.AUGMENT_SLOTS], "micro", MUTED)
+	for i in range(ShipData.AUGMENT_SLOTS):
+		var r := Rect2(550, 108 + i * 22, 159, 19)
+		if i < world.augments.size():
+			s.frame(r, Color("f8f6ef"))
+			s.text_fit(556, r.position.y + 3, 147, str(ShipData.AUGMENTS[world.augments[i]]["name"]), "label", INK)
+		else:
+			Cards.empty_slot(s, r)
+			s.text(556, r.position.y + 6, "EMPTY SLOT (STORES SELL THEM)" if i == world.augments.size() else "EMPTY SLOT", "micro", GREY)
+	s.frame(Rect2(544, 182, 171, 24), Color("f8f6ef"))
+	s.text_fit(552, 189, 155, "FUEL %d   MISSILES %d   PARTS %d" % [int(world.fuel), int(world.missiles), int(world.drone_parts)], "micro", INK)
+	_describe_gun(Rect2(544, 212, 171, 170), guns)
+
+
+func _describe_gun(box: Rect2, guns: Array) -> void:
+	var s := screen
+	var key: String = hover_equip if hover_equip != "" else equip_pick
+	var wid := ""
+	if key.begins_with("m/"):
+		var i: int = int(key.get_slice("/", 1))
+		wid = str(guns[i]) if i < guns.size() else ""
+	elif key.begins_with("h/"):
+		var j: int = int(key.get_slice("/", 1))
+		wid = str(world.weapon_stock[j]) if j < world.weapon_stock.size() else ""
+	if wid == "" or not ShipData.WEAPONS.has(wid):
+		var y0: float = Cards.describe_panel(s, box, "blaster", "Fitting guns")
+		Cards.wrap_upto(s, 553, y0 + 2, 153, "Click a gun, then a mount or a hold slot: it moves there, or the two swap. Right-click lets go. Guns are bought at stores; quest guns wait in the hold.", box.end.y - 8)
+		return
+	var wd: Dictionary = ShipData.WEAPONS[wid]
+	var y: float = Cards.describe_panel(s, box, "blaster", str(wd["name"]))
+	y = Cards.weapon_stats(s, 553, y, wd) + 2.0
+	Cards.rule(s, box, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(wd.get("about", "")), box.end.y - 40)
+	var b := Rect2(552, box.end.y - 34, 155, 26)
+	if key != equip_pick:
+		s.text_center(b.get_center().x, b.position.y + 9, "CLICK IT TO PICK IT", "micro", MUTED)
+	elif key.begins_with("m/"):
+		s.solid_button("equip", b, "Into the hold", _fitted(guns) > 1)
+	else:
+		var free: int = guns.find("")
+		if free >= 0:
+			s.solid_button("equip", b, "Fit on mount %d" % (free + 1))
+		else:
+			s.button("equip", b, "Click a mount to swap", false, "label", false)
+
+
+# ---------------------------------------------------------------- Hangar
+
+func _paint_hangar() -> void:
+	var s := screen
+	var owned: Array = world.ships_owned
+	var pages: int = maxi(1, ceili(owned.size() / float(HANGAR_CARDS)))
+	hangar_page = clampi(hangar_page, 0, pages - 1)
+	s.panel(Rect2(56, 84, 659, 298), "map", "Hangar")
+	s.text_right(640 if pages > 1 else 707, 92, "%d SHIP%s   CLICK ONE TO LOOK AT IT" % [owned.size(), "" if owned.size() == 1 else "S"], "micro", MUTED)
+	if pages > 1:
+		s.button("hangarpage/-1", Rect2(646, 88, 18, 16), "<", false, "micro", hangar_page > 0)
+		s.text_center(675, 92, "%d/%d" % [hangar_page + 1, pages], "micro", MUTED)
+		s.button("hangarpage/1", Rect2(688, 88, 18, 16), ">", false, "micro", hangar_page < pages - 1)
+	for k in range(HANGAR_CARDS):
+		var n: int = hangar_page * HANGAR_CARDS + k
+		var r := Rect2(62 + (k % 4) * 162, 108 + (k / 4) * 136, 158, 130)
+		if n >= owned.size():
+			Cards.empty_slot(s, r, "EMPTY BERTH", "CAPTURE OR EARN A SHIP")
+			continue
+		var id: String = str(owned[n])
+		var d: Dictionary = world._ship_def(id)
+		var flying: bool = id == world.active_ship
+		var looking: bool = id == view_ship
+		Cards.card(s, r, looking)
+		_ship_scope(Rect2(r.position + Vector2(5, 5), Vector2(148, 70)), id, d, false)
+		s.text_fit(r.position.x + 8, r.position.y + 79, 142, ShipData.ship_name(id), "strong", INK)
+		var loadout: Array = world.ship_weapons if flying else world.ship_loadouts.get(id, d.get("weapons", []))
+		var hull_now: int = int(world.ship_hull) if flying else int(world.ship_hulls.get(id, int(d["hull"])))
+		s.text_fit(r.position.x + 8, r.position.y + 97, 142, "HULL %d/%d   %d GUN%s   %d CREW" % [hull_now, int(d["hull"]), _fitted(loadout),
+				"" if _fitted(loadout) == 1 else "S", ShipData.crew_seats(id)], "micro", MUTED)
+		s.hit("ship/" + id, Rect2(r.position, Vector2(r.size.x, 108)))
+		var b := Rect2(r.position.x + 5, r.end.y - 19, 148, 15)
+		if flying:
+			s.rect(b, Color("62816e"))
+			s.text_center(b.get_center().x, b.position.y + 3, "FLYING", "micro", ShipScreen.IVORY)
+		elif where == "bench":
+			s.button("fly/" + id, b, "Fly this ship", false, "micro")
+		else:
+			s.text_center(b.get_center().x, b.position.y + 3, "FLY IT FROM FREYA'S BENCH", "micro", GREY)
 
 
 func _paint_crew() -> void:
@@ -710,3 +1039,5 @@ func _paint_frame(d: Dictionary, r: Rect2) -> void:
 		var rr: Rect2 = xf * Rect2(Vector2(c.position) * ShipData.CELL, Vector2(c.size) * ShipData.CELL)
 		s.rect(rr, Color(0.92, 0.9, 0.86, 0.95) if str(room["sys"]) == "" else Color(0.78, 0.74, 0.66, 0.95))
 		s.outline(rr, Color("282834"))
+
+
