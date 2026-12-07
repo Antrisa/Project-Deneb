@@ -24,7 +24,8 @@ def drone_icon(p, did, x, y, size, frame=0):
     path = os.path.join(M.ROOT, "art/ships/drones/%s.png" % d.get("art", did))
     if os.path.exists(path):
         im = M.art("art/ships/drones/%s.png" % d.get("art", did))
-        p.pic(im.crop((frame * 20, 0, frame * 20 + 20, 20)), x, y, size, size)
+        fw, fh = im.width // 4, im.height // 2
+        p.pic(im.crop((frame * fw, 0, frame * fw + fw, fh)), x, y, size, size)
         return
     col = d["color"] if str(d["color"]).startswith("#") else "#" + str(d["color"])
     u = size / 16.0
@@ -65,8 +66,8 @@ def card(p, x, y, w, h, picked=False, hover=False):
 def drone_card(p, did, x, y, w, h, price=None, label="", picked=False, hover=False):
     d = DRONES[did]
     card(p, x, y, w, h, picked, hover)
-    size = min(36, h - 40)
-    drone_icon(p, did, x + w - size - 6, y + 4, size)
+    size = min(32, h - 40)
+    drone_icon(p, did, x + w - size - 6, y + 5, size)
     if label:
         tag(p, x + 3, y + 3, label)
     if p.width(d["name"], "label") <= w - 10:

@@ -33,6 +33,10 @@ What it takes (names from PROMPTS.md), and what it does with each:
   glass_mote_crew.png      the Custodian warden's crew: 4 frames of a floating mote, fitted to 48 x 48 and used for
                            every row of a crew sheet (it floats: walking, working and fighting all look the same),
                            saved as art/ships/crew/glass_mote.png.
+  (7 Dec) <art>_drone.png  a battle drone (laser, ion, boarding, repair): one still, pointing right. Magenta out,
+                           trimmed, fitted onto its frame (32 px, the repair drone's 20), and made into its sheet of
+                           4 x 2 frames by tools/dev/ship_art/drones2x.py (lamps pulsing; the shot, the drilling or
+                           the mending), saved as art/ships/drones/<art>.png.
 After any hull it re-breaks every ship into its pieces (tools/dev/ship_art/gibs2x.py), so the break-up and your
 fighter's chips match the new art. With --mounts it also refits the gun mounts to the new hull edges
 (tools/dev/ship_art/fit_mounts.py --write, which edits scripts/ship_data.gd).
@@ -47,6 +51,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "ship_art"))
 import frames as FRAMES_TOOL                  # the new ships' floor plans
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev", "space_art"))
 FX = {"fire": (4, 24), "smoke": (4, 24), "hit": (6, 48)}
+import drones2x as DRONES                      # the battle drones' sheets (7 Dec)
 
 
 def unmagenta(im):
@@ -429,6 +434,8 @@ def main(ret, mounts=False):
                 missile(p)
             elif stem in ("pod_shot", "pod_rabble_shot"):
                 pod(p, stem[:-5])
+            elif stem.endswith("_drone") and stem[:-6] in DRONES.FRAME:
+                DRONES.write(stem[:-6], DRONES.fit(unmagenta(Image.open(p)), stem[:-6]))
             else:
                 print("  skipped %s (name not recognised)" % f); continue
             done.append(stem)

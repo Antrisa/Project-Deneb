@@ -197,7 +197,9 @@ var drone_last := "drones"       # the room the drone is in, or last walked into
 # the bay knocks out the drone launched last; an ionised bay holds their fire; a lost drone rebuilds in DRONE_REARM.
 var bay_drones: Array = []        # the bay's drones this fight, slot by slot ("" empty)
 var repair_drone := false         # one of them is the repair drone
-var drones_out: Array = []        # laser and ion drones out: {"id", "slot", "foe", "a" (round their ship), "t" (out), "cool"}
+var drones_out: Array = []        # laser and ion drones out: {"id", "slot", "foe", "a" (round their ship), "t" (out), "cool",
+                                  #  "room"/"aim" (the room it goes for next, and its middle), "turn" (the way the
+                                  #  drone faces on the page), "shot_t" (seconds since it fired)}
 var drone_aim := -1               # the boarding drone's slot, waiting for a room on their ship
 var drone_wait: Dictionary = {}   # slot -> seconds before a lost drone can launch again
 var bay_hits := 0                 # the bay's damage as last seen
@@ -1848,7 +1850,8 @@ func _launch_drone(slot: int) -> void:
 		return
 	world.drone_parts = int(world.drone_parts) - ShipData.DRONE_LAUNCH
 	drones_out.append({"id": did, "slot": slot, "foe": int(live[0]), "a": randf() * TAU, "t": 0.0,
-		"cool": float(ShipData.DRONES[did]["every"]) * 0.5})
+		"cool": float(ShipData.DRONES[did]["every"]) * 0.5, "turn": 0.0, "shot_t": 9.0})
+	_drone_next_room(drones_out[-1])
 	_pop(_on_page(true, _room_center(true, _bay_room())) + Vector2(0, -12), "Drone out", GOOD)
 	world.sfx("sh_pod", 1.4, -4.0)
 
@@ -1901,8 +1904,15 @@ func _drones_tick(delta: float) -> void:
 	for d in drones_out:
 		if _foe_gone(int(d["foe"])):
 			d["foe"] = int(live[0])               # (two ships: on to the one still fighting)
+			_drone_next_room(d)
 		d["t"] = minf(1.0, float(d["t"]) + delta / DRONE_FLY)
 		d["a"] = fmod(float(d["a"]) + delta * DRONE_ORBIT, TAU)
+		d["shot_t"] = float(d.get("shot_t", 9.0)) + delta
+		# the whole drone turns, so its gun stays on the room it goes for next as it circles (7 Dec: "a ball with a
+		# gun/turrent keeping aimed at the ship")
+		var aim_at: Vector2 = (_foe_val(int(d["foe"]), "foe_xf") as Transform2D) * (d["aim"] as Vector2)
+		var want: float = (aim_at - _drone_page(d)).angle()
+		d["turn"] = lerp_angle(float(d.get("turn", want)), want, clampf(delta * 6.0, 0.0, 1.0))
 		if float(d["t"]) < 1.0 or held:
 			continue
 		d["cool"] = float(d["cool"]) - delta
@@ -1930,27 +1940,47 @@ func _drone_page(d: Dictionary) -> Vector2:
 	return p
 
 
-# A drone's shot at one of their system rooms (any room if they have none), dodged by their evasion, stopped by a
-# shield layer like any laser; an ion bolt jams a layer or the room's system. A co-op guest's lands on the host's
-# game, as its guns' shots do (_land_on).
+# The room a laser or ion drone goes for next on its ship (a system room; any room if there are none), and the
+# point in it it aims at.
+func _drone_next_room(d: Dictionary) -> void:
+	var ship: Dictionary = _foe_val(int(d["foe"]), "foe")
+	var rooms: Array = (ship.get("rooms", []) as Array).filter(func(r): return str(r.get("sys", "")) != "")
+	if rooms.is_empty():
+		rooms = ship.get("rooms", [])
+	if rooms.is_empty():
+		d["room"] = ""
+		d["aim"] = (ship.get("size", Vector2(120, 80)) as Vector2) / 2.0
+		return
+	var room: Dictionary = rooms[randi() % rooms.size()]
+	d["room"] = str(room["id"])
+	d["aim"] = (room["rect"] as Rect2).get_center() + Vector2(randf_range(-3, 3), randf_range(-3, 3))
+
+
+# Page px per art pixel for a drone at their ship k: two art pixels to a ship unit, never under 14 page px across.
+func _drone_scale(k: int) -> float:
+	return maxf(0.5 * absf((_foe_val(k, "foe_xf") as Transform2D).y.y), 0.45)
+
+
+# A drone's shot at the room it was aiming for, from its muzzle, dodged by their evasion, stopped by a shield layer
+# like any laser; an ion bolt jams a layer or the room's system. A co-op guest's lands on the host's game, as its
+# guns' shots do (_land_on). Then it picks its next room, and turns to it.
 func _drone_fire(d: Dictionary) -> void:
 	var dd: Dictionary = ShipData.DRONES[d["id"]]
 	var k: int = int(d["foe"])
+	if str(d.get("room", "")) == "":
+		_drone_next_room(d)
+	var xf: Transform2D = _foe_val(k, "foe_xf")
+	var muzzle: Vector2 = _drone_page(d) + Vector2.from_angle(float(d["turn"])) * 13.0 * _drone_scale(k)
 	var was: int = foe_at
 	_use_foe(k)
-	var rooms: Array = (foe["rooms"] as Array).filter(func(r): return str(r.get("sys", "")) != "")
-	if rooms.is_empty():
-		rooms = foe["rooms"]
-	if rooms.is_empty():
-		_use_foe(was)
-		return
-	var room: Dictionary = rooms[randi() % rooms.size()]
 	var ion: bool = str(dd.get("shot", "laser")) == "ion"
-	shots.append({"weapon_id": str(d["id"]), "from": _drone_spot(d), "to": (room["rect"] as Rect2).get_center() + Vector2(randf_range(-3, 3), randf_range(-3, 3)),
-		"t": 0.0, "speed": 2.0, "dmg": int(dd.get("damage", 0)), "at_player": false, "foe": k, "room": str(room["id"]),
+	shots.append({"weapon_id": str(d["id"]), "from": xf.affine_inverse() * muzzle, "to": d["aim"],
+		"t": 0.0, "speed": 2.0, "dmg": int(dd.get("damage", 0)), "at_player": false, "foe": k, "room": str(d["room"]),
 		"kind": "ion" if ion else "laser", "ion": float(dd.get("ion", 0.0)), "gas": 0.0, "hit": randf() * 100.0 >= _enemy_evasion(),
 		"color": dd["color"], "heavy": false, "fire_chance": 0, "breach_chance": 0, "drone": true})
 	_use_foe(was)
+	d["shot_t"] = 0.0
+	_drone_next_room(d)
 	world.sfx("sh_ion" if ion else "sh_laser", 1.35, -9.0)
 
 
@@ -3686,8 +3716,13 @@ func _paint_person(ship: Dictionary, xf: Transform2D, k: float, c: Dictionary, k
 	if picked:
 		s.ring(cpos, 4.5 * k, GOOD)
 	if kind == "boarding_drone":
-		var dz: float = 9.0 * k        # (the boarding drone: its picture, not a crew sprite; 7 Dec)
-		Cards.drone_icon(s, Rect2(cpos - Vector2(dz / 2.0, dz / 2.0 + 2.0 * k), Vector2(dz, dz)), "boarding_drone", int(Time.get_ticks_msec() / 140) % 4)
+		# the boarding drone: its picture, not a crew sprite, turned the way it faces; drilling (the second row,
+		# faster) while it fights or wrecks a system (7 Dec)
+		var busy: bool = bool(c.get("brawl", false)) or float(c.get("work", 0.0)) > 0.0
+		var bfr: int = int(Time.get_ticks_msec() / (70 if busy else 140)) % 4
+		var face: Vector2 = c.get("face", Vector2.RIGHT)
+		if not Cards.drone_turned(s, "boarding_drone", cpos - Vector2(0, 2.0 * k), face.angle(), 0.5 * k, 1 if busy else 0, bfr):
+			Cards.drone_icon(s, Rect2(cpos - Vector2(8.0, 10.0) * k, Vector2(16, 16) * k), "boarding_drone", bfr)
 	elif not _paint_crew(ship, xf, kind, c["pos"], _pose_of(c, ship, fires)):
 		s.circle(cpos, 3.0 * k, tone)
 		s.ring(cpos, 3.0 * k, Color("201010"))
@@ -3758,12 +3793,16 @@ func _paint_launch_cards() -> void:
 func _paint_drones_out() -> void:
 	if result != "":
 		return
-	var frame: int = int(Time.get_ticks_msec() / 140) % 4
+	var now: float = Time.get_ticks_msec() / 1000.0
 	for d in drones_out:
 		var k: int = int(d["foe"])
-		var dz: float = clampf(10.0 * absf((_foe_val(k, "foe_xf") as Transform2D).y.y), 14.0, 22.0)
+		var sc: float = _drone_scale(k)
 		var p: Vector2 = _drone_page(d)
-		Cards.drone_icon(screen, Rect2(p - Vector2(dz, dz) / 2.0, Vector2(dz, dz)), str(d["id"]), frame)
+		var since: float = float(d.get("shot_t", 9.0))
+		var row: int = 1 if since < 0.28 else 0                 # the shot: flash, flash, kick, settle
+		var fr: int = int(since / 0.07) if row == 1 else int(now * 6.0 + float(d["slot"])) % 4
+		if not Cards.drone_turned(screen, str(d["id"]), p, float(d.get("turn", 0.0)), sc, row, fr):
+			Cards.drone_icon(screen, Rect2(p - Vector2(16, 16) * sc, Vector2(32, 32) * sc), str(d["id"]), fr)
 	if not coop or not partner_in:
 		return
 	for pd in partner.get("cdrones", []):
@@ -3773,9 +3812,12 @@ func _paint_drones_out() -> void:
 		var xf: Transform2D = _foe_val(k2, "foe_xf")
 		var win: Rect2 = (_foe_val(k2, "FOE_WIN") as Rect2).grow(-8.0)
 		var at: Vector2 = (xf * Vector2(float(pd[1]), float(pd[2]))).clamp(win.position, win.end)
-		var dz2: float = clampf(10.0 * absf(xf.y.y), 14.0, 22.0)
-		Cards.drone_icon(screen, Rect2(at - Vector2(dz2, dz2) / 2.0, Vector2(dz2, dz2)), str(pd[3]), frame)
-		screen.rect(Rect2(at + Vector2(-dz2 / 2.0, dz2 / 2.0 + 1.0), Vector2(dz2, 2)), world.link.partner_colour)
+		var sc2: float = _drone_scale(k2)
+		var turn: float = float(pd[4]) if (pd as Array).size() > 4 else 0.0
+		var idle: int = int(now * 6.0) % 4
+		if not Cards.drone_turned(screen, str(pd[3]), at, turn, sc2, 0, idle):
+			Cards.drone_icon(screen, Rect2(at - Vector2(16, 16) * sc2, Vector2(32, 32) * sc2), str(pd[3]), idle)
+		screen.rect(Rect2(at + Vector2(-10.0, 11.0) * sc2 * 1.2, Vector2(24.0 * sc2, 2)), world.link.partner_colour)
 
 
 # A drone's shot: a short bolt from the drone straight at the room, inside their window (their ship in the globals).
@@ -3840,9 +3882,11 @@ func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool, dr
 		head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
 		dir = (b - enter).normalized()
 	if drone_id != "":
-		# the boarding drone, flying itself over (7 Dec)
-		var dz: float = clampf(10.0 * _ship_scale(true), 12.0, 22.0)
-		Cards.drone_icon(screen, Rect2(head - Vector2(dz, dz) / 2.0, Vector2(dz, dz)), drone_id, int(Time.get_ticks_msec() / 140) % 4)
+		# the boarding drone, flying itself over, drill first (7 Dec)
+		var dsc: float = maxf(0.5 * _ship_scale(true), 0.45)
+		var dfr: int = int(Time.get_ticks_msec() / 140) % 4
+		if not Cards.drone_turned(screen, drone_id, head, dir.angle(), dsc, 0, dfr):
+			Cards.drone_icon(screen, Rect2(head - Vector2(16, 16) * dsc, Vector2(32, 32) * dsc), drone_id, dfr)
 		return
 	var tex: Texture2D = pod_tex if mine else pod_rabble_tex
 	var sc: float = _ship_scale(mine) / 2.0
@@ -5493,7 +5537,7 @@ func _coop_drones() -> Array:
 	for d in drones_out:
 		if float(d["t"]) >= 1.0:
 			var at: Vector2 = _drone_spot(d)
-			out.append([int(d["foe"]), at.x, at.y, str(d["id"])])
+			out.append([int(d["foe"]), at.x, at.y, str(d["id"]), float(d.get("turn", 0.0))])
 	return out
 
 

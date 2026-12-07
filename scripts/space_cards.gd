@@ -114,19 +114,44 @@ static func weapon_card(s: ShipScreen, r: Rect2, wid: String, price: String = ""
 const DRONE_KIND_WORDS := {"repair": "WORKS INSIDE", "attack": "LAUNCHES", "board": "BOARDS"}
 
 
-# A drone's sprite sheet (art/ships/drones/<art>.png: 4 frames x 2 rows of 20 px, as repair.png), or null.
+static var _drone_texes: Dictionary = {}
+
+
+# A drone's sprite sheet, or null: art/ships/drones/<art>.png, 4 frames x 2 rows (row 1 idle, row 2 at work:
+# firing, drilling, mending), the drone pointing right (tools/dev/ship_art/drones2x.py). Frames are 32 px (the
+# repair drone's 20), two art pixels to a ship unit.
 static func drone_texture(did: String) -> Texture2D:
-	var path := "res://art/ships/drones/%s.png" % str(ShipData.DRONES.get(did, {}).get("art", did))
-	return load(path) if ResourceLoader.exists(path) else null
+	if not _drone_texes.has(did):
+		var path := "res://art/ships/drones/%s.png" % str(ShipData.DRONES.get(did, {}).get("art", did))
+		_drone_texes[did] = load(path) if ResourceLoader.exists(path) else null
+	return _drone_texes[did]
 
 
-# A drone's picture in r: a frame of its sprite or, until it has one, a drawn stand-in: a grey body with fins, an
-# eye in the drone's colour, and its mark (a cross to mend; a barrel; ion coils; a stepped drill). No circles.
+# One frame of a drone's sheet (row 0 idle, 1 at work).
+static func drone_frame(tex: Texture2D, row: int, frame: int) -> Rect2:
+	var fw: float = tex.get_width() / 4.0
+	var fh: float = tex.get_height() / 2.0
+	return Rect2((frame % 4) * fw, clampi(row, 0, 1) * fh, fw, fh)
+
+
+# A drone drawn turned about its middle (7 Dec; Zachary: "a ball with a gun/turrent keeping aimed at the ship"):
+# at a page point, angle in radians (0: gun to the right), scale in page px per art pixel. False with no sprite.
+static func drone_turned(s: ShipScreen, did: String, at: Vector2, angle: float, scale: float, row: int = 0, frame: int = 0) -> bool:
+	var tex: Texture2D = drone_texture(did)
+	if tex == null:
+		return false
+	var src: Rect2 = drone_frame(tex, row, frame)
+	s.texture_xf(tex, Transform2D(angle, Vector2(scale, scale), 0.0, at) * Transform2D(0.0, -src.size / 2.0), src)
+	return true
+
+
+# A drone's picture in r, gun to the right: a frame of its sprite or, until it has one, a drawn stand-in: a grey
+# body with fins, an eye in the drone's colour, and its mark (a cross to mend; a barrel; ion coils; a drill).
 static func drone_icon(s: ShipScreen, r: Rect2, did: String, frame: int = 0) -> void:
 	var dd: Dictionary = ShipData.DRONES.get(did, {})
 	var tex: Texture2D = drone_texture(did)
 	if tex != null:
-		s.texture(tex, r, Rect2((frame % 4) * 20, 0, 20, 20))
+		s.texture(tex, r, drone_frame(tex, 0, frame))
 		return
 	var col: Color = dd.get("color", Color("f2c94c"))
 	var u: float = minf(r.size.x, r.size.y) / 16.0
@@ -159,8 +184,8 @@ static func drone_icon(s: ShipScreen, r: Rect2, did: String, frame: int = 0) -> 
 static func drone_card(s: ShipScreen, r: Rect2, did: String, price: String = "", label: String = "", picked := false) -> bool:
 	var dd: Dictionary = ShipData.DRONES[did]
 	var over: bool = card(s, r, picked)
-	var size: float = minf(36.0, r.size.y - 40.0)
-	drone_icon(s, Rect2(Vector2(r.end.x - size - 6.0, r.position.y + 4.0), Vector2(size, size)), did)
+	var size: float = minf(32.0, r.size.y - 40.0)
+	drone_icon(s, Rect2(Vector2(r.end.x - size - 6.0, r.position.y + 5.0), Vector2(size, size)), did)
 	if label != "":
 		tag(s, r.position + Vector2(3, 3), label)
 	var nm: String = str(dd["name"])
