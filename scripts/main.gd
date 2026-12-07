@@ -634,7 +634,8 @@ func _player_called(player_id: int, mid_sentence: bool = false) -> String:
 
 # ---------------------------------------------------------------- co-op: handing things over (30 Nov)
 # Zachary: "cant drop items onto ground so we cant give eachother items". As in Stardew: right-click your partner
-# with something selected on your hotbar and they get one of it; hold Shift for the whole stack. Tools and weapons
+# with something selected on your hotbar. A box then asks first (7 Dec, Zachary: "should have a window of do you
+# want to give, cause i accidentally gave all my stuff to loki"): give one, give the stack, or keep it. Tools and weapons
 # stay with you (a chest you both use carries those), so a stray click doesn't give your laser away. It has to be
 # a click on their figure: standing beside them and right-clicking something else never hands anything over.
 const HAND_REACH := 34.0
@@ -678,7 +679,25 @@ func _hand_to(player_id: int) -> void:
 		sfx("deny")
 		_toast("Tools and weapons stay with you. A chest will carry one across.")
 		return
-	var n: int = _count(item) if Input.is_key_pressed(KEY_SHIFT) else 1
+	var have: int = _count(item)
+	var options: Array = ["Give 1", "Give all %d" % have, "Keep it"] if have > 1 else ["Give it", "Keep it"]
+	_say_choice("", ["Hand %s your %s?" % [who, _item_name(item).to_lower()]], options,
+		Callable(self, "_hand_picked").bind(player_id, item, have > 1), "", options.size() - 1)
+
+
+# The answer to "Hand them your ...?": pick 0 gives one, pick 1 the stack (when there was more than one).
+func _hand_picked(pick: int, player_id: int, item: String, stack: bool) -> void:
+	var n: int = 1 if pick == 0 else (_count(item) if stack and pick == 1 else 0)
+	if n <= 0 or not players.has(player_id) or players[player_id].avatar == null or link == null or not link.together():
+		return
+	var who := _player_called(player_id, true)
+	var there: Vector2 = players[player_id].avatar.position
+	if player.position.distance_to(there) > HAND_REACH:
+		_toast("Too far away")
+		return
+	n = mini(n, _count(item))         # (in case it changed while the box was up)
+	if n <= 0:
+		return
 	_give(item, -n)
 	link.send_gift(player_id, item, n)
 	bond_add(player_id, "hand")           # (the host's game keeps the track; a guest's hand-over counts in take_gift)
