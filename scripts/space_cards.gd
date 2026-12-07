@@ -109,6 +109,106 @@ static func weapon_card(s: ShipScreen, r: Rect2, wid: String, price: String = ""
 	return over
 
 
+# ---- drones (7 Dec; ShipData.DRONES)
+
+const DRONE_KIND_WORDS := {"repair": "WORKS INSIDE", "attack": "LAUNCHES", "board": "BOARDS"}
+
+
+# A drone's sprite sheet (art/ships/drones/<art>.png: 4 frames x 2 rows of 20 px, as repair.png), or null.
+static func drone_texture(did: String) -> Texture2D:
+	var path := "res://art/ships/drones/%s.png" % str(ShipData.DRONES.get(did, {}).get("art", did))
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+# A drone's picture in r: a frame of its sprite or, until it has one, a drawn stand-in: a grey body with fins, an
+# eye in the drone's colour, and its mark (a cross to mend; a barrel; ion coils; a stepped drill). No circles.
+static func drone_icon(s: ShipScreen, r: Rect2, did: String, frame: int = 0) -> void:
+	var dd: Dictionary = ShipData.DRONES.get(did, {})
+	var tex: Texture2D = drone_texture(did)
+	if tex != null:
+		s.texture(tex, r, Rect2((frame % 4) * 20, 0, 20, 20))
+		return
+	var col: Color = dd.get("color", Color("f2c94c"))
+	var u: float = minf(r.size.x, r.size.y) / 16.0
+	var c: Vector2 = r.get_center()
+	var dark := Color("1d201c")
+	s.rect(Rect2(c.x - 5.0 * u, c.y - 2.0 * u, 1.5 * u, 4.0 * u), Color("6b7472"))
+	s.rect(Rect2(c.x + 3.5 * u, c.y - 2.0 * u, 1.5 * u, 4.0 * u), Color("6b7472"))
+	var body := Rect2(c.x - 3.5 * u, c.y - 3.0 * u, 7.0 * u, 6.0 * u)
+	s.rect(body, Color("4a5250"))
+	s.outline(body, dark, maxf(1.0, u * 0.5))
+	s.rect(Rect2(c.x - 1.0 * u, c.y - 1.0 * u, 2.0 * u, 2.0 * u), col)
+	match str(dd.get("kind", "repair")):
+		"repair":
+			s.rect(Rect2(c.x - 1.5 * u, c.y - 5.5 * u, 3.0 * u, 1.0 * u), col)
+			s.rect(Rect2(c.x - 0.5 * u, c.y - 6.5 * u, 1.0 * u, 3.0 * u), col)
+		"attack":
+			if str(dd.get("shot", "laser")) == "ion":
+				for k in range(3):
+					s.rect(Rect2(c.x + 5.0 * u, c.y - 2.0 * u + k * 1.5 * u, 2.0 * u, 1.0 * u), col)
+			else:
+				s.rect(Rect2(c.x + 5.0 * u, c.y - 0.5 * u, 2.5 * u, 1.0 * u), col)
+				s.rect(Rect2(c.x + 7.0 * u, c.y - 1.0 * u, 0.8 * u, 2.0 * u), dark)
+		"board":
+			s.rect(Rect2(c.x + 5.0 * u, c.y - 1.5 * u, 1.0 * u, 3.0 * u), col)
+			s.rect(Rect2(c.x + 6.0 * u, c.y - 1.0 * u, 1.0 * u, 2.0 * u), col)
+			s.rect(Rect2(c.x + 7.0 * u, c.y - 0.5 * u, 1.0 * u, 1.0 * u), col)
+
+
+# A drone card: its picture on the right, a tag (top left), the name, what it does, and a price.
+static func drone_card(s: ShipScreen, r: Rect2, did: String, price: String = "", label: String = "", picked := false) -> bool:
+	var dd: Dictionary = ShipData.DRONES[did]
+	var over: bool = card(s, r, picked)
+	var size: float = minf(36.0, r.size.y - 40.0)
+	drone_icon(s, Rect2(Vector2(r.end.x - size - 6.0, r.position.y + 4.0), Vector2(size, size)), did)
+	if label != "":
+		tag(s, r.position + Vector2(3, 3), label)
+	var nm: String = str(dd["name"])
+	if s.width(nm, "label") <= int(r.size.x - 10.0):
+		s.text(r.position.x + 5, r.end.y - 30, nm, "label", INK)
+	else:
+		s.text_fit(r.position.x + 5, r.end.y - 28, r.size.x - 10.0, nm.to_upper(), "micro", INK)
+	s.text(r.position.x + 5, r.end.y - 13, str(DRONE_KIND_WORDS.get(str(dd["kind"]), "")), "micro", MUTED)
+	if price != "":
+		price_tag(s, r.end.x - 6, r.end.y - 13, price)
+	return over
+
+
+# A drone in a small hold slot (as hold_slot): picture on the left, the name in capitals, what it does under.
+static func drone_hold_slot(s: ShipScreen, r: Rect2, did: String, picked := false) -> bool:
+	var over: bool = card(s, r, picked)
+	drone_icon(s, Rect2(r.position + Vector2(3, 4), Vector2(24, 24)), did)
+	var lines: Array = s.wrap_lines(str(ShipData.DRONES[did]["name"]).to_upper(), r.size.x - 33.0, "micro")
+	for i in range(mini(2, lines.size())):
+		s.text(r.position.x + 30, r.position.y + 4 + i * 10, str(lines[i]), "micro", INK)
+	s.text_fit(r.position.x + 4, r.end.y - 13, r.size.x - 8, str(DRONE_KIND_WORDS.get(str(ShipData.DRONES[did]["kind"]), "")), "micro", MUTED)
+	return over
+
+
+# A drone's numbers, a line each with its mark (as weapon_stats). Returns the y below.
+static func drone_stats(s: ShipScreen, x: float, y: float, did: String) -> float:
+	var dd: Dictionary = ShipData.DRONES[did]
+	var lines: Array = []
+	match str(dd["kind"]):
+		"repair":
+			lines = [["i_tool", "MENDS A BAR EVERY %d S" % roundi(ShipData.DRONE_REPAIR_TIME), INK],
+				["i_power", "BOOSTS THE SYSTEM IT SITS IN", INK], ["i_bolt", "STAYS INSIDE, NO PARTS", MUTED]]
+		"attack":
+			if str(dd.get("shot", "laser")) == "ion":
+				lines = [["i_blaster", "JAMS %d S, EVERY %d S" % [roundi(float(dd["ion"])), roundi(float(dd["every"]))], INK]]
+			else:
+				lines = [["i_blaster", "%d DAMAGE EVERY %d S" % [int(dd["damage"]), roundi(float(dd["every"]))], INK]]
+			lines.append(["i_bolt", "LAUNCH: %d DRONE PART" % ShipData.DRONE_LAUNCH, OCHRE])
+		"board":
+			lines = [["i_blaster", "FIGHTS AND SABOTAGES", INK], ["i_bolt", "LAUNCH: %d DRONE PART" % ShipData.DRONE_LAUNCH, OCHRE],
+				["i_power", "ONE WAY: IT DOESN'T COME BACK", MUTED]]
+	for ln in lines:
+		s.img(str(ln[0]), Rect2(x, y, 10, 10), OCHRE)
+		s.text_fit(x + 15, y + 1, 150, str(ln[1]), "micro", ln[2])
+		y += 14.0
+	return y
+
+
 # A small weapon slot (the hold): picture on the left, the name in capitals on up to two lines, power bars under.
 static func hold_slot(s: ShipScreen, r: Rect2, wid: String, picked := false) -> bool:
 	var over: bool = card(s, r, picked)

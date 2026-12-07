@@ -146,6 +146,7 @@ static func effect_words(wd: Dictionary) -> String:
 #   "markup"  - weapon prices times this
 #   "goods"   - trade goods it sells (TRADE_VALUE x "sells_at")
 #   "buys"    - trade goods it buys: item -> times TRADE_VALUE ("*" = anything in TRADE_VALUE)
+#   "drones"  - drones it sells (DRONES; 7 Dec)
 # The pirate fence pays best for salvage, no questions asked; the Collective pays well for rare resources.
 # Ooma's ship is the special merchant (claude/echo-landing-ship-combat.md): met on runs on the days she isn't on
 # the station (not Wednesdays or Saturdays), selling the rare weapons.
@@ -153,23 +154,23 @@ const STORES := {
 	"terran_depot": {"name": "Terran supply depot", "weapons": ["burst_laser", "heavy_laser", "missile_launcher", "cutting_beam"],
 		"markup": 1.0, "fuel": 5, "missiles": 10, "drone_parts": 9, "repair": 6, "sells_at": 2.0,
 		"goods": ["hull_plate", "coil_wire", "lithium_cell", "circuit_board"],
-		"augments": ["shield_cap", "stealth"], "buys": {"*": 0.9}},
+		"augments": ["shield_cap", "stealth"], "drones": ["repair_drone", "laser_drone"], "buys": {"*": 0.9}},
 	"moogli_trader": {"name": "Moogli trader", "weapons": ["heavy_laser", "rabble_laser", "cutting_beam", "toxin_dart", "twin_missile"],
 		"markup": 1.0, "fuel": 6, "missiles": 12, "drone_parts": 10, "repair": 8, "sells_at": 1.8,
 		"goods": ["coil_wire", "lithium_cell", "rare_earths", "hull_plate"],
-		"augments": ["salvage_arm", "fuel_recycler"], "buys": {"*": 1.0}},
+		"augments": ["salvage_arm", "fuel_recycler"], "drones": ["repair_drone", "boarding_drone"], "buys": {"*": 1.0}},
 	"collective_market": {"name": "Collective market", "weapons": ["heavy_beam", "ion_blast", "missile_launcher", "burst_laser", "burst_laser_2"],
 		"markup": 1.1, "fuel": 7, "missiles": 11, "drone_parts": 8, "repair": 9, "sells_at": 2.0,
 		"goods": ["helium_3", "rare_earths", "circuit_board", "lithium_cell"],
-		"augments": ["coil_tune", "nano_patch"], "buys": {"*": 1.0, "rare_earths": 1.3, "helium_3": 1.3, "cobalt_60": 1.3, "void_sapphire": 1.2}},
+		"augments": ["coil_tune", "nano_patch"], "drones": ["laser_drone", "ion_drone"], "buys": {"*": 1.0, "rare_earths": 1.3, "helium_3": 1.3, "cobalt_60": 1.3, "void_sapphire": 1.2}},
 	"pirate_fence": {"name": "Pirate fence", "weapons": ["rabble_laser", "flak_cannon", "missile_launcher", "heavy_laser", "incendiary_laser"],
 		"markup": 1.2, "fuel": 8, "missiles": 9, "drone_parts": 12, "repair": 10, "sells_at": 2.5,
 		"goods": ["cobalt_60", "void_sapphire", "circuit_board"],
-		"augments": ["salvage_arm", "stealth"], "buys": {"*": 1.5}},
+		"augments": ["salvage_arm", "stealth"], "drones": ["boarding_drone", "laser_drone"], "buys": {"*": 1.5}},
 	"ooma": {"name": "Ooma's ship", "weapons": ["twin_missile", "ion_blast", "toxin_dart", "fire_beam", "flak_cannon", "chain_laser"],
 		"markup": 1.1, "fuel": 6, "missiles": 10, "drone_parts": 8, "repair": 8, "sells_at": 2.2,
 		"goods": ["void_sapphire", "helium_3", "cobalt_60", "circuit_board"],
-		"augments": ["coil_tune", "shield_cap", "nano_patch"], "buys": {"*": 1.2}},
+		"augments": ["coil_tune", "shield_cap", "nano_patch"], "drones": ["ion_drone", "boarding_drone", "repair_drone"], "buys": {"*": 1.2}},
 }
 const ZONE_STORE := {"Terran": "terran_depot", "Zaa'sh": "moogli_trader", "Collective": "collective_market", "Reach": "pirate_fence"}
 
@@ -1121,14 +1122,14 @@ const SYSTEM_LABELS := {"shields": "Shields", "engines": "Engines", "weapons": "
 	"pilot": "Cockpit", "drones": "Drone bay", "pods": "Boarding pods", "medbay": "Medbay"}
 const SYSTEM_EFFECTS := {"shields": "a shield layer for every two bars", "engines": "+1 bar of engines: more evasion",
 	"weapons": "power for more or bigger guns", "life": "air refills faster", "pilot": "more evasion, a faster fold",
-	"drones": "the drone repairs faster", "pods": "pods recharge faster", "medbay": "crew heal faster"}
+	"drones": "one more drone slot", "pods": "pods recharge faster", "medbay": "crew heal faster"}
 const SYSTEM_ABOUT := {
 	"shields": "Each layer stops one shot. A layer needs two bars of power.",
 	"engines": "Engines give evasion and charge the fold drive. Every bar powered helps.",
 	"weapons": "Each gun needs bars of weapons power to fire. More bars, more guns at once.",
 	"life": "Oxygen refills the rooms' air. Matters when fires, breaches or airlocks thin it.",
 	"pilot": "The cockpit gives evasion while crewed and charges the fold drive faster.",
-	"drones": "The drone bay powers your repair drone. Higher levels make it work faster.",
+	"drones": "The drone bay carries one drone a level: the repair drone, or drones that launch at their ship (laser, ion, boarding) for a part each.",
 	"pods": "Boarding pods carry your crew across. Higher levels recharge them faster.",
 	"medbay": "The medbay heals crew standing in it. Higher levels heal faster.",
 }
@@ -1187,6 +1188,84 @@ static func hull_cost(level: int) -> Array:         # level 0 -> 1 is the first 
 	if level >= HULL_LEVELS:
 		return [50 + 20 * level, {"hull_plate": 2 + level / 2, "titanium_bar": 2}]     # dry-dock plating
 	return [50 + 20 * level, {"hull_plate": 2 + level / 2}]
+
+
+# ---------------------------------------------------------------- systems fitted into empty rooms (7 Dec)
+# Zachary: "I think if the ships have empty space you should be able to install breachers ... like boarding if you
+# dont have a drone bay but have space you should buy one."
+# A ship with an empty room (a crew deck, a hold, a hall) can have a drone bay or boarding pods fitted into it, at
+# level 1: at a store for Scrip, or at Freya's bench for less Scrip and some parts. main.gd keeps which room
+# (ship_ups[ship id]["installed"]: system -> room id) and _ship_def puts the system there; from then on it upgrades
+# like any other. Holds and halls go first, the crew deck last; bigger rooms before smaller.
+# Boarding pods fit with no power in them: give them a bar in a fight, as with any system.
+const INSTALLS := ["drones", "pods"]
+const INSTALL_STORE := {"drones": 150, "pods": 170}                 # Scrip at a store
+const INSTALL_BENCH := {"drones": [90, {"circuit_board": 1, "coil_wire": 2}], "pods": [100, {"hull_plate": 2, "coil_wire": 2}]}
+const INSTALL_ABOUT := {
+	"drones": "Fits a drone bay into the %s. Each level of the bay carries one drone: buy them at stores, then put them in the bay at Freya's bench (Equipment).",
+	"pods": "Fits boarding pods into the %s. Stand crew on its hatches, give the pods a bar of power, and launch them at a room on their ship.",
+}
+
+
+# A ship's empty rooms, best first for a fitted system (its own table; taken: room ids already given one).
+static func free_rooms(id: String, taken: Array = []) -> Array:
+	var out: Array = []
+	for room in ship_def(id).get("rooms", []):
+		if str(room.get("sys", "")) == "" and room.has("cells") and not taken.has(str(room["id"])):
+			out.append(room)
+	out.sort_custom(func(a, b):
+		var a_crew: bool = str(a["id"]) == "crew"
+		var b_crew: bool = str(b["id"]) == "crew"
+		if a_crew != b_crew:
+			return b_crew
+		return (a["cells"] as Rect2i).get_area() > (b["cells"] as Rect2i).get_area())
+	return out
+
+
+# Puts the fitted systems (installed: system -> room id) into a ship's table at level 1. The table must be a copy.
+static func apply_installs(d: Dictionary, installed: Dictionary) -> void:
+	var systems: Dictionary = d["systems"]
+	for key in installed:
+		if systems.has(key) or not INSTALLS.has(str(key)):
+			continue
+		for room in d.get("rooms", []):
+			if str(room["id"]) != str(installed[key]) or str(room.get("sys", "")) != "":
+				continue
+			room["sys"] = str(key)
+			room["label"] = str(SYSTEM_LABELS[key])
+			systems[key] = [1, 1 if key == "drones" else 0]
+			if key == "drones" and room.has("cells"):
+				var c: Rect2i = room["cells"]
+				d["hub"] = (Vector2(c.position) + Vector2(c.size) / 2.0) * CELL     # where the repair drone waits
+			break
+
+
+# ---------------------------------------------------------------- drones (7 Dec)
+# Zachary: "lets star with 4 drones. repair drone, laser drone, ion drone, boarding drone" (simple for now).
+# A drone bay carries one drone per level (main.gd ship_drones[ship id], a slot each; spares wait in the hold,
+# drone_stock). The repair drone works inside your ship, as the first fighter's always has. The others launch from
+# the bay in a fight, for DRONE_LAUNCH parts each: the laser and ion drones circle their ship and fire on their own
+# at its rooms; the boarding drone flies into the room you click and fights there like a boarder, wrecking the
+# system, and never comes back. A hit on the bay knocks out the drone launched last; an ionised bay holds their fire.
+# A drone that's lost can launch again after DRONE_REARM seconds, for another part.
+#   "kind"  - "repair" (inside), "attack" (circles and shoots), "board" (breaches and fights)
+#   "shot"  - an attack drone's: "laser" ("damage") or "ion" ("ion": seconds); "every": seconds between shots
+#   "art"   - art/ships/drones/<art>.png: 4 frames x 2 rows of 20 px (repair.png's layout); a drawn stand-in without
+const DRONES := {
+	"repair_drone": {"name": "Repair drone", "kind": "repair", "price": 45, "color": Color("f2c94c"), "art": "repair",
+		"about": "Works inside your ship. Click it, then a damaged room: it mends a bar every few seconds. Parked in a working shields, weapons or engines room it boosts that system. Never leaves the ship and costs no parts."},
+	"laser_drone": {"name": "Laser drone", "kind": "attack", "shot": "laser", "damage": 1, "every": 6.0, "price": 60,
+		"color": Color("ff6a5a"), "art": "laser",
+		"about": "Launches for a drone part and circles their ship, firing a 1-damage laser at one of its rooms every 6 seconds. A shield layer stops a shot, but each one it stops is a layer down."},
+	"ion_drone": {"name": "Ion drone", "kind": "attack", "shot": "ion", "ion": 4.0, "every": 8.0, "price": 70,
+		"color": Color("5ac8ff"), "art": "ion",
+		"about": "Launches for a drone part and circles their ship, sending an ion bolt every 8 seconds: it jams a shield layer, or shuts the room's system off for 4 seconds. No hull damage."},
+	"boarding_drone": {"name": "Boarding drone", "kind": "board", "price": 75, "color": Color("e0904a"), "art": "boarding",
+		"about": "Launches for a drone part: click a room on their ship and it punches in there, fighting their crew and wrecking the system while nobody stops it. It doesn't come back. Not with two ships about."},
+}
+const DRONE_LAUNCH := 1                      # drone parts a launch costs
+const DRONE_REARM := 8.0                     # seconds before a lost drone can launch again
+const DRONE_SELL := 0.5                      # stores buy drones back for half
 
 
 # Hired crew (23 Nov): Eshu pins hirelings to the crew board in the Shuttle Bay. Each kind has a trait, as FTL's

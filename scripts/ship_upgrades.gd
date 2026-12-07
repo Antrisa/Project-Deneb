@@ -13,6 +13,10 @@ extends CanvasLayer
 #   Equipment  - the ship with a numbered tag on each mount; a card per mount; the hold, six at a time; your
 #                augments. Click a gun, then a mount or a hold slot, to fit it, take it off or swap two (fitting is
 #                free, here or out on a field refit). Right-click lets go of the gun you picked.
+#                (7 Dec) The drone bay's slots beside the ship, a slot a bay level; drones move between them and the
+#                hold the same way. The hold shows guns, then drones.
+#   (7 Dec) Upgrades also offers a drone bay or boarding pods fitted into an empty room (ShipData.INSTALLS), as a
+#   column with no bars yet.
 #   Crew       - who flies with you on a crewed ship: Freya and Ana at 6 hearts, hired crew, and the board
 #   Contracts  - Eshu's bounties and captures: the ones you've taken, and (at the board) new ones
 #   Hangar     - every ship you own on one page (it replaced the < > stepper); click one to look at it on the other
@@ -46,7 +50,8 @@ var tab := 0                       # index into _tabs()
 var view_ship := "starter"
 var picked := 0                    # the upgrade picked (index into _rows())
 var hover_row := -1                # the upgrade under the pointer (this frame)
-var equip_pick := ""               # the gun picked on Equipment: "m/i" on mount i, "h/j" in the hold
+var equip_pick := ""               # picked on Equipment: "m/i" the gun on mount i, "h/j" a gun in the hold, "d/i" the
+                                   # drone in bay slot i, "k/j" a drone in the hold (j: its place in drone_stock)
 var hover_equip := ""              # the gun under the pointer (this frame)
 var hold_page := 0
 var hangar_page := 0
@@ -159,6 +164,8 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 			_buy(int(arg))
 		"mount":
 			_click_mount(int(arg))
+		"dslot":
+			_click_dslot(int(arg))
 		"hold":
 			_click_hold(int(arg))
 		"equip":
@@ -213,6 +220,15 @@ func _rows() -> Array:
 		out.append({"key": key, "kind": "sys", "label": str(ShipData.SYSTEM_LABELS[key]), "level": lv, "max": mx,
 			"next": "+1 bar: " + str(ShipData.SYSTEM_EFFECTS[key]), "cost": ShipData.system_cost(key, lv + 1) if lv < mx else [],
 			"about": str(ShipData.SYSTEM_ABOUT[key])})
+	# a drone bay or boarding pods the ship hasn't got, fitted into an empty room (7 Dec)
+	for key in ShipData.INSTALLS:
+		var room: String = world.install_room(key, view_ship)
+		if room == "":
+			continue
+		var words: String = world.room_words(room, view_ship)
+		out.append({"key": key, "kind": "install", "label": str(ShipData.SYSTEM_LABELS[key]), "level": 0,
+			"max": ShipData.system_max(key, dock), "next": "Fit into the %s, at level 1" % words, "room": room,
+			"cost": ShipData.INSTALL_BENCH[key], "about": str(ShipData.INSTALL_ABOUT[key]) % words})
 	var base: Dictionary = ShipData.ship_def(view_ship)
 	var radd: int = int(u["reactor"])
 	out.append({"key": "reactor", "kind": "reactor", "label": "Reactor", "level": int(d["reactor"]),
@@ -306,6 +322,12 @@ func _buy(i: int) -> void:
 	match str(r["kind"]):
 		"sys":
 			u["systems"][r["key"]] = int(r["level"]) + 1
+		"install":
+			world.install_system(str(r["key"]), view_ship)
+			world.sfx("tool_upgrade")
+			status = ("Freya: \"A drone bay in the %s. Now it wants a drone.\"" if str(r["key"]) == "drones" \
+					else "Freya: \"Pods in the %s. Give them a bar of power when you board someone.\"") % world.room_words(str(r["room"]), view_ship)
+			return
 		"reactor":
 			u["reactor"] = int(u["reactor"]) + 1
 		"hull":
@@ -404,6 +426,31 @@ func _click_hold(j: int) -> void:
 	var guns: Array = _guns()
 	var kind: String = equip_pick.get_slice("/", 0) if equip_pick != "" else ""
 	var i: int = int(equip_pick.get_slice("/", 1)) if equip_pick != "" else -1
+	# (7 Dec) the hold shows the guns, then the drones: j past the guns is a drone's place (or an empty slot)
+	var nguns: int = world.weapon_stock.size()
+	var jd: int = j - nguns
+	if kind == "d":
+		var slots: Array = world.drone_slots(view_ship)
+		if i >= 0 and i < slots.size() and str(slots[i]) != "":
+			var off_d: String = str(slots[i])
+			if jd >= 0 and jd < world.drone_stock.size():
+				var on_d: String = str(world.drone_stock[jd])
+				slots[i] = on_d
+				world.drone_stock[jd] = off_d
+				status = "The %s goes in bay slot %d, and the %s into the hold." % [_drone_name(on_d), i + 1, _drone_name(off_d)]
+				equip_pick = "d/%d" % i
+			else:
+				slots[i] = ""
+				world.drone_stock.append(off_d)
+				status = "The %s goes into the hold." % _drone_name(off_d)
+				equip_pick = "k/%d" % (world.drone_stock.size() - 1)
+			world.sfx("tool_upgrade")
+			return
+	if kind != "m" and jd >= 0 and jd < world.drone_stock.size():
+		equip_pick = "k/%d" % jd
+		status = "Now click a drone slot to put it in the bay, or the button in the panel."
+		world.sfx("click", 1.3, -6.0)
+		return
 	if kind == "m" and i >= 0 and i < guns.size() and str(guns[i]) != "":
 		var off: String = str(guns[i])
 		if j >= 0 and j < world.weapon_stock.size():
@@ -431,11 +478,67 @@ func _click_hold(j: int) -> void:
 	world.sfx("click", 1.3, -6.0)
 
 
-# The panel's button: the picked mounted gun into the hold, or the picked hold gun onto the first free mount.
+# A click on drone slot i: put the hold drone you picked in (swapping out what's there), move the bay drone you
+# picked here, or pick this one.
+func _click_dslot(i: int) -> void:
+	var slots: Array = world.drone_slots(view_ship)
+	if i < 0 or i >= slots.size():
+		return
+	var kind: String = equip_pick.get_slice("/", 0) if equip_pick != "" else ""
+	var j: int = int(equip_pick.get_slice("/", 1)) if equip_pick != "" else -1
+	if kind == "k" and j >= 0 and j < world.drone_stock.size():
+		var incoming: String = str(world.drone_stock[j])
+		var outgoing: String = str(slots[i])
+		slots[i] = incoming
+		if outgoing == "":
+			world.drone_stock.remove_at(j)
+			status = "The %s goes in bay slot %d." % [_drone_name(incoming), i + 1]
+		else:
+			world.drone_stock[j] = outgoing
+			status = "The %s goes in bay slot %d, and the %s into the hold." % [_drone_name(incoming), i + 1, _drone_name(outgoing)]
+		equip_pick = "d/%d" % i
+		world.sfx("tool_upgrade")
+		return
+	if kind == "d" and j >= 0 and j != i and j < slots.size() and str(slots[j]) != "":
+		var moved: String = str(slots[j])
+		slots[j] = slots[i]
+		slots[i] = moved
+		status = "The %s moves to bay slot %d." % [_drone_name(moved), i + 1]
+		equip_pick = "d/%d" % i
+		world.sfx("click")
+		return
+	if str(slots[i]) == "":
+		equip_pick = ""
+		status = "An empty bay slot. Click a drone in the hold, then this slot."
+	else:
+		equip_pick = "d/%d" % i
+		status = "Click a hold slot to take it out, another bay slot to move it, or Into the hold."
+	world.sfx("click", 1.3, -6.0)
+
+
+func _drone_name(did: String) -> String:
+	return str(ShipData.DRONES.get(did, {}).get("name", did)).to_lower()
+
+
+# The panel's button: the picked mounted gun into the hold, or the picked hold gun onto the first free mount; the
+# same for drones and the bay's slots.
 func _equip_button() -> void:
 	var kind: String = equip_pick.get_slice("/", 0) if equip_pick != "" else ""
+	if kind == "d":
+		_click_hold(world.weapon_stock.size() + world.drone_stock.size())
+		return
+	if kind == "k":
+		var slots: Array = world.drone_slots(view_ship)
+		var free_d: int = slots.find("")
+		if free_d < 0:
+			status = "No free bay slot. Click a drone in the bay to swap it for this one." if not slots.is_empty() \
+					else "This ship has no drone bay. Freya can fit one on the Upgrades tab if there's an empty room."
+			world.sfx("deny")
+			return
+		_click_dslot(free_d)
+		return
 	if kind == "m":
-		_click_hold(world.weapon_stock.size())
+		_click_hold(world.weapon_stock.size() + world.drone_stock.size())
 	elif kind == "h":
 		var free: int = _guns().find("")
 		if free < 0:
@@ -529,7 +632,7 @@ func _paint_upgrades() -> void:
 	var reactor_row := -1
 	for i in range(rows.size()):
 		match str(rows[i]["kind"]):
-			"sys":
+			"sys", "install":
 				sys_rows.append(i)
 			"reactor":
 				reactor_row = i
@@ -672,6 +775,8 @@ func _describe_upgrade(rows: Array, box: Rect2) -> void:
 	var heading: String = str(r["label"]) if cost.is_empty() else "%s: %d to %d" % [str(r["label"]), int(r["level"]), int(r["level"]) + 1]
 	if str(r["kind"]) == "tank" and not cost.is_empty():
 		heading = "Fuel tank: ring %d" % (int(r["level"]) + 1)
+	elif str(r["kind"]) == "install":
+		heading = "Fit %s" % str(r["label"]).to_lower()
 	var y: float = Cards.describe_panel(s, box, "system", heading)
 	if cost.is_empty():
 		s.text(553, y, "AS GOOD AS IT GETS" if world._flag("shipyard") or not str(r["kind"]) in ["sys", "reactor", "hull"] else "THE TOP WITHOUT A DRY DOCK", "micro", MUTED)
@@ -695,7 +800,7 @@ func _describe_upgrade(rows: Array, box: Rect2) -> void:
 	if cost.is_empty():
 		s.button("buy/%d" % i, b, "As far as it goes", false, "label", false)
 	elif _can_pay(cost):
-		s.solid_button("buy/%d" % i, b, "Upgrade for %d" % _scrip(cost))
+		s.solid_button("buy/%d" % i, b, ("Fit for %d" if str(r["kind"]) == "install" else "Upgrade for %d") % _scrip(cost))
 	else:
 		s.button("buy/%d" % i, b, _missing(cost), false, "label", false)
 
@@ -707,8 +812,8 @@ func _paint_equipment() -> void:
 	var d: Dictionary = world._ship_def(view_ship)
 	var guns: Array = _guns()
 	hover_equip = ""
-	# the ship, with a numbered tag where each mount sits
-	var sc := Rect2(56, 84, 482, 112)
+	# the ship, with a numbered tag where each mount sits (the drone bay's slots beside it, 7 Dec)
+	var sc := Rect2(56, 84, 300, 112)
 	var xf: Transform2D = _ship_scope(sc, view_ship, d)
 	var mounts: Array = d.get("mounts", [])
 	var a: float = float(d.get("art_scale", 1))
@@ -721,6 +826,7 @@ func _paint_equipment() -> void:
 			s.outline(tag, ORANGE if lit else Color("1d201c"))
 			s.text_center(at.x + 0.5, tag.position.y + 1, str(i + 1), "micro", Color("1d201c"))
 	s.text(sc.position.x + 12, sc.end.y - 14, "TAGS: WHERE EACH MOUNT SITS", "micro", ShipScreen.SCOPE_TEXT)
+	_paint_drone_slots(Rect2(362, 84, 176, 112))
 	# the mounts
 	var power := 0
 	for g in guns:
@@ -741,26 +847,36 @@ func _paint_equipment() -> void:
 			if Cards.weapon_card(s, r, wid, "", "MOUNT %d" % (i + 1), equip_pick == key):
 				hover_equip = key
 		s.hit("mount/%d" % i, r)
-	# the hold, six at a time
+	# the hold, six at a time: the guns, then the drones
 	var hold: Array = world.weapon_stock
-	var pages: int = maxi(1, ceili((hold.size() + 1) / float(HOLD_SLOTS)))    # (+1: always a free slot to drop into)
+	var held_d: Array = world.drone_stock
+	var total: int = hold.size() + held_d.size()
+	var pages: int = maxi(1, ceili((total + 1) / float(HOLD_SLOTS)))    # (+1: always a free slot to drop into)
 	hold_page = clampi(hold_page, 0, pages - 1)
 	s.panel(Rect2(56, 304, 482, 78), "inventory", "Hold")
-	s.text_right(470 if pages > 1 else 530, 312, "%d GUN%s" % [hold.size(), "" if hold.size() == 1 else "S"], "micro", MUTED)
+	var counts := "%d GUN%s" % [hold.size(), "" if hold.size() == 1 else "S"]
+	if not held_d.is_empty():
+		counts += "   %d DRONE%s" % [held_d.size(), "" if held_d.size() == 1 else "S"]
+	s.text_right(470 if pages > 1 else 530, 312, counts, "micro", MUTED)
 	if pages > 1:
 		s.button("holdpage/-1", Rect2(476, 308, 18, 16), "<", false, "micro", hold_page > 0)
 		s.text_center(504, 312, "%d/%d" % [hold_page + 1, pages], "micro", MUTED)
 		s.button("holdpage/1", Rect2(514, 308, 18, 16), ">", false, "micro", hold_page < pages - 1)
-	var taking: bool = equip_pick.begins_with("m/")
+	var taking: bool = equip_pick.begins_with("m/") or equip_pick.begins_with("d/")
 	for k in range(HOLD_SLOTS):
 		var j: int = hold_page * HOLD_SLOTS + k
 		var r := Rect2(62 + k * 79, 328, 75, 48)
+		var jd: int = j - hold.size()
 		if j < hold.size() and ShipData.WEAPONS.has(str(hold[j])):
 			var key := "h/%d" % j
 			if Cards.hold_slot(s, r, str(hold[j]), equip_pick == key):
 				hover_equip = key
+		elif jd >= 0 and jd < held_d.size() and ShipData.DRONES.has(str(held_d[jd])):
+			var key2 := "k/%d" % jd
+			if Cards.drone_hold_slot(s, r, str(held_d[jd]), equip_pick == key2):
+				hover_equip = key2
 		else:
-			Cards.empty_slot(s, r, "INTO THE HOLD" if taking and j == hold.size() else "", "", taking and s.hovering(r))
+			Cards.empty_slot(s, r, "INTO THE HOLD" if taking and j == total else "", "", taking and s.hovering(r))
 		s.hit("hold/%d" % j, r)
 	# right: augments, supplies, and the gun under the pointer (or the one picked)
 	s.panel(Rect2(544, 84, 171, 92), "system", "Augments")
@@ -778,9 +894,44 @@ func _paint_equipment() -> void:
 	_describe_gun(Rect2(544, 212, 171, 170), guns)
 
 
+# The drone bay's slots, a row each (a slot a bay level), or why there are none.
+func _paint_drone_slots(box: Rect2) -> void:
+	var s := screen
+	var slots: Array = world.drone_slots(view_ship)
+	s.panel(box, "tool", "Drones")
+	if slots.is_empty():
+		s.text_right(box.end.x - 8, box.position.y + 8, "NO BAY", "micro", MUTED)
+		var room: String = world.install_room("drones", view_ship)
+		var words: String = ("No drone bay on this ship. Freya can fit one into the %s: Upgrades tab." % world.room_words(room, view_ship)) \
+				if room != "" else "No drone bay on this ship, and no empty room to fit one."
+		Cards.wrap_upto(s, box.position.x + 9, box.position.y + 28, box.size.x - 18, words, box.end.y - 4, "label", MUTED, 14.0)
+		return
+	s.text_right(box.end.x - 8, box.position.y + 8, "%d OF %d" % [slots.size() - slots.count(""), slots.size()], "micro", MUTED)
+	var n: int = slots.size()
+	var h: float = minf(26.0, floorf((box.size.y - 30.0 - (n - 1) * 3.0) / n))
+	var putting: bool = equip_pick.begins_with("k/")
+	for i in range(n):
+		var r := Rect2(box.position.x + 6, box.position.y + 24 + i * (h + 3.0), box.size.x - 12, h)
+		var did: String = str(slots[i])
+		if did == "" or not ShipData.DRONES.has(did):
+			Cards.empty_slot(s, r, "SLOT %d: %s" % [i + 1, "PUT IT HERE" if putting else "EMPTY"], "", putting or s.hovering(r))
+		else:
+			var key := "d/%d" % i
+			if Cards.card(s, r, equip_pick == key):
+				hover_equip = key
+			var ic: float = minf(20.0, h - 4.0)
+			Cards.drone_icon(s, Rect2(r.position.x + 3, r.position.y + floorf((h - ic) / 2.0), ic, ic), did)
+			s.text_fit(r.position.x + ic + 7, r.position.y + floorf((h - 12.0) / 2.0), r.size.x - ic - 46, str(ShipData.DRONES[did]["name"]), "label", INK)
+			s.text_right(r.end.x - 5, r.position.y + floorf((h - 8.0) / 2.0), "SLOT %d" % (i + 1), "micro", MUTED)
+		s.hit("dslot/%d" % i, r)
+
+
 func _describe_gun(box: Rect2, guns: Array) -> void:
 	var s := screen
 	var key: String = hover_equip if hover_equip != "" else equip_pick
+	if key.begins_with("d/") or key.begins_with("k/"):
+		_describe_drone(box, key)
+		return
 	var wid := ""
 	if key.begins_with("m/"):
 		var i: int = int(key.get_slice("/", 1))
@@ -790,7 +941,7 @@ func _describe_gun(box: Rect2, guns: Array) -> void:
 		wid = str(world.weapon_stock[j]) if j < world.weapon_stock.size() else ""
 	if wid == "" or not ShipData.WEAPONS.has(wid):
 		var y0: float = Cards.describe_panel(s, box, "blaster", "Fitting guns")
-		Cards.wrap_upto(s, 553, y0 + 2, 153, "Click a gun, then a mount or a hold slot: it moves there, or the two swap. Right-click lets go. Guns are bought at stores; quest guns wait in the hold.", box.end.y - 8)
+		Cards.wrap_upto(s, 553, y0 + 2, 153, "Click a gun, then a mount or a hold slot: it moves there, or the two swap. Drones go between the bay's slots and the hold the same way. Right-click lets go.", box.end.y - 8)
 		return
 	var wd: Dictionary = ShipData.WEAPONS[wid]
 	var y: float = Cards.describe_panel(s, box, "blaster", str(wd["name"]))
@@ -808,6 +959,35 @@ func _describe_gun(box: Rect2, guns: Array) -> void:
 			s.solid_button("equip", b, "Fit on mount %d" % (free + 1))
 		else:
 			s.button("equip", b, "Click a mount to swap", false, "label", false)
+
+
+# A drone in the bay or the hold: what it does, and the button that moves it.
+func _describe_drone(box: Rect2, key: String) -> void:
+	var s := screen
+	var i: int = int(key.get_slice("/", 1))
+	var slots: Array = world.drone_slots(view_ship)
+	var did := ""
+	if key.begins_with("d/") and i < slots.size():
+		did = str(slots[i])
+	elif key.begins_with("k/") and i < world.drone_stock.size():
+		did = str(world.drone_stock[i])
+	if not ShipData.DRONES.has(did):
+		return
+	var y: float = Cards.describe_panel(s, box, "tool", str(ShipData.DRONES[did]["name"]))
+	y = Cards.drone_stats(s, 553, y, did) + 2.0
+	Cards.rule(s, box, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(ShipData.DRONES[did]["about"]), box.end.y - 40)
+	var b := Rect2(552, box.end.y - 34, 155, 26)
+	if key != equip_pick:
+		s.text_center(b.get_center().x, b.position.y + 9, "CLICK IT TO PICK IT", "micro", MUTED)
+	elif key.begins_with("d/"):
+		s.solid_button("equip", b, "Into the hold")
+	else:
+		var free: int = slots.find("")
+		if free >= 0:
+			s.solid_button("equip", b, "Into bay slot %d" % (free + 1))
+		else:
+			s.button("equip", b, "No bay" if slots.is_empty() else "Click a slot to swap", false, "label", false)
 
 
 # ---------------------------------------------------------------- Hangar

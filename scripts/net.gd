@@ -66,11 +66,11 @@ const SELF_OWN := ["skill_xp", "skill_perks", "gift_known", "fish_caught", "spou
 const OWN_MAIL := ["mail_waiting", "mail_days", "mail_due"]
 const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons", "active_ship", "ship_hulls", "ship_loadouts",
 	"ships_owned", "ship_ups", "augments", "said_covered", "crew_roster", "crew_taking", "crew_cross",
-	"starter_two_guns", "weapon_stock", "space_quests", "space_quests_done", "ship_power"]
+	"starter_two_guns", "weapon_stock", "space_quests", "space_quests_done", "ship_power", "drone_stock", "ship_drones"]
 # (2 Dec: space quest chains are each player's own too, like the hangar: each of you follows your own leads, and on
 # a co-op run the host's game marks both players' next steps on the map; main.gd make_run_stops, coop_sync.)
 # What a guest whose kept hangar is older than these starts with, rather than a copy of the host's.
-const SHIP_FRESH := {"weapon_stock": [], "space_quests": {}, "space_quests_done": [], "ship_power": {}}
+const SHIP_FRESH := {"weapon_stock": [], "space_quests": {}, "space_quests_done": [], "ship_power": {}, "drone_stock": [], "ship_drones": {}}
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
 	"splash", "set_overhead"]
 

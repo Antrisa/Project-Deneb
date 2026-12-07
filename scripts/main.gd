@@ -259,6 +259,8 @@ var contracts_done: Array = []      # ids of contracts finished or dropped (so t
 var space_quests: Dictionary = {}   # space quest chains under way: id -> the step it's on (scripts/space_quests.gd)
 var space_quests_done: Array = []   # ids of space quest chains finished
 var weapon_stock: Array = []        # guns in the hold, not on a mount (quest rewards, store overflow; 2 Dec)
+var drone_stock: Array = []         # drones in the hold, not in a bay slot (ShipData.DRONES; 7 Dec)
+var ship_drones: Dictionary = {}    # ship id -> the drones in its bay's slots ("" empty), one slot a bay level (drone_slots)
 var crew_cross: Dictionary = {}     # Freya / Ana -> the day they were knocked out on a run (cross with you)
 var said_goodbye := false          # the send-off at launch has played
 var said_run_hint := false         # S.A.R.A. has explained free flights
@@ -1736,6 +1738,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toast("Debug: heart events forgotten, no partner")
 		else:
 			_debug_next_heart_event()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and OS.is_debug_build() \
+			and (event as InputEventKey).ctrl_pressed and (event as InputEventKey).shift_pressed:
+		_debug_drones()                # Ctrl+Shift+F5: a full drone bay on the flying ship, spares and parts (7 Dec)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5 and OS.is_debug_build() \
 			and (event as InputEventKey).ctrl_pressed:
@@ -5002,6 +5008,8 @@ func fresh_hangar() -> void:
 	crew_taking = {"Freya": false, "Ana": false}
 	crew_cross = {}
 	weapon_stock = []
+	drone_stock = []
+	ship_drones = {}
 	ship_weapons = (ShipData.STARTER["weapons"] as Array).duplicate()
 	starter_two_guns = true
 	missiles = 0
@@ -5043,6 +5051,7 @@ func _ship_def(id := "") -> Dictionary:
 	var sid: String = active_ship if id == "" else id
 	var d: Dictionary = ShipData.ship_def(sid).duplicate(true)
 	var u: Dictionary = _ups(sid)
+	ShipData.apply_installs(d, u.get("installed", {}))      # a drone bay or pods fitted into an empty room (7 Dec)
 	d["reactor"] = int(d["reactor"]) + int(u["reactor"])
 	d["hull"] = int(d["hull"]) + ShipData.HULL_STEP * int(u["hull"])
 	var systems: Dictionary = d["systems"]
@@ -5055,6 +5064,72 @@ func _ship_def(id := "") -> Dictionary:
 
 func _hull_max() -> int:
 	return int(_ship_def()["hull"])
+
+
+# ---- systems fitted into empty rooms, and the drones in the bay (7 Dec; ShipData.INSTALLS, ShipData.DRONES)
+
+# The room a drone bay or boarding pods would go in on a ship that hasn't that system, or "" (no empty room left).
+func install_room(key: String, id := "") -> String:
+	var sid: String = active_ship if id == "" else id
+	var d: Dictionary = _ship_def(sid)
+	if (d["systems"] as Dictionary).has(key):
+		return ""
+	var taken: Array = (_ups(sid).get("installed", {}) as Dictionary).values()
+	var rooms: Array = ShipData.free_rooms(sid, taken)
+	return "" if rooms.is_empty() else str(rooms[0]["id"])
+
+
+# The name of one of a ship's rooms, for the words ("crew deck", "hold"...).
+func room_words(room_id: String, id := "") -> String:
+	var sid: String = active_ship if id == "" else id
+	for room in ShipData.ship_def(sid).get("rooms", []):
+		if str(room["id"]) == room_id:
+			var w: String = str(room.get("label", room_id)).to_lower()
+			return "crew deck" if w == "crew" else w
+	return room_id
+
+
+# Fits the system into its room. True when it went in.
+func install_system(key: String, id := "") -> bool:
+	var sid: String = active_ship if id == "" else id
+	var room: String = install_room(key, sid)
+	if room == "":
+		return false
+	var u: Dictionary = _ups(sid)
+	if not u.has("installed"):
+		u["installed"] = {}
+	u["installed"][key] = room
+	if key == "drones":
+		drone_slots(sid)
+	return true
+
+
+# The drones in a ship's bay, a slot a bay level ("" empty), made on first use: the first fighter's bay starts with
+# its repair drone. A bay that has lost levels sends what no longer fits to the hold.
+func drone_slots(id := "") -> Array:
+	var sid: String = active_ship if id == "" else id
+	var n: int = _system_level("drones", sid)
+	if not ship_drones.has(sid):
+		ship_drones[sid] = ["repair_drone"] if sid == "starter" else []
+	var bay: Array = ship_drones[sid]
+	while bay.size() < n:
+		bay.append("")
+	while bay.size() > n:
+		var off: String = str(bay.pop_back())
+		if off != "":
+			drone_stock.append(off)
+	return bay
+
+
+# A drone bought: into the flying ship's first empty bay slot, or the hold. Returns where it went ("" = the hold).
+func stow_drone(did: String) -> String:
+	var bay: Array = drone_slots()
+	var free: int = bay.find("")
+	if free >= 0:
+		bay[free] = did
+		return "slot %d" % (free + 1)
+	drone_stock.append(did)
+	return ""
 
 
 func _system_level(key: String, id := "") -> int:
@@ -5164,6 +5239,7 @@ func _my_fight(base: Dictionary) -> Dictionary:
 	var f: Dictionary = base.duplicate()
 	f["player_def"] = _ship_def()
 	f["augments"] = augments.duplicate()
+	f["drones"] = drone_slots().duplicate()             # the bay's drones, slot by slot (7 Dec; "" empty)
 	f["self_defence"] = _flag("perk_self_defence")      # Garrick's 8: boarders on your ship take more (ship_battle.gd)
 	f["wingmate"] = _flag("perk_wingmate")              # Ana's 8: more evasion, a faster fold drive
 	f["stabilizer"] = _flag("perk_pioneer_stabilizer")  # Freya's 6: an ion storm doesn't halve your reactor
@@ -5214,8 +5290,8 @@ func _crew_after_fight() -> void:
 	if battle == null or not battle.crew_mode:
 		return
 	for c in battle.my_crew:
-		if bool(c.get("you", false)):
-			continue
+		if bool(c.get("you", false)) or bool(c.get("drone", false)):
+			continue                       # (a boarding drone isn't crew: it's gone either way)
 		var cid: String = str(c.get("id", ""))
 		if not bool(c.get("gone", false)):
 			# crew skills (23 Nov): hired hands get better at what they do, up to half again
@@ -10648,6 +10724,8 @@ func _save_game() -> void:
 	cfg.set_value("ships", "space_quests", space_quests)
 	cfg.set_value("ships", "space_quests_done", space_quests_done)
 	cfg.set_value("ships", "weapon_stock", weapon_stock)
+	cfg.set_value("ships", "drone_stock", drone_stock)
+	cfg.set_value("ships", "drones", ship_drones)
 	cfg.set_value("ships", "crew_cross", crew_cross)
 	cfg.set_value("museum", "gifts", museum_gifts)
 	cfg.set_value("everlight", "trees_felled", trees_felled)
@@ -10811,10 +10889,11 @@ func _load_game() -> void:
 	active_ship = str(cfg.get_value("ships", "active", "starter"))
 	if not ships_owned.has(active_ship):
 		active_ship = "starter"
-	for key in ["ups", "hulls", "loadouts", "taking", "power"]:
+	for key in ["ups", "hulls", "loadouts", "taking", "power", "drones"]:
 		var v = cfg.get_value("ships", key, {})
 		if v is Dictionary:
 			match key:
+				"drones": ship_drones = v
 				"ups": ship_ups = v
 				"hulls": ship_hulls = v
 				"loadouts": ship_loadouts = v
@@ -10826,7 +10905,7 @@ func _load_game() -> void:
 	crew_roster = saved_roster if saved_roster is Array else []
 	var saved_hired = cfg.get_value("ships", "board_hired", [])
 	board_hired = saved_hired if saved_hired is Array else []
-	for key2 in ["augments", "contracts", "contracts_done", "space_quests_done", "weapon_stock"]:
+	for key2 in ["augments", "contracts", "contracts_done", "space_quests_done", "weapon_stock", "drone_stock"]:
 		var v2 = cfg.get_value("ships", key2, [])
 		if v2 is Array:
 			match key2:
@@ -10835,6 +10914,7 @@ func _load_game() -> void:
 				"contracts_done": contracts_done = v2
 				"space_quests_done": space_quests_done = v2
 				"weapon_stock": weapon_stock = v2
+				"drone_stock": drone_stock = v2
 	var saved_quests = cfg.get_value("ships", "space_quests", {})
 	space_quests = saved_quests if saved_quests is Dictionary else {}
 	var saved_cross = cfg.get_value("ships", "crew_cross", {})
@@ -13074,6 +13154,28 @@ func _debug_everlight() -> void:
 # 5 glow bait, the rod in your hand, and Zaas's lesson counted as given (so Bram sells rods and bait too). You're
 # set down on the stream bank nearest the landing, facing the water; the first time, after the arrival scene.
 # Pressed anywhere on Everlight, it takes you back to that bank.
+# Debug (Ctrl+Shift+F5): drones to try out. The flying ship gets a drone bay if it has none and has an empty room for
+# one, at level 3; its empty slots take the laser, ion and boarding drones; one of each goes in the hold for the
+# bench; and ten drone parts.
+func _debug_drones() -> void:
+	if _system_level("drones") <= 0 and not install_system("drones"):
+		_toast("Debug: the %s has no drone bay and no empty room for one" % ShipData.ship_name(active_ship).to_lower())
+		return
+	var u: Dictionary = _ups()
+	u["systems"]["drones"] = maxi(3, int(u["systems"].get("drones", 0)))
+	var bay: Array = drone_slots()
+	for did in ["laser_drone", "ion_drone", "boarding_drone"]:
+		if bay.has(did):
+			continue
+		var free: int = bay.find("")
+		if free >= 0:
+			bay[free] = did
+	for did in ShipData.DRONES:
+		drone_stock.append(did)
+	drone_parts += 10
+	_toast("Debug: drone bay %s, a spare of each drone in the hold, 10 parts" % str(bay))
+
+
 func _debug_fishing() -> void:
 	if cutscene != null and cutscene.running:
 		return

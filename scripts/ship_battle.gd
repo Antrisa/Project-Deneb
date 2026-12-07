@@ -16,6 +16,7 @@ extends CanvasLayer
 
 const ShipData = preload("res://scripts/ship_data.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
+const Cards = preload("res://scripts/space_cards.gd")       # (the drones' pictures, 7 Dec)
 
 # Page layout (768 x 432 page; see ui/ship_screen.gd).
 # The page fills the window (ShipScreen.fill; Zachary, 22 Nov: "we need all the space we can get for co op later"),
@@ -189,6 +190,20 @@ var drone_goal := ""
 var drone_work := 0.0
 var drone_selected := false      # clicked, waiting for a bay to go to
 var drone_last := "drones"       # the room the drone is in, or last walked into
+# ---- the drone bay's drones (7 Dec; ShipData.DRONES). Zachary: "lets star with 4 drones. repair drone, laser
+# drone, ion drone, boarding drone" (simple for now). The repair drone is the one above (drone_pos...); the laser and
+# ion drones launch from the bay for a drone part and circle their ship, firing on their own; the boarding drone
+# flies into the room you click and fights there as one of your boarders (in my_crew, "drone": true). A new hit on
+# the bay knocks out the drone launched last; an ionised bay holds their fire; a lost drone rebuilds in DRONE_REARM.
+var bay_drones: Array = []        # the bay's drones this fight, slot by slot ("" empty)
+var repair_drone := false         # one of them is the repair drone
+var drones_out: Array = []        # laser and ion drones out: {"id", "slot", "foe", "a" (round their ship), "t" (out), "cool"}
+var drone_aim := -1               # the boarding drone's slot, waiting for a room on their ship
+var drone_wait: Dictionary = {}   # slot -> seconds before a lost drone can launch again
+var bay_hits := 0                 # the bay's damage as last seen
+const DRONE_BAND := 24.0          # the strip along the foot of your window with the launch cards
+const DRONE_ORBIT := 0.45         # radians a second round their ship
+const DRONE_FLY := 1.2            # seconds to fly out to it
 
 # the enemy
 var foe: Dictionary = {}
@@ -422,8 +437,16 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 		weapons.append({"id": str(wid), "charge": 0.0, "target": "", "on": str(wid) != ""})
 	_restore_power()                 # the bars and guns as you last set them on this ship (6 Dec)
 	layers = _max_layers()
-	drone_room = "drones"
-	drone_last = "drones"
+	# the bay's drones (7 Dec): main.gd names them slot by slot; a fight that doesn't (the story's) keeps the first
+	# fighter's repair drone
+	bay_drones = (fight.get("drones", ["repair_drone"]) as Array).duplicate() if sys.has("drones") else []
+	repair_drone = bay_drones.has("repair_drone")
+	drones_out = []
+	drone_aim = -1
+	drone_wait = {}
+	bay_hits = 0
+	drone_room = _bay_room()
+	drone_last = drone_room
 	drone_pos = me.get("hub", Vector2.ZERO)
 	drone_tile = Vector2i(-1, -1)
 	drone_path = []
@@ -439,7 +462,7 @@ func start(new_fight: Dictionary, cb: Callable, hull_now: int) -> void:
 	beam_start = Vector2(-1, -1)
 	_foe_setup(str(fight["enemy"]))
 	_make_my_crew()
-	if sys.has("drones"):
+	if repair_drone:
 		drone_tile = _pick_cell("me", me, drone_room, {}, false, true)
 		if drone_tile.x >= 0:
 			drone_pos = _floor_spot(me, drone_tile)
@@ -540,6 +563,8 @@ func _ship_rect(xf: Transform2D, size: Vector2) -> Rect2:
 
 
 func _my_area() -> Rect2:
+	if not _launchers().is_empty():
+		return Rect2(MY_WIN.position, MY_WIN.size - Vector2(0, DRONE_BAND))     # (the launch strip under the ship)
 	return MY_WIN
 
 
@@ -724,6 +749,7 @@ func _tick(delta: float) -> void:
 	_move_ghosts(delta)
 	_move_drone(delta)
 	_move_pods(delta)
+	_drones_tick(delta)
 	_tick_fights(delta)
 	if coop_host and partner_in:
 		_coop_crew_tick(delta)       # your partner's boarders over there, and their boarders on your partner's ship
@@ -923,7 +949,7 @@ func _boosting(sname: String) -> bool:
 			if _standing(c) and str(c["ship"]) == "me" and not bool(c["walking"]) and str(c["room"]) != "":
 				if str(_room(me_ship["rooms"], str(c["room"])).get("sys", "")) == sname:
 					return true
-		if not sys.has("drones"):
+		if not repair_drone:
 			return false
 	if drone_path.size() > 0 or drone_room == "":
 		return false
@@ -1096,7 +1122,7 @@ func _fire(w: Dictionary, at_player: bool, slot: int) -> void:
 func _move_shots(delta: float, resolve: bool) -> void:
 	var left: Array = []
 	for s in shots:
-		s["t"] = float(s["t"]) + delta / ShipData.SHOT_TIME
+		s["t"] = float(s["t"]) + delta * float(s.get("speed", 1.0)) / ShipData.SHOT_TIME
 		if float(s["t"]) < 1.0:
 			left.append(s)
 		elif resolve:
@@ -1718,7 +1744,7 @@ func _tick_doors(ship: Dictionary, delta: float) -> void:
 
 
 func _move_drone(delta: float) -> void:
-	if not sys.has("drones"):
+	if not repair_drone:
 		return
 	var slow: float = 0.5 if int(sys["drones"]["damage"]) > 0 else 1.0
 	if drone_path.size() > 0:
@@ -1747,6 +1773,185 @@ func _move_drone(delta: float) -> void:
 			world.sfx("click", 1.6, -4.0)
 			if int(sys[sname]["damage"]) == 0 and ShipData.DRONE_BOOST.has(sname):
 				_pop(_on_page(true, drone_pos) + Vector2(0, -22), "Boosting", GOLD)
+
+
+# ---------------------------------------------------------------- the drones that launch (7 Dec)
+
+# Your drone bay's room ("" with none): "drones" on the first fighter, or the room one was fitted into.
+func _bay_room() -> String:
+	for room in me_ship.get("rooms", []):
+		if str(room["sys"]) == "drones":
+			return str(room["id"])
+	return ""
+
+
+# The bay's drones that launch (all but the repair drone): [slot, id].
+func _launchers() -> Array:
+	var out: Array = []
+	for i in range(bay_drones.size()):
+		var did: String = str(bay_drones[i])
+		if ShipData.DRONES.has(did) and str(ShipData.DRONES[did]["kind"]) != "repair":
+			out.append([i, did])
+	return out
+
+
+# Out of the bay: a laser or ion drone circling, or the boarding drone in flight or aboard.
+func _drone_is_out(slot: int) -> bool:
+	for d in drones_out:
+		if int(d["slot"]) == slot:
+			return true
+	for c in my_crew:
+		if bool(c.get("drone", false)) and int(c.get("drone_slot", -1)) == slot and not bool(c["gone"]):
+			return true
+	return false
+
+
+# What a launch card says, and whether it can launch now: [words, can].
+func _launch_state(slot: int, did: String) -> Array:
+	if _drone_is_out(slot):
+		return ["ABOARD" if str(ShipData.DRONES[did]["kind"]) == "board" else "OUT", false]
+	if drone_wait.has(slot):
+		return ["REBUILDING %dS" % ceili(float(drone_wait[slot])), false]
+	if result != "":
+		return ["", false]
+	if not sys.has("drones") or float(sys["drones"].get("ion", 0.0)) > 0.0:
+		return ["BAY JAMMED", false]
+	if slot >= int(sys["drones"]["max"]) - int(sys["drones"]["damage"]):
+		return ["BAY DAMAGED", false]
+	if int(world.drone_parts) < ShipData.DRONE_LAUNCH:
+		return ["NO DRONE PARTS", false]
+	if str(ShipData.DRONES[did]["kind"]) == "board" and not foes.is_empty():
+		return ["NOT WITH TWO SHIPS", false]
+	if drone_aim == slot:
+		return ["CLICK THEIR ROOM", true]
+	return ["LAUNCH: %d PART" % ShipData.DRONE_LAUNCH, true]
+
+
+# A launch card clicked: a laser or ion drone goes; the boarding drone waits for a room on their ship.
+func _launch_drone(slot: int) -> void:
+	if slot < 0 or slot >= bay_drones.size():
+		return
+	var did: String = str(bay_drones[slot])
+	if not ShipData.DRONES.has(did) or not bool(_launch_state(slot, did)[1]):
+		world.sfx("deny")
+		return
+	if str(ShipData.DRONES[did]["kind"]) == "board":
+		drone_aim = -1 if drone_aim == slot else slot
+		selected = -1
+		crew_sel = -1
+		pod_aim = false
+		drone_selected = false
+		world.sfx("click")
+		return
+	var live: Array = _foes_in()
+	if live.is_empty():
+		return
+	world.drone_parts = int(world.drone_parts) - ShipData.DRONE_LAUNCH
+	drones_out.append({"id": did, "slot": slot, "foe": int(live[0]), "a": randf() * TAU, "t": 0.0,
+		"cool": float(ShipData.DRONES[did]["every"]) * 0.5})
+	_pop(_on_page(true, _room_center(true, _bay_room())) + Vector2(0, -12), "Drone out", GOOD)
+	world.sfx("sh_pod", 1.4, -4.0)
+
+
+# The boarding drone, sent at a room on their ship: one of your boarders from here on ("drone": true; it doesn't
+# breathe, can't be recalled, and is gone when it falls or the fight ends).
+func _launch_boarder(slot: int, room_id: String) -> void:
+	drone_aim = -1
+	if slot < 0 or slot >= bay_drones.size() or not bool(_launch_state(slot, str(bay_drones[slot]))[1]):
+		world.sfx("deny")
+		return
+	world.drone_parts = int(world.drone_parts) - ShipData.DRONE_LAUNCH
+	var c := {"name": "Boarding drone", "kind": "boarding_drone", "named": false, "you": false, "hp": CREW_HP, "ship": "pod",
+		"fight_x": 1.2, "repair_x": 1.0, "heal_x": 1.0, "pilot_bonus": 0, "id": "", "drone": true, "drone_slot": slot,
+		"room": "", "last": "", "target": "", "path": [], "path_to": "", "walking": false, "face": Vector2.DOWN,
+		"brawl": false, "foe_x": 0.0, "work": 0.0, "gone": false, "pos": Vector2.ZERO, "cell": Vector2i(-1, -1), "cells": []}
+	my_crew.append(c)
+	pods_flying.append({"mine": true, "t": 0.0, "from": _room_center(true, _bay_room()), "room": room_id, "crew": [c],
+		"drone": str(bay_drones[slot])})
+	world.sfx("sh_pod", 1.2)
+
+
+# A laser or ion drone lost (the bay hit): it rebuilds before it can launch again.
+func _drone_lost(i: int, words: String) -> void:
+	if i < 0 or i >= drones_out.size():
+		return
+	var d: Dictionary = drones_out[i]
+	_pop(_drone_page(d) + Vector2(0, -10), words, BAD)
+	drone_wait[int(d["slot"])] = ShipData.DRONE_REARM
+	drones_out.remove_at(i)
+	world.sfx("hit", 1.5, -6.0)
+
+
+func _drones_tick(delta: float) -> void:
+	for slot in drone_wait.keys():
+		drone_wait[slot] = float(drone_wait[slot]) - delta
+		if float(drone_wait[slot]) <= 0.0:
+			drone_wait.erase(slot)
+	if not sys.has("drones"):
+		return
+	var hits: int = int(sys["drones"]["damage"])
+	if hits > bay_hits:
+		for _n in range(mini(hits - bay_hits, drones_out.size())):
+			_drone_lost(drones_out.size() - 1, "Drone knocked out")
+	bay_hits = hits
+	var held: bool = float(sys["drones"].get("ion", 0.0)) > 0.0
+	var live: Array = _foes_in()
+	if live.is_empty():
+		return
+	for d in drones_out:
+		if _foe_gone(int(d["foe"])):
+			d["foe"] = int(live[0])               # (two ships: on to the one still fighting)
+		d["t"] = minf(1.0, float(d["t"]) + delta / DRONE_FLY)
+		d["a"] = fmod(float(d["a"]) + delta * DRONE_ORBIT, TAU)
+		if float(d["t"]) < 1.0 or held:
+			continue
+		d["cool"] = float(d["cool"]) - delta
+		if float(d["cool"]) <= 0.0:
+			d["cool"] = float(ShipData.DRONES[d["id"]]["every"])
+			_drone_fire(d)
+
+
+# Where a drone circling their ship is, on its picture: round it, just outside the hull.
+func _drone_spot(d: Dictionary) -> Vector2:
+	var ship: Dictionary = _foe_val(int(d["foe"]), "foe")
+	var size: Vector2 = ship.get("size", Vector2(120, 80))
+	var a: float = float(d["a"])
+	return size / 2.0 + Vector2(cos(a) * (size.x / 2.0 + 10.0), sin(a) * (size.y / 2.0 + 8.0))
+
+
+# ... and on the page: kept inside their window; on its way out, between your bay and there.
+func _drone_page(d: Dictionary) -> Vector2:
+	var k: int = int(d["foe"])
+	var win: Rect2 = (_foe_val(k, "FOE_WIN") as Rect2).grow(-8.0)
+	var p: Vector2 = ((_foe_val(k, "foe_xf") as Transform2D) * _drone_spot(d)).clamp(win.position, win.end)
+	if float(d["t"]) < 1.0:
+		var from: Vector2 = _on_page(true, _room_center(true, _bay_room()))
+		p = from.lerp(p, ease(float(d["t"]), 0.6))
+	return p
+
+
+# A drone's shot at one of their system rooms (any room if they have none), dodged by their evasion, stopped by a
+# shield layer like any laser; an ion bolt jams a layer or the room's system. A co-op guest's lands on the host's
+# game, as its guns' shots do (_land_on).
+func _drone_fire(d: Dictionary) -> void:
+	var dd: Dictionary = ShipData.DRONES[d["id"]]
+	var k: int = int(d["foe"])
+	var was: int = foe_at
+	_use_foe(k)
+	var rooms: Array = (foe["rooms"] as Array).filter(func(r): return str(r.get("sys", "")) != "")
+	if rooms.is_empty():
+		rooms = foe["rooms"]
+	if rooms.is_empty():
+		_use_foe(was)
+		return
+	var room: Dictionary = rooms[randi() % rooms.size()]
+	var ion: bool = str(dd.get("shot", "laser")) == "ion"
+	shots.append({"weapon_id": str(d["id"]), "from": _drone_spot(d), "to": (room["rect"] as Rect2).get_center() + Vector2(randf_range(-3, 3), randf_range(-3, 3)),
+		"t": 0.0, "speed": 2.0, "dmg": int(dd.get("damage", 0)), "at_player": false, "foe": k, "room": str(room["id"]),
+		"kind": "ion" if ion else "laser", "ion": float(dd.get("ion", 0.0)), "gas": 0.0, "hit": randf() * 100.0 >= _enemy_evasion(),
+		"color": dd["color"], "heavy": false, "fire_chance": 0, "breach_chance": 0, "drone": true})
+	_use_foe(was)
+	world.sfx("sh_ion" if ion else "sh_laser", 1.35, -9.0)
 
 
 # ---------------------------------------------------------------- enemy crew
@@ -2062,7 +2267,7 @@ func _tutorial_hints() -> void:
 			"Click yourself, then click the %s: you walk there and mend it. Or click the drone and send it; it repairs whatever bay it's in." % _room_words(room),
 			"Press Space when you're ready.",
 		])
-	elif tutorial_said.has("hit") and not tutorial_said.has("boost") and hurt.is_empty() and drone_room != "drones" and drone_path.is_empty():
+	elif tutorial_said.has("hit") and not tutorial_said.has("boost") and hurt.is_empty() and drone_room != _bay_room() and drone_path.is_empty():
 		tutorial_said["boost"] = true
 		world._say("Sara", [
 			"[happy] Mended. And while the drone sits in a working bay, it boosts that system.",
@@ -2096,11 +2301,12 @@ func handle_input(event: InputEvent) -> void:
 			_pick_weapon(key.physical_keycode - KEY_1)
 		KEY_ESCAPE, KEY_Q:
 			# Escape with nothing picked opens the station menu (settings, quit), pausing the fight
-			var picked: bool = selected >= 0 or drone_selected or crew_sel >= 0 or pod_aim
+			var picked: bool = selected >= 0 or drone_selected or crew_sel >= 0 or pod_aim or drone_aim >= 0
 			selected = -1
 			drone_selected = false
 			crew_sel = -1
 			pod_aim = false
+			drone_aim = -1
 			if key.physical_keycode == KEY_ESCAPE and not picked and world.datapad != null:
 				if result == "":
 					paused = true
@@ -2121,7 +2327,7 @@ func _toggle_pause() -> void:
 
 
 func _select_drone() -> void:
-	if not sys.has("drones"):
+	if not repair_drone:
 		return
 	drone_selected = not drone_selected
 	selected = -1
@@ -2149,6 +2355,7 @@ func _pick_weapon(i: int) -> void:
 	drone_selected = false
 	crew_sel = -1
 	pod_aim = false
+	drone_aim = -1
 	world.sfx("click")
 
 
@@ -2185,6 +2392,18 @@ func _click(id: String, p: Vector2, button: int) -> void:
 		autofire = not autofire
 		world.sfx("click")
 		return
+	if id.begins_with("dlaunch/"):
+		if left:
+			_launch_drone(int(id.get_slice("/", 1)))
+		elif drone_aim == int(id.get_slice("/", 1)):
+			drone_aim = -1
+		return
+	if drone_aim >= 0 and left:
+		# the boarding drone: a room on their ship is where it goes
+		for room in foe["rooms"]:
+			if (foe_xf * (room["rect"] as Rect2)).has_point(p):
+				_launch_boarder(drone_aim, str(room["id"]))
+				return
 	if id.begins_with("sys/"):
 		var key: String = bar_sys[int(id.get_slice("/", 1))]
 		if left:
@@ -2207,7 +2426,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 	if crew_mode and _crew_click(id, p, left):
 		return
 	# the drone: click it (on the ship or in the Aboard list) to select it
-	if sys.has("drones") and left and (id == "drone" or _drone_rect().has_point(p)):
+	if repair_drone and left and (id == "drone" or _drone_rect().has_point(p)):
 		_select_drone()
 		return
 	# your doors: click one to shut it or open it again
@@ -2245,6 +2464,7 @@ func _click(id: String, p: Vector2, button: int) -> void:
 		drone_selected = false
 		crew_sel = -1
 		pod_aim = false
+		drone_aim = -1
 		return
 	# a room on their ship: aim
 	if selected >= 0 and str(ShipData.WEAPONS[weapons[selected]["id"]].get("type", "")) == "beam":
@@ -2899,7 +3119,7 @@ func _my_crew_tick(delta: float) -> void:
 		var on_me: bool = str(c["ship"]) == "me"
 		_move_person(c, _ship_of(str(c["ship"])), str(c["ship"]), delta, on_me)
 		var here: String = str(c["room"]) if str(c["room"]) != "" else str(c["last"])
-		if not bool(c["you"]) and float((my_air if on_me else foe_air).get(here, 1.0)) < AIR_THIN:
+		if not bool(c["you"]) and not bool(c.get("drone", false)) and float((my_air if on_me else foe_air).get(here, 1.0)) < AIR_THIN:
 			c["hp"] = maxf(0.0, float(c["hp"]) - AIR_CHOKE * delta)
 		if not on_me and foe_fires.has(here):
 			c["hp"] = maxf(0.0, float(c["hp"]) - FIRE_CREW * delta)
@@ -2944,6 +3164,9 @@ func _my_crew_tick(delta: float) -> void:
 # Someone of yours goes down. Over there with the tether: back in your pod room on a little health. You: the fight
 # is lost. Freya and Ana: out of the run, they'll wake in the station's Medbay. Hired crew: gone.
 func _my_crew_down(c: Dictionary) -> void:
+	if bool(c.get("drone", false)):
+		_lose_person(c)                  # (the tether doesn't reach a boarding drone)
+		return
 	if str(c["ship"]) == "foe" and tether:
 		_bring_home(c)
 		c["hp"] = TETHER_HP
@@ -2961,6 +3184,14 @@ func _lose_person(c: Dictionary) -> void:
 	var where: Vector2 = _on_page(str(c["ship"]) != "foe", c["pos"])
 	c["gone"] = true
 	c["hp"] = 0.0
+	if bool(c.get("drone", false)):
+		# a boarding drone: wreckage, not a loss to report; it rebuilds in the bay for another launch
+		drone_wait[int(c.get("drone_slot", 0))] = ShipData.DRONE_REARM
+		_pop(where + Vector2(0, -12), "Boarding drone destroyed", BAD)
+		world.sfx("hit", 1.4, -4.0)
+		if crew_sel >= 0 and is_same(my_crew[crew_sel], c):
+			crew_sel = -1
+		return
 	world.sfx("crew_down")
 	var words: String = ("%s is out: back to the station's Medbay" if bool(c["named"]) else "%s didn't make it") % str(c["name"])
 	lost_words.append(words)
@@ -2970,6 +3201,9 @@ func _lose_person(c: Dictionary) -> void:
 
 
 func _bring_home(c: Dictionary) -> void:
+	if bool(c.get("drone", false)):
+		c["gone"] = true                 # a boarding drone doesn't come back
+		return
 	var pr: String = _pods_room()
 	if pr == "":
 		pr = str(me_ship["rooms"][0]["id"])
@@ -2987,7 +3221,12 @@ func _bring_home(c: Dictionary) -> void:
 # The fight is over while some of yours are over there: they come home, unless their ship blew up (or you jumped
 # away) without the tether to pull them out.
 func _end_boarding(lost_ship: bool) -> void:
+	drones_out.clear()                   # (the drones out fly home: nothing to show for them after a fight)
+	drone_aim = -1
 	for c in my_crew:
+		if bool(c.get("drone", false)):
+			c["gone"] = true
+			continue
 		if not _standing(c) or str(c["ship"]) == "me":
 			continue
 		if not lost_ship:
@@ -3030,7 +3269,7 @@ func _can_recall() -> bool:
 	if result != "" or _eff(sys, "pods") <= 0 or pod_charge < POD_TIME:
 		return false
 	for c in my_crew:
-		if _standing(c) and str(c["ship"]) == "foe":
+		if _standing(c) and str(c["ship"]) == "foe" and not bool(c.get("drone", false)):
 			return true
 	return false
 
@@ -3053,7 +3292,7 @@ func _launch_pod(target: String) -> void:
 
 func _recall() -> void:
 	for c in my_crew:
-		if _standing(c) and str(c["ship"]) == "foe":
+		if _standing(c) and str(c["ship"]) == "foe" and not bool(c.get("drone", false)):
 			_bring_home(c)
 	pod_charge = 0.0
 	_pop(_on_page(true, _room_center(true, _pods_room())) + Vector2(0, -12), "Recalled", GOOD)
@@ -3372,7 +3611,10 @@ func _paint_person(ship: Dictionary, xf: Transform2D, k: float, c: Dictionary, k
 	var cpos: Vector2 = xf * (c["pos"] as Vector2)
 	if picked:
 		s.ring(cpos, 4.5 * k, GOOD)
-	if not _paint_crew(ship, xf, kind, c["pos"], _pose_of(c, ship, fires)):
+	if kind == "boarding_drone":
+		var dz: float = 9.0 * k        # (the boarding drone: its picture, not a crew sprite; 7 Dec)
+		Cards.drone_icon(s, Rect2(cpos - Vector2(dz / 2.0, dz / 2.0 + 2.0 * k), Vector2(dz, dz)), "boarding_drone", int(Time.get_ticks_msec() / 140) % 4)
+	elif not _paint_crew(ship, xf, kind, c["pos"], _pose_of(c, ship, fires)):
 		s.circle(cpos, 3.0 * k, tone)
 		s.ring(cpos, 3.0 * k, Color("201010"))
 	_paint_bolt(c, xf, k)
@@ -3401,13 +3643,86 @@ func _paint_bolt(c: Dictionary, xf: Transform2D, k: float) -> void:
 	screen.line(xf * (head - dir * 2.0), xf * head, Color("ffe6d2"), maxf(1.0, k * 0.45))
 
 
+# ---- drones (7 Dec)
+
+func _launch_rect(n: int) -> Rect2:
+	return Rect2(MY_WIN.position.x + 52 + n * 106, MY_WIN.end.y - DRONE_BAND + 2.0, 102, DRONE_BAND - 6.0)
+
+
+# The strip along the foot of your window: a card for each drone that launches (click it to launch; the boarding
+# drone then wants a room on their ship), with what it's doing, and your drone parts.
+func _paint_launch_cards() -> void:
+	var list: Array = _launchers()
+	if list.is_empty() or jump_t >= 0.0:
+		return
+	var s := screen
+	var band := Rect2(MY_WIN.position.x + 2, MY_WIN.end.y - DRONE_BAND, MY_WIN.size.x - 4, DRONE_BAND - 2)
+	s.rect(band, Color(0.04, 0.05, 0.08, 0.72))
+	s.text(band.position.x + 7, band.position.y + 7, "DRONES", "micro", ShipScreen.SCOPE_TEXT)
+	s.text_right(band.end.x - 7, band.position.y + 7, "PARTS %d" % int(world.drone_parts), "micro",
+			ShipScreen.SCOPE_TEXT if int(world.drone_parts) > 0 else BAD)
+	var frame: int = int(Time.get_ticks_msec() / 140) % 4
+	for n in range(list.size()):
+		var slot: int = int(list[n][0])
+		var did: String = str(list[n][1])
+		var r := _launch_rect(n)
+		var st: Array = _launch_state(slot, did)
+		var can: bool = bool(st[1])
+		var aiming: bool = drone_aim == slot
+		s.rect(r, Color(0.17, 0.21, 0.2, 0.96) if can else Color(0.1, 0.11, 0.12, 0.92))
+		s.outline(r, ORANGE if aiming or (can and s.hovering(r)) else Color("4d5a4e"))
+		Cards.drone_icon(s, Rect2(r.position + Vector2(2, 1), Vector2(16, 16)), did, frame if _drone_is_out(slot) else 0)
+		s.text_fit(r.position.x + 21, r.position.y + 1, r.size.x - 24, str(ShipData.DRONES[did]["name"]).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
+		s.text_fit(r.position.x + 21, r.position.y + 10, r.size.x - 24, str(st[0]), "micro", GOOD if can else DIM)
+		if drone_wait.has(slot):
+			var left: float = clampf(float(drone_wait[slot]) / ShipData.DRONE_REARM, 0.0, 1.0)
+			s.rect(Rect2(r.position.x + 1, r.end.y - 2, (r.size.x - 2) * (1.0 - left), 1), Color("6f9fb4"))
+		s.hit("dlaunch/%d" % slot, r)
+
+
+# The laser and ion drones out, round their ship (and, in co-op, your partner's, with a bar in their colour).
+func _paint_drones_out() -> void:
+	if result != "":
+		return
+	var frame: int = int(Time.get_ticks_msec() / 140) % 4
+	for d in drones_out:
+		var k: int = int(d["foe"])
+		var dz: float = clampf(10.0 * absf((_foe_val(k, "foe_xf") as Transform2D).y.y), 12.0, 22.0)
+		var p: Vector2 = _drone_page(d)
+		Cards.drone_icon(screen, Rect2(p - Vector2(dz, dz) / 2.0, Vector2(dz, dz)), str(d["id"]), frame)
+	if not coop or not partner_in:
+		return
+	for pd in partner.get("cdrones", []):
+		var k2: int = int(pd[0])
+		if k2 >= _foe_count() or _foe_gone(k2) or not ShipData.DRONES.has(str(pd[3])):
+			continue
+		var xf: Transform2D = _foe_val(k2, "foe_xf")
+		var win: Rect2 = (_foe_val(k2, "FOE_WIN") as Rect2).grow(-8.0)
+		var at: Vector2 = (xf * Vector2(float(pd[1]), float(pd[2]))).clamp(win.position, win.end)
+		var dz2: float = clampf(10.0 * absf(xf.y.y), 12.0, 22.0)
+		Cards.drone_icon(screen, Rect2(at - Vector2(dz2, dz2) / 2.0, Vector2(dz2, dz2)), str(pd[3]), frame)
+		screen.rect(Rect2(at + Vector2(-dz2 / 2.0, dz2 / 2.0 + 1.0), Vector2(dz2, 2)), world.link.partner_colour)
+
+
+# A drone's shot: a short bolt from the drone straight at the room, inside their window (their ship in the globals).
+func _paint_drone_shot(sh: Dictionary) -> void:
+	var win: Rect2 = FOE_WIN.grow(-8.0)
+	var a: Vector2 = (foe_xf * (sh["from"] as Vector2)).clamp(win.position, win.end)
+	var b: Vector2 = foe_xf * (sh["to"] as Vector2)
+	var head: Vector2 = a.lerp(b, clampf(float(sh["t"]), 0.0, 1.0))
+	var dir: Vector2 = (b - a).normalized()
+	var col: Color = sh["color"]
+	screen.line(head - dir * 7.0, head, Color(col, 0.45), 3.0)
+	screen.line(head - dir * 5.0, head, Color(1, 0.97, 0.9, 0.95), 1.0)
+
+
 # Boarding pods in flight: out of one window and in at the other's near edge, nose first, thruster flickering.
 func _paint_pods() -> void:
 	for pd in pods_flying:
 		var mine: bool = pd["mine"]
 		var side: String = "foe" if mine else str(pd.get("side", "me"))
 		_paint_pod(float(pd["t"]), _on_page(mine, pd["from"]), _side_page(side, _side_center(side, str(pd["room"]))),
-				PARTNER_WIN if side == "partner" else MY_WIN, mine)
+				PARTNER_WIN if side == "partner" else MY_WIN, mine, str(pd.get("drone", "")))
 	if not coop or not partner_in or partner_ship.is_empty():
 		return
 	# your partner's pods on their way over (from their pod room)
@@ -3426,7 +3741,7 @@ func _paint_pods() -> void:
 
 # One pod: from a on the page to b. Yours (and your partner's) leave the right edge of their window (near) and come
 # in at the enemy window's left edge; theirs go the other way.
-func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool) -> void:
+func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool, drone_id: String = "") -> void:
 	var t: float = clampf(time, 0.0, 1.0)
 	var out_x: float = (near.end.x - 3.0) if mine else (FOE_WIN.position.x + 3.0)
 	var in_x: float = (FOE_WIN.position.x + 3.0) if mine else (near.end.x - 3.0)
@@ -3442,6 +3757,11 @@ func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool) ->
 	else:
 		head = enter.lerp(b, (t - split) / maxf(0.001, 1.0 - split))
 		dir = (b - enter).normalized()
+	if drone_id != "":
+		# the boarding drone, flying itself over (7 Dec)
+		var dz: float = clampf(10.0 * _ship_scale(true), 12.0, 22.0)
+		Cards.drone_icon(screen, Rect2(head - Vector2(dz, dz) / 2.0, Vector2(dz, dz)), drone_id, int(Time.get_ticks_msec() / 140) % 4)
+		return
 	var tex: Texture2D = pod_tex if mine else pod_rabble_tex
 	var sc: float = _ship_scale(mine) / 2.0
 	if tex == null:
@@ -3488,7 +3808,7 @@ func _paint_crew_panel() -> void:
 		s.hit("crew/%d" % i, row)
 		y += 13.0
 	# the repair drone, on a ship that has one (the starter): a row of its own, to pick it with
-	if sys.has("drones") and shown < 4:
+	if repair_drone and shown < 4:
 		var drow := Rect2(570, y - 1, 108, 12)
 		if drone_selected:
 			s.rect(drow, Color("dcebd0"))
@@ -3579,6 +3899,7 @@ func _paint() -> void:
 	screen.case_fill("In combat", ShipScreen.PIP_RED)
 	_paint_strip()
 	_paint_my_window()
+	_paint_launch_cards()
 	if coop:
 		_paint_partner_window()
 	for k in range(_foe_count()):
@@ -3587,6 +3908,7 @@ func _paint() -> void:
 	_use_foe(0)
 	_paint_shots()
 	_paint_pods()
+	_paint_drones_out()
 	_paint_beams()
 	_paint_blasts()
 	for p in pops:
@@ -3703,7 +4025,7 @@ func _paint_my_window() -> void:
 	_paint_doors(me_ship, xf, k, true)
 	if crew_mode:
 		_paint_people(true, xf, k)
-		if sys.has("drones"):
+		if repair_drone:
 			_paint_drone(xf, k)
 		if lose_t >= 0.0:
 			_paint_my_damage(xf, size, k)
@@ -3890,7 +4212,7 @@ func _cutaway_occupants(mine: bool, xf: Transform2D) -> PackedVector2Array:
 		for c in partner.get("crew", []):
 			if not c.get("gone", false) and c.get("ship", "") == "foe":
 				centers.append(xf * Vector2(c["pos"]))
-	if mine and sys.has("drones"):
+	if mine and repair_drone:
 		centers.append(xf * drone_pos)
 	return centers
 
@@ -4095,7 +4417,7 @@ func _paint_enemy() -> void:
 				s.rect(bar, GOOD if i < bars - dmg else BAD)
 		if selected >= 0 and not _foe_gone(foe_at) and rr.has_point(s.mouse):
 			s.outline(rr, BAD)
-		if (pod_aim or (crew_sel >= 0 and str(my_crew[crew_sel]["ship"]) == "foe")) and rr.has_point(s.mouse):
+		if (pod_aim or drone_aim >= 0 or (crew_sel >= 0 and str(my_crew[crew_sel]["ship"]) == "foe")) and rr.has_point(s.mouse):
 			s.outline(rr, GOOD)
 	_paint_hazards(false, xf, k)
 	_paint_beam_aims(xf)
@@ -4368,6 +4690,9 @@ func _paint_shots() -> void:
 func _paint_shots_of(k: int) -> void:
 	for sh in shots:
 		if float(sh["t"]) < 0.0 or int(sh.get("foe", 0)) != k:
+			continue
+		if bool(sh.get("drone", false)):
+			_paint_drone_shot(sh)
 			continue
 		var at_player: bool = sh["at_player"]
 		_paint_shot(sh, _on_page(not at_player, sh["from"]), _on_page(at_player, sh["to"]),
@@ -4723,6 +5048,8 @@ func _paint_status() -> void:
 		line = "Waiting for your partner: they have a menu, a talk or a surrender offer open."
 	elif pod_aim:
 		line = "Click a room on their ship to send the boarding pod."
+	elif drone_aim >= 0:
+		line = "Click a room on their ship to send the boarding drone. Right click to cancel."
 	elif crew_sel >= 0:
 		line = "Click a room to send %s there. Right click or Esc to cancel." % str(my_crew[crew_sel]["name"])
 	elif drone_selected:
@@ -5072,7 +5399,17 @@ func _coop_my_state() -> Dictionary:
 	return {"hull": hull, "hull_max": hull_max, "layers": layers, "uplink": uplink, "sys": sys, "w": weapons,
 		"fires": my_fires, "breaches": my_breaches, "air": my_air, "crew": my_crew, "crew_mode": crew_mode, "boardable": boardable, "drone": drone_pos,
 		"drone_room": drone_room, "drone_work": drone_work, "doors": doors, "lose_t": lose_t, "jump_t": jump_t,
-		"pods": flying, "sd": bool(fight.get("self_defence", false))}
+		"pods": flying, "sd": bool(fight.get("self_defence", false)), "rdrone": repair_drone, "cdrones": _coop_drones()}
+
+
+# Your laser and ion drones round their ship, for your partner's window: [ship, x, y (its picture), id].
+func _coop_drones() -> Array:
+	var out: Array = []
+	for d in drones_out:
+		if float(d["t"]) >= 1.0:
+			var at: Vector2 = _drone_spot(d)
+			out.append([int(d["foe"]), at.x, at.y, str(d["id"])])
+	return out
 
 
 # The enemy, whole, for a guest's game to show (and to carry on from if the host's ship leaves).
@@ -5590,7 +5927,7 @@ func _coop_aboard(what: String, rid: String) -> void:
 # paints. Nothing in it can be clicked.
 const PARTNER_SWAP := ["MY_WIN", "my_xf", "me_ship", "ship_tex", "interior_tex", "my_frame_tex", "broken_tex", "my_chips",
 	"hull", "hull_max", "layers", "uplink", "sys", "weapons", "my_fires", "my_breaches", "my_air", "my_crew", "crew_mode", "crew_sel",
-	"drone_pos", "drone_room", "drone_work", "drone_selected", "jump_t", "lose_t", "shake", "shield_hits", "win_label"]
+	"drone_pos", "drone_room", "drone_work", "drone_selected", "jump_t", "lose_t", "shake", "shield_hits", "win_label", "repair_drone"]
 
 func _paint_partner_window() -> void:
 	var s := screen
@@ -5613,6 +5950,7 @@ func _paint_partner_window() -> void:
 		"crew_mode": bool(st["crew_mode"]), "crew_sel": -1, "drone_pos": st["drone"], "drone_room": str(st["drone_room"]),
 		"drone_work": float(st["drone_work"]), "drone_selected": false, "jump_t": float(st["jump_t"]),
 		"lose_t": float(st["lose_t"]), "shake": 0.0, "shield_hits": partner_hits,
+		"repair_drone": bool(st.get("rdrone", (st["sys"] as Dictionary).has("drones"))),
 		"win_label": "PARTNER    HULL %d/%d    SHIELDS %d" % [int(st["hull"]), int(st["hull_max"]), int(st["layers"])]}
 	var mine := {}
 	for key in PARTNER_SWAP:

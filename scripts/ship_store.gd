@@ -14,6 +14,11 @@ extends CanvasLayer
 #   with its picture, numbers, words and the Buy or Sell button. Click a card to pick it; a quick second click
 #   on the same card buys or sells it.
 # (The Crew and Drones & parts tabs went: both were always empty. Drone parts are under Supplies.)
+# Drones and fitted systems (7 Dec; Zachary: "if the ships have empty space you should be able to install breachers
+# ... lets star with 4 drones"): each side has three pages now.
+#     Buy:  Guns & augments | Drones & systems (the drones this store sells; a level for Scrip, and a drone bay or
+#           boarding pods fitted into an empty room) | Trade goods
+#     Sell: Guns & augments | Drones (in your bay's slots and in the hold) | Salvage & goods
 #
 # main.gd calls open_store(stock, cb); cb.call() when you leave. Stock is a ShipData.STORES entry.
 # Store pictures: art/ships/store/<weapon id>.png (48 x 48). Cards and the panel: scripts/space_cards.gd.
@@ -29,10 +34,11 @@ const OCHRE := Color("a45736")
 const ORANGE := Color("ac5c36")
 const BAD := Color("a43a2a")
 const GREY := Color("a8a69e")
-const PAGES := [["Weapons & augments", "Systems & goods"], ["Guns & augments", "Salvage & goods"]]
+const PAGES := [["Guns & augments", "Drones & systems", "Trade goods"], ["Guns & augments", "Drones", "Salvage & goods"]]
 const WEAPON_CARDS := 6               # two rows of three
 const AUG_CARDS := 3
-const OFFER_ROWS := 8                 # system offers: two columns of four
+const OFFER_ROWS := 10                # system offers: two columns of five
+const DRONE_CARDS := 3
 const GOOD_TILES := 10                # trade goods: two rows of five
 const HOLD_CARDS := 3                 # the hold when selling: a row of three, in pages
 const DOUBLE_CLICK_MS := 400
@@ -43,9 +49,10 @@ var stock: Dictionary = {}
 var on_leave: Callable = Callable()
 var selling := false
 var page := 0
-var pick := ""                     # the picked card: "w/i" weapon for sale, "a/i" augment for sale, "s/i" system
-                                   # offer, "g/i" trade good; selling: "m/i" a gun on mount i, "h/i" a gun in the
-                                   # hold, "o/i" an augment of yours
+var pick := ""                     # the picked card: "w/i" weapon for sale, "a/i" augment for sale, "d/i" drone for
+                                   # sale, "s/i" system offer, "g/i" trade good; selling: "m/i" a gun on mount i,
+                                   # "h/i" a gun in the hold, "o/i" an augment of yours, "q/i" a drone in bay slot i,
+                                   # "k/i" a drone in the hold
 var hover_key := ""                # the card under the pointer (this frame)
 var hold_page := 0
 var status := ""
@@ -134,6 +141,7 @@ func _click(id: String, _p: Vector2, button: int) -> void:
 		"page":
 			page = int(arg)
 			pick = ""
+			hold_page = 0
 			world.sfx("click")
 		"holdpage":
 			hold_page = maxi(0, hold_page + int(arg))
@@ -193,10 +201,15 @@ func _goods() -> Array:
 	return out
 
 
-# System levels a store fits for Scrip alone (no parts), at a markup: [system, level now, price]. The flying ship's.
+# System levels a store fits for Scrip alone (no parts), at a markup: [system, level now, price, room]. The flying
+# ship's. A drone bay or boarding pods it hasn't got come first, with the empty room they'd go in (level 0).
 func _system_offers() -> Array:
 	var out: Array = []
 	var d: Dictionary = world._ship_def()
+	for key in ShipData.INSTALLS:
+		var room: String = world.install_room(key)
+		if room != "":
+			out.append([key, 0, int(round(int(ShipData.INSTALL_STORE[key]) * float(stock.get("markup", 1.0)))), room])
 	for key in ShipData.SYSTEM_UPGRADES:
 		if not (d["systems"] as Dictionary).has(key):
 			continue
@@ -207,8 +220,25 @@ func _system_offers() -> Array:
 		var parts := 0
 		for item in cost[1]:
 			parts += int(ShipData.TRADE_VALUE.get(item, 30)) * int(cost[1][item])
-		out.append([key, lv, int(round((int(cost[0]) + parts) * 1.6 * float(stock.get("markup", 1.0))))])
+		out.append([key, lv, int(round((int(cost[0]) + parts) * 1.6 * float(stock.get("markup", 1.0)))), ""])
 	return out
+
+
+func _drones_for_sale() -> Array:
+	return (stock.get("drones", []) as Array).filter(func(x): return ShipData.DRONES.has(str(x)))
+
+
+func _drone_price(did: String) -> int:
+	return int(round(int(ShipData.DRONES[did]["price"]) * float(stock.get("markup", 1.0))))
+
+
+func _drone_sells_for(did: String) -> int:
+	return int(int(ShipData.DRONES[did]["price"]) * ShipData.DRONE_SELL)
+
+
+# How many of a drone you have: in the flying ship's bay and in the hold.
+func _drones_owned(did: String) -> int:
+	return world.drone_slots().count(did) + world.drone_stock.count(did)
 
 
 # How many of a weapon you have: [on your mounts, in the hold].
@@ -310,11 +340,57 @@ func _deal(key: String, all: bool) -> void:
 			var offers: Array = _system_offers()
 			if i < 0 or i >= offers.size():
 				return
-			if _pay(int(offers[i][2]), "Store fitting"):
+			var key2: String = str(offers[i][0])
+			if str(offers[i][3]) != "":
+				# a drone bay or boarding pods into an empty room
+				var words: String = world.room_words(str(offers[i][3]))
+				if _pay(int(offers[i][2]), "Store fitting"):
+					world.install_system(key2)
+					status = ("A drone bay goes into your %s. Buy a drone for it here." if key2 == "drones" \
+							else "Boarding pods go into your %s. Give them power in a fight.") % words
+					pick = ""
+			elif _pay(int(offers[i][2]), "Store fitting"):
 				var u: Dictionary = world._ups()
-				u["systems"][offers[i][0]] = int(offers[i][1]) + 1
-				status = "%s fitted: level %d." % [str(ShipData.SYSTEM_LABELS[offers[i][0]]), int(offers[i][1]) + 1]
+				u["systems"][key2] = int(offers[i][1]) + 1
+				if key2 == "drones":
+					world.drone_slots()        # (one more slot)
+				status = "%s fitted: level %d." % [str(ShipData.SYSTEM_LABELS[key2]), int(offers[i][1]) + 1]
 				pick = ""                      # (the offers move: that system's next level, or gone)
+		"d":
+			var ds: Array = _drones_for_sale()
+			if i < 0 or i >= ds.size():
+				return
+			var did: String = str(ds[i])
+			if _pay(_drone_price(did), "Store"):
+				var went: String = world.stow_drone(did)
+				var dname: String = str(ShipData.DRONES[did]["name"])
+				if went != "":
+					status = "The %s is in your drone bay, %s." % [dname.to_lower(), went]
+				elif world._system_level("drones") <= 0:
+					status = "The %s goes in your hold: your ship has no drone bay. Fit one under Systems." % dname.to_lower()
+				else:
+					status = "Your bay is full, so the %s goes in the hold. Swap it in at Freya's bench (Equipment)." % dname.to_lower()
+		"q":
+			var slots: Array = world.drone_slots()
+			if i < 0 or i >= slots.size() or str(slots[i]) == "":
+				return
+			var sold_d: String = str(slots[i])
+			slots[i] = ""
+			world._money(_drone_sells_for(sold_d), "Sold at a store")
+			world.sfx("coin")
+			status = "Sold the %s from your bay for %d Scrip." % [str(ShipData.DRONES[sold_d]["name"]).to_lower(), _drone_sells_for(sold_d)]
+			pick = ""
+		"k":
+			if i < 0 or i >= world.drone_stock.size():
+				return
+			var held_d: String = str(world.drone_stock[i])
+			world.drone_stock.remove_at(i)
+			var dp: int = _drone_sells_for(held_d) if ShipData.DRONES.has(held_d) else 0
+			world._money(dp, "Sold at a store")
+			world.sfx("coin")
+			status = "Sold the %s from your hold for %d Scrip." % [str(ShipData.DRONES.get(held_d, {}).get("name", held_d)).to_lower(), dp]
+			pick = ""
+			hold_page = mini(hold_page, maxi(0, (world.drone_stock.size() - 1) / HOLD_CARDS))
 		"g":
 			var before: Array = _goods()
 			if i < 0 or i >= before.size():
@@ -394,8 +470,9 @@ func _paint() -> void:
 	s.button("mode/0", Rect2(56, 54, 68, 24), "Buy", not selling, "strong")
 	s.button("mode/1", Rect2(128, 54, 68, 24), "Sell", selling, "strong")
 	var names: Array = PAGES[1 if selling else 0]
+	var tw: float = floorf((336.0 - (names.size() - 1) * 4.0) / names.size())
 	for i in range(names.size()):
-		s.button("page/%d" % i, Rect2(202 + i * 170, 54, 166, 24), str(names[i]), page == i)
+		s.button("page/%d" % i, Rect2(202 + i * (tw + 4.0), 54, tw, 24), str(names[i]), page == i)
 	_paint_scrip()
 	_paint_supplies()
 	_paint_hull()
@@ -403,11 +480,17 @@ func _paint() -> void:
 	if not selling and page == 0:
 		_paint_buy_weapons()
 		_paint_buy_augments()
-	elif not selling:
+	elif not selling and page == 1:
+		_paint_buy_drones()
 		_paint_offers()
-		_paint_goods(Rect2(202, 238, 336, 144))
+	elif not selling:
+		_paint_goods(Rect2(202, 84, 336, 152))
+		s.panel(Rect2(202, 242, 336, 140), "map", "Trade goods")
+		s.wrap_text(212, 270, 316, "Trade goods are parts: Freya uses them at her bench for upgrades and repairs, and the station's machines want some too.\n\nOn the Sell side, %s pays %s for salvage." % [str(stock.get("name", "this store")), _pay_words()], "label", MUTED, 16.0)
 	elif page == 0:
 		_paint_sell_guns()
+	elif page == 1:
+		_paint_sell_drones()
 	else:
 		_paint_goods(Rect2(202, 84, 336, 152))
 		s.panel(Rect2(202, 242, 336, 140), "map", "This store")
@@ -484,7 +567,9 @@ func _paint_your_ship() -> void:
 		else:
 			Cards.empty_slot(s, b)
 		s.text(b.position.x + 2, b.position.y + 1, str(i + 1), "micro", MUTED)
-	s.text(64, 362, "HOLD %d   AUGMENTS %d/%d" % [world.weapon_stock.size(), world.augments.size(), ShipData.AUGMENT_SLOTS], "micro", MUTED)
+	var bay: Array = world.drone_slots()
+	s.text_fit(64, 362, 126, "HOLD %d  BAY %d/%d  AUG %d/%d" % [world.weapon_stock.size() + world.drone_stock.size(), bay.size() - bay.count(""),
+			bay.size(), world.augments.size(), ShipData.AUGMENT_SLOTS], "micro", MUTED)
 
 
 func _paint_buy_weapons() -> void:
@@ -538,24 +623,47 @@ func _aug_badge(r: Rect2, a: String) -> void:
 	s.img("i_" + str(marks[maxi(0, keys.find(a)) % marks.size()]), Rect2(r.position + Vector2(6, 6), Vector2(16, 16)), ShipScreen.SCOPE_TEXT)
 
 
+func _paint_buy_drones() -> void:
+	var s := screen
+	var ds: Array = _drones_for_sale()
+	var bay: Array = world.drone_slots()
+	s.panel(Rect2(202, 84, 336, 112), "tool", "Drones")
+	s.text_right(530, 92, ("BAY %d OF %d FULL" % [bay.size() - bay.count(""), bay.size()]) if not bay.is_empty() else "NO DRONE BAY YET", "micro", MUTED)
+	for i in range(DRONE_CARDS):
+		var r := Rect2(208 + i * 110, 108, 106, 82)
+		if i >= ds.size():
+			Cards.empty_slot(s, r, "NONE TODAY" if ds.is_empty() and i == 1 else "")
+			continue
+		var did: String = str(ds[i])
+		var key := "d/%d" % i
+		var n: int = _drones_owned(did)
+		if Cards.drone_card(s, r, did, _commas(_drone_price(did)), ("YOU HAVE %d" % n) if n > 0 else "", pick == key):
+			hover_key = key
+		s.hit("card/" + key, r)
+
+
 func _paint_offers() -> void:
 	var s := screen
 	var offers: Array = _system_offers()
-	s.panel(Rect2(202, 84, 336, 148), "system", "Systems")
-	s.text_right(530, 92, "A LEVEL FOR SCRIP, NO PARTS", "micro", MUTED)
+	s.panel(Rect2(202, 202, 336, 180), "system", "Systems")
+	s.text_right(530, 210, "SCRIP ONLY, NO PARTS", "micro", MUTED)
 	if offers.is_empty():
-		s.wrap_text(212, 116, 316, "Every system on your ship is as good as it gets here.", "label", MUTED, 16.0)
+		s.wrap_text(212, 234, 316, "Every system on your ship is as good as it gets here, and there's no empty room to fit another.", "label", MUTED, 16.0)
 	var icons: Texture2D = _icons
 	for i in range(mini(OFFER_ROWS, offers.size())):
 		var o: Array = offers[i]
-		var r := Rect2(208 + (i % 2) * 165, 108 + (i / 2) * 30, 161, 28)
+		var r := Rect2(208 + (i % 2) * 165, 226 + (i / 2) * 30, 161, 28)
 		var key := "s/%d" % i
 		if Cards.card(s, r, pick == key):
 			hover_key = key
-		Cards.system_icon(s, icons, str(o[0]), Rect2(r.position + Vector2(5, 5), Vector2(18, 18)))
-		s.text(r.position.x + 28, r.position.y + 1, str(ShipData.SYSTEM_LABELS[o[0]]), "label", INK)
-		var mx: int = ShipData.system_max(str(o[0]), world._flag("shipyard"))
-		s.pips(r.position.x + 28, r.position.y + 17, mini(mx, 8), int(o[1]), 5.0, 7.0, 2.0)
+		var fit_in: bool = str(o[3]) != ""
+		Cards.system_icon(s, icons, str(o[0]), Rect2(r.position + Vector2(5, 5), Vector2(18, 18)), GREY if fit_in else Color("6e9a76"))
+		s.text_fit(r.position.x + 28, r.position.y + 1, 90, str(ShipData.SYSTEM_LABELS[o[0]]), "label", INK)
+		if fit_in:
+			s.text_fit(r.position.x + 28, r.position.y + 16, 82, "FIT IN: " + world.room_words(str(o[3])).to_upper(), "micro", OCHRE)
+		else:
+			var mx: int = ShipData.system_max(str(o[0]), world._flag("shipyard"))
+			s.pips(r.position.x + 28, r.position.y + 17, mini(mx, 8), int(o[1]), 5.0, 7.0, 2.0)
 		Cards.price_tag(s, r.end.x - 6, r.position.y + 16, str(int(o[2])))
 		s.hit("card/" + key, r)
 
@@ -639,6 +747,44 @@ func _paint_sell_guns() -> void:
 		s.hit("card/" + key, r)
 
 
+# Selling drones: the ones in your bay's slots, and the hold's, three at a time.
+func _paint_sell_drones() -> void:
+	var s := screen
+	var bay: Array = world.drone_slots()
+	s.panel(Rect2(202, 84, 336, 112), "tool", "In your drone bay")
+	s.text_right(530, 92, "SELL FOR HALF" if not bay.is_empty() else "NO DRONE BAY", "micro", MUTED)
+	for i in range(DRONE_CARDS):
+		var r := Rect2(208 + i * 110, 108, 106, 82)
+		if i >= bay.size() or str(bay[i]) == "" or not ShipData.DRONES.has(str(bay[i])):
+			Cards.empty_slot(s, r, ("SLOT %d" % (i + 1)) if i < bay.size() else "", "EMPTY" if i < bay.size() else "")
+			continue
+		var key := "q/%d" % i
+		if Cards.drone_card(s, r, str(bay[i]), "+%d" % _drone_sells_for(str(bay[i])), "SLOT %d" % (i + 1), pick == key):
+			hover_key = key
+		s.hit("card/" + key, r)
+	var hold: Array = world.drone_stock
+	var pages: int = maxi(1, ceili(hold.size() / float(HOLD_CARDS)))
+	hold_page = clampi(hold_page, 0, pages - 1)
+	s.panel(Rect2(202, 202, 336, 112), "inventory", "In the hold")
+	s.text_right(470 if pages > 1 else 530, 210, "%d DRONE%s" % [hold.size(), "" if hold.size() == 1 else "S"], "micro", MUTED)
+	if pages > 1:
+		s.button("holdpage/-1", Rect2(476, 206, 18, 16), "<", false, "micro", hold_page > 0)
+		s.text_center(504, 210, "%d/%d" % [hold_page + 1, pages], "micro", MUTED)
+		s.button("holdpage/1", Rect2(514, 206, 18, 16), ">", false, "micro", hold_page < pages - 1)
+	for k in range(HOLD_CARDS):
+		var j: int = hold_page * HOLD_CARDS + k
+		var r := Rect2(208 + k * 110, 226, 106, 82)
+		if j >= hold.size() or not ShipData.DRONES.has(str(hold[j])):
+			Cards.empty_slot(s, r, "EMPTY" if hold.is_empty() and k == 1 else "")
+			continue
+		var key := "k/%d" % j
+		if Cards.drone_card(s, r, str(hold[j]), "+%d" % _drone_sells_for(str(hold[j])), "", pick == key):
+			hover_key = key
+		s.hit("card/" + key, r)
+	s.panel(Rect2(202, 320, 336, 62), "power", "Drone parts")
+	s.wrap_text(212, 344, 316, "You have %d. Each launch of a laser, ion or boarding drone uses one. Buy more under Supplies." % int(world.drone_parts), "label", MUTED, 16.0)
+
+
 # ---------------------------------------------------------------- the description panel
 
 func _paint_description() -> void:
@@ -673,6 +819,17 @@ func _paint_description() -> void:
 			if i < offers.size():
 				_describe_offer(r, offers[i])
 				return
+		"d", "q", "k":
+			var did := ""
+			if kind == "d" and i < _drones_for_sale().size():
+				did = str(_drones_for_sale()[i])
+			elif kind == "q" and i < world.drone_slots().size():
+				did = str(world.drone_slots()[i])
+			elif kind == "k" and i < world.drone_stock.size():
+				did = str(world.drone_stock[i])
+			if ShipData.DRONES.has(did):
+				_describe_drone(r, kind, i, did)
+				return
 		"g":
 			var goods: Array = _goods()
 			if i < goods.size():
@@ -683,10 +840,14 @@ func _paint_description() -> void:
 	var hint := "Point at anything to read about it. Click a card to pick it, then the button here; or click it twice."
 	if selling and page == 0:
 		hint = "Your guns, on their mounts and in the hold, and your augments. Everything sells for half what it cost new. Keep one gun fitted."
+	elif selling and page == 1:
+		hint = "Your drones, in the bay and in the hold. They sell for half what they cost new."
 	elif selling:
 		hint = "This store pays %s for salvage." % _pay_words()
 	elif page == 1:
-		hint = "Out here they'll fit a system level for Scrip alone, no parts, at a steep price. Freya does it cheaper with parts.\n\nTrade goods are parts for ship repairs and machines."
+		hint = "Drones go in your drone bay, one a level; spares wait in the hold.\n\nOut here they'll fit a system level for Scrip alone, at a steep price, or a drone bay or boarding pods into an empty room. Freya does it cheaper with parts."
+	elif page == 2:
+		hint = "Trade goods are parts for ship repairs and machines."
 	Cards.wrap_upto(s, 553, y + 2, 153, hint, r.end.y - 8)
 
 
@@ -752,6 +913,9 @@ func _describe_offer(r: Rect2, o: Array) -> void:
 	var s := screen
 	var key: String = str(o[0])
 	var lv: int = int(o[1])
+	if str(o[3]) != "":
+		_describe_install(r, o)
+		return
 	var y: float = Cards.describe_panel(s, r, "system", "%s: %d to %d" % [str(ShipData.SYSTEM_LABELS[key]), lv, lv + 1])
 	var sc: Rect2 = Cards.describe_scope(s, r, y, 48)
 	Cards.system_icon(s, _icons, key, Rect2(sc.get_center() - Vector2(16, 16), Vector2(32, 32)), Color("8fc39a"))
@@ -763,6 +927,54 @@ func _describe_offer(r: Rect2, o: Array) -> void:
 	Cards.wrap_upto(s, 553, y + 6, 153, str(ShipData.SYSTEM_ABOUT.get(key, "")), r.end.y - 56)
 	s.text_fit(553, r.end.y - 50, 153, "NO PARTS NEEDED HERE", "micro", MUTED)
 	s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), "Fit for %d" % int(o[2]), int(world.credits) >= int(o[2]))
+
+
+# A drone bay or boarding pods, to fit into an empty room.
+func _describe_install(r: Rect2, o: Array) -> void:
+	var s := screen
+	var key: String = str(o[0])
+	var words: String = world.room_words(str(o[3]))
+	var y: float = Cards.describe_panel(s, r, "system", "Fit %s" % str(ShipData.SYSTEM_LABELS[key]).to_lower())
+	var sc: Rect2 = Cards.describe_scope(s, r, y, 48)
+	Cards.system_icon(s, _icons, key, Rect2(sc.get_center() - Vector2(16, 16), Vector2(32, 32)), Color("8fc39a"))
+	y = sc.end.y + 8
+	s.text_fit(553, y, 153, "INTO YOUR %s, AT LEVEL 1" % words.to_upper(), "micro", INK)
+	y += 14
+	Cards.rule(s, r, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(ShipData.INSTALL_ABOUT[key]) % words, r.end.y - 56)
+	s.text_fit(553, r.end.y - 50, 153, "FREYA FITS IT CHEAPER WITH PARTS", "micro", MUTED)
+	s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), "Fit for %d" % int(o[2]), int(world.credits) >= int(o[2]))
+
+
+func _describe_drone(r: Rect2, kind: String, i: int, did: String) -> void:
+	var s := screen
+	var dd: Dictionary = ShipData.DRONES[did]
+	var y: float = Cards.describe_panel(s, r, "tool", str(dd["name"]))
+	var sc: Rect2 = Cards.describe_scope(s, r, y, 56)
+	Cards.drone_icon(s, Rect2(sc.get_center() - Vector2(20, 20), Vector2(40, 40)), did)
+	y = Cards.drone_stats(s, 553, sc.end.y + 6, did) + 2.0
+	Cards.rule(s, r, y)
+	Cards.wrap_upto(s, 553, y + 6, 153, str(dd["about"]), r.end.y - 56)
+	var bay: Array = world.drone_slots()
+	var foot := ""
+	var button := ""
+	var enabled := true
+	match kind:
+		"d":
+			if bay.is_empty():
+				foot = "NO DRONE BAY: IT WAITS IN THE HOLD"
+			else:
+				foot = "YOU HAVE %d   %s" % [_drones_owned(did), "A FREE SLOT" if bay.has("") else "BAY FULL: INTO THE HOLD"]
+			button = "Buy for %d" % _drone_price(did)
+			enabled = int(world.credits) >= _drone_price(did)
+		"q":
+			foot = "IN YOUR DRONE BAY, SLOT %d" % (i + 1)
+			button = "Sell for %d" % _drone_sells_for(did)
+		"k":
+			foot = "IN YOUR HOLD, NOT IN THE BAY"
+			button = "Sell for %d" % _drone_sells_for(did)
+	s.text_fit(553, r.end.y - 50, 153, foot, "micro", MUTED)
+	s.solid_button("deal", Rect2(552, r.end.y - 34, 155, 26), button, enabled)
 
 
 func _describe_good(r: Rect2, g: Array) -> void:
