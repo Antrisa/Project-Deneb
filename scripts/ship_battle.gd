@@ -41,8 +41,13 @@ const MOST_SCALE := 2.0                      # small ships are enlarged to fit, 
 # two windows are the same height, each ship's name, readings and launch cards go in a column at the window's left
 # (the windows have width to spare) instead of a band across its top and foot, the ship is fitted with less room
 # round it, and its scale goes up in quarter screen pixels instead of whole ones: at 1080p your fighter is drawn
-# at 1.5x instead of 1x, and the covered fighter at 1.25x instead of 0.86x as your partner's.
-const COOP_COL := 128.0                      # the column at the left of each ship's window
+# at 1.5x instead of 1x, and the covered fighter at 1.25x instead of 0.86x as your partner's. The same day: "and
+# what about bigger ships like the hymm ... and now how about 2 enemy ships". With two enemy ships each gets the
+# column treatment too (at its window's right, the outer edge) instead of the 44-px band over it, and how wide the
+# left column is (_coop_width) is worked out so the smallest ship on the page is as big as it can be. The big
+# ships can't get past about 0.8x at 1080p in a window half the height, so holding Shift draws the ship under the
+# pointer over the whole battle area for a closer look (_paint_look): the Hymn at 1.5x.
+const COOP_COL := 128.0                      # the column at the side of each ship's window
 const COOP_ROOM := 3.0                       # space kept round a ship (its shield bubble hugs it closer)
 const COOP_STEP := 0.25                      # screen pixels per art pixel go up in these steps
 const REACTOR_SYS := ["shields", "engines", "weapons", "life"]
@@ -305,6 +310,7 @@ var tutorial_said := {}
 # ever, the host's game runs the enemy, and a guest's game shows the enemy as the host has it and sends its shots
 # across. Your partner's ship is drawn in its own window from what their game sends.
 var coop := false                # this fight is shared with your partner
+var look := ""                   # Shift held: "me", "partner" or "foe0"/"foe1", the window drawn over all of them
 var coop_host := false           # your game runs the enemy
 var partner_in := false          # your partner's ship is still in the fight
 var partner := {}                # their ship as their game last sent it (_coop_my_state); {} until it has
@@ -547,19 +553,20 @@ func _fit_ships() -> void:
 	for k in range(_foe_count()):
 		var ship: Dictionary = _foe_val(k, "foe")
 		if not ship.is_empty():
-			_set_foe_val(k, "foe_xf", _fit(ship, _foe_area_of(k), ship.has("art")))
+			_set_foe_val(k, "foe_xf", _fit(ship, _foe_area_of(k), ship.has("art"), _foe_column()))
 
 
 func _display_size(ship: Dictionary) -> Vector2:
 	return ship["size"] + Vector2(float(ship.get("bow_overhang", 0)), 0)
 
 
-# close: a co-op ship's own window (COOP_ROOM round it, scaled in COOP_STEP steps).
+# close: a co-op ship's window with its column at the side (COOP_ROOM round the ship). In co-op every ship's scale
+# goes up in COOP_STEP steps.
 func _fit(ship: Dictionary, area: Rect2, mirror: bool, close: bool = false) -> Transform2D:
 	var a: float = float(ship.get("art_scale", 1))
 	var size := _display_size(ship)
 	var xf: Transform2D = screen.fit_into(size * a, area, COOP_ROOM if close else SHIELD_ROOM, MOST_SCALE / a,
-			COOP_STEP if close else 1.0)
+			COOP_STEP if coop else 1.0)
 	var k: float = xf.get_scale().y * a
 	if mirror:
 		return Transform2D(Vector2(-k, 0), Vector2(0, k), xf.origin + Vector2(size.x * k, 0))
@@ -601,7 +608,72 @@ func _foe_area() -> Rect2:
 
 func _foe_area_of(k: int) -> Rect2:
 	var win: Rect2 = _foe_val(k, "FOE_WIN")
+	if _foe_column():                     # the column at the right
+		return Rect2(win.position, win.size - Vector2(COOP_COL, 0))
 	return Rect2(win.position + Vector2(0, FOE_HEAD), win.size - Vector2(0, FOE_HEAD))
+
+
+# Co-op with two enemy ships: each window is half the height, so its name and readings go down a column at its
+# right instead of a band over the ship.
+func _foe_column() -> bool:
+	return coop and foes.size() > 1
+
+
+# Screen pixels per art pixel a ship would get in an area this size (close: as _fit's).
+func _fit_px(ship: Dictionary, area: Vector2, close: bool) -> float:
+	var a: float = float(ship.get("art_scale", 1))
+	var m: float = COOP_ROOM if close else SHIELD_ROOM
+	return screen.fit_scale(_display_size(ship) * a, area - Vector2(m, m) * 2.0, MOST_SCALE / a, COOP_STEP) * screen.px()
+
+
+# Co-op: how wide the left column (your ship over your partner's) is. Tried every 2 px from 36% to 70% of the
+# page: the smallest ship on the page as big as it can be, then your two ships, then the enemy, then nearest the
+# usual 59%. Kept until the page or the ships change.
+var _width_key := ""
+var _width_was := 0.0
+
+func _coop_width(total: float, high: float) -> float:
+	var usual: float = roundf((total - 6.0) * 0.59)
+	var names: Array = [screen.page, screen.px(), str(me_ship.get("name", "")), str(partner_ship.get("name", ""))]
+	for k in range(_foe_count()):
+		names.append(str((_foe_val(k, "foe") as Dictionary).get("name", "")))
+	var key: String = str(names)
+	if key == _width_key:
+		return _width_was
+	var half: float = roundf((high - 6.0) / 2.0)
+	var best: Array = []
+	var w: float = roundf(total * 0.36)
+	while w <= roundf(total * 0.70):
+		var r: float = total - w - 6.0
+		var ours: Array = [_fit_px(me_ship, Vector2(w - COOP_COL, half), true)]
+		if not partner_ship.is_empty():
+			ours.append(_fit_px(partner_ship, Vector2(w - COOP_COL, high - half - 6.0), true))
+		var theirs: Array = []
+		for k in range(_foe_count()):
+			var ship: Dictionary = _foe_val(k, "foe")
+			if ship.is_empty():
+				continue
+			if foes.size() > 1:
+				theirs.append(_fit_px(ship, Vector2(r - COOP_COL, half if k == 0 else high - half - 6.0), true))
+			else:
+				theirs.append(_fit_px(ship, Vector2(r, high - FOE_HEAD), false))
+		var all: Array = ours + theirs
+		var score: Array = [snappedf(all.min(), 0.001), snappedf(ours.reduce(func(a, b): return a + b, 0.0), 0.001),
+			snappedf(theirs.reduce(func(a, b): return a + b, 0.0), 0.001), -absf(w - usual)]
+		if best.is_empty() or _better(score, best[0]):
+			best = [score, w]
+		w += 2.0
+	_width_key = key
+	_width_was = usual if best.is_empty() else float(best[1])
+	return _width_was
+
+
+# a before b, comparing their numbers in order
+func _better(a: Array, b: Array) -> bool:
+	for i in range(mini(a.size(), b.size())):
+		if a[i] != b[i]:
+			return a[i] > b[i]
+	return false
 
 
 # A point on a ship picture, on the page.
@@ -698,6 +770,12 @@ func _process(delta: float) -> void:
 	if not open:
 		return
 	_use_foe(0)                      # (two enemy ships: the first is in the globals between frames; this is a safety net)
+	# Shift held: the ship window under the pointer, drawn over the whole battle area until it's let go
+	var chatting: bool = world.link != null and world.link.chatting()
+	if not Input.is_physical_key_pressed(KEY_SHIFT) or world.dialogue.active or chatting or offer_open:
+		look = ""
+	elif look == "":
+		look = _window_at(screen.mouse)
 	screen.redraw()
 	shake = maxf(0.0, shake - delta)
 	for p in pops:
@@ -2417,6 +2495,8 @@ func _pick_weapon(i: int) -> void:
 # A click on the page (ui/ship_screen.gd). id names a button or card; anything else is found by where it landed.
 # Orders can be given while paused, as in FTL.
 func _click(id: String, p: Vector2, button: int) -> void:
+	if look != "":
+		return                           # (Shift held: only looking)
 	if world.dialogue.active:
 		if button == MOUSE_BUTTON_LEFT:
 			world.dialogue.advance()
@@ -4045,6 +4125,8 @@ func _layout_page() -> void:
 	var bottom: float = 297.0 + dy - 5.0
 	var total: float = pg.x - EDGE * 2.0
 	var mine_w: float = roundf((total - 6.0) * 0.59)
+	if coop:
+		mine_w = _coop_width(total, bottom - top)
 	MY_WIN = Rect2(EDGE, top, mine_w, bottom - top)
 	var theirs := Rect2(EDGE + mine_w + 6.0, top, total - mine_w - 6.0, bottom - top)
 	SCENE_WIN = Rect2(MY_WIN.position, theirs.end - MY_WIN.position)
@@ -4085,6 +4167,7 @@ func _paint() -> void:
 		c.a = 1.0 - float(p["t"]) / 1.2
 		var at: Vector2 = p["pos"]
 		screen.text_center(at.x, at.y - float(p["t"]) * 12.0 - 8.0, str(p["text"]), "label", c)
+	_paint_look()
 	screen.shift(shift_left)
 	_paint_reactor()
 	_paint_weapons()
@@ -4237,6 +4320,55 @@ func _paint_drone(xf: Transform2D, k: float) -> void:
 		s.outline(body, Color("282018"))
 	if drone_room != "" and drone_work > 0.0:
 		s.rect(Rect2(dp + Vector2(-3, 4) * k, Vector2(6.0 * k * drone_work / ShipData.DRONE_REPAIR_TIME, maxf(1.0, k))), GOOD)
+
+
+# Which ship's window is at a point on the page ("" for none): "me", "partner", "foe0" or "foe1".
+func _window_at(p: Vector2) -> String:
+	if MY_WIN.has_point(p):
+		return "me"
+	if coop and PARTNER_WIN.has_point(p) and not partner_ship.is_empty():
+		return "partner"
+	for k in range(_foe_count()):
+		if (_foe_val(k, "FOE_WIN") as Rect2).has_point(p) and not (_foe_val(k, "foe") as Dictionary).is_empty():
+			return "foe%d" % k
+	return ""
+
+
+# Shift held (8 Dec): the ship under the pointer drawn again over every window, as big as the battle area allows
+# (the Hymn at 1.5x at 1080p instead of 0.8x), to read its rooms, crew, fires and damage. Clicks wait until Shift
+# is let go. Shots in flight stay in the small windows underneath.
+func _paint_look() -> void:
+	if look == "":
+		return
+	var big: Rect2 = SCENE_WIN
+	screen.rect(big, Color(0.02, 0.03, 0.05, 1.0))
+	match look:
+		"me":
+			var keep_win: Rect2 = MY_WIN
+			var keep_xf: Transform2D = my_xf
+			MY_WIN = big
+			my_xf = _fit(me_ship, _coop_area(big) if coop else big, false, coop)
+			_paint_my_window()
+			MY_WIN = keep_win
+			my_xf = keep_xf
+		"partner":
+			var keep: Rect2 = PARTNER_WIN
+			PARTNER_WIN = big
+			_paint_partner_window()
+			PARTNER_WIN = keep
+		_:
+			_use_foe(int(look.substr(3)))
+			var keep_win: Rect2 = FOE_WIN
+			var keep_xf: Transform2D = foe_xf
+			FOE_WIN = big
+			foe_xf = _fit(foe, _foe_area(), foe.has("art"), _foe_column())
+			_paint_foe_window()
+			FOE_WIN = keep_win
+			foe_xf = keep_xf
+			_use_foe(0)
+	var tag := Rect2(big.get_center().x - 80.0, big.end.y - 18.0, 160, 14)
+	screen.rect(tag, Color(0.04, 0.05, 0.08, 0.8))
+	screen.text_center(tag.get_center().x, tag.position.y, "LET GO OF SHIFT TO CARRY ON", "micro", ShipScreen.SCOPE_TEXT)
 
 
 # Co-op: a ship's name and readings down the column at its window's left, a line each (the ship is fitted to the
@@ -4511,36 +4643,39 @@ func _scene() -> Rect2:
 func _paint_foe_window() -> void:
 	var s := screen
 	s.backdrop(FOE_WIN, backdrop_tex, _scene(), true)
-	if backdrop_tex != null:
-		s.rect(Rect2(FOE_WIN.position + Vector2(2, 2), Vector2(FOE_WIN.size.x - 4, 50)), Color(0.04, 0.05, 0.08, 0.55))
-	var x0: float = FOE_WIN.position.x + 11
-	var y0: float = FOE_WIN.position.y
-	s.text_fit(x0, y0 + 6, 150, str(foe.get("name", "")).to_upper(), "label", Color("f0e6d0"))
-	var step: float = minf(7.0, floorf(150.0 / maxf(1.0, float(e_hull_max))))
-	s.pips(x0, y0 + 25, e_hull_max, e_hull, step - 2.0, 9.0, 2.0, Color("c9a46a"), Color("5a524c"), Color("3a2a22"), Color("6e625a"))
-	var shield_x: float = x0 + e_hull_max * step + 6.0
-	for i in range(_layers_of(e_sys)):
-		var c := Vector2(shield_x + 4.5 + i * 12, y0 + 29.5)
-		s.circle(c, 4.5, ShipScreen.SHIELD if i < e_layers else Color("5a524c"))
-		s.ring(c, 4.5, Color("3f6a78"))
-	var right: float = FOE_WIN.end.x - 11
-	var out: String = str(foe_out[foe_at]) if not foes.is_empty() else ""      # (two ships: out of the fight)
-	s.text_right(right, y0 + 7, {"destroyed": "DESTROYED", "crew": "CREW DOWN"}.get(out, "HOSTILE"), "micro",
-			ShipScreen.HOSTILE_TEXT if out == "" else Color("c8b8a8"))
-	s.text_right(right, y0 + 19, "EVASION %d%%" % _enemy_evasion(), "micro", Color("c8b8a8"))
-	s.text_right(right, y0 + 31, "CREW %d" % e_crew, "micro", Color("c8b8a8"))
-	if overcharged:
-		for w in e_weapons:
-			if str(w["id"]) == "ivan_cannon":
-				var full: float = float(ShipData.WEAPONS["ivan_cannon"]["charge"])
-				s.rect(Rect2(x0, y0 + 38, 150, 3), Color("3c2a1e"))
-				s.rect(Rect2(x0, y0 + 38, 150.0 * float(w["charge"]) / full, 3), GOLD)
-	if e_flee >= 0.0 and result == "":
-		s.text(x0, y0 + 37, "FOLD DRIVE", "micro", GOLD)
-		s.rect(Rect2(x0 + 60, y0 + 40, 90, 3), Color("3c2a1e"))
-		s.rect(Rect2(x0 + 60, y0 + 40, 90.0 * e_flee / 100.0, 3), GOLD)
-	if hazard != "" and result == "" and foe_at == 0:
-		s.text_right(right, y0 + 43, {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}.get(hazard, ""), "micro", GOLD)
+	if _foe_column():
+		_paint_foe_column()
+	else:
+		if backdrop_tex != null:
+			s.rect(Rect2(FOE_WIN.position + Vector2(2, 2), Vector2(FOE_WIN.size.x - 4, 50)), Color(0.04, 0.05, 0.08, 0.55))
+		var x0: float = FOE_WIN.position.x + 11
+		var y0: float = FOE_WIN.position.y
+		s.text_fit(x0, y0 + 6, 150, str(foe.get("name", "")).to_upper(), "label", Color("f0e6d0"))
+		var step: float = minf(7.0, floorf(150.0 / maxf(1.0, float(e_hull_max))))
+		s.pips(x0, y0 + 25, e_hull_max, e_hull, step - 2.0, 9.0, 2.0, Color("c9a46a"), Color("5a524c"), Color("3a2a22"), Color("6e625a"))
+		var shield_x: float = x0 + e_hull_max * step + 6.0
+		for i in range(_layers_of(e_sys)):
+			var c := Vector2(shield_x + 4.5 + i * 12, y0 + 29.5)
+			s.circle(c, 4.5, ShipScreen.SHIELD if i < e_layers else Color("5a524c"))
+			s.ring(c, 4.5, Color("3f6a78"))
+		var right: float = FOE_WIN.end.x - 11
+		var out: String = str(foe_out[foe_at]) if not foes.is_empty() else ""      # (two ships: out of the fight)
+		s.text_right(right, y0 + 7, {"destroyed": "DESTROYED", "crew": "CREW DOWN"}.get(out, "HOSTILE"), "micro",
+				ShipScreen.HOSTILE_TEXT if out == "" else Color("c8b8a8"))
+		s.text_right(right, y0 + 19, "EVASION %d%%" % _enemy_evasion(), "micro", Color("c8b8a8"))
+		s.text_right(right, y0 + 31, "CREW %d" % e_crew, "micro", Color("c8b8a8"))
+		if overcharged:
+			for w in e_weapons:
+				if str(w["id"]) == "ivan_cannon":
+					var full: float = float(ShipData.WEAPONS["ivan_cannon"]["charge"])
+					s.rect(Rect2(x0, y0 + 38, 150, 3), Color("3c2a1e"))
+					s.rect(Rect2(x0, y0 + 38, 150.0 * float(w["charge"]) / full, 3), GOLD)
+		if e_flee >= 0.0 and result == "":
+			s.text(x0, y0 + 37, "FOLD DRIVE", "micro", GOLD)
+			s.rect(Rect2(x0 + 60, y0 + 40, 90, 3), Color("3c2a1e"))
+			s.rect(Rect2(x0 + 60, y0 + 40, 90.0 * e_flee / 100.0, 3), GOLD)
+		if hazard != "" and result == "" and foe_at == 0:
+			s.text_right(right, y0 + 43, {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}.get(hazard, ""), "micro", GOLD)
 	var destroyed: bool = e_hull <= 0
 	if break_t >= 0.0:
 		if result != "done":
@@ -4550,6 +4685,54 @@ func _paint_foe_window() -> void:
 			_paint_enemy()
 		if destroyed and result != "done":
 			_paint_blast()
+
+
+# Co-op with two enemy ships: the ship's name and readings down a column at the window's right (the outer edge).
+func _paint_foe_column() -> void:
+	var s := screen
+	var col := Rect2(FOE_WIN.end.x - COOP_COL + 2.0, FOE_WIN.position.y + 2.0, COOP_COL - 4.0, FOE_WIN.size.y - 4.0)
+	s.rect(col, Color(0.04, 0.05, 0.08, 0.55))
+	var x0: float = col.position.x + 6.0
+	var w: float = col.size.x - 12.0
+	var y: float = col.position.y + 4.0
+	s.text_fit(x0, y, w, str(foe.get("name", "")).to_upper(), "micro", Color("f0e6d0"))
+	y += 13.0
+	# the hull, a pip a point: one row, or two when a row would make them too thin
+	var rows: int = 1 if e_hull_max * 5 <= int(w) else 2
+	var per: int = int(ceil(float(e_hull_max) / float(rows)))
+	var step: float = minf(7.0, floorf(w / maxf(1.0, float(per))))
+	for row in range(rows):
+		var first: int = row * per
+		var count: int = mini(per, e_hull_max - first)
+		s.pips(x0, y, count, clampi(e_hull - first, 0, count), step - 2.0, 7.0 if rows > 1 else 9.0, 2.0,
+				Color("c9a46a"), Color("5a524c"), Color("3a2a22"), Color("6e625a"))
+		y += 9.0 if rows > 1 else 12.0
+	var top_layers: int = _layers_of(e_sys)
+	if top_layers > 0:
+		s.pips(x0, y, top_layers, e_layers, 7.0, 7.0, 3.0, ShipScreen.SHIELD, Color("5a524c"), Color("3f6a78"), Color("3f6a78"))
+		y += 11.0
+	var out: String = str(foe_out[foe_at]) if not foes.is_empty() else ""
+	s.text(x0, y, {"destroyed": "DESTROYED", "crew": "CREW DOWN"}.get(out, "HOSTILE"), "micro",
+			ShipScreen.HOSTILE_TEXT if out == "" else Color("c8b8a8"))
+	y += 11.0
+	s.text(x0, y, "EVASION %d%%" % _enemy_evasion(), "micro", Color("c8b8a8"))
+	y += 11.0
+	s.text(x0, y, "CREW %d" % e_crew, "micro", Color("c8b8a8"))
+	y += 12.0
+	if overcharged:
+		for wpn in e_weapons:
+			if str(wpn["id"]) == "ivan_cannon":
+				var full: float = float(ShipData.WEAPONS["ivan_cannon"]["charge"])
+				s.rect(Rect2(x0, y, w, 3), Color("3c2a1e"))
+				s.rect(Rect2(x0, y, w * float(wpn["charge"]) / full, 3), GOLD)
+				y += 6.0
+	if e_flee >= 0.0 and result == "":
+		s.text(x0, y, "FOLD DRIVE", "micro", GOLD)
+		s.rect(Rect2(x0, y + 11.0, w, 3), Color("3c2a1e"))
+		s.rect(Rect2(x0, y + 11.0, w * e_flee / 100.0, 3), GOLD)
+		y += 17.0
+	if hazard != "" and result == "" and foe_at == 0:
+		s.text(x0, y, {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}.get(hazard, ""), "micro", GOLD)
 
 
 func _paint_enemy() -> void:
@@ -4656,7 +4839,7 @@ func _shield_shape(mine: bool) -> Array:
 	var size := _display_size(ship)
 	var xf: Transform2D = my_xf if mine else foe_xf
 	var k: float = _ship_scale(mine)
-	var pad: float = COOP_ROOM if mine and coop else 10.0       # (a co-op ship has less room round it)
+	var pad: float = COOP_ROOM if coop and (mine or _foe_column()) else 10.0       # (less room round it in co-op)
 	return [xf * (size / 2.0), (size * k / 2.0 + Vector2(pad, pad)).round()]
 
 
@@ -5221,6 +5404,7 @@ func _paint_aboard() -> void:
 func _paint_status() -> void:
 	var s := screen
 	var line := ("1-3 weapons   click crew, then a room   V autofire   Space pause" if crew_mode else "1-2 weapons   D drone   V autofire   Space pause")
+	line += "   Shift look closer"
 	if not bool(fight.get("story", false)):
 		line += "   J jump"
 	var col := INK
@@ -5230,6 +5414,8 @@ func _paint_status() -> void:
 		line = result_text
 	elif world.dialogue.active:
 		line = ""
+	elif look != "":
+		line = "Looking closer. Let go of Shift to carry on; clicks wait till then."
 	elif paused:
 		line = "Paused for you both. You can still give orders; Space or Resume carries on." if coop and partner_in \
 				else "Paused. You can still give orders; Space or Resume carries on."
