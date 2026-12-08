@@ -5429,36 +5429,96 @@ func _paint_weapons() -> void:
 		var w: Dictionary = weapons[i]
 		if str(w["id"]) == "":
 			s.frame(card, Color("ece9e0"))
-			s.text(card.position.x + 6, card.position.y + 4, "%d  Empty slot" % (i + 1), "label", MUTED)
+			s.text(card.position.x + 13, card.position.y + 3, "Empty slot", "label", MUTED)
+			_slot_number(card, i)
 			if s.hovering(card):
 				hover_weapon = i               # (the tag says how to fill it)
 			continue
-		var data: Dictionary = ShipData.WEAPONS[w["id"]]
-		var full: float = _full_charge(w, data)
-		var loaded: int = _loaded(w, data)
-		var charged: bool = loaded >= 1
-		var on: bool = bool(w["on"])
-		s.frame(card, Color("f8f6ef") if on else Color("e6e4de"))
-		if selected == i:
-			s.outline(card, ORANGE, 2.0)
-		var cost: int = int(data["power"])
-		var pips_w: float = cost * 7.0 + 12.0
-		s.text_fit(card.position.x + 6, card.position.y + 4, card.size.x - 18 - pips_w, "%d  %s" % [i + 1, str(data["name"])], "label", INK if on else MUTED)
-		s.img("i_bolt", Rect2(card.end.x - 6 - pips_w, card.position.y + 8, 9, 9), OCHRE if bool(powered[i]) else MUTED)
-		s.pips(card.end.x - 6 - cost * 7.0 + 2, card.position.y + 8, cost, cost if bool(powered[i]) else 0, 5.0, 9.0, 2.0)
-		var bar := Rect2(card.position.x + 6, card.position.y + 25, card.size.x - 12, 5)
-		s.rect(bar, ShipScreen.PIP_OFF)
-		s.rect(Rect2(bar.position, Vector2(bar.size.x * float(w["charge"]) / full, bar.size.y)), ORANGE if charged else Color("6f9fb4"))
-		for k in range(1, int(data.get("stages", 1))):
-			s.rect(Rect2(bar.position.x + bar.size.x * k / float(data["stages"]) - 0.5, bar.position.y, 1, bar.size.y), INK)
-		if int(w.get("chain_n", 0)) > 0:
-			s.text_right(bar.end.x, bar.position.y - 9, "CHAIN x%d" % (int(w["chain_n"]) + 1), "micro", OCHRE)
-		var note: String = str(_weapon_note(i, bool(powered[i]))[0])
-		s.text_fit(card.position.x + 6, card.position.y + 33, card.size.x - 12, note, "micro", OCHRE if charged and on else MUTED)
+		_paint_weapon_card(card, i, bool(powered[i]))
 		if s.hovering(card) and selected != i:
 			s.outline(card, ORANGE)
 			hover_weapon = i
 		s.hit("weapon/%d" % i, card)
+
+
+# A weapon's card, FTL's box (8 Dec, last; Zachary: "we just need what FTL has, power reqs, and if its a missle
+# launcher a little icon", then "just a outline easily readable, have the power bars goes verticale"): the charge
+# bar up its left edge, the name (FTL's "Chain L." when it's long), a missile's outline if it uses missiles (red
+# when you're out) or CHAIN +n while a chain laser's quickened, the power it needs as a column of bars like the
+# Reactor's (filled while it has it), and its number in the corner. Its rim lights up when it's ready, and it's
+# greyed while it has no power; picked to aim, a yellow rim. Hovering puts what it does on the tag at the foot of
+# the space view.
+func _paint_weapon_card(card: Rect2, i: int, powered: bool) -> void:
+	var s := screen
+	var w: Dictionary = weapons[i]
+	var data: Dictionary = ShipData.WEAPONS[w["id"]]
+	var full: float = _full_charge(w, data)
+	var charged: bool = _loaded(w, data) >= 1
+	var on: bool = bool(w["on"])
+	var ready: bool = charged and on and powered
+	s.frame(card, Color("f8f6ef") if powered else Color("e6e4de"))
+	if ready:
+		s.outline(card, ORANGE, 2.0)
+	if selected == i:
+		s.outline(card.grow(1.0), DRONE, 2.0)
+	# the charge, filling up the left edge (stages marked across it)
+	var bar := Rect2(card.position.x + 4, card.position.y + 4, 5, card.size.y - 8)
+	s.rect(bar, ShipScreen.PIP_OFF)
+	var fill: float = floorf(bar.size.y * clampf(float(w["charge"]) / full, 0.0, 1.0))
+	s.rect(Rect2(bar.position.x, bar.end.y - fill, bar.size.x, fill), ORANGE if charged else Color("6f9fb4"))
+	var stages: int = int(data.get("stages", 1))
+	for k in range(1, stages):
+		s.rect(Rect2(bar.position.x, roundf(bar.end.y - bar.size.y * k / float(stages)), bar.size.x, 1), INK)
+	# the name
+	var x: float = card.position.x + 13
+	s.text_fit(x, card.position.y + 3, card.size.x - 17, _short_name(str(data["name"]), card.size.x - 17), "label", INK if on else MUTED)
+	# a missile's outline if it uses them; a chain laser's quickening
+	if int(data.get("ammo", 0)) > 0:
+		_missile_mark(Vector2(x, card.position.y + 17), BAD if int(world.missiles) < int(data["ammo"]) else INK)
+	elif int(w.get("chain_n", 0)) > 0:
+		s.text(x, card.position.y + 20, "CHAIN +%d" % int(w["chain_n"]), "micro", OCHRE)
+	# the power it needs, a column of bars from the bottom up: filled while it has it
+	var cost: int = int(data["power"])
+	for k in range(cost):
+		var pb := Rect2(x, card.end.y - 8.0 - k * 6.0, 12, 4)
+		if powered:
+			s.rect(pb, ShipScreen.PIP_ON)
+			s.outline(pb, Color("4d5a4e"))
+		else:
+			s.outline(pb, Color("969288"))
+	_slot_number(card, i)
+
+
+# A weapon card's number, in a small box in its corner (FTL's).
+func _slot_number(card: Rect2, i: int) -> void:
+	var nb := Rect2(card.end.x - 14, card.end.y - 14, 10, 10)
+	screen.outline(nb, MUTED)
+	screen.text_center(nb.get_center().x, nb.position.y, str(i + 1), "micro", MUTED)
+
+
+# A weapon's name to fit a card: as it is, or FTL's way with the last word cut to its letter ("Missile L.").
+func _short_name(name: String, room: float) -> String:
+	if screen.width(name, "label") <= int(room):
+		return name
+	var words: PackedStringArray = name.split(" ")
+	if words.size() < 2:
+		return name
+	var last: String = words[words.size() - 1]
+	words[words.size() - 1] = last.left(1).to_upper() + "."
+	return " ".join(words)
+
+
+# A missile, outlined (pointing right): fins at its back, a body, a pointed nose. Each mark is 2 x 2 page px, so
+# the lines are thick enough to read at a glance (24 x 14 in all).
+const MISSILE_MARK := ["##..........", ".#########..", ".#........#.", ".#.........#", ".#........#.", ".#########..", "##.........."]
+
+
+func _missile_mark(at: Vector2, col: Color) -> void:
+	for row in range(MISSILE_MARK.size()):
+		var line: String = MISSILE_MARK[row]
+		for col_i in range(line.length()):
+			if line[col_i] == "#":
+				screen.rect(Rect2(at.x + col_i * 2.0, at.y + row * 2.0, 2, 2), col)
 
 
 # What a weapon's card says, a word or two (8 Dec, later: "READY - CLICK TO AIM" and the like crowded the cards),
