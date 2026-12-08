@@ -31,7 +31,6 @@ const TAB_H := 10.0                          # the TARGET tab over their panel (
 const EDGE := 12.0                           # the page's margin inside the case
 var shift_left := Vector2.ZERO               # the reactor and weapons panels, and the status line
 var shift_right := Vector2.ZERO              # the crew panel
-var shift_pause := Vector2.ZERO              # the Pause button
 var shift_strip_l := Vector2.ZERO            # hull, shields, evasion, oxygen
 var shift_strip_r := Vector2.ZERO            # fold drive, Jump
 var wide := 0.0                              # how much wider the weapons panel is than designed
@@ -49,6 +48,8 @@ const MOST_SCALE := 2.0                      # small ships are enlarged to fit, 
 # ships can't get past about 0.8x at 1080p in a window half the height, so holding Shift draws the ship under the
 # pointer over the whole battle area for a closer look (_paint_look): the Hymn at 1.5x.
 const SIDE_COL := 112.0                      # the column at the side of each ship's window
+const REACTOR_GROW := 84.0                   # how much wider the Reactor is than designed (8 Dec); Weapons give it up
+const POD_TABS := 30.0                       # the room the pods' OUT and BACK take beside their bars
 # 8 Dec, later: "can you move crew to the left of the ship like in FTL and where it looks like you have drone
 # control now, so swap the two". Your crew (and you) are listed down the column at your window's left, solo too,
 # FTL-style, and the drone controls (the repair drone, the launch cards and the pod tabs) take the crew panel's
@@ -58,6 +59,12 @@ const SIDE_COL := 112.0                      # the column at the side of each sh
 # readings strip and panels) round one open view of space: the windows' boxes are gone and the ships float in it,
 # each crew member is a paper card down the left (FTL's crew list in the datapad's paper), and each enemy sits in a
 # TARGET panel (a hostile tint, the datapad's rim and an ochre tab). docs/mockups/battle_datapad_space.png.
+# And then: "seperate the player and co op parter by a line ... that out and back ... is it breaching pods, if so i
+# want those controls by its reactor bars. also the screen can be bigger if we remove the bottom tool tips 1-3
+# weapons pause etc, move the pause next to jump ... make the reactor window longer". So a line between your side
+# and your partner's; the pods' OUT and BACK beside their bars in the Reactor; no key-hint line (what to do next,
+# when there is something, shows on a tag at the foot of the space view); Pause beside Jump; the panels 30 px lower
+# and the space that much taller; and the Reactor 84 px wider, its columns spread to fit (the Weapons narrower).
 const COOP_ROOM := 3.0                       # space kept round a ship (its shield bubble hugs it closer)
 const COOP_STEP := 0.25                      # screen pixels per art pixel go up in these steps
 const REACTOR_SYS := ["shields", "engines", "weapons", "life"]
@@ -3984,14 +3991,18 @@ func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool, dr
 # ---------------------------------------------------------------- layout (page pixels)
 
 func _sys_rect(i: int) -> Rect2:
-	var step: float = 42.0 if bar_sys.size() <= 4 else floorf(168.0 / bar_sys.size())
-	return Rect2(87 + i * step, 322, minf(33.0, step - 4.0), 56)
+	# the columns share the panel's width after the reactor's own stack (and the pods' tabs, beside their column)
+	var pods_at: int = bar_sys.find("pods")
+	var room: float = 168.0 + REACTOR_GROW - (POD_TABS if pods_at >= 0 else 0.0)
+	var step: float = minf(42.0, floorf(room / maxf(1.0, float(bar_sys.size()))))
+	var x: float = 87.0 + i * step + (POD_TABS if pods_at >= 0 and i > pods_at else 0.0)
+	return Rect2(x, 322, minf(33.0, step - 4.0), 56)
 
 
 func _weapon_rect(i: int) -> Rect2:
 	var n: int = maxi(1, weapons.size())
 	var w: float = floorf((284.0 + wide - (n - 1) * 6.0) / n)
-	return Rect2(270 + i * (w + 6.0), 323, w, 51)
+	return Rect2(270 + REACTOR_GROW + i * (w + 6.0), 323, w, 51)
 
 
 func _drone_rect() -> Rect2:
@@ -4005,13 +4016,12 @@ func _drone_rect() -> Rect2:
 # a little wider), the panels along the bottom.
 func _layout_page() -> void:
 	var pg: Vector2 = screen.page
-	var dy: float = pg.y - 418.0                 # the panels' designed top (297) lands at pg.y - 121
+	var dy: float = pg.y - 388.0                 # the panels' designed top (297) lands at pg.y - 91 (no hint row, 8 Dec)
 	shift_left = Vector2(EDGE - 53.0, dy)
 	shift_right = Vector2(pg.x - EDGE - 715.0, dy)
-	shift_pause = Vector2(pg.x - EDGE - 2.0 - 707.0, dy)
 	shift_strip_l = Vector2(EDGE + 6.0 - 58.0, -29.0)
 	shift_strip_r = Vector2(pg.x - EDGE - 4.0 - 712.0, -29.0)
-	wide = shift_right.x - shift_left.x
+	wide = shift_right.x - shift_left.x - REACTOR_GROW
 	var top: float = 46.0
 	var bottom: float = 297.0 + dy - 5.0
 	var total: float = pg.x - EDGE * 2.0
@@ -4041,6 +4051,9 @@ func _paint() -> void:
 	_paint_space(SCENE_WIN)
 	_paint_my_window()
 	if coop:
+		# a line between your side and your partner's (8 Dec)
+		var mid: float = roundf((MY_WIN.end.y + PARTNER_WIN.position.y) / 2.0)
+		screen.rect(Rect2(SCENE_WIN.position.x + 1, mid, MY_WIN.size.x - 1, 1), Color("bdb4a5"))
 		_paint_partner_window()
 	for k in range(_foe_count()):
 		_use_foe(k)
@@ -4094,9 +4107,11 @@ func _paint_strip() -> void:
 	if story:
 		s.text(496, 59, "NOT ON THIS FLIGHT", "micro", MUTED)
 	else:
-		s.rect(Rect2(496, 61, 160, 5), ShipScreen.PIP_OFF)
-		s.rect(Rect2(496, 61, 160.0 * fold / 100.0, 5), ORANGE)
+		s.rect(Rect2(496, 61, 104, 5), ShipScreen.PIP_OFF)
+		s.rect(Rect2(496, 61, 104.0 * fold / 100.0, 5), ORANGE)
 	var can_jump: bool = (fold >= 100.0 and not story and result == "") or calm
+	# Pause beside Jump (8 Dec: it was at the foot of the page, by the key hints)
+	s.button("pause", Rect2(608, 55, 50, 16), "Resume" if paused else "Pause", paused, "micro", result == "")
 	s.button("jump", Rect2(664, 55, 48, 16), "Jump", can_jump, "micro", can_jump)
 	s.shift(Vector2.ZERO)
 
@@ -5154,7 +5169,7 @@ func _paint_beam_aims(xf: Transform2D) -> void:
 
 func _paint_reactor() -> void:
 	var s := screen
-	var r := Rect2(53, 297, 206, 83)
+	var r := Rect2(53, 297, 206 + REACTOR_GROW, 83)
 	s.panel(r, "power", "Reactor")
 	var spare: int = spare_power()
 	s.text_right(r.end.x - 8, r.position.y + 7, "%d FREE / %d" % [spare, reactor], "micro", MUTED)
@@ -5195,6 +5210,8 @@ func _paint_reactor() -> void:
 		if s.hovering(box):
 			s.outline(box, ORANGE)
 		s.hit("sys/%d" % k, box)
+		if key == "pods":
+			_paint_pod_tabs(Vector2(box.end.x + 3.0, 321.0))
 
 
 # Which of your weapons the weapons system has power for, in slot order (as _charge_weapons spends it).
@@ -5217,7 +5234,7 @@ func _paint_weapons() -> void:
 	var s := screen
 	var powered: Array = _powered_weapons()
 	hover_weapon = -1
-	var r := Rect2(264, 297, 296 + wide, 83)
+	var r := Rect2(264 + REACTOR_GROW, 297, 296 + wide, 83)
 	s.panel(r, "blaster", "Weapons")
 	# Autofire (V): each charged weapon fires on its own at the room it was last aimed at (Zachary, 22 Nov: a
 	# button for it here, by the weapons, as in FTL)
@@ -5281,17 +5298,16 @@ func _paint_weapons() -> void:
 
 # The panel at the bottom right (8 Dec: it was the crew's, who are in the column by your ship now): the drone
 # controls. The repair drone (D, then a room), a row for each drone in the bay that launches (click it; the boarding
-# drone then wants a room on their ship), the pod tabs, and your drone parts.
+# drone then wants a room on their ship), and your drone parts. (The pods' OUT and BACK are by their bars.)
 func _paint_aboard() -> void:
 	var s := screen
 	var r := Rect2(565, 297, 150, 83)
 	s.panel(r, "", "Drones")
 	var list: Array = _launchers()
-	var pods: bool = _pods_room() != ""
 	if not list.is_empty() or (sys.has("drones") and not repair_drone):
 		s.text_right(r.end.x - 8, r.position.y + 8, "PARTS %d" % int(world.drone_parts), "micro",
 				MUTED if int(world.drone_parts) > 0 else BAD)
-	var right: float = 678.0 if pods else r.end.x - 6.0
+	var right: float = r.end.x - 6.0
 	var y := 322.0
 	if repair_drone:
 		var drow := Rect2(569, y - 1, right - 569, 12)
@@ -5333,16 +5349,20 @@ func _paint_aboard() -> void:
 			s.rect(Rect2(row.position.x + 1, row.end.y - 1, (row.size.x - 2) * (1.0 - left), 1), Color("6f9fb4"))
 		s.hit("dlaunch/%d" % slot, row)
 		y += 13.0
-	if not repair_drone and list.is_empty() and not pods:
+	if not repair_drone and list.is_empty():
 		s.text(572, 326, "NO DRONE BAY", "micro", MUTED)
 		s.text_fit(572, 339, 136, "Freya can fit one at her bench.", "micro", MUTED)
 	elif repair_drone and not crew_mode and y <= 352.0:
 		s.text(572, 366, "D DRONE   ESC CANCEL", "micro", MUTED)
-	if not pods:
-		return
+
+
+# The boarding pods' tabs, FTL-style, beside the pods' bars in the Reactor (8 Dec): OUT (launch: green, then pick a
+# room on their ship) and BACK (recall: yellow), greyed while they can't; the recharge under them.
+func _paint_pod_tabs(at: Vector2) -> void:
+	var s := screen
 	var ready: bool = pod_charge >= POD_TIME and _eff(sys, "pods") > 0
-	var tabs := [["pod/launch", 0 if _can_launch() else 1, Rect2(683, 318, 27, 25)],
-		["pod/recall", 2 if _can_recall() else 3, Rect2(683, 346, 27, 25)]]
+	var tabs := [["pod/launch", 0 if _can_launch() else 1, Rect2(at, Vector2(26, 24))],
+		["pod/recall", 2 if _can_recall() else 3, Rect2(at + Vector2(0, 27), Vector2(26, 24))]]
 	for tb in tabs:
 		var box: Rect2 = tb[2]
 		if tabs_tex != null:
@@ -5356,7 +5376,7 @@ func _paint_aboard() -> void:
 			s.outline(box, ORANGE)
 		s.hit(str(tb[0]), box)
 	if not ready:
-		var bar2 := Rect2(683, 373, 27, 3)
+		var bar2 := Rect2(at + Vector2(0, 53), Vector2(26, 3))
 		s.rect(bar2, ShipScreen.PIP_OFF)
 		s.rect(Rect2(bar2.position, Vector2(bar2.size.x * pod_charge / POD_TIME, bar2.size.y)), Color("6f9fb4"))
 
@@ -5452,15 +5472,12 @@ func _crew_portrait(r: Rect2, kind: String) -> void:
 
 func _paint_status() -> void:
 	var s := screen
-	var line := ("1-3 weapons   click crew, then a room   V autofire   Space pause" if crew_mode else "1-2 weapons   D drone   V autofire   Space pause")
-	line += "   Shift look closer"
-	if not bool(fight.get("story", false)):
-		line += "   J jump"
+	var line := ""                    # (no key hints now, 8 Dec: only what to do next, when there's something)
 	var col := INK
 	if calm and crew_sel < 0 and not drone_selected:
 		line = "Mend your ship if you need to: click yourself or the drone, then a room. Jump when you're ready."
 	elif result != "" and result != "done" and not calm:
-		line = result_text
+		line = ""                         # (the banner in the middle says it)
 	elif world.dialogue.active:
 		line = ""
 	elif look != "":
@@ -5487,12 +5504,13 @@ func _paint_status() -> void:
 		var hw: Dictionary = ShipData.WEAPONS[weapons[hover_weapon]["id"]]
 		var odds: String = ShipData.effect_words(hw)
 		line = "%s: %s" % [str(hw["name"]), str(hw.get("about", ""))] + ("   (%s)" % odds.to_lower() if odds != "" else "")
-	s.shift(shift_left)
-	s.status(line, col)
-	s.shift(Vector2.ZERO)
-	s.shift(shift_pause)
-	s.solid_button("pause", Rect2(625, 388, 82, 22), "Resume" if paused else "Pause", result == "")
-	s.shift(Vector2.ZERO)
+	if line != "":
+		# a tag at the foot of the space view
+		var w: float = minf(SCENE_WIN.size.x - 24.0, float(s.width(line, "label")) + 16.0)
+		var tag := Rect2(roundf(SCENE_WIN.get_center().x - w / 2.0), SCENE_WIN.end.y - 19.0, w, 15)
+		s.rect(tag, Color(0.04, 0.05, 0.08, 0.78))
+		s.outline(tag, Color("5a605c"))
+		s.text_fit(tag.position.x + 8, tag.position.y + 1, w - 16, line, "label", ShipScreen.SCOPE_TEXT if col == INK else col)
 	if result != "" and result != "done":
 		var box := Rect2(roundf(screen.page.x / 2.0 - 150.0), roundf(MY_WIN.get_center().y - 17.0), 300, 34)
 		if not calm:
@@ -5504,7 +5522,7 @@ func _paint_status() -> void:
 			tone = Color("a43a2a")
 		var words: String = "Emergency jump: heading home" if result == "lost" and jump_t >= 0.0 else result_text
 		if calm:
-			box = Rect2(box.position.x, MY_WIN.end.y - 40.0, box.size.x, 30)   # moved down, out of the way of repairs
+			box = Rect2(box.position.x, MY_WIN.end.y - 56.0, box.size.x, 30)   # moved down, out of the way of repairs
 			s.frame(box, Color("f8f7f1"))
 			s.text_center(box.get_center().x, box.position.y + 4, words, "strong", tone)
 			s.text_center(box.get_center().x, box.position.y + 18, "Repair what you need, then press Jump", "micro", MUTED)
