@@ -29,7 +29,7 @@ ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours
 - character and player sprites (the sprite rules handoff).
 
 **Not in this pack because the build makes them:**
-- the baked floor, wall and water maps of each area: they're re-baked from the floor, wall and roof textures in batch B;
+- the baked floor, wall and water maps of each area: they're re-baked from the floor, wall and roof textures in batches 19–28;
 - the `_a`/`_b` texture variants: the import remakes them;
 - glows;
 - the copies of the set dressing and store-front pieces inside `tiles.png`.
