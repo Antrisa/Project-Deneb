@@ -44,10 +44,14 @@ const MOST_SCALE := 2.0                      # small ships are enlarged to fit, 
 # at 1.5x instead of 1x, and the covered fighter at 1.25x instead of 0.86x as your partner's. The same day: "and
 # what about bigger ships like the hymm ... and now how about 2 enemy ships". With two enemy ships each gets the
 # column treatment too (at its window's right, the outer edge) instead of the 44-px band over it, and how wide the
-# left column is (_coop_width) is worked out so the smallest ship on the page is as big as it can be. The big
+# left column is (_left_width) is worked out so the smallest ship on the page is as big as it can be. The big
 # ships can't get past about 0.8x at 1080p in a window half the height, so holding Shift draws the ship under the
 # pointer over the whole battle area for a closer look (_paint_look): the Hymn at 1.5x.
-const COOP_COL := 128.0                      # the column at the side of each ship's window
+const SIDE_COL := 112.0                      # the column at the side of each ship's window
+# 8 Dec, later: "can you move crew to the left of the ship like in FTL and where it looks like you have drone
+# control now, so swap the two". Your crew (and you) are listed down the column at your window's left, solo too,
+# FTL-style, and the drone controls (the repair drone, the launch cards and the pod tabs) take the crew panel's
+# place at the bottom right. Your partner's column lists their crew the same way (nothing in it can be clicked).
 const COOP_ROOM := 3.0                       # space kept round a ship (its shield bubble hugs it closer)
 const COOP_STEP := 0.25                      # screen pixels per art pixel go up in these steps
 const REACTOR_SYS := ["shields", "engines", "weapons", "life"]
@@ -217,7 +221,6 @@ var drones_out: Array = []        # laser and ion drones out: {"id", "slot", "fo
 var drone_aim := -1               # the boarding drone's slot, waiting for a room on their ship
 var drone_wait: Dictionary = {}   # slot -> seconds before a lost drone can launch again
 var bay_hits := 0                 # the bay's damage as last seen
-const DRONE_BAND := 30.0          # the strip along the foot of your window with the launch cards
 const DRONE_ORBIT := 0.45         # radians a second round their ship
 const DRONE_FLY := 1.2            # seconds to fly out to it
 
@@ -585,21 +588,17 @@ func _ship_rect(xf: Transform2D, size: Vector2) -> Rect2:
 
 
 func _my_area() -> Rect2:
-	if coop:
-		return _coop_area(MY_WIN)
-	if not _launchers().is_empty():
-		return Rect2(MY_WIN.position, MY_WIN.size - Vector2(0, DRONE_BAND))     # (the launch strip under the ship)
-	return MY_WIN
+	return _side_area(MY_WIN)
 
 
 # Your partner's ship on your page: fitted to its window as yours is.
 func _partner_xf() -> Transform2D:
-	return _fit(partner_ship, _coop_area(PARTNER_WIN), false, true)
+	return _fit(partner_ship, _side_area(PARTNER_WIN), false, true)
 
 
-# A co-op ship's window less the column at its left (its name, readings and launch cards).
-func _coop_area(win: Rect2) -> Rect2:
-	return Rect2(win.position + Vector2(COOP_COL, 0), win.size - Vector2(COOP_COL, 0))
+# Your ship's window (or your partner's) less the column at its left: its name, readings and crew.
+func _side_area(win: Rect2) -> Rect2:
+	return Rect2(win.position + Vector2(SIDE_COL, 0), win.size - Vector2(SIDE_COL, 0))
 
 
 func _foe_area() -> Rect2:
@@ -609,7 +608,7 @@ func _foe_area() -> Rect2:
 func _foe_area_of(k: int) -> Rect2:
 	var win: Rect2 = _foe_val(k, "FOE_WIN")
 	if _foe_column():                     # the column at the right
-		return Rect2(win.position, win.size - Vector2(COOP_COL, 0))
+		return Rect2(win.position, win.size - Vector2(SIDE_COL, 0))
 	return Rect2(win.position + Vector2(0, FOE_HEAD), win.size - Vector2(0, FOE_HEAD))
 
 
@@ -623,38 +622,39 @@ func _foe_column() -> bool:
 func _fit_px(ship: Dictionary, area: Vector2, close: bool) -> float:
 	var a: float = float(ship.get("art_scale", 1))
 	var m: float = COOP_ROOM if close else SHIELD_ROOM
-	return screen.fit_scale(_display_size(ship) * a, area - Vector2(m, m) * 2.0, MOST_SCALE / a, COOP_STEP) * screen.px()
+	return screen.fit_scale(_display_size(ship) * a, area - Vector2(m, m) * 2.0, MOST_SCALE / a,
+			COOP_STEP if coop else 1.0) * screen.px()
 
 
-# Co-op: how wide the left column (your ship over your partner's) is. Tried every 2 px from 36% to 70% of the
-# page: the smallest ship on the page as big as it can be, then your two ships, then the enemy, then nearest the
-# usual 59%. Kept until the page or the ships change.
+# How wide the left side (your ship, over your partner's in co-op) is. Tried every 2 px from 36% to 76% of the
+# page: the smallest ship on the page as big as it can be, then yours (and your partner's), then the enemy, then
+# nearest the usual 59%. Kept until the page or the ships change.
 var _width_key := ""
 var _width_was := 0.0
 
-func _coop_width(total: float, high: float) -> float:
+func _left_width(total: float, high: float) -> float:
 	var usual: float = roundf((total - 6.0) * 0.59)
-	var names: Array = [screen.page, screen.px(), str(me_ship.get("name", "")), str(partner_ship.get("name", ""))]
+	var names: Array = [coop, screen.page, screen.px(), str(me_ship.get("name", "")), str(partner_ship.get("name", ""))]
 	for k in range(_foe_count()):
 		names.append(str((_foe_val(k, "foe") as Dictionary).get("name", "")))
 	var key: String = str(names)
 	if key == _width_key:
 		return _width_was
-	var half: float = roundf((high - 6.0) / 2.0)
+	var half: float = roundf((high - 6.0) / 2.0) if coop else high
 	var best: Array = []
 	var w: float = roundf(total * 0.36)
-	while w <= roundf(total * 0.70):
+	while w <= roundf(total * 0.76):
 		var r: float = total - w - 6.0
-		var ours: Array = [_fit_px(me_ship, Vector2(w - COOP_COL, half), true)]
-		if not partner_ship.is_empty():
-			ours.append(_fit_px(partner_ship, Vector2(w - COOP_COL, high - half - 6.0), true))
+		var ours: Array = [_fit_px(me_ship, Vector2(w - SIDE_COL, half), coop)]
+		if coop and not partner_ship.is_empty():
+			ours.append(_fit_px(partner_ship, Vector2(w - SIDE_COL, high - half - 6.0), true))
 		var theirs: Array = []
 		for k in range(_foe_count()):
 			var ship: Dictionary = _foe_val(k, "foe")
 			if ship.is_empty():
 				continue
 			if foes.size() > 1:
-				theirs.append(_fit_px(ship, Vector2(r - COOP_COL, half if k == 0 else high - half - 6.0), true))
+				theirs.append(_fit_px(ship, Vector2(r - SIDE_COL, half if k == 0 else high - half - 6.0), true))
 			else:
 				theirs.append(_fit_px(ship, Vector2(r, high - FOE_HEAD), false))
 		var all: Array = ours + theirs
@@ -3866,50 +3866,6 @@ func _paint_bolt(c: Dictionary, xf: Transform2D, k: float) -> void:
 
 # ---- drones (7 Dec)
 
-func _launch_rect(n: int) -> Rect2:
-	if coop:                              # stacked at the foot of the column, the last at the bottom
-		var count: int = _launchers().size()
-		return Rect2(MY_WIN.position.x + 6, MY_WIN.end.y - 6.0 - float(count - n) * 25.0, COOP_COL - 12.0, 22)
-	return Rect2(MY_WIN.position.x + 52 + n * 106, MY_WIN.end.y - DRONE_BAND + 2.0, 102, DRONE_BAND - 6.0)
-
-
-# The strip along the foot of your window: a card for each drone that launches (click it to launch; the boarding
-# drone then wants a room on their ship), with what it's doing, and your drone parts.
-func _paint_launch_cards() -> void:
-	var list: Array = _launchers()
-	if list.is_empty() or jump_t >= 0.0:
-		return
-	var s := screen
-	var band := Rect2(MY_WIN.position.x + 2, MY_WIN.end.y - DRONE_BAND, MY_WIN.size.x - 4, DRONE_BAND - 2)
-	var title_y: float = band.position.y + 10
-	if coop:                              # the column's foot: the title over the stacked cards
-		var top: float = _launch_rect(0).position.y - 14.0
-		band = Rect2(MY_WIN.position.x + 2, top, COOP_COL - 4, MY_WIN.end.y - 2 - top)
-		title_y = top + 3
-	s.rect(band, Color(0.04, 0.05, 0.08, 0.72))
-	s.text(band.position.x + 7, title_y, "DRONES", "micro", ShipScreen.SCOPE_TEXT)
-	s.text_right(band.end.x - 7, title_y, "PARTS %d" % int(world.drone_parts), "micro",
-			ShipScreen.SCOPE_TEXT if int(world.drone_parts) > 0 else BAD)
-	var frame: int = int(Time.get_ticks_msec() / 140) % 4
-	for n in range(list.size()):
-		var slot: int = int(list[n][0])
-		var did: String = str(list[n][1])
-		var r := _launch_rect(n)
-		var st: Array = _launch_state(slot, did)
-		var can: bool = bool(st[1])
-		var aiming: bool = drone_aim == slot
-		s.rect(r, Color(0.17, 0.21, 0.2, 0.96) if can else Color(0.1, 0.11, 0.12, 0.92))
-		s.outline(r, ORANGE if aiming or (can and s.hovering(r)) else Color("4d5a4e"))
-		Cards.drone_icon(s, Rect2(r.position + Vector2(2, 3), Vector2(18, 18)), did, frame if _drone_is_out(slot) else 0)
-		s.text_fit(r.position.x + 23, r.position.y + 2, r.size.x - 26, str(ShipData.DRONES[did]["name"]).to_upper(), "micro", ShipScreen.SCOPE_TEXT)
-		s.text_fit(r.position.x + 23, r.position.y + 12, r.size.x - 26, str(st[0]), "micro", GOOD if can else DIM)
-		if drone_wait.has(slot):
-			var left: float = clampf(float(drone_wait[slot]) / ShipData.DRONE_REARM, 0.0, 1.0)
-			s.rect(Rect2(r.position.x + 1, r.end.y - 2, (r.size.x - 2) * (1.0 - left), 1), Color("6f9fb4"))
-		s.hit("dlaunch/%d" % slot, r)
-
-
-# The laser and ion drones out, round their ship (and, in co-op, your partner's, with a bar in their colour).
 func _paint_drones_out() -> void:
 	if result != "":
 		return
@@ -4019,82 +3975,11 @@ func _paint_pod(time: float, a: Vector2, b: Vector2, near: Rect2, mine: bool, dr
 	screen.texture_xf(tex, m, Rect2(frame * 58, 0, 58, 22))
 
 
-# The crew panel (instead of "Aboard"): each crew member with their health and what they're doing (click to pick
-# them), and the pod tabs, FTL-style: LAUNCH (green, away) and RECALL (yellow, back), greyed while recharging.
-func _paint_crew_panel() -> void:
-	var s := screen
-	var r := Rect2(565, 297, 150, 83)
-	s.panel(r, "mark", "Crew")
-	var y := 322.0
-	var shown := 0
-	# a boarding drone first (7 Dec), so it's always there to pick and order about, however many crew you have
-	var order: Array = range(my_crew.size()).filter(func(j): return bool(my_crew[j].get("drone", false))) \
-			+ range(my_crew.size()).filter(func(j): return not bool(my_crew[j].get("drone", false)))
-	for i in order:
-		var c: Dictionary = my_crew[i]
-		if bool(c["gone"]) or shown >= 4:
-			continue
-		shown += 1
-		var row := Rect2(570, y - 1, 108, 12)
-		if i == crew_sel:
-			s.rect(row, Color("dcebd0"))
-		elif s.hovering(row):
-			s.outline(row, ORANGE)
-		s.text_fit(573, y, 50, str(c["name"]), "micro", INK)
-		var bar := Rect2(624, y + 3, 22, 4)
-		s.rect(bar, ShipScreen.PIP_OFF)
-		s.rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(c["hp"]) / CREW_HP, 0.0, 1.0), bar.size.y)), GOOD if float(c["hp"]) > 35.0 else BAD)
-		var note := "HOME"
-		if str(c["ship"]) == "pod":
-			note = "IN POD"
-		elif str(c["ship"]) == "foe":
-			note = "ABOARD"
-		elif bool(c["walking"]):
-			note = "MOVING"
-		elif bool(c["brawl"]):
-			note = "FIGHTING"
-		s.text_right(677, y, note, "micro", MUTED)
-		s.hit("crew/%d" % i, row)
-		y += 13.0
-	# the repair drone, on a ship that has one (the starter): a row of its own, to pick it with
-	if repair_drone and shown < 4:
-		var drow := Rect2(570, y - 1, 108, 12)
-		if drone_selected:
-			s.rect(drow, Color("dcebd0"))
-		elif s.hovering(drow):
-			s.outline(drow, ORANGE)
-		s.text_fit(573, y, 50, "Drone", "micro", INK)
-		s.text_right(677, y, "MOVING" if drone_path.size() > 0 else ("MENDING" if drone_work > 0.0 else "READY"), "micro", MUTED)
-		s.hit("drone", drow)
-	if _pods_room() == "":
-		return
-	var ready: bool = pod_charge >= POD_TIME and _eff(sys, "pods") > 0
-	var tabs := [["pod/launch", 0 if _can_launch() else 1, Rect2(683, 318, 27, 25)],
-		["pod/recall", 2 if _can_recall() else 3, Rect2(683, 346, 27, 25)]]
-	for tb in tabs:
-		var box: Rect2 = tb[2]
-		if tabs_tex != null:
-			s.texture(tabs_tex, box, Rect2(int(tb[1]) * 54, 0, 54, 50))
-		else:
-			s.frame(box, Color("f8f6ef"))
-			s.text_center(box.get_center().x, box.position.y + 8, "OUT" if str(tb[0]) == "pod/launch" else "BACK", "micro", INK)
-		if pod_aim and str(tb[0]) == "pod/launch":
-			s.outline(box.grow(1.0), GOOD, 2.0)
-		elif s.hovering(box):
-			s.outline(box, ORANGE)
-		s.hit(str(tb[0]), box)
-	if not ready:
-		var bar2 := Rect2(683, 373, 27, 3)
-		s.rect(bar2, ShipScreen.PIP_OFF)
-		s.rect(Rect2(bar2.position, Vector2(bar2.size.x * pod_charge / POD_TIME, bar2.size.y)), Color("6f9fb4"))
-
-
 # ---------------------------------------------------------------- layout (page pixels)
 
 func _sys_rect(i: int) -> Rect2:
 	var step: float = 42.0 if bar_sys.size() <= 4 else floorf(168.0 / bar_sys.size())
 	return Rect2(87 + i * step, 322, minf(33.0, step - 4.0), 56)
-func _drone_card_rect() -> Rect2: return Rect2(569, 341, 142, 20)
 
 
 func _weapon_rect(i: int) -> Rect2:
@@ -4124,9 +4009,7 @@ func _layout_page() -> void:
 	var top: float = 46.0
 	var bottom: float = 297.0 + dy - 5.0
 	var total: float = pg.x - EDGE * 2.0
-	var mine_w: float = roundf((total - 6.0) * 0.59)
-	if coop:
-		mine_w = _coop_width(total, bottom - top)
+	var mine_w: float = _left_width(total, bottom - top)
 	MY_WIN = Rect2(EDGE, top, mine_w, bottom - top)
 	var theirs := Rect2(EDGE + mine_w + 6.0, top, total - mine_w - 6.0, bottom - top)
 	SCENE_WIN = Rect2(MY_WIN.position, theirs.end - MY_WIN.position)
@@ -4150,7 +4033,6 @@ func _paint() -> void:
 	screen.case_fill("In combat", ShipScreen.PIP_RED)
 	_paint_strip()
 	_paint_my_window()
-	_paint_launch_cards()
 	if coop:
 		_paint_partner_window()
 	for k in range(_foe_count()):
@@ -4215,14 +4097,7 @@ func _paint_strip() -> void:
 func _paint_my_window() -> void:
 	var s := screen
 	s.backdrop(MY_WIN, backdrop_tex, _scene())
-	if coop:
-		_paint_coop_column(MY_WIN, Array(win_label.split("    ")), uplink)
-	else:
-		if backdrop_tex != null:          # a dark band keeps the window's labels readable over a planet
-			s.rect(Rect2(MY_WIN.position + Vector2(2, 2), Vector2(MY_WIN.size.x - 4, 18)), Color(0.04, 0.05, 0.08, 0.55))
-		s.text(MY_WIN.position.x + 11, MY_WIN.position.y + 7, win_label, "micro", ShipScreen.SCOPE_TEXT)
-		if uplink:
-			s.text_right(MY_WIN.end.x - 11, MY_WIN.position.y + 7, "S.A.R.A. UPLINK", "micro", Color("78d8e6"))
+	_paint_side_column(MY_WIN, Array(win_label.split("    ")), uplink)
 	var me: Dictionary = me_ship
 	var size: Vector2 = me["size"]
 	var k: float = _ship_scale(true)
@@ -4347,7 +4222,7 @@ func _paint_look() -> void:
 			var keep_win: Rect2 = MY_WIN
 			var keep_xf: Transform2D = my_xf
 			MY_WIN = big
-			my_xf = _fit(me_ship, _coop_area(big) if coop else big, false, coop)
+			my_xf = _fit(me_ship, _side_area(big), false, coop)
 			_paint_my_window()
 			MY_WIN = keep_win
 			my_xf = keep_xf
@@ -4371,31 +4246,33 @@ func _paint_look() -> void:
 	screen.text_center(tag.get_center().x, tag.position.y, "LET GO OF SHIFT TO CARRY ON", "micro", ShipScreen.SCOPE_TEXT)
 
 
-# Co-op: a ship's name and readings down the column at its window's left, a line each (the ship is fitted to the
-# right of it, so they never cross it).
-func _paint_coop_column(win: Rect2, lines: Array, sara: bool) -> void:
+# The column at a ship's window's left: its name and readings, a line each, then who's aboard (the ship is fitted
+# to the right of it, so they never cross it).
+func _paint_side_column(win: Rect2, lines: Array, sara: bool) -> void:
 	var s := screen
-	s.rect(Rect2(win.position + Vector2(2, 2), Vector2(COOP_COL - 4, win.size.y - 4)), Color(0.04, 0.05, 0.08, 0.55))
+	s.rect(Rect2(win.position + Vector2(2, 2), Vector2(SIDE_COL - 4, win.size.y - 4)), Color(0.04, 0.05, 0.08, 0.55))
 	var y: float = win.position.y + 7.0
 	for line in lines:
 		if str(line).strip_edges() != "":
-			s.text_fit(win.position.x + 8, y, COOP_COL - 14, str(line).strip_edges(), "micro", ShipScreen.SCOPE_TEXT)
+			s.text_fit(win.position.x + 8, y, SIDE_COL - 14, str(line).strip_edges(), "micro", ShipScreen.SCOPE_TEXT)
 			y += 11.0
 	if sara:
-		s.text_fit(win.position.x + 8, y, COOP_COL - 14, "S.A.R.A. UPLINK", "micro", Color("78d8e6"))
+		s.text_fit(win.position.x + 8, y, SIDE_COL - 14, "S.A.R.A. UPLINK", "micro", Color("78d8e6"))
+		y += 11.0
+	# (your partner's column keeps room at its foot for Fly solo)
+	var foot: float = win.end.y - (26.0 if _painting_partner else 4.0)
+	_paint_crew_column(Rect2(win.position.x + 4, y + 3.0, SIDE_COL - 8, foot - y - 3.0))
 
 
 func _paint_paused_tag() -> void:
 	if _painting_partner:
 		return
 	if paused and result == "" and not world.dialogue.active:
-		var tag := Rect2(MY_WIN.get_center().x - 30, MY_WIN.position.y + 4, 60, 14)
-		if coop:                          # over the name in the column, not over the ship
-			tag = Rect2(MY_WIN.position.x + 6, MY_WIN.position.y + 4, COOP_COL - 12, 14)
+		var tag := Rect2(MY_WIN.position.x + 6, MY_WIN.position.y + 4, SIDE_COL - 12, 14)      # over the name
 		screen.rect(tag, Color("f2c94c"))
 		screen.text_center(tag.get_center().x, tag.position.y, "PAUSED", "micro", INK)
 	elif partner_hold and coop and partner_in and result == "":
-		var wait := Rect2(MY_WIN.position.x + 6, MY_WIN.position.y + 4, COOP_COL - 12, 14)
+		var wait := Rect2(MY_WIN.position.x + 6, MY_WIN.position.y + 4, SIDE_COL - 12, 14)
 		screen.rect(wait, Color("f2c94c"))
 		screen.text_center(wait.get_center().x, wait.position.y, "WAITING FOR PARTNER", "micro", INK)
 
@@ -4690,7 +4567,7 @@ func _paint_foe_window() -> void:
 # Co-op with two enemy ships: the ship's name and readings down a column at the window's right (the outer edge).
 func _paint_foe_column() -> void:
 	var s := screen
-	var col := Rect2(FOE_WIN.end.x - COOP_COL + 2.0, FOE_WIN.position.y + 2.0, COOP_COL - 4.0, FOE_WIN.size.y - 4.0)
+	var col := Rect2(FOE_WIN.end.x - SIDE_COL + 2.0, FOE_WIN.position.y + 2.0, SIDE_COL - 4.0, FOE_WIN.size.y - 4.0)
 	s.rect(col, Color(0.04, 0.05, 0.08, 0.55))
 	var x0: float = col.position.x + 6.0
 	var w: float = col.size.x - 12.0
@@ -5365,40 +5242,167 @@ func _paint_weapons() -> void:
 		s.hit("weapon/%d" % i, card)
 
 
+# The panel at the bottom right (8 Dec: it was the crew's, who are in the column by your ship now): the drone
+# controls. The repair drone (D, then a room), a row for each drone in the bay that launches (click it; the boarding
+# drone then wants a room on their ship), the pod tabs, and your drone parts.
 func _paint_aboard() -> void:
-	if crew_mode:
-		_paint_crew_panel()
-		return
 	var s := screen
 	var r := Rect2(565, 297, 150, 83)
-	s.panel(r, "mark", "Aboard")
-	s.circle(Vector2(578.5, 331.5), 4.5, YOU)
-	s.ring(Vector2(578.5, 331.5), 4.5, Color("2a2420"))
-	s.text(590, 325, "You", "label", INK)
-	s.text_right(r.end.x - 8, 328, "PILOT", "micro", MUTED)
-	var card := _drone_card_rect()
-	if drone_selected:
-		s.rect(card, Color("ecdcc4"))
-		s.outline(card, ORANGE)
-	elif s.hovering(card):
-		s.outline(card, ORANGE)
-	s.rect(Rect2(574, 347, 9, 9), DRONE)
-	s.outline(Rect2(574, 347, 9, 9), Color("5a4512"))
-	s.text(590, 344, "Drone", "label", INK)
-	var note := "IDLE"
-	if drone_selected:
-		note = "PICK A BAY"
-	elif drone_path.size() > 0:
-		note = "MOVING"
-	elif drone_work > 0.0:
-		note = "REPAIRING"
-	else:
-		for sname in ShipData.DRONE_BOOST:
-			if _boosting(sname):
-				note = "BOOSTING %s" % str(SYS_LABEL.get(sname, sname)).to_upper()
-	s.text_right(r.end.x - 8, 347, note, "micro", MUTED)
-	s.hit("drone", card)
-	s.text(574, 366, "D DRONE   ESC CANCEL", "micro", MUTED)
+	s.panel(r, "", "Drones")
+	var list: Array = _launchers()
+	var pods: bool = _pods_room() != ""
+	if not list.is_empty() or (sys.has("drones") and not repair_drone):
+		s.text_right(r.end.x - 8, r.position.y + 8, "PARTS %d" % int(world.drone_parts), "micro",
+				MUTED if int(world.drone_parts) > 0 else BAD)
+	var right: float = 678.0 if pods else r.end.x - 6.0
+	var y := 322.0
+	if repair_drone:
+		var drow := Rect2(569, y - 1, right - 569, 12)
+		if drone_selected:
+			s.rect(drow, Color("dcebd0"))
+		elif s.hovering(drow):
+			s.outline(drow, ORANGE)
+		s.rect(Rect2(572, y + 1, 8, 8), DRONE)
+		s.outline(Rect2(572, y + 1, 8, 8), Color("5a4512"))
+		s.text_fit(584, y, 50, "REPAIR", "micro", INK)
+		var note := "READY"
+		if drone_selected:
+			note = "PICK A BAY"
+		elif drone_path.size() > 0:
+			note = "MOVING"
+		elif drone_work > 0.0:
+			note = "MENDING"
+		else:
+			for sname in ShipData.DRONE_BOOST:
+				if _boosting(sname):
+					note = "BOOST %s" % str(SYS_LABEL.get(sname, sname)).to_upper()
+		s.text_right(right - 3, y, note, "micro", MUTED)
+		s.hit("drone", drow)
+		y += 13.0
+	var frame: int = int(Time.get_ticks_msec() / 140) % 4
+	for n in range(list.size()):
+		var slot: int = int(list[n][0])
+		var did: String = str(list[n][1])
+		var row := Rect2(569, y - 1, right - 569, 12)
+		var st: Array = _launch_state(slot, did)
+		var can: bool = bool(st[1])
+		s.rect(row, Color("e2ecdc") if can else Color("e6e4de"))
+		s.outline(row, ORANGE if drone_aim == slot or (can and s.hovering(row)) else Color("c9c1b2"))
+		Cards.drone_icon(s, Rect2(571, y, 10, 10), did, frame if _drone_is_out(slot) else 0)
+		s.text_fit(584, y, 36, str(ShipData.DRONES[did]["name"]).get_slice(" ", 0).to_upper(), "micro", INK)
+		s.text_fit(622, y, right - 625, str(st[0]), "micro", GOOD if can else MUTED)
+		if drone_wait.has(slot):
+			var left: float = clampf(float(drone_wait[slot]) / ShipData.DRONE_REARM, 0.0, 1.0)
+			s.rect(Rect2(row.position.x + 1, row.end.y - 1, (row.size.x - 2) * (1.0 - left), 1), Color("6f9fb4"))
+		s.hit("dlaunch/%d" % slot, row)
+		y += 13.0
+	if not repair_drone and list.is_empty() and not pods:
+		s.text(572, 326, "NO DRONE BAY", "micro", MUTED)
+		s.text_fit(572, 339, 136, "Freya can fit one at her bench.", "micro", MUTED)
+	elif repair_drone and not crew_mode and y <= 352.0:
+		s.text(572, 366, "D DRONE   ESC CANCEL", "micro", MUTED)
+	if not pods:
+		return
+	var ready: bool = pod_charge >= POD_TIME and _eff(sys, "pods") > 0
+	var tabs := [["pod/launch", 0 if _can_launch() else 1, Rect2(683, 318, 27, 25)],
+		["pod/recall", 2 if _can_recall() else 3, Rect2(683, 346, 27, 25)]]
+	for tb in tabs:
+		var box: Rect2 = tb[2]
+		if tabs_tex != null:
+			s.texture(tabs_tex, box, Rect2(int(tb[1]) * 54, 0, 54, 50))
+		else:
+			s.frame(box, Color("f8f6ef"))
+			s.text_center(box.get_center().x, box.position.y + 8, "OUT" if str(tb[0]) == "pod/launch" else "BACK", "micro", INK)
+		if pod_aim and str(tb[0]) == "pod/launch":
+			s.outline(box.grow(1.0), GOOD, 2.0)
+		elif s.hovering(box):
+			s.outline(box, ORANGE)
+		s.hit(str(tb[0]), box)
+	if not ready:
+		var bar2 := Rect2(683, 373, 27, 3)
+		s.rect(bar2, ShipScreen.PIP_OFF)
+		s.rect(Rect2(bar2.position, Vector2(bar2.size.x * pod_charge / POD_TIME, bar2.size.y)), Color("6f9fb4"))
+
+
+# Who's aboard, down the column at a ship's window's left (8 Dec, FTL-style): a row each, with their picture, name,
+# health and what they're doing; click one to pick them (not in your partner's column). A boarding drone comes
+# first, so it's always there to pick. Without a crew (the first fighter) it's just you, flying. Rows get shorter
+# when there are more than fit.
+func _paint_crew_column(area: Rect2) -> void:
+	var s := screen
+	var rows: Array = []
+	if crew_mode:
+		var order: Array = range(my_crew.size()).filter(func(j): return bool(my_crew[j].get("drone", false))) \
+				+ range(my_crew.size()).filter(func(j): return not bool(my_crew[j].get("drone", false)))
+		for i in order:
+			if not bool(my_crew[i].get("gone", false)):
+				rows.append(i)
+	var count: int = maxi(1, rows.size())
+	var tall: bool = count * 24.0 <= area.size.y
+	var h: float = 24.0 if tall else 13.0
+	var room_for: int = maxi(1, int(floorf(area.size.y / h)))
+	var y: float = area.position.y
+	var light := ShipScreen.SCOPE_TEXT
+	var dim := Color(0.62, 0.68, 0.66)
+	if not crew_mode:
+		_crew_portrait(Rect2(area.position.x + 2, y + 2, 14, 18) if tall else Rect2(), "player")
+		var tx: float = area.position.x + (19.0 if tall else 2.0)
+		s.text_fit(tx, y + 1, area.end.x - tx - 2, "Pilot" if _painting_partner else "You", "micro", light)
+		s.text_fit(tx, y + 12, area.end.x - tx - 2, "FLYING", "micro", dim)
+		return
+	var shown := 0
+	for i in rows:
+		if shown >= room_for:
+			s.text_fit(area.position.x + 2, y, area.size.x - 4, "+%d MORE" % (rows.size() - shown), "micro", dim)
+			break
+		var c: Dictionary = my_crew[i]
+		var row := Rect2(area.position.x, y, area.size.x, h - 1.0)
+		if not _painting_partner:
+			if i == crew_sel:
+				s.rect(row, Color(0.3, 0.46, 0.36, 0.85))
+			elif s.hovering(row):
+				s.outline(row, ORANGE)
+		var note := "HOME"
+		if str(c.get("ship", "me")) == "pod":
+			note = "IN POD"
+		elif str(c.get("ship", "me")) == "foe":
+			note = "ABOARD"
+		elif bool(c.get("walking", false)):
+			note = "MOVING"
+		elif bool(c.get("brawl", false)):
+			note = "FIGHTING"
+		var hp: float = clampf(float(c.get("hp", CREW_HP)) / CREW_HP, 0.0, 1.0)
+		var col := GOOD if float(c.get("hp", CREW_HP)) > 35.0 else BAD
+		if tall:
+			_crew_portrait(Rect2(row.position.x + 2, y + 2, 14, 18), str(c.get("kind", "human")))
+			var tx: float = row.position.x + 19.0
+			s.text_fit(tx, y + 1, row.end.x - tx - 2, str(c.get("name", "Crew")), "micro", light)
+			var bar := Rect2(tx, y + 14, 34, 4)
+			s.rect(bar, Color(0.2, 0.22, 0.24))
+			s.rect(Rect2(bar.position, Vector2(bar.size.x * hp, bar.size.y)), col)
+			s.text_fit(tx + 38, y + 11, row.end.x - tx - 40, note, "micro", dim)
+		else:
+			s.text_fit(row.position.x + 2, y, 44, str(c.get("name", "Crew")), "micro", light)
+			var bar2 := Rect2(row.position.x + 48, y + 3, 16, 4)
+			s.rect(bar2, Color(0.2, 0.22, 0.24))
+			s.rect(Rect2(bar2.position, Vector2(bar2.size.x * hp, bar2.size.y)), col)
+			s.text_fit(row.position.x + 67, y, row.end.x - row.position.x - 69, note, "micro", dim)
+		if not _painting_partner:
+			s.hit("crew/%d" % i, row)
+		y += h
+		shown += 1
+
+
+# A crew member's picture for the column: their standing frame, cut close round the figure.
+func _crew_portrait(r: Rect2, kind: String) -> void:
+	if r.size.x <= 0.0:
+		return
+	var tex: Texture2D = crew_texes.get(kind, crew_texes.get("human"))
+	if tex == null:
+		screen.rect(r.grow(-3.0), YOU)
+		return
+	var row: int = int(CREW_ROW["idle"])
+	screen.texture(tex, r, Rect2(16, row * 48 + 14, 16, 20))
 
 
 func _paint_status() -> void:
@@ -6326,8 +6330,8 @@ func _paint_partner_window() -> void:
 	var s := screen
 	if partner.is_empty() or partner_ship.is_empty() or not partner_in:
 		s.backdrop(PARTNER_WIN, backdrop_tex, _scene())
-		_paint_coop_column(PARTNER_WIN, ["PARTNER"], false)
-		s.text_center(_coop_area(PARTNER_WIN).get_center().x, PARTNER_WIN.get_center().y - 4,
+		_paint_side_column(PARTNER_WIN, ["PARTNER"], false)
+		s.text_center(_side_area(PARTNER_WIN).get_center().x, PARTNER_WIN.get_center().y - 4,
 				"JOINING THE FIGHT ..." if partner_in else "LEFT THE FIGHT", "micro", ShipScreen.SCOPE_TEXT)
 		if partner_in and result == "":
 			s.button("solo", Rect2(PARTNER_WIN.position.x + 6.0, PARTNER_WIN.end.y - 21.0, 64, 15), "Fly solo", false, "micro", true)
@@ -6342,7 +6346,7 @@ func _paint_partner_window() -> void:
 		"drone_work": float(st["drone_work"]), "drone_selected": false, "jump_t": float(st["jump_t"]),
 		"lose_t": float(st["lose_t"]), "shake": 0.0, "shield_hits": partner_hits,
 		"repair_drone": bool(st.get("rdrone", (st["sys"] as Dictionary).has("drones"))),
-		"win_label": "PARTNER    HULL %d/%d    SHIELDS %d" % [int(st["hull"]), int(st["hull_max"]), int(st["layers"])]}
+		"win_label": "PARTNER    HULL %d/%d  SHIELDS %d" % [int(st["hull"]), int(st["hull_max"]), int(st["layers"])]}
 	var mine := {}
 	for key in PARTNER_SWAP:
 		mine[key] = get(key)
