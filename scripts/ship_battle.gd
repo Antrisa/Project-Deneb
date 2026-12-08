@@ -79,6 +79,12 @@ const COOP_STEP := 0.25                      # screen pixels per art pixel go up
 # draining (on its column in the Reactor and under its room's icon) for as long as it's off.
 const TOP_ROW := 31.0                        # the space view's top, right under the title row
 const LOOK_TABS := 22.0                      # zoomed in: the band along the view's top for its tabs
+# The panels' headings (8 Dec, last: "is good" to docs/mockups/battle_cleanup_and_slim_panels.png): a small ochre
+# tab inside each panel's top-left corner, under its top line, like the TARGET tab, with what sat by the heading
+# (free power, parts, missiles, Autofire) on the same row. The panels were 83 px with a 22-px heading row; they're
+# 74 now (their tops come down 9, the contents stay put), and the space view is 9 px taller.
+const PANEL_TOP := 306.0                     # the panels' top line, in the designed page's pixels (297 before)
+const PANEL_H := 74.0
 const REACTOR_SYS := ["shields", "engines", "weapons", "life"]
 const SYS_LABEL := {"shields": "SHD", "engines": "ENG", "weapons": "WPN", "life": "O2"}
 const SYS_NAME := {"shields": "Shields", "engines": "Engines", "weapons": "Weapons", "life": "Oxygen"}
@@ -4050,12 +4056,12 @@ func _drone_rect() -> Rect2:
 # a little wider), the panels along the bottom.
 func _layout_page() -> void:
 	var pg: Vector2 = screen.page
-	var dy: float = pg.y - 388.0                 # the panels' designed top (297) lands at pg.y - 91 (no hint row, 8 Dec)
+	var dy: float = pg.y - 388.0                 # the panels' designed bottom (380) lands at pg.y - 8 (no hint row, 8 Dec)
 	shift_left = Vector2(EDGE - 53.0, dy)
 	shift_right = Vector2(pg.x - EDGE - 715.0, dy)
 	wide = shift_right.x - shift_left.x - REACTOR_GROW
 	var top: float = TOP_ROW                     # (46 until 8 Dec: the readings strip was under the title row)
-	var bottom: float = 297.0 + dy - 5.0
+	var bottom: float = PANEL_TOP + dy - 5.0
 	var total: float = pg.x - EDGE * 2.0
 	var mine_w: float = _left_width(total, bottom - top)
 	MY_WIN = Rect2(EDGE, top, mine_w, bottom - top)
@@ -5319,12 +5325,26 @@ func _paint_beam_aims(xf: Transform2D) -> void:
 		screen.rect(Rect2(a - Vector2(2, 2), Vector2(4, 4)), wd["color"])
 
 
+# A bottom panel (8 Dec, last): the paper frame, its heading on an ochre tab inside the top-left corner, and a
+# quiet tab after it for what goes with the heading ("" for none; red words when they're short).
+func _panel_tabbed(r: Rect2, heading: String, extra: String = "", short: bool = false) -> void:
+	var s := screen
+	s.frame(r, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
+	var tab := Rect2(r.position + Vector2(3, 2), Vector2(s.width(heading, "micro") + 10.0, 10))
+	s.rect(tab, OCHRE)
+	s.text(tab.position.x + 5, tab.position.y, heading, "micro", Color("f4f1e8"))
+	if extra == "":
+		return
+	var more := Rect2(tab.end.x + 3, tab.position.y, s.width(extra, "micro") + 10.0, 10)
+	s.rect(more, Color("ded8ca"))
+	s.text(more.position.x + 5, more.position.y, extra, "micro", BAD if short else MUTED)
+
+
 func _paint_reactor() -> void:
 	var s := screen
-	var r := Rect2(53, 297, 206 + REACTOR_GROW, 83)
-	s.panel(r, "power", "Reactor")
+	var r := Rect2(53, PANEL_TOP, 206 + REACTOR_GROW, PANEL_H)
 	var spare: int = spare_power()
-	s.text_right(r.end.x - 8, r.position.y + 7, "%d FREE / %d" % [spare, reactor], "micro", MUTED)
+	_panel_tabbed(r, "REACTOR", "%d FREE / %d" % [spare, reactor])
 	for i in range(reactor):
 		# one column up to 9 bars; past that (the dry dock's reactors) two thin ones, so the stack stays in the panel
 		var unit := Rect2(62, 368 - i * 6, 13, 4)
@@ -5392,15 +5412,16 @@ func _paint_weapons() -> void:
 	var s := screen
 	var powered: Array = _powered_weapons()
 	hover_weapon = -1
-	var r := Rect2(264 + REACTOR_GROW, 297, 296 + wide, 83)
-	s.panel(r, "blaster", "Weapons")
-	# Autofire (V): each charged weapon fires on its own at the room it was last aimed at (Zachary, 22 Nov: a
-	# button for it here, by the weapons, as in FTL)
-	s.button("auto", Rect2(r.end.x - 66, r.position.y + 4, 58, 15), "Autofire", autofire, "micro")
+	var r := Rect2(264 + REACTOR_GROW, PANEL_TOP, 296 + wide, PANEL_H)
+	var missiles := ""
 	for w in weapons:
 		if str(w["id"]) != "" and int(ShipData.WEAPONS[w["id"]].get("ammo", 0)) > 0:
-			s.text_right(r.end.x - 74, r.position.y + 7, "MISSILES %d" % int(world.missiles), "micro", MUTED)
+			missiles = "MISSILES %d" % int(world.missiles)
 			break
+	_panel_tabbed(r, "WEAPONS", missiles, missiles != "" and int(world.missiles) <= 0)
+	# Autofire (V): each charged weapon fires on its own at the room it was last aimed at (Zachary, 22 Nov: a
+	# button for it here, by the weapons, as in FTL)
+	s.button("auto", Rect2(r.end.x - 60, r.position.y + 2, 54, 12), "Autofire", autofire, "micro")
 	for i in range(weapons.size()):
 		var card := _weapon_rect(i)
 		var w: Dictionary = weapons[i]
@@ -5474,12 +5495,12 @@ func _weapon_note(i: int, powered: bool) -> Array:
 # drone then wants a room on their ship), and your drone parts. (The pods' launch and recall tabs are by their bars.)
 func _paint_aboard() -> void:
 	var s := screen
-	var r := Rect2(565, 297, 150, 83)
-	s.panel(r, "", "Drones")
+	var r := Rect2(565, PANEL_TOP, 150, PANEL_H)
 	var list: Array = _launchers()
+	var parts := ""
 	if not list.is_empty() or (sys.has("drones") and not repair_drone):
-		s.text_right(r.end.x - 8, r.position.y + 8, "PARTS %d" % int(world.drone_parts), "micro",
-				MUTED if int(world.drone_parts) > 0 else BAD)
+		parts = "%d PARTS" % int(world.drone_parts) if int(world.drone_parts) != 1 else "1 PART"
+	_panel_tabbed(r, "DRONES", parts, int(world.drone_parts) <= 0)
 	var right: float = r.end.x - 6.0
 	var y := 322.0
 	if repair_drone:
