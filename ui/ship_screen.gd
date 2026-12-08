@@ -199,21 +199,23 @@ func snap(p: Vector2) -> Vector2:
 
 # The biggest scale at which a picture of this size fits the area, keeping each art pixel a whole number of screen
 # pixels (2x, 1.5x at a 2x screen, and so on). Only a picture too big for one screen pixel per art pixel gets a
-# fractional shrink. most: the largest scale wanted (0 for no limit).
-func fit_scale(picture: Vector2, area: Vector2, most: float = 0.0) -> float:
+# fractional shrink. most: the largest scale wanted (0 for no limit). step: the screen pixels per art pixel go up
+# in steps of this (1: whole pixels; 0.25 lets a picture that would just miss 2x be drawn at 1.75x, a little
+# uneven but much bigger than 1x).
+func fit_scale(picture: Vector2, area: Vector2, most: float = 0.0, step: float = 1.0) -> float:
 	if picture.x <= 0.0 or picture.y <= 0.0:
 		return 1.0
 	var fit: float = minf(area.x / picture.x, area.y / picture.y)
 	if most > 0.0:
 		fit = minf(fit, most)
 	if fit * _px >= 1.0:
-		return floorf(fit * _px + 0.0001) / _px
+		return floorf(fit * _px / step + 0.0001) * step / _px
 	return fit
 
 
 # A picture fitted into an area and centred there: picture pixels -> page pixels.
-func fit_into(picture: Vector2, area: Rect2, margin: float = 0.0, most: float = 0.0) -> Transform2D:
-	var s: float = fit_scale(picture, area.size - Vector2(margin, margin) * 2.0, most)
+func fit_into(picture: Vector2, area: Rect2, margin: float = 0.0, most: float = 0.0, step: float = 1.0) -> Transform2D:
+	var s: float = fit_scale(picture, area.size - Vector2(margin, margin) * 2.0, most, step)
 	var top_left: Vector2 = snap(area.position + (area.size - picture * s) / 2.0)
 	return Transform2D(0.0, Vector2(s, s), 0.0, top_left)
 

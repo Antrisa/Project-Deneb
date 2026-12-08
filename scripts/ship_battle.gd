@@ -36,6 +36,15 @@ var shift_strip_r := Vector2.ZERO            # fold drive, Jump
 var wide := 0.0                              # how much wider the weapons panel is than designed
 const SHIELD_ROOM := 12.0                    # space kept round a ship for its shield bubble
 const MOST_SCALE := 2.0                      # small ships are enlarged to fit, but no more than this
+# Co-op (Zachary, 8 Dec: "anyway to make the ship parts of the screen bigger to be easier to read details in two
+# ships on same screen"). Both ships share the left column's height, which is what limits them, so in co-op the
+# two windows are the same height, each ship's name, readings and launch cards go in a column at the window's left
+# (the windows have width to spare) instead of a band across its top and foot, the ship is fitted with less room
+# round it, and its scale goes up in quarter screen pixels instead of whole ones: at 1080p your fighter is drawn
+# at 1.5x instead of 1x, and the covered fighter at 1.25x instead of 0.86x as your partner's.
+const COOP_COL := 128.0                      # the column at the left of each ship's window
+const COOP_ROOM := 3.0                       # space kept round a ship (its shield bubble hugs it closer)
+const COOP_STEP := 0.25                      # screen pixels per art pixel go up in these steps
 const REACTOR_SYS := ["shields", "engines", "weapons", "life"]
 const SYS_LABEL := {"shields": "SHD", "engines": "ENG", "weapons": "WPN", "life": "O2"}
 const SYS_NAME := {"shields": "Shields", "engines": "Engines", "weapons": "Weapons", "life": "Oxygen"}
@@ -534,7 +543,7 @@ func close() -> void:
 # number of screen pixels; rooms, crew and doors stay in 24-px cell units through the same transform. Enemies with
 # art are mirrored to face you (art faces right), so the transform's x scale is negative for them.
 func _fit_ships() -> void:
-	my_xf = _fit(me_ship, _my_area(), false)
+	my_xf = _fit(me_ship, _my_area(), false, coop)
 	for k in range(_foe_count()):
 		var ship: Dictionary = _foe_val(k, "foe")
 		if not ship.is_empty():
@@ -545,10 +554,12 @@ func _display_size(ship: Dictionary) -> Vector2:
 	return ship["size"] + Vector2(float(ship.get("bow_overhang", 0)), 0)
 
 
-func _fit(ship: Dictionary, area: Rect2, mirror: bool) -> Transform2D:
+# close: a co-op ship's own window (COOP_ROOM round it, scaled in COOP_STEP steps).
+func _fit(ship: Dictionary, area: Rect2, mirror: bool, close: bool = false) -> Transform2D:
 	var a: float = float(ship.get("art_scale", 1))
 	var size := _display_size(ship)
-	var xf: Transform2D = screen.fit_into(size * a, area, SHIELD_ROOM, MOST_SCALE / a)
+	var xf: Transform2D = screen.fit_into(size * a, area, COOP_ROOM if close else SHIELD_ROOM, MOST_SCALE / a,
+			COOP_STEP if close else 1.0)
 	var k: float = xf.get_scale().y * a
 	if mirror:
 		return Transform2D(Vector2(-k, 0), Vector2(0, k), xf.origin + Vector2(size.x * k, 0))
@@ -567,9 +578,21 @@ func _ship_rect(xf: Transform2D, size: Vector2) -> Rect2:
 
 
 func _my_area() -> Rect2:
+	if coop:
+		return _coop_area(MY_WIN)
 	if not _launchers().is_empty():
 		return Rect2(MY_WIN.position, MY_WIN.size - Vector2(0, DRONE_BAND))     # (the launch strip under the ship)
 	return MY_WIN
+
+
+# Your partner's ship on your page: fitted to its window as yours is.
+func _partner_xf() -> Transform2D:
+	return _fit(partner_ship, _coop_area(PARTNER_WIN), false, true)
+
+
+# A co-op ship's window less the column at its left (its name, readings and launch cards).
+func _coop_area(win: Rect2) -> Rect2:
+	return Rect2(win.position + Vector2(COOP_COL, 0), win.size - Vector2(COOP_COL, 0))
 
 
 func _foe_area() -> Rect2:
@@ -2564,7 +2587,7 @@ func _ship_of(side: String) -> Dictionary:
 # A point on one of the ships ("me", "foe", or "partner" for the partner's window), on the page.
 func _side_page(side: String, at: Vector2) -> Vector2:
 	if side == "partner":
-		return _fit(partner_ship, PARTNER_WIN, false) * at
+		return _partner_xf() * at
 	return _on_page(side == "me", at)
 
 
@@ -3764,6 +3787,9 @@ func _paint_bolt(c: Dictionary, xf: Transform2D, k: float) -> void:
 # ---- drones (7 Dec)
 
 func _launch_rect(n: int) -> Rect2:
+	if coop:                              # stacked at the foot of the column, the last at the bottom
+		var count: int = _launchers().size()
+		return Rect2(MY_WIN.position.x + 6, MY_WIN.end.y - 6.0 - float(count - n) * 25.0, COOP_COL - 12.0, 22)
 	return Rect2(MY_WIN.position.x + 52 + n * 106, MY_WIN.end.y - DRONE_BAND + 2.0, 102, DRONE_BAND - 6.0)
 
 
@@ -3775,9 +3801,14 @@ func _paint_launch_cards() -> void:
 		return
 	var s := screen
 	var band := Rect2(MY_WIN.position.x + 2, MY_WIN.end.y - DRONE_BAND, MY_WIN.size.x - 4, DRONE_BAND - 2)
+	var title_y: float = band.position.y + 10
+	if coop:                              # the column's foot: the title over the stacked cards
+		var top: float = _launch_rect(0).position.y - 14.0
+		band = Rect2(MY_WIN.position.x + 2, top, COOP_COL - 4, MY_WIN.end.y - 2 - top)
+		title_y = top + 3
 	s.rect(band, Color(0.04, 0.05, 0.08, 0.72))
-	s.text(band.position.x + 7, band.position.y + 10, "DRONES", "micro", ShipScreen.SCOPE_TEXT)
-	s.text_right(band.end.x - 7, band.position.y + 10, "PARTS %d" % int(world.drone_parts), "micro",
+	s.text(band.position.x + 7, title_y, "DRONES", "micro", ShipScreen.SCOPE_TEXT)
+	s.text_right(band.end.x - 7, title_y, "PARTS %d" % int(world.drone_parts), "micro",
 			ShipScreen.SCOPE_TEXT if int(world.drone_parts) > 0 else BAD)
 	var frame: int = int(Time.get_ticks_msec() / 140) % 4
 	for n in range(list.size()):
@@ -4024,9 +4055,9 @@ func _layout_page() -> void:
 		_set_foe_val(0, "FOE_WIN", Rect2(theirs.position, Vector2(theirs.size.x, first_h)))
 		_set_foe_val(1, "FOE_WIN", Rect2(theirs.position + Vector2(0, first_h + 6.0), Vector2(theirs.size.x, theirs.size.y - first_h - 6.0)))
 	if coop:
-		# both ships on the left, yours above your partner's (the larger share is yours: it's the one you work)
+		# both ships on the left, yours above your partner's
 		var high: float = bottom - top
-		var mine_h: float = roundf((high - 6.0) * 0.58)
+		var mine_h: float = roundf((high - 6.0) / 2.0)          # the same size: you read both (8 Dec)
 		MY_WIN = Rect2(EDGE, top, mine_w, mine_h)
 		PARTNER_WIN = Rect2(EDGE, top + mine_h + 6.0, mine_w, high - mine_h - 6.0)
 
@@ -4101,11 +4132,14 @@ func _paint_strip() -> void:
 func _paint_my_window() -> void:
 	var s := screen
 	s.backdrop(MY_WIN, backdrop_tex, _scene())
-	if backdrop_tex != null:          # a dark band keeps the window's labels readable over a planet
-		s.rect(Rect2(MY_WIN.position + Vector2(2, 2), Vector2(MY_WIN.size.x - 4, 18)), Color(0.04, 0.05, 0.08, 0.55))
-	s.text(MY_WIN.position.x + 11, MY_WIN.position.y + 7, win_label, "micro", ShipScreen.SCOPE_TEXT)
-	if uplink:
-		s.text_right(MY_WIN.end.x - 11, MY_WIN.position.y + 7, "S.A.R.A. UPLINK", "micro", Color("78d8e6"))
+	if coop:
+		_paint_coop_column(MY_WIN, Array(win_label.split("    ")), uplink)
+	else:
+		if backdrop_tex != null:          # a dark band keeps the window's labels readable over a planet
+			s.rect(Rect2(MY_WIN.position + Vector2(2, 2), Vector2(MY_WIN.size.x - 4, 18)), Color(0.04, 0.05, 0.08, 0.55))
+		s.text(MY_WIN.position.x + 11, MY_WIN.position.y + 7, win_label, "micro", ShipScreen.SCOPE_TEXT)
+		if uplink:
+			s.text_right(MY_WIN.end.x - 11, MY_WIN.position.y + 7, "S.A.R.A. UPLINK", "micro", Color("78d8e6"))
 	var me: Dictionary = me_ship
 	var size: Vector2 = me["size"]
 	var k: float = _ship_scale(true)
@@ -4205,15 +4239,31 @@ func _paint_drone(xf: Transform2D, k: float) -> void:
 		s.rect(Rect2(dp + Vector2(-3, 4) * k, Vector2(6.0 * k * drone_work / ShipData.DRONE_REPAIR_TIME, maxf(1.0, k))), GOOD)
 
 
+# Co-op: a ship's name and readings down the column at its window's left, a line each (the ship is fitted to the
+# right of it, so they never cross it).
+func _paint_coop_column(win: Rect2, lines: Array, sara: bool) -> void:
+	var s := screen
+	s.rect(Rect2(win.position + Vector2(2, 2), Vector2(COOP_COL - 4, win.size.y - 4)), Color(0.04, 0.05, 0.08, 0.55))
+	var y: float = win.position.y + 7.0
+	for line in lines:
+		if str(line).strip_edges() != "":
+			s.text_fit(win.position.x + 8, y, COOP_COL - 14, str(line).strip_edges(), "micro", ShipScreen.SCOPE_TEXT)
+			y += 11.0
+	if sara:
+		s.text_fit(win.position.x + 8, y, COOP_COL - 14, "S.A.R.A. UPLINK", "micro", Color("78d8e6"))
+
+
 func _paint_paused_tag() -> void:
 	if _painting_partner:
 		return
 	if paused and result == "" and not world.dialogue.active:
 		var tag := Rect2(MY_WIN.get_center().x - 30, MY_WIN.position.y + 4, 60, 14)
+		if coop:                          # over the name in the column, not over the ship
+			tag = Rect2(MY_WIN.position.x + 6, MY_WIN.position.y + 4, COOP_COL - 12, 14)
 		screen.rect(tag, Color("f2c94c"))
 		screen.text_center(tag.get_center().x, tag.position.y, "PAUSED", "micro", INK)
 	elif partner_hold and coop and partner_in and result == "":
-		var wait := Rect2(MY_WIN.get_center().x - 62, MY_WIN.position.y + 4, 124, 14)
+		var wait := Rect2(MY_WIN.position.x + 6, MY_WIN.position.y + 4, COOP_COL - 12, 14)
 		screen.rect(wait, Color("f2c94c"))
 		screen.text_center(wait.get_center().x, wait.position.y, "WAITING FOR PARTNER", "micro", INK)
 
@@ -4606,7 +4656,8 @@ func _shield_shape(mine: bool) -> Array:
 	var size := _display_size(ship)
 	var xf: Transform2D = my_xf if mine else foe_xf
 	var k: float = _ship_scale(mine)
-	return [xf * (size / 2.0), (size * k / 2.0 + Vector2(10, 10)).round()]
+	var pad: float = COOP_ROOM if mine and coop else 10.0       # (a co-op ship has less room round it)
+	return [xf * (size / 2.0), (size * k / 2.0 + Vector2(pad, pad)).round()]
 
 
 # Where a blocked shot meets the bubble: from the middle toward the shot's target, out to the rim.
@@ -5778,7 +5829,7 @@ func coop_got(what: String, args: Array) -> void:
 			# what has just happened over your partner's ship (hits, misses, shields), for their window here
 			if partner_ship.is_empty():
 				return
-			var pxf: Transform2D = _fit(partner_ship, PARTNER_WIN, false)
+			var pxf: Transform2D = _partner_xf()
 			for item in args[0]:
 				var spot: Vector2 = pxf * (item[1] as Vector2)
 				match str(item[0]):
@@ -6089,16 +6140,14 @@ func _paint_partner_window() -> void:
 	var s := screen
 	if partner.is_empty() or partner_ship.is_empty() or not partner_in:
 		s.backdrop(PARTNER_WIN, backdrop_tex, _scene())
-		if backdrop_tex != null:
-			s.rect(Rect2(PARTNER_WIN.position + Vector2(2, 2), Vector2(PARTNER_WIN.size.x - 4, 18)), Color(0.04, 0.05, 0.08, 0.55))
-		s.text(PARTNER_WIN.position.x + 11, PARTNER_WIN.position.y + 7, "PARTNER", "micro", ShipScreen.SCOPE_TEXT)
-		s.text_center(PARTNER_WIN.get_center().x, PARTNER_WIN.get_center().y - 4,
+		_paint_coop_column(PARTNER_WIN, ["PARTNER"], false)
+		s.text_center(_coop_area(PARTNER_WIN).get_center().x, PARTNER_WIN.get_center().y - 4,
 				"JOINING THE FIGHT ..." if partner_in else "LEFT THE FIGHT", "micro", ShipScreen.SCOPE_TEXT)
 		if partner_in and result == "":
-			s.button("solo", Rect2(PARTNER_WIN.end.x - 64.0, PARTNER_WIN.position.y + 3.0, 60, 15), "Fly solo", false, "micro", true)
+			s.button("solo", Rect2(PARTNER_WIN.position.x + 6.0, PARTNER_WIN.end.y - 21.0, 64, 15), "Fly solo", false, "micro", true)
 		return
 	var st: Dictionary = partner
-	var theirs := {"MY_WIN": PARTNER_WIN, "my_xf": _fit(partner_ship, PARTNER_WIN, false), "me_ship": partner_ship,
+	var theirs := {"MY_WIN": PARTNER_WIN, "my_xf": _partner_xf(), "me_ship": partner_ship,
 		"ship_tex": partner_tex.get("ship"), "interior_tex": partner_tex.get("interior"),
 		"my_frame_tex": partner_tex.get("frame"), "broken_tex": partner_tex.get("broken"), "my_chips": [],
 		"hull": int(st["hull"]), "hull_max": int(st["hull_max"]), "layers": int(st["layers"]), "uplink": bool(st["uplink"]),
@@ -6119,4 +6168,4 @@ func _paint_partner_window() -> void:
 		set(key, mine[key])
 	# Fly solo (Zachary, 30 Nov: a button to leave the co-op run): the fight splits, each ship with its own enemy
 	if result == "":
-		s.button("solo", Rect2(PARTNER_WIN.end.x - 64.0, PARTNER_WIN.position.y + 3.0, 60, 15), "Fly solo", false, "micro", true)
+		s.button("solo", Rect2(PARTNER_WIN.position.x + 6.0, PARTNER_WIN.end.y - 21.0, 64, 15), "Fly solo", false, "micro", true)
