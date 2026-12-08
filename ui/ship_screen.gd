@@ -675,8 +675,10 @@ func button(id: String, r: Rect2, label: String, on: bool = false, font: String 
 		hit(id, r)
 
 
-# The big solid button (Jump, Continue, Leave...): glossy, lit along its top with a faint shine, its words
-# engraved; flat and pale while it can't be used.
+# The big solid button (Jump, Continue, Leave...): flat orange like the datapad's own orange buttons (Zachary,
+# 8 Dec: "remove the gradient from the orange buttons to match the normal inventory buttons"), its edge lit along
+# the top and left and shaded along the bottom and right, on the space screens' soft shadow; flat and pale while
+# it can't be used.
 func solid_button(id: String, r: Rect2, label: String, enabled: bool = true) -> void:
 	var y: float = r.position.y + floorf((r.size.y - font_height("strong")) / 2.0) + 1.0
 	if not enabled:
@@ -685,17 +687,14 @@ func solid_button(id: String, r: Rect2, label: String, enabled: bool = true) -> 
 		rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), Color("d6c6ba"))
 		text_center(r.get_center().x, y, label, "strong", Color("fff6ea"))
 		return
-	rect(Rect2(r.position + Vector2(1, 2), r.size), Color(0.24, 0.1, 0.06, 0.31))
-	for i in range(5):
-		rect(Rect2(r.position.x, r.position.y + i * r.size.y / 5.0, r.size.x, r.size.y / 5.0 + 0.5),
-				Color("c86e42").lerp(Color("964626"), i / 4.0))
-	outline(r, Color("6e3218"))
-	rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), Color("f0a878"))
-	rect(Rect2(r.position + Vector2(1, 1), Vector2(1, r.size.y - 2)), Color("dc8c60"))
-	rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color("783819"))
-	rect(Rect2(r.position + Vector2(3, 2), Vector2(r.size.x - 6, r.size.y * 0.3)), Color(1, 1, 1, 0.1))
-	text_center(r.get_center().x, y + 0.8, label, "strong", Color("642814"))
-	text_center(r.get_center().x, y, label, "strong", Color("fff6ea"))
+	shadow(r)
+	rect(r, ORANGE)
+	outline(r, Color("864c35"))
+	rect(Rect2(r.position.x + 2, r.position.y + 1, r.size.x - 4, 1), Color("e6ac84"))
+	rect(Rect2(r.position.x + 1, r.position.y + 2, 1, r.size.y - 4), Color("e6ac84"))
+	rect(Rect2(r.position.x + 2, r.end.y - 2, r.size.x - 4, 1), Color("985434"))
+	rect(Rect2(r.end.x - 2, r.position.y + 2, 1, r.size.y - 4), Color("985434"))
+	text_center(r.get_center().x, y, label, "strong", IVORY)
 	if hovering(r):
 		outline(r, Color("f2c94c"))
 	hit(id, r)
