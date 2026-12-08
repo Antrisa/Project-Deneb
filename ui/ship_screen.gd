@@ -50,6 +50,7 @@ var hits: Array = []                    # [id, Rect2]
 # Fill mode (Zachary, 22 Nov: "we need all the space we can get"): the page grows to fill the window at a whole
 # number of screen pixels per page pixel, instead of a 768 x 432 page with bars round it. page is its size then.
 var fill := false
+const PAINTED_W := 1200.0               # a backdrop this wide or wider is painted, not pixel art (backdrop_xf)
 var page := DESIGN
 var _off := Vector2.ZERO                # shift(): everything drawn and every hit area moves by this
 
@@ -446,12 +447,21 @@ func backdrop(r: Rect2, tex: Texture2D, area: Rect2, hostile: bool = false) -> v
 	if tex == null:
 		scope(r, 1, hostile)
 		return
+	var xf: Transform2D = backdrop_xf(tex, area)
+	var k: float = xf.x.x
+	texture(tex, r, Rect2((r.position - xf.origin) / k, r.size / k))
+	texture(_scope_texture(int(r.size.x), int(r.size.y), 0, hostile, true), r)
+
+
+# Where backdrop() puts a picture over an area: picture pixels -> page. It covers the area, centred. The pixel-art
+# pack (640 x 360) goes up in whole screen pixels per art pixel; a painted picture (the 8 Dec handoff, 1920 x 1080)
+# covers the area exactly, since rounding up would crop a third of it at some window sizes.
+func backdrop_xf(tex: Texture2D, area: Rect2) -> Transform2D:
 	var pic: Vector2 = tex.get_size()
 	var cover: float = maxf(area.size.x / pic.x, area.size.y / pic.y)
-	var k: float = ceilf(cover * _px - 0.001) / _px
+	var k: float = cover if pic.x >= PAINTED_W else ceilf(cover * _px - 0.001) / _px
 	var origin: Vector2 = (area.get_center() - pic * k * 0.5).round()
-	texture(tex, r, Rect2((r.position - origin) / k, r.size / k))
-	texture(_scope_texture(int(r.size.x), int(r.size.y), 0, hostile, true), r)
+	return Transform2D(0.0, Vector2(k, k), 0.0, origin)
 
 
 # A row of pips: n of them, the first filled ones lit.

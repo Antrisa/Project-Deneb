@@ -18,6 +18,7 @@ const ShipData = preload("res://scripts/ship_data.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
 const Cards = preload("res://scripts/space_cards.gd")       # (the drones' pictures, 7 Dec)
 const ShipRuns = preload("res://scripts/ship_runs.gd")     # (what a stop's hazard does, for its tag, 8 Dec)
+const SpaceLife = preload("res://scripts/space_life.gd")   # (the backdrops' light animation, 8 Dec)
 
 # Page layout (768 x 432 page; see ui/ship_screen.gd).
 # The page fills the window (ShipScreen.fill; Zachary, 22 Nov: "we need all the space we can get for co op later"),
@@ -4158,6 +4159,7 @@ func _paint_hazard_tag() -> void:
 # The one view of space behind every ship (8 Dec): the backdrop across the whole battle area, with a thin rim.
 func _paint_space(r: Rect2) -> void:
 	screen.backdrop(r, backdrop_tex, _scene())
+	SpaceLife.paint(screen, backdrop_tex, str(fight.get("backdrop", "empty")), r, _scene())     # (twinkles etc., 8 Dec)
 	screen.outline(r, Color("5a605c"))
 
 
