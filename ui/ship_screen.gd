@@ -30,6 +30,18 @@ const PIP_ON := Color("6e9a76")
 const PIP_OFF := Color("d6d1c4")
 const PIP_RED := Color("c6403a")
 const SHIELD := Color("6fb0c6")
+# Depth and detail (8 Dec; Zachary: "make it all look pretty give it some detail and depth for the entire UI", then
+# picked C with 45-degree details, docs/mockups/ui_depth_c_45.png): light from the top left; every panel, card and
+# button sits on a soft shadow of warm purple-brown (never black, as the props' style has it); faces are lit a
+# touch at the top; bars sit in recessed slots and glow a little when lit; the case is a bevelled casing with
+# square screws, paper grain, a vent grille and a serial in its title row; big panels have a corner cut at 45.
+const SHADE := Color(0.16, 0.1, 0.17)            # what shadows lean toward
+const CASE := Color("c2643a")
+const CASE_EDGE := Color("7e3f24")
+const CASE_LIT := Color("da9471")
+const CASE_DIM := Color("9d4f30")
+const FACE_TOP := Color("f6f3eb")
+const FACE_FOOT := Color("ebe7dc")
 # The scope's own rows of text (the case is drawn from housing.png, 720 x 406, at 24, 13).
 const STATUS_Y := 391
 
@@ -64,6 +76,7 @@ var _font_bold: Font
 var _font_mono: Font
 var _scopes := {}
 var _stars: Texture2D
+var _grain: Texture2D
 
 
 func _ready() -> void:
@@ -290,7 +303,7 @@ func img(id: String, r: Rect2, col: Color = Color.WHITE) -> void:
 
 
 func text(x: float, y: float, s: String, font: String = "label", col: Color = INK) -> void:
-	cmds.append(["t", int(x + _off.x), int(y + _off.y), s, font, col])
+	cmds.append(["t", x + _off.x, y + _off.y, s, font, col])
 
 
 func text_right(right: float, y: float, s: String, font: String = "label", col: Color = INK) -> void:
@@ -362,34 +375,266 @@ func case(tag: String, tag_color: Color = Color("62816e")) -> void:
 
 
 # The case in fill mode: the same paper and rim as the datapad housing, drawn to fit the whole page, with the title
-# row (TERRAN | FIELD DATAPAD ... tag) along its top.
+# row (TERRAN | FIELD DATAPAD ... tag) along its top. 8 Dec: a bevelled casing (dark outside, lit along its top and
+# left, shaded along its bottom and right), the paper face lit from the top with a fine grain, square screws in
+# its corners, the mark on a little badge plate, the words engraved, a vent grille and a serial after them.
 func case_fill(tag: String, tag_color: Color = Color("62816e")) -> void:
 	rect(Rect2(_bounds), SPACE)
 	# flush with the edges of the window (Zachary, 24 Nov: "the UI border needs to expand ... to fit flush with the
 	# edges of the screen"); the orange rim is the window's edge
 	var r := Rect2(Vector2(_bounds.position), Vector2(_bounds.size))
-	rect(r, Color("c2643a"))
-	rect(r.grow(-2.0), Color("f4f1e8"))
-	outline(r.grow(-2.0), Color("e9b68c"))
-	outline(r.grow(-5.0), Color("dcd6c8"))
+	rect(r, CASE_EDGE)
+	rect(r.grow(-1.0), CASE)
+	rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), CASE_LIT)
+	rect(Rect2(r.position + Vector2(1, 1), Vector2(1, r.size.y - 2)), CASE.lerp(CASE_LIT, 0.6))
+	rect(Rect2(r.position + Vector2(1, r.size.y - 2), Vector2(r.size.x - 2, 1)), CASE_DIM)
+	rect(Rect2(r.position + Vector2(r.size.x - 2, 1), Vector2(1, r.size.y - 2)), CASE_DIM)
+	var face := r.grow(-3.0)
+	for i in range(8):
+		rect(Rect2(face.position.x, face.position.y + i * face.size.y / 8.0, face.size.x, face.size.y / 8.0 + 0.5),
+				FACE_TOP.lerp(FACE_FOOT, i / 7.0))
+	_paint_grain(face)
+	outline(face, Color(0.59, 0.33, 0.2, 0.55))                 # the paper's edge, tucked under the rim
+	rect(Rect2(face.position + Vector2(1, 1), Vector2(face.size.x - 2, 1)), Color(1, 1, 1, 0.47))
+	outline(r.grow(-6.0), Color("d6cebe"))
+	rect(Rect2(r.position + Vector2(7, 7), Vector2(r.size.x - 14, 1)), IVORY)
+	for at in [face.position + Vector2(1.5, 1.5), Vector2(face.end.x - 8.5, face.position.y + 1.5),
+			Vector2(face.position.x + 1.5, face.end.y - 8.5), face.end - Vector2(8.5, 8.5)]:
+		screw(at)
+	# the mark on its badge plate; the words engraved (a light line a fraction under each)
+	rect(Rect2(12, 7, 19, 19), Color(0.59, 0.33, 0.2, 0.24))
+	rect(Rect2(13, 8, 17, 17), Color("e8d8c4"))
+	outline(Rect2(13, 8, 17, 17), Color("bc9678"))
+	rect(Rect2(14, 9, 15, 1), Color("fff6ea"))
 	img("i_mark", Rect2(14, 9, 15, 15), OCHRE)
+	text(34, 8.4, "TERRAN", "strong", Color(1, 1, 1, 0.9))
 	text(34, 8, "TERRAN", "strong", INK)
-	rect(Rect2(99, 13, 1, 12), Color("9d927c"))
+	rect(Rect2(99, 13, 1, 12), Color("aaa08c"))
+	rect(Rect2(100, 13, 1, 12), IVORY)
+	text(107, 12.3, "FIELD DATAPAD", "micro", Color(1, 1, 1, 0.9))
 	text(107, 12, "FIELD DATAPAD", "micro", MUTED)
+	# a vent grille, and the case's serial
+	for k in range(9):
+		var vx: float = 186.0 + k * 5.0
+		rect(Rect2(vx, 13, 2, 11), Color("968c7c"))
+		rect(Rect2(vx, 13, 2, 1), Color("6e6458"))
+		rect(Rect2(vx + 2, 13, 1, 11), IVORY)
+	text(236, 12.3, "TFD-07", "micro", Color(1, 1, 1, 0.9))
+	text(236, 12, "TFD-07", "micro", Color("aca494"))
 	if tag != "":
 		var w: float = width(tag.to_upper(), "micro")
-		rect(Rect2(page.x - 22 - w, 17, 4, 4), tag_color)
+		led(Rect2(page.x - 23 - w, 16, 5, 5), tag_color)
 		text(page.x - 14 - w, 12, tag.to_upper(), "micro", INK)
 
 
-# A raised paper frame (the panels, cards and buttons are all built on this).
-func frame(r: Rect2, fill: Color, rim: Color = Color("b5ac9e"), hi: Color = Color("fffdf5"), edge: Color = Color("dad4c7")) -> void:
-	rect(r, fill)
+# The face's fine grain: a small noise picture laid over it in tiles (white flecks and a few warm dark ones).
+func _paint_grain(face: Rect2) -> void:
+	if _grain == null:
+		var image := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for i in range(3400):
+			var white: bool = rng.randf() < 0.62
+			image.set_pixel(rng.randi_range(0, 255), rng.randi_range(0, 255),
+					Color(1, 1, 1, 0.16) if white else Color(0.47, 0.38, 0.31, 0.09))
+		_grain = ImageTexture.create_from_image(image)
+	var tile := 128.0                                            # (two texels to a page pixel)
+	var y: float = face.position.y
+	while y < face.end.y:
+		var x: float = face.position.x
+		var h: float = minf(tile, face.end.y - y)
+		while x < face.end.x:
+			var w: float = minf(tile, face.end.x - x)
+			texture(_grain, Rect2(x, y, w, h), Rect2(0, 0, w * 2.0, h * 2.0))
+			x += tile
+		y += tile
+
+
+# A square screw head (no circles): a lit plate, its edges shaded bottom and right, a slot across it.
+func screw(at: Vector2, side: float = 7.0) -> void:
+	rect(Rect2(at + Vector2(1, 1), Vector2(side, side)), Color(SHADE, 0.27))
+	rect(Rect2(at, Vector2(side, side)), Color("b2a898"))
+	rect(Rect2(at, Vector2(side, 1)), Color("e8e2d4"))
+	rect(Rect2(at, Vector2(1, side)), Color("ded8ca"))
+	rect(Rect2(at + Vector2(0, side - 1), Vector2(side, 1)), Color("786c60"))
+	rect(Rect2(at + Vector2(side - 1, 0), Vector2(1, side)), Color("84786c"))
+	line(at + Vector2(1.5, side - 1.5), at + Vector2(side - 1.5, 1.5), Color("5c5248"), 0.8)
+
+
+# A raised paper frame (the panels, cards and buttons are all built on this). 8 Dec: on a soft shadow, its face lit
+# a touch at the top. flat: no shadow (a greyed button).
+func frame(r: Rect2, fill: Color, rim: Color = Color("b5ac9e"), hi: Color = Color("fffdf5"), edge: Color = Color("dad4c7"),
+		flat: bool = false) -> void:
+	if not flat:
+		shadow(r)
+	_face(r, fill)
 	outline(r, rim)
 	rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), hi)
 	rect(Rect2(r.position + Vector2(1, 1), Vector2(1, r.size.y - 3)), hi)
 	rect(Rect2(r.position + Vector2(2, r.size.y - 2), Vector2(r.size.x - 3, 1)), edge)
 	rect(Rect2(r.position + Vector2(r.size.x - 2, 2), Vector2(1, r.size.y - 4)), edge)
+
+
+# The soft shadow under something raised: a little below and to the right, warm purple-brown.
+func shadow(r: Rect2) -> void:
+	rect(Rect2(r.position + Vector2(1, 2), r.size), Color(SHADE, 0.15))
+	rect(Rect2(r.position + Vector2(2, 3), r.size - Vector2(1, 1)), Color(SHADE, 0.07))
+
+
+func _face(r: Rect2, fill: Color) -> void:
+	var bands: int = 4 if r.size.y > 20.0 else 2
+	for i in range(bands):
+		rect(Rect2(r.position.x, r.position.y + i * r.size.y / bands, r.size.x, r.size.y / bands + 0.5),
+				lit(fill, 0.25).lerp(shade(fill, 0.06), i / float(bands - 1)))
+
+
+func lit(c: Color, k: float) -> Color:
+	return Color(c.lerp(Color.WHITE, k), c.a)
+
+
+func shade(c: Color, k: float) -> Color:
+	return Color(c.lerp(SHADE, k), c.a)
+
+
+# A frame with its top-right corner cut off at 45 degrees (the big panels, the ship cards). marks: the big panels'
+# details, a groove inside the cut and corner marks at the bottom.
+func frame_cut(r: Rect2, fill: Color, cut: float, rim: Color = Color("bdb4a5"), marks: bool = false) -> void:
+	var shape := PackedVector2Array([r.position, Vector2(r.end.x - cut, r.position.y), Vector2(r.end.x, r.position.y + cut),
+			r.end, Vector2(r.position.x, r.end.y)])
+	var lowered := PackedVector2Array()
+	for v in shape:
+		lowered.append(v + Vector2(1, 2))
+	polygon(lowered, Color(SHADE, 0.15))
+	for i in range(4):
+		var band := Rect2(r.position.x, r.position.y + i * r.size.y / 4.0, r.size.x, r.size.y / 4.0 + 0.5)
+		for piece in Geometry2D.intersect_polygons(_box(band), shape):
+			polygon(piece, lit(fill, 0.25).lerp(shade(fill, 0.06), i / 3.0))
+	var rimc := rim.darkened(0.12)
+	rect(Rect2(r.position, Vector2(r.size.x - cut, 1)), rimc)
+	rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), rimc)
+	rect(Rect2(r.position, Vector2(1, r.size.y)), rimc)
+	rect(Rect2(r.end.x - 1, r.position.y + cut, 1, r.size.y - cut), rimc)
+	line(Vector2(r.end.x - cut, r.position.y + 0.5), Vector2(r.end.x - 0.5, r.position.y + cut), rimc, 1.0)
+	rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - cut - 1, 1)), Color("fffffc"))
+	rect(Rect2(r.position + Vector2(1, 1), Vector2(1, r.size.y - 2)), IVORY)
+	line(Vector2(r.end.x - cut + 0.5, r.position.y + 1.5), Vector2(r.end.x - 1.5, r.position.y + cut - 0.5), IVORY, 0.6)
+	rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), shade(fill, 0.14))
+	rect(Rect2(r.end.x - 2, r.position.y + cut, 1, r.size.y - cut - 1), shade(fill, 0.1))
+	if marks:
+		var m := shade(fill, 0.22)
+		rect(Rect2(r.position.x + 2, r.end.y - 3, 6, 1), m)
+		rect(Rect2(r.position.x + 2, r.end.y - 8, 1, 6), m)
+		rect(Rect2(r.end.x - 8, r.end.y - 3, 6, 1), m)
+		rect(Rect2(r.end.x - 3, r.end.y - 8, 1, 6), m)
+		line(Vector2(r.end.x - cut - 5, r.position.y + 3), Vector2(r.end.x - 3, r.position.y + cut + 5), m, 0.5)
+
+
+func _box(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+
+# A heading on a small plate with its right end cut at 45 degrees, lit along the top, shaded underneath (the
+# panels' REACTOR / WEAPONS / DRONES, a window's TARGET). Returns its width along the top.
+func heading_tab(at: Vector2, words: String, col: Color = OCHRE) -> float:
+	var w: float = width(words, "micro") + 18.0
+	var pts := PackedVector2Array([at, at + Vector2(w, 0), at + Vector2(w - 10, 10), at + Vector2(0, 10)])
+	var lowered := PackedVector2Array()
+	for v in pts:
+		lowered.append(v + Vector2(0.8, 1.2))
+	polygon(lowered, Color(0.24, 0.12, 0.08, 0.24))
+	polygon(pts, col)
+	rect(Rect2(at, Vector2(w - 0.5, 0.6)), lit(col, 0.3))
+	rect(Rect2(at + Vector2(0, 9.4), Vector2(w - 10, 0.6)), shade(col, 0.3))
+	text(at.x + 5, at.y + 0.4, words, "micro", shade(col, 0.55))
+	text(at.x + 5, at.y, words, "micro", Color("faf5ec"))
+	return w
+
+
+# What goes with a heading (free power, parts, missiles), on a quiet tab slanted the same way, nested against the
+# heading's cut end. Returns its width along the top.
+func extra_tab(heading_at: Vector2, heading_w: float, words: String, col: Color = MUTED) -> float:
+	var x: float = heading_at.x + heading_w - 10.0 + 3.0
+	var y: float = heading_at.y
+	var w: float = width(words, "micro") + 22.0
+	polygon(PackedVector2Array([Vector2(x + 10, y), Vector2(x + w, y), Vector2(x + w - 10, y + 10), Vector2(x, y + 10)]), Color("ded8ca"))
+	rect(Rect2(x + 10, y, w - 10.5, 0.5), Color("f0ece2"))
+	text(x + 13, y, words, "micro", col)
+	return w
+
+
+# A recessed slot (under a bar, a pip, a number): shade along its top and left, light along its bottom and right.
+func well(r: Rect2, fill: Color = PIP_OFF) -> void:
+	rect(r, shade(fill, 0.08))
+	rect(Rect2(r.position, Vector2(r.size.x, 1)), shade(fill, 0.3))
+	rect(Rect2(r.position, Vector2(1, r.size.y)), shade(fill, 0.22))
+	rect(Rect2(r.position.x, r.end.y, r.size.x + 1, 1), Color(1, 1, 0.97, 0.9))
+	rect(Rect2(r.end.x, r.position.y, 1, r.size.y + 1), Color(1, 1, 0.97, 0.9))
+
+
+# A lit bar or pip: a faint glow round it, a highlight along its top, shade along its bottom.
+func led(r: Rect2, col: Color, rim: Color = Color("4d5a4e")) -> void:
+	rect(r.grow(1.0), Color(lit(col, 0.2), 0.24))
+	rect(r, col)
+	outline(r, rim.darkened(0.15))
+	if r.size.x > 2.0 and r.size.y > 2.0:
+		rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, maxf(1.0, (r.size.y - 2.0) * 0.35))), lit(col, 0.45))
+		rect(Rect2(r.position.x + 1, r.end.y - 1.5, r.size.x - 2, 0.5), shade(col, 0.25))
+
+
+# Stripes at 45 degrees across a box (warning stripes: a and b alternating; step apart, band wide).
+func stripes(r: Rect2, a: Color, b: Color, step: float = 6.0, band: float = 3.0) -> void:
+	rect(r, a)
+	var box := _box(r)
+	var x: float = r.position.x - r.size.y
+	while x < r.end.x:
+		var stripe := PackedVector2Array([Vector2(x + r.size.y, r.position.y), Vector2(x + r.size.y + band, r.position.y),
+				Vector2(x + band, r.end.y), Vector2(x, r.end.y)])
+		for piece in Geometry2D.intersect_polygons(stripe, box):
+			polygon(piece, b)
+		x += step
+
+
+# A box hatched at 45 degrees (an empty slot).
+func hatch(r: Rect2, col: Color, step: float = 6.0) -> void:
+	var box := _box(r)
+	var x: float = r.position.x - r.size.y
+	while x < r.end.x:
+		var stripe := PackedVector2Array([Vector2(x + r.size.y, r.position.y), Vector2(x + r.size.y + 1.2, r.position.y),
+				Vector2(x + 1.2, r.end.y), Vector2(x, r.end.y)])
+		for piece in Geometry2D.intersect_polygons(stripe, box):
+			polygon(piece, col)
+		x += step
+
+
+# A window cut into the case (the space view): it sits in a dark recessed bezel, shadow falling inward from its
+# top and left, its corners cut at 45 with a lit line along each cut, corner brackets, and a ruler's ticks under it.
+func bezel(r: Rect2) -> void:
+	for i in range(6):
+		var a: float = (120.0 - i * 20.0) / 255.0
+		rect(Rect2(r.position.x, r.position.y + i, r.size.x, 1), Color(0.03, 0.04, 0.06, a))
+		rect(Rect2(r.position.x + i, r.position.y, 1, r.size.y), Color(0.03, 0.04, 0.06, a))
+	outline(r.grow(2.0), Color("968c7c"))
+	outline(r.grow(1.0), Color("282c34"))
+	rect(Rect2(r.position.x - 2, r.end.y + 2, r.size.x + 4, 1), IVORY)
+	var cut := 10.0
+	var outer := r.grow(2.0)
+	for corner in [[outer.position, Vector2(1, 1)], [Vector2(outer.end.x, outer.position.y), Vector2(-1, 1)],
+			[Vector2(outer.position.x, outer.end.y), Vector2(1, -1)], [outer.end, Vector2(-1, -1)]]:
+		var c: Vector2 = corner[0]
+		var d: Vector2 = corner[1]
+		var a := c + Vector2(d.x * (cut + 2.0), 0)
+		var b := c + Vector2(0, d.y * (cut + 2.0))
+		polygon(PackedVector2Array([c, a, b]), Color("2c3038"))
+		line(a, b, Color(0.78, 0.82, 0.77, 0.82), 0.6)
+		# a bracket along each edge beyond the cut
+		rect(Rect2(Vector2(minf(a.x, a.x + d.x * 10.0), c.y - (2.0 if d.y < 0 else 0.0) + d.y * 2.0), Vector2(10, 2)), Color(0.78, 0.82, 0.77, 0.78))
+		rect(Rect2(Vector2(c.x - (2.0 if d.x < 0 else 0.0) + d.x * 2.0, minf(b.y, b.y + d.y * 10.0)), Vector2(2, 10)), Color(0.78, 0.82, 0.77, 0.78))
+	var k := 0
+	var x: float = r.position.x
+	while x < r.end.x:
+		rect(Rect2(x, r.end.y + 3, 0.8, 2.0 if k % 5 == 0 else 1.0), Color("a0968a"))
+		x += 12.0
+		k += 1
 
 
 # A panel with an icon and a heading, ruled off underneath. icon: "power", "blaster", "map", "bolt", "mark"...
@@ -399,21 +644,29 @@ func panel(r: Rect2, icon: String, heading: String) -> void:
 	if icon != "":
 		img("i_" + icon, Rect2(r.position + Vector2(6, 5), Vector2(14, 14)), OCHRE)
 		x = r.position.x + 24.0
+	text(x, r.position.y + 4.4, heading, "strong", Color(1, 1, 1, 0.9))
 	text(x, r.position.y + 4, heading, "strong", INK)
 	rect(Rect2(r.position.x + 6, r.position.y + 22, r.size.x - 13, 1), RULE)
+	rect(Rect2(r.position.x + 6, r.position.y + 23, r.size.x - 13, 1), IVORY)
 
 
+# A button: raised on its shadow; pressed in while it's on (shade along its top, its orange bar along the
+# bottom); flat and grey while it can't be used.
 func button(id: String, r: Rect2, label: String, on: bool = false, font: String = "label", enabled: bool = true) -> void:
 	if not enabled:
-		frame(r, Color("e6e4de"), Color("d0c9bb"), Color("f2f0ea"), Color("dcd7cc"))
+		frame(r, Color("e6e4de"), Color("d0c9bb"), Color("f2f0ea"), Color("dcd7cc"), true)
 	elif on:
-		frame(r, Color("f0d4b9"), Color("c3b8a5"), Color("f9e8d2"), Color("bd8b67"))
+		rect(r, Color("e8c6a6"))
+		outline(r, Color("a89a84"))
+		rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 2)), Color("c49a78"))
+		rect(Rect2(r.position + Vector2(1, 1), Vector2(1, r.size.y - 2)), Color("d2ac8a"))
 	else:
 		frame(r, Color("f0eee7"), Color("c3b8a5"), Color("fffdf6"), Color("d5cfc1"))
 	var col := INK if on else MUTED
 	if not enabled:
 		col = Color("a8a69e")
-	text_center(r.get_center().x, r.position.y + floorf((r.size.y - font_height(font)) / 2.0) + 1.0, label, font, col)
+	var y: float = r.position.y + floorf((r.size.y - font_height(font)) / 2.0) + 1.0 + (0.4 if on else 0.0)
+	text_center(r.get_center().x, y, label, font, col)
 	if on:
 		rect(Rect2(r.position.x, r.end.y - 2, r.size.x, 2), ORANGE)
 	if enabled:
@@ -422,15 +675,30 @@ func button(id: String, r: Rect2, label: String, on: bool = false, font: String 
 		hit(id, r)
 
 
+# The big solid button (Jump, Continue, Leave...): glossy, lit along its top with a faint shine, its words
+# engraved; flat and pale while it can't be used.
 func solid_button(id: String, r: Rect2, label: String, enabled: bool = true) -> void:
-	rect(r, Color("a9552f") if enabled else Color("c9b4a6"))
-	outline(r, Color("7c3d22") if enabled else Color("a8968a"))
-	rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), Color("c87650") if enabled else Color("d6c6ba"))
-	text_center(r.get_center().x, r.position.y + floorf((r.size.y - font_height("strong")) / 2.0) + 1.0, label, "strong", Color("fff6ea"))
-	if enabled:
-		if hovering(r):
-			outline(r, Color("f2c94c"))
-		hit(id, r)
+	var y: float = r.position.y + floorf((r.size.y - font_height("strong")) / 2.0) + 1.0
+	if not enabled:
+		rect(r, Color("c9b4a6"))
+		outline(r, Color("a8968a"))
+		rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), Color("d6c6ba"))
+		text_center(r.get_center().x, y, label, "strong", Color("fff6ea"))
+		return
+	rect(Rect2(r.position + Vector2(1, 2), r.size), Color(0.24, 0.1, 0.06, 0.31))
+	for i in range(5):
+		rect(Rect2(r.position.x, r.position.y + i * r.size.y / 5.0, r.size.x, r.size.y / 5.0 + 0.5),
+				Color("c86e42").lerp(Color("964626"), i / 4.0))
+	outline(r, Color("6e3218"))
+	rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), Color("f0a878"))
+	rect(Rect2(r.position + Vector2(1, 1), Vector2(1, r.size.y - 2)), Color("dc8c60"))
+	rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color("783819"))
+	rect(Rect2(r.position + Vector2(3, 2), Vector2(r.size.x - 6, r.size.y * 0.3)), Color(1, 1, 1, 0.1))
+	text_center(r.get_center().x, y + 0.8, label, "strong", Color("642814"))
+	text_center(r.get_center().x, y, label, "strong", Color("fff6ea"))
+	if hovering(r):
+		outline(r, Color("f2c94c"))
+	hit(id, r)
 
 
 # The datapad's dark readout window, with its grid, ticks and corner marks. hostile: the enemy's, a warmer grey.
@@ -467,10 +735,14 @@ func backdrop_xf(tex: Texture2D, area: Rect2) -> Transform2D:
 # A row of pips: n of them, the first filled ones lit.
 func pips(x: float, y: float, n: int, filled: int, w: float = 5.0, h: float = 9.0, gap: float = 2.0,
 		on: Color = PIP_ON, off: Color = PIP_OFF, rim_on: Color = Color("4d5a4e"), rim_off: Color = Color("bdb4a5")) -> void:
+	# 8 Dec: lit ones are LEDs, the rest empty slots
 	for i in range(n):
 		var r := Rect2(x + i * (w + gap), y, w, h)
-		rect(r, on if i < filled else off)
-		outline(r, rim_on if i < filled else rim_off)
+		if i < filled:
+			led(r, on, rim_on)
+		else:
+			well(r, off)
+			outline(r, Color(rim_off, 0.45))
 
 
 # The bottom row of the case: a line of text on the left (what's happening, or what to do next).
@@ -511,7 +783,7 @@ func _paint_native() -> void:
 			"t": _paint_text(c[1], c[2], c[3], c[4], c[5])
 
 
-func _paint_text(x: int, y: int, value: String, font_name: String, color: Color) -> void:
+func _paint_text(x: float, y: float, value: String, font_name: String, color: Color) -> void:
 	var f: Dictionary = Art.FONTS[font_name]
 	if TEXT_SIZE.has(font_name) and _font != null:
 		var font: Font = _font_mono if font_name == "micro" else (_font_bold if font_name in TEXT_BOLD else _font)
@@ -532,7 +804,7 @@ func _paint_text(x: int, y: int, value: String, font_name: String, color: Color)
 			var idx := clampi(value.unicode_at(i) - 32, 0, 94)
 			if idx != 0:
 				var area := Rect2((idx % 16) * f.cw, floori(idx / 16.0) * f.ch, f.cw, f.ch)
-				_raster.draw_texture_rect_region(atlas, Rect2(x, y, f.cw, f.ch), area, color)
+				_raster.draw_texture_rect_region(atlas, Rect2(roundf(x), roundf(y), f.cw, f.ch), area, color)
 			x += int(f.advance[idx])
 
 

@@ -4148,10 +4148,12 @@ func _paint_hazard_tag() -> void:
 		return
 	var words: String = str(HAZARD_NAME.get(hazard, hazard.to_upper()))
 	var w: float = float(s.width(words, "micro"))
-	hazard_rect = Rect2(s.page.x - 26.0 - w, 10, w + 14.0, 16)
-	s.rect(Rect2(hazard_rect.position.x + 2, 16, 5, 5), GOLD)
-	s.outline(Rect2(hazard_rect.position.x + 2, 16, 5, 5), Color("8a6a1e"))
-	s.text(hazard_rect.position.x + 12, 12, words, "micro", OCHRE)
+	hazard_rect = Rect2(s.page.x - 56.0 - w, 10, w + 44.0, 16)
+	# warning stripes at 45 beside its name (8 Dec, the depth pass)
+	var plate := Rect2(hazard_rect.position.x + 2, 13, 26, 9)
+	s.stripes(plate, Color("3c3428"), GOLD)
+	s.outline(plate, Color("28221a"))
+	s.text(hazard_rect.position.x + 32, 12, words, "micro", OCHRE)
 	if s.hovering(hazard_rect):
 		s.outline(hazard_rect, ORANGE)
 
@@ -4160,7 +4162,7 @@ func _paint_hazard_tag() -> void:
 func _paint_space(r: Rect2) -> void:
 	screen.backdrop(r, backdrop_tex, _scene())
 	SpaceLife.paint(screen, backdrop_tex, str(fight.get("backdrop", "empty")), r, _scene())     # (twinkles etc., 8 Dec)
-	screen.outline(r, Color("5a605c"))
+	screen.bezel(r)                  # (8 Dec, the depth pass: a recessed bezel, corners cut at 45)
 
 
 func _paint_my_window() -> void:
@@ -4372,10 +4374,10 @@ func _paint_ship_card(x: float, y: float, w: float, sara: bool) -> float:
 	var h: float = 33.0 if theirs else (42.0 if sara else 33.0)
 	var card := Rect2(x, y, w, h)
 	if theirs:
-		s.frame(card, Color("e7e3d8"), Color("bdb4a5"), Color("f6f3ea"), Color("d2ccbf"))
-		s.text_fit(x + 5, y + 2, w - 10, "PARTNER  %s" % _partner_called().to_upper(), "micro", INK)
+		s.frame_cut(card, Color("e7e3d8"), 6.0)
+		s.text_fit(x + 5, y + 2, w - 16, "PARTNER  %s" % _partner_called().to_upper(), "micro", INK)
 	else:
-		s.frame(card, Color("f0ede4"))
+		s.frame_cut(card, Color("f0ede4"), 6.0)                 # (8 Dec: its corner cut at 45)
 	var y0: float = y + (12.0 if theirs else 3.0)
 	var low: bool = hull * 3 <= hull_max
 	var top: int = _max_layers()
@@ -4764,9 +4766,7 @@ func _paint_target_frame() -> void:
 	s.rect(panel, Color(0.27, 0.1, 0.09, 0.38))
 	s.outline(panel, ShipScreen.HOSTILE_TEXT)
 	var label: String = "TARGET" if foes.size() <= 1 else "TARGET %d" % (foe_at + 1)
-	var tab := Rect2(FOE_WIN.position, Vector2(s.width(label, "micro") + 12.0, TAB_H + 1.0))
-	s.rect(tab, ShipScreen.OCHRE)
-	s.text(tab.position.x + 6, tab.position.y, label, "micro", Color("f4f1e8"))
+	s.heading_tab(FOE_WIN.position, label, ShipScreen.OCHRE)
 
 
 # Co-op with two enemy ships: the ship's name and readings down a column at the window's right (the outer edge).
@@ -5331,15 +5331,12 @@ func _paint_beam_aims(xf: Transform2D) -> void:
 # quiet tab after it for what goes with the heading ("" for none; red words when they're short).
 func _panel_tabbed(r: Rect2, heading: String, extra: String = "", short: bool = false) -> void:
 	var s := screen
-	s.frame(r, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
-	var tab := Rect2(r.position + Vector2(3, 2), Vector2(s.width(heading, "micro") + 10.0, 10))
-	s.rect(tab, OCHRE)
-	s.text(tab.position.x + 5, tab.position.y, heading, "micro", Color("f4f1e8"))
-	if extra == "":
-		return
-	var more := Rect2(tab.end.x + 3, tab.position.y, s.width(extra, "micro") + 10.0, 10)
-	s.rect(more, Color("ded8ca"))
-	s.text(more.position.x + 5, more.position.y, extra, "micro", BAD if short else MUTED)
+	# (8 Dec, the depth pass: its top-right corner cut at 45, the tabs slanted at 45 and nested)
+	s.frame_cut(r, Color("f0ede4"), 9.0, Color("bdb4a5"), true)
+	var at := r.position + Vector2(3, 2)
+	var w: float = s.heading_tab(at, heading)
+	if extra != "":
+		s.extra_tab(at, w, extra, BAD if short else MUTED)
 
 
 func _paint_reactor() -> void:
@@ -5352,7 +5349,10 @@ func _paint_reactor() -> void:
 		var unit := Rect2(62, 368 - i * 6, 13, 4)
 		if reactor > 9:
 			unit = Rect2(62 + (i / 9) * 7, 368 - (i % 9) * 6, 6, 4)
-		s.rect(unit, ShipScreen.PIP_ON if i < spare else ShipScreen.PIP_OFF)
+		if i < spare:
+			s.led(unit, ShipScreen.PIP_ON)
+		else:
+			s.well(unit)
 	for k in range(bar_sys.size()):
 		var key: String = bar_sys[k]
 		var box := _sys_rect(k)
@@ -5368,8 +5368,10 @@ func _paint_reactor() -> void:
 			elif i < int(st["power"]):
 				col = ShipScreen.PIP_ON
 			var bar := Rect2(x, 354 - i * step, bw, step - 2.0)
-			s.rect(bar, col)
-			s.outline(bar, Color("4d5a4e") if col == ShipScreen.PIP_ON else Color("bdb4a5"))
+			if col == ShipScreen.PIP_OFF:
+				s.well(bar)                                          # (8 Dec: an empty slot)
+			else:
+				s.led(bar, col, Color("4d5a4e") if col == ShipScreen.PIP_ON else Color("7a2a22"))
 		if _boosting(key):
 			s.rect(Rect2(x + bw / 2.0 - 2.5, 326, 5, 5), DRONE)
 			s.outline(Rect2(x + bw / 2.0 - 2.5, 326, 5, 5), Color("5a4512"))
@@ -5423,14 +5425,18 @@ func _paint_weapons() -> void:
 	_panel_tabbed(r, "WEAPONS", missiles, missiles != "" and int(world.missiles) <= 0)
 	# Autofire (V): each charged weapon fires on its own at the room it was last aimed at (Zachary, 22 Nov: a
 	# button for it here, by the weapons, as in FTL)
-	s.button("auto", Rect2(r.end.x - 60, r.position.y + 2, 54, 12), "Autofire", autofire, "micro")
+	s.button("auto", Rect2(r.end.x - 68, r.position.y + 2, 54, 12), "Autofire", autofire, "micro")   # (clear of the cut corner)
 	for i in range(weapons.size()):
 		var card := _weapon_rect(i)
 		var w: Dictionary = weapons[i]
 		if str(w["id"]) == "":
-			s.frame(card, Color("ece9e0"))
-			s.text(card.position.x + 13, card.position.y + 3, "Empty slot", "label", MUTED)
-			_slot_number(card, i)
+			# (8 Dec, the depth pass) recessed and hatched at 45
+			s.well(card, Color("e8e3d6"))
+			s.hatch(card.grow(-1.0), Color("d0c8b6"))
+			var words := "EMPTY SLOT"
+			var ww: float = s.width(words, "micro") + 8.0
+			s.rect(Rect2(card.get_center().x - ww / 2.0, card.get_center().y - 6.0, ww, 11), Color("e2ddd0"))
+			s.text_center(card.get_center().x, card.get_center().y - 5.0, words, "micro", MUTED)
 			if s.hovering(card):
 				hover_weapon = i               # (the tag says how to fill it)
 			continue
@@ -5463,9 +5469,11 @@ func _paint_weapon_card(card: Rect2, i: int, powered: bool) -> void:
 		s.outline(card.grow(1.0), DRONE, 2.0)
 	# the charge, filling up the left edge (stages marked across it)
 	var bar := Rect2(card.position.x + 4, card.position.y + 4, 5, card.size.y - 8)
-	s.rect(bar, ShipScreen.PIP_OFF)
+	s.well(bar)
 	var fill: float = floorf(bar.size.y * clampf(float(w["charge"]) / full, 0.0, 1.0))
-	s.rect(Rect2(bar.position.x, bar.end.y - fill, bar.size.x, fill), ORANGE if charged else Color("6f9fb4"))
+	if fill >= 1.0:
+		var fc: Color = ORANGE if charged else Color("6f9fb4")
+		s.led(Rect2(bar.position.x, bar.end.y - fill, bar.size.x, fill), fc, fc.darkened(0.3))
 	var stages: int = int(data.get("stages", 1))
 	for k in range(1, stages):
 		s.rect(Rect2(bar.position.x, roundf(bar.end.y - bar.size.y * k / float(stages)), bar.size.x, 1), INK)
@@ -5482,8 +5490,7 @@ func _paint_weapon_card(card: Rect2, i: int, powered: bool) -> void:
 	for k in range(cost):
 		var pb := Rect2(x, card.end.y - 8.0 - k * 6.0, 12, 4)
 		if powered:
-			s.rect(pb, ShipScreen.PIP_ON)
-			s.outline(pb, Color("4d5a4e"))
+			s.led(pb, ShipScreen.PIP_ON)
 		else:
 			s.outline(pb, Color("969288"))
 	_slot_number(card, i)
@@ -5492,6 +5499,7 @@ func _paint_weapon_card(card: Rect2, i: int, powered: bool) -> void:
 # A weapon card's number, in a small box in its corner (FTL's).
 func _slot_number(card: Rect2, i: int) -> void:
 	var nb := Rect2(card.end.x - 14, card.end.y - 14, 10, 10)
+	screen.well(nb, Color("ece8de"))
 	screen.outline(nb, MUTED)
 	screen.text_center(nb.get_center().x, nb.position.y, str(i + 1), "micro", MUTED)
 
@@ -5567,12 +5575,12 @@ func _paint_aboard() -> void:
 	var y := 322.0
 	if repair_drone:
 		var drow := Rect2(569, y - 1, right - 569, 12)
+		s.frame(drow, Color("dcebd0") if drone_selected else Color("eef0e8"), Color("c9c1b2"))      # (8 Dec: raised)
 		if drone_selected:
-			s.rect(drow, Color("dcebd0"))
+			s.outline(drow, GOOD.darkened(0.3))
 		elif s.hovering(drow):
 			s.outline(drow, ORANGE)
-		s.rect(Rect2(572, y + 1, 8, 8), DRONE)
-		s.outline(Rect2(572, y + 1, 8, 8), Color("5a4512"))
+		s.led(Rect2(572, y + 1, 8, 8), DRONE, Color("5a4512"))
 		s.text_fit(584, y, 50, "REPAIR", "micro", INK)
 		var note := "READY"
 		if drone_selected:
@@ -5595,8 +5603,10 @@ func _paint_aboard() -> void:
 		var row := Rect2(569, y - 1, right - 569, 12)
 		var st: Array = _launch_state(slot, did)
 		var can: bool = bool(st[1])
-		s.rect(row, Color("e2ecdc") if can else Color("e6e4de"))
-		s.outline(row, ORANGE if drone_aim == slot or (can and s.hovering(row)) else Color("c9c1b2"))
+		s.frame(row, Color("e2ecdc") if can else Color("e6e4de"), Color("c9c1b2"), Color("f6faf2") if can else Color("f2f0ea"),
+				Color("c8d4c0") if can else Color("d6d2c8"), not can)
+		if drone_aim == slot or (can and s.hovering(row)):
+			s.outline(row, ORANGE)
 		Cards.drone_icon(s, Rect2(571, y, 10, 10), did, frame if _drone_is_out(slot) else 0)
 		s.text_fit(584, y, 36, str(ShipData.DRONES[did]["name"]).get_slice(" ", 0).to_upper(), "micro", INK)
 		s.text_fit(622, y, right - 625, str(st[0]), "micro", GOOD if can else MUTED)
@@ -5722,13 +5732,14 @@ func _paint_crew_column(area: Rect2) -> void:
 			var tx: float = card.position.x + 20.0
 			s.text_fit(tx, y + 1, card.end.x - tx - 3, name_text, "micro", INK)
 			var bar := Rect2(tx, y + 14, 36, 4)
-			s.rect(bar, ShipScreen.PIP_OFF)
+			s.well(bar)
 			s.rect(Rect2(bar.position, Vector2(bar.size.x * hp, bar.size.y)), col)
+			s.rect(Rect2(bar.position, Vector2(bar.size.x * hp, 1)), s.lit(col, 0.35))
 			s.text_fit(tx + 39, y + 11, card.end.x - tx - 42, note, "micro", MUTED)
 		else:
 			s.text_fit(card.position.x + 4, y + 1, 42, name_text, "micro", INK)
 			var bar2 := Rect2(card.position.x + 48, y + 4, 18, 4)
-			s.rect(bar2, ShipScreen.PIP_OFF)
+			s.well(bar2)
 			s.rect(Rect2(bar2.position, Vector2(bar2.size.x * hp, bar2.size.y)), col)
 			s.text_fit(card.position.x + 69, y + 1, card.end.x - card.position.x - 72, note, "micro", MUTED)
 		if not _painting_partner:
@@ -5741,6 +5752,16 @@ func _paint_crew_column(area: Rect2) -> void:
 func _crew_portrait(r: Rect2, kind: String) -> void:
 	if r.size.x <= 0.0:
 		return
+	# (8 Dec, the depth pass) in a dark recessed screen, faint lines across it
+	var well := r.grow(1.0)
+	screen.rect(well, Color("343a42"))
+	screen.rect(Rect2(well.position, Vector2(well.size.x, 1)), Color("1c2026"))
+	screen.rect(Rect2(well.position, Vector2(1, well.size.y)), Color("22262c"))
+	screen.rect(Rect2(well.position.x, well.end.y, well.size.x + 1, 1), Color(1, 1, 0.97, 0.9))
+	var ly: float = well.position.y + 2.0
+	while ly < well.end.y - 1.0:
+		screen.rect(Rect2(well.position.x + 1, ly, well.size.x - 1, 0.4), Color(0.47, 0.59, 0.55, 0.09))
+		ly += 3.0
 	var tex: Texture2D = crew_texes.get(kind, crew_texes.get("human"))
 	if tex == null:
 		screen.rect(r.grow(-3.0), YOU)
