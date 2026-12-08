@@ -1,23 +1,25 @@
-# Echo Landing: ChatGPT handoff for all the remaining art (5 Dec 2026)
+# Echo Landing: ChatGPT handoff for the remaining art, round 2 (8 Dec 2026)
 
-Zachary: "did that handoff include redoing things like walls floors, inventory items and crops?" ... "for all other art".
+Zachary: "back to art redo batch one i lost the chat working on this so can you make a new handoff and let chatgpt which art files still need to be redone".
 
-This pack covers every picture in the game that no other handoff covers:
+**Round 1 is done.** ChatGPT redrew 180 pictures in batches 01–18, and they're in the game (commit 0df1223): crops, farm and kitchen props, workshop, garden, furniture, woodland, and 61 item icons. The story art pack and the space art pack redrew 53 more. All 233 are listed in `DONE.md`: **leave them alone**. They're not in `PROMPTS.md`.
+
+**982 pictures are left, in batches 19–123,** ten to a batch like round 1, grouped by kind. The pipeline is proven, so there's no test batch this time. Carry on from **batch 19**.
+
+The first handoff (5 Dec) covered every picture in the game that no other handoff covers. What's left of that:
 - the station's floors, walls and roofs;
 - the map tiles and set dressing;
 - the props in every room and area;
 - the store fronts and the museum;
-- every inventory icon and perk icon;
-- crops, tools and weapons;
+- most of the inventory icons, and every perk icon;
+- tools and weapons;
 - rocks, ores and effects;
 - the cave creatures and story figures;
 - the UI pieces;
-- the skies and the title picture;
+- the skies, the title picture and the cutscene boards (the young Starborn's two boards are new);
 - the animated machines.
 
 ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures in the game.
-
-**1,168 pictures in 18 batches.** **Do batch A first** (14 pictures, one of every kind) and check them in the game before the rest.
 
 **Not in this pack (they have their own handoffs):**
 - the 98 decorations (`DECOR_ART_HANDOFF.md`);
@@ -39,7 +41,9 @@ The prologue's effect strips stay as they are.
 | | |
 |---|---|
 | `README.md` | This file. |
-| `PROMPTS.md` | One prompt per picture, ready to paste, in batches. Each heading is the file name to save it as, what kind of picture it is, its size and where it goes. |
+| `PROMPTS.md` | One prompt per picture, ready to paste, in batches 19–123. Each heading is the file name to save it as, what kind of picture it is, its size and where it goes. |
+| `INDEX.csv` | Every picture left, one row each: batch, name, kind, size, where it goes, the file name to return, and whether it's the artist's own art. The same layout as round 1's `Art_Index.csv`. |
+| `DONE.md` | The 233 pictures already redrawn. Leave them alone. |
 | `refs/` | Each picture as it is in the game now, enlarged on magenta. For sheets, cyan lines show the grid of frames. |
 | `palette/` | The master palette: `echo_landing_palette.png` (swatches with hex codes, attach to ChatGPT), `.hex` and `.gpl` (for a pixel editor). |
 | `returns/` | Put ChatGPT's pictures here. |
@@ -57,7 +61,7 @@ The prologue's effect strips stay as they are.
 5. **Download it** and save it in `returns/` with the exact file name from the heading, for example `lunar__bench.png`, `icon__iron_ore.png`, `tile__010.png`.
 6. **When a batch is done,** zip `returns/` and send it to Claude, or run the import yourself (below).
 
-**(artist's own art)** in a heading marks a picture the artist painted by hand (334 of them). Redo those only if you want to; skipping them leaves the artist's version in the game.
+**(artist's own art)** in a heading marks a picture the artist painted by hand (303 of the 982). Most sit in their own batches at the end of each group, marked "artist's own art: optional". Redo those only if you want to; skipping them leaves the artist's version in the game.
 
 ## What to check before saving
 
@@ -88,24 +92,26 @@ The prologue's effect strips stay as they are.
 
 ## The batches
 
-| Batch | Pictures | What |
-|---|---|---|
-| A | 14 | **Test set:** a bench, a floor material, the hydroponics rack, two item icons, a crop, a copper ore rock, a hoe, the cave bug, a museum relic, the bar's store front, the sunrise sky, a console (animated), a map tile |
-| B | 95 | Floors, walls and roofs (textures) |
-| C | 123 | Map tiles (`tiles.png`), the set dressing row, the store-front porch pieces |
-| D1 | 167 | Station props, a–l |
-| D2 | 128 | Station props, m–z |
-| E | 40 | Props in the areas (agri dome, arrivals, east complex, homes, hotel, residential, promenade, lake, Tidelight...) |
-| F | 43 | Store fronts, the mess hall, museum relics |
-| G1–G3 | 257 | Item icons |
-| H | 48 | Perk icons |
-| I | 36 | Crops (growth stages) and farm soil |
-| J | 55 | Tools in the hand (each in four directions), weapons, the slash, the blaster bolt |
-| K | 33 | Mine rocks and ores, boulders, effects |
-| L | 22 | Cave creatures (walk sheets), story figures (envoys, refugees, the marching bugs, crystals) |
-| M | 9 | UI: panels, slots, tabs, the portrait frame, hearts, the station map |
-| N | 11 | Skies outside the windows, the title picture, the prologue's approach |
-| O | 87 | Animated machines and fixtures, and the Custodian crystals: stills for Claude to animate |
+Batches 01–18 were round 1 (done). The rest:
+
+| Batches | Pictures | Artist's own | What |
+|---|---|---|---|
+| 19–28 | 96 | 45 | Floors, walls and roofs (textures) |
+| 29–41 | 124 | 11 | Map tiles (`tiles.png`), the set dressing row, the store-front porch pieces |
+| 42–53 | 118 | 76 | Station props, a–l |
+| 54–63 | 94 | 60 | Station props, m–z |
+| 64–67 | 40 | 0 | Props in the areas (agri dome, arrivals, east complex, homes, hotel, residential, promenade, lake, Tidelight...) |
+| 68–72 | 45 | 24 | Store fronts, the mess hall, museum relics |
+| 73–93 | 194 | 48 | Item icons |
+| 94–98 | 48 | 0 | Perk icons |
+| 99–104 | 55 | 3 | Tools in the hand (each in four directions), weapons, the slash, the blaster bolt |
+| 105–108 | 34 | 13 | Mine rocks and ores, boulders, effects |
+| 109–111 | 23 | 7 | Cave creatures (walk sheets), story figures (envoys, refugees, the marching bugs, crystals) |
+| 112 | 9 | 6 | UI: panels, slots, tabs, the portrait frame, hearts, the station map |
+| 113–114 | 14 | 0 | Skies outside the windows, the title picture, the prologue's approach, the young Starborn's two cutscene boards |
+| 115–123 | 88 | 10 | Animated machines and fixtures, and the Custodian crystals: stills for Claude to animate |
+
+Crops are all done. A good order: floors and walls first (19–28), because they change how every room looks, then the props.
 
 ## Bringing the pictures in
 
@@ -115,7 +121,7 @@ Send the zipped `returns/` folder to Claude. Or run it yourself from the project
 python3 tools/dev/art_handoff/all_import.py returns/
 ```
 
-It does the above for every picture it finds, lists what isn't returned yet and the animated stills waiting for Claude, and adds every file it wrote to `art/hand_edited.txt`, so the build's generators never paint over the new art. After floors, walls or roofs, run the build so the area maps are re-baked. Then look round the game.
+It does the above for every picture it finds, counts what's still to redraw and the animated stills waiting for Claude, and adds every file it wrote to `art/hand_edited.txt`, so the build's generators never paint over the new art. After floors, walls or roofs, run the build so the area maps are re-baked. Then look round the game.
 
 ## Rules this follows
 
@@ -127,3 +133,5 @@ The art style guide v3 (project doc `echo-landing-art-style-guide.md`):
 ## Remaking this pack
 
 `python3 tools/dev/art_handoff/all_handoff.py [out.zip]` rebuilds the zip from the current `art/`, so after an import the references show the new pictures.
+
+`tools/dev/art_handoff/done.txt` lists the pictures already redrawn; the pack leaves them out. After a round comes back, add its pictures there (one path or `icon:items:<id>` per line) and rebuild, and the batch numbers carry on (set `FIRST_BATCH` in `all_handoff.py`).

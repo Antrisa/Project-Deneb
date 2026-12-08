@@ -38,7 +38,7 @@ def import_dir(ret):
     for t in targets():
         p = os.path.join(ret, t["file"])
         if not os.path.exists(p):
-            missing += 1; continue
+            missing += 0 if t["done"] else 1; continue
         raw = Image.open(p)
         k = t["kind"]
         if k == "scene":
@@ -97,7 +97,7 @@ def import_dir(ret):
     if new_lines:
         with open(hp, "a") as fh:
             fh.write("# ChatGPT art brought in by tools/dev/art_handoff/all_import.py\n" + "\n".join(new_lines) + "\n")
-    print("imported %d picture(s); %d not returned yet" % (len(done), missing))
+    print("imported %d picture(s); %d still to redraw" % (len(done), missing))
     if stills:
         print("animated, parked in art/_stills/ for Claude to animate (the game still shows the old strips):")
         for s in stills: print("  " + s)

@@ -48,9 +48,21 @@ SKIP_TOP = ("npc_", "portrait", "player", "enemy_leviathan", "items.png", "perks
 TILE_WORDS = re.compile(r"(^|_)(roof|wall|floor|material|carpet|plaza|grass|tile|deck|court|rubber|concrete|grate|hangar|lino|"
                         r"pad|plate|slate|moss|sand|forest|shingle|water|rock|stones|basin|glass|terminal|stone|dock|soil|"
                         r"gravel|turf|cobble|brick|boards|planks|tilled|ice|snow|mud|path)")
-TEST = ["lunar/bench.png", "lunar/material_1.png", "lunar/hydroponics.png", "icon:items:iron_ore", "icon:items:moon_wheat_bread",
+# The first round's test set (batch A) is done: since round 2 its pictures sit in their own batches.
+TEST_ROUND1 = ["lunar/bench.png", "lunar/material_1.png", "lunar/hydroponics.png", "icon:items:iron_ore", "icon:items:moon_wheat_bread",
         "farm/crops/dust_carrot.png", "copper_ore.png", "tools/hoe_basic/east.png", "enemy_bug.png", "museum/captain_log.png",
         "concourse/front_bar.png", "lunar/bay_sky/sunrise.png", "lunar/anim/console.png", "atlas:10"]
+TEST = []
+# Folders of art/ this pack covers; any other folder (the residents' sprite folders) has its own handoff.
+KNOWN_DIRS = ("lunar", "farm", "tools", "story", "museum", "concourse", "mess_hall", "fx", "ui", "prologue")
+DONE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "done.txt")
+
+
+def done_keys():
+    """Pictures already redrawn (round 1: ChatGPT batches 01-18 and the story art pack), by key."""
+    if not os.path.exists(DONE_FILE):
+        return set()
+    return {l.split("#")[0].strip() for l in open(DONE_FILE) if l.split("#")[0].strip()}
 
 
 def hand_edited():
@@ -88,12 +100,14 @@ def _gd_perks():
 
 def targets():
     hand = hand_edited()
+    done = done_keys()
     out = []
 
     def add(t):
         t.setdefault("snap", t["kind"] != "scene")
         t["hand"] = t.get("dest", "") in hand
         key = t.get("key", t.get("dest"))
+        t["done"] = key in done
         t["batch"] = "A (test set: do these first)" if key in TEST else t["batch"]
         out.append(t)
 
@@ -105,7 +119,7 @@ def targets():
     have = set(files)
     for rel in sorted(files):
         top, name = rel.split("/")[0], os.path.basename(rel)
-        if top in SKIP_DIRS or (top == rel and name.startswith(SKIP_TOP)) or "leviathan" in rel:
+        if top in SKIP_DIRS or (top != rel and top not in KNOWN_DIRS) or (top == rel and name.startswith(SKIP_TOP)) or "leviathan" in rel:
             continue
         if name.endswith("_glow.png") or name.startswith(BAKED):
             continue
@@ -183,6 +197,12 @@ def targets():
                 add(dict(t, kind="prop", batch="K (rocks, ores and effects)"))
             continue
         if top == "story":
+            if w >= 320:
+                add(dict(t, kind="scene", batch="N (skies, title, cutscene pictures)",
+                         name="a cutscene board seen from the Observation Lounge: the young Starborn, a living space storm of green "
+                              "cloud, beside the stars and a distant galaxy, " + ("raging, lit by forks of lightning" if "wild" in name
+                                                                                   else "calm now, its lightning faint, the clouds settling")))
+                continue
             if name.endswith("_march.png"):
                 add(dict(t, kind="sheet", cols=4, rows=1, batch="L (creatures and story figures)", name=name[:-11].replace("_", " ") + " walking, 4 frames"))
             else:

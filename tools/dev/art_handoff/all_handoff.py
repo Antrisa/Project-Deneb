@@ -1,11 +1,15 @@
-"""Builds the ChatGPT handoff for all remaining art (5 Dec 2026).
+"""Builds the ChatGPT handoff for all remaining art (5 Dec 2026; round 2, 8 Dec 2026).
 
     python3 tools/dev/art_handoff/all_handoff.py [out.zip]
 
-The pack: README.md (docs/ALL_ART_HANDOFF.md), PROMPTS.md (one prompt per picture, by batch), refs/ (each picture
-as it is now, enlarged on magenta), the master palette, and returns/. What comes back goes through all_import.py.
+The pack: README.md (docs/ALL_ART_HANDOFF.md), PROMPTS.md (one prompt per picture, by batch), INDEX.csv (every
+picture left, by batch), DONE.md (what's already redrawn, so ChatGPT leaves it alone), refs/ (each picture as it is
+now, enlarged on magenta), the master palette, and returns/. What comes back goes through all_import.py.
+
+Round 2 (8 Dec): Zachary lost the ChatGPT chat after batches 01-18. Pictures listed in done.txt are left out, and
+the batches carry on from 19 in tens, like ChatGPT's own, grouped by kind (floors, map tiles, props...).
 """
-import io, os, sys, zipfile
+import csv, io, os, sys, zipfile
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from all_art import ROOT, ART, PAL, targets, reference
@@ -107,17 +111,48 @@ def refpic(t):
     return out
 
 
-T = targets()
+FIRST_BATCH = 19                                               # ChatGPT's round 1 was batches 01-18
+PER_BATCH = 10
+GROUP = {"B": "Floors, walls and roofs", "C": "Map tiles and set dressing", "D1": "Station props a-l", "D2": "Station props m-z",
+         "E": "Props in the areas", "F": "Store fronts, mess hall and museum", "G1": "Item icons", "G2": "Item icons",
+         "G3": "Item icons", "H": "Perk icons", "I": "Crops and farm", "J": "Tools and weapons", "K": "Rocks, ores and effects",
+         "L": "Creatures and story figures", "M": "UI", "N": "Skies, title and cutscene pictures",
+         "O": "Animated machines (stills)"}
+
+ALL = targets()
+DONE = [t for t in ALL if t["done"]]
+T = []                                                         # what's left, renumbered in batches of ten
+n = FIRST_BATCH
+for g in sorted({t["batch"].split(" ")[0] for t in ALL if not t["done"]}, key=lambda g: [t["batch"].split(" ")[0] for t in ALL].index(g)):
+    left = [t for t in ALL if not t["done"] and t["batch"].split(" ")[0] == g]
+    chunks = [left[i:i + PER_BATCH] for i in range(0, len(left), PER_BATCH)]
+    for i, chunk in enumerate(chunks):
+        name = GROUP[g] + (" (%d of %d)" % (i + 1, len(chunks)) if len(chunks) > 1 else "")
+        if all(t["hand"] for t in chunk):
+            name += ", artist's own art: optional"
+        for k, t in enumerate(chunk):
+            T.append(dict(t, batch="%02d: %s" % (n, name), num=n, num_name=name, pos=k + 1))
+        n += 1
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     z.write(os.path.join(ROOT, "docs", "ALL_ART_HANDOFF.md"), "README.md")
     b = io.BytesIO(); swatch().save(b, "PNG"); z.writestr("palette/echo_landing_palette.png", b.getvalue())
     z.writestr("palette/echo_landing_palette.hex", "\n".join(h for r in PAL.values() for h in r) + "\n")
     z.writestr("palette/echo_landing_palette.gpl", "GIMP Palette\nName: Echo Landing\nColumns: 5\n#\n" + "\n".join(
         "%3d %3d %3d %s_%d" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), n, i) for n, r in PAL.items() for i, h in enumerate(r)) + "\n")
-    md = ["# Echo Landing: one prompt per picture (all remaining art)\n",
+    idx = io.StringIO(); w = csv.writer(idx)
+    w.writerow(["batch", "batch_name", "number", "name", "kind", "width", "height", "game_path", "atlas_slot", "return_file", "artist_own_art"])
+    for t in T:
+        w.writerow([t["num"], t["num_name"], t["pos"], t["name"], t["kind"], t["w"], t["h"],
+                    "art/" + t["dest"] if t["kind"] not in ("icon", "atlas") else "art/" + t["atlas"], t.get("slot", ""), t["file"],
+                    "yes" if t["hand"] else ""])
+    z.writestr("INDEX.csv", idx.getvalue())
+    z.writestr("DONE.md", "# Already redrawn: leave these alone (%d pictures)\n\nRedrawn in round 1 (ChatGPT's batches 01-18), the story art pack "
+               "and the space art pack. They're not in PROMPTS.md. If one of these comes back anyway, it still imports.\n\n" % len(DONE) +
+               "\n".join("- `%s`" % t["file"] for t in sorted(DONE, key=lambda t: t["file"])) + "\n")
+    md = ["# Echo Landing: one prompt per picture (all remaining art, round 2)\n",
           "Attach to every prompt: `palette/echo_landing_palette.png` and that picture's reference from `refs/` (skies and the title: the reference only). "
           "Save what ChatGPT gives you as `returns/<file name>` (the name in each heading). **(artist's own art)** marks pictures the artist painted by hand: "
-          "redo those only if you want to. See README.md.\n"]
+          "redo those only if you want to. Batches 01-18 are done (see DONE.md); these carry on from batch 19. See README.md.\n"]
     batch = None
     counts = {}
     for t in T:
@@ -132,4 +167,4 @@ with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("PROMPTS.md", "\n".join(md))
     z.writestr("returns/PUT_CHATGPT_PICTURES_HERE.txt",
                "Save each picture here with the file name from PROMPTS.md (e.g. lunar__bench.png, icon__iron_ore.png, tile__010.png).\n")
-print("%s: %d pictures in %d batches" % (OUT, len(T), len(counts)))
+print("%s: %d pictures left in %d batches (%d-%d); %d already done" % (OUT, len(T), len(counts), FIRST_BATCH, n - 1, len(DONE)))
