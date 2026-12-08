@@ -17,6 +17,7 @@ extends CanvasLayer
 const ShipData = preload("res://scripts/ship_data.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
 const Cards = preload("res://scripts/space_cards.gd")       # (the drones' pictures, 7 Dec)
+const ShipRuns = preload("res://scripts/ship_runs.gd")     # (what a stop's hazard does, for its tag, 8 Dec)
 
 # Page layout (768 x 432 page; see ui/ship_screen.gd).
 # The page fills the window (ShipScreen.fill; Zachary, 22 Nov: "we need all the space we can get for co op later"),
@@ -26,7 +27,7 @@ var MY_WIN := Rect2(53, 75, 388, 218)        # your ship's window
 var FOE_WIN := Rect2(447, 75, 268, 218)      # theirs
 var PARTNER_WIN := Rect2()                   # co-op: your partner's ship, under yours
 var SCENE_WIN := Rect2(53, 75, 662, 218)     # all the windows together: the one view of space behind them
-const FOE_HEAD := 44.0                       # the top of their window: name, hull, shields
+const FOE_HEAD := 26.0                       # the top of their window: name, hull, shields (44 until 8 Dec)
 const TAB_H := 10.0                          # the TARGET tab over their panel (8 Dec)
 const EDGE := 12.0                           # the page's margin inside the case
 var shift_left := Vector2.ZERO               # the reactor and weapons panels, and the status line
@@ -263,6 +264,8 @@ var e_flee := -1.0                 # their fold drive charging to escape, 0..100
 var hazard := ""                   # "asteroids", "flare", "nebula", "ion_storm" or ""
 var backdrop_tex: Texture2D = null  # the scene behind both ship windows (art/ships/backdrops, fight["backdrop"])
 var hazard_t := 0.0
+var hazard_rect := Rect2()          # where the title row names it (_paint_hazard_tag), for its hover words
+const HAZARD_NAME := {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}
 var augments: Array = []
 var e_sys := {}
 var e_layers := 0
@@ -3868,7 +3871,8 @@ func _paint_person(ship: Dictionary, xf: Transform2D, k: float, c: Dictionary, k
 	var s := screen
 	var cpos: Vector2 = xf * (c["pos"] as Vector2)
 	if picked:
-		s.ring(cpos, 4.5 * k, GOOD)
+		# picked (8 Dec, later: square corners round them, not a ring)
+		_brackets(Rect2(cpos - Vector2(5.0, 6.0) * k, Vector2(10.0, 12.0) * k), GOOD, maxf(2.0, 2.5 * k), maxf(1.0, roundf(k * 0.5)))
 	if kind == "boarding_drone" and not crew_texes.has(kind):
 		# the boarding drone aboard is a robot boarder, drawn from its crew sheet like anyone (Zachary: "should look
 		# kinda like a person or humanid robot once it enters the ship"). Without the sheet: the drone itself,
@@ -4074,8 +4078,9 @@ func _layout_page() -> void:
 func _paint() -> void:
 	_layout_page()
 	_fit_ships()
-	screen.case_fill("In combat", ShipScreen.PIP_RED)
+	screen.case_fill("")             # (no IN COMBAT tag, 8 Dec: the corner names the stop's hazard, _paint_strip)
 	_paint_strip()
+	_paint_hazard_tag()
 	_paint_space(SCENE_WIN)
 	_paint_my_window()
 	if coop:
@@ -4125,6 +4130,23 @@ func _paint_strip() -> void:
 	if not story:
 		s.rect(Rect2(jr.position + Vector2(2, 2), Vector2(floorf((jr.size.x - 4.0) * fold / 100.0), jr.size.y - 4.0)), Color("f0d4b9"))
 	s.text_center(cx, jr.position.y + 6, "NO JUMP THIS FLIGHT" if story else "FOLD DRIVE %d%%" % int(fold), "micro", MUTED)
+
+
+# The title row's right end (8 Dec, later: it said IN COMBAT): the stop's hazard while the fight's on, if there is
+# one, gold with a square; hovering it says what it does (on the tag at the foot of the space view).
+func _paint_hazard_tag() -> void:
+	var s := screen
+	hazard_rect = Rect2()
+	if hazard == "" or result != "":
+		return
+	var words: String = str(HAZARD_NAME.get(hazard, hazard.to_upper()))
+	var w: float = float(s.width(words, "micro"))
+	hazard_rect = Rect2(s.page.x - 26.0 - w, 10, w + 14.0, 16)
+	s.rect(Rect2(hazard_rect.position.x + 2, 16, 5, 5), GOLD)
+	s.outline(Rect2(hazard_rect.position.x + 2, 16, 5, 5), Color("8a6a1e"))
+	s.text(hazard_rect.position.x + 12, 12, words, "micro", OCHRE)
+	if s.hovering(hazard_rect):
+		s.outline(hazard_rect, ORANGE)
 
 
 # The one view of space behind every ship (8 Dec): the backdrop across the whole battle area, with a thin rim.
@@ -4541,6 +4563,20 @@ func _ion_left(systems: Dictionary, sname: String, mine: bool) -> float:
 	return clampf(part, 0.0, 1.0)
 
 
+# Corner marks round a box: an L at each corner, arm long and th thick (the aim on a room, a picked crewmate).
+func _brackets(r: Rect2, col: Color, arm: float, th: float) -> void:
+	var s := screen
+	var a: float = minf(arm, minf(r.size.x, r.size.y) / 2.0)
+	for corner in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+		var c: Vector2 = corner
+		var dx: float = 1.0 if c.x == r.position.x else -1.0
+		var dy: float = 1.0 if c.y == r.position.y else -1.0
+		var x0: float = c.x if dx > 0.0 else c.x - th
+		var y0: float = c.y if dy > 0.0 else c.y - th
+		s.rect(Rect2(x0 if dx > 0.0 else c.x - a, y0, a, th), col)
+		s.rect(Rect2(x0, y0 if dy > 0.0 else c.y - a, th, a), col)
+
+
 # Project the visible units once per deck, using the same side and shake as the ship.
 func _cutaway_occupants(mine: bool, xf: Transform2D) -> PackedVector2Array:
 	var centers := PackedVector2Array()
@@ -4670,34 +4706,37 @@ func _paint_foe_window() -> void:
 	if _foe_column():
 		_paint_foe_column()
 	else:
+		# two lines (8 Dec, later: it was a 44-px band, now the ship gets that room): the name, and HOSTILE or
+		# how far their fold drive is when they're running; the hull's pips and the shields' squares, then their
+		# evasion and crew. Ivan's overcharging cannon is a gold line under the pips.
 		var x0: float = FOE_WIN.position.x + 11
 		var y0: float = FOE_WIN.position.y + TAB_H
-		s.text_fit(x0, y0 + 6, 150, str(foe.get("name", "")).to_upper(), "label", Color("f0e6d0"))
-		var step: float = minf(7.0, floorf(150.0 / maxf(1.0, float(e_hull_max))))
-		s.pips(x0, y0 + 25, e_hull_max, e_hull, step - 2.0, 9.0, 2.0, Color("c9a46a"), Color("5a524c"), Color("3a2a22"), Color("6e625a"))
-		var shield_x: float = x0 + e_hull_max * step + 6.0
-		for i in range(_layers_of(e_sys)):
-			var c := Vector2(shield_x + 4.5 + i * 12, y0 + 29.5)
-			s.circle(c, 4.5, ShipScreen.SHIELD if i < e_layers else Color("5a524c"))
-			s.ring(c, 4.5, Color("3f6a78"))
 		var right: float = FOE_WIN.end.x - 11
 		var out: String = str(foe_out[foe_at]) if not foes.is_empty() else ""      # (two ships: out of the fight)
-		s.text_right(right, y0 + 7, {"destroyed": "DESTROYED", "crew": "CREW DOWN"}.get(out, "HOSTILE"), "micro",
-				ShipScreen.HOSTILE_TEXT if out == "" else Color("c8b8a8"))
-		s.text_right(right, y0 + 19, "EVASION %d%%" % _enemy_evasion(), "micro", Color("c8b8a8"))
-		s.text_right(right, y0 + 31, "CREW %d" % e_crew, "micro", Color("c8b8a8"))
+		var state: String = {"destroyed": "DESTROYED", "crew": "CREW DOWN"}.get(out, "HOSTILE")
+		var state_col: Color = ShipScreen.HOSTILE_TEXT if out == "" else Color("c8b8a8")
+		if e_flee >= 0.0 and result == "" and out == "":
+			state = "FOLD DRIVE %d%%" % int(e_flee)
+			state_col = GOLD
+		var state_w: float = float(s.width(state, "micro"))
+		s.text_right(right, y0 + 4, state, "micro", state_col)
+		s.text_fit(x0, y0 + 2, right - x0 - state_w - 8.0, str(foe.get("name", "")).to_upper(), "label", Color("f0e6d0"))
+		var step: float = minf(7.0, floorf(120.0 / maxf(1.0, float(e_hull_max))))
+		var gap: float = 2.0 if step >= 5.0 else 1.0
+		s.pips(x0, y0 + 16, e_hull_max, e_hull, maxf(1.0, step - gap), 6.0, gap, Color("c9a46a"), Color("5a524c"), Color("3a2a22"), Color("6e625a"))
+		var shield_x: float = x0 + e_hull_max * step + 5.0
+		for i in range(_layers_of(e_sys)):
+			var sq := Rect2(shield_x + i * 8.0, y0 + 16, 6, 6)
+			s.rect(sq, ShipScreen.SHIELD if i < e_layers else Color("5a524c"))
+			s.outline(sq, Color("3f6a78"))
+		s.text_right(right, y0 + 14, "EVASION %d%%   CREW %d" % [_enemy_evasion(), e_crew], "micro", Color("c8b8a8"))
 		if overcharged:
 			for w in e_weapons:
 				if str(w["id"]) == "ivan_cannon":
 					var full: float = float(ShipData.WEAPONS["ivan_cannon"]["charge"])
-					s.rect(Rect2(x0, y0 + 38, 150, 3), Color("3c2a1e"))
-					s.rect(Rect2(x0, y0 + 38, 150.0 * float(w["charge"]) / full, 3), GOLD)
-		if e_flee >= 0.0 and result == "":
-			s.text(x0, y0 + 37, "FOLD DRIVE", "micro", GOLD)
-			s.rect(Rect2(x0 + 60, y0 + 40, 90, 3), Color("3c2a1e"))
-			s.rect(Rect2(x0 + 60, y0 + 40, 90.0 * e_flee / 100.0, 3), GOLD)
-		if hazard != "" and result == "" and foe_at == 0:
-			s.text_right(right, y0 + 43, {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}.get(hazard, ""), "micro", GOLD)
+					var bar_w: float = e_hull_max * step - gap
+					s.rect(Rect2(x0, y0 + 23, bar_w, 2), Color("3c2a1e"))
+					s.rect(Rect2(x0, y0 + 23, bar_w * float(w["charge"]) / full, 2), GOLD)
 	var destroyed: bool = e_hull <= 0
 	if break_t >= 0.0:
 		if result != "done":
@@ -4766,8 +4805,6 @@ func _paint_foe_column() -> void:
 		s.rect(Rect2(x0, y + 11.0, w, 3), Color("3c2a1e"))
 		s.rect(Rect2(x0, y + 11.0, w * e_flee / 100.0, 3), GOLD)
 		y += 17.0
-	if hazard != "" and result == "" and foe_at == 0:
-		s.text(x0, y, {"asteroids": "ASTEROIDS", "flare": "SOLAR FLARES", "nebula": "NEBULA", "ion_storm": "ION STORM"}.get(hazard, ""), "micro", GOLD)
 
 
 func _paint_enemy() -> void:
@@ -4855,17 +4892,26 @@ func _paint_enemy() -> void:
 			var hp_bar := Rect2(cpos + Vector2(-4, 4) * k, Vector2(8.0 * k, maxf(1.0, k)))
 			s.rect(hp_bar, Color("3c2020"))
 			s.rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * float(c["hp"]) / CREW_HP, hp_bar.size.y)), GOOD)
-	# where your weapons are aimed
+	# where your weapons are aimed (8 Dec, later: FTL-style, no ring): red corners round the room, and a red tab
+	# at its top-left corner with each weapon's number aimed there
+	var aimed := {}
 	for i in range(weapons.size()):
 		var tid: String = str(weapons[i]["target"])
 		if tid == "" or int(weapons[i].get("foe", 0)) != foe_at:
 			continue
-		var at: Vector2 = xf * _room_center(false, tid)
-		var r: float = (6.0 + i * 2.0) * k
-		s.ring(at, r, BAD)
-		s.line(at + Vector2(-r - 3, 0), at + Vector2(r + 3, 0), BAD, 1.0)
-		s.line(at + Vector2(0, -r - 3), at + Vector2(0, r + 3), BAD, 1.0)
-		s.text(at.x + r + 1, at.y - r - 10, str(i + 1), "micro", BAD)
+		if not aimed.has(tid):
+			aimed[tid] = []
+		aimed[tid].append(i + 1)
+	for tid in aimed:
+		var room: Dictionary = _room(foe["rooms"], str(tid))
+		if room.is_empty():
+			continue
+		var rr: Rect2 = (xf * (room["rect"] as Rect2)).abs()
+		_brackets(rr.grow(-1.0), BAD, maxf(3.0, 3.0 * k), maxf(1.0, roundf(k * 0.5)))
+		var words: String = " ".join(PackedStringArray((aimed[tid] as Array).map(func(n): return str(n))))
+		var tab := Rect2(rr.position + Vector2(1, 1), Vector2(s.width(words, "micro") + 6.0, 10))
+		s.rect(tab, BAD)
+		s.text(tab.position.x + 3, tab.position.y, words, "micro", Color("fff2ea"))
 
 
 # The bubble round a ship: its middle and half-size on the page.
@@ -5361,7 +5407,8 @@ func _paint_weapons() -> void:
 		if str(w["id"]) == "":
 			s.frame(card, Color("ece9e0"))
 			s.text(card.position.x + 6, card.position.y + 4, "%d  Empty slot" % (i + 1), "label", MUTED)
-			s.text(card.position.x + 6, card.position.y + 33, "BUY OR SALVAGE ONE", "micro", MUTED)
+			if s.hovering(card):
+				hover_weapon = i               # (the tag says how to fill it)
 			continue
 		var data: Dictionary = ShipData.WEAPONS[w["id"]]
 		var full: float = _full_charge(w, data)
@@ -5383,29 +5430,43 @@ func _paint_weapons() -> void:
 			s.rect(Rect2(bar.position.x + bar.size.x * k / float(data["stages"]) - 0.5, bar.position.y, 1, bar.size.y), INK)
 		if int(w.get("chain_n", 0)) > 0:
 			s.text_right(bar.end.x, bar.position.y - 9, "CHAIN x%d" % (int(w["chain_n"]) + 1), "micro", OCHRE)
-		var note := "OFF - CLICK TO POWER"
-		if on:
-			note = "READY - CLICK TO AIM" if charged else "CHARGING"
-			if not bool(powered[i]):
-				note = "NEEDS %d POWER" % cost
-			elif selected == i:
-				note = ("AIM: CLICK WHICH WAY" if beam_start.x >= 0.0 else "AIM: CLICK WHERE IT STARTS") if str(data.get("type", "")) == "beam" \
-						else "AIM: CLICK A ROOM"
-			elif str(w["target"]) != "":
-				note = "AIMED"
-			if data.has("stages") and bool(powered[i]) and selected != i:
-				var stages: int = int(data["stages"])
-				if loaded >= stages:
-					note = "%d LOADED - AIM TO FIRE ALL" % stages if str(w["target"]) == "" else "FIRING %d" % stages
-				elif loaded >= 1:
-					note = "%d LOADED - AIM TO FIRE, OR WAIT" % loaded if str(w["target"]) == "" else "AIMED - WAITING FOR %d" % mini(int(w.get("want", stages)), stages)
-			if int(data.get("ammo", 0)) > 0 and int(world.missiles) < int(data["ammo"]):
-				note = "NO MISSILES LEFT"
+		var note: String = str(_weapon_note(i, bool(powered[i]))[0])
 		s.text_fit(card.position.x + 6, card.position.y + 33, card.size.x - 12, note, "micro", OCHRE if charged and on else MUTED)
 		if s.hovering(card) and selected != i:
 			s.outline(card, ORANGE)
 			hover_weapon = i
 		s.hit("weapon/%d" % i, card)
+
+
+# What a weapon's card says, a word or two (8 Dec, later: "READY - CLICK TO AIM" and the like crowded the cards),
+# and the longer words for the tag at the foot of the space view while the pointer is on the card: [short, long].
+func _weapon_note(i: int, powered: bool) -> Array:
+	var w: Dictionary = weapons[i]
+	var data: Dictionary = ShipData.WEAPONS[w["id"]]
+	var loaded: int = _loaded(w, data)
+	var aimed: bool = str(w["target"]) != ""
+	var cost: int = int(data["power"])
+	if not bool(w["on"]):
+		return ["OFF", "Off: click it to power it up."]
+	if int(data.get("ammo", 0)) > 0 and int(world.missiles) < int(data["ammo"]):
+		return ["NO MISSILES", "No missiles left to fire."]
+	if not powered:
+		return ["NO POWER", "Needs %d power: click it, or free some in the Reactor." % cost]
+	if selected == i:
+		return ["AIMING", ""]
+	if data.has("stages"):
+		var stages: int = int(data["stages"])
+		if loaded >= stages:
+			return ["FIRING", ""] if aimed else ["%d LOADED" % stages, "%d loaded: click it, then a room, to fire them all." % stages]
+		if loaded >= 1:
+			var want: int = mini(int(w.get("want", stages)), stages)
+			return ["WAITING", "Aimed: it fires when %d are loaded." % want] if aimed \
+					else ["%d LOADED" % loaded, "%d loaded: aim now to fire it, or wait for more." % loaded]
+	if aimed:
+		return ["AIMED", "Aimed: Autofire keeps firing at that room." if autofire else "Aimed: it fires as soon as it's charged."]
+	if loaded >= 1:
+		return ["READY", "Ready: click it, then a room on their ship."]
+	return ["CHARGING", ""]
 
 
 # The panel at the bottom right (8 Dec: it was the crew's, who are in the column by your ship now): the drone
@@ -5464,8 +5525,6 @@ func _paint_aboard() -> void:
 	if not repair_drone and list.is_empty():
 		s.text(572, 326, "NO DRONE BAY", "micro", MUTED)
 		s.text_fit(572, 339, 136, "Freya can fit one at her bench.", "micro", MUTED)
-	elif repair_drone and not crew_mode and y <= 352.0:
-		s.text(572, 366, "D DRONE   ESC CANCEL", "micro", MUTED)
 
 
 # The boarding pods' tabs, FTL-style, beside the pods' bars in the Reactor (8 Dec): launch (a crewmate and an
@@ -5637,10 +5696,17 @@ func _paint_status() -> void:
 				% str(ShipData.WEAPONS[weapons[selected]["id"]]["name"])
 	elif selected >= 0:
 		line = "Click a room on their ship to aim the %s." % str(ShipData.WEAPONS[weapons[selected]["id"]]["name"])
-	elif hover_weapon >= 0 and hover_weapon < weapons.size() and str(weapons[hover_weapon]["id"]) != "":
+	elif hazard_rect.size.x > 0.0 and s.hovering(hazard_rect):
+		line = "An ion storm, but Jorvik's stabilizer keeps your reactor whole." if hazard == "ion_storm" \
+				and bool(fight.get("stabilizer", false)) else str(ShipRuns.HAZARD_ABOUT.get(hazard, ""))
+	elif hover_weapon >= 0 and hover_weapon < weapons.size() and str(weapons[hover_weapon]["id"]) == "":
+		line = "An empty slot: buy or salvage a weapon to fill it."
+	elif hover_weapon >= 0 and hover_weapon < weapons.size():
 		var hw: Dictionary = ShipData.WEAPONS[weapons[hover_weapon]["id"]]
 		var odds: String = ShipData.effect_words(hw)
-		line = "%s: %s" % [str(hw["name"]), str(hw.get("about", ""))] + ("   (%s)" % odds.to_lower() if odds != "" else "")
+		var how: String = str(_weapon_note(hover_weapon, bool(_powered_weapons()[hover_weapon]))[1])
+		line = (how + "   " if how != "" else "") + "%s: %s" % [str(hw["name"]), str(hw.get("about", ""))] \
+				+ ("   (%s)" % odds.to_lower() if odds != "" else "")
 	if line != "":
 		# a tag at the foot of the space view
 		var w: float = minf(SCENE_WIN.size.x - 24.0, float(s.width(line, "label")) + 16.0)
