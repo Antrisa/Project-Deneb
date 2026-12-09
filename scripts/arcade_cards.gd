@@ -166,6 +166,11 @@ var theirs: Array = []
 var hidden := true
 var stake := 0
 var doubled := false
+# Split (Zachary, 9 Dec, holding 7 and 7: "no split option?"): a pair becomes two hands, each for the bet. You play
+# the first, end your turn, play the second, end your turn; then the dealer plays once against both.
+var split_wait: Array = []      # the second hand, waiting while you play the first
+var split_first := {}           # the first hand once it's played: {"cards", "stake", "doubled"}
+var split_stake := 0            # the bet each hand started on
 var warded := false
 var nudged := false
 var peeked := false
@@ -200,7 +205,7 @@ func _init(h) -> void:
 
 
 func hint() -> String:
-	return "H HIT   S END TURN   D DOUBLE   1-5 SPELLS   ESC LEAVE"
+	return "H HIT   S END TURN   D DOUBLE   P SPLIT   1-5 SPELLS   ESC LEAVE"
 
 
 func _fresh_run() -> void:
@@ -264,7 +269,7 @@ func _dealer_limit() -> int:
 # see your hand, and draws until she has it beaten.
 func _dealer_hits(t: int) -> bool:
 	if has("kelpie"):
-		var target: int = mini(_my_total(), _dealer_limit())
+		var target: int = mini(_to_beat(), _dealer_limit())
 		return t < target or (t == target and has("fox") and t < _dealer_limit())
 	return t < 17
 
@@ -311,6 +316,16 @@ func total(hand: Array, lim: int = 21) -> int:
 	if aces > 0 and sum + 10 <= lim:
 		sum += 10
 	return sum
+
+
+# The best total you're standing on (after a split: the better of the two hands that isn't over).
+func _to_beat() -> int:
+	var best := 0
+	for h in [mine, split_first.get("cards", [])]:
+		var t := total(h, _limit())
+		if t <= _limit():
+			best = maxi(best, t)
+	return best
 
 
 func _my_total() -> int:
@@ -371,6 +386,8 @@ func _to_bet() -> void:
 	theirs.clear()
 	queue.clear()
 	glam_extra.clear()
+	split_wait = []
+	split_first = {}
 	hag_took = ""
 	message = ""
 	phase = "bet"
@@ -405,6 +422,8 @@ func _deal() -> void:
 	house.shuffle()
 	hidden = true
 	doubled = false
+	split_wait = []
+	split_first = {}
 	warded = false
 	nudged = false
 	peeked = false
@@ -557,27 +576,57 @@ func _run(action: String) -> void:
 			_finish()
 
 
-func _finish() -> void:
+# How the hand in `mine` comes out against the dealer: [win / lose / push, why, did you bust].
+func _outcome() -> Array:
 	var dl := _dealer_limit()
 	var me := _my_total()
 	var them := total(theirs, dl)
-	dealer_bust = them > dl
+	if me > _limit():
+		return ["lose", "Bust at %d." % me, true]
 	if has("toad") and mine.size() >= 5:
-		_settle("win", "Five cards: the Toad calls it.")
-	elif hag_took == "toad" and theirs.size() >= 5 and them <= dl:
-		_settle("lose", "Five cards for the Hag: your Toad calls it for her.")
-	elif them > dl:
-		_settle("win", "%s busts with %d." % [_name(), them])
-	elif me > them:
-		_settle("win", "%d beats %d." % [me, them])
-	elif me < them:
-		_settle("lose", "%d loses to %d." % [me, them])
-	elif has("fox"):
-		_settle("win", "%d all. The Fox takes ties." % me)
-	elif hag_took == "fox":
-		_settle("lose", "%d all. The Hag has your Fox: ties are hers." % me)
-	else:
-		_settle("push", "%d all: a push." % me)
+		return ["win", "Five cards: the Toad calls it.", false]
+	if hag_took == "toad" and theirs.size() >= 5 and them <= dl:
+		return ["lose", "Five cards for the Hag: your Toad calls it for her.", false]
+	if them > dl:
+		return ["win", "%s busts with %d." % [_name(), them], false]
+	if me > them:
+		return ["win", "%d beats %d." % [me, them], false]
+	if me < them:
+		return ["lose", "%d loses to %d." % [me, them], false]
+	if has("fox"):
+		return ["win", "%d all. The Fox takes ties." % me, false]
+	if hag_took == "fox":
+		return ["lose", "%d all. The Hag has your Fox: ties are hers." % me, false]
+	return ["push", "%d all: a push." % me, false]
+
+
+func _finish() -> void:
+	var dl := _dealer_limit()
+	dealer_bust = total(theirs, dl) > dl
+	if split_first.is_empty():
+		var o: Array = _outcome()
+		_settle(str(o[0]), str(o[1]), false, bool(o[2]))
+		return
+	# two hands against the one dealer hand: each is paid on its own, and the line shows both
+	phase = "result"
+	hidden = false
+	queue.clear()
+	dice_wait.clear()
+	var second := {"cards": mine, "stake": stake, "doubled": doubled}
+	var before := gold
+	var won := false
+	var words: Array = []
+	for h in [split_first, second]:
+		mine = h["cards"]
+		stake = int(h["stake"])
+		doubled = bool(h["doubled"])
+		var o: Array = _outcome()
+		_pay(str(o[0]), str(o[1]), false, bool(o[2]))
+		won = won or str(o[0]) == "win"
+		words.append({"win": "wins", "lose": "loses", "push": "pushes"}[str(o[0])])
+	won_last = won
+	message = "First hand %s, second %s.  %s%d gold" % [words[0], words[1], "+" if gold >= before else "", gold - before]
+	_settle_end()
 
 
 func _settle(how: String, why: String, natural: bool = false, bust: bool = false) -> void:
@@ -586,6 +635,12 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 	queue.clear()
 	dice_wait.clear()
 	won_last = how == "win"
+	_pay(how, why, natural, bust)
+	_settle_end()
+
+
+# Pay (or take) one hand's bet: the hand in `mine`, on `stake`.
+func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 	if how == "win":
 		var base: int = stake
 		if natural:
@@ -608,6 +663,7 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 			bonus += 2
 		if tithed:
 			bonus += 3
+			tithed = false               # (once: a split pays two hands)
 		gold += base + bonus
 		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
@@ -634,6 +690,10 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 			host.sfx("deny")
 	else:
 		message = why
+
+
+# The end of a game, once its hand (or both hands) are paid: the wager, and whether you're out of gold.
+func _settle_end() -> void:
 	var end_note := _wager_end()
 	if end_note != "":
 		message += "  " + end_note
@@ -768,16 +828,62 @@ func _act() -> bool:
 func _stand() -> void:
 	if phase != "turn":
 		return
-	if _my_total() > _limit():
-		_settle("lose", "Bust at %d." % _my_total(), false, true)
+	if not split_wait.is_empty():
+		# the first hand is done (over or not): put it aside and play the second
+		split_first = {"cards": mine, "stake": stake, "doubled": doubled}
+		mine = split_wait
+		split_wait = []
+		stake = split_stake
+		doubled = false
+		peeked = false
+		message = "Now your second hand."
+		_draw_mine()
+		_bust_check()
 		return
+	if _my_total() > _limit():
+		if split_first.is_empty():
+			_settle("lose", "Bust at %d." % _my_total(), false, true)
+			return
+		if total(split_first["cards"], _limit()) > _limit():
+			_finish()                    # both hands over: nothing for the dealer to play
+			return
 	phase = "dealer"
 	queue.append([0.3, "reveal"])
 
 
 func _can_double() -> bool:
 	return phase == "turn" and _my_total() <= _limit() and (mine.size() == 2 or has("wren")) and not doubled and (dealer != "winter_king" or actions > 0) \
-		and gold >= stake * 2 + (1 if has("redcap") else 0)
+		and gold >= stake * 2 + _other_stake() + (1 if has("redcap") else 0)
+
+
+# What the other hand of a split has riding on it.
+func _other_stake() -> int:
+	if not split_wait.is_empty():
+		return split_stake
+	return int(split_first.get("stake", 0))
+
+
+# A split needs your first two cards to be a plain pair (same rank), and the gold to cover a second bet. Once a game.
+func _can_split() -> bool:
+	if phase != "turn" or mine.size() != 2 or doubled or not split_wait.is_empty() or not split_first.is_empty():
+		return false
+	for c in mine:
+		if bool(c["star"]) or bool(c.get("die", false)) or c.has("opts"):
+			return false
+	return int(mine[0]["rank"]) == int(mine[1]["rank"]) and gold >= stake * 2 and (dealer != "winter_king" or actions > 0)
+
+
+func _split() -> void:
+	if not _can_split():
+		return
+	_act()
+	split_stake = stake
+	split_wait = [mine.pop_back()]
+	peeked = false
+	message = "Split: two hands, %d on each. This is the first." % stake
+	host.sfx("page_turn", 1.2, -4.0)
+	_draw_mine()
+	_bust_check()
 
 
 func _double() -> void:
@@ -1219,6 +1325,7 @@ func press(id: String) -> void:
 	if id == "hit": _hit()
 	elif id == "stand": _stand()
 	elif id == "double": _double()
+	elif id == "split": _split()
 	elif id == "next": _after_game()
 	elif id.begins_with("bet/"): _bet(id.substr(4).to_int())
 	elif id.begins_with("wager/"):
@@ -1280,6 +1387,7 @@ func key(code: int) -> void:
 		KEY_H: _hit()
 		KEY_S: _stand()
 		KEY_D: _double()
+		KEY_P: _split()
 		KEY_SPACE, KEY_ENTER:
 			if phase == "result": _after_game()
 			elif phase == "over": _fresh_run()
@@ -1356,13 +1464,22 @@ func draw(area: Rect2) -> void:
 		var bet := "BET %d%s%s%s" % [stake, "  WARD" if warded else "", "  TITHE" if tithed else "",
 			("  +" + str(WAGERS[wager_on][0]).to_upper()) if wager_paid > 0 else ""]
 		_tag(Vector2(px - 12 - host.width(bet, "micro"), py + 14), bet, host.SCREEN_TEXT)
+	# the other hand of a split, off to the right: waiting its turn, or already played
+	var other: Array = split_wait if not split_wait.is_empty() else split_first.get("cards", [])
+	if not other.is_empty() and other != mine:
+		var ox := px + mine.size() * 34 + 44
+		for i in other.size():
+			_draw_card(other[i], Vector2(ox + i * 20, py), false)
+		var ot := total(other, _limit())
+		_tag(Vector2(ox, py - 13), ("NEXT HAND" if not split_wait.is_empty() else "FIRST HAND %d" % ot), host.RED if ot > _limit() else host.SCREEN_TEXT)
 	var by := felt.end.y - 30
 	var bx := felt.position.x + 8
 	if phase == "turn":
 		var can_hit: bool = not doubled and _my_total() <= _limit()
-		host.button("hit", Rect2(bx, by, 52, 20), "Hit  H", can_hit, can_hit)
-		host.button("stand", Rect2(bx + 55, by, 78, 20), "End turn  S", not can_hit)
-		host.button("double", Rect2(bx + 136, by, 70, 20), "Double  D", false, _can_double())
+		host.button("hit", Rect2(bx, by, 48, 20), "Hit  H", can_hit, can_hit)
+		host.button("stand", Rect2(bx + 51, by, 76, 20), "End turn  S", not can_hit)
+		host.button("double", Rect2(bx + 130, by, 66, 20), "Double  D", false, _can_double())
+		host.button("split", Rect2(bx + 199, by, 54, 20), "Split  P", false, _can_split())
 	elif phase == "result":
 		host.button("next", Rect2(bx, by, 100, 20), "Next", true)
 	elif phase == "bet":
