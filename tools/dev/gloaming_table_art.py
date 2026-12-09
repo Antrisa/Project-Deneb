@@ -212,7 +212,7 @@ def build(P, seed=21):
         d.polygon([(cx + s * 30, 140), (cx + s * 41, 140), (cx + s * 43, 146), (cx + s * 36, 149), (cx + s * 29, 146)], fill=hexc(P["skin"] if s < 0 else P["skin_dk"]))
     d.polygon([(338, 140), (372, 140), (378, 152), (344, 152)], fill=hexc("#6a4a8f")); d.polygon([(344, 152), (378, 152), (378, 160), (344, 160)], fill=hexc("#48306a"))
     d.polygon([(338, 140), (344, 152), (344, 160), (338, 148)], fill=hexc("#7d5aa6")); d.rectangle([348, 153, 374, 157], fill=hexc("#f2efe7"))
-    stacks = [(92, 5), (104, 7), (116, 4)] + ([(80, 9), (128, 8), (140, 6), (68, 4)] if c == "hood" else [])
+    stacks = [(92, 5), (104, 7), (116, 4)]
     for (x, n) in stacks:
         for k in range(n):
             y = 156 - k * 3
