@@ -224,7 +224,8 @@ const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "cr
 var tiles_tex: Texture2D
 var actors: Node2D
 var player
-var community_game: CanvasLayer
+var community_game: CanvasLayer     # scripts/arcade.gd: the table's three in a row and the two arcade cabinets (9 Dec)
+var arcade_best := {}               # each arcade game's best run (saved)
 var battle                         # the space battle screen (scripts/ship_battle.gd)
 var ship_map                       # the jump map (scripts/ship_map.gd)
 var ship_event                     # arriving at a stop: the backdrop and the event window (scripts/ship_event.gd)
@@ -1386,7 +1387,9 @@ func _ready() -> void:
 
 	_sync_slots()
 	_build_ui()
-	community_game = preload("res://scripts/community_game.gd").new()
+	community_game = preload("res://scripts/arcade.gd").new()
+	community_game.main = self
+	community_game.best = arcade_best
 	add_child(community_game)
 	ship_map = MapScript.new()
 	ship_map.world = self
@@ -3470,7 +3473,10 @@ func _interact(t: Dictionary) -> void:
 		var company := _activity_near(t.pos,48.0,["chess","hologame"])
 		if not company.is_empty():
 			_say(t.name,["%s are using this table. You watch their next move; the other table may be free." % ", ".join(company)])
-		else: community_game.start()
+		else: community_game.start("table")
+	elif current_area == "common" and str(t["name"]) == "Arcade cabinet":
+		# 9 Dec: the left cabinet is Belt Runner, the right one Twenty-One Stars (scripts/arcade.gd)
+		community_game.start("rocks" if Vector2(t["pos"]).x < 240.0 else "cards")
 	elif current_area == "museum" and kind == "look" and t.name == "Tar'Besh's desk" and (_first_relic() != "" or not museum_gifts.is_empty()):
 		_offer_relic("Tar'Besh's desk")
 	elif current_area == "museum" and kind == "look" and _look_museum_case(t.pos):
@@ -7041,6 +7047,11 @@ func _hotel_wall_looks(area: String) -> void:
 func _use_placed(t: Dictionary) -> void:
 	var key: String = str(t["key"])
 	var spec: Dictionary = PLACEABLE[str(t["item"])]
+	if str(t["item"]) == "arcade_cabinet":
+		# a cabinet of your own plays either game (9 Dec)
+		_say_choice("Arcade cabinet", ["Which game?"], ["Belt Runner", "Twenty-One Stars", "Not now"],
+			Callable(self, "_arcade_pick"), "", 2)
+		return
 	if bool(spec.get("deco", false)):
 		_use_decor(key)
 		return
@@ -7424,6 +7435,13 @@ func _remove_decor(key: String) -> void:
 	placed = placed.filter(func(e): return _placed_key(e) != key)
 	if bool(PLACEABLE.get(item, {}).get("fence", false)):
 		_decor_fence_looks(area)
+
+
+func _arcade_pick(pick: int) -> void:
+	if pick == 0:
+		community_game.start("rocks")
+	elif pick == 1:
+		community_game.start("cards")
 
 
 func _use_decor(key: String) -> void:
@@ -10386,6 +10404,13 @@ var derby_fish := 0
 var derby_done := false             # your time is up and your last fish is in (co-op: waiting for your partner's)
 var derby_wait := 0.0
 var derby_others := {}              # co-op: player id -> [points, fish, done]
+# The rivals fish too (9 Dec, Zachary: "there should be a screen or sonthing on screen in the game style to show
+# everyones points ... while the derby is ongoing then a textbox at the end confirmng the placements"). Each rival's
+# basket is rolled from the day (the same on both games), then split into catches at set moments, so their points
+# climb on the board as the derby runs: [name, final points, order, [[seconds in, points], ...]].
+var derby_rivals: Array = []
+var derby_flash := {}               # board name -> seconds its row stays lit after a catch
+var _derby_seen := {}               # board name -> points last drawn (to light a row when it goes up)
 
 
 func _moro_derby_pose(elapsed: float) -> void:
@@ -10401,6 +10426,9 @@ func _derby_start() -> void:
 	derby_score = 0
 	derby_fish = 0
 	derby_done = false                 # (derby_others isn't emptied here: your partner's game may have started first)
+	derby_rivals = _derby_rivals_roll()
+	derby_flash = {}
+	_derby_seen = {}
 	_derby_tell()
 	var lent := ""
 	if not Fishing.RODS.keys().any(func(r): return _count(r) > 0):
@@ -10428,18 +10456,79 @@ func derby_partner(player_id: int, points: int, fish: int, done: bool) -> void:
 	derby_others[player_id] = [points, fish, done]
 
 
-# For the plate (scripts/fishing.gd _draw_derby): [name, points] for each partner fishing the derby.
-func derby_partner_rows() -> Array:
-	var rows: Array = []
+# The rivals' baskets (the totals as before 9 Dec, from the day's own roll), each split into catches of one to
+# five fight (10 to 50 points) landed at moments through the derby.
+func _derby_rivals_roll() -> Array:
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed = hash("derby %d" % day)
+	var out: Array = []
+	for i in FestivalData.DERBY_RIVALS.size():
+		var r: Array = FestivalData.DERBY_RIVALS[i]
+		out.append([str(r[0]), rolls.randi_range(int(int(r[1]) / 10.0), int(int(r[2]) / 10.0)) * 10, i])
+	var times := RandomNumberGenerator.new()
+	times.seed = hash("derby times %d" % day)
+	for e in out:
+		var left: int = int(e[1])
+		var catches: Array = []
+		while left > 0:
+			var pts: int = mini(left, 10 * times.randi_range(1, 5))
+			catches.append([times.randf_range(6.0, FestivalData.DERBY_SECONDS - 4.0), pts])
+			left -= pts
+		catches.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		e.append(catches)
+	return out
+
+
+# A rival's [points, fish] so far (all of it once rods are up).
+func _derby_rival_now(e: Array) -> Array:
+	var spent: float = FestivalData.DERBY_SECONDS - derby_left
+	var pts := 0
+	var fish := 0
+	for c in e[3]:
+		if derby_done or float(c[0]) <= spent:
+			pts += int(c[1])
+			fish += 1
+	return [pts, fish]
+
+
+# The live board, best first: [name, points, fish, kind ("you", "partner" or "rival"), lit]. Ties as _derby_end.
+func derby_board_rows() -> Array:
+	var rows: Array = [["You", derby_score, derby_fish, "you", int(me.id)]]
 	for id in derby_others:
 		if players.has(id):
-			rows.append([_player_called(int(id)), int(derby_others[id][0])])
+			rows.append([_player_called(int(id)), int(derby_others[id][0]), int(derby_others[id][1]), "partner", int(id)])
+	for e in derby_rivals:
+		var now: Array = _derby_rival_now(e)
+		rows.append([str(e[0]), int(now[0]), int(now[1]), "rival", 2147483000 + int(e[2])])
+	rows.sort_custom(func(a, b): return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and int(a[4]) < int(b[4])))
+	for r in rows:
+		r[4] = float(derby_flash.get(str(r[0]), 0.0)) > 0.0
 	return rows
+
+
+# Light a row for a moment when its points go up (with a soft splash for a rival's catch).
+func _derby_flash_tick(delta: float) -> void:
+	for k in derby_flash.keys():
+		derby_flash[k] = float(derby_flash[k]) - delta
+	var rows: Array = [["You", derby_score, "you"]]
+	for id in derby_others:
+		if players.has(id):
+			rows.append([_player_called(int(id)), int(derby_others[id][0]), "partner"])
+	for e in derby_rivals:
+		rows.append([str(e[0]), int(_derby_rival_now(e)[0]), "rival"])
+	for r in rows:
+		var was: int = int(_derby_seen.get(str(r[0]), 0))
+		if int(r[1]) > was:
+			derby_flash[str(r[0])] = 1.6
+			if str(r[2]) == "rival":
+				sfx("fish_catch", randf_range(1.15, 1.3), -14.0)
+		_derby_seen[str(r[0])] = int(r[1])
 
 
 func _derby_tick(delta: float) -> void:
 	derby_left = maxf(0.0, derby_left - delta)
 	_moro_derby_pose(FestivalData.DERBY_SECONDS - derby_left)
+	_derby_flash_tick(delta)
 	if derby_left > 0.0 or fishing.active():
 		return
 	if not derby_done:
@@ -10464,11 +10553,10 @@ func _derby_end() -> void:
 	for id in derby_others:
 		if players.has(id):
 			board.append([_player_called(int(id)), int(derby_others[id][0]), int(id)])
-	var rolls := RandomNumberGenerator.new()
-	rolls.seed = hash("derby %d" % day)          # the rivals' baskets: the same on both games
-	for i in FestivalData.DERBY_RIVALS.size():
-		var r: Array = FestivalData.DERBY_RIVALS[i]
-		board.append([str(r[0]), rolls.randi_range(int(int(r[1]) / 10.0), int(int(r[2]) / 10.0)) * 10, 2147483000 + i])
+	if derby_rivals.is_empty():
+		derby_rivals = _derby_rivals_roll()        # the rivals' baskets: the same on both games
+	for e in derby_rivals:
+		board.append([str(e[0]), int(e[1]), 2147483000 + int(e[2])])
 	board.sort_custom(func(a, b): return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and int(a[2]) < int(b[2])))
 	var place: int = 0
 	for i in board.size():
@@ -10476,8 +10564,12 @@ func _derby_end() -> void:
 			place = i
 	for id in _fest_partners():
 		bond_add(int(id), "fest")                # co-op: a festival together (the host's game counts it)
-	var lines: Array = ["[happy] Rods up! Let's see the baskets.",
-		"%s." % ", ".join(board.map(func(e): return "%s %d" % [str(e[0]), int(e[1])]))]
+	# the placings, one to a row, in the talk box (9 Dec)
+	var ords := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
+	var placed: Array = []
+	for i in board.size():
+		placed.append("%s   %s   %d points" % [ords[mini(i, ords.size() - 1)], str(board[i][0]), int(board[i][1])])
+	var lines: Array = ["[happy] Rods up! Let's see the baskets.", "Here's how it finished:\n" + "\n".join(placed)]
 	if place < FestivalData.DERBY_PRIZES.size():
 		sfx("fest_fanfare", 1.0 if place == 0 else 0.94)
 		var prize: Array = FestivalData.DERBY_PRIZES[place]
@@ -10691,6 +10783,7 @@ func _save_game() -> void:
 	cfg.set_value("farm", "shipping", shipping)
 	cfg.set_value("station", "fixed", station_fixed)
 	cfg.set_value("home", "works", flat_works)
+	cfg.set_value("arcade", "best", community_game.best if community_game != null else arcade_best)
 	cfg.set_value("home", "paper", home_paper)
 	cfg.set_value("station", "due", station_due)
 	if not appearance.is_empty():
@@ -10850,6 +10943,10 @@ func _load_game() -> void:
 	var saved_repairs = cfg.get_value("station", "due", [])
 	station_due = saved_repairs if saved_repairs is Array else []
 	var saved_works = cfg.get_value("home", "works", {})
+	var saved_arcade = cfg.get_value("arcade", "best", {})
+	arcade_best = saved_arcade if saved_arcade is Dictionary else {}
+	if community_game != null:
+		community_game.best = arcade_best
 	flat_works = saved_works if saved_works is Dictionary else {}
 	var saved_paper = cfg.get_value("home", "paper", {})
 	home_paper = saved_paper if saved_paper is Dictionary else {}
