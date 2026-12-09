@@ -1241,7 +1241,8 @@ func press(id: String) -> void:
 		if phase == "sweep":
 			_open_pack(str(PACKS.keys()[clampi(id.substr(6).to_int(), 0, PACKS.size() - 1)]))
 	elif id == "skip":
-		if phase in ["pack", "swap", "pickspell", "pick", "pickdark"]:
+		# (a won game's reward can be passed up too: Zachary, 9 Dec, "there is not a skip button")
+		if phase in ["reward", "pack", "swap", "pickspell", "pick", "pickdark"]:
 			if phase == "pack":
 				pack_left = 0
 			_resume()
@@ -1380,7 +1381,7 @@ func draw(area: Rect2) -> void:
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
 	_draw_side(panel)
 	match phase:
-		"reward": _draw_choices(felt, "YOU WON THE GAME", "TAKE ONE", offers, "offer", "Take it", false, false)
+		"reward": _draw_choices(felt, "YOU WON THE GAME", "TAKE ONE, OR SKIP", offers, "offer", "Take it", true, false)
 		"pack": _draw_choices(felt, str(PACKS[pack_kind][0]).to_upper(), "KEEP %d" % pack_left, pack_choices, "pack", "Keep it", true, pack_choices.size() > 3)
 		"pickdark":
 			_dim(felt, "SHADOW SEAL", "CLICK ONE OF YOUR SPELLS OR PATRONS TO TURN IT DARK")
