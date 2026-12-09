@@ -1081,7 +1081,8 @@ func _stock() -> void:
 	for id in WAGERS:
 		if not wagers.has(id):
 			new_wagers.append(id)
-	if wagers.size() < MAX_WAGERS and not new_wagers.is_empty() and rng.randf() < 0.5:
+	# (always, until you own your first: Zachary, 9 Dec, two dealers in: "i dont see side bets")
+	if wagers.size() < MAX_WAGERS and not new_wagers.is_empty() and (wagers.is_empty() or rng.randf() < 0.5):
 		var w: String = str(new_wagers[_rand(new_wagers.size())])
 		shop_items[shop_items.size() - 1] = {"kind": "wager", "id": w, "price": int(WAGERS[w][3]), "sold": false}
 
@@ -1090,8 +1091,9 @@ func _can_buy(item: Dictionary) -> bool:
 	if bool(item["sold"]) or gold < int(item["price"]):
 		return false
 	if str(item["kind"]) == "wager":
-		return wagers.size() < MAX_WAGERS
-	return str(item["kind"]) != "patron" or patrons.size() < seats
+		return wagers.size() < MAX_WAGERS and not wagers.has(str(item["id"]))
+	# (never a second of a patron you own: one bought from a pack could still be on a stall)
+	return str(item["kind"]) != "patron" or (patrons.size() < seats and not patrons.has(str(item["id"])))
 
 
 func _buy(i: int) -> void:
@@ -1136,7 +1138,7 @@ func _pack_pick(i: int) -> void:
 	if phase != "pack" or i < 0 or i >= pack_choices.size():
 		return
 	var o: String = pack_choices[i]
-	if o.begins_with("patron/") and patrons.size() >= seats:
+	if o.begins_with("patron/") and (patrons.size() >= seats or patrons.has(o.substr(7))):
 		return
 	pack_choices.remove_at(i)
 	pack_left -= 1
@@ -1724,7 +1726,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	var x0 := felt.get_center().x - (w * n + 6 * (n - 1)) / 2.0
 	for i in list.size():
 		var o: String = list[i]
-		var can: bool = not (o.begins_with("patron/") and patrons.size() >= seats)
+		var can: bool = not (o.begins_with("patron/") and (patrons.size() >= seats or patrons.has(o.substr(7))))
 		_tile(Rect2(x0 + i * (w + 6), felt.position.y + 46, w, 160), i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
