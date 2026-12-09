@@ -1,43 +1,47 @@
 extends RefCounted
 # The Gloaming Table (9 Dec 2026), the right arcade cabinet in the community centre: blackjack as a roguelite in a
-# Fae casino. Zachary: "a rouglite version of blackjack, you could unlock speels to change cards or give upgrades
-# to the deck, make cards negative", then: "i want the black jack to be its own thing ... Fae casino ... you earn
-# coins, you play 4 games a round at the end of a round you fight a 'boss dealer' with a special deck effect of card
-# effcts for the house cards, end of each game you get a choice of rewards, and after each boss you go to a shop to
-# spend coinds, we also need a liek balatro joker system", and: "most of the cards should be pure upside but add some
-# special Fae cards that have an up and a down so you could build into it ... somthing like the taro card packs for
-# the shop". Names, numbers and every text are Claude's placeholders.
-#
-# - A ROUND is four games against Fae dealers, then a boss. A GAME is one dealer: she has a stack of fairy gold, and
-#   every hand you win takes your stake out of it. Empty it and the game is won. Run out of gold yourself and the
-#   run is over. Stakes rise each round.
-# - After each ordinary game you take one of three rewards (a spell, a charm, or gold). After the boss you get a
-#   purse and visit the Moonlit Market: patrons and packs for sale, a reroll, and you can sell a patron back.
-# - PATRONS are the jokers: small Fae who sit on your rail (five seats) and bend the rules while they're there. Most
-#   are pure upside; the BARGAINS (red-edged) give more and take something back.
-# - PACKS are the tarot packs: open one and keep one of three. Charm packs change a card in your deck (shadow, wild,
-#   gilded, a court dye, a copy, or cut it); patron packs and spell packs give those.
-# - Your cards come from YOUR deck. The four suits are the four courts: Spring, Summer, Autumn, Winter. A shadow
-#   card counts minus its value; a wild card counts whatever gets you closest; a gilded card pays 2 gold in a win.
-# - SPELLS, a few uses a game, during your turn: Flip, Redraw, Peek, Echo, Nudge, Ward.
-# - BOSS dealers change how the house's cards work (BOSSES below).
-# - Keys: H hit, S stand, D double, 1-4 spells (1-5 picks on the choice screens). Your best run is games won.
-# Everything is drawn in straight lines. The scene behind the cards is art/arcade/gloaming_table.png (a stand-in
-# from tools/dev/gloaming_table_art.py); without it the cards sit on the plain dark screen.
+# Fae casino, with a look of its own. Zachary's idea ("a rouglite version of blackjack, you could unlock speels to
+# change cards or give upgrades to the deck, make cards negative ... its own thing ... Fae casino ... a liek balatro
+# joker system ... most of the cards should be pure upside but add some special Fae cards that have an up and a
+# down ... somthing like the taro card packs"), and his rules of 9 Dec, second pass:
+#   - "game = hand -- round = 5 games". A ROUND is one dealer: five games (hands) against her. "after the 5th or
+#     you run them out of money the dealer is replaced with a stronger dealer": no bosses as such, a cast of Fae
+#     dealers, each with a trick and a look to match it.
+#   - "the skip is forced if you make the dealer run out of money, lets just make sure the reward is worth it":
+#     empty her stack before the fifth game and you get gold for every game skipped and a free pack of your choice,
+#     and the next dealer sits down at once.
+#   - "only way to lose is run out of money".
+#   - You choose your bet each game (low, middle, high), and can still double.
+#   - Spells: "you can only use the spells once per round ... like a red stamp in balatro, or we can do glass use as
+#     many times as you want but 1-4 it will break the spell. i think max 5 spells, but you can sell or trash them".
+#     Each spell is cast once a round. A red seal makes it twice; a glass seal any number of times, with a 1 in 4
+#     chance each cast that it shatters. Seals come from charm packs. Five spells at most: a sixth replaces one.
+#   - Patrons are joker-sized cards on your rail with room for art; each spell has its own colour and motif.
+# After a game you WIN you take one of three rewards (Claude's call: not after every game). When the dealer changes
+# you visit the Moonlit Market: patrons and packs, a reroll, and you can sell a patron or a spell.
+# Names, numbers and every text are Claude's placeholders. Everything is drawn in straight lines. The scenes are
+# art/arcade/gloaming_<dealer>.png and patron art art/arcade/patrons/<id>.png (30 x 26) when they exist; without
+# them the cards sit on the plain dark screen and patrons show an emblem.
 const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
 const START_GOLD := 12
 const SEATS := 5
-const SELL := 3
-const SCENE := "res://art/arcade/gloaming_table.png"
+const MAX_SPELLS := 5
+const GAMES := 5
+const SELL_PATRON := 3
+const SELL_SPELL := 2
+# id: [name, what it does, its colour]
 const SPELLS := {
-	"flip": ["Flip", "Turn your last card over: plus becomes minus, minus becomes plus."],
-	"redraw": ["Redraw", "Put your last card back and draw another."],
-	"peek": ["Peek", "See the next card in your deck."],
-	"echo": ["Echo", "Take a copy of your last card."],
-	"nudge": ["Nudge", "When the dealer stops, she takes one more card."],
-	"ward": ["Ward", "If you lose this hand, it costs nothing."],
+	"flip": ["Flip", "Turn your last card over: plus becomes minus, minus becomes plus.", "#b995e8"],
+	"redraw": ["Redraw", "Put your last card back and draw another.", "#7fd6b4"],
+	"peek": ["Peek", "See the next card in your deck.", "#8fd0ff"],
+	"echo": ["Echo", "Take a copy of your last card.", "#e889b8"],
+	"nudge": ["Nudge", "When the dealer stops, she takes one more card.", "#f0a050"],
+	"ward": ["Ward", "If you lose this game, it costs nothing.", "#f0cc60"],
+	"trim": ["Trim", "Throw away your last card.", "#e0607a"],
+	"tithe": ["Tithe", "If you win this game, 3 gold more.", "#d8aa3f"],
+	"glimpse": ["Glimpse", "Turn the dealer's hidden card face up.", "#c0ffb8"],
 }
 # id: [name, what it does, price, is it a bargain]
 const PATRONS := {
@@ -45,32 +49,35 @@ const PATRONS := {
 	"hare": ["Spring Hare", "+1 gold for each Spring card in a winning hand.", 5, false],
 	"bee": ["Summer Bee", "A twenty-one on the deal pays double.", 5, false],
 	"fox": ["Autumn Fox", "Ties count as wins.", 7, false],
-	"owl": ["Winter Owl", "Your first lost hand each game costs nothing.", 6, false],
+	"owl": ["Winter Owl", "Your first lost game each round costs nothing.", 6, false],
 	"moth": ["Moth", "You bust over 22, not 21.", 8, false],
 	"firefly": ["Firefly", "The dealer's hidden card is face up.", 8, false],
-	"squirrel": ["Squirrel", "After each game, +1 gold for every 5 you hold (up to 5).", 6, false],
-	"toad": ["Toad", "Five cards without busting wins the hand.", 6, false],
-	"spider": ["Spider", "Every spell has one more use each game.", 7, false],
+	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 5).", 6, false],
+	"toad": ["Toad", "Five cards without busting wins the game.", 6, false],
+	"spider": ["Spider", "Every spell has one more cast each round.", 7, false],
 	"wren": ["Wren", "You can double on any number of cards.", 5, false],
-	"mouse": ["Mouse", "Lost hands cost 1 gold less.", 5, false],
+	"mouse": ["Mouse", "Lost games cost 1 gold less.", 5, false],
 	"dragonfly": ["Dragonfly", "Winning on exactly 21 pays 3 gold more.", 6, false],
 	"thorn": ["Thorn Sprite", "Wins pay double. Busts cost double.", 6, true],
 	"wisp": ["Will-o'-Wisp", "Wins pay 2 gold more. All the dealer's cards are face down.", 5, true],
 	"banshee": ["Banshee", "Shadow cards count double their minus.", 4, true],
 	"kelpie": ["Kelpie", "You bust over 23. The dealer draws to 18.", 6, true],
-	"pixie": ["Pixie Thief", "+3 gold at the start of each game. Lost hands cost 1 more.", 5, true],
+	"pixie": ["Pixie Thief", "+3 gold at the start of each round. Lost games cost 1 more.", 5, true],
 	"redcap": ["Redcap", "Doubled wins pay triple. Doubling costs 1 gold.", 5, true],
 }
-# id: [the boss's name, what the house's cards do]
-const BOSSES := {
+# The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
+const DEALERS := {
+	"sorrel": ["Sorrel", ""],
 	"thorn_queen": ["The Thorn Queen", "Each face card she draws costs you 1 gold."],
-	"winter_king": ["The Winter King", "Your spells have one less use this game."],
+	"winter_king": ["The Winter King", "You can't double."],
 	"glamourer": ["The Glamourer", "Both her cards are dealt face down."],
-	"puck": ["Puck", "Once a hand, if he busts, he swaps his last card."],
+	"puck": ["Puck", "Once a game, if he busts, he swaps his last card."],
 	"moth_queen": ["The Moth Queen", "She only busts over 22."],
-	"piper": ["The Piper", "The stakes are doubled."],
+	"piper": ["The Piper", "Every bet is doubled."],
+	"spider": ["The Weaver", "One of your spells is tied up this round."],
+	"coin_hag": ["The Coin Hag", "Every game costs a toll of 1 gold."],
+	"changeling": ["The Changeling", "After the deal, your first card is swapped for one of hers."],
 }
-const DEALERS := ["Bramble", "Sorrel", "Nettle", "Fennel", "Tansy", "Yarrow", "Clover", "Juniper"]
 const CHARMS := {
 	"shadow": ["Shadow Ink", "Make a card a shadow: it counts minus its value."],
 	"wild": ["Wild Bloom", "Make a card wild: it counts whatever gets you closest."],
@@ -81,54 +88,63 @@ const CHARMS := {
 	"dye1": ["Summer Dye", "Turn a card to the Summer court."],
 	"dye2": ["Autumn Dye", "Turn a card to the Autumn court."],
 	"dye3": ["Winter Dye", "Turn a card to the Winter court."],
+	"seal_red": ["Red Seal", "Seal a spell: it can be cast twice a round."],
+	"seal_glass": ["Glass Seal", "Seal a spell: cast it as often as you like, but each cast has a 1 in 4 chance to shatter it."],
 }
 const PACKS := {
-	"charm": ["Charm pack", "Keep one of three charms and use it on a card in your deck.", 4],
+	"charm": ["Charm pack", "Keep one of three charms: change a card in your deck, or seal a spell.", 4],
 	"patron": ["Patron pack", "Keep one of three patrons.", 6],
-	"spell": ["Spell pack", "Keep one of three spells, or one more use of one you know.", 4],
+	"spell": ["Spell pack", "Keep one of three spells.", 4],
 }
 
 var host
 var rng := RandomNumberGenerator.new()
-var scene: Texture2D = null
+var scenes := {}                # dealer id -> Texture2D or null
+var art := {}                   # patron id -> Texture2D or null
 var deck: Array = []            # your deck: {"id", "rank", "suit", "neg", "star", "gilt"}
-var spells := {}                # id -> uses a game
-var charges := {}               # id -> uses left this game
-var patrons: Array = []         # ids, in their seats
+var spells: Array = []          # the spell ids you know, in order
+var seals := {}                 # spell id -> "red" or "glass"
+var charges := {}               # spell id -> casts left this round
+var tied := ""                  # the spell the Weaver has tied up this round
+var patrons: Array = []
 var gold := START_GOLD
-var round_no := 1
-var game_no := 1                # 1 to 4, then 5: the boss
-var games_won := 0
-var dealer_name := ""
+var round_no := 1               # which dealer you're on
+var game_no := 1                # 1 to 5
+var rounds_done := 0
+var dealer := "sorrel"
 var dealer_stack := 0
-var boss := ""                  # this game's boss id, or ""
-var bosses_met: Array = []
-var phase := "deal"             # deal, turn, dealer, result, reward, pick, shop, pack, over
-var pile: Array = []            # this hand's draw pile from your deck
-var house: Array = []           # the dealer's plain deck for this hand
+var dealers_met: Array = []
+var phase := "bet"              # bet, deal, turn, dealer, result, reward, pick, pickspell, swap, sweep, pack, shop, over
+var pile: Array = []
+var house: Array = []
 var mine: Array = []
 var theirs: Array = []
-var hidden := true              # the dealer's cards haven't been turned up yet
+var hidden := true
 var stake := 0
 var doubled := false
 var warded := false
 var nudged := false
 var peeked := false
+var tithed := false
+var glimpsed := false
 var owl_used := false
 var puck_used := false
+var won_last := false
 var message := ""
-var queue: Array = []           # [seconds, action]: dealing and the dealer's turn play out one card at a time
-var offers: Array = []          # the rewards after a game: "spell/<id>", "charm/<id>" or "gold"
-var pick_kind := ""             # the charm being used
-var pick_cards: Array = []      # the cards from your deck it may be used on
-var after_pick := "game"        # where to go when the charm is used: the next "game" or back to the "shop"
-var shop_items: Array = []      # {"kind": "patron" or "pack", "id", "price", "sold"}
+var queue: Array = []           # [seconds, action]
+var offers: Array = []
+var pick_kind := ""
+var pick_cards: Array = []
+var swap_new := ""              # the spell waiting to replace one of your five
+var resume_to := "advance"      # where a reward, charm or pack leads when it's done: "advance", "shop" or "enter_shop"
+var shop_items: Array = []
 var reroll_cost := 2
-var sell_seat := -1             # the seat picked to sell from, in the shop
+var sell_what := ""             # "seat/<n>" or "spell/<id>": picked to sell, in the market
+var sweep_gold := 0
 var pack_kind := ""
 var pack_choices: Array = []
 var new_best := false
-var tip := ""                   # what the thing under the pointer does (shown in the side panel)
+var tip := ""
 var clock := 0.0
 var _uid := 0
 
@@ -136,13 +152,11 @@ var _uid := 0
 func _init(h) -> void:
 	host = h
 	rng.randomize()
-	if ResourceLoader.exists(SCENE):
-		scene = load(SCENE)
 	_fresh_run()
 
 
 func hint() -> String:
-	return "H HIT   S STAND   D DOUBLE   1-4 SPELLS   ESC LEAVE"
+	return "H HIT   S STAND   D DOUBLE   1-5 SPELLS   ESC LEAVE"
 
 
 func _fresh_run() -> void:
@@ -150,15 +164,15 @@ func _fresh_run() -> void:
 	for suit in 4:
 		for rank in range(1, 14):
 			deck.append(_card(rank, suit))
-	spells = {"flip": 1}
+	spells = ["flip", "peek"]
+	seals.clear()
 	patrons.clear()
-	bosses_met.clear()
+	dealers_met.clear()
 	gold = START_GOLD
 	round_no = 1
-	game_no = 1
-	games_won = 0
+	rounds_done = 0
 	new_best = false
-	_begin_game()
+	_begin_round()
 
 
 func _card(rank: int, suit: int, neg: bool = false, star: bool = false, gilt: bool = false) -> Dictionary:
@@ -174,7 +188,6 @@ func _rand(n: int) -> int:
 	return rng.randi_range(0, n - 1)
 
 
-# n different things from a list, in a random order.
 func _some(from: Array, n: int) -> Array:
 	var pool: Array = from.duplicate()
 	var out: Array = []
@@ -185,13 +198,17 @@ func _some(from: Array, n: int) -> Array:
 	return out
 
 
+func _texture(path: String) -> Texture2D:
+	return load(path) if ResourceLoader.exists(path) else null
+
+
 # ---------------------------------------------------------------- counting
-func _limit() -> int:               # the highest total you can hold without busting
+func _limit() -> int:
 	return 21 + (1 if has("moth") else 0) + (2 if has("kelpie") else 0)
 
 
 func _dealer_limit() -> int:
-	return 22 if boss == "moth_queen" else 21
+	return 22 if dealer == "moth_queen" else 21
 
 
 func _dealer_stand() -> int:
@@ -206,7 +223,6 @@ func _value(c: Dictionary) -> int:
 	return v
 
 
-# A hand's total: aces count 11 if that doesn't go over lim, wild cards whatever gets closest to it.
 func total(hand: Array, lim: int = 21) -> int:
 	var sum := 0
 	var aces := 0
@@ -229,37 +245,72 @@ func _my_total() -> int:
 	return total(mine, _limit())
 
 
-# ---------------------------------------------------------------- games and hands
-func _begin_game() -> void:
-	boss = ""
-	if game_no >= 5:
-		var left: Array = []
-		for b in BOSSES:
-			if not bosses_met.has(b):
-				left.append(b)
-		if left.is_empty():
-			bosses_met.clear()
-			left = BOSSES.keys()
-		boss = str(left[_rand(left.size())])
-		bosses_met.append(boss)
-		dealer_name = str(BOSSES[boss][0])
-		dealer_stack = 8 + 3 * round_no
+# ---------------------------------------------------------------- rounds and games
+func _uses(id: String) -> int:
+	if str(seals.get(id, "")) == "glass":
+		return 99
+	return 1 + (1 if str(seals.get(id, "")) == "red" else 0) + (1 if has("spider") else 0)
+
+
+func _begin_round() -> void:
+	if round_no == 1:
+		dealer = "sorrel"
 	else:
-		dealer_name = str(DEALERS[_rand(DEALERS.size())])
-		dealer_stack = 4 + 2 * round_no
-	charges = {}
-	for id in spells:
-		var uses: int = int(spells[id]) + (1 if has("spider") else 0) - (1 if boss == "winter_king" else 0)
-		charges[id] = maxi(0, uses)
+		var left: Array = []
+		for id in DEALERS:
+			if id != "sorrel" and not dealers_met.has(id):
+				left.append(id)
+		if left.is_empty():
+			dealers_met.clear()
+			for id in DEALERS:
+				if id != "sorrel":
+					left.append(id)
+		dealer = str(left[_rand(left.size())])
+		dealers_met.append(dealer)
+	if not scenes.has(dealer):
+		scenes[dealer] = _texture("res://art/arcade/gloaming_%s.png" % dealer)
+	dealer_stack = 9 * _bets()[0]
+	game_no = 1
 	owl_used = false
+	charges.clear()
+	for id in spells:
+		charges[id] = _uses(id)
+	tied = ""
+	if dealer == "spider" and not spells.is_empty():
+		tied = str(spells[_rand(spells.size())])
 	if has("pixie"):
 		gold += 3
+	_to_bet()
+
+
+func _name() -> String:
+	return str(DEALERS[dealer][0])
+
+
+# The three bets on offer this round: low, middle, high.
+func _bets() -> Array:
+	var u: int = round_no * (2 if dealer == "piper" else 1)
+	return [u, u * 2, u * 3]
+
+
+func _to_bet() -> void:
+	mine.clear()
+	theirs.clear()
+	queue.clear()
+	message = ""
+	phase = "bet"
+
+
+func _bet(i: int) -> void:
+	if phase != "bet" or i < 0 or i > 2:
+		return
+	var b: int = int(_bets()[i])
+	if gold < b:
+		if i > 0:
+			return
+		b = gold                         # all you have
+	stake = b
 	_deal()
-
-
-func _stake() -> int:
-	var s: int = 1 + round_no + (1 if game_no >= 5 else 0)
-	return s * (2 if boss == "piper" else 1)
 
 
 func _deal() -> void:
@@ -270,18 +321,21 @@ func _deal() -> void:
 		for rank in range(1, 14):
 			house.append(_card(rank, suit))
 	house.shuffle()
-	mine.clear()
-	theirs.clear()
 	hidden = true
-	stake = mini(_stake(), gold)
 	doubled = false
 	warded = false
 	nudged = false
 	peeked = false
+	tithed = false
+	glimpsed = false
 	puck_used = false
+	won_last = false
 	message = ""
 	phase = "deal"
-	queue = [[0.25, "p"], [0.25, "d"], [0.25, "p"], [0.25, "d"], [0.2, "check"]]
+	queue = [[0.25, "p"], [0.25, "d"], [0.25, "p"], [0.25, "d"]]
+	if dealer == "changeling":
+		queue.append([0.4, "swap"])
+	queue.append([0.2, "check"])
 
 
 func _draw_mine() -> void:
@@ -296,19 +350,18 @@ func _draw_theirs() -> void:
 	var c: Dictionary = house.pop_back()
 	theirs.append(c)
 	host.sfx("page_turn", rng.randf_range(0.85, 1.0), -6.0)
-	if boss == "thorn_queen" and int(c["rank"]) >= 11 and gold > 0:
+	if dealer == "thorn_queen" and int(c["rank"]) >= 11 and gold > 0:
 		gold -= 1
 		message = "A thorn: -1 gold."
 		host.sfx("hurt", 1.3, -10.0)
 
 
-# Is the dealer's card i face down?
 func _face_down(i: int) -> bool:
 	if not hidden:
 		return false
 	if i == 1:
-		return not has("firefly")
-	return i == 0 and (boss == "glamourer" or has("wisp"))
+		return not (has("firefly") or glimpsed)
+	return i == 0 and (dealer == "glamourer" or has("wisp"))
 
 
 func _run(action: String) -> void:
@@ -317,6 +370,10 @@ func _run(action: String) -> void:
 			_draw_mine()
 		"d":
 			_draw_theirs()
+		"swap":
+			mine[0] = house.pop_back()
+			message = "The Changeling swaps your first card."
+			host.sfx("page_turn", 0.7, -4.0)
 		"check":
 			var me21: bool = _my_total() == 21
 			var they21: bool = total(theirs, _dealer_limit()) == 21
@@ -327,7 +384,7 @@ func _run(action: String) -> void:
 				elif me21:
 					_settle("win", "Twenty-one on the deal!", true)
 				else:
-					_settle("lose", "%s turns over twenty-one." % dealer_name)
+					_settle("lose", "%s turns over twenty-one." % _name())
 			else:
 				phase = "turn"
 		"reveal":
@@ -338,7 +395,7 @@ func _run(action: String) -> void:
 			var dl := _dealer_limit()
 			var t := total(theirs, dl)
 			if t > dl:
-				if boss == "puck" and not puck_used:
+				if dealer == "puck" and not puck_used:
 					puck_used = true
 					theirs.pop_back()
 					_draw_theirs()
@@ -367,7 +424,7 @@ func _finish() -> void:
 	if has("toad") and mine.size() >= 5:
 		_settle("win", "Five cards: the Toad calls it.")
 	elif them > dl:
-		_settle("win", "%s busts with %d." % [dealer_name, them])
+		_settle("win", "%s busts with %d." % [_name(), them])
 	elif me > them:
 		_settle("win", "%d beats %d." % [me, them])
 	elif me < them:
@@ -378,10 +435,11 @@ func _finish() -> void:
 		_settle("push", "%d all: a push." % me)
 
 
-# how: "win", "push" or "lose". natural: a twenty-one on the deal. bust: you went over.
 func _settle(how: String, why: String, natural: bool = false, bust: bool = false) -> void:
 	phase = "result"
 	hidden = false
+	queue.clear()
+	won_last = how == "win"
 	if how == "win":
 		var base: int = stake
 		if natural:
@@ -402,8 +460,10 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 			bonus += 3
 		if has("wisp"):
 			bonus += 2
+		if tithed:
+			bonus += 3
 		gold += base + bonus
-		dealer_stack -= base
+		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
 		host.sfx("coin")
 	elif how == "lose":
@@ -428,36 +488,51 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 			host.sfx("deny")
 	else:
 		message = why
-	if dealer_stack <= 0:
-		dealer_stack = 0
-		_game_won()
-	elif gold <= 0:
+	if dealer == "coin_hag" and gold > 0:
+		gold -= 1
+		message += "  Toll: -1."
+	if gold <= 0 and not won_last:
 		gold = 0
 		phase = "over"
-		new_best = host.record(games_won)
+		new_best = host.record(rounds_done)
 		host.sfx("lose_sting")
 
 
-func _game_won() -> void:
-	games_won += 1
-	if has("squirrel"):
-		gold += mini(5, int(gold / 5.0))
-	host.sfx("level_up", 1.0, -4.0)
-	if game_no >= 5:
-		gold += 4 + 2 * round_no          # the boss's purse
+# "Next" after a game: a reward if you won it, then on with the round.
+func _after_game() -> void:
+	if phase != "result":
+		return
+	if won_last:
+		_offer_rewards()
+	else:
+		_advance()
+
+
+func _advance() -> void:
+	if dealer_stack <= 0 and game_no < GAMES:
+		# she's out of gold early: gold for every game skipped and a free pack, and the next dealer sits down
+		sweep_gold = 4 * int(_bets()[0]) * (GAMES - game_no)
+		gold += sweep_gold
+		resume_to = "enter_shop"
+		phase = "sweep"
+		host.sfx("fest_fanfare")
+	elif dealer_stack <= 0 or game_no >= GAMES:
 		_enter_shop()
 	else:
-		_offer_rewards()
+		game_no += 1
+		_to_bet()
 
 
-func _next_hand() -> void:
-	if phase == "result":
-		_deal()
+func _resume() -> void:
+	match resume_to:
+		"shop": phase = "shop"
+		"enter_shop": _enter_shop()
+		_: _advance()
 
 
 # ---------------------------------------------------------------- your turn
 func _bust_check() -> void:
-	if _my_total() > _limit():
+	if phase == "turn" and _my_total() > _limit():
 		_settle("lose", "Bust at %d." % _my_total(), false, true)
 
 
@@ -480,7 +555,7 @@ func _stand() -> void:
 
 
 func _can_double() -> bool:
-	return phase == "turn" and (mine.size() == 2 or has("wren")) and not doubled \
+	return phase == "turn" and (mine.size() == 2 or has("wren")) and not doubled and dealer != "winter_king" \
 		and gold >= stake * 2 + (1 if has("redcap") else 0)
 
 
@@ -498,8 +573,12 @@ func _double() -> void:
 		_stand()
 
 
+func _can_cast(id: String) -> bool:
+	return phase == "turn" and id != tied and int(charges.get(id, 0)) > 0 and not mine.is_empty()
+
+
 func _cast(id: String) -> void:
-	if phase != "turn" or int(charges.get(id, 0)) <= 0 or mine.is_empty():
+	if not _can_cast(id):
 		return
 	match id:
 		"flip":
@@ -523,38 +602,67 @@ func _cast(id: String) -> void:
 			if warded:
 				return
 			warded = true
-	charges[id] = int(charges[id]) - 1
+		"trim":
+			if mine.size() < 2:
+				return
+			mine.pop_back()
+		"tithe":
+			if tithed:
+				return
+			tithed = true
+		"glimpse":
+			if glimpsed or theirs.size() < 2:
+				return
+			glimpsed = true
 	host.sfx("relic_place", 1.2, -4.0)
+	if str(seals.get(id, "")) == "glass":
+		if rng.randf() < 0.25:
+			_forget(id)
+			message = "The glass seal shatters: %s is gone." % SPELLS[id][0]
+			host.sfx("crate_break", 1.4, -4.0)
+	else:
+		charges[id] = int(charges[id]) - 1
 	_bust_check()
 
 
-# ---------------------------------------------------------------- rewards, charms and packs
-func _spell_pool() -> Array:
-	var pool: Array = []
+func _forget(id: String) -> void:
+	spells.erase(id)
+	seals.erase(id)
+	charges.erase(id)
+	if tied == id:
+		tied = ""
+
+
+# ---------------------------------------------------------------- rewards, charms, spells and packs
+func _unknown_spells() -> Array:
+	var out: Array = []
 	for id in SPELLS:
-		if spells.has(id) or spells.size() < 4:
-			pool.append(id)
-	return pool
+		if not spells.has(id):
+			out.append(id)
+	return out
 
 
 func _offer_rewards() -> void:
-	phase = "reward"
+	resume_to = "advance"
 	offers.clear()
-	var pool: Array = _spell_pool()
-	offers.append("spell/" + str(pool[_rand(pool.size())]))
+	var pool: Array = _unknown_spells()
+	if not pool.is_empty():
+		offers.append("spell/" + str(pool[_rand(pool.size())]))
 	offers.append("charm/" + str(CHARMS.keys()[_rand(CHARMS.size())]))
 	offers.append("gold")
+	phase = "reward"
 
 
 func _reward_gold() -> int:
-	return 3 + round_no
+	return 2 + int(_bets()[0])
 
 
 # [what kind, its name, what it does] for a reward, a pack's choice or a shop item.
 func _describe(o: String) -> Array:
 	if o.begins_with("spell/"):
 		var id := o.substr(6)
-		return ["SPELL", str(SPELLS[id][0]), str(SPELLS[id][1]) + (" One more use a game." if spells.has(id) else "")]
+		var seal := str(seals.get(id, ""))
+		return ["SPELL" if seal == "" else seal.to_upper() + " SEAL", str(SPELLS[id][0]), str(SPELLS[id][1])]
 	if o.begins_with("charm/"):
 		var id := o.substr(6)
 		return ["CHARM", str(CHARMS[id][0]), str(CHARMS[id][1])]
@@ -573,23 +681,44 @@ func _take_reward(i: int) -> void:
 	var o: String = offers[i]
 	host.sfx("perk_pick")
 	if o.begins_with("spell/"):
-		_learn(o.substr(6))
-		_next_game()
+		_gain_spell(o.substr(6))
 	elif o.begins_with("charm/"):
-		_use_charm(o.substr(6), "game")
+		_use_charm(o.substr(6))
 	else:
 		gold += _reward_gold()
-		_next_game()
+		_resume()
 
 
-func _learn(id: String) -> void:
-	spells[id] = int(spells.get(id, 0)) + 1
+# A new spell: straight in if you know fewer than five, otherwise you choose one to replace (or keep yours).
+func _gain_spell(id: String) -> void:
+	if spells.size() < MAX_SPELLS:
+		spells.append(id)
+		charges[id] = _uses(id)
+		_resume()
+	else:
+		swap_new = id
+		phase = "swap"
 
 
-# A charm is used at once: five cards from your deck it can work on are laid out, and you pick one.
-func _use_charm(id: String, then: String) -> void:
-	after_pick = then
+func _swap(i: int) -> void:
+	if phase != "swap" or i < 0 or i >= spells.size():
+		return
+	_forget(str(spells[i]))
+	spells.append(swap_new)
+	charges[swap_new] = _uses(swap_new)
+	host.sfx("perk_pick")
+	_resume()
+
+
+# A charm is used at once: on one of five cards from your deck, or (a seal) on one of your spells.
+func _use_charm(id: String) -> void:
 	pick_kind = id
+	if id.begins_with("seal_"):
+		if spells.is_empty():
+			_resume()
+		else:
+			phase = "pickspell"
+		return
 	var pool: Array = []
 	for c in deck:
 		var ok := true
@@ -603,7 +732,7 @@ func _use_charm(id: String, then: String) -> void:
 			pool.append(c)
 	pick_cards = _some(pool, 5)
 	if pick_cards.is_empty():
-		_after_pick()
+		_resume()
 	else:
 		phase = "pick"
 
@@ -624,25 +753,30 @@ func _pick(i: int) -> void:
 					break
 		_: c["suit"] = pick_kind.substr(3).to_int()
 	host.sfx("relic_place", 1.0, -4.0)
-	_after_pick()
+	_resume()
 
 
-func _after_pick() -> void:
-	if after_pick == "shop":
-		phase = "shop"
-	else:
-		_next_game()
-
-
-func _next_game() -> void:
-	game_no += 1
-	_begin_game()
+func _seal(i: int) -> void:
+	if phase != "pickspell" or i < 0 or i >= spells.size():
+		return
+	var id: String = spells[i]
+	var spent: int = _uses(id) - int(charges.get(id, 0)) if str(seals.get(id, "")) != "glass" else 0
+	seals[id] = "red" if pick_kind == "seal_red" else "glass"
+	charges[id] = maxi(0, _uses(id) - spent)
+	host.sfx("relic_place", 1.0, -4.0)
+	_resume()
 
 
 # ---------------------------------------------------------------- the Moonlit Market
 func _enter_shop() -> void:
+	rounds_done += 1
+	if has("squirrel"):
+		gold += mini(5, int(gold / 5.0))
 	reroll_cost = 2
-	sell_seat = -1
+	sell_what = ""
+	mine.clear()
+	theirs.clear()
+	message = ""
 	_stock()
 	phase = "shop"
 
@@ -680,6 +814,7 @@ func _buy(i: int) -> void:
 	if str(item["kind"]) == "patron":
 		patrons.append(str(item["id"]))
 	else:
+		resume_to = "shop"
 		_open_pack(str(item["id"]))
 
 
@@ -694,7 +829,7 @@ func _open_pack(id: String) -> void:
 			for p in _some(_unowned(), 3):
 				pack_choices.append("patron/" + str(p))
 		_:
-			for s in _some(_spell_pool(), 3):
+			for s in _some(_unknown_spells(), 3):
 				pack_choices.append("spell/" + str(s))
 	phase = "pack"
 	host.sfx("letter_open")
@@ -708,13 +843,14 @@ func _pack_pick(i: int) -> void:
 		if patrons.size() >= SEATS:
 			return
 		patrons.append(o.substr(7))
-		phase = "shop"
+		host.sfx("perk_pick")
+		_resume()
 	elif o.begins_with("spell/"):
-		_learn(o.substr(6))
-		phase = "shop"
+		host.sfx("perk_pick")
+		_gain_spell(o.substr(6))
 	else:
-		_use_charm(o.substr(6), "shop")
-	host.sfx("perk_pick")
+		host.sfx("perk_pick")
+		_use_charm(o.substr(6))
 
 
 func _reroll() -> void:
@@ -726,11 +862,17 @@ func _reroll() -> void:
 
 
 func _sell() -> void:
-	if phase != "shop" or sell_seat < 0 or sell_seat >= patrons.size():
+	if phase != "shop":
 		return
-	patrons.remove_at(sell_seat)
-	sell_seat = -1
-	gold += SELL
+	if sell_what.begins_with("seat/"):
+		var k := sell_what.substr(5).to_int()
+		if k < patrons.size():
+			patrons.remove_at(k)
+			gold += SELL_PATRON
+	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
+		_forget(sell_what.substr(6))
+		gold += SELL_SPELL
+	sell_what = ""
 	host.sfx("coin")
 
 
@@ -738,8 +880,7 @@ func _leave_shop() -> void:
 	if phase != "shop":
 		return
 	round_no += 1
-	game_no = 1
-	_begin_game()
+	_begin_round()
 
 
 # ---------------------------------------------------------------- each frame and input
@@ -757,27 +898,38 @@ func press(id: String) -> void:
 	if id == "hit": _hit()
 	elif id == "stand": _stand()
 	elif id == "double": _double()
-	elif id == "next": _next_hand()
-	elif id.begins_with("cast/"): _cast(id.substr(5))
+	elif id == "next": _after_game()
+	elif id.begins_with("bet/"): _bet(id.substr(4).to_int())
+	elif id.begins_with("cast/"):
+		if phase == "shop":
+			sell_what = "" if sell_what == "spell/" + id.substr(5) else "spell/" + id.substr(5)
+		else:
+			_cast(id.substr(5))
 	elif id.begins_with("offer/"): _take_reward(id.substr(6).to_int())
 	elif id.begins_with("pick/"): _pick(id.substr(5).to_int())
+	elif id.begins_with("swap/"): _swap(id.substr(5).to_int())
+	elif id.begins_with("seal/"): _seal(id.substr(5).to_int())
 	elif id.begins_with("buy/"): _buy(id.substr(4).to_int())
 	elif id.begins_with("pack/"): _pack_pick(id.substr(5).to_int())
-	elif id == "skip": phase = "shop"
+	elif id.begins_with("sweep/"):
+		if phase == "sweep":
+			_open_pack(str(PACKS.keys()[clampi(id.substr(6).to_int(), 0, PACKS.size() - 1)]))
+	elif id == "skip":
+		if phase in ["pack", "swap", "pickspell", "pick"]:
+			_resume()
 	elif id == "reroll": _reroll()
 	elif id == "sell": _sell()
 	elif id == "leave_shop": _leave_shop()
 	elif id.begins_with("seat/"):
 		if phase == "shop":
-			var k := id.substr(5).to_int()
-			sell_seat = -1 if sell_seat == k else k
+			sell_what = "" if sell_what == id else id
 	elif id == "again": _fresh_run()
 	elif id == "leave": host.hide_game()
 
 
 func click() -> void:
 	if phase == "result":
-		_next_hand()
+		_after_game()
 
 
 func cancel() -> void:
@@ -790,20 +942,21 @@ func key(code: int) -> void:
 		KEY_S: _stand()
 		KEY_D: _double()
 		KEY_SPACE, KEY_ENTER:
-			if phase == "result": _next_hand()
+			if phase == "result": _after_game()
 			elif phase == "over": _fresh_run()
 	if code >= KEY_1 and code <= KEY_5:
 		var i := code - KEY_1
-		if phase == "turn" and i < spells.size():
-			_cast(str(spells.keys()[i]))
-		elif phase == "reward":
-			_take_reward(i)
-		elif phase == "pick":
-			_pick(i)
-		elif phase == "pack":
-			_pack_pick(i)
-		elif phase == "shop":
-			_buy(i)
+		match phase:
+			"bet": _bet(i)
+			"turn":
+				if i < spells.size(): _cast(str(spells[i]))
+			"reward": _take_reward(i)
+			"pick": _pick(i)
+			"pack": _pack_pick(i)
+			"swap": _swap(i)
+			"pickspell": _seal(i)
+			"shop": _buy(i)
+			"sweep": press("sweep/%d" % i)
 
 
 # ---------------------------------------------------------------- drawing
@@ -812,6 +965,7 @@ func draw(area: Rect2) -> void:
 	tip = ""
 	var side := 150.0
 	var felt := Rect2(area.position.x + 2, area.position.y + 2, area.size.x - side - 14, area.size.y - 4)
+	var scene: Texture2D = scenes.get(dealer)
 	if scene != null:
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
 		cv.draw_rect(felt.grow(1), host.EDGE)
@@ -820,15 +974,14 @@ func draw(area: Rect2) -> void:
 	else:
 		host.scope(felt)
 	var mid := felt.get_center().x
-	# who you're playing, along the top
-	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 27 if boss != "" else 15)), Color(0.04, 0.03, 0.09, 0.72))
-	var who := "ROUND %d   GAME %d OF 5   %s" % [round_no, game_no, dealer_name.to_upper()]
-	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if boss != "" else host.SCREEN_TEXT)
+	var trick := str(DEALERS[dealer][1])
+	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 27 if trick != "" else 15)), Color(0.04, 0.03, 0.09, 0.72))
+	var who := "DEALER %d   GAME %d OF %d   %s" % [round_no, game_no, GAMES, _name().to_upper()]
+	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if trick != "" else host.SCREEN_TEXT)
 	var stack := "HER GOLD %d" % dealer_stack
 	host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
-	if boss != "":
-		host.txt(Vector2(felt.position.x + 8, felt.position.y + 12), "House rule: " + str(BOSSES[boss][1]), "label", host.COPPER_LIT)
-	# the dealer's cards, on the felt in front of her
+	if trick != "":
+		host.txt(Vector2(felt.position.x + 8, felt.position.y + 12), trick, "label", host.COPPER_LIT)
 	var dy := felt.position.y + 138
 	var dx := mid - (theirs.size() * 34 - 4) / 2.0
 	for i in theirs.size():
@@ -836,42 +989,60 @@ func draw(area: Rect2) -> void:
 	if not theirs.is_empty():
 		var shown := "?" if hidden else str(total(theirs, _dealer_limit()))
 		_tag(Vector2(dx + theirs.size() * 34 + 4, dy + 14), shown, host.SCREEN_TEXT)
-	if message != "":
-		var mw: float = host.width(message, "label") + 16
+	var say := message
+	if phase == "bet":
+		say = "Place your bet. Empty her stack before game %d for a big prize." % GAMES
+	if say != "":
+		var mw: float = host.width(say, "label") + 16
 		cv.draw_rect(Rect2(mid - mw / 2.0, felt.position.y + 187, mw, 17), Color(0.04, 0.03, 0.09, 0.8))
-		host.txt_c(mid, felt.position.y + 188, message, "label", host.IVORY)
-	# your cards
-	var py := felt.end.y - 108
+		host.txt_c(mid, felt.position.y + 188, say, "label", host.IVORY)
+	var py := felt.position.y + 208
 	var px := mid - (mine.size() * 34 - 4) / 2.0
 	for i in mine.size():
 		_draw_card(mine[i], Vector2(px + i * 34, py), false)
 	if not mine.is_empty():
 		var t := _my_total()
 		_tag(Vector2(px + mine.size() * 34 + 4, py + 14), str(t), host.RED if t > _limit() else host.GOLD)
-		var bet := "STAKE %d%s" % [stake, "   WARDED" if warded else ""]
+		var bet := "BET %d%s%s" % [stake, "  WARD" if warded else "", "  TITHE" if tithed else ""]
 		_tag(Vector2(px - 12 - host.width(bet, "micro"), py + 14), bet, host.SCREEN_TEXT)
 	var by := felt.end.y - 30
-	var bx := felt.position.x + 10
+	var bx := felt.position.x + 8
 	if phase == "turn":
-		host.button("hit", Rect2(bx, by, 62, 20), "Hit  H", true)
-		host.button("stand", Rect2(bx + 66, by, 66, 20), "Stand  S")
-		host.button("double", Rect2(bx + 136, by, 74, 20), "Double  D", false, _can_double())
+		host.button("hit", Rect2(bx, by, 60, 20), "Hit  H", true)
+		host.button("stand", Rect2(bx + 63, by, 64, 20), "Stand  S")
+		host.button("double", Rect2(bx + 130, by, 72, 20), "Double  D", false, _can_double())
 	elif phase == "result":
-		host.button("next", Rect2(bx, by, 100, 20), "Next hand", true)
+		host.button("next", Rect2(bx, by, 100, 20), "Next", true)
+	elif phase == "bet":
+		var bets: Array = _bets()
+		var words := ["Low", "Bet", "High"]
+		for i in 3:
+			var can: bool = gold >= int(bets[i]) or i == 0
+			host.button("bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), gold) if i == 0 else int(bets[i])], i == 1 and can, can)
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
 	_draw_side(panel)
 	match phase:
-		"reward": _draw_choices(felt, "%s IS OUT OF GOLD" % dealer_name.to_upper(), "TAKE ONE BEFORE THE NEXT GAME", offers, "offer", "Take it", false)
-		"pack": _draw_choices(felt, str(PACKS[pack_kind][0]).to_upper(), "KEEP ONE", pack_choices, "pack", "Keep it", true)
+		"reward": _draw_choices(felt, "YOU WON THE GAME", "TAKE ONE", offers, "offer", "Take it", false, false)
+		"pack": _draw_choices(felt, str(PACKS[pack_kind][0]).to_upper(), "KEEP ONE", pack_choices, "pack", "Keep it", true, false)
+		"sweep": _draw_choices(felt, "%s IS OUT OF GOLD!" % _name().to_upper(), "+%d GOLD, AND A FREE PACK. A STRONGER DEALER IS ON THE WAY." % sweep_gold,
+			["pack/charm", "pack/patron", "pack/spell"], "sweep", "Open it", false, false)
+		"swap": _draw_choices(felt, "YOU KNOW FIVE SPELLS", "REPLACE ONE WITH %s, OR KEEP YOURS" % str(SPELLS[swap_new][0]).to_upper(), _spell_list(), "swap", "Replace", true, true)
+		"pickspell": _draw_choices(felt, str(CHARMS[pick_kind][0]).to_upper(), "WHICH SPELL?", _spell_list(), "seal", "Seal it", true, true)
 		"pick": _draw_pick(felt)
 		"shop": _draw_shop(felt)
 		"over": _draw_over(felt)
 	_draw_seats(felt)
 	if tip != "":
-		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 84), side - 18, tip, "label", host.INK, 12.0)
+		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 74), side - 18, tip, "label", host.INK, 12.0)
 
 
-# A small dark plate with a number or a word on it, so it reads over the felt.
+func _spell_list() -> Array:
+	var out: Array = []
+	for id in spells:
+		out.append("spell/" + str(id))
+	return out
+
+
 func _tag(at: Vector2, s: String, col: Color) -> void:
 	var w: float = host.width(s, "micro") + 8
 	host.canvas.draw_rect(Rect2(at.x, at.y, w, 13), Color(0.04, 0.03, 0.09, 0.78))
@@ -882,14 +1053,13 @@ func _fireflies(felt: Rect2) -> void:
 	for k in 9:
 		var t := clock * (0.25 + 0.04 * k) + k * 1.7
 		var p := Vector2(felt.position.x + 30 + fposmod(k * 53.0 + sin(t) * 26.0, felt.size.x - 60), felt.position.y + 34 + fposmod(k * 23.0 + cos(t * 1.3) * 14.0, 84.0))
-		var a := 0.35 + 0.65 * absf(sin(t * 2.1))
-		host.dot(p, 1.5, Color(0.75, 1.0, 0.72, a))
+		host.dot(p, 1.5, Color(0.75, 1.0, 0.72, 0.35 + 0.65 * absf(sin(t * 2.1))))
 
 
 func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 	var cv: CanvasItem = host.canvas
 	var r := Rect2(at, Vector2(30, 42))
-	cv.draw_colored_polygon(host.cut_rect(Rect2(at + Vector2(1, 2), r.size), 3), Color(0, 0, 0, 0.35))      # its shadow on the felt
+	cv.draw_colored_polygon(host.cut_rect(Rect2(at + Vector2(1, 2), r.size), 3), Color(0, 0, 0, 0.35))
 	cv.draw_colored_polygon(host.cut_rect(r.grow(1), 3), Color("#150f24"))
 	if face_down:
 		cv.draw_colored_polygon(host.cut_rect(r, 3), Color("#4a2f7a"))
@@ -915,8 +1085,7 @@ func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 	var col := Color(str(COURT_INK[int(c["suit"])]))
 	if neg:
 		col = col.lightened(0.45)
-	var label: String = ("-" if neg else "") + str(RANKS[int(c["rank"])])
-	host.txt(at + Vector2(3, 1), label, "strong", col)
+	host.txt(at + Vector2(3, 1), ("-" if neg else "") + str(RANKS[int(c["rank"])]), "strong", col)
 	_suit(int(c["suit"]), r.get_center() + Vector2(2, 7), 6.0, col)
 
 
@@ -936,25 +1105,100 @@ func _suit(s: int, c: Vector2, k: float, col: Color) -> void:
 				c + Vector2(-h, k), c + Vector2(-k, 0)]), col)
 
 
-# Your patrons on the rail: five seats, bottom right. A bargain has a red edge. In the market, click one to sell it.
+# Each spell's own motif, in its colour: an abstract mark for what it does. c: its middle; k: half its size.
+func _motif(id: String, c: Vector2, k: float, a: float) -> void:
+	var cv: CanvasItem = host.canvas
+	var col := Color(str(SPELLS[id][2]))
+	col.a = a
+	var dim := Color(col, a * 0.45)
+	match id:
+		"flip":                 # one shape, two halves: light and dark
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(-k, 0), c + Vector2(0, k)]), col)
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k)]), dim)
+		"redraw":               # two chevrons, turning back
+			for s in [-1.0, 1.0]:
+				cv.draw_polyline(PackedVector2Array([c + Vector2(s * k, -k * 0.7), c + Vector2(s * k * 0.2, 0), c + Vector2(s * k, k * 0.7)]), col, 2.0)
+		"peek":                 # an eye
+			cv.draw_polyline(PackedVector2Array([c + Vector2(-k, 0), c + Vector2(0, -k * 0.6), c + Vector2(k, 0), c + Vector2(0, k * 0.6), c + Vector2(-k, 0)]), col, 1.0)
+			cv.draw_rect(Rect2(c - Vector2(k * 0.25, k * 0.25), Vector2(k * 0.5, k * 0.5)), col)
+		"echo":                 # ripples
+			for j in 3:
+				var q := k * (0.4 + 0.3 * j)
+				cv.draw_polyline(PackedVector2Array([c + Vector2(-q, 0), c + Vector2(0, -q), c + Vector2(q, 0), c + Vector2(0, q), c + Vector2(-q, 0)]), Color(col, a * (1.0 - 0.3 * j)), 1.0)
+		"nudge":                # a push
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k, -k * 0.3), c + Vector2(0, -k * 0.3), c + Vector2(0, -k * 0.8), c + Vector2(k, 0),
+				c + Vector2(0, k * 0.8), c + Vector2(0, k * 0.3), c + Vector2(-k, k * 0.3)]), col)
+		"ward":                 # a shield
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.8, -k * 0.8), c + Vector2(k * 0.8, -k * 0.8), c + Vector2(k * 0.8, k * 0.1), c + Vector2(0, k), c + Vector2(-k * 0.8, k * 0.1)]), dim)
+			cv.draw_polyline(PackedVector2Array([c + Vector2(-k * 0.8, -k * 0.8), c + Vector2(k * 0.8, -k * 0.8), c + Vector2(k * 0.8, k * 0.1), c + Vector2(0, k), c + Vector2(-k * 0.8, k * 0.1), c + Vector2(-k * 0.8, -k * 0.8)]), col, 1.0)
+		"trim":                 # a cut
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k, k * 0.7), c + Vector2(k * 0.7, -k), c + Vector2(k, -k * 0.7), c + Vector2(-k * 0.7, k)]), col)
+		"tithe":                # a stack of coins
+			for j in 3:
+				cv.draw_rect(Rect2(c.x - k * 0.7, c.y + k * 0.5 - j * k * 0.55, k * 1.4, k * 0.4), Color(col, a * (0.6 + 0.2 * j)))
+		_:                      # glimpse: a beam of light
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k, 0), c + Vector2(k, -k * 0.8), c + Vector2(k, k * 0.8)]), dim)
+			cv.draw_rect(Rect2(c.x - k, c.y - 1, k * 0.5, 2), col)
+
+
+# Your patrons on the rail, bottom right: five joker-sized cards with their picture and name. A bargain has a red
+# edge. In the market, click one to pick it for selling.
 func _draw_seats(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
-	var x0 := felt.end.x - 10 - SEATS * 27 + 3
-	var y := felt.end.y - 32
+	var x0 := felt.end.x - 7 - SEATS * 37 + 3
+	var y := felt.end.y - 52
 	for i in SEATS:
-		var r := Rect2(x0 + i * 27, y, 24, 24)
+		var r := Rect2(x0 + i * 37, y, 34, 46)
 		if i >= patrons.size():
-			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.55))
+			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.5))
+			cv.draw_rect(Rect2(r.position.x + 4, r.position.y + 4, r.size.x - 8, r.size.y - 8), Color(1, 1, 1, 0.06), false, 1.0)
 			continue
 		var id: String = patrons[i]
 		var bargain: bool = bool(PATRONS[id][3])
 		var seat_id := "seat/%d" % i
+		var lit: bool = host.hover == seat_id or sell_what == seat_id
 		host.hits.append([seat_id, r, true])
-		cv.draw_colored_polygon(host.cut_rect(r, 4), host.RED if bargain else host.GOLD)
-		cv.draw_colored_polygon(host.cut_rect(r.grow(-1), 3), host.PANEL_HOVER if (host.hover == seat_id or sell_seat == i) else host.PANEL)
-		host.txt_c(r.get_center().x, r.position.y + 5, str(PATRONS[id][0]).substr(0, 3).to_upper(), "micro", host.RED if bargain else host.GOLD)
+		var edge: Color = host.RED if bargain else host.GOLD
+		cv.draw_colored_polygon(host.cut_rect(Rect2(r.position + Vector2(1, 2), r.size), 4), Color(0, 0, 0, 0.4))
+		cv.draw_colored_polygon(host.cut_rect(r, 4), edge)
+		cv.draw_colored_polygon(host.cut_rect(r.grow(-1), 3), host.PANEL_HOVER if lit else host.PANEL)
+		var pic := Rect2(r.position.x + 2, r.position.y + 2, 30, 26)
+		if not art.has(id):
+			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
+		if art[id] != null:
+			cv.draw_texture_rect(art[id], pic, false)
+		else:
+			# no picture yet: an emblem on a dark ground
+			cv.draw_rect(pic, Color("#17122a"))
+			_suit(PATRONS.keys().find(id) % 4, pic.get_center(), 9.0, Color(edge, 0.85))
+		cv.draw_rect(Rect2(r.position.x + 2, r.position.y + 28, 30, 1), edge)
+		host.txt_c(r.get_center().x, r.position.y + 30, str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper(), "micro", edge)
 		if host.hover == seat_id:
 			tip = "%s: %s" % [PATRONS[id][0], PATRONS[id][1]]
+
+
+# A spell's button on the side: its colour and motif, its name, and how many casts are left this round.
+func _spell_button(id: String, r: Rect2, n: int) -> void:
+	var cv: CanvasItem = host.canvas
+	var bid := "cast/" + id
+	var can: bool = _can_cast(id) or phase == "shop"
+	var lit: bool = can and (host.hover == bid or sell_what == "spell/" + id)
+	host.hits.append([bid, r, can])
+	var col := Color(str(SPELLS[id][2]))
+	cv.draw_rect(r, col if can else host.EDGE)
+	cv.draw_rect(r.grow(-1), host.PANEL_HOVER if lit else (host.PANEL if can else host.BTN_OFF))
+	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(15, r.size.y - 2)), Color(col, 0.22 if can else 0.1))
+	_motif(id, Vector2(r.position.x + 9, r.get_center().y), 5.0, 0.95 if can else 0.4)
+	host.txt(Vector2(r.position.x + 20, r.position.y + (r.size.y - 13) / 2.0), "%d  %s" % [n, SPELLS[id][0]], "label", host.INK if can else host.MUTED)
+	var seal := str(seals.get(id, ""))
+	var left := "TIED" if id == tied else ("ANY" if seal == "glass" else str(int(charges.get(id, 0))))
+	host.txt(Vector2(r.end.x - 5 - host.width(left, "micro"), r.position.y + 3), left, "micro", host.RED if id == tied else (host.GOLD if can else host.MUTED))
+	if seal != "":
+		var s := Vector2(r.end.x - 34, r.get_center().y)
+		var sc := Color("#e0607a") if seal == "red" else Color("#c8f0ff")
+		cv.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -4), s + Vector2(4, 0), s + Vector2(0, 4), s + Vector2(-4, 0)]), sc)
+	if host.hover == bid:
+		tip = str(SPELLS[id][1]) + (" Red seal: twice a round." if seal == "red" else (" Glass seal: 1 in 4 to shatter." if seal == "glass" else ""))
 
 
 func _draw_side(p: Rect2) -> void:
@@ -963,8 +1207,8 @@ func _draw_side(p: Rect2) -> void:
 	var y := p.position.y + 8
 	host.txt(Vector2(x, y), "FAIRY GOLD", "micro", host.MUTED)
 	host.txt(Vector2(x, y + 9), str(gold), "strong", host.GOLD)
-	host.txt(Vector2(x + 74, y), "GAMES WON", "micro", host.MUTED)
-	host.txt(Vector2(x + 74, y + 9), str(games_won), "strong", host.INK)
+	host.txt(Vector2(x + 74, y), "DEALERS", "micro", host.MUTED)
+	host.txt(Vector2(x + 74, y + 9), str(rounds_done), "strong", host.INK)
 	y += 34
 	var negs := 0
 	var stars := 0
@@ -976,55 +1220,58 @@ func _draw_side(p: Rect2) -> void:
 	host.txt(Vector2(x, y), "DECK %d CARDS" % deck.size(), "micro", host.MUTED)
 	host.txt(Vector2(x, y + 10), "SHADOW %d  WILD %d  GILT %d" % [negs, stars, gilts], "micro", host.MUTED)
 	y += 24
-	if peeked and not pile.is_empty():
-		host.txt(Vector2(x, y + 14), "NEXT CARD", "micro", host.TEAL)
-		_draw_card(pile[pile.size() - 1], Vector2(x + 64, y))
-		y += 48
 	host.canvas.draw_rect(Rect2(x, y, p.size.x - 18, 1), host.RULE)
 	y += 6
-	host.txt(Vector2(x, y), "SPELLS", "micro", host.MUTED)
+	host.txt(Vector2(x, y), "SPELLS %d/%d  ONCE A ROUND" % [spells.size(), MAX_SPELLS], "micro", host.MUTED)
 	y += 11
-	var i := 0
-	for id in spells:
-		var left: int = int(charges.get(id, 0))
-		var cast_id := "cast/" + str(id)
-		host.button(cast_id, Rect2(x, y, p.size.x - 18, 18), "%d  %s  %d" % [i + 1, SPELLS[id][0], left], false, phase == "turn" and left > 0)
-		if host.hover == cast_id:
-			tip = str(SPELLS[id][1])
+	for i in spells.size():
+		_spell_button(str(spells[i]), Rect2(x, y, p.size.x - 18, 19), i + 1)
 		y += 22
-		i += 1
-	host.txt(Vector2(x, p.end.y - 18), "BEST  %d GAMES" % int(host.best.get("cards", 0)), "micro", host.TEAL)
+	if peeked and not pile.is_empty():
+		host.txt(Vector2(x, y + 16), "NEXT CARD", "micro", host.TEAL)
+		_draw_card(pile[pile.size() - 1], Vector2(x + 64, y + 2))
+	host.txt(Vector2(x, p.end.y - 18), "BEST  %d DEALERS" % int(host.best.get("cards", 0)), "micro", host.TEAL)
 
 
-# One of the choice tiles: what kind of thing, its name, what it does, and a button.
-func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool) -> void:
+# One of the choice tiles: what kind of thing, its name, what it does (unless brief), and a button.
+func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, brief: bool) -> void:
 	var d: Array = _describe(o)
 	var lit: bool = host.hover == btn_id and can
 	host.panel(r, lit)
-	host.txt(Vector2(r.position.x + 7, r.position.y + 6), "%d  %s" % [n, d[0]], "micro", host.RED if str(d[0]) == "BARGAIN" else host.OCHRE)
-	var y: float = host.wrap(Vector2(r.position.x + 7, r.position.y + 18), r.size.x - 14, str(d[1]), "strong", host.INK, 15.0)
-	host.wrap(Vector2(r.position.x + 7, y + 4), r.size.x - 14, str(d[2]), "label", host.MUTED, 12.0)
+	if o.begins_with("spell/"):
+		var id := o.substr(6)
+		host.canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 3)), Color(str(SPELLS[id][2])))
+		_motif(id, Vector2(r.get_center().x, r.end.y - 58), minf(26.0, r.size.x * 0.3), 0.3)
+		if host.hover == btn_id:
+			tip = str(SPELLS[id][1])
+	var kicker := str(d[0])
+	host.txt(Vector2(r.position.x + 7, r.position.y + 7), "%d  %s" % [n, kicker], "micro", host.RED if kicker in ["BARGAIN", "RED SEAL"] else host.OCHRE)
+	var y: float = host.wrap(Vector2(r.position.x + 7, r.position.y + 19), r.size.x - 14, str(d[1]), "strong", host.INK, 15.0)
+	if not brief:
+		host.wrap(Vector2(r.position.x + 7, y + 4), r.size.x - 14, str(d[2]), "label", host.MUTED, 12.0)
 	host.button(btn_id, Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20), btn, lit, can)
 
 
 func _dim(felt: Rect2, title: String, sub: String) -> void:
 	host.canvas.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.78))
+	host.canvas.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 44)), Color(0.04, 0.03, 0.09))      # (over the dealer's name and trick)
 	host.txt_c(felt.get_center().x, felt.position.y + 12, title, "strong", host.GOLD)
 	host.txt_c(felt.get_center().x, felt.position.y + 31, sub, "micro", host.SCREEN_TEXT)
 
 
-func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix: String, btn: String, skip: bool) -> void:
+func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix: String, btn: String, skip: bool, brief: bool) -> void:
 	_dim(felt, title, sub)
-	var w := 132.0
-	var x0 := felt.get_center().x - (w * list.size() + 8 * (list.size() - 1)) / 2.0
+	var n: int = maxi(1, list.size())
+	var w: float = minf(132.0, floorf((felt.size.x - 20.0 - 6.0 * (n - 1)) / n))
+	var x0 := felt.get_center().x - (w * n + 6 * (n - 1)) / 2.0
 	for i in list.size():
 		var o: String = list[i]
 		var can: bool = not (o.begins_with("patron/") and patrons.size() >= SEATS)
-		_tile(Rect2(x0 + i * (w + 8), felt.position.y + 50, w, 160), i + 1, o, "%s/%d" % [prefix, i], btn, can)
+		_tile(Rect2(x0 + i * (w + 6), felt.position.y + 46, w, 160), i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
 	if skip:
-		host.button("skip", Rect2(felt.get_center().x - 40, felt.position.y + 222, 80, 20), "Skip")
+		host.button("skip", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
 
 
 func _draw_pick(felt: Rect2) -> void:
@@ -1037,28 +1284,31 @@ func _draw_pick(felt: Rect2) -> void:
 		if not bool(c["star"]):
 			host.txt_c(at.x + 15, at.y + 46, str(COURTS[int(c["suit"])]).to_upper(), "micro", host.SCREEN_TEXT)
 		host.button("pick/%d" % i, Rect2(at.x - 5, at.y + 62, 40, 18), "%d" % (i + 1), host.hover == "pick/%d" % i)
+	host.button("skip", Rect2(felt.get_center().x - 40, felt.position.y + 214, 80, 20), "Skip")
 
 
 func _draw_shop(felt: Rect2) -> void:
-	_dim(felt, "THE MOONLIT MARKET", "ROUND %d IS WON. SPEND YOUR FAIRY GOLD." % round_no)
+	_dim(felt, "THE MOONLIT MARKET", "%s LEAVES THE TABLE. SPEND YOUR FAIRY GOLD." % _name().to_upper())
 	var w := 108.0
 	var x0 := felt.get_center().x - (w * shop_items.size() + 6 * (shop_items.size() - 1)) / 2.0
 	for i in shop_items.size():
 		var item: Dictionary = shop_items[i]
-		var r := Rect2(x0 + i * (w + 6), felt.position.y + 46, w, 164)
+		var r := Rect2(x0 + i * (w + 6), felt.position.y + 46, w, 160)
 		if bool(item["sold"]):
 			host.canvas.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.6))
 			host.txt_c(r.get_center().x, r.get_center().y - 6, "SOLD", "micro", host.MUTED)
 			continue
-		_tile(r, i + 1, "%s/%s" % [item["kind"], item["id"]], "buy/%d" % i, "Buy  %d" % int(item["price"]), _can_buy(item))
-	var y := felt.position.y + 220
-	var x := felt.position.x + 14
-	host.button("reroll", Rect2(x, y, 86, 20), "Reroll  %d" % reroll_cost, false, gold >= reroll_cost)
-	if sell_seat >= 0 and sell_seat < patrons.size():
-		host.button("sell", Rect2(x + 92, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_seat]][0], SELL])
+		_tile(r, i + 1, "%s/%s" % [item["kind"], item["id"]], "buy/%d" % i, "Buy  %d" % int(item["price"]), _can_buy(item), false)
+	var y := felt.position.y + 214
+	var x := felt.position.x + 12
+	host.button("reroll", Rect2(x, y, 80, 20), "Reroll  %d" % reroll_cost, false, gold >= reroll_cost)
+	if sell_what.begins_with("seat/") and sell_what.substr(5).to_int() < patrons.size():
+		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_what.substr(5).to_int()]][0], SELL_PATRON])
+	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
+		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [SPELLS[sell_what.substr(6)][0], SELL_SPELL])
 	else:
-		host.txt(Vector2(x + 96, y + 4), "CLICK A PATRON ON YOUR RAIL TO SELL IT" if not patrons.is_empty() else "%d OF %d SEATS TAKEN" % [patrons.size(), SEATS], "micro", host.SCREEN_TEXT)
-	host.button("leave_shop", Rect2(felt.end.x - 14 - 96, y, 96, 20), "Next round", true)
+		host.txt(Vector2(x + 90, y + 4), "CLICK A PATRON OR A SPELL TO SELL IT", "micro", host.SCREEN_TEXT)
+	host.button("leave_shop", Rect2(felt.end.x - 12 - 100, y, 100, 20), "Next dealer", true)
 
 
 func _draw_over(felt: Rect2) -> void:
@@ -1066,8 +1316,8 @@ func _draw_over(felt: Rect2) -> void:
 	var r := Rect2(felt.get_center().x - 120, felt.get_center().y - 72, 240, 144)
 	host.panel(r)
 	host.txt_c(r.get_center().x, r.position.y + 10, "OUT OF FAIRY GOLD", "micro", host.MUTED)
-	host.txt_c(r.get_center().x, r.position.y + 24, "%d games won" % games_won, "strong", host.GOLD)
-	host.txt_c(r.get_center().x, r.position.y + 48, "You reached round %d, game %d." % [round_no, game_no], "label", host.INK)
+	host.txt_c(r.get_center().x, r.position.y + 24, "%d dealers outlasted" % rounds_done, "strong", host.GOLD)
+	host.txt_c(r.get_center().x, r.position.y + 48, "%s took the last of it." % _name(), "label", host.INK)
 	host.txt_c(r.get_center().x, r.position.y + 63, "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
 	host.button("again", Rect2(r.position.x + 14, r.end.y - 32, 100, 20), "Play again", true)
 	host.button("leave", Rect2(r.end.x - 114, r.end.y - 32, 100, 20), "Leave")
