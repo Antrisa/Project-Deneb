@@ -13372,6 +13372,9 @@ func _debug_everlight() -> void:
 	_toast("Debug: to Everlight Falls")
 
 
+const SHUTTLE_GATE := Vector2i(24, 28)    # where the shuttle sets you down in the Spaceport, by Gate 2
+
+
 # Debug (Ctrl+Shift+F4; Zachary, 6 Dec: "add a fishing debug to go to everlight with a fishing pole"): Everlight
 # Falls by the shuttle as Ctrl+F4 does (the storm over, the gates open), a fishing rod if you have none, 20 bait and
 # 5 glow bait, the rod in your hand, and Zaas's lesson counted as given (so Bram sells rods and bait too). You're
