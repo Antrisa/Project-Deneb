@@ -83,8 +83,8 @@ const DEALERS := {
 }
 const CHARMS := {
 	"shadow": ["Shadow Ink", "Make a card a shadow: it counts minus its value."],
-	"even": ["Even Steven", "A card counts as 2, 4 or 6, whichever suits your hand."],
-	"odd": ["Odd Todd", "A card counts as 3, 6 or 9, whichever suits your hand."],
+	"even": ["Even Steven", "A card counts as 2, 4 or 6: you pick when it's dealt."],
+	"odd": ["Odd Todd", "A card counts as 3, 5 or 7: you pick when it's dealt."],
 	"gilt": ["Gilding", "Gild a card: it pays 2 gold in a winning hand."],
 	"mirror": ["Mirror Dew", "Add a copy of a card to your deck."],
 	"banish": ["Banishing Salt", "Cut a card out of your deck."],
@@ -304,16 +304,8 @@ func total(hand: Array, lim: int = 21) -> int:
 			aces += 1
 	for c in dice:                  # a die card counts what you picked from its two dice (nothing until you have)
 		sum += (-1 if bool(c["neg"]) else 1) * int(c.get("pick", 0))
-	for c in flex:                  # Even Steven and Odd Todd: whichever of their three numbers sits best
-		var sgn: int = -1 if bool(c["neg"]) else 1
-		var best: int = sgn * int(c["opts"][0])
-		var found := false
-		for o in c["opts"]:
-			var v: int = sgn * int(o)
-			if sum + v <= lim and (not found or v > best):
-				best = v
-				found = true
-		sum += best
+	for c in flex:                  # Even Steven and Odd Todd count the number you picked (nothing until you have)
+		sum += (-1 if bool(c["neg"]) else 1) * int(c.get("pick", 0))
 	for i in stars:
 		sum += clampi(lim - sum - (stars - 1 - i), 1, 11)
 	if aces > 0 and sum + 10 <= lim:
@@ -455,13 +447,22 @@ func _take(c: Dictionary) -> void:
 		dice_t = 0.0
 		dice_sel = [false, false]
 		dice_landed = false
+	elif c.has("opts"):
+		c.erase("pick")                  # Even Steven or Odd Todd: no tumble, just your pick of the three
+		dice_wait = [c]
+		dice_t = DICE_ROLL
+		dice_sel = [false, false, false]
+		dice_landed = true
 
 
 func _dice_confirm() -> void:
-	if dice_wait.is_empty() or dice_t < DICE_ROLL or not (bool(dice_sel[0]) or bool(dice_sel[1])):
+	if dice_wait.is_empty() or dice_t < DICE_ROLL or not dice_sel.has(true):
 		return
 	var c: Dictionary = dice_wait[0]
-	c["pick"] = (int(c["d1"]) if bool(dice_sel[0]) else 0) + (int(c["d2"]) if bool(dice_sel[1]) else 0)
+	if c.has("opts"):
+		c["pick"] = int(c["opts"][dice_sel.find(true)])
+	else:
+		c["pick"] = (int(c["d1"]) if bool(dice_sel[0]) else 0) + (int(c["d2"]) if bool(dice_sel[1]) else 0)
 	dice_wait.clear()
 	host.sfx("click")
 	if phase in ["turn", "dealer"] and _my_total() > _limit():
@@ -979,7 +980,7 @@ func _pick(i: int) -> void:
 		"gilt": c["gilt"] = true
 		"die": c["die"] = true
 		"even": c["opts"] = [2, 4, 6]
-		"odd": c["opts"] = [3, 6, 9]
+		"odd": c["opts"] = [3, 5, 7]
 		"mirror":
 			var twin: Dictionary = _card(int(c["rank"]), int(c["suit"]), bool(c["neg"]), bool(c["star"]), bool(c["gilt"]))
 			twin["die"] = bool(c.get("die", false))
@@ -1200,7 +1201,13 @@ func press(id: String) -> void:
 	if not dice_wait.is_empty():
 		if id.begins_with("die/") and dice_t >= DICE_ROLL:
 			var k := id.substr(4).to_int()
-			dice_sel[k] = not bool(dice_sel[k])
+			if k >= dice_sel.size():
+				return
+			if dice_wait[0].has("opts"):
+				dice_sel = [false, false, false]         # one number only
+				dice_sel[k] = true
+			else:
+				dice_sel[k] = not bool(dice_sel[k])
 		elif id == "die_ok":
 			_dice_confirm()
 		return
@@ -1258,8 +1265,8 @@ func cancel() -> void:
 
 func key(code: int) -> void:
 	if not dice_wait.is_empty():
-		if dice_t >= DICE_ROLL and (code == KEY_1 or code == KEY_2):
-			dice_sel[code - KEY_1] = not bool(dice_sel[code - KEY_1])
+		if code >= KEY_1 and code <= KEY_3:
+			press("die/%d" % (code - KEY_1))
 		elif code == KEY_ENTER or code == KEY_SPACE:
 			_dice_confirm()
 		return
@@ -1399,6 +1406,9 @@ func _spell_list() -> Array:
 func _draw_dice(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	var c: Dictionary = dice_wait[0]
+	if c.has("opts"):
+		_draw_numbers(felt, c)
+		return
 	var rolling: bool = dice_t < DICE_ROLL
 	var r := Rect2(felt.get_center().x - 110, felt.position.y + 54, 220, 128)
 	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.45))
@@ -1429,6 +1439,35 @@ func _draw_dice(felt: Rect2) -> void:
 	else:
 		c.erase("pick")
 	host.button("die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked > 0)
+
+
+# Even Steven or Odd Todd: its three numbers; click one and confirm.
+func _draw_numbers(felt: Rect2, c: Dictionary) -> void:
+	var cv: CanvasItem = host.canvas
+	var nums: Array = c["opts"]
+	var r := Rect2(felt.get_center().x - 110, felt.position.y + 54, 220, 128)
+	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.45))
+	host.panel(r)
+	host.txt_c(r.get_center().x, r.position.y + 7, "EVEN STEVEN" if int(nums[0]) == 2 else "ODD TODD", "micro", host.OCHRE)
+	host.txt_c(r.get_center().x, r.position.y + 18, "What does it count as?", "label", host.INK)
+	var picked := 0
+	for i in nums.size():
+		var d := Rect2(r.position.x + 38 + i * 52, r.position.y + 38, 40, 40)
+		var on: bool = bool(dice_sel[i])
+		if on:
+			picked = int(nums[i])
+		cv.draw_colored_polygon(host.cut_rect(Rect2(d.position + Vector2(2, 3), d.size), 5), Color(0, 0, 0, 0.4))
+		cv.draw_colored_polygon(host.cut_rect(d.grow(2), 6), host.GOLD if on else (host.COPPER_LIT if host.hover == "die/%d" % i else host.EDGE))
+		cv.draw_colored_polygon(host.cut_rect(d, 5), Color("#f2efe7"))
+		host.txt_c(d.get_center().x, d.position.y + 10, ("-" if bool(c["neg"]) else "") + str(int(nums[i])), "strong", Color("#2a1c47"))
+		host.hits.append(["die/%d" % i, d, true])
+		host.txt_c(d.get_center().x, d.end.y + 3, "%d" % (i + 1), "micro", host.MUTED)
+	if picked != 0:
+		c["pick"] = picked               # (shown in your total while you choose; confirmed below)
+		host.txt_c(r.get_center().x, r.end.y - 40, "YOUR TOTAL %d" % _my_total(), "micro", host.GOLD)
+	else:
+		c.erase("pick")
+	host.button("die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked != 0)
 
 
 func _tag(at: Vector2, s: String, col: Color) -> void:
@@ -1483,7 +1522,10 @@ func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 	if c.has("opts"):
 		var nums: Array = c["opts"]
 		host.txt(at + Vector2(4, 1), "EVEN" if int(nums[0]) == 2 else "ODD", "micro", col)
-		host.txt_c(r.get_center().x, at.y + 15, ("-" if neg else "") + "%d %d %d" % [int(nums[0]), int(nums[1]), int(nums[2])], "label", col)
+		if c.has("pick"):
+			host.txt_c(r.get_center().x, at.y + 14, ("-" if neg else "") + str(int(c["pick"])), "strong", col)
+		else:
+			host.txt_c(r.get_center().x, at.y + 15, ("-" if neg else "") + "%d %d %d" % [int(nums[0]), int(nums[1]), int(nums[2])], "label", col)
 		return
 	host.txt(at + Vector2(3, 1), ("-" if neg else "") + str(RANKS[int(c["rank"])]), "strong", col)
 	_suit(int(c["suit"]), r.get_center() + Vector2(2, 7), 6.0, col)
