@@ -203,10 +203,21 @@ func cut_rect(r: Rect2, c: float) -> PackedVector2Array:
 		Vector2(r.position.x, r.end.y - c), r.position + Vector2(0, c)])
 
 
+# The datapad's label, body and strong sheets have soft (anti-aliased) edges, which turn into fuzzy blocks when the
+# window blows the 640 x 360 canvas up 3x or 4x (Zachary, 9 Dec: "some of the words are fuzzy hard to read, cards
+# a little fuzzy on numbers"). The arcade draws them from hard-edged copies instead: same glyphs and spacing, each
+# pixel fully on or off like the micro font's.
+const CRISP := {
+	"label": preload("res://art/arcade/font_label_crisp.png"),
+	"body": preload("res://art/arcade/font_body_crisp.png"),
+	"strong": preload("res://art/arcade/font_strong_crisp.png"),
+}
+
+
 # Text in one of the datapad's bitmap fonts: micro, label, body or strong.
 func txt(at: Vector2, s: String, font: String, col: Color) -> void:
 	var f: Dictionary = Pad.FONTS[font]
-	var atlas: Texture2D = Pad.TEXTURES["f_" + font]
+	var atlas: Texture2D = CRISP[font] if CRISP.has(font) else Pad.TEXTURES["f_" + font]
 	var x := at.x
 	for i in s.length():
 		var idx := clampi(s.unicode_at(i) - 32, 0, 94)
