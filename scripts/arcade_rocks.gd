@@ -470,7 +470,7 @@ func _draw_refits(play: Rect2) -> void:
 		var r := Rect2(x0 + i * (w + 10), play.position.y + 70, w, 150)
 		var id: String = offers[i]
 		var lit: bool = host.hover == "refit/%d" % i
-		host.panel(r, Color("#f7e6d6") if lit else host.PANEL)
+		host.panel(r, lit)
 		host.txt(Vector2(r.position.x + 8, r.position.y + 8), "%d" % (i + 1), "micro", host.OCHRE)
 		host.txt(Vector2(r.position.x + 8, r.position.y + 22), str(REFITS[id][0]), "strong", host.INK)
 		host.wrap(Vector2(r.position.x + 8, r.position.y + 46), w - 16, str(REFITS[id][1]), "label", host.MUTED, 13.0)

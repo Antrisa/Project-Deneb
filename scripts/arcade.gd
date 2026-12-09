@@ -7,7 +7,8 @@ extends CanvasLayer
 # One screen for all three, in the Terran datapad's look (cream panels, ochre and orange, copper case flush to the
 # window's edges), with the game itself on a dark scope screen in the middle:
 #   - "Belt Runner" (scripts/arcade_rocks.gd), the left cabinet: Asteroids as a short roguelike.
-#   - "Twenty-One Stars" (scripts/arcade_cards.gd), the right cabinet: blackjack as a roguelite.
+#   - "The Gloaming Table" (scripts/arcade_cards.gd), the right cabinet: roguelite blackjack in a Fae casino,
+#     with a look of its own (set_theme).
 #   - Three in a row (scripts/arcade_table.gd), the community table.
 # main.gd keeps this as community_game (the name it had), opens it with start(kind), routes input to
 # handle_input() while it's open, and saves best (each game's best run).
@@ -35,9 +36,43 @@ var SCREEN_TEXT := Color("#bac9b0")
 var RED := Color("#c3554a")
 var GOLD := Color("#d8aa3f")
 var BACK := Color("#2b302c")
+var EDGE := Color("#aa917c")            # a panel's outline
+var HILITE := Color("#fffdf7")          # its lit top line
+var SHADE := Color("#d4ccbe")           # its shaded bottom line
+var BTN_LIT_EDGE := Color("#864c35")
+var BTN_LIT_TOP := Color("#e6ac84")
+var BTN_LIT_BOT := Color("#985434")
+var BTN_OFF := Color("#dedbd2")
+var PANEL_HOVER := Color("#f7e6d6")
+var BRAND := "TERRAN"
+var SUB := "COMMUNITY ARCADE"
+
+# Two looks. "pad" is the Terran datapad's (Belt Runner and the table). "fae" is The Gloaming Table's own: Zachary,
+# 9 Dec: "i want the black jack to be its own thing ... like Fae casino": plum and violet, gold and firefly green.
+const THEMES := {
+	"pad": {"CREAM": "#f2efe7", "PANEL": "#eae9df", "IVORY": "#fffdf7", "INK": "#373b36", "MUTED": "#595e55", "RULE": "#cbc7ba",
+		"OCHRE": "#a45736", "ORANGE": "#ac5c36", "TEAL": "#69877d", "COPPER": "#c66d3c", "COPPER_DARK": "#7a3f24",
+		"COPPER_LIT": "#eaa673", "SCREEN": "#202924", "SCREEN_LINE": "#2c3731", "SCREEN_TEXT": "#bac9b0", "RED": "#c3554a",
+		"GOLD": "#d8aa3f", "BACK": "#2b302c", "EDGE": "#aa917c", "HILITE": "#fffdf7", "SHADE": "#d4ccbe",
+		"BTN_LIT_EDGE": "#864c35", "BTN_LIT_TOP": "#e6ac84", "BTN_LIT_BOT": "#985434", "BTN_OFF": "#dedbd2", "PANEL_HOVER": "#f7e6d6"},
+	"fae": {"CREAM": "#1d1830", "PANEL": "#2b2344", "IVORY": "#fff6dc", "INK": "#eee6fa", "MUTED": "#a89bc4", "RULE": "#4a3d6b",
+		"OCHRE": "#e0b84e", "ORANGE": "#7a4fb0", "TEAL": "#7fd6b4", "COPPER": "#5b3f8f", "COPPER_DARK": "#2a1c47",
+		"COPPER_LIT": "#b995e8", "SCREEN": "#16201c", "SCREEN_LINE": "#1f2c26", "SCREEN_TEXT": "#d9f2e2", "RED": "#e0607a",
+		"GOLD": "#f0cc60", "BACK": "#120e20", "EDGE": "#6a55a0", "HILITE": "#4a3d6b", "SHADE": "#1a1430",
+		"BTN_LIT_EDGE": "#3f2670", "BTN_LIT_TOP": "#a680dc", "BTN_LIT_BOT": "#5a3890", "BTN_OFF": "#221b36", "PANEL_HOVER": "#3a2f5c"},
+}
+const BRANDS := {"pad": ["TERRAN", "COMMUNITY ARCADE"], "fae": ["The Gloaming Table", "FAE CASINO"]}
+
+
+func set_theme(which: String) -> void:
+	var t: Dictionary = THEMES[which]
+	for k in t:
+		set(k, Color(str(t[k])))
+	BRAND = str(BRANDS[which][0])
+	SUB = str(BRANDS[which][1])
 
 # (the colours are vars, not consts, so the games read them as host.INK and so on)
-const NAMES := {"rocks": "Belt Runner", "cards": "Twenty-One Stars", "table": "Three in a row"}
+const NAMES := {"rocks": "Belt Runner", "cards": "The Gloaming Table", "table": "Three in a row"}
 
 var open := false
 var main = null                 # main.gd
@@ -61,6 +96,7 @@ func _ready() -> void:
 # The community table's three in a row (main.gd's old call).
 func start(which: String = "table") -> void:
 	kind = which
+	set_theme("fae" if which == "cards" else "pad")
 	match which:
 		"rocks": game = Rocks.new(self)
 		"cards": game = Cards.new(self)
@@ -145,10 +181,14 @@ func _draw_all() -> void:
 	var inner := r.grow(-4)
 	canvas.draw_colored_polygon(cut_rect(inner, 4), CREAM)
 	# the title row
-	txt(Vector2(inner.position.x + 8, inner.position.y + 2), "TERRAN", "strong", OCHRE)
-	txt(Vector2(inner.position.x + 52, inner.position.y + 5), "|  COMMUNITY ARCADE", "micro", MUTED)
+	var tx := inner.position.x + 8
+	txt(Vector2(tx, inner.position.y + 2), BRAND, "strong", OCHRE)
+	tx += width(BRAND, "strong") + 6
+	txt(Vector2(tx, inner.position.y + 5), "|  " + SUB, "micro", MUTED)
+	tx += width("|  " + SUB, "micro") + 12
 	var title := str(NAMES.get(kind, ""))
-	txt(Vector2(inner.position.x + 160, inner.position.y + 2), title, "strong", INK)
+	if title != BRAND:
+		txt(Vector2(tx, inner.position.y + 2), title, "strong", INK)
 	var hint: String = game.hint()
 	txt(Vector2(inner.end.x - 8 - width(hint, "micro"), inner.position.y + 5), hint, "micro", MUTED)
 	canvas.draw_rect(Rect2(inner.position.x + 6, inner.position.y + 19, inner.size.x - 12, 1), RULE)
@@ -207,11 +247,12 @@ func wrap(at: Vector2, w: float, s: String, font: String, col: Color, gap: float
 
 
 # A cream datapad panel with a lit top edge and a shaded bottom one.
-func panel(r: Rect2, fill: Color = PANEL) -> void:
-	canvas.draw_rect(r, Color("#aa917c"))
+func panel(r: Rect2, hovered: bool = false) -> void:
+	var fill: Color = PANEL_HOVER if hovered else PANEL
+	canvas.draw_rect(r, EDGE)
 	canvas.draw_rect(r.grow(-1), fill)
-	canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), IVORY)
-	canvas.draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color("#d4ccbe"))
+	canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), HILITE)
+	canvas.draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), SHADE)
 
 
 # The dark scope screen the games play on: a faint grid and scanlines inside a recessed frame.
@@ -237,10 +278,10 @@ func scope(r: Rect2) -> void:
 func button(id: String, r: Rect2, label: String, main_one: bool = false, enabled: bool = true) -> void:
 	hits.append([id, r, enabled])
 	var lit := enabled and (main_one or hover == id)
-	canvas.draw_rect(r, Color("#864c35") if lit else Color("#aa917c"))
-	canvas.draw_rect(r.grow(-1), ORANGE if lit else (PANEL if enabled else Color("#dedbd2")))
-	canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), Color("#e6ac84") if lit else IVORY)
-	canvas.draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color("#985434") if lit else Color("#d4ccbe"))
+	canvas.draw_rect(r, BTN_LIT_EDGE if lit else EDGE)
+	canvas.draw_rect(r.grow(-1), ORANGE if lit else (PANEL if enabled else BTN_OFF))
+	canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), BTN_LIT_TOP if lit else HILITE)
+	canvas.draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), BTN_LIT_BOT if lit else SHADE)
 	txt_c(r.get_center().x, r.position.y + (r.size.y - 13) / 2.0, label, "label", IVORY if lit else (INK if enabled else MUTED))
 
 

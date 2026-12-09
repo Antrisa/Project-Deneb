@@ -3475,7 +3475,7 @@ func _interact(t: Dictionary) -> void:
 			_say(t.name,["%s are using this table. You watch their next move; the other table may be free." % ", ".join(company)])
 		else: community_game.start("table")
 	elif current_area == "common" and str(t["name"]) == "Arcade cabinet":
-		# 9 Dec: the left cabinet is Belt Runner, the right one Twenty-One Stars (scripts/arcade.gd)
+		# 9 Dec: the left cabinet is Belt Runner, the right one The Gloaming Table (scripts/arcade.gd)
 		community_game.start("rocks" if Vector2(t["pos"]).x < 240.0 else "cards")
 	elif current_area == "museum" and kind == "look" and t.name == "Tar'Besh's desk" and (_first_relic() != "" or not museum_gifts.is_empty()):
 		_offer_relic("Tar'Besh's desk")
@@ -7049,7 +7049,7 @@ func _use_placed(t: Dictionary) -> void:
 	var spec: Dictionary = PLACEABLE[str(t["item"])]
 	if str(t["item"]) == "arcade_cabinet":
 		# a cabinet of your own plays either game (9 Dec)
-		_say_choice("Arcade cabinet", ["Which game?"], ["Belt Runner", "Twenty-One Stars", "Not now"],
+		_say_choice("Arcade cabinet", ["Which game?"], ["Belt Runner", "The Gloaming Table", "Not now"],
 			Callable(self, "_arcade_pick"), "", 2)
 		return
 	if bool(spec.get("deco", false)):
