@@ -200,7 +200,7 @@ func _init(h) -> void:
 
 
 func hint() -> String:
-	return "H HIT   S STAND   D DOUBLE   1-5 SPELLS   ESC LEAVE"
+	return "H HIT   S END TURN   D DOUBLE   1-5 SPELLS   ESC LEAVE"
 
 
 func _fresh_run() -> void:
@@ -465,10 +465,7 @@ func _dice_confirm() -> void:
 		c["pick"] = (int(c["d1"]) if bool(dice_sel[0]) else 0) + (int(c["d2"]) if bool(dice_sel[1]) else 0)
 	dice_wait.clear()
 	host.sfx("click")
-	if phase in ["turn", "dealer"] and _my_total() > _limit():
-		_settle("lose", "Bust at %d." % _my_total(), false, true)
-	elif phase == "turn" and has("toad") and mine.size() >= 5:
-		_settle("win", "Five cards: the Toad calls it.")
+	_bust_check()
 
 
 func _draw_theirs() -> void:
@@ -733,22 +730,27 @@ func _resume() -> void:
 
 
 # ---------------------------------------------------------------- your turn
+# Going over doesn't end your turn (9 Dec, Zachary: "even if you bust you need to end turn cause of all the speels
+# and whatnot you could do to fix it"): it only says so. You end the turn yourself, and ending it while over loses.
 func _bust_check() -> void:
-	if phase == "turn" and _my_total() > _limit():
-		_settle("lose", "Bust at %d." % _my_total(), false, true)
+	if phase != "turn":
+		return
+	if _my_total() > _limit():
+		message = "Over at %d. Fix it with a spell, or end your turn." % _my_total()
+	elif message.begins_with("Over at"):
+		message = ""
 
 
 func _hit() -> void:
 	if phase != "turn":
 		return
+	if doubled or _my_total() > _limit():
+		return                           # no more cards after a double, or while you're over
 	if not _act():
 		return
 	_draw_mine()
 	peeked = false
-	if _my_total() > _limit():
-		_bust_check()
-	elif has("toad") and mine.size() >= 5:
-		_settle("win", "Five cards: the Toad calls it.")
+	_bust_check()
 
 
 # The Winter King allows three actions a game: a wager, a hit, a spell and a double each count as one.
@@ -762,15 +764,19 @@ func _act() -> bool:
 	return true
 
 
+# End your turn: the dealer turns her card and plays. If you're over, you lose here.
 func _stand() -> void:
 	if phase != "turn":
+		return
+	if _my_total() > _limit():
+		_settle("lose", "Bust at %d." % _my_total(), false, true)
 		return
 	phase = "dealer"
 	queue.append([0.3, "reveal"])
 
 
 func _can_double() -> bool:
-	return phase == "turn" and (mine.size() == 2 or has("wren")) and not doubled and (dealer != "winter_king" or actions > 0) \
+	return phase == "turn" and _my_total() <= _limit() and (mine.size() == 2 or has("wren")) and not doubled and (dealer != "winter_king" or actions > 0) \
 		and gold >= stake * 2 + (1 if has("redcap") else 0)
 
 
@@ -783,10 +789,7 @@ func _double() -> void:
 	stake *= 2
 	doubled = true
 	_draw_mine()
-	if _my_total() > _limit():
-		_bust_check()
-	else:
-		_stand()
+	_bust_check()                        # (a double no longer ends your turn: you may still cast, then end it)
 
 
 func _can_cast(id: String) -> bool:
@@ -1353,9 +1356,10 @@ func draw(area: Rect2) -> void:
 	var by := felt.end.y - 30
 	var bx := felt.position.x + 8
 	if phase == "turn":
-		host.button("hit", Rect2(bx, by, 60, 20), "Hit  H", true)
-		host.button("stand", Rect2(bx + 63, by, 64, 20), "Stand  S")
-		host.button("double", Rect2(bx + 130, by, 72, 20), "Double  D", false, _can_double())
+		var can_hit: bool = not doubled and _my_total() <= _limit()
+		host.button("hit", Rect2(bx, by, 52, 20), "Hit  H", can_hit, can_hit)
+		host.button("stand", Rect2(bx + 55, by, 78, 20), "End turn  S", not can_hit)
+		host.button("double", Rect2(bx + 136, by, 70, 20), "Double  D", false, _can_double())
 	elif phase == "result":
 		host.button("next", Rect2(bx, by, 100, 20), "Next", true)
 	elif phase == "bet":
