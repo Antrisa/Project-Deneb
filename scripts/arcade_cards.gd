@@ -64,6 +64,8 @@ const PATRONS := {
 	"kelpie": ["Kelpie", "You bust over 23. The dealer draws to 18.", 6, true],
 	"pixie": ["Pixie Thief", "+3 gold at the start of each round. Lost games cost 1 more.", 5, true],
 	"redcap": ["Redcap", "Doubled wins pay triple. Doubling costs 1 gold.", 5, true],
+	"crow": ["Crow", "Once a round, a lost wager is given back.", 5, false],
+	"hobgoblin": ["Hobgoblin", "Wagers pay double. Wagers cost double.", 5, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
 const DEALERS := {
@@ -97,8 +99,25 @@ const PACKS := {
 	"spell": ["Spell pack", "Keep one of three spells.", 4],
 }
 
+# Side bets (Zachary, 9 Dec: "what do u think about side bets" ... "i like that idea"). You buy a WAGER at the market
+# (two at most); from then on it's a button when you bet. One wager a game, at the price of the low bet; it pays that
+# price times its number, from the air and not from the dealer's stack. Each leans on something your deck can change.
+# id: [name, what has to happen, what it pays (times its cost), price at the market]
+const WAGERS := {
+	"pair": ["Pair", "Your first two cards share a rank.", 10, 5],
+	"court": ["Court Match", "Your first two cards share a court.", 3, 5],
+	"shadow": ["Shadow Bet", "Your hand ends with a shadow card in it.", 4, 4],
+	"bust": ["She Busts", "The dealer goes over.", 3, 5],
+}
+const MAX_WAGERS := 2
+
 var host
 var rng := RandomNumberGenerator.new()
+var wagers: Array = []          # the wager ids you own
+var wager_on := ""              # the one picked for the next game (it stays picked)
+var wager_paid := 0             # what this game's wager cost; 0 once it's settled
+var dealer_bust := false
+var crow_used := false
 var scenes := {}                # dealer id -> Texture2D or null
 var art := {}                   # patron id -> Texture2D or null
 var deck: Array = []            # your deck: {"id", "rank", "suit", "neg", "star", "gilt"}
@@ -167,6 +186,8 @@ func _fresh_run() -> void:
 	spells = ["flip", "peek"]
 	seals.clear()
 	patrons.clear()
+	wagers.clear()
+	wager_on = ""
 	dealers_met.clear()
 	gold = START_GOLD
 	round_no = 1
@@ -272,6 +293,7 @@ func _begin_round() -> void:
 	dealer_stack = 9 * _bets()[0]
 	game_no = 1
 	owl_used = false
+	crow_used = false
 	charges.clear()
 	for id in spells:
 		charges[id] = _uses(id)
@@ -304,6 +326,10 @@ func _to_bet() -> void:
 func _bet(i: int) -> void:
 	if phase != "bet" or i < 0 or i > 2:
 		return
+	wager_paid = 0
+	if wager_on != "" and wagers.has(wager_on) and gold > _wager_cost():
+		wager_paid = _wager_cost()
+		gold -= wager_paid
 	var b: int = int(_bets()[i])
 	if gold < b:
 		if i > 0:
@@ -330,6 +356,7 @@ func _deal() -> void:
 	glimpsed = false
 	puck_used = false
 	won_last = false
+	dealer_bust = false
 	message = ""
 	phase = "deal"
 	queue = [[0.25, "p"], [0.25, "d"], [0.25, "p"], [0.25, "d"]]
@@ -375,6 +402,7 @@ func _run(action: String) -> void:
 			message = "The Changeling swaps your first card."
 			host.sfx("page_turn", 0.7, -4.0)
 		"check":
+			var note := _wager_deal()
 			var me21: bool = _my_total() == 21
 			var they21: bool = total(theirs, _dealer_limit()) == 21
 			if me21 or they21:
@@ -387,6 +415,8 @@ func _run(action: String) -> void:
 					_settle("lose", "%s turns over twenty-one." % _name())
 			else:
 				phase = "turn"
+			if note != "":
+				message = note if phase == "turn" else message + "  " + note
 		"reveal":
 			hidden = false
 			host.sfx("page_turn", 0.8, -6.0)
@@ -421,6 +451,7 @@ func _finish() -> void:
 	var dl := _dealer_limit()
 	var me := _my_total()
 	var them := total(theirs, dl)
+	dealer_bust = them > dl
 	if has("toad") and mine.size() >= 5:
 		_settle("win", "Five cards: the Toad calls it.")
 	elif them > dl:
@@ -488,6 +519,9 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 			host.sfx("deny")
 	else:
 		message = why
+	var end_note := _wager_end()
+	if end_note != "":
+		message += "  " + end_note
 	if dealer == "coin_hag" and gold > 0:
 		gold -= 1
 		message += "  Toll: -1."
@@ -496,6 +530,55 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 		phase = "over"
 		new_best = host.record(rounds_done)
 		host.sfx("lose_sting")
+
+
+# ---------------------------------------------------------------- wagers
+func _wager_cost() -> int:
+	return int(_bets()[0]) * (2 if has("hobgoblin") else 1)
+
+
+func _wager_pays(id: String) -> int:
+	return int(WAGERS[id][2]) * (2 if has("hobgoblin") else 1)
+
+
+# Settle this game's wager: it hit or it didn't. Returns the line to show.
+func _wager_settle(hit: bool) -> String:
+	var paid := wager_paid
+	wager_paid = 0
+	var called := str(WAGERS[wager_on][0])
+	if hit:
+		var win: int = paid * _wager_pays(wager_on)
+		gold += win
+		host.sfx("coin", 1.2)
+		return "%s pays +%d." % [called, win]
+	if has("crow") and not crow_used:
+		crow_used = true
+		gold += paid
+		return "%s misses. The Crow brings it back." % called
+	return "%s misses." % called
+
+
+# The wagers on your first two cards, settled as soon as they're dealt.
+func _wager_deal() -> String:
+	if wager_paid <= 0 or not wager_on in ["pair", "court"] or mine.size() < 2:
+		return ""
+	var a: Dictionary = mine[0]
+	var b: Dictionary = mine[1]
+	if bool(a["star"]) or bool(b["star"]):
+		return _wager_settle(true)               # a wild card matches anything
+	return _wager_settle(int(a["rank"]) == int(b["rank"]) if wager_on == "pair" else int(a["suit"]) == int(b["suit"]))
+
+
+# The wagers on how the game ends.
+func _wager_end() -> String:
+	if wager_paid <= 0:
+		return ""
+	if wager_on == "bust":
+		return _wager_settle(dealer_bust)
+	for c in mine:
+		if bool(c["neg"]) and not bool(c["star"]):
+			return _wager_settle(true)
+	return _wager_settle(false)
 
 
 # "Next" after a game: a reward if you won it, then on with the round.
@@ -672,6 +755,9 @@ func _describe(o: String) -> Array:
 	if o.begins_with("pack/"):
 		var id := o.substr(5)
 		return ["PACK", str(PACKS[id][0]), str(PACKS[id][1])]
+	if o.begins_with("wager/"):
+		var id := o.substr(6)
+		return ["WAGER", str(WAGERS[id][0]), "A side bet. %s Pays %d times its cost." % [WAGERS[id][1], int(WAGERS[id][2])]]
 	return ["FAIRY GOLD", "A purse", "Take %d gold." % _reward_gold()]
 
 
@@ -796,11 +882,21 @@ func _stock() -> void:
 	for k in 2:
 		var id: String = str(PACKS.keys()[_rand(PACKS.size())])
 		shop_items.append({"kind": "pack", "id": id, "price": int(PACKS[id][2]), "sold": false})
+	# the last stall sells a wager about half the time, while you can still own another
+	var new_wagers: Array = []
+	for id in WAGERS:
+		if not wagers.has(id):
+			new_wagers.append(id)
+	if wagers.size() < MAX_WAGERS and not new_wagers.is_empty() and rng.randf() < 0.5:
+		var w: String = str(new_wagers[_rand(new_wagers.size())])
+		shop_items[shop_items.size() - 1] = {"kind": "wager", "id": w, "price": int(WAGERS[w][3]), "sold": false}
 
 
 func _can_buy(item: Dictionary) -> bool:
 	if bool(item["sold"]) or gold < int(item["price"]):
 		return false
+	if str(item["kind"]) == "wager":
+		return wagers.size() < MAX_WAGERS
 	return str(item["kind"]) != "patron" or patrons.size() < SEATS
 
 
@@ -813,6 +909,10 @@ func _buy(i: int) -> void:
 	host.sfx("coin")
 	if str(item["kind"]) == "patron":
 		patrons.append(str(item["id"]))
+	elif str(item["kind"]) == "wager":
+		wagers.append(str(item["id"]))
+		if wager_on == "":
+			wager_on = str(item["id"])
 	else:
 		resume_to = "shop"
 		_open_pack(str(item["id"]))
@@ -900,6 +1000,9 @@ func press(id: String) -> void:
 	elif id == "double": _double()
 	elif id == "next": _after_game()
 	elif id.begins_with("bet/"): _bet(id.substr(4).to_int())
+	elif id.begins_with("wager/"):
+		if phase == "bet":
+			wager_on = "" if wager_on == id.substr(6) else id.substr(6)
 	elif id.begins_with("cast/"):
 		if phase == "shop":
 			sell_what = "" if sell_what == "spell/" + id.substr(5) else "spell/" + id.substr(5)
@@ -1003,7 +1106,8 @@ func draw(area: Rect2) -> void:
 	if not mine.is_empty():
 		var t := _my_total()
 		_tag(Vector2(px + mine.size() * 34 + 4, py + 14), str(t), host.RED if t > _limit() else host.GOLD)
-		var bet := "BET %d%s%s" % [stake, "  WARD" if warded else "", "  TITHE" if tithed else ""]
+		var bet := "BET %d%s%s%s" % [stake, "  WARD" if warded else "", "  TITHE" if tithed else "",
+			("  +" + str(WAGERS[wager_on][0]).to_upper()) if wager_paid > 0 else ""]
 		_tag(Vector2(px - 12 - host.width(bet, "micro"), py + 14), bet, host.SCREEN_TEXT)
 	var by := felt.end.y - 30
 	var bx := felt.position.x + 8
@@ -1019,6 +1123,13 @@ func draw(area: Rect2) -> void:
 		for i in 3:
 			var can: bool = gold >= int(bets[i]) or i == 0
 			host.button("bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), gold) if i == 0 else int(bets[i])], i == 1 and can, can)
+		# your wagers, above the bets: click one to put it on (or take it off) for this game
+		for i in wagers.size():
+			var w: String = wagers[i]
+			var wid := "wager/" + w
+			host.button(wid, Rect2(bx + i * 103, by - 24, 100, 20), "%s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
+			if host.hover == wid:
+				tip = "Side bet: %s Pays %d times its cost." % [WAGERS[w][1], _wager_pays(w)]
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
 	_draw_side(panel)
 	match phase:
@@ -1245,7 +1356,7 @@ func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, 
 		if host.hover == btn_id:
 			tip = str(SPELLS[id][1])
 	var kicker := str(d[0])
-	host.txt(Vector2(r.position.x + 7, r.position.y + 7), "%d  %s" % [n, kicker], "micro", host.RED if kicker in ["BARGAIN", "RED SEAL"] else host.OCHRE)
+	host.txt(Vector2(r.position.x + 7, r.position.y + 7), "%d  %s" % [n, kicker], "micro", host.RED if kicker in ["BARGAIN", "RED SEAL"] else (host.TEAL if kicker == "WAGER" else host.OCHRE))
 	var y: float = host.wrap(Vector2(r.position.x + 7, r.position.y + 19), r.size.x - 14, str(d[1]), "strong", host.INK, 15.0)
 	if not brief:
 		host.wrap(Vector2(r.position.x + 7, y + 4), r.size.x - 14, str(d[2]), "label", host.MUTED, 12.0)

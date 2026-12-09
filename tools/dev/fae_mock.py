@@ -105,6 +105,7 @@ def base(dealer="sorrel", name="SORREL", rnd=1, game=2, trick="", stack=7, hands
         button(cv, bx, by, 60, 20, "Hit  H", True); button(cv, bx + 63, by, 64, 20, "Stand  S"); button(cv, bx + 130, by, 72, 20, "Double  D", False, trick != "You can't double.")
     elif mode == "bet":
         for i, (wd, n) in enumerate([("Low", rnd), ("Bet", rnd * 2), ("High", rnd * 3)]): button(cv, bx + i * 68, by, 65, 20, "%s  %d" % (wd, n), i == 1)
+        for i, (wn, on) in enumerate([("Court Match", True), ("She Busts", False)]): button(cv, bx + i * 103, by - 24, 100, 20, "%s  %d" % (wn, rnd), on)
     sx0, sy0, side = fx + fw + 12, ay, 150
     panel(cv, sx0, sy0, side, ah)
     x, y = sx0 + 9, sy0 + 8
@@ -150,7 +151,7 @@ def row(cv, items, btn, lit=1):
         tile(cv, x0 + i * (w + 6), fy + 46, w, 160, i + 1, it[0], it[1], it[2], btn if len(it) < 5 else it[4], i == lit, True, it[3] if len(it) > 3 else None)
 
 PAT = [("Magpie", False, 0), ("Moth", False, 3), ("Thorn Sprite", True, 2), ("Autumn Fox", False, 1)]
-a = base(mode="bet", hands=False, msg="Place your bet. Empty her stack before game 5 for a big prize.", patrons=PAT, tip="Thorn Sprite: Wins pay double. Busts cost double."); seats(a); save(a, "fae2_bet.png")
+a = base(mode="bet", hands=False, msg="Place your bet. Empty her stack before game 5 for a big prize.", patrons=PAT, tip="Side bet: Your first two cards share a court. Pays 3 times its cost."); seats(a); save(a, "fae2_bet.png")
 b = base("thorn_queen", "THE THORN QUEEN", 3, 4, "Each face card she draws costs you 1 gold.", 12, msg="A thorn: -1 gold.", patrons=PAT, gold=41, done=2); seats(b); save(b, "fae2_thorn_queen.png")
 c = base("winter_king", "THE WINTER KING", 2, 3, "You can't double.", 0, hands=False, mode="", patrons=PAT, gold=38, done=1)
 dim(c, "THE WINTER KING IS OUT OF GOLD!", "+16 GOLD, AND A FREE PACK. A STRONGER DEALER IS ON THE WAY.")
