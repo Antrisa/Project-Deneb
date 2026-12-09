@@ -382,14 +382,20 @@ const SUN_VEINS := [         # [item, first leg, last leg, weight], as CAV_VEINS
 # What a sun-crystal cache's last cut turns up, by band (10 Dec, Zachary: other rare resources too, and the Glare the
 # best way to Precursor things): it picks CACHE_ROLLS times from [item, weight, fewest, most], then a chance of a shard.
 const CACHE_FINDS := {
-	"flats": [["precursor_ore", 4, 1, 2], ["gold_ore", 3, 2, 3], ["titanium_ore", 3, 2, 3], ["rare_earths", 2, 1, 2],
-		["fire_opal", 1, 1, 1], ["sun_garnet", 1, 1, 1]],
+	"flats": [["precursor_ore", 4, 1, 2], ["gold_ore", 3, 2, 3], ["titanium_ore", 3, 2, 3], ["rare_earths", 2, 1, 2]],
 	"canyons": [["precursor_ore", 5, 2, 3], ["titanium_ore", 2, 2, 4], ["cobalt_60", 2, 1, 2], ["basalt_core", 2, 1, 2],
-		["thermal_quartz", 1, 1, 2], ["fire_opal", 1, 1, 1], ["sun_garnet", 2, 1, 1]],
-	"anchor": [["precursor_ore", 6, 2, 4], ["cobalt_60", 2, 2, 3], ["basalt_core", 2, 2, 3], ["void_sapphire", 1, 1, 1],
-		["dawn_opal", 2, 1, 1], ["sun_garnet", 1, 1, 1]],
+		["thermal_quartz", 1, 1, 2]],
+	"anchor": [["precursor_ore", 6, 2, 4], ["cobalt_60", 2, 2, 3], ["basalt_core", 2, 2, 3]],
 }
 const CACHE_ROLLS := {"flats": 2, "canyons": 2, "anchor": 3}
+# ...and a gem in every cache (a second one time in three), to sell to Job or give (10 Dec): [gem, weight]. Each band
+# has its own most of all: sunstone on the Flats, sun garnet in the Canyons, dawn opal in the Anchor.
+const CACHE_GEMS := {
+	"flats": [["sunstone", 5], ["sun_garnet", 2], ["fire_opal", 2], ["spinel", 2], ["crater_garnet", 1]],
+	"canyons": [["sun_garnet", 5], ["sunstone", 2], ["fire_opal", 2], ["spinel", 1], ["moon_opal", 1]],
+	"anchor": [["dawn_opal", 4], ["sun_garnet", 2], ["sunstone", 1], ["moon_opal", 1], ["void_sapphire", 1]],
+}
+const CACHE_SECOND_GEM := 0.35
 const CACHE_SHARD := {"flats": 0.08, "canyons": 0.15, "anchor": 0.25}
 const SUN_CACHE_HITS := 3          # a crystal cache takes three cuts, two sun-crystals a cut
 var sun_camp := 0                  # the deepest camp reached (every fifth leg), saved and shared
@@ -14227,6 +14233,17 @@ func _cache_finds(at: Vector2) -> void:
 			if roll < 0:
 				finds[str(row[0])] = int(finds.get(str(row[0]), 0)) + randi_range(int(row[2]), int(row[3]))
 				break
+	var gems: Array = CACHE_GEMS.get(band, CACHE_GEMS["flats"])
+	var gem_total := 0
+	for row in gems:
+		gem_total += int(row[1])
+	for k in (2 if randf() < CACHE_SECOND_GEM else 1):
+		var pick: int = randi() % gem_total
+		for row in gems:
+			pick -= int(row[1])
+			if pick < 0:
+				finds[str(row[0])] = int(finds.get(str(row[0]), 0)) + 1
+				break
 	if randf() < float(CACHE_SHARD.get(band, 0.08)):
 		finds["precursor_shard"] = 1
 	var said: Array = []
@@ -14237,6 +14254,8 @@ func _cache_finds(at: Vector2) -> void:
 	_toast("Inside the cache: %s" % ", ".join(said))
 	if finds.has("precursor_shard"):
 		sfx("quest")
+	else:
+		sfx("ore_find", 1.15, -3.0)      # (the gem's glint)
 
 
 # A creature's shot (the slag spitter's glob, the lens drone's beam): scripts/enemy_shot.gd.

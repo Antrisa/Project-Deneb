@@ -451,7 +451,7 @@ def kindler():
 FIRST_ICON = 357          # art/items.png: the Glare's icons follow the gloak's (scripts/item_data.gd "icon")
 ICONS = ['precursor_ore', 'sun_crystal', 'precursor_shard', 'precursor_alloy', 'sun_garnet', 'dawn_opal',
          'glass_carapace', 'cinder_hide', 'ember_dust', 'sentinel_core', 'glare_visor', 'sunstride_boots', 'sunfire_ring',
-         'precursor_plate', 'kindler_spark', 'precursor_sword', 'precursor_spear', 'sun_lamp']
+         'precursor_plate', 'kindler_spark', 'precursor_sword', 'precursor_spear', 'sun_lamp', 'sunstone']
 
 
 def _ic():
@@ -492,6 +492,14 @@ def icon(name):
         d.line([(8, 13), (17, 10)], fill=GOLD[3])
     elif name == 'sun_garnet':
         gem(d, 12, 12, 8, [(90, 20, 20), (170, 40, 40), (230, 90, 70), (255, 180, 150), (255, 240, 230)])
+    elif name == 'sunstone':                                       # (10 Dec) the Flats' gem: gold, glittering
+        d.polygon(oct_pts(5, 5, 19, 19, 4), fill=GOLD[1])
+        d.polygon([(9, 5), (15, 5), (19, 9), (12, 12), (5, 9)], fill=GOLD[3])
+        d.polygon([(5, 9), (12, 12), (9, 19), (5, 15)], fill=GOLD[2])
+        d.line([(9, 5), (5, 9)], fill=GOLD[4])
+        for x, y in ((11, 8), (14, 14), (9, 15)):
+            d.point((x, y), fill=(255, 255, 240))
+        d.point((15, 10), fill=(214, 110, 50))
     elif name == 'dawn_opal':
         gem(d, 12, 12, 8, [(160, 120, 110), (236, 180, 150), (250, 214, 200), (255, 240, 236), (255, 255, 255)])
         d.point([(10, 11), (13, 14)], fill=(150, 220, 236))
@@ -650,8 +658,9 @@ def main():
         precursor_weapon(os.path.join(ART, 'weapon_%s.png' % kind)).save(os.path.join(ART, 'weapon_precursor_%s.png' % kind))
     items = Image.open(os.path.join(ART, 'items.png')).convert('RGBA')
     need = FIRST_ICON + len(ICONS)
-    # (10 Dec: solarite went, one icon fewer, so a strip one longer than this list is ours to trim)
-    assert items.width // 24 in (FIRST_ICON, need, need + 1), ('items.png has grown: move FIRST_ICON', items.width // 24)
+    # (10 Dec: solarite went, then the sunstone came; a strip from one shorter to one longer than this list is ours.
+    # Anything else means another tool has added icons after ours: move FIRST_ICON past them.)
+    assert items.width // 24 in (FIRST_ICON, need - 1, need, need + 1), ('items.png has grown: move FIRST_ICON', items.width // 24)
     if items.width // 24 > need:
         items = items.crop((0, 0, need * 24, 24))
     if items.width // 24 < need:

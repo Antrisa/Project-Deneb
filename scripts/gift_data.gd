@@ -23,7 +23,8 @@ const GROUPS := {
 		"bouillabaisse", "space_bourguignon", "smoked_trout", "carp_cakes", "perch_chowder", "pike_pie", "plank_salmon"],
 	"@drink": ["house_tea", "iced_moon_tea", "ginger_brew", "spacer_fizz", "night_watch", "anchor_tonic",
 		"captains_reserve", "garden_cordial", "comet_float", "nebula_wine"],
-	"@gem": ["moon_opal", "crater_garnet", "void_sapphire", "fire_opal", "spinel", "gloam_pearl"],
+	"@gem": ["moon_opal", "crater_garnet", "void_sapphire", "fire_opal", "spinel", "gloam_pearl",
+		"sunstone", "sun_garnet", "dawn_opal"],          # (the Glare's caches, 10 Dec)
 	"@bar": ["iron_bar", "copper_bar", "steel_bar", "gold_bar", "titanium_bar", "aluminium_bar"],
 	"@ore": ["iron_ore", "copper_ore", "gold_ore", "titanium_ore", "aluminium_ore", "stone", "carbon", "silica_sand",
 		"sulphur", "basalt_core"],
@@ -118,7 +119,7 @@ const TASTES := {
 		"dislike": ["comet_float"], "hate": ["spacer_fizz"]},
 	"Ilvessa": {"love": ["house_tea", "relic_station_crest", "moon_wheat_bread"], "like": ["sun_lily", "ember_aster", "@dish",
 		"@relic"], "dislike": ["@monster"], "hate": ["scrap"]},
-	"Corvin": {"love": ["shade_silk", "gloam_pearl", "nebula_wine"], "like": ["@gem", "sun_fig", "@everlight"],
+	"Corvin": {"love": ["shade_silk", "gloam_pearl", "nebula_wine", "dawn_opal"], "like": ["@gem", "sun_fig", "@everlight"],
 		"dislike": ["@ore"], "hate": ["ration"]},
 }
 

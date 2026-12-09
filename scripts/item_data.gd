@@ -602,7 +602,7 @@ const ITEMS = {
 			"desc": "Night-side slate, with glowing night moss in the joints. A path that finds itself in the dark."},
 	"gloak_chip_path": {"name": "Gloak chip path", "icon": 356, "use": "build", "decor": true,
 			"desc": "Crushed gloak bark with a few fallen leaves. Soft underfoot, and it smells of the night forest."},
-	# The Glare (9 Dec; docs: echo-landing-sunward-dungeon): Tidelight's day side. Icons 357-374
+	# The Glare (9 Dec; docs: echo-landing-sunward-dungeon): Tidelight's day side. Icons 357-375
 	# (tools/dev/sunward_art.py). Descriptions are Claude's drafts.
 	"precursor_ore": {"name": "Precursor ore", "icon": 357, "use": "",
 			"desc": "Grey rock veined with Precursor metal, violet with threads of gold. Rare in the deep caverns; the Glare is thick with it. Needs the titanium laser. Five pour a bar of Precursor alloy."},
@@ -614,6 +614,8 @@ const ITEMS = {
 			"desc": "A bar of Precursor metal, poured from five Precursor ore: violet, with light in it. Tikka brings tools up to Precursor grade with it, and it makes the Precursor weapons."},
 	"sun_garnet": {"name": "Sun garnet", "icon": 361, "use": "", "mineral": true,
 			"desc": "A deep red gem from the Sunscar's crystal caches, warm as an ember."},
+	"sunstone": {"name": "Sunstone", "icon": 375, "use": "", "mineral": true,
+			"desc": "A golden gem with a glitter of copper in it, from the Glare's crystal caches (most of all on the Glass Flats). Job buys it, and it makes a good gift."},
 	"dawn_opal": {"name": "Dawn opal", "icon": 362, "use": "", "mineral": true,
 			"desc": "A rare pink-gold opal from the Anchor, with a flash of blue in it like the first light."},
 	"glass_carapace": {"name": "Glass carapace", "icon": 363, "use": "",

@@ -60,7 +60,7 @@ const VALUE := {
 	"gloak_nightstand": 90, "gloak_lamp": 110, "gloak_planter": 120,
 	# the Glare (9 Dec): the day side's crystal and creature parts, and Precursor ore (the deep caverns too, 10 Dec)
 	"precursor_ore": 120, "precursor_alloy": 750, "sun_crystal": 40, "precursor_shard": 900,
-	"sun_garnet": 180, "dawn_opal": 260, "glass_carapace": 25, "cinder_hide": 35, "ember_dust": 20, "sentinel_core": 120,
+	"sunstone": 120, "sun_garnet": 180, "dawn_opal": 260, "glass_carapace": 25, "cinder_hide": 35, "ember_dust": 20, "sentinel_core": 120,
 	"kindler_spark": 0, "sun_lamp": 260,
 	"gloak_panelling": 110, "moonquilt_paper": 80, "gloak_leaf_paper": 80, "nightfall_stripe": 85,
 	"gloak_boards": 6, "gloak_herringbone": 9, "nightstone_pavers": 5, "gloak_chip_path": 3,
@@ -93,7 +93,7 @@ const BUYS := {
 		"rimefin_cisco"],
 	"Job": ["quartz", "thermal_quartz", "moon_opal", "crater_garnet", "void_sapphire", "lunar_agate", "anorthosite",
 		"moon_olivine", "regolith_jasper", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel",
-		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode", "sun_crystal", "sun_garnet", "dawn_opal",
+		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode", "sun_crystal", "sunstone", "sun_garnet", "dawn_opal",
 		"precursor_shard"],
 }
 
