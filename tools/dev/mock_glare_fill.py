@@ -15,9 +15,9 @@ MOBS = {'flats': ['glass_beetle', 'glass_beetle', 'sun_skimmer', 'mirage'],
         'anchor': ['sentinel', 'lens_drone', 'lens_drone', 'shard_mite', 'shard_mite']}
 W_UNITS = {'glass_beetle': 18, 'sun_skimmer': 18, 'mirage': 16, 'cinder_hound': 30, 'slag_spitter': 18, 'ember_swarm': 10,
            'sentinel': 30, 'lens_drone': 18, 'shard_mite': 14}
-VEINS = {'flats': ['gold_ore', 'titanium_ore', 'rare_earths', 'solarite_ore'],
-         'canyons': ['solarite_ore', 'titanium_ore', 'cobalt_60', 'basalt_core', 'gold_ore'],
-         'anchor': ['solarite_ore', 'solarite_ore', 'cobalt_60', 'basalt_core', 'rare_earths']}
+VEINS = {'flats': ['gold_ore', 'titanium_ore', 'rare_earths', 'precursor_ore'],
+         'canyons': ['precursor_ore', 'titanium_ore', 'cobalt_60', 'basalt_core', 'gold_ore'],
+         'anchor': ['precursor_ore', 'precursor_ore', 'cobalt_60', 'basalt_core', 'rare_earths']}
 
 
 def sunward():

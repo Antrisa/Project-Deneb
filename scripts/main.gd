@@ -140,9 +140,9 @@ const CUT_ENERGY := 2              # energy per laser cut
 # Seconds of holding the laser per cut: harder rock takes longer. Anything not listed takes DEFAULT_CUT_TIME.
 const CUT_TIME := {"boulder": 3.0, "stone": 0.5, "copper_ore": 0.8, "iron_ore": 1.2, "quartz": 1.0, "carbon": 1.0, "gold_ore": 1.6, "titanium_ore": 2.0,
 		"silica_sand": 0.6, "lithium_salts": 1.5, "aluminium_ore": 1.2, "rare_earths": 1.8, "thermal_quartz": 2.0,
-		"sulphur": 0.8, "ice": 1.0, "basalt_core": 3.0, "cobalt_60": 3.0, "geode": 1.0, "solarite_ore": 2.4, "sun_cache": 2.0}
+		"sulphur": 0.8, "ice": 1.0, "basalt_core": 3.0, "cobalt_60": 3.0, "geode": 1.0, "precursor_ore": 2.6, "sun_cache": 2.0}
 const NEEDS_TIER := {"titanium_ore": 2, "boulder": 2, "basalt_core": 3, "cobalt_60": 3,   # 2 = steel laser, 3 = titanium
-		"solarite_ore": 3, "sun_cache": 3}
+		"precursor_ore": 3, "sun_cache": 3}
 # Cavern rocks come in three looks per band (art/stone*.png); boulders (2 x 2 tiles) give BOULDER_STONE stone.
 const CAV_STONES := {"rock": ["stone", "stone_rock_1", "stone_rock_2"], "lush": ["stone_lush_0", "stone_lush_1", "stone_lush_2"],
 		"steam": ["stone_steam_0", "stone_steam_1", "stone_steam_2"],
@@ -359,6 +359,7 @@ const CAV_VEINS := [
 	["aluminium_ore", 5, 30, 3], ["gold_ore", 16, 45, 1], ["titanium_ore", 16, 45, 3], ["rare_earths", 20, 45, 2],
 	["lithium_salts", 31, 45, 3], ["thermal_quartz", 31, 45, 2], ["sulphur", 31, 45, 3], ["ice", 31, 45, 2],
 	["basalt_core", 35, 45, 2], ["cobalt_60", 40, 45, 1], ["geode", 1, 45, 1],
+	["precursor_ore", 36, 48, 1],      # (10 Dec, Zachary: rare down here; the Glare is the best place for it)
 ]
 const CAV_MOBS := {"rock": ["bug", "lizard", "echo_bat"], "lush": ["spore_crawler", "spore_crawler", "bug", "lizard", "echo_bat"], "steam": ["vent_crab", "vent_crab", "lizard", "echo_bat"],
 	# the Glare's three bands (9 Dec; scripts/enemy.gd has what each one does)
@@ -374,9 +375,22 @@ const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5,
 const SUN_BASE := 100
 const SUN_TREASURE := {105: "glare_visor", 110: "sunstride_boots", 115: "sunfire_ring", 120: "precursor_plate"}
 const SUN_VEINS := [         # [item, first leg, last leg, weight], as CAV_VEINS (legs, not floors)
-	["gold_ore", 1, 30, 3], ["titanium_ore", 1, 30, 3], ["rare_earths", 1, 30, 2], ["solarite_ore", 6, 40, 3],
+	["gold_ore", 1, 30, 3], ["titanium_ore", 1, 30, 3], ["rare_earths", 1, 30, 2],
+	["precursor_ore", 1, 40, 2], ["precursor_ore", 11, 40, 1], ["precursor_ore", 21, 40, 1],   # more of it the deeper you go
 	["cobalt_60", 8, 40, 2], ["basalt_core", 8, 40, 2], ["geode", 1, 40, 1],
 ]
+# What a sun-crystal cache's last cut turns up, by band (10 Dec, Zachary: other rare resources too, and the Glare the
+# best way to Precursor things): it picks CACHE_ROLLS times from [item, weight, fewest, most], then a chance of a shard.
+const CACHE_FINDS := {
+	"flats": [["precursor_ore", 4, 1, 2], ["gold_ore", 3, 2, 3], ["titanium_ore", 3, 2, 3], ["rare_earths", 2, 1, 2],
+		["fire_opal", 1, 1, 1], ["sun_garnet", 1, 1, 1]],
+	"canyons": [["precursor_ore", 5, 2, 3], ["titanium_ore", 2, 2, 4], ["cobalt_60", 2, 1, 2], ["basalt_core", 2, 1, 2],
+		["thermal_quartz", 1, 1, 2], ["fire_opal", 1, 1, 1], ["sun_garnet", 2, 1, 1]],
+	"anchor": [["precursor_ore", 6, 2, 4], ["cobalt_60", 2, 2, 3], ["basalt_core", 2, 2, 3], ["void_sapphire", 1, 1, 1],
+		["dawn_opal", 2, 1, 1], ["sun_garnet", 1, 1, 1]],
+}
+const CACHE_ROLLS := {"flats": 2, "canyons": 2, "anchor": 3}
+const CACHE_SHARD := {"flats": 0.08, "canyons": 0.15, "anchor": 0.25}
 const SUN_CACHE_HITS := 3          # a crystal cache takes three cuts, two sun-crystals a cut
 var sun_camp := 0                  # the deepest camp reached (every fifth leg), saved and shared
 var sun_deepest := 0
@@ -6810,7 +6824,7 @@ func _mine(t: Dictionary) -> void:
 		if link != null:
 			link.floor_changed(_floor_rec())
 	sfx("rock_break" if int(node["hits"]) <= 0 else "rock_crack", randf_range(0.92, 1.08))
-	if item in ["cavern_geode", "quartz", "thermal_quartz", "moon_opal", "fire_opal", "void_sapphire", "sun_crystal", "solarite_ore"]:
+	if item in ["cavern_geode", "quartz", "thermal_quartz", "moon_opal", "fire_opal", "void_sapphire", "sun_crystal", "precursor_ore"]:
 		sfx("ore_find", 1.0, -3.0)
 	var vein_pos: Vector2 = t["pos"]
 	_pop_item(item, vein_pos + Vector2(0, -10))
@@ -14197,21 +14211,30 @@ func _open_precursor_cache(t: Dictionary, item: String) -> void:
 	_say("Precursor cache", lines)
 
 
-# The last cut of a sun-crystal cache: sometimes a gem, and now and then a Precursor shard, more often deeper.
+# The last cut of a sun-crystal cache: the rare things grown into it (CACHE_FINDS), Precursor ore most of all, and
+# now and then a Precursor shard, more often deeper.
 func _cache_finds(at: Vector2) -> void:
 	var band: String = _cav_band(cav_floor)
-	var shard: float = {"flats": 0.08, "canyons": 0.15, "anchor": 0.25}.get(band, 0.08)
-	var finds: Array = []
-	if randf() < shard:
-		finds.append("precursor_shard")
-	if band == "anchor" and randf() < 0.3:
-		finds.append("dawn_opal")
-	elif randf() < (0.35 if band != "flats" else 0.15):
-		finds.append("sun_garnet")
+	var table: Array = CACHE_FINDS.get(band, CACHE_FINDS["flats"])
+	var total := 0
+	for row in table:
+		total += int(row[1])
+	var finds := {}
+	for k in int(CACHE_ROLLS.get(band, 2)):
+		var roll: int = randi() % total
+		for row in table:
+			roll -= int(row[1])
+			if roll < 0:
+				finds[str(row[0])] = int(finds.get(str(row[0]), 0)) + randi_range(int(row[2]), int(row[3]))
+				break
+	if randf() < float(CACHE_SHARD.get(band, 0.08)):
+		finds["precursor_shard"] = 1
+	var said: Array = []
 	for f in finds:
-		_give(f, 1)
+		_give(f, int(finds[f]))
 		_pop_item(f, at + Vector2(randf_range(-6, 6), -14))
-		_toast("Inside the cache: %s!" % _item_name(f).to_lower())
+		said.append("%d %s" % [int(finds[f]), _item_name(f).to_lower()])
+	_toast("Inside the cache: %s" % ", ".join(said))
 	if finds.has("precursor_shard"):
 		sfx("quest")
 

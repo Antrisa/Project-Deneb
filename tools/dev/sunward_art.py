@@ -10,7 +10,7 @@ Writes:
     art/lunar/anchor/{roof,roof_a,roof_b,wall,wall_a,wall_b}.png        the Anchor's violet stone and gold
     art/lunar/<prop>.png                                               the maps' props (SIZES in tools/sunward.py)
     art/stone_<band>_<n>.png, art/boulder_<band>.png                    rocks and boulders for each band
-    art/solarite_ore.png, art/sun_cache.png                             the new veins
+    art/precursor_ore.png, art/sun_cache.png                            the new veins (Precursor ore: the deep caverns too)
 """
 import os
 import random
@@ -304,15 +304,21 @@ def crystals_on(im, pts, pal=CYAN, glow=True):
     return im
 
 
-def solarite_vein(seed=31):
-    """Solarite ore: sun-rock shot through with bright white-gold metal."""
-    w = lump(22, 18, ROCK[1:], seed)
+GREY = [(40, 36, 50), (70, 64, 84), (104, 98, 120), (140, 134, 158), (178, 172, 196)]      # plain cavern rock
+VIOLET_GLOW = [(70, 50, 120), (118, 92, 186), (166, 140, 230), (210, 196, 250), (246, 240, 255)]
+
+
+def precursor_vein(seed=31):
+    """Precursor ore (10 Dec): grey rock with violet Precursor crystal pushing out of it and threads of gold. One
+    picture for both places it's found (the deep caverns and the Glare), so the rock is a plain grey-violet."""
+    w = lump(22, 18, GREY, seed)
     d = ImageDraw.Draw(w)
     r = rnd(seed)
-    for _ in range(5):
-        x, y = r.randrange(4, 17), r.randrange(8, 15)
-        d.rectangle([x, y, x + 2, y + 1], fill=GOLD[3]); d.point((x, y), fill=GOLD[4]); d.point((x + 2, y + 1), fill=GOLD[1])
-    return node_sheet(w, rubble(ROCK[1:], seed))
+    for _ in range(3):
+        x, y = r.randrange(4, 17), r.randrange(10, 15)
+        d.line([(x, y), (x + 3, y - 3)], fill=GOLD[2]); d.point((x + 3, y - 3), fill=GOLD[4])
+    crystals_on(w, [(7, 9, 4), (12, 8, 6), (16, 10, 3)], VIOLET_GLOW)
+    return node_sheet(outline(w), rubble(GREY, seed))
 
 
 def cache_node(seed=33):
@@ -443,7 +449,7 @@ def kindler():
 
 # ---------------------------------------------------------------- item icons (24 x 24) and two decor pieces
 FIRST_ICON = 357          # art/items.png: the Glare's icons follow the gloak's (scripts/item_data.gd "icon")
-ICONS = ['solarite_ore', 'solarite_bar', 'sun_crystal', 'precursor_shard', 'precursor_alloy', 'sun_garnet', 'dawn_opal',
+ICONS = ['precursor_ore', 'sun_crystal', 'precursor_shard', 'precursor_alloy', 'sun_garnet', 'dawn_opal',
          'glass_carapace', 'cinder_hide', 'ember_dust', 'sentinel_core', 'glare_visor', 'sunstride_boots', 'sunfire_ring',
          'precursor_plate', 'kindler_spark', 'precursor_sword', 'precursor_spear', 'sun_lamp']
 
@@ -469,13 +475,11 @@ def bar(d, pal):
 
 def icon(name):
     im, d = _ic()
-    if name == 'solarite_ore':
-        im.alpha_composite(lump(20, 16, ROCK[1:], 81), (2, 6))
+    if name == 'precursor_ore':
+        im.alpha_composite(lump(20, 14, GREY, 81), (2, 9))
+        crystals_on(im, [(7, 14, 5), (12, 13, 8), (16, 15, 4)], VIOLET_GLOW)
         d = ImageDraw.Draw(im)
-        for x, y in ((7, 14), (12, 12), (15, 17), (9, 18)):
-            d.rectangle([x, y, x + 2, y + 1], fill=GOLD[3]); d.point((x, y), fill=GOLD[4])
-    elif name == 'solarite_bar':
-        bar(d, [(150, 120, 70), (214, 190, 120), (248, 236, 190), (255, 252, 236)])
+        d.line([(5, 19), (8, 16)], fill=GOLD[3]); d.line([(14, 20), (17, 17)], fill=GOLD[3])
     elif name == 'sun_crystal':
         crystals_on(im, [(9, 20, 8), (14, 21, 11), (18, 21, 6)])
     elif name == 'precursor_shard':
@@ -544,7 +548,7 @@ def oct_pts(x0, y0, x1, y1, c):
 
 
 def sun_lamp():
-    """A sun-crystal lamp (1 x 2 tiles): a cluster of sun-crystal on a solarite stand, warm from inside."""
+    """A sun-crystal lamp (1 x 2 tiles): a cluster of sun-crystal on a gold stand, warm from inside."""
     im = Image.new('RGBA', (20, 44), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.polygon([(4, 38), (16, 38), (18, 42), (2, 42)], fill=(214, 190, 120)); d.line([(2, 42), (18, 42)], fill=(150, 120, 70))
@@ -633,7 +637,7 @@ def main():
         for i, im in enumerate(band_stones(pal, seed)):
             save(im, os.path.join(ART, 'stone_%s_%d.png' % (band, i)))
         save(boulder(pal, seed + 5, crystal=band != 'canyons'), os.path.join(ART, 'boulder_%s.png' % band))
-    save(solarite_vein(), os.path.join(ART, 'solarite_ore.png'))
+    save(precursor_vein(), os.path.join(ART, 'precursor_ore.png'))
     save(cache_node(), os.path.join(ART, 'sun_cache.png'))
     for name, fn in (('glass_spire', glass_spire), ('dead_tree_sun', dead_tree), ('anchor_pillar', anchor_pillar),
                      ('dead_lens', dead_lens), ('sun_waystone', waystone), ('kindler', kindler)):
@@ -646,7 +650,10 @@ def main():
         precursor_weapon(os.path.join(ART, 'weapon_%s.png' % kind)).save(os.path.join(ART, 'weapon_precursor_%s.png' % kind))
     items = Image.open(os.path.join(ART, 'items.png')).convert('RGBA')
     need = FIRST_ICON + len(ICONS)
-    assert items.width // 24 in (FIRST_ICON, need), ('items.png has grown: move FIRST_ICON', items.width // 24)
+    # (10 Dec: solarite went, one icon fewer, so a strip one longer than this list is ours to trim)
+    assert items.width // 24 in (FIRST_ICON, need, need + 1), ('items.png has grown: move FIRST_ICON', items.width // 24)
+    if items.width // 24 > need:
+        items = items.crop((0, 0, need * 24, 24))
     if items.width // 24 < need:
         grown = Image.new('RGBA', (need * 24, 24), (0, 0, 0, 0))
         grown.alpha_composite(items, (0, 0))

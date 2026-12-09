@@ -58,8 +58,8 @@ const VALUE := {
 	# the gloak (4 Dec): rarer than duskwood, only past Nightfall's root gate
 	"gloak_wood": 30, "gloak_table": 180, "gloak_chair": 80, "gloak_bed": 260, "gloak_bookcase": 200,
 	"gloak_nightstand": 90, "gloak_lamp": 110, "gloak_planter": 120,
-	# the Glare (9 Dec): the day side's ore, crystal and creature parts
-	"solarite_ore": 60, "solarite_bar": 350, "sun_crystal": 40, "precursor_shard": 900, "precursor_alloy": 2200,
+	# the Glare (9 Dec): the day side's crystal and creature parts, and Precursor ore (the deep caverns too, 10 Dec)
+	"precursor_ore": 120, "precursor_alloy": 750, "sun_crystal": 40, "precursor_shard": 900,
 	"sun_garnet": 180, "dawn_opal": 260, "glass_carapace": 25, "cinder_hide": 35, "ember_dust": 20, "sentinel_core": 120,
 	"kindler_spark": 0, "sun_lamp": 260,
 	"gloak_panelling": 110, "moonquilt_paper": 80, "gloak_leaf_paper": 80, "nightfall_stripe": 85,
@@ -76,7 +76,8 @@ const BUYS := {
 	"Tikka": ["stone", "iron_ore", "copper_ore", "aluminium_ore", "gold_ore", "titanium_ore", "carbon", "silica_sand",
 		"lithium_salts", "sulphur", "basalt_core", "iron_bar", "copper_bar", "aluminium_bar", "steel_bar", "gold_bar",
 		"titanium_bar", "hull_plate", "coil_wire", "glass_pane", "refined_silicon", "brick", "magnet", "motor",
-		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60"],
+		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60",
+		"precursor_ore", "precursor_alloy"],
 	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "flour", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
@@ -176,17 +177,18 @@ const TITLES := {
 const UPGRADES := [
 	["laser", "steel_laser", 500, {"steel_bar": 5}],
 	["steel_laser", "titanium_laser", 1500, {"titanium_bar": 5, "circuit_board": 1}],
-	["titanium_laser", "precursor_laser", 5000, {"high_density_core": 2, "void_sapphire": 1}],
+	# Precursor grade (10 Dec, Zachary): Precursor alloy, poured from Precursor ore (the deep caverns, and more in the Glare)
+	["titanium_laser", "precursor_laser", 5000, {"precursor_alloy": 5}],
 	["hoe", "steel_hoe", 500, {"steel_bar": 5}],
 	["steel_hoe", "titanium_hoe", 1500, {"titanium_bar": 5}],
-	["titanium_hoe", "precursor_hoe", 5000, {"high_density_core": 1, "void_sapphire": 1}],
+	["titanium_hoe", "precursor_hoe", 5000, {"precursor_alloy": 5}],
 	["watering_can", "steel_can", 500, {"steel_bar": 5}],
 	["steel_can", "titanium_can", 1500, {"titanium_bar": 5}],
-	["titanium_can", "precursor_can", 5000, {"high_density_core": 1, "void_sapphire": 1}],
+	["titanium_can", "precursor_can", 5000, {"precursor_alloy": 5}],
 	# the blaster from floor 40's cache (2 Dec; Zachary: "upgrades later at tikk'as for increase dmg and ammo"): each
 	# step raises its damage and the shots in a pack together (ItemData "damage", "shots")
 	["blaster", "titanium_blaster", 1500, {"titanium_bar": 5, "circuit_board": 1}],
-	["titanium_blaster", "precursor_blaster", 5000, {"high_density_core": 1, "void_sapphire": 1}],
+	["titanium_blaster", "precursor_blaster", 5000, {"precursor_alloy": 5, "circuit_board": 1}],
 ]
 
 # ---------------------------------------------------------------- geodes (Job cracks them)
