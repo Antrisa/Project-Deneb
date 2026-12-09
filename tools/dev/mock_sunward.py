@@ -207,8 +207,8 @@ def anchor_galleries():
     L = Leg("anchor", "A3  Galleries", "a chain of rooms joined by short halls; each room a separate fight")
     rooms = [(2, 13, 11, 23), (14, 3, 25, 14), (14, 22, 25, 33), (28, 12, 38, 24), (40, 3, 49, 13), (40, 23, 49, 33)]
     L.floor = [octo(*r, 2) for r in rooms]
-    L.floor += [octo(10, 16, 15, 20, 0), octo(18, 13, 21, 23, 0), octo(24, 16, 29, 20, 0), octo(37, 9, 41, 13, 0),
-                octo(37, 23, 41, 27, 0), octo(43, 12, 46, 24, 0)]
+    L.floor += [octo(10, 16, 19, 20, 0), octo(18, 13, 22, 23, 0), octo(21, 16, 29, 20, 0), octo(36, 9, 42, 14, 0),
+                octo(36, 22, 42, 27, 0), octo(43, 12, 46, 24, 0)]
     for x, y in ((19, 8), (19, 27), (33, 18), (44, 8), (44, 28)):
         L.pillars.append(octo(x - 1, y - 1, x + 1, y + 1, 0.5))
     L.entry = (4, 18)

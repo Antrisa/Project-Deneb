@@ -58,6 +58,8 @@ FIRE_PROPS = [('log_seat_s', 67, 69, 'Log bench [N]'), ('log_seat_n', 67, 73, 'L
 FIRE_SEATS = {(67, 69), (68, 69), (69, 69), (67, 73), (68, 73), (69, 73), (66, 71), (66, 72), (70, 71), (70, 72)}
 SIZES.update({'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1, 0), 'stump_w': (1, 1, 0)})
 LANDING = (19, 69)                                # the foot of the shuttle apron, where the shuttle sets you down
+SUN_GATE = (10, 64)                               # the sunward waystone (the Glare's gate), top-left tile
+SIZES.setdefault('sun_waystone', (1, 2, 1))
 WARDEN_AREA = 'warden'
 WARDEN = (22, 11)                                 # the Warden's crystal, on its dais in the Warden's Hollow (3 Dec)
 SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32),
@@ -642,6 +644,10 @@ def build(g):
     for room, x, y, floor in under_logs:
         room.F[y][x] = floor
 
+    # The Glare (9 Dec; tools/sunward.py): a waystone at the village's sunward (west) edge, by the inlet, where the
+    # road to the day side will start in the redesign. You come back in front of it.
+    E.prop('sun_waystone', SUN_GATE[0], SUN_GATE[1], 'The sunward waystone', 'sun_gate', 'Look')
+    g['SUNWARD_GATE'] = [SUN_GATE[0], SUN_GATE[1] + 2]
     for key, T in rooms.items():
         g.setdefault('AREA_PROPS', {})[key] = T.props
         g.setdefault('AREA_ROOF_PROPS', {})[key] = []

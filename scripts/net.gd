@@ -30,6 +30,7 @@ const SHARED := ["farm", "chests", "shipping", "story_flags", "machines", "trees
 # guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
 # player has their own hangar, SHIP_OWN below. Eshu's contracts and his hire board are the station's, so shared.)
 const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav_lift", "cav_deepest", "leviathan_slain",
+	"sun_camp", "sun_deepest",
 	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
 	"door_locks", "flights", "artie_found_day", "ana_found_day", "said_goodbye",

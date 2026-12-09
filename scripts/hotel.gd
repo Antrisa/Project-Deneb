@@ -88,6 +88,8 @@ const FURNITURE := {
 	"nightwood_carving": {"art": "nightwood_carving", "w": 1, "h": 2, "name": "Nightwood carving", "station": "", "decor": true, "beauty": 0.5},
 	"glowmoth_case": {"art": "glowmoth_case", "w": 2, "h": 2, "name": "Glowmoth case", "station": "", "decor": true, "beauty": 0.5},
 	"singing_crystal": {"art": "singing_crystal", "w": 1, "h": 2, "name": "Singing crystal", "station": "", "decor": true, "beauty": 0.6},
+	"kindler_spark": {"art": "kindler_spark", "w": 1, "h": 1, "name": "Kindler's spark", "station": "", "decor": true, "beauty": 0.5},  # the Glare (9 Dec)
+	"sun_lamp": {"art": "sun_lamp", "w": 1, "h": 2, "name": "Sun-crystal lamp", "station": "", "decor": true, "beauty": 0.4},
 }
 
 const ROOM_MAX := 2.5

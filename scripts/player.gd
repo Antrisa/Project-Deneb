@@ -66,6 +66,7 @@ var _flash_time := 0.0
 var _weapon: Sprite2D        # the spear or sword while it is being swung
 var _spear_tex: Texture2D
 var _sword_tex: Texture2D
+var _weapon_tex := {}          # the Glare's Precursor sword and spear (9 Dec): kind -> texture
 var _attack_time := 0.0
 var _attack_kind := ""
 var _attack_dir := Vector2.DOWN
@@ -163,6 +164,8 @@ func _ready() -> void:
 	# Weapon art is drawn pointing right with the grip at the left end, so it can be turned about the hand.
 	_spear_tex = load("res://art/weapon_spear.png")
 	_sword_tex = load("res://art/weapon_sword.png")
+	_weapon_tex = {"spear": _spear_tex, "sword": _sword_tex,
+		"precursor_spear": load("res://art/weapon_precursor_spear.png"), "precursor_sword": load("res://art/weapon_precursor_sword.png")}
 	_weapon = Sprite2D.new()
 	_weapon.centered = false
 	_weapon.visible = false
@@ -441,17 +444,18 @@ func swing(kind: String) -> void:
 	_attack_kind = kind
 	_attack_dir = facing()
 	_attack_time = ATTACK_LEN
-	_weapon.texture = _spear_tex if kind == "spear" else _sword_tex
+	var spear: bool = kind.ends_with("spear")      # (the Precursor spear stabs like the Zaa'sh one)
+	_weapon.texture = _weapon_tex.get(kind, _spear_tex if spear else _sword_tex)
 	# Weapon art can be any size: the spear is shown 7 high in the world, the sword 9.
 	var weapon_scale: float = 2.0 / 3.0       # 24-pixel-grid art, like everything else
 	_weapon.scale = Vector2(weapon_scale, weapon_scale)
-	_weapon.offset = (Vector2(-3, -3.5) if kind == "spear" else Vector2(-2, -4.5)) / weapon_scale
+	_weapon.offset = (Vector2(-3, -3.5) if spear else Vector2(-2, -4.5)) / weapon_scale
 	_weapon.flip_v = _attack_dir.x < 0.0
 	_weapon.visible = true
 	_behind(_weapon, _dir == 1)
 	# The streak of the blow.
-	_slash.frame = 1 if kind == "spear" else 0
-	_slash.position = HAND + _attack_dir * (24.0 if kind == "spear" else 15.0)
+	_slash.frame = 1 if spear else 0
+	_slash.position = HAND + _attack_dir * (24.0 if spear else 15.0)
 	_slash.rotation = _attack_dir.angle()
 	_slash.visible = true
 	_slash_time = 0.16
@@ -463,7 +467,7 @@ func swing(kind: String) -> void:
 # length, and recovered.
 func _attack_row() -> int:
 	var k: float = 1.0 - clampf(_attack_time / ATTACK_LEN, 0.0, 1.0)
-	if _attack_kind == "spear":
+	if _attack_kind.ends_with("spear"):
 		return Poses.GRIP if k < 0.3 else (Poses.FOLLOW if k < 0.75 else Poses.RECOVER)
 	return Poses.WINDUP if k < 0.25 else (Poses.SWEEP if k < 0.55 else (Poses.FOLLOW if k < 0.8 else Poses.RECOVER))
 
@@ -477,7 +481,7 @@ func _animate_attack() -> void:
 	var posed := _action_body.texture != null and _action_body.vframes >= Poses.PREVIOUS_COUNT and not sitting
 	if posed:
 		hand = Poses.world_grip(_attack_row(), _dir, _action_body.vframes) + _attack_dir * lean * 2.0
-	if _attack_kind == "spear":
+	if _attack_kind.ends_with("spear"):
 		_weapon.position = hand + _attack_dir * ((lean * 6.0 - 7.0) if posed else (lean * 13.0 - 7.0))
 		_weapon.rotation = _attack_dir.angle()
 	else:

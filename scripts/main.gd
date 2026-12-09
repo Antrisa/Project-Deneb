@@ -70,6 +70,7 @@ var hotel                          # scripts/hotel.gd
 const SummitScript = preload("res://scripts/summit.gd")   # the Neutral Zone Summit, the epilogue (2 Dec)
 const LeviathanScript = preload("res://scripts/leviathan_boss.gd")   # the Leviathan fight on floor 45 (2 Dec)
 const BoltScript = preload("res://scripts/blaster_bolt.gd")          # blaster bolts (2 Dec)
+const EnemyShotScript = preload("res://scripts/enemy_shot.gd")      # the Glare's globs and beams (9 Dec)
 # The mine's treasure floors (2 Dec; Zachary: "like stardew every 10th floor you get a tresure room with armour or rings
 # that have enchantments", and "the tresure room before the boss you get the first blaster pistol"; then "no
 # scripted loot, boots, chest, ring, blaster"): an empty floor with a Navy survey cache and the shaft already open.
@@ -139,11 +140,14 @@ const CUT_ENERGY := 2              # energy per laser cut
 # Seconds of holding the laser per cut: harder rock takes longer. Anything not listed takes DEFAULT_CUT_TIME.
 const CUT_TIME := {"boulder": 3.0, "stone": 0.5, "copper_ore": 0.8, "iron_ore": 1.2, "quartz": 1.0, "carbon": 1.0, "gold_ore": 1.6, "titanium_ore": 2.0,
 		"silica_sand": 0.6, "lithium_salts": 1.5, "aluminium_ore": 1.2, "rare_earths": 1.8, "thermal_quartz": 2.0,
-		"sulphur": 0.8, "ice": 1.0, "basalt_core": 3.0, "cobalt_60": 3.0, "geode": 1.0}
-const NEEDS_TIER := {"titanium_ore": 2, "boulder": 2, "basalt_core": 3, "cobalt_60": 3}   # 2 = steel laser, 3 = titanium
+		"sulphur": 0.8, "ice": 1.0, "basalt_core": 3.0, "cobalt_60": 3.0, "geode": 1.0, "solarite_ore": 2.4, "sun_cache": 2.0}
+const NEEDS_TIER := {"titanium_ore": 2, "boulder": 2, "basalt_core": 3, "cobalt_60": 3,   # 2 = steel laser, 3 = titanium
+		"solarite_ore": 3, "sun_cache": 3}
 # Cavern rocks come in three looks per band (art/stone*.png); boulders (2 x 2 tiles) give BOULDER_STONE stone.
 const CAV_STONES := {"rock": ["stone", "stone_rock_1", "stone_rock_2"], "lush": ["stone_lush_0", "stone_lush_1", "stone_lush_2"],
-		"steam": ["stone_steam_0", "stone_steam_1", "stone_steam_2"]}
+		"steam": ["stone_steam_0", "stone_steam_1", "stone_steam_2"],
+		"flats": ["stone_flats_0", "stone_flats_1", "stone_flats_2"], "canyons": ["stone_canyons_0", "stone_canyons_1", "stone_canyons_2"],
+		"anchor": ["stone_anchor_0", "stone_anchor_1", "stone_anchor_2"]}       # the Glare's sun-rocks (9 Dec)
 const BOULDER_STONE := 10
 const TIER_SPEED := {1: 1.0, 2: 0.6, 3: 0.4, 4: 0.25}      # cut time multiplier for each laser tier (4 = Precursor)
 const DEFAULT_CUT_TIME := 1.0
@@ -356,8 +360,27 @@ const CAV_VEINS := [
 	["lithium_salts", 31, 45, 3], ["thermal_quartz", 31, 45, 2], ["sulphur", 31, 45, 3], ["ice", 31, 45, 2],
 	["basalt_core", 35, 45, 2], ["cobalt_60", 40, 45, 1], ["geode", 1, 45, 1],
 ]
-const CAV_MOBS := {"rock": ["bug", "lizard", "echo_bat"], "lush": ["spore_crawler", "spore_crawler", "bug", "lizard", "echo_bat"], "steam": ["vent_crab", "vent_crab", "lizard", "echo_bat"]}
-const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5, 2, 1.6]}   # creature health x, extra bite, size
+const CAV_MOBS := {"rock": ["bug", "lizard", "echo_bat"], "lush": ["spore_crawler", "spore_crawler", "bug", "lizard", "echo_bat"], "steam": ["vent_crab", "vent_crab", "lizard", "echo_bat"],
+	# the Glare's three bands (9 Dec; scripts/enemy.gd has what each one does)
+	"flats": ["glass_beetle", "glass_beetle", "sun_skimmer", "mirage"], "canyons": ["cinder_hound", "slag_spitter", "slag_spitter", "ember_swarm"],
+	"anchor": ["sentinel", "lens_drone", "lens_drone", "shard_mite", "shard_mite"]}
+const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5, 2, 1.6],   # creature health x, extra bite, size
+	"flats": [1.25, 1, 1.0], "canyons": [1.5, 1, 1.0], "anchor": [1.75, 2, 1.0]}   # (the Glare's: and a fiftieth more health a leg)
+# The Glare (9 Dec; tools/sunward.py; docs: echo-landing-sunward-dungeon): Tidelight's day side, through the sunward
+# waystone at Everlight's west edge. Its legs are cavern floors SUN_BASE + leg (legs 1-24, and 25, the heart), so
+# the caverns' floor code serves both: a random map from the band's pack, rocks and veins and creatures scattered
+# over it, the way on under a sun-rock, shared floors in co-op. Every fifth leg is a shade camp the waystone can take
+# you back to (sun_camp), and holds a Precursor cache (SUN_TREASURE). Leg 25 is the Kindler's (_kindler_talk).
+const SUN_BASE := 100
+const SUN_TREASURE := {105: "glare_visor", 110: "sunstride_boots", 115: "sunfire_ring", 120: "precursor_plate"}
+const SUN_VEINS := [         # [item, first leg, last leg, weight], as CAV_VEINS (legs, not floors)
+	["gold_ore", 1, 30, 3], ["titanium_ore", 1, 30, 3], ["rare_earths", 1, 30, 2], ["solarite_ore", 6, 40, 3],
+	["cobalt_60", 8, 40, 2], ["basalt_core", 8, 40, 2], ["geode", 1, 40, 1],
+]
+const SUN_CACHE_HITS := 3          # a crystal cache takes three cuts, two sun-crystals a cut
+var sun_camp := 0                  # the deepest camp reached (every fifth leg), saved and shared
+var sun_deepest := 0
+var enemy_shots: Array = []        # creatures' globs and beams in flight (scripts/enemy_shot.gd)
 # Cavern floors, as in Stardew's mines (29 Nov): a floor exists while someone is on it. Two players on the same
 # floor share it (its rocks, ore, creatures and shaft); on different floors each has their own; once everyone has
 # left a floor it is gone, and the next visit makes a new one. Floor progress (the lift stops, the deepest floor)
@@ -1706,6 +1729,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 and OS.is_debug_build():
 		if (event as InputEventKey).ctrl_pressed:
 			debug_coop_fight((event as InputEventKey).shift_pressed)      # Ctrl+Shift+F6: two raiders (3 Dec)
+		elif (event as InputEventKey).shift_pressed:
+			_debug_glare()                 # Shift+F6: the Glare, its next stop (legs 1, 5, 10, 15, 20, 24, the heart; 9 Dec)
 		else:
 			_debug_boarding()
 		return
@@ -2240,6 +2265,10 @@ func _light_color() -> Color:
 		c = c * Color(0.62, 0.6, 0.74)
 	elif current_area.begins_with("cav_"):
 		c = Color(0.58, 0.58, 0.7)          # no day and night down there
+	elif current_area == "sun_heart" or (MapData.SUNWARD["bands"]["anchor"] as Array).has(current_area):
+		c = Color(0.88, 0.82, 0.96)         # the Anchor's halls (9 Dec): violet stone, the glare kept out
+	elif current_area.begins_with("sun_"):
+		c = Color(1.0, 0.97, 0.9)           # the Glare: the sun straight overhead, white and hard
 	elif current_area == "lake":
 		c = Color(0.66, 0.74, 0.86)         # nor at the underground lake: cool, blue-green dark
 	elif current_area == "crash_site":
@@ -3549,8 +3578,15 @@ func _interact(t: Dictionary) -> void:
 		_tree_look(t)
 	elif kind == "cav_gate":
 		_cavern_gate()
+	elif kind == "cav_up" and cav_floor > SUN_BASE:
+		_say("The waystone", ["A waystone of sun-baked glass, cool in the shade it makes. Through it, the dusk.",
+				"Go back to Everlight Falls?"], Callable(self, "_leave_glare"), "Go back")
 	elif kind == "cav_up":
 		_say("Ladder up", ["Climb back up to the mine?"], Callable(self, "_leave_caverns"), "Climb up")
+	elif kind == "sun_gate":
+		_sun_gate()                        # the sunward waystone, into the Glare (9 Dec)
+	elif kind == "kindler":
+		_kindler_talk()
 	elif kind == "shaft":
 		_enter_cavern(cav_floor + 1)
 	elif kind == "treasure":
@@ -6734,6 +6770,7 @@ func _mine(t: Dictionary) -> void:
 	var node: Dictionary = ore_nodes[int(t["node"])]
 	var item: String = str(node.get("give", node["item"]))
 	var amount: int = int(node.get("yield", 1))
+	var cache: bool = str(node["item"]) == "sun_cache"
 	if item == "geode":
 		item = "cavern_geode"            # Job cracks it open at his bench (scripts/shops.gd, Zachary 23 Nov)
 	node["hits"] = int(node["hits"]) - 1
@@ -6773,11 +6810,13 @@ func _mine(t: Dictionary) -> void:
 		if link != null:
 			link.floor_changed(_floor_rec())
 	sfx("rock_break" if int(node["hits"]) <= 0 else "rock_crack", randf_range(0.92, 1.08))
-	if item in ["cavern_geode", "quartz", "thermal_quartz", "moon_opal", "fire_opal", "void_sapphire"]:
+	if item in ["cavern_geode", "quartz", "thermal_quartz", "moon_opal", "fire_opal", "void_sapphire", "sun_crystal", "solarite_ore"]:
 		sfx("ore_find", 1.0, -3.0)
 	var vein_pos: Vector2 = t["pos"]
 	_pop_item(item, vein_pos + Vector2(0, -10))
 	_toast("+%d %s  (%d)" % [amount, _item_name(item), _count(item)])
+	if cache and int(node["hits"]) <= 0:
+		_cache_finds(vein_pos)            # the last cut of a sun-crystal cache: the rare things in it (9 Dec)
 	if energy < CUT_ENERGY:
 		_toast("You're worn out. Eat something, or call it a day.")
 
@@ -7187,7 +7226,7 @@ var _decor_floors: Node2D = null     # floors, drawn first on the ground layer (
 
 
 func decor_area_ok(area: String) -> bool:
-	return not (area in DECOR_OFF or area.begins_with("cav_"))
+	return not (area in DECOR_OFF or area.begins_with("cav_") or area.begins_with("sun_"))
 
 
 # The map itself, ignoring what's been set down: a wall, rock or fixed object.
@@ -7939,8 +7978,9 @@ func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav:
 	fixed_here[tile] = true
 	var index: int = ore_nodes.size()
 	ore_nodes.append({"item": item, "hits": _node_hits(item), "sprite": vein, "every": every, "cav": cav, "tile": tile})
+	var called: String = "Rock" if item == "stone" else ("Sun-crystal cache" if item == "sun_cache" else _item_name(item))
 	things.append({
-		"kind": "ore", "name": "Rock" if item == "stone" else _item_name(item), "hint": "Hold to cut %s" % ("rock" if item == "stone" else _item_name(item).to_lower()), "area": node_area,
+		"kind": "ore", "name": called, "hint": "Hold to cut %s" % ("rock" if item == "stone" else called.to_lower()), "area": node_area,
 		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 26.0, "who": "", "node": index, "cav": cav,
 	})
 	if cav:
@@ -9091,12 +9131,15 @@ func _reset_enemies() -> void:
 
 
 # The spear stabs far and narrow; the sword swings near and wide.
+# (9 Dec) The Glare's Precursor sword and spear hit harder (ItemData "damage"), and its Sunfire ring adds a point.
 func _swing_hits(kind: String) -> void:
 	var dir: Vector2 = player.facing()
 	var ppos: Vector2 = player.position
 	var origin: Vector2 = ppos + Vector2(0, -8)
-	var reach: float = 38.0 if kind == "spear" else 26.0
-	var half_angle: float = 0.45 if kind == "spear" else 1.25
+	var spear: bool = kind.ends_with("spear")
+	var reach: float = 38.0 if spear else 26.0
+	var half_angle: float = 0.45 if spear else 1.25
+	var base: int = _blade_damage(kind)
 	for en in enemies:
 		if not en.alive or en.area != current_area:
 			continue
@@ -9105,13 +9148,20 @@ func _swing_hits(kind: String) -> void:
 		if v.length() <= reach and absf(dir.angle_to(v)) <= half_angle:
 			# Tav'rin's 8, Hunter's Nerve: Nightfall's creatures take half again as much
 			var nerve: bool = _flag("perk_hunters_nerve") and str(en.kind) in HUNT_KINDS
-			var dmg: float = WEAPON_DAMAGE * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
+			var dmg: float = base * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
 			var whole: int = int(dmg) + (1 if randf() < dmg - int(dmg) else 0)     # Fighter, Brute: a quarter more
-			en.hurt(whole + (WEAPON_DAMAGE / 2 if nerve else 0), dir)
+			en.hurt(whole + (base / 2 if nerve else 0), dir)
 	# the Leviathan's stunned tentacles (2 Dec): a melee blow does it triple damage
 	if leviathan_boss != null and is_instance_valid(leviathan_boss) and leviathan_boss.area == current_area:
-		var bdmg: float = WEAPON_DAMAGE * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
+		var bdmg: float = base * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
 		leviathan_boss.melee(origin, dir, reach, half_angle, int(round(bdmg)))
+
+
+func _blade_damage(kind: String) -> int:
+	var dmg: int = int(ItemData.ITEMS.get(kind, {}).get("damage", WEAPON_DAMAGE))
+	if shops.wearing.values().has("sunfire_ring"):
+		dmg += 1                         # the leg-15 cache's ring (9 Dec)
+	return dmg
 
 
 func enemy_died(en) -> void:
@@ -9165,6 +9215,7 @@ func hurt_player(amount: int, from: Vector2) -> void:
 # Out of health: you wake up in the medbay, two hours later and a little poorer.
 func _collapse() -> void:
 	sfx("pass_out")
+	var in_glare: bool = cav_floor > SUN_BASE      # (9 Dec) out in the Glare: you come round by the waystone
 	_clear_cavern()
 	hp = _max_hp() / 2
 	energy = maxi(energy, MAX_ENERGY / 4)
@@ -9173,6 +9224,20 @@ func _collapse() -> void:
 	_money(-(lost), "Dropped when you collapsed")
 	minutes = minf(minutes + 120.0, DAY_END - 1.0)
 	player.set_carrying(false)
+	if in_glare:
+		var gate: Array = MapData.SUNWARD["gate"]
+		_go_to("tidelight", Vector2i(int(gate[0]), int(gate[1])), false)
+		_snap_residents()
+		_reset_enemies()
+		var woke: Array = [
+			"[surprised] You're awake! You came back through the waystone sideways and fell flat. I dragged you into its shade.",
+			"You were hot as a stove. It's been about two hours. Garo's been pacing."]
+		if lost > 0:
+			woke.append("[sad] Your pockets came back lighter than you did, though. %d credits, out there in the glare somewhere." % lost)
+		else:
+			woke.append("[happy] Garo says the Glare spat you out because you tasted of the Falls. Don't do it again.")
+		_say("Tav'rin", woke)
+		return
 	# You wake up in the medbay.
 	var bed: Array = MapData.MEDBAY
 	var bed_area: String = bed[0]
@@ -9604,11 +9669,18 @@ func _process(delta: float) -> void:
 				bolts.erase(b)
 				if is_instance_valid(b):
 					b.queue_free()
+		for shot in enemy_shots.duplicate():      # the Glare's globs and beams (9 Dec)
+			if not is_instance_valid(shot) or shot.tick(delta):
+				enemy_shots.erase(shot)
+				if is_instance_valid(shot):
+					shot.queue_free()
 	if not here_busy:
 		hurt_cd = maxf(0.0, hurt_cd - delta)
 		swing_cd = maxf(0.0, swing_cd - delta)
 		_blaster_tick(delta)
 		player.gear_mult = 1.1 if shops.wearing.values().has("survey_boots") else 1.0    # sprung soles (2 Dec)
+		if shops.wearing.values().has("sunstride_boots"):
+			player.gear_mult = 7.0 / 6.0     # the leg-10 cache's boots: a sixth faster (9 Dec)
 
 		# Lifts, the airlock and the mine ramp: step on the pad to travel.
 		var here: Dictionary = warps[current_area]
@@ -9854,6 +9926,17 @@ func journal() -> Array:
 			out.append(["The caverns", ["Vzz'ket wrote. He wants to see you at the cavern gate, at the bottom of the mine."], false])
 		else:
 			out.append(["The caverns", ["Vzz'ket opened the cavern gate for you. Every fifth floor has a lift stop."], true])
+	# the Glare (9 Dec), once the Warden's bundles are done
+	if custodian_complete("warden"):
+		if not _flag("glare_open"):
+			out.append(["The sunward waystone", ["A waystone stands at the west edge of Everlight Falls, where the light turns white.",
+				"Old Garo would rather you didn't. Have a look at it anyway."], false])
+		elif not _flag("kindler_met"):
+			out.append(["The Glare", ["The sunward waystone takes you to Tidelight's day side. Break the sun-rocks to find the way on; every fifth leg is a shade camp it can bring you back to.",
+				"Furthest so far: leg %d of 25" % sun_deepest], false])
+		else:
+			out.append(["The Glare", ["At the heart of the Anchor is the Kindler, a Custodian made to keep the old Starborn burning. It failed, and it still makes the Glare's creatures, trying.",
+				"It gave you a spark to keep." + (" You told it about the young one, and its light steadied." if _flag("kindler_newborn") else "")], true])
 	out.append_array(hotel.journal())
 	# today
 	if board_taken_day == day and board_done_day != day:
@@ -10752,6 +10835,8 @@ func _save_game() -> void:
 	cfg.set_value("game", "tunnel_kills", tunnel_kills)
 	cfg.set_value("game", "cav_lift", cav_lift)
 	cfg.set_value("game", "cav_deepest", cav_deepest)
+	cfg.set_value("game", "sun_camp", sun_camp)          # the Glare (9 Dec)
+	cfg.set_value("game", "sun_deepest", sun_deepest)
 	cfg.set_value("game", "leviathan_slain", leviathan_slain)
 	cfg.set_value("game", "blaster_shots", blaster_shots)
 	cfg.set_value("game", "leech_kills", leech_kills)
@@ -10896,6 +10981,8 @@ func _load_game() -> void:
 	tunnel_kills = int(cfg.get_value("game", "tunnel_kills", 0))
 	cav_lift = int(cfg.get_value("game", "cav_lift", 0))
 	cav_deepest = int(cfg.get_value("game", "cav_deepest", 0))
+	sun_camp = int(cfg.get_value("game", "sun_camp", 0))
+	sun_deepest = int(cfg.get_value("game", "sun_deepest", 0))
 	# saves from before 22 Nov called the floor-45 monster the Harbinger
 	leviathan_slain = bool(cfg.get_value("game", "leviathan_slain", cfg.get_value("game", "harbinger_slain", false)))
 	blaster_shots = int(cfg.get_value("game", "blaster_shots", 0))
@@ -13458,7 +13545,17 @@ func _warden_due() -> bool:
 # shaft, rising as fewer are left, and the last rock always shows it. Every fifth floor becomes a lift stop.
 
 func _cav_band(n: int) -> String:
+	if n > SUN_BASE:                   # the Glare's legs (9 Dec)
+		var leg: int = n - SUN_BASE
+		return "flats" if leg <= 10 else ("canyons" if leg <= 20 else "anchor")
 	return "rock" if n <= 15 else ("lush" if n <= 30 else "steam")
+
+
+# The deepest floor of the dungeon n is in: the caverns' sea shore, or the Glare's heart.
+func _floor_last(n: int) -> int:
+	if n > SUN_BASE:
+		return SUN_BASE + int(MapData.SUNWARD["last"])
+	return int(MapData.CAVERNS["last"])
 
 
 # Vzz'ket's 8, the Cavern Monster Radar: on each floor S.A.R.A. names what is waiting on the floor below. The
@@ -13466,7 +13563,11 @@ func _cav_band(n: int) -> String:
 var cav_next := {}
 const MOB_NAMES := {"bug": ["bug", "bugs"], "lizard": ["rock lizard", "rock lizards"], "echo_bat": ["echo bat", "echo bats"],
 	"shade_crawler": ["shade crawler", "shade crawlers"], "hollow_stalker": ["hollow stalker", "hollow stalkers"], "gloamhound": ["gloamhound", "gloamhounds"],
-	"spore_crawler": ["spore crawler", "spore crawlers"], "vent_crab": ["vent crab", "vent crabs"]}
+	"spore_crawler": ["spore crawler", "spore crawlers"], "vent_crab": ["vent crab", "vent crabs"],
+	"glass_beetle": ["glass beetle", "glass beetles"], "sun_skimmer": ["sun-skimmer", "sun-skimmers"], "mirage": ["mirage", "mirages"],
+	"cinder_hound": ["cinder hound", "cinder hounds"], "slag_spitter": ["slag spitter", "slag spitters"],
+	"ember_swarm": ["ember", "embers"], "sentinel": ["Precursor sentinel", "Precursor sentinels"],
+	"lens_drone": ["lens drone", "lens drones"], "shard_mite": ["shard mite", "shard mites"]}
 
 
 # (Drawn from the floor's own seed, so both co-op games get the same creatures, and the radar's word holds.)
@@ -13475,6 +13576,11 @@ func _cav_mob_kinds(n: int, floor_seed: int) -> Array:
 	rng.seed = floor_seed
 	var kinds: Array = CAV_MOBS[_cav_band(n)]
 	var out: Array = []
+	if n > SUN_BASE:                   # the Glare: more of them, and embers come three at a time (9 Dec)
+		for i in mini(5 + (n - SUN_BASE) / 5, 10):
+			var k: String = kinds[rng.randi() % kinds.size()]
+			out.append_array([k, k, k] if k == "ember_swarm" else [k])
+		return out
 	for i in mini(3 + n / 8, 8):
 		out.append(kinds[rng.randi() % kinds.size()])
 	return out
@@ -13483,7 +13589,10 @@ func _cav_mob_kinds(n: int, floor_seed: int) -> Array:
 func _radar_ping(below: int) -> void:
 	if not _flag("perk_monster_radar"):
 		return
-	if below >= int(MapData.CAVERNS["last"]):
+	if below > SUN_BASE and below >= _floor_last(below):
+		_toast("S.A.R.A.: ahead, the heart of the Anchor. Nothing moves there. Only a faint light.")
+		return
+	if below >= int(MapData.CAVERNS["last"]) and below < SUN_BASE:
 		if not leviathan_slain:
 			_toast("S.A.R.A.: below you is the Leviathan. Something that big doesn't need a motion sensor.")
 		return
@@ -13498,6 +13607,9 @@ func _radar_ping(below: int) -> void:
 	for k in counts:
 		var names: Array = MOB_NAMES.get(k, [k, k + "s"])
 		parts.append("%d %s" % [int(counts[k]), str(names[0] if int(counts[k]) == 1 else names[1])])
+	if below > SUN_BASE:
+		_toast("S.A.R.A.: leg %d ahead: %s." % [below - SUN_BASE, ", ".join(parts)])
+		return
 	_toast("S.A.R.A.: floor %d below: %s." % [below, ", ".join(parts)])
 
 
@@ -13547,6 +13659,9 @@ func _open_caverns() -> void:
 
 
 func _enter_cavern(n: int) -> void:
+	if n > SUN_BASE:
+		_enter_glare(n)                # a leg of the Glare (9 Dec)
+		return
 	_clear_cavern()                    # off the floor you were on (it goes if nobody else is there)
 	var data: Dictionary = MapData.CAVERNS
 	var last: int = int(data["last"])
@@ -13635,26 +13750,37 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 	var mob_kinds: Array = _cav_mob_kinds(n, int(_floor_rec()["seed"]))
 	var mobs: int = mob_kinds.size()
 	var veins: int = randi_range(6, 10)
+	var glare: bool = n > SUN_BASE
+	var depth: int = n - SUN_BASE if glare else n        # (the Glare's veins go by leg)
+	var caches: int = mini(3, randi_range(1, 1 + depth / 8)) if glare else 0     # sun-crystal caches (9 Dec)
+	var hp_mult: float = 1.0 + 0.02 * float(depth - 1) if glare else 1.0         # the Glare's creatures toughen as you go
 	cav_rocks = randi_range(40, 55)
 	cav_rocks_left = cav_rocks
 	cav_shaft = false
 	var weights: Array = []                 # [item, weight] for this floor (CAV_VEINS)
 	var total := 0.0
-	for v in CAV_VEINS:
-		if n < int(v[1]) or n > int(v[2]):
+	for v in (SUN_VEINS if glare else CAV_VEINS):
+		if depth < int(v[1]) or depth > int(v[2]):
 			continue
-		var edge: float = float(mini(n - int(v[1]), int(v[2]) - n) + 1)
+		var edge: float = float(mini(depth - int(v[1]), int(v[2]) - depth) + 1)
 		var w: float = float(v[3]) * clampf(edge / 3.0, 0.34, 1.0)
 		weights.append([str(v[0]), w])
 		total += w
 	var power: Array = CAV_POWER[band]
 	var i := 0
+	var swarm_at := Vector2(-1, -1)          # embers start bunched round the first of their three
 	for s in spots:
 		var tile := Vector2i(int(s[0]), int(s[1]))
 		if i < mobs:
 			var en = EnemyScript.new()
-			en.setup(self, str(mob_kinds[i]), key, Vector2(tile.x * TILE + 8, tile.y * TILE + 12))
-			en.boost(float(power[0]), int(power[1]), float(power[2]))
+			var at := Vector2(tile.x * TILE + 8, tile.y * TILE + 12)
+			if str(mob_kinds[i]) == "ember_swarm":
+				if swarm_at.x >= 0.0 and i > 0 and str(mob_kinds[i - 1]) == "ember_swarm":
+					at = swarm_at + Vector2(randf_range(-7, 7), randf_range(-5, 5))
+				else:
+					swarm_at = at
+			en.setup(self, str(mob_kinds[i]), key, at)
+			en.boost(float(power[0]) * hp_mult, int(power[1]), float(power[2]))
 			en.set_meta("cav_i", cav_enemies.size())
 			en.set_meta("net_id", "c%d:%d" % [n, cav_enemies.size()])
 			actors.add_child(en)
@@ -13670,7 +13796,13 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 					item = str(w[0])
 					break
 			_add_node(item, key, tile, 1, true)
-		elif i < mobs + veins + cav_rocks:
+		elif i < mobs + veins + caches:
+			_add_node("sun_cache", key, tile, 1, true)          # a sun-crystal cache: three cuts (_cache_finds)
+			var cache: Dictionary = ore_nodes[ore_nodes.size() - 1]
+			cache["hits"] = SUN_CACHE_HITS
+			cache["give"] = "sun_crystal"
+			cache["yield"] = 2
+		elif i < mobs + veins + caches + cav_rocks:
 			var looks: Array = CAV_STONES.get(band, ["stone"])
 			_add_node("stone", key, tile, 1, true, str(looks[randi() % looks.size()]))
 		else:
@@ -13720,8 +13852,9 @@ func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
 	cav_rocks = 1
 	cav_rocks_left = 1
 	var open: bool = _flag("treasure_%d" % n)
+	var glare: bool = n > SUN_BASE                  # the Glare's camps hold a Precursor cache (9 Dec)
 	var sp2 := Sprite2D.new()
-	sp2.texture = load("res://art/lunar/treasure_chest.png")
+	sp2.texture = load("res://art/lunar/precursor_cache.png" if glare else "res://art/lunar/treasure_chest.png")
 	sp2.hframes = 2
 	sp2.frame = 1 if open else 0
 	sp2.scale = Vector2.ONE * (float(TILE) / float(sp2.texture.get_height()))      # a frame is one tile
@@ -13731,10 +13864,13 @@ func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
 	area_sprites.append([sp2, key])
 	cav_sprites.append(sp2)
 	blocked[key][chest] = true
-	things.append({"kind": "treasure", "name": "Navy survey cache", "hint": "Empty" if open else "Open", "area": key,
+	things.append({"kind": "treasure", "name": "Precursor cache" if glare else "Navy survey cache", "hint": "Empty" if open else "Open", "area": key,
 		"pos": Vector2(chest.x * TILE + 8, chest.y * TILE + 8), "radius": 20.0, "who": "", "cav": true, "floor": n,
 		"sprite": sp2})
 	_make_shaft(shaft)
+	if glare:
+		_toast("Shade, and quiet. A Precursor cache stands by the waystone." if not open else "Shade, and quiet. The Precursor cache stands open.")
+		return
 	_toast("A quiet floor. An old Navy survey cache sits by the ladder." if not open else "A quiet floor. The old Navy cache stands open.")
 
 
@@ -13742,11 +13878,14 @@ func _open_treasure(t: Dictionary) -> void:
 	var n: int = int(t["floor"])
 	var flag := "treasure_%d" % n
 	if _flag(flag):
-		_say("Navy survey cache", ["Empty. You took what was in it."])
+		_say(str(t["name"]), ["Empty. You took what was in it."])
 		return
 	story_flags[flag] = true
-	var item: String = str(TREASURE.get(n, ""))
+	var item: String = str(TREASURE.get(n, SUN_TREASURE.get(n, "")))
 	if item == "":
+		return
+	if n > SUN_BASE:
+		_open_precursor_cache(t, item)
 		return
 	(t["sprite"] as Sprite2D).frame = 1
 	t["hint"] = "Empty"
@@ -13803,7 +13942,7 @@ func bolt_blocked(p: Vector2) -> bool:
 
 
 func _maybe_open_shaft(t: Dictionary, node: Dictionary) -> void:
-	if cav_shaft or cav_floor <= 0 or cav_floor >= int(MapData.CAVERNS["last"]):
+	if cav_shaft or cav_floor <= 0 or cav_floor >= _floor_last(cav_floor):
 		return
 	if cav_floor == SEA_FLOOR - 1 and not _sea_open():
 		return            # the sea is sealed in under floor 44 until the Harbinger's blast
@@ -13816,6 +13955,10 @@ func _maybe_open_shaft(t: Dictionary, node: Dictionary) -> void:
 	things.erase(t)
 	_make_shaft(tile)
 	sfx("quest")
+	if cav_floor > SUN_BASE:
+		_toast("The way on! " + ("It leads into the heart of the Anchor." if cav_floor + 1 >= _floor_last(cav_floor)
+				else "It leads to leg %d." % (cav_floor + 1 - SUN_BASE)))
+		return
 	_toast("A shaft down! It leads to floor %d." % (cav_floor + 1))
 
 
@@ -13827,15 +13970,19 @@ func _make_shaft(tile: Vector2i) -> void:
 	here.erase(tile)
 	var fixed_here: Dictionary = fixed[cav_key]
 	fixed_here.erase(tile)
+	var glare: bool = cav_floor > SUN_BASE      # the Glare's way on: light pouring up out of a cleft (9 Dec)
 	var hole := Sprite2D.new()
-	hole.texture = load("res://art/lunar/cavern_shaft.png")
+	hole.texture = load("res://art/lunar/sun_way.png" if glare else "res://art/lunar/cavern_shaft.png")
 	hole.scale = Vector2.ONE * (16.0 / float(hole.texture.get_width()))
 	hole.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 8)
 	hole.visible = cav_key == current_area   # (another player's floor: drawn when you get there)
 	ground_fx.add_child(hole)          # over the floor, under people (it was z -1 in actors: hidden under the floor)
 	area_sprites.append([hole, cav_key])
 	cav_sprites.append(hole)
-	things.append({"kind": "shaft", "name": "Shaft down", "hint": "Climb down to floor %d" % (cav_floor + 1), "area": cav_key,
+	var hint: String = "Climb down to floor %d" % (cav_floor + 1)
+	if glare:
+		hint = "Go into the heart" if cav_floor + 1 >= _floor_last(cav_floor) else "Go on to leg %d" % (cav_floor + 1 - SUN_BASE)
+	things.append({"kind": "shaft", "name": "The way on" if glare else "Shaft down", "hint": hint, "area": cav_key,
 		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 22.0, "who": "", "cav": true})
 
 
@@ -13885,8 +14032,8 @@ func apply_partner_floor(n: int, info: Dictionary) -> void:
 	var at: Vector2i = info["shaft_at"]
 	if at != Vector2i(-1, -1) and not bool(rec["shaft"]):
 		_make_shaft(at)
-		if cav_floor == int(MapData.CAVERNS["last"]) or current_area == key:
-			_toast("Your partner found the shaft down.")
+		if cav_floor == _floor_last(n) or current_area == key:
+			_toast("Your partner found the way on." if n > SUN_BASE else "Your partner found the shaft down.")
 	for i in info["dead"]:
 		if rec["dead"].has(i):
 			continue
@@ -13903,6 +14050,310 @@ func _leave_caverns() -> void:
 	var gate: Array = MapData.CAVERNS["gate"]
 	arrive_sound = "ladder"
 	_go_to("mine", Vector2i(int(gate[0]), int(gate[1])))
+
+
+# ---------------------------------------------------------------- the Glare (9 Dec)
+# Its legs run on the floor code above (SUN_BASE). Lines are Claude's drafts, for Zachary to change.
+
+# A leg of the Glare, n = SUN_BASE + leg: as _enter_cavern, with the Glare's maps, camps and caches.
+func _enter_glare(n: int) -> void:
+	_clear_cavern()
+	var data: Dictionary = MapData.SUNWARD
+	var last: int = _floor_last(SUN_BASE + 1)
+	n = clampi(n, SUN_BASE + 1, last)
+	var leg: int = n - SUN_BASE
+	var band: String = _cav_band(n)
+	var fresh: bool = not cav_floors.has(n)
+	var partner: Dictionary = link.partner_floor(n) if link != null else {}
+	if fresh:
+		var pick: String = str(data["heart"])
+		if not partner.is_empty():
+			pick = str(partner["key"])               # your co-op partner is on this leg: the same leg
+		elif n < last:
+			var keys: Array = (data["bands"][band] as Array).duplicate()
+			for other in cav_floors.values():              # a map can hold only one leg at a time
+				keys.erase(other["key"])
+			if keys.size() > 1:                            # never the same layout twice running
+				keys.erase(actor.last_cav_key)
+			pick = keys[randi() % keys.size()]
+		var rec := NO_FLOOR.duplicate(true)
+		rec["n"] = n
+		rec["key"] = pick
+		if not partner.is_empty():
+			rec["seed"] = int(partner["seed"])
+		elif int(cav_next.get("floor", -1)) == n and cav_next.has("seed"):
+			rec["seed"] = int(cav_next["seed"])       # the one the radar looked at
+			cav_next = {}
+		else:
+			rec["seed"] = randi()
+		cav_floors[n] = rec
+	cav_floor = n
+	cav_floors[n]["who"].append(actor.id)
+	var key: String = cav_key
+	actor.last_cav_key = key
+	var info: Dictionary = data["maps"][key]
+	var up: Array = info["up"]
+	_go_to(key, Vector2i(int(up[0]), int(up[1])), false)
+	sfx("warp")
+	sun_deepest = maxi(sun_deepest, leg)
+	var note := "The Glare, leg %d" % leg
+	if n >= last:
+		note = "The heart of the Anchor"
+	elif leg % 5 == 0 and leg > sun_camp:
+		sun_camp = leg
+		note += "  (a shade camp: the sunward waystone can bring you back here now)"
+	_toast(note)
+	if not fresh:
+		if n < last:
+			_radar_ping(n + 1)
+		return                         # someone is already here: same rocks, same creatures, same way on
+	seed(int(cav_floors[n]["seed"]))  # the same leg on both co-op games
+	if n < last:
+		if SUN_TREASURE.has(n):
+			_fill_treasure(key, info, n)       # a shade camp's Precursor cache, and the way on already open
+		else:
+			_fill_cavern(key, info, n, band)
+		randomize()
+		if not partner.is_empty():
+			apply_partner_floor(n, partner)
+		elif link != null:
+			link.floor_changed(cav_floors[n])
+		_radar_ping(n + 1)
+	else:
+		randomize()
+		cav_rocks = 1
+		cav_rocks_left = 1
+		if not _flag("kindler_met"):
+			_toast("Nothing moves in here. Ahead, something is glowing, very faintly.")
+
+
+func _leave_glare() -> void:
+	_clear_cavern()
+	var gate: Array = MapData.SUNWARD["gate"]
+	arrive_sound = "warp"
+	_go_to("tidelight", Vector2i(int(gate[0]), int(gate[1])))
+
+
+# The sunward waystone, at Everlight's west edge (tools/everlight.py SUN_GATE). It wakes once the Warden has all
+# three bundles; the first time, Garo comes to warn you off (and then tells you what he knows). After that it takes
+# you to leg 1, or to the deepest camp you've reached.
+func _sun_gate() -> void:
+	if not custodian_complete("warden"):
+		_say("The sunward waystone", [
+			"A standing stone of sun-baked glass, warm to the touch. West of it the light turns white and hard.",
+			"It doesn't wake for you. Old Garo says nobody has walked that way in years, and he says it like a warning."])
+		return
+	if not _flag("glare_open"):
+		_garo_glare_warning()
+		return
+	if sun_camp > 0:
+		_say("The sunward waystone", ["The waystone hums. Beyond it, the sunward road runs white into the glare.",
+				"Go to the shade camp at leg %d?" % sun_camp],
+				Callable(self, "_enter_glare").bind(SUN_BASE + sun_camp), "Leg %d" % sun_camp,
+				Callable(self, "_enter_glare").bind(SUN_BASE + 1), "Leg 1")
+	else:
+		_say("The sunward waystone", ["The waystone hums. Beyond it, the sunward road runs white into the glare.",
+				"Step through into the Glare?"], Callable(self, "_enter_glare").bind(SUN_BASE + 1), "Step through")
+
+
+func _garo_glare_warning() -> void:
+	_say("Garo", [
+		"[angry] Hold it! Step away from that stone. Do you know where it goes? No? Good. Neither does anyone who came back.",
+		"West of here the sun stops. Stands straight overhead and never moves, and the ground's baked to glass for a hundred miles.",
+		"Things live out there that have no business living. Glass that walks. Light that bites. We call it the Glare, when we call it anything.",
+		"[sad] The Warden kept the night side. Nothing keeps the day side. Or something did, once, and it went wrong.",
+		"...You're still standing there. You're going, aren't you. Of course you are. I was the same.",
+		"Then listen. Every fifth stretch out there, the old ones left a stone in the shade. Reach one and this waystone remembers it.",
+		"Break the sun-rocks to find the way on. Bring food. Bring the best blade you have, and a laser that can cut titanium.",
+		"[happy] And come back. I want to hear all of it. Every word.",
+	])
+	_say_then(Callable(self, "_open_glare"))
+
+
+func _open_glare() -> void:
+	story_flags["glare_open"] = true
+	sfx("quest")
+	_toast("The sunward waystone is awake")
+	_sun_gate()
+
+
+# A shade camp's Precursor cache (SUN_TREASURE): the Glare's gear, one piece each, once a save.
+func _open_precursor_cache(t: Dictionary, item: String) -> void:
+	(t["sprite"] as Sprite2D).frame = 1
+	t["hint"] = "Empty"
+	_give(item, 1)
+	_pop_item(item, t["pos"])
+	sfx("quest")
+	var lines: Array = ["A Precursor cache, sealed since before the storm. Its lid lifts at your touch, and light spills up out of it."]
+	match item:
+		"glare_visor":
+			lines.append("Inside, a band of dark crystal set in gold. Through it, the glare is only daylight. (Head: +2 defence.)")
+		"sunstride_boots":
+			lines.append("Inside, a pair of boots soled with something that isn't leather. (Boots: +2 defence, and you move a sixth faster.)")
+		"sunfire_ring":
+			lines.append("Inside, a gold ring set with a stone like a coal that never goes out. (Sunfire ring: your blade hits a point harder. Wear it in a Ring slot.)")
+		"precursor_plate":
+			lines.append("Inside, armour of violet plates on gold, light as cloth. (Precursor plate: body armour, +5 defence.)")
+	_say("Precursor cache", lines)
+
+
+# The last cut of a sun-crystal cache: sometimes a gem, and now and then a Precursor shard, more often deeper.
+func _cache_finds(at: Vector2) -> void:
+	var band: String = _cav_band(cav_floor)
+	var shard: float = {"flats": 0.08, "canyons": 0.15, "anchor": 0.25}.get(band, 0.08)
+	var finds: Array = []
+	if randf() < shard:
+		finds.append("precursor_shard")
+	if band == "anchor" and randf() < 0.3:
+		finds.append("dawn_opal")
+	elif randf() < (0.35 if band != "flats" else 0.15):
+		finds.append("sun_garnet")
+	for f in finds:
+		_give(f, 1)
+		_pop_item(f, at + Vector2(randf_range(-6, 6), -14))
+		_toast("Inside the cache: %s!" % _item_name(f).to_lower())
+	if finds.has("precursor_shard"):
+		sfx("quest")
+
+
+# A creature's shot (the slag spitter's glob, the lens drone's beam): scripts/enemy_shot.gd.
+func enemy_shoot(en, shot_kind: String, from: Vector2, target: Vector2) -> void:
+	if str(en.area) != current_area:
+		return
+	var shot = EnemyShotScript.new()
+	shot.setup(self, str(en.area), shot_kind, from, target, int(en._info["damage"]))
+	actors.add_child(shot)
+	enemy_shots.append(shot)
+	if shot_kind == "beam":
+		sfx("sh_beam", 1.5, -10.0)
+	else:
+		sfx("sh_vent", 1.6, -10.0)
+
+
+# A shard mite hit and not beaten: it breaks into two smaller mites, and the one hit is gone without a drop.
+# mine: this game's blow (false: your partner's, mirrored here; the floor's record is theirs to send).
+func enemy_split(en, mine: bool = true) -> void:
+	var rec: Dictionary = {}
+	for f in cav_floors.values():
+		if (f["enemies"] as Array).has(en):
+			rec = f
+			break
+	en.alive = false
+	en.visible = false
+	if mine and en.has_meta("cav_i") and not rec.is_empty():
+		rec["dead"].append(int(en.get_meta("cav_i")))
+		if link != null:
+			link.floor_changed(rec)
+	sfx("rock_crack", 1.6, -4.0)
+	for k in 2:
+		var child = EnemyScript.new()
+		child.setup(self, str(en.kind), str(en.area), en.position + Vector2(-7.0 + 14.0 * k, randf_range(-3, 3)))
+		child._info = en._info.duplicate()           # its band's and leg's toughness...
+		child.scale = en.scale
+		child.make_child()                           # ...then a third of it, smaller, and no more splitting
+		if en.has_meta("net_id"):
+			child.set_meta("net_id", "%s:%d" % [str(en.get_meta("net_id")), k])
+		actors.add_child(child)
+		enemies.append(child)
+		if not rec.is_empty():
+			(rec["enemies"] as Array).append(child)        # (it goes with the floor)
+		child.visible = child.area == current_area
+
+
+# Leg 25, the heart of the Anchor: the Kindler (docs: echo-landing-sunward-dungeon, section 6). No fight: it talks,
+# you answer once, and it gives you a spark. After the main story's end (the young Starborn awake, "vision_seen")
+# there's one more thing you can tell it.
+func _kindler_talk() -> void:
+	if not _flag("kindler_met"):
+		var answers: Array = ["Tell it about the storm", "Tell it the twilight strip still lives", "Say nothing"]
+		if _flag("vision_seen"):
+			answers.insert(2, "Tell it she lives on, in the newborn")
+		_say_choice("The Kindler", [
+			"(A cracked crystal, taller than you, in a ring of dead lenses. A light moves inside it, faint as a coal under ash.)",
+			"...Another one? No. Not one of mine. You are warm the wrong way. You are alive the right way.",
+			"I am the Kindler. When she began to fade, the old ones made me and sank me here, under the sun, to keep her light burning.",
+			"I drew the sun down and gave it to her. I gave it, and gave it. It was not enough. Nothing was enough.",
+			"At the end she stopped the world turning. She held this half to the light and that half to the dark, so the strip between would live. Then she was gone.",
+			"I was made to keep her alive. I am still trying. Glass and light, over and over. Every one comes out burning. Every one comes out hungry. Every one comes out wrong.",
+			"They are the nearest thing to her that I can make. I cannot stop.",
+			"You walked through them to reach me. Why?",
+		], answers, Callable(self, "_kindler_answer").bind(answers))
+		return
+	if _flag("vision_seen") and not _flag("kindler_newborn"):
+		var later: Array = ["Tell it she lives on, in the newborn", "Say nothing"]
+		_say_choice("The Kindler", ["(The light in the crystal leans toward you.)",
+				"You came back. The halls are quieter when you are in them."], later, Callable(self, "_kindler_answer").bind(later))
+		return
+	var idle: Array = [
+		["(The light in the crystal moves a little, and settles.)", "Go carefully. My newest ones are the worst of them. I am sorry. I am always sorry."],
+		["(The dead lenses tick as they cool.)", "I made one today with wings like hers. It burned before it ever flew."],
+		["(The crystal hums, very low.)", "The village in the strip. Do they still light lamps at the end of the day? ...Good."],
+	]
+	if _flag("kindler_newborn"):
+		idle = [["(The crystal's light is steady now. It hardly flickers.)", "Still here. Still making them, a little slower. I think of the young one, and my hands are not so quick."]]
+	_say("The Kindler", idle[randi() % idle.size()])
+
+
+func _kindler_answer(pick: int, answers: Array) -> void:
+	var said: String = str(answers[pick]) if pick >= 0 and pick < answers.size() else "Say nothing"
+	var first: bool = not _flag("kindler_met")
+	var lines: Array = []
+	match said:
+		"Tell it about the storm":
+			lines = ["(You tell it about the Great Storm: the years of it, and what the Shepherd said. That the storm was her, dying.)",
+				"...So even her dying was long. Even that took care.",
+				"And someone tended her, at the end. Not me. Someone. Good. That is good."]
+		"Tell it the twilight strip still lives":
+			lines = ["(You tell it about Everlight Falls: the village, the falls, the fish in the stream, the lamps lit every evening.)",
+				"They live. In the strip she held. Then something of what I gave her went somewhere. It went into them.",
+				"Do not tell them about me. Let them have their dusk."]
+		"Tell it she lives on, in the newborn":
+			story_flags["kindler_newborn"] = true
+			lines = ["(You tell it what the Custodians showed you: the young one in the storm, waking, learning to be calm.)",
+				"...A new one. From her. From her ending.",
+				"Then the light went on. It only went where I could not follow.",
+				"(The glow in the crystal steadies. For a long moment it doesn't flicker at all.)",
+				"I think I will rest a while. Only a while."]
+		_:
+			lines = ["(You stay, and say nothing. The light in the crystal moves a little, and settles.)",
+				"...Yes. There is nothing to say. Stay a moment, if you like. Then go. My creatures will not wait for long."]
+	if first:
+		story_flags["kindler_met"] = true
+		lines.append("Take this. It is the last warm thing I made that did not want to bite.")
+		_give("kindler_spark", 1)
+		_pop_item("kindler_spark", player.position + Vector2(0, -16))
+		sfx("quest")
+	_say("The Kindler", lines)
+	if first:
+		_say_then(func(): _toast("The Kindler gave you a Kindler's spark. (The Journal has the Glare's story.)"))
+
+
+# Debug (Shift+F6): the Glare, open and armed. Each press goes on to the next of legs 1, 5, 10, 15, 20, 24 and the
+# heart (25), so each band, a camp's cache and the Kindler can be seen; the caches are shut again each time.
+func _debug_glare() -> void:
+	if cutscene == null or cutscene.running:
+		return
+	story_flags["glare_open"] = true
+	for item in ["precursor_sword", "precursor_spear", "titanium_laser"]:
+		if _count(item) <= 0:
+			_give(item, 1)
+	if _count("blaster") + _count("titanium_blaster") + _count("precursor_blaster") <= 0:
+		_give("blaster", 1)
+		blaster_shots = int(ItemData.ITEMS["blaster"]["shots"])
+	hp = _max_hp()
+	energy = MAX_ENERGY
+	var stops: Array = [1, 5, 10, 15, 20, 24, 25]
+	var next: int = 1
+	var here: int = cav_floor - SUN_BASE if cav_floor > SUN_BASE else 0
+	for leg in stops:
+		if int(leg) > here:
+			next = int(leg)
+			break
+	story_flags.erase("treasure_%d" % (SUN_BASE + next))
+	if next == 25:
+		story_flags.erase("kindler_met")
+	_toast("Debug: the Glare, leg %d (Shift+F6 again for the next stop)" % next)
+	_enter_glare(SUN_BASE + next)
 
 
 # The actor leaves the floor they are on. Once nobody is left on it, everything placed for it goes (its rocks,

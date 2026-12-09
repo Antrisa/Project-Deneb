@@ -396,8 +396,8 @@ func _place_now() -> String:
 	if (world.ship_map != null and world.ship_map.open) or (world.battle != null and world.battle.open):
 		return "space"
 	var area: String = world.current_area
-	if area == "mine" or area == "tunnels" or area.begins_with("cav_"):
-		return "mines"
+	if area == "mine" or area == "tunnels" or area.begins_with("cav_") or area.begins_with("sun_"):
+		return "mines"                   # (and the Glare, 9 Dec: the dungeon's songs)
 	if area.begins_with("aptPlayer") or area.begins_with("aptCoop"):     # (and their bigger versions, 3 Dec)
 		return "agri"          # the apartments open onto the farm's porch: the farm's songs carry on indoors
 	if area == "bram" or area == "mess" or area == "top" or area == "lounge" or area == "agri":
@@ -422,6 +422,8 @@ func _ambient_now() -> String:
 	if place == "space" or place == "battle":
 		return "amb_space"
 	var area: String = world.current_area
+	if area.begins_with("sun_"):
+		return "amb_glare"               # the Glare (9 Dec): hot wind over glass, and glass ticking as it cools
 	if place == "mines" or area == "lake":
 		return "amb_caves"
 	# 24 Nov, Zachary: the old station bed was "a static noise in the background ... very annoying". The 29 Nov beds

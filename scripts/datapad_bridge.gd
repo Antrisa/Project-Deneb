@@ -83,6 +83,7 @@ const QUEST_GIVER := {
 	"In the stone": ["Tar'Besh", "Mine"], "The Harbinger": ["Harbinger", "Mine"],
 	"In the storm": ["Tar'Besh", "Engineering"], "The Shepherd of Storms": ["Shepherd", "Engineering"],
 	"A world without night": ["Tar'Besh", "Spaceport"], "The Warden of Solsetra": ["Warden", "Spaceport"],
+	"The sunward waystone": ["Garo", "Spaceport"], "The Glare": ["Garo", "Spaceport"],     # (9 Dec; the shuttle to Tidelight)
 	"All six": ["Tar'Besh", "Town square"],
 	"Refugee Night": ["Sara", "Spaceport"], "The Secret of Annex 4": ["Owen", "Town square"],
 }

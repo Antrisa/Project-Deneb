@@ -58,6 +58,10 @@ const VALUE := {
 	# the gloak (4 Dec): rarer than duskwood, only past Nightfall's root gate
 	"gloak_wood": 30, "gloak_table": 180, "gloak_chair": 80, "gloak_bed": 260, "gloak_bookcase": 200,
 	"gloak_nightstand": 90, "gloak_lamp": 110, "gloak_planter": 120,
+	# the Glare (9 Dec): the day side's ore, crystal and creature parts
+	"solarite_ore": 60, "solarite_bar": 350, "sun_crystal": 40, "precursor_shard": 900, "precursor_alloy": 2200,
+	"sun_garnet": 180, "dawn_opal": 260, "glass_carapace": 25, "cinder_hide": 35, "ember_dust": 20, "sentinel_core": 120,
+	"kindler_spark": 0, "sun_lamp": 260,
 	"gloak_panelling": 110, "moonquilt_paper": 80, "gloak_leaf_paper": 80, "nightfall_stripe": 85,
 	"gloak_boards": 6, "gloak_herringbone": 9, "nightstone_pavers": 5, "gloak_chip_path": 3,
 	# fish (Moro, 29 Nov); the rod and bait are worth little second-hand
@@ -77,17 +81,19 @@ const BUYS := {
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
 		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon"],
-	"Sesska": ["chitin", "hide"],
+	"Sesska": ["chitin", "hide", "glass_carapace", "cinder_hide", "sentinel_core"],
 	"Rusk": ["ice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
-	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk"],
+	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk", "sun_crystal", "glass_carapace",
+		"cinder_hide", "ember_dust"],
 	"Moro": ["cave_trout", "thermal_crayfish", "moon_carp", "ghost_koi", "blind_cavefish", "lantern_eel",
 		"abyssal_king_crab", "ancient_coelacanth", "dusk_trout", "twilight_perch", "moonscale_char", "duskfin",
 		"lily_sunfish", "frostfin_dace", "glow_tetra", "rime_sculpin", "amber_darter", "dusk_salmon", "sunscale_pike",
 		"rimefin_cisco"],
 	"Job": ["quartz", "thermal_quartz", "moon_opal", "crater_garnet", "void_sapphire", "lunar_agate", "anorthosite",
 		"moon_olivine", "regolith_jasper", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel",
-		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode"],
+		"basalt_glass", "fire_opal", "tranquillityite", "geode", "cavern_geode", "sun_crystal", "sun_garnet", "dawn_opal",
+		"precursor_shard"],
 }
 
 # What each shop sells: [item, price, unlock]. Unlocks are checked by shops.gd unlocked(): "" is always;
@@ -247,6 +253,7 @@ const RECIPE_NAMES := {
 const WEAR := {
 	"hard_hat": ["head", 1], "padded_vest": ["armor", 2], "work_boots": ["boots", 1],
 	"survey_boots": ["boots", 1], "survey_armour": ["armor", 3], "leech_ring": ["ring", 0],     # the mine's caches
+	"glare_visor": ["head", 2], "sunstride_boots": ["boots", 2], "sunfire_ring": ["ring", 0], "precursor_plate": ["armor", 5],  # the Glare's
 	"knit_cap": ["hat", 0], "woven_scarf": ["hat", 0],
 	"work_shirt": ["outfit", 0], "woven_shawl": ["outfit", 0], "station_coat": ["outfit", 0], "silk_coat": ["outfit", 0],
 }

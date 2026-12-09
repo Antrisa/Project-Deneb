@@ -41,7 +41,7 @@ func tick(delta: float) -> bool:
 		for en in world.enemies:
 			if en.alive and en.area == area and (en.position + Vector2(0, -6)).distance_to(position) < 9.0:
 				if not ghost:
-					en.hurt(damage, dir)
+					en.hurt(damage, dir, true)        # (true: a bolt, which the glass beetle's shield can turn)
 				_spark()
 				return true
 		var boss = world.leviathan_boss

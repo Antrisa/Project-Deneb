@@ -2644,6 +2644,9 @@ bar.build(globals())
 # first Tidelight map on 29 Nov; the first sector keeps the key "tidelight"): see tools/everlight.py
 import everlight
 everlight.build(globals())
+# ---------------------------------------------------------------- the Glare, the sunward dungeon (9 Dec): see tools/sunward.py
+import sunward
+sunward.build(globals())
 # ---------------------------------------------------------------- the crash site, for the prologue: see tools/crash_site.py
 import crash_site
 crash_site.build(globals())
@@ -3805,6 +3808,7 @@ for ar in A.values():
         assert not any(w[0] == tx and w[1] == ty for w in A[dest].warps), "warp lands on a warp"
 assert walkable(*START)
 _starts = [tuple(START)] + [(k_, c_["up"][0], c_["up"][1]) for k_, c_ in CAVERNS["maps"].items()]   # caverns: entered by the gate, not a warp
+_starts += [(k_, c_["up"][0], c_["up"][1]) for k_, c_ in SUNWARD["maps"].items()]      # the Glare: by the sunward waystone
 _starts.append(("tidelight", TIDELIGHT_LANDING[0], TIDELIGHT_LANDING[1]))   # Tidelight: reached by shuttle, not a warp
 _starts.append(("crash_site", CRASH_SITE["spot"][0], CRASH_SITE["spot"][1]))   # the crash site: only the prologue goes there
 for k_ in LUNAR_MORE:                    # the bigger flats: the porch door leads to whichever stands (main.gd flat_key)
@@ -4042,6 +4046,7 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w") as f:
     f.write("const ENEMIES = " + json.dumps(ENEMIES) + "\n")
     f.write("const TREES = " + json.dumps(TREES) + "\n")   # [kind, area, x, y]: trees you can chop (tools/everlight.py)
     f.write("const CAVERNS = " + json.dumps(CAVERNS) + "\n")
+    f.write("const SUNWARD = " + json.dumps(SUNWARD) + "\n")
     f.write("const TIDELIGHT = " + json.dumps({"landing": TIDELIGHT_LANDING, "warden": TIDELIGHT_WARDEN, "warden_area": TIDELIGHT_WARDEN_AREA}) + "\n")
     f.write("const CRASH_SITE = " + json.dumps(CRASH_SITE) + "\n")
     f.write("const MAP_LAYOUT = " + json.dumps(MAP_LAYOUT) + "\n")

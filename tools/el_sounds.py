@@ -1679,6 +1679,23 @@ def amb_reliquary(rng):
     return loopify(y, L)
 
 
+def amb_glare(rng):
+    """The Glare (9 Dec), Tidelight's day side: a hot, dry wind over glass flats, a far high shimmer in the heat,
+    and now and then the tick of glass as it cools in a rock's shade (30 s loop). No birds, no insects."""
+    L, x = 30.0, 3.0
+    d = L + x
+    t = t_(d)
+    wind = bp(noise(d, rng), 160, 1300) * (0.3 + 0.7 * (0.5 + 0.5 * slow_noise(rng, d, 0.08)) ** 2)
+    grit = bp(noise(d, rng), 3500, 9000) * (0.5 + 0.5 * slow_noise(rng, d, 0.14)) ** 3
+    drift = 1 + 0.003 * np.sin(2 * np.pi * 0.06 * t)
+    shimmer = (osc(NOTE(91) * drift, d) + 0.6 * osc(NOTE(98) / drift, d)) * (0.5 + 0.5 * slow_noise(rng, d, 0.05)) ** 3
+    y = wind * 0.42 + grit * 0.05 + shimmer * 0.008
+    def tick(r):
+        return bell(r.uniform(2600, 5200), 0.16, 0.035, 0.3, attack=0.001)
+    y += _rare_events(rng, d, L, 2.2, tick, 0.04)
+    return loopify(y, L)
+
+
 # ================================================================ the footstep (Zachary's pick, 29 Nov: "Cb")
 def _air(rng, lo, hi, d, decay, attack):
     return bp(noise(d, rng), lo, hi, order=2) * env_exp(d, decay, attack)
@@ -1767,6 +1784,7 @@ GROUPS = {
         "constellation_done": (constellation_done, 1, 0.4, -21.5), "fest_open": (fest_open, 1, 0.25, -20.5),
         "fest_fanfare": (fest_fanfare, 1, 0.3, -20.0), "derby_horn": (derby_horn, 1, 0.25, -22.0),
         "amb_festival": (amb_festival, 0, 0.0, -36.0), "amb_reliquary": (amb_reliquary, 0, 0.0, -34.0),
+        "amb_glare": (amb_glare, 0, 0.0, -36.0),
     },
     "fishing": {
         "fish_cast": (fish_cast, 3, 0.05, -27.0), "fish_plop": (fish_plop, 3, 0.15, -25.0), "fish_nibble": (fish_nibble, 3, 0.1, -31.0),

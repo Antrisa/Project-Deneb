@@ -16,6 +16,23 @@ const KINDS := {
 	"shade_crawler": {"art": "res://art/enemy_shade_crawler.png", "w": 16.0, "hp": 3, "speed": 32.0, "damage": 1, "drop": "shade_silk", "sight": 80.0},
 	"hollow_stalker": {"art": "res://art/enemy_hollow_stalker.png", "w": 16.0, "hp": 6, "speed": 28.0, "damage": 2, "drop": "chitin", "sight": 100.0},
 	"gloamhound": {"art": "res://art/enemy_gloamhound.png", "w": 32.0, "hp": 24, "speed": 30.0, "damage": 3, "drop": "moon_opal", "sight": 140.0},
+	# The Glare (9 Dec; docs: echo-landing-sunward-dungeon): Tidelight's day side, the game's hardest fights, and the
+	# Kindler's failed attempts at life. Each band's three are hard in different ways (main.gd CAV_MOBS):
+	# the Glass Flats: the glass beetle's amber brow-shield turns blaster bolts that hit it from the front ("armour");
+	# the sun-skimmer dives like an echo bat, faster; the mirage is all but invisible until it's close ("fade").
+	"glass_beetle": {"art": "res://art/enemy_glass_beetle.png", "w": 18.0, "hp": 12, "speed": 22.0, "damage": 2, "drop": "glass_carapace", "sight": 90.0, "armour": "front"},
+	"sun_skimmer": {"art": "res://art/enemy_sun_skimmer.png", "w": 18.0, "hp": 6, "speed": 58.0, "damage": 2, "drop": "ember_dust", "sight": 150.0, "fly": true},
+	"mirage": {"art": "res://art/enemy_mirage.png", "w": 16.0, "hp": 8, "speed": 34.0, "damage": 3, "drop": "ember_dust", "sight": 100.0, "fade": true},
+	# the Sunscar Canyons: the cinder hound crouches, then charges in a straight line ("charge"); the slag spitter keeps
+	# its distance and spits globs that splash where they land ("shoot"); embers come in swarms of three or four
+	"cinder_hound": {"art": "res://art/enemy_cinder_hound.png", "w": 30.0, "hp": 18, "speed": 34.0, "damage": 3, "drop": "cinder_hide", "sight": 130.0, "charge": true},
+	"slag_spitter": {"art": "res://art/enemy_slag_spitter.png", "w": 18.0, "hp": 12, "speed": 16.0, "damage": 3, "drop": "ember_dust", "sight": 150.0, "shoot": "glob", "keep": 72.0, "reload": 2.4},
+	"ember_swarm": {"art": "res://art/enemy_ember_swarm.png", "w": 10.0, "hp": 3, "speed": 52.0, "damage": 1, "drop": "ember_dust", "sight": 130.0, "fly": true},
+	# the Anchor: the Precursor sentinel is slow and hits very hard; the lens drone hangs back and fires a beam; the
+	# shard mite splits into two smaller mites the first time it's hit and lives ("split")
+	"sentinel": {"art": "res://art/enemy_sentinel.png", "w": 30.0, "hp": 24, "speed": 14.0, "damage": 5, "drop": "sentinel_core", "sight": 110.0},
+	"lens_drone": {"art": "res://art/enemy_lens_drone.png", "w": 18.0, "hp": 10, "speed": 26.0, "damage": 3, "drop": "sun_crystal", "sight": 170.0, "shoot": "beam", "keep": 96.0, "reload": 1.8},
+	"shard_mite": {"art": "res://art/enemy_shard_mite.png", "w": 14.0, "hp": 8, "speed": 36.0, "damage": 2, "drop": "sun_crystal", "sight": 100.0, "split": true},
 }
 
 # Nightfall's creatures have voices of their own (29 Nov, tools/el_sounds.py group everlight; main.gd CREATURE_SOUNDS):
@@ -55,6 +72,12 @@ var _chasing := false        # it has seen you (for the sound it makes when it f
 var _voice_wait := 0.0       # seconds before it may skitter or howl again
 var _host_at := Vector2.ZERO # co-op guest: where the host's game has it
 var _host_time := 0.0        # seconds that place is good for (0: this game moves it itself)
+var _charge_state := 0       # the cinder hound: 0 stalking, 1 crouched to spring, 2 charging
+var _charge_t := 0.0
+var _charge_dir := Vector2.ZERO
+var _charge_cd := 0.0
+var _shot_cd := 1.0          # a spitter's or a drone's seconds until it can fire again
+var _shown := 0.0            # a mirage: seconds it stays plain to see after being hit
 const WalkCycle := preload("res://scripts/walk_cycle.gd")
 
 
@@ -107,6 +130,26 @@ func reset() -> void:
 	_knock = Vector2.ZERO
 	_hurt_time = 0.0
 	_bite_time = 0.0
+	_charge_state = 0
+	_charge_cd = 0.0
+	_shot_cd = 1.0
+	if bool(_info.get("fade", false)):
+		modulate.a = 0.12
+
+
+# The way it faces (the sheet's column): 0 down, 1 up, 2 left, 3 right.
+func _facing() -> Vector2:
+	return [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT][_dir]
+
+
+# A shard mite's halves (main.gd enemy_split): smaller and weaker, and they don't split again.
+func make_child() -> void:
+	_info = _info.duplicate()
+	_info["split"] = false
+	_info["hp"] = maxi(1, int(_info["hp"]) / 3)
+	_info["damage"] = maxi(1, int(_info["damage"]) - 1)
+	scale *= 0.7
+	reset()
 
 
 func drop_item() -> String:
@@ -120,11 +163,14 @@ func tick(delta: float) -> void:
 		return
 	_anim += delta
 	_bite_time = maxf(0.0, _bite_time - delta)
+	var alpha: float = modulate.a          # (a mirage keeps its own see-through-ness)
 	if _hurt_time > 0.0:
 		_hurt_time -= delta
 		modulate = Color(1.0, 0.5, 0.5) if int(_hurt_time * 20.0) % 2 == 0 else Color.WHITE
 	else:
 		modulate = Color.WHITE
+	if bool(_info.get("fade", false)):
+		modulate.a = alpha
 
 	var ppos: Vector2 = world.enemy_target(self) if world.has_method("enemy_target") else world.player.position   # co-op: the nearest player
 	var to_player: Vector2 = ppos - position
@@ -140,6 +186,10 @@ func tick(delta: float) -> void:
 		_knock = _knock.lerp(Vector2.ZERO, minf(1.0, delta * 8.0))
 		if _fly:
 			_vel = move          # a bat you hit tumbles away, then picks up its chase from there
+	elif dist < sight and bool(_info.get("charge", false)):
+		move = _charge_move(delta, to_player, dist, speed)
+	elif dist < sight and _info.has("shoot"):
+		move = _keep_away(to_player, dist, speed)
 	elif dist < sight:
 		if dist > 8.0:
 			move = to_player.normalized() * speed
@@ -205,12 +255,69 @@ func tick(delta: float) -> void:
 	else:
 		frame_coords = Vector2i(_dir, 0)
 
+	if _info.has("shoot"):
+		_shoot_tick(delta, ppos, dist, sight)
+	if bool(_info.get("fade", false)):
+		# a mirage: a faint shimmer until it's close, or for a moment after it's hit
+		_shown = maxf(0.0, _shown - delta)
+		var want: float = 1.0 if (dist < 56.0 or _shown > 0.0) else 0.12
+		modulate.a = lerpf(modulate.a, want, minf(1.0, delta * 6.0))
 	if dist < 11.0 and _bite_time <= 0.0 and _hurt_time <= 0.0:
 		_bite_time = 0.9
 		_voice("bite")
 		var damage: int = _info["damage"]
 		if ppos.distance_to(world.player.position) < 1.0:     # your partner is bitten on their own screen
 			world.hurt_player(damage, position)
+
+
+# The cinder hound: stalks you, and when you're in reach it stops, crouches (shuddering) and charges straight at
+# where you were, fast, for half a second. Step aside. Then it has to catch its breath.
+func _charge_move(delta: float, to_player: Vector2, dist: float, speed: float) -> Vector2:
+	_charge_cd = maxf(0.0, _charge_cd - delta)
+	if _charge_state == 1:
+		_charge_t -= delta
+		offset = _base_offset + Vector2(randf_range(-1.0, 1.0), 0.0)
+		if _charge_t <= 0.0:
+			_charge_state = 2
+			_charge_t = 0.55
+			offset = _base_offset
+			_voice("notice")
+		return Vector2.ZERO
+	if _charge_state == 2:
+		_charge_t -= delta
+		if _charge_t <= 0.0:
+			_charge_state = 0
+			_charge_cd = 2.4
+			return Vector2.ZERO
+		return _charge_dir * speed * 4.2
+	if _charge_cd <= 0.0 and dist < 120.0 and dist > 24.0:
+		_charge_state = 1
+		_charge_t = 0.6
+		_charge_dir = to_player.normalized()
+		return Vector2.ZERO
+	return to_player.normalized() * speed if dist > 8.0 else Vector2.ZERO
+
+
+# A shooter (the slag spitter, the lens drone) keeps its distance: it backs off when you close in and comes on when
+# you're far, so you have to chase it down.
+func _keep_away(to_player: Vector2, dist: float, speed: float) -> Vector2:
+	var keep: float = float(_info.get("keep", 70.0))
+	if dist < keep * 0.7:
+		return -to_player.normalized() * speed
+	if dist > keep * 1.3:
+		return to_player.normalized() * speed
+	return Vector2.ZERO
+
+
+# ...and fires at whoever is nearest when it can see them (main.gd enemy_shoot; scripts/enemy_shot.gd). Each co-op
+# game fires its own copy's shots, at its own player.
+func _shoot_tick(delta: float, target: Vector2, dist: float, sight: float) -> void:
+	_shot_cd = maxf(0.0, _shot_cd - delta)
+	if _shot_cd > 0.0 or dist > sight or dist < 12.0 or _hurt_time > 0.0:
+		return
+	_shot_cd = float(_info.get("reload", 2.2)) * randf_range(0.85, 1.15)
+	if world.has_method("enemy_shoot"):
+		world.enemy_shoot(self, str(_info["shoot"]), position + Vector2(0, -6), target + Vector2(0, -6))
 
 
 # How a flier moves: flutters in loose loops round where it started until it sees you, then chases you for good,
@@ -276,6 +383,10 @@ func hurt_by_partner(amount: int, push: Vector2) -> void:
 	hp -= amount
 	_hurt_time = 0.25
 	_knock = push * 140.0
+	_shown = 1.5
+	if hp > 0 and bool(_info.get("split", false)) and world.has_method("enemy_split"):
+		world.enemy_split(self, false)              # the same split on this game (the kill and drop stay theirs)
+		return
 	if hp <= 0:
 		alive = false
 		visible = false
@@ -288,14 +399,23 @@ func follow_host(at: Vector2) -> void:
 	_host_time = 0.35
 
 
-func hurt(amount: int, push: Vector2) -> void:
+func hurt(amount: int, push: Vector2, ranged: bool = false) -> void:
 	if not alive:
+		return
+	# the glass beetle's amber brow-shield: a bolt that hits it from the front glances off (go round it, or use a blade)
+	if ranged and str(_info.get("armour", "")) == "front" and push.dot(_facing()) < -0.5:
+		world.sfx("click", 1.7, -4.0)
+		_hurt_time = 0.08
 		return
 	if world.has_method("enemy_was_hit"):
 		world.enemy_was_hit(self, amount, push)      # co-op: the same blow on your partner's copy of it
 	hp -= amount
 	_hurt_time = 0.25
 	_knock = push * 140.0
+	_shown = 1.5
+	if hp > 0 and bool(_info.get("split", false)) and world.has_method("enemy_split"):
+		world.enemy_split(self)                     # a shard mite: in two, and this one is gone
+		return
 	if hp <= 0:
 		alive = false
 		visible = false
