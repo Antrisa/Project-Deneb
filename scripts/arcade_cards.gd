@@ -73,7 +73,7 @@ const DEALERS := {
 	"sorrel": ["Sorrel", ""],
 	"thorn_queen": ["The Thorn Queen", "Each face card she draws raises the bet by the low bet."],
 	"winter_king": ["The Winter King", "Three actions a game: wagers, hits, spells, doubles."],
-	"glamourer": ["The Glamourer", "She deals herself two hidden cards and keeps the better one."],
+	"glamourer": ["The Glamourer", "She deals two face-up cards and uses whichever suits her."],
 	"puck": ["Puck", "Once a game, if he busts, he swaps his last card."],
 	"moth_queen": ["The Moth Queen", "She only busts over 22."],
 	"piper": ["The Piper", "Every bet is doubled."],
@@ -83,7 +83,8 @@ const DEALERS := {
 }
 const CHARMS := {
 	"shadow": ["Shadow Ink", "Make a card a shadow: it counts minus its value."],
-	"wild": ["Wild Bloom", "Make a card wild: it counts whatever gets you closest."],
+	"even": ["Even Steven", "A card counts as 2, 4 or 6, whichever suits your hand."],
+	"odd": ["Odd Todd", "A card counts as 3, 6 or 9, whichever suits your hand."],
 	"gilt": ["Gilding", "Gild a card: it pays 2 gold in a winning hand."],
 	"mirror": ["Mirror Dew", "Add a copy of a card to your deck."],
 	"banish": ["Banishing Salt", "Cut a card out of your deck."],
@@ -91,7 +92,7 @@ const CHARMS := {
 	"dye1": ["Summer Dye", "Turn a card to the Summer court."],
 	"dye2": ["Autumn Dye", "Turn a card to the Autumn court."],
 	"dye3": ["Winter Dye", "Turn a card to the Winter court."],
-	"die": ["Die Dye", "Turn a card into a die card: when it's dealt it rolls two dice, and counts as either or both."],
+	"die": ["Die Dye", "Turn a card into a die card: when it's dealt it rolls two dice, and you pick one or both."],
 	"seal_red": ["Rainbow Seal", "Seal a spell: it can be cast twice a round."],
 	"seal_shadow": ["Shadow Seal", "Turn a spell or a patron dark. A dark spell gives a patron seat and costs a spell slot; a dark patron the other way round."],
 	"seal_glass": ["Glass Seal", "Seal a spell: cast it as often as you like, but each cast has a 1 in 4 chance to shatter it."],
@@ -130,6 +131,13 @@ var actions := 3                # the Winter King: actions left this game
 var hag_took := ""              # the patron the Hag holds this game
 var glam_extra: Array = []      # the Glamourer's other hidden card
 var pack_left := 0              # how many more you may keep from the open pack
+# 9 Dec, later (Zachary): you see both of the Glamourer's cards; a die card is your pick ("a little dice animation
+# and you can click one or both then confrim"); wild cards were too strong, so Even Steven and Odd Todd replace them.
+const DICE_ROLL := 0.7          # seconds the dice tumble
+var dice_wait: Array = []       # the die card waiting for your pick (the game holds until you confirm)
+var dice_t := 0.0
+var dice_sel: Array = [false, false]
+var dice_landed := false
 var wagers: Array = []          # the wager ids you own
 var wager_on := ""              # the one picked for the next game (it stays picked)
 var wager_paid := 0             # what this game's wager cost; 0 once it's settled
@@ -280,6 +288,7 @@ func total(hand: Array, lim: int = 21) -> int:
 	var aces := 0
 	var stars := 0
 	var dice: Array = []
+	var flex: Array = []
 	for c in hand:
 		if bool(c["star"]):
 			stars += 1
@@ -287,22 +296,23 @@ func total(hand: Array, lim: int = 21) -> int:
 		if bool(c.get("die", false)):
 			dice.append(c)
 			continue
+		if c.has("opts"):
+			flex.append(c)
+			continue
 		sum += _value(c)
 		if int(c["rank"]) == 1 and not bool(c["neg"]):
 			aces += 1
-	for c in dice:                  # a die card: either die or both, whichever sits best
+	for c in dice:                  # a die card counts what you picked from its two dice (nothing until you have)
+		sum += (-1 if bool(c["neg"]) else 1) * int(c.get("pick", 0))
+	for c in flex:                  # Even Steven and Odd Todd: whichever of their three numbers sits best
 		var sgn: int = -1 if bool(c["neg"]) else 1
-		var d1: int = int(c.get("d1", 1))
-		var d2: int = int(c.get("d2", 1))
-		var best := 0
+		var best: int = sgn * int(c["opts"][0])
 		var found := false
-		for o in [d1, d2, d1 + d2]:
+		for o in c["opts"]:
 			var v: int = sgn * int(o)
 			if sum + v <= lim and (not found or v > best):
 				best = v
 				found = true
-		if not found:
-			best = sgn * mini(d1, d2)
 		sum += best
 	for i in stars:
 		sum += clampi(lim - sum - (stars - 1 - i), 1, 11)
@@ -412,6 +422,7 @@ func _deal() -> void:
 	won_last = false
 	dealer_bust = false
 	glam_extra.clear()
+	dice_wait.clear()
 	message = ""
 	hag_took = ""
 	if dealer == "coin_hag" and not patrons.is_empty():
@@ -430,10 +441,33 @@ func _draw_mine() -> void:
 	if pile.is_empty():
 		pile = deck.duplicate(true)
 		pile.shuffle()
-	var drawn: Dictionary = pile.pop_back()
-	_roll(drawn)
-	mine.append(drawn)
+	_take(pile.pop_back())
 	host.sfx("page_turn", rng.randf_range(1.0, 1.15), -6.0)
+
+
+# A card comes into your hand. A die card rolls, and waits for you to pick one die or both.
+func _take(c: Dictionary) -> void:
+	mine.append(c)
+	if bool(c.get("die", false)):
+		_roll(c)
+		c.erase("pick")
+		dice_wait = [c]
+		dice_t = 0.0
+		dice_sel = [false, false]
+		dice_landed = false
+
+
+func _dice_confirm() -> void:
+	if dice_wait.is_empty() or dice_t < DICE_ROLL or not (bool(dice_sel[0]) or bool(dice_sel[1])):
+		return
+	var c: Dictionary = dice_wait[0]
+	c["pick"] = (int(c["d1"]) if bool(dice_sel[0]) else 0) + (int(c["d2"]) if bool(dice_sel[1]) else 0)
+	dice_wait.clear()
+	host.sfx("click")
+	if phase in ["turn", "dealer"] and _my_total() > _limit():
+		_settle("lose", "Bust at %d." % _my_total(), false, true)
+	elif phase == "turn" and has("toad") and mine.size() >= 5:
+		_settle("win", "Five cards: the Toad calls it.")
 
 
 func _draw_theirs() -> void:
@@ -474,10 +508,10 @@ func _run(action: String) -> void:
 			message = "The Changeling swaps your first card."
 			host.sfx("page_turn", 0.7, -4.0)
 		"check":
-			if not glam_extra.is_empty() and total([theirs[0], glam_extra[0]], _dealer_limit()) > total(theirs, _dealer_limit()):
-				var keep: Dictionary = glam_extra[0]         # the Glamourer keeps the better hidden card
-				glam_extra[0] = theirs[1]
-				theirs[1] = keep
+			if not glam_extra.is_empty() and total([glam_extra[0], theirs[1]], _dealer_limit()) > total(theirs, _dealer_limit()):
+				var keep: Dictionary = glam_extra[0]         # the Glamourer uses whichever face-up card suits her
+				glam_extra[0] = theirs[0]
+				theirs[0] = keep
 			var note := _wager_deal()
 			var me21: bool = _my_total() == 21
 			var they21: bool = total(theirs, _dealer_limit()) == 21
@@ -552,6 +586,7 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 	phase = "result"
 	hidden = false
 	queue.clear()
+	dice_wait.clear()
 	won_last = how == "win"
 	if how == "win":
 		var base: int = stake
@@ -775,8 +810,9 @@ func _cast(id: String) -> void:
 			var last: Dictionary = mine[mine.size() - 1]
 			var e: Dictionary = _card(int(last["rank"]), int(last["suit"]), bool(last["neg"]), bool(last["star"]), bool(last["gilt"]))
 			e["die"] = bool(last.get("die", false))
-			_roll(e)
-			mine.append(e)
+			if last.has("opts"):
+				e["opts"] = last["opts"]
+			_take(e)
 		"nudge":
 			if nudged:
 				return
@@ -921,7 +957,7 @@ func _use_charm(id: String) -> void:
 			"shadow": ok = not bool(c["neg"]) and not bool(c["star"])
 			"wild": ok = not bool(c["star"])
 			"gilt": ok = not bool(c["gilt"])
-			"die": ok = not bool(c["star"]) and not bool(c.get("die", false))
+			"die", "even", "odd": ok = not bool(c["star"]) and not bool(c.get("die", false)) and not c.has("opts")
 			"banish": ok = deck.size() > 20
 			"dye0", "dye1", "dye2", "dye3": ok = int(c["suit"]) != id.substr(3).to_int() and not bool(c["star"])
 		if ok:
@@ -942,9 +978,13 @@ func _pick(i: int) -> void:
 		"wild": c["star"] = true
 		"gilt": c["gilt"] = true
 		"die": c["die"] = true
+		"even": c["opts"] = [2, 4, 6]
+		"odd": c["opts"] = [3, 6, 9]
 		"mirror":
 			var twin: Dictionary = _card(int(c["rank"]), int(c["suit"]), bool(c["neg"]), bool(c["star"]), bool(c["gilt"]))
 			twin["die"] = bool(c.get("die", false))
+			if c.has("opts"):
+				twin["opts"] = c["opts"]
 			deck.append(twin)
 		"banish":
 			for k in deck.size():
@@ -1142,6 +1182,12 @@ func _leave_shop() -> void:
 # ---------------------------------------------------------------- each frame and input
 func update(delta: float) -> void:
 	clock += delta
+	if not dice_wait.is_empty():
+		dice_t += delta                  # the dice tumble, then wait for your pick: nothing else moves
+		if dice_t >= DICE_ROLL and not dice_landed:
+			dice_landed = true
+			host.sfx("crate_hit", 1.5, -8.0)
+		return
 	if queue.is_empty():
 		return
 	queue[0][0] = float(queue[0][0]) - delta
@@ -1151,6 +1197,13 @@ func update(delta: float) -> void:
 
 
 func press(id: String) -> void:
+	if not dice_wait.is_empty():
+		if id.begins_with("die/") and dice_t >= DICE_ROLL:
+			var k := id.substr(4).to_int()
+			dice_sel[k] = not bool(dice_sel[k])
+		elif id == "die_ok":
+			_dice_confirm()
+		return
 	if id == "hit": _hit()
 	elif id == "stand": _stand()
 	elif id == "double": _double()
@@ -1193,6 +1246,8 @@ func press(id: String) -> void:
 
 
 func click() -> void:
+	if not dice_wait.is_empty():
+		return
 	if phase == "result":
 		_after_game()
 
@@ -1202,6 +1257,12 @@ func cancel() -> void:
 
 
 func key(code: int) -> void:
+	if not dice_wait.is_empty():
+		if dice_t >= DICE_ROLL and (code == KEY_1 or code == KEY_2):
+			dice_sel[code - KEY_1] = not bool(dice_sel[code - KEY_1])
+		elif code == KEY_ENTER or code == KEY_SPACE:
+			_dice_confirm()
+		return
 	match code:
 		KEY_H: _hit()
 		KEY_S: _stand()
@@ -1250,12 +1311,18 @@ func draw(area: Rect2) -> void:
 			trick += "  Left: %d" % actions
 		host.txt(Vector2(felt.position.x + 8, felt.position.y + 12), trick, "label", host.COPPER_LIT)
 	var dy := felt.position.y + 138
-	var shown_cards: int = theirs.size() + (1 if hidden and not glam_extra.is_empty() else 0)
+	var shown_cards: int = theirs.size()
 	var dx := mid - (shown_cards * 34 - 4) / 2.0
 	for i in theirs.size():
+		if i == 0 and hidden and not glam_extra.is_empty():
+			# the Glamourer's two options, both face up, one above the other (in the order they were dealt)
+			var pair: Array = [theirs[0], glam_extra[0]]
+			if int(pair[0]["id"]) > int(pair[1]["id"]):
+				pair.reverse()
+			_draw_card(pair[0], Vector2(dx, dy - 22), false)
+			_draw_card(pair[1], Vector2(dx, dy), false)
+			continue
 		_draw_card(theirs[i], Vector2(dx + i * 34, dy), _face_down(i))
-	if shown_cards > theirs.size():
-		_draw_card(glam_extra[0], Vector2(dx + theirs.size() * 34, dy), true)      # the Glamourer's other hidden card
 	if not theirs.is_empty():
 		var shown := "?" if hidden else str(total(theirs, _dealer_limit()))
 		_tag(Vector2(dx + shown_cards * 34 + 4, dy + 14), shown, host.SCREEN_TEXT)
@@ -1315,6 +1382,8 @@ func draw(area: Rect2) -> void:
 		"shop": _draw_shop(felt)
 		"over": _draw_over(felt)
 	_draw_seats(felt)
+	if not dice_wait.is_empty():
+		_draw_dice(felt)
 	if tip != "":
 		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 74), side - 18, tip, "label", host.INK, 12.0)
 
@@ -1324,6 +1393,42 @@ func _spell_list() -> Array:
 	for id in spells:
 		out.append("spell/" + str(id))
 	return out
+
+
+# The dice of a die card: they tumble, then you click one or both and confirm.
+func _draw_dice(felt: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	var c: Dictionary = dice_wait[0]
+	var rolling: bool = dice_t < DICE_ROLL
+	var r := Rect2(felt.get_center().x - 110, felt.position.y + 54, 220, 128)
+	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.45))
+	host.panel(r)
+	host.txt_c(r.get_center().x, r.position.y + 7, "DIE CARD", "micro", host.OCHRE)
+	host.txt_c(r.get_center().x, r.position.y + 18, "The dice tumble..." if rolling else "Pick one die, or both.", "label", host.INK)
+	var picked := 0
+	for i in 2:
+		var d := Rect2(r.position.x + 58 + i * 64, r.position.y + 38, 40, 40)
+		var face: int = 1 + (int(dice_t * 18.0) + i * 3) % 6 if rolling else int(c["d%d" % (i + 1)])
+		var on: bool = not rolling and bool(dice_sel[i])
+		if on:
+			picked += face
+		var lift := Vector2(0, -3.0 * absf(sin(dice_t * 20.0 + i))) if rolling else Vector2.ZERO
+		var body := Rect2(d.position + lift, d.size)
+		cv.draw_colored_polygon(host.cut_rect(Rect2(d.position + Vector2(2, 3), d.size), 5), Color(0, 0, 0, 0.4))
+		cv.draw_colored_polygon(host.cut_rect(body.grow(2), 6), host.GOLD if on else host.EDGE)
+		cv.draw_colored_polygon(host.cut_rect(body, 5), Color("#f2efe7"))
+		cv.draw_rect(Rect2(body.position.x + 4, body.end.y - 5, body.size.x - 8, 2), Color("#cbc7ba"))
+		for spot in {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]}[face]:
+			cv.draw_rect(Rect2(body.position.x + 6 + (int(spot) % 3) * 11, body.position.y + 6 + int(int(spot) / 3.0) * 11, 6, 6), Color("#2a1c47"))
+		if not rolling:
+			host.hits.append(["die/%d" % i, d, true])
+			host.txt_c(d.get_center().x, d.end.y + 3, "%d" % (i + 1), "micro", host.MUTED)
+	if picked > 0:
+		c["pick"] = picked               # (shown in your total while you choose; confirmed below)
+		host.txt_c(r.get_center().x, r.end.y - 40, "COUNTS AS %d   YOUR TOTAL %d" % [picked, _my_total()], "micro", host.GOLD)
+	else:
+		c.erase("pick")
+	host.button("die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked > 0)
 
 
 func _tag(at: Vector2, s: String, col: Color) -> void:
@@ -1370,8 +1475,15 @@ func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 		col = col.lightened(0.45)
 	if bool(c.get("die", false)):
 		host.txt(at + Vector2(4, 1), "DIE", "micro", col)
-		var faces := "?" if not c.has("d1") else "%d+%d" % [int(c["d1"]), int(c["d2"])]
-		host.txt_c(r.get_center().x, at.y + 15, ("-" if neg else "") + faces, "label", col)
+		if c.has("pick"):
+			host.txt_c(r.get_center().x, at.y + 14, ("-" if neg else "") + str(int(c["pick"])), "strong", col)
+		else:
+			host.txt_c(r.get_center().x, at.y + 15, "?" if not c.has("d1") else "%d  %d" % [int(c["d1"]), int(c["d2"])], "label", col)
+		return
+	if c.has("opts"):
+		var nums: Array = c["opts"]
+		host.txt(at + Vector2(4, 1), "EVEN" if int(nums[0]) == 2 else "ODD", "micro", col)
+		host.txt_c(r.get_center().x, at.y + 15, ("-" if neg else "") + "%d %d %d" % [int(nums[0]), int(nums[1]), int(nums[2])], "label", col)
 		return
 	host.txt(at + Vector2(3, 1), ("-" if neg else "") + str(RANKS[int(c["rank"])]), "strong", col)
 	_suit(int(c["suit"]), r.get_center() + Vector2(2, 7), 6.0, col)
@@ -1513,10 +1625,10 @@ func _draw_side(p: Rect2) -> void:
 	var gilts := 0
 	for c in deck:
 		if bool(c["neg"]): negs += 1
-		if bool(c["star"]): stars += 1
+		if bool(c["star"]) or c.has("opts") or bool(c.get("die", false)): stars += 1
 		if bool(c["gilt"]): gilts += 1
 	host.txt(Vector2(x, y), "DECK %d CARDS" % deck.size(), "micro", host.MUTED)
-	host.txt(Vector2(x, y + 10), "SHADOW %d  WILD %d  GILT %d" % [negs, stars, gilts], "micro", host.MUTED)
+	host.txt(Vector2(x, y + 10), "SHADOW %d  TRICK %d  GILT %d" % [negs, stars, gilts], "micro", host.MUTED)
 	y += 24
 	host.canvas.draw_rect(Rect2(x, y, p.size.x - 18, 1), host.RULE)
 	y += 6
