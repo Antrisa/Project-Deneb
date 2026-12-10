@@ -1779,9 +1779,17 @@ func draw(area: Rect2) -> void:
 		for i in wagers.size():
 			var w: String = wagers[i]
 			var wid := "wager/" + w
-			host.button(wid, Rect2(bx + i * 103, by - 24, 100, 20), "%s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
+			var wr := Rect2(bx + i * 103, by - 24, 100, 20)
+			host.button(wid, wr, "   %s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
+			# a marker that shows on or off whatever the mouse is doing (a hovered button lights up like a picked one,
+			# so taking a wager off looked as if it hadn't worked: Zachary, 9 Dec, "you cannot disselct side bets")
+			var m := Vector2(wr.position.x + 9, wr.get_center().y)
+			var gem := PackedVector2Array([m + Vector2(0, -5), m + Vector2(5, 0), m + Vector2(0, 5), m + Vector2(-5, 0)])
+			cv.draw_colored_polygon(gem, Color("#150f24"))
+			if wager_on == w:
+				cv.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -3), m + Vector2(3, 0), m + Vector2(0, 3), m + Vector2(-3, 0)]), Color("#f0cc60"))
 			if host.hover == wid:
-				tip = "Side bet: %s Pays %d times its cost." % [WAGERS[w][1], _wager_pays(w)]
+				tip = "Side bet, %s. %s Pays %d times its cost. Click to turn it %s." % ["ON" if wager_on == w else "off", WAGERS[w][1], _wager_pays(w), "off" if wager_on == w else "on"]
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
 	side_at = panel
 	_draw_side(panel)

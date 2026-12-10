@@ -149,9 +149,7 @@ func handle_input(event: InputEvent) -> void:
 		else:
 			game.click()
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		game.cancel()
-		return
+	# (the right mouse button does nothing here: it used to close the game, and Zachary hit it by accident twice, 9 Dec)
 	if event.is_action_pressed("cancel"):
 		game.cancel()
 		return
