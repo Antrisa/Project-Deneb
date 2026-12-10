@@ -292,6 +292,25 @@ var sounds_due: Array = []      # [seconds, sound, pitch, db]: sounds strung out
 var tick_gap := 0.0             # the gold counter's ticks: time to the next one allowed
 var tick_climb := 0             # ... and how many in this climb (each a little higher)
 var tick_last := START_GOLD
+# The payout, counted out like Balatro's score (10 Dec; Zachary: "like how balatro adds up the points and it kinda makes
+# a spectacle ... play some sound for every money scored and kinda be different with how many cards they play or how
+# much money scored ... get higher and higher with higher points scored"). Gold changes at once; the counter holds at
+# gold_hold while each card, the bet, each multiplier and each bonus is called out in turn, then climbs.
+var tally: Array = []           # steps still to come: {wait, do, ...}
+var tally_t := 0.0              # time to the next step
+var tally_n := 0                # steps sounded so far (each a note higher)
+var tally_sum := 0              # the running figure in the box by the stamp
+var tally_bump := -10.0         # when that figure last changed (it swells)
+var tally_done_at := -10.0
+var holding := false            # the counter waits at gold_hold while a tally runs
+var gold_hold := START_GOLD
+var climb_rate := 0.0           # gold a second while the counter climbs (or drains) after a tally
+var climb_from := 0.0
+var climb_amt := 1.0
+var climb_span := 0.6           # how far the ticks rise over the climb (more for bigger wins)
+var card_pop: Dictionary = {}   # card id -> when it was called out
+var seat_pop: Dictionary = {}   # patron id -> when it was called out
+var heart_t := 0.0              # the dealer's turn: time to the next heartbeat
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
 # anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
@@ -320,6 +339,7 @@ func hint() -> String:
 
 
 func _fresh_run() -> void:
+	_tally_skip()
 	deck.clear()
 	for suit in 4:
 		for rank in range(1, 14):
@@ -626,6 +646,12 @@ func _dice_confirm() -> void:
 	_bust_check()
 
 
+# The dealer's turn (10 Dec): each card she draws strikes a note that rises with her total.
+func _tension() -> void:
+	var t := total(theirs, _dealer_limit())
+	host.sfx("gt_tension", clampf(0.75 + 0.03 * (t - 8), 0.75, 1.25), -5.0)
+
+
 func _draw_theirs() -> void:
 	var c: Dictionary = house.pop_back()
 	theirs.append(c)
@@ -703,9 +729,10 @@ func _run(action: String) -> void:
 					message = "Puck swaps his last card."
 					queue.append([0.6, "step"])
 				else:
-					queue.append([0.35, "end"])
+					queue.append([0.3, "roll"])
 			elif _dealer_hits(t):
 				_draw_theirs()
+				_tension()
 				queue.append([0.5, "step"])
 			elif nudged:
 				nudged = false
@@ -716,10 +743,15 @@ func _run(action: String) -> void:
 						house.append(house.pop_at(k))
 						break
 				_draw_theirs()
+				_tension()
 				message = "Nudge: one more card for the house."
 				queue.append([0.5, "step"])
 			else:
-				queue.append([0.35, "end"])
+				queue.append([0.3, "roll"])
+		"roll":
+			# a drumroll before the verdict
+			host.sfx("gt_roll", 1.0, -3.0)
+			queue.append([0.95, "end"])
 		"end":
 			_finish()
 
@@ -1016,58 +1048,64 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			said = "Minus twenty-one? In all my years..."
 			said_t = 5.0
 			_voice(said, 0.8)
+		# the count: every card, then the bet, each multiplier, each bonus, and the payout (10 Dec)
+		_tally_begin()
+		var spots := _card_spots()
+		var start := 0.75
+		if why.ends_with("The Fox takes ties."):
+			_tally_add({"wait": start, "do": "chime", "patron": "fox"})
+			start = 0.35
+		if why.begins_with("Five cards: the Toad"):
+			_tally_add({"wait": start, "do": "chime", "patron": "toad"})
+			start = 0.35
+		for k in mine.size():
+			var run := total(mine.slice(0, k + 1), _limit())
+			_tally_add({"wait": start if k == 0 else 0.3, "do": "card", "card": int(mine[k]["id"]), "at": spots[k], "text": str(run)})
+		_tally_add({"wait": 0.4, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "BET %d" % stake, "sum": stake})
+		if why == MINUS_21:
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": ""})
+		elif natural:
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x2" if has("bee") else "x1.5", "sum": base, "patron": "bee" if has("bee") else ""})
 		if doubled and has("redcap"):
 			base = ceili(base * 1.5)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x1.5", "sum": base, "patron": "redcap"})
 		if has("thorn"):
 			base *= 2
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "thorn"})
 		var bonus := 0
-		var rang: Array = []            # the patrons that paid in: each plays its own sound, one after another (10 Dec)
-		if natural and has("bee"):
-			rang.append("bee")
-		if doubled and has("redcap"):
-			rang.append("redcap")
-		if has("thorn"):
-			rang.append("thorn")
-		var magpie := false
-		var hare := false
-		for c in mine:
+		for k in mine.size():
+			var c: Dictionary = mine[k]
+			var got := 0
+			var who := ""
 			if bool(c["gilt"]):
-				bonus += 2
+				got += 2
 			if has("magpie") and bool(c["neg"]) and not bool(c["star"]):
-				bonus += 1
-				magpie = true
+				got += 1
+				who = "magpie"
 			if has("hare") and int(c["suit"]) == 0 and not bool(c["star"]):
-				bonus += 1
-				hare = true
-		if magpie:
-			rang.append("magpie")
-		if hare:
-			rang.append("hare")
+				got += 1
+				who = "hare" if who == "" else who
+			if got > 0:
+				bonus += got
+				_tally_add({"wait": 0.32, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "+%d" % got,
+					"sum": base + bonus, "patron": who})
 		if has("dragonfly") and _my_total() == 21:
 			bonus += 3
-			rang.append("dragonfly")
+			_tally_add({"wait": 0.38, "do": "add", "patron": "dragonfly", "text": "+3", "sum": base + bonus})
 		if has("wisp"):
 			bonus += 2
-			rang.append("wisp")
-		if why.ends_with("The Fox takes ties."):
-			rang.append("fox")
-		if why.begins_with("Five cards: the Toad"):
-			rang.append("toad")
-		_chimes(rang, 0.35)
-		sounds_due.append([0.3, "gt_sparkle", rng.randf_range(0.95, 1.1), -6.0 if natural else -9.0])
+			_tally_add({"wait": 0.38, "do": "add", "patron": "wisp", "text": "+2", "sum": base + bonus})
 		if tithed:
 			bonus += 3
 			tithed = false               # (once: a split pays two hands)
+			_tally_add({"wait": 0.38, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "TITHE +3", "sum": base + bonus})
 		gold += base + bonus
-		_coins(felt_at.position + Vector2(107, 146), side_at.position + Vector2(16, 24), clampi(base + bonus, 3, 14))
-		_sparks(_hand_at(), 26 if natural else 12, Color("#f0cc60"), 110.0 if natural else 70.0)
-		_word(_hand_at() + Vector2(0, -34), "+%d" % (base + bonus), Color("#f0cc60"))
-		if natural:
-			flash = 0.3
-			flash_col = Color("#f0cc60")
+		var low: int = maxi(1, int(_bets()[0]))
+		var ratio := float(base + bonus) / low
+		var tier: int = 1 if ratio < 2.0 else (2 if ratio < 4.0 else (3 if ratio < 8.0 else 4))
+		_tally_add({"wait": 0.55, "do": "pay", "amount": base + bonus, "tier": tier, "natural": natural})
 		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
-		host.sfx("gt_coins")
 	elif how == "lose":
 		var cost: int = stake
 		if (bust and has("thorn")) or hag_took == "thorn":
@@ -1088,13 +1126,10 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			host.sfx("gt_pt_owl", 1.0, -3.0)
 		else:
 			cost = mini(cost, gold)
+			_tally_begin()
 			gold -= cost
-			flash = 0.3
-			flash_col = Color("#e0607a")
-			_word(_hand_at() + Vector2(0, -34), "-%d" % cost, Color("#e0607a"))
-			_coins(side_at.position + Vector2(16, 24), felt_at.position + Vector2(107, 146), clampi(cost, 2, 8))
+			_tally_add({"wait": 0.6, "do": "drain", "amount": cost})
 			message = "%s  -%d gold" % [why, cost]
-			host.sfx("gt_chip", 0.7, -6.0)
 	else:
 		message = why
 
@@ -1115,6 +1150,156 @@ func _settle_end() -> void:
 		phase = "over"
 		new_best = host.record(rounds_done)
 		host.sfx("gt_over")
+
+
+# ---------------------------------------------------------------- the count (10 Dec)
+const PENTA := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31]   # each step a note higher, up a pentatonic scale
+
+
+func _tally_begin() -> void:
+	if holding:
+		return                           # (a split's second hand joins the first's count)
+	holding = true
+	gold_hold = gold
+	tally_n = 0
+	tally_sum = 0
+
+
+func _tally_add(st: Dictionary) -> void:
+	if tally.is_empty():
+		tally_t = float(st["wait"])
+	tally.append(st)
+
+
+func _tally_tick(delta: float) -> void:
+	if tally.is_empty():
+		return
+	tally_t -= delta
+	while not tally.is_empty() and tally_t <= 0.0:
+		_tally_step(tally.pop_front())
+		if tally.is_empty():
+			holding = false
+			tally_done_at = clock
+		else:
+			tally_t += float(tally[0]["wait"])
+
+
+# Where each of your cards sits (its top middle), as the hand is drawn.
+func _card_spots() -> Array:
+	var out: Array = []
+	var px := felt_at.get_center().x - (mine.size() * 34 - 4) / 2.0
+	for i in mine.size():
+		out.append(Vector2(px + i * 34 + 15, felt_at.position.y + 208))
+	return out
+
+
+# Where a patron sits along the bottom of the felt (as _draw_seats lays them out).
+func _seat_rect(i: int) -> Rect2:
+	var felt := felt_at
+	var shown: int = patrons.size() + maxi(0, seats - _seats_used())
+	var step := minf(PATRON_W + 3.0, (felt.end.x - 7 - (felt.position.x + 228) - PATRON_W) / maxf(1.0, shown - 1.0))
+	var x0 := felt.end.x - 7 - PATRON_W - step * (shown - 1)
+	return Rect2(roundf(x0 + i * step), felt.end.y - PATRON_H - 6, PATRON_W, PATRON_H)
+
+
+func _tally_step(st: Dictionary) -> void:
+	var note: float = minf(2.2, pow(2.0, float(PENTA[mini(tally_n, PENTA.size() - 1)]) / 12.0))   # (up to just past an octave)
+	var gold_col := Color("#f0cc60")
+	var who: String = str(st.get("patron", ""))
+	var at: Vector2 = st.get("at", _hand_at() + Vector2(0, -40))
+	if who != "" and patrons.has(who):
+		seat_pop[who] = clock
+		host.sfx("gt_pt_" + who, 1.0, -4.0)
+		if not st.has("at"):
+			at = _seat_rect(patrons.find(who)).position + Vector2(PATRON_W / 2.0, -10)
+		_sparks(_seat_rect(patrons.find(who)).get_center(), 8, gold_col, 60.0)
+	if st.has("card"):
+		card_pop[int(st["card"])] = clock
+	match str(st["do"]):
+		"chime":
+			pass
+		"card":
+			tally_n += 1
+			_word(at + Vector2(0, -6), str(st["text"]), host.IVORY)
+			_sparks(at + Vector2(0, 10), 5, Color("#c9c2e8"), 40.0)
+			host.sfx("gt_score", note * 0.84, -6.0)
+		"add":
+			tally_n += 1
+			tally_sum = int(st["sum"])
+			tally_bump = clock
+			_word(at + Vector2(0, -6), str(st["text"]), gold_col)
+			_sparks(at + Vector2(0, 4), 8, gold_col, 60.0)
+			host.sfx("gt_score", note, -3.0)
+		"mult":
+			tally_n += 2
+			tally_sum = int(st["sum"])
+			tally_bump = clock
+			var red := Color("#ff6f8f")
+			_word(_hand_at() + Vector2(0, -44), str(st["text"]), red)
+			_sparks(_hand_at() + Vector2(0, -20), 18, red, 110.0)
+			flash = 0.14
+			flash_col = red
+			host.sfx("gt_mult", minf(note, 1.6), -2.0)
+		"pay":
+			var amt: int = int(st["amount"])
+			var tier: int = int(st["tier"])
+			tally_sum = amt
+			tally_bump = clock
+			gold_hold += amt
+			_climb(amt, [0.5, 0.75, 1.05, 1.4][tier - 1])
+			_word(_hand_at() + Vector2(0, -34), "+%d" % amt, gold_col)
+			_coins(felt_at.position + Vector2(107, 146), side_at.position + Vector2(16, 24), clampi(amt, 3, 4 + 4 * tier))
+			_sparks(_hand_at(), 8 + 10 * tier, gold_col, 60.0 + 25.0 * tier)
+			if tier >= 3 or bool(st.get("natural", false)):
+				flash = 0.22 + 0.08 * (tier - 2)
+				flash_col = gold_col
+			host.sfx("gt_pay_%d" % tier, 1.0, -1.0)
+			host.sfx("gt_coins", 1.0, -4.0)
+			sounds_due.append([0.25, "gt_sparkle", rng.randf_range(0.95, 1.1), -9.0 + tier])
+		"drain":
+			var amt: int = int(st["amount"])
+			gold_hold -= amt
+			_climb(-amt, 0.0)
+			flash = 0.3
+			flash_col = Color("#e0607a")
+			_word(_hand_at() + Vector2(0, -34), "-%d" % amt, Color("#e0607a"))
+			_coins(side_at.position + Vector2(16, 24), felt_at.position + Vector2(107, 146), clampi(amt, 2, 8))
+			host.sfx("gt_chip", 0.7, -6.0)
+
+
+# The counter's climb after a payout (or slide after a loss): slower for more gold, but never a crawl.
+func _climb(amt: int, span: float) -> void:
+	climb_from = gold_shown
+	climb_amt = float(gold_hold) - gold_shown
+	var dur := clampf(0.09 * absf(amt), 0.35, 1.8) if amt > 0 else clampf(0.07 * absf(amt), 0.4, 1.3)
+	climb_rate = maxf(4.0, absf(climb_amt) / dur)
+	climb_span = span
+
+
+# Hurry the count to its end (a click, Next, Space or Enter while it runs).
+func _tally_skip() -> void:
+	var paid := false
+	for st in tally:
+		match str(st["do"]):
+			"pay":
+				gold_hold += int(st["amount"])
+				tally_sum = int(st["amount"])
+				paid = true
+			"drain":
+				gold_hold -= int(st["amount"])
+	tally.clear()
+	holding = false
+	climb_rate = 0.0
+	gold_shown = float(gold)
+	tick_last = gold
+	tally_done_at = clock
+	if paid:
+		host.sfx("gt_coins", 1.0, -4.0)
+
+
+func _pop(c: Dictionary) -> Vector2:
+	var t := clock - float(card_pop.get(int(c["id"]), -10.0))
+	return Vector2(0, -roundf(7.0 * maxf(0.0, 1.0 - t / 0.3)))
 
 
 # ---------------------------------------------------------------- wagers
@@ -1172,6 +1357,9 @@ func _wager_end() -> String:
 # "Next" after a game: a reward if you won it, then on with the round.
 func _after_game() -> void:
 	if phase != "result":
+		return
+	if holding:
+		_tally_skip()                    # the first press hurries the count; the next one moves on
 		return
 	if won_last:
 		_offer_rewards()
@@ -1798,15 +1986,30 @@ func _word(at: Vector2, text: String, col: Color) -> void:
 
 
 func _fx_tick(delta: float) -> void:
-	gold_shown = move_toward(gold_shown, float(gold), maxf(10.0, absf(gold - gold_shown) * 5.0) * delta)
-	# the counter rolling up ticks, each tick a little higher, like a till filling (10 Dec)
+	var goal := float(gold_hold) if holding else float(gold)
+	var rate := climb_rate if climb_rate > 0.0 else maxf(10.0, absf(goal - gold_shown) * 5.0)
+	gold_shown = move_toward(gold_shown, goal, rate * delta)
+	# the counter rolling up ticks, each tick a little higher, like a till filling (10 Dec); after a payout it climbs
+	# slower, a tick a coin, and higher the bigger the win; after a loss it slides down on falling ticks
 	tick_gap -= delta
-	if int(gold_shown) > tick_last and tick_gap <= 0.0:
-		tick_gap = 0.045
-		tick_climb += 1
-		host.sfx("gt_tick", minf(1.0 + 0.035 * tick_climb, 1.9), -9.0)
-	if int(gold_shown) == gold:
-		tick_climb = 0
+	if climb_rate > 0.0:
+		var prog := clampf(absf(gold_shown - climb_from) / maxf(1.0, absf(climb_amt)), 0.0, 1.0)
+		if int(gold_shown) != tick_last and tick_gap <= 0.0:
+			if int(gold_shown) > tick_last:
+				tick_gap = 0.05
+				host.sfx("gt_tick", minf(1.0 + climb_span * prog, 2.4), -8.0)
+			else:
+				tick_gap = 0.085
+				host.sfx("gt_drain", 1.0 - 0.3 * prog, -9.0)
+		if gold_shown == goal:
+			climb_rate = 0.0
+	else:
+		if int(gold_shown) > tick_last and tick_gap <= 0.0:
+			tick_gap = 0.045
+			tick_climb += 1
+			host.sfx("gt_tick", minf(1.0 + 0.035 * tick_climb, 1.9), -9.0)
+		if int(gold_shown) == gold:
+			tick_climb = 0
 	tick_last = int(gold_shown)
 	stack_shown = move_toward(stack_shown, float(dealer_stack), maxf(10.0, absf(dealer_stack - stack_shown) * 5.0) * delta)
 	flash = maxf(0.0, flash - delta)
@@ -1849,17 +2052,32 @@ func _draw_fx() -> void:
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(b.position.x + 1, b.position.y + 8), Vector2(b.position.x - 8, b.position.y + 14), Vector2(b.position.x + 1, b.position.y + 15)]), Color(1.0, 0.96, 0.86, fade))
 		host.wrap(Vector2(b.position.x + 6, b.position.y + 4), bw - 12.0, said, "label", Color(0.16, 0.11, 0.24, fade), 12.0)
 	var stamp_age := clock - hand_fx_at
-	if stamp != "" and stamp_age < 1.8 and phase == "result":
+	var stamp_life := 1.8                # (it stays while the count runs, and a moment after)
+	if holding:
+		stamp_life = stamp_age + 1.0
+	elif tally_done_at > hand_fx_at:
+		stamp_life = maxf(1.8, tally_done_at - hand_fx_at + 1.6)
+	if stamp != "" and stamp_age < stamp_life and phase == "result":
 		# the result, stamped under your hand: it lands big and settles
 		var land := clampf(stamp_age / 0.14, 0.0, 1.0)
 		var size := 1.8 - 0.8 * land
-		var fade := clampf((1.8 - stamp_age) * 3.0, 0.0, 1.0) * land
+		var fade := clampf((stamp_life - stamp_age) * 3.0, 0.0, 1.0) * land
 		var sw: float = host.width(stamp, "strong") + 16.0
 		cv.draw_set_transform(Vector2(felt_at.get_center().x, felt_at.position.y + 261), 0.0, Vector2(size, size))
 		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0 - 1, -10, sw + 2, 20), 3), Color(stamp_col, fade))
 		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0, -9, sw, 18), 3), Color(0.07, 0.05, 0.13, fade))
 		host.txt(Vector2(-sw / 2.0 + 8, -7), stamp, "strong", Color(stamp_col, fade))
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if tally_sum > 0 and land >= 1.0:
+			# the running figure beside it, swelling each time it changes, like Balatro's score
+			var sum_text := "+%d" % tally_sum
+			var bw: float = host.width(sum_text, "strong") + 14.0
+			var swell := 1.0 + 0.45 * maxf(0.0, 1.0 - (clock - tally_bump) / 0.18)
+			cv.draw_set_transform(Vector2(felt_at.get_center().x + sw / 2.0 + 8 + bw / 2.0, felt_at.position.y + 261), 0.0, Vector2(swell, swell))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0 - 1, -10, bw + 2, 20), 3), Color("#f0cc60", fade))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0, -9, bw, 18), 3), Color(0.07, 0.05, 0.13, fade))
+			host.txt(Vector2(-bw / 2.0 + 7, -7), sum_text, "strong", Color("#f0cc60", fade))
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if cast_t > 0.0 and SPELLS.has(cast_id):
 		var k := cast_t / 0.6
 		_motif(cast_id, Vector2(felt_at.get_center().x, felt_at.position.y + 196), 8.0 + 26.0 * (1.0 - k), 0.85 * k)
@@ -1913,6 +2131,15 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 func update(delta: float) -> void:
 	clock += delta
 	_fx_tick(delta)
+	_tally_tick(delta)
+	if phase == "dealer":
+		heart_t -= delta                 # a heartbeat under her turn, quicker as her total climbs
+		if heart_t <= 0.0:
+			var t: int = 0 if hidden else total(theirs, _dealer_limit())
+			heart_t = lerpf(0.95, 0.5, clampf((t - 10) / 11.0, 0.0, 1.0))
+			host.sfx("gt_heart", 1.0 + 0.1 * clampf((t - 10) / 11.0, 0.0, 1.0), -7.0)
+	else:
+		heart_t = 0.25
 	for due in sounds_due.duplicate():
 		due[0] = float(due[0]) - delta
 		if float(due[0]) <= 0.0:
@@ -2240,7 +2467,7 @@ func draw(area: Rect2) -> void:
 	var py := felt.position.y + 208
 	var px := mid - (mine.size() * 34 - 4) / 2.0
 	for i in mine.size():
-		var card_at := _slide(mine[i], Vector2(px + i * 34, py)) + _hand_shift(i)
+		var card_at := _slide(mine[i], Vector2(px + i * 34, py)) + _hand_shift(i) + _pop(mine[i])
 		_draw_card(mine[i], card_at, false)
 		if hand_fx == "bust" or hand_fx == "lose":         # a lost hand goes dim (a bust, red)
 			cv.draw_colored_polygon(host.cut_rect(Rect2(card_at, Vector2(30, 42)), 3), Color(0.88, 0.2, 0.3, 0.28) if hand_fx == "bust" else Color(0.04, 0.03, 0.09, 0.35))
@@ -2255,7 +2482,7 @@ func draw(area: Rect2) -> void:
 	if not other.is_empty() and other != mine:
 		var ox := px + mine.size() * 34 + 44
 		for i in other.size():
-			_draw_card(other[i], Vector2(ox + i * 20, py), false)
+			_draw_card(other[i], Vector2(ox + i * 20, py) + _pop(other[i]), false)
 		var ot := total(other, _limit())
 		_tag(Vector2(ox, py - 13), ("NEXT HAND" if not split_wait.is_empty() else "FIRST HAND %d" % ot), host.RED if ot > _limit() else host.SCREEN_TEXT)
 	var by := felt.end.y - 30
@@ -2570,6 +2797,10 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	var hot: bool = carried or host.hover == seat_id
 	if hot:
 		r = Rect2(r.position + Vector2(-2, -6), r.size + Vector2(4, 4))
+	var called := maxf(0.0, 1.0 - (clock - float(seat_pop.get(id, -10.0))) / 0.35)    # called out in the count
+	if called > 0.0:
+		r.position.y -= roundf(8.0 * called)
+		host.canvas.draw_colored_polygon(host.cut_rect(r.grow(3), 6), Color("#f0cc60", 0.55 * called))
 	var bargain: bool = bool(PATRONS[id][3])
 	var lit: bool = hot or sell_what == seat_id
 	var edge: Color = host.RED if bargain else host.GOLD

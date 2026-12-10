@@ -383,6 +383,38 @@ def option_sounds():
     for k in range(9):
         place(crumple, highpass(noise(0.02), 0.3) * np.exp(-150 * t_of(0.02)), 0.03 * k + float(rng.uniform(0, 0.01)), float(rng.uniform(0.4, 0.9)))
     o["trash"] = mix(1.0, (crumple, 0.0, 0.9), (wood(180, 0.15), 0.28, 0.9), (shimmer(0.3, 86, 70, 7, 31), 0.32, 0.4))
+    # the scoring spectacle (10 Dec; Zachary: "like how balatro adds up the points and it kinda makes a spectacle")
+    o["score"] = add(bell(hz(81), 0.5, 7.0), 0.6 * pluck(hz(81), 0.4, 6.0))        # one scored step: pitched up a scale
+    o["mult"] = mix(1.2, (swish(0.25, 0.05, 0.7, 0.8), 0.0, 1.0), (bell(hz(76), 1.0, 3.0), 0.2, 0.7), (bell(hz(83), 1.0, 3.0), 0.21, 0.6),
+                    (bell(hz(88), 1.0, 3.0), 0.22, 0.5), (shimmer(0.3, 88, 100, 8, 41), 0.22, 0.5), (thud(90, 0.2), 0.2, 0.6))
+    o["drain"] = mix(0.15, (wood(300, 0.1), 0.0, 0.7), (lowpass(noise(0.02), 0.3) * np.exp(-120 * t_of(0.02)), 0.0, 0.4))
+    t = t_of(0.9)
+    o["tension"] = sum(np.sin(2 * np.pi * hz(45) * k * t) * np.exp(-(2.5 + k) * t) / k for k in range(1, 7)) * np.minimum(1, t / 0.004)
+    o["heart"] = mix(0.5, (thud(55, 0.2), 0.0, 1.0), (thud(50, 0.18), 0.16, 0.7))
+    roll = np.zeros(int(SR * 0.8))
+    at = 0.0
+    k = 0
+    while at < 0.62:                                    # a drumroll on the felt, swelling
+        place(roll, lowpass(noise(0.025), 0.45) * np.exp(-110 * t_of(0.025)), at, 0.25 + 0.75 * (at / 0.62) ** 1.5)
+        at += 0.032 - 0.01 * (at / 0.62); k += 1
+    place(roll, thud(100, 0.2), 0.64, 0.9)
+    o["roll"] = roll
+    coin = lambda: clink(float(rng.uniform(2400, 4200)), 0.14)
+    def rain(n, span):
+        x = np.zeros(int(SR * (span + 0.3)))
+        for k in range(n):
+            place(x, coin(), span * k / n + float(rng.uniform(0, 0.02)), float(rng.uniform(0.4, 0.9)))
+        return x
+    o["pay_1"] = mix(1.0, (run([79, 83, 86], 0.06, lambda f: bell(f, 0.5, 6.0), 0.5), 0.0, 0.8), (rain(6, 0.3), 0.05, 0.5))
+    o["pay_2"] = mix(1.4, (run([74, 79, 83, 86, 91], 0.06, lambda f: add(pluck(f, 0.7), 0.5 * bell(f * 2, 0.6)), 0.7), 0.0, 0.8),
+                     (rain(12, 0.6), 0.1, 0.5))
+    chord = lambda ms, sec: sum(bell(hz(m), sec, 2.5) for m in ms)
+    o["pay_3"] = mix(2.0, (run([74, 78, 81, 86, 90, 93], 0.07, lambda f: add(pluck(f, 0.9), 0.5 * bell(f * 2, 0.8)), 0.8), 0.0, 0.8),
+                     (chord([86, 90, 93, 98], 1.4), 0.45, 0.35), (rain(20, 1.0), 0.2, 0.5), (shimmer(0.6, 91, 105, 14, 43), 0.45, 0.4))
+    t = t_of(2.4)
+    choir_pad = sum(np.sin(2 * np.pi * hz(m) * t * (1 + 0.003 * np.sin(2 * np.pi * 5 * t))) for m in (62, 66, 69, 74)) * np.sin(np.pi * np.minimum(1, t / 2.4)) * 0.25
+    o["pay_4"] = mix(2.8, (choir_pad, 0.0, 0.7), (run([62, 66, 69, 74, 78, 81, 86, 90, 93], 0.06, lambda f: add(pluck(f, 1.0), 0.5 * bell(f * 2, 0.9)), 1.0), 0.0, 0.8),
+                     (chord([86, 90, 93, 98, 102], 1.8), 0.55, 0.4), (rain(34, 1.6), 0.25, 0.55), (shimmer(0.9, 93, 108, 20, 47), 0.55, 0.5), (thud(70, 0.3), 0.55, 0.8))
     o["press"] = mix(0.15, (wood(420, 0.08), 0.0, 0.6), (tap, 0.0, 0.5))                   # any other button: a soft wooden tock
     return {k: (hall(v, 0.6, 0.12), 0.45) for k, v in o.items()}
 
