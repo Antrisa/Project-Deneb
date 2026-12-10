@@ -79,7 +79,41 @@ const DEALERS := {
 	"piper": ["The Piper", "Every bet is doubled."],
 	"spider": ["The Weaver", "One of your spells is tied up this round."],
 	"coin_hag": ["The Hag", "Each game she takes one of your patrons and uses it against you."],
-	"changeling": ["The Changeling", "After the deal, your first card is swapped for one of hers."],
+	"changeling": ["The Changeling", "After the deal, your first card is replaced with one from her deck."],
+}
+# What each dealer says (9 Dec, Zachary: "do ad dealer talk"): sitting down, when you win well, when you lose, and
+# when you clean them out. The lines are Claude's placeholders.
+const TALK := {
+	"sorrel": {"sit": ["First time at my table? Sit. I'll be gentle.", "Fairy gold spends like any other. For now."],
+		"lose": ["Oh, well played!", "You've done this before."], "win": ["The house thanks you.", "Better luck on the next."],
+		"out": ["Cleaned out! I'll fetch someone meaner."]},
+	"thorn_queen": {"sit": ["Every crown I turn will cost you.", "Mind the thorns, little guest."],
+		"lose": ["A scratch. Nothing more.", "Enjoy it while it lasts."], "win": ["Roses want feeding.", "It stings, doesn't it?"],
+		"out": ["You've stripped my garden bare."]},
+	"winter_king": {"sit": ["Three moves. Spend them wisely.", "Cold hands, clear head."],
+		"lose": ["Hm. A thaw.", "The ice gives, this once."], "win": ["Winter always collects.", "Too slow."],
+		"out": ["My vaults are empty. Spring comes early."]},
+	"glamourer": {"sit": ["Two faces, darling. Guess which is mine.", "Nothing here is what it seems."],
+		"lose": ["You saw through me!", "How rude of the cards."], "win": ["I wore it better.", "Lovely, isn't she? My other card."],
+		"out": ["Even my purse was an illusion, it seems."]},
+	"puck": {"sit": ["A game! A game! I do love cheating.", "Lord, what fools these players be."],
+		"lose": ["Ha! Do that again!", "Now who taught you that?"], "win": ["Oops. Was that your gold?", "Swapped it. Didn't see? Good."],
+		"out": ["Empty pockets! Best joke of the night."]},
+	"moth_queen": {"sit": ["I can lean a little closer to the flame.", "Twenty-two is quite safe, for me."],
+		"lose": ["Singed.", "The light was yours tonight."], "win": ["You flew too near.", "Dust to dust."],
+		"out": ["You've put out every lamp I had."]},
+	"piper": {"sit": ["Double the tune, double the price.", "Everyone pays the Piper."],
+		"lose": ["A sour note.", "You dance well."], "win": ["And that's the fee.", "Follow me a little further."],
+		"out": ["The pipes are silent. You win the town."]},
+	"spider": {"sit": ["One of your tricks is mine tonight.", "Hold still. It's only thread."],
+		"lose": ["A strand snaps.", "You wriggle well."], "win": ["Caught.", "Don't struggle. It tightens."],
+		"out": ["My web is all unpicked."]},
+	"coin_hag": {"sit": ["Lend me a friend, dearie.", "What's yours is mine, a game at a time."],
+		"lose": ["Keep it, then. For now.", "Bah."], "win": ["Into the purse it goes.", "I'll have that, and that."],
+		"out": ["Robbed! Me! The cheek of it."]},
+	"changeling": {"sit": ["Was that card always yours?", "I left you something in its place."],
+		"lose": ["That wasn't the one I gave you.", "Clever. Too clever."], "win": ["It never was your card.", "Look closer next time."],
+		"out": ["Nothing left to swap. Take it all."]},
 }
 const CHARMS := {
 	"shadow": ["Shadow Ink", "Make a card a shadow: it counts minus its value."],
@@ -215,6 +249,12 @@ var cast_id := ""               # the spell just cast: its motif blooms over the
 var cast_t := 0.0
 var gold_shown := float(START_GOLD)
 var stack_shown := 0.0
+var said := ""                  # what the dealer is saying, in a bubble by their head
+var said_t := 0.0
+# Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
+# anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
+var insured := 0
+var held_note := ""             # the wager's line, kept while you decide
 var felt_at := Rect2(2, 2, 460, 300)       # where the table and the side panel were last drawn
 var side_at := Rect2(470, 0, 150, 300)
 
@@ -390,6 +430,7 @@ func _begin_round() -> void:
 	if has("pixie"):
 		gold += 3
 	_to_bet()
+	_talk("sit")
 
 
 func _name() -> String:
@@ -444,6 +485,7 @@ func _deal() -> void:
 	hidden = true
 	born.clear()
 	flip_at = -10.0
+	insured = 0
 	doubled = false
 	split_wait = []
 	split_first = {}
@@ -558,20 +600,12 @@ func _run(action: String) -> void:
 				glam_extra[0] = theirs[0]
 				theirs[0] = keep
 			var note := _wager_deal()
-			var me21: bool = _my_total() == 21
-			var they21: bool = total(theirs, _dealer_limit()) == 21
-			if me21 or they21:
-				hidden = false
-				if me21 and they21:
-					_settle("win" if has("fox") else "push", "Both of you have twenty-one.")
-				elif me21:
-					_settle("win", "Twenty-one on the deal!", true)
-				else:
-					_settle("lose", "%s turns over twenty-one." % _name())
+			if _can_insure():
+				held_note = note
+				phase = "insure"
+				message = "An ace is showing. Insurance costs %d: it pays double if the hidden card makes twenty-one." % _insure_cost()
 			else:
-				phase = "turn"
-			if note != "":
-				message = note if phase == "turn" else message + "  " + note
+				_naturals(note)
 		"reveal":
 			hidden = false
 			flip_at = clock
@@ -627,6 +661,68 @@ func _outcome() -> Array:
 	if hag_took == "fox":
 		return ["lose", "%d all. The Hag has your Fox: ties are hers." % me, false]
 	return ["push", "%d all: a push." % me, false]
+
+
+# Insurance is offered when an ace is face up on the dealer's side, you don't hold twenty-one yourself, and you can
+# cover it on top of your bet.
+func _insure_cost() -> int:
+	return ceili(stake / 2.0)
+
+
+func _can_insure() -> bool:
+	if theirs.is_empty() or _face_down(0) or _my_total() == 21 or gold < stake + _insure_cost():
+		return false
+	if int(theirs[0]["rank"]) == 1:
+		return true
+	return not glam_extra.is_empty() and int(glam_extra[0]["rank"]) == 1
+
+
+func _insure(yes: bool) -> void:
+	if phase != "insure":
+		return
+	if yes:
+		insured = _insure_cost()
+		gold -= insured
+		host.sfx("click")
+	_naturals(held_note)
+
+
+# Twenty-one on the deal, yours or the dealer's, settles the game at once; otherwise your turn starts.
+func _naturals(note: String) -> void:
+	var me21: bool = _my_total() == 21
+	var they21: bool = total(theirs, _dealer_limit()) == 21
+	if insured > 0:
+		if they21:
+			gold += insured * 3              # the insurance back, and double on top (paid before the bet is lost)
+			note = (note + "  " if note != "" else "") + "Insurance pays +%d." % (insured * 2)
+			_sparks(_hand_at() + Vector2(70, 0), 12, Color("#7fd6b4"), 90.0)
+		else:
+			note = (note + "  " if note != "" else "") + "No twenty-one: the insurance is lost (-%d)." % insured
+		insured = 0
+	if me21 or they21:
+		hidden = false
+		flip_at = clock
+		if me21 and they21:
+			_settle("win" if has("fox") else "push", "Both of you have twenty-one.")
+		elif me21:
+			_settle("win", "Twenty-one on the deal!", true)
+		else:
+			_settle("lose", "%s turns over twenty-one." % _name())
+	else:
+		phase = "turn"
+		if message.begins_with("An ace is showing"):
+			message = ""
+	if note != "":
+		message = note if phase == "turn" else message + "  " + note
+
+
+# The dealer says one of their lines for this moment (a bubble by their head, for a few seconds).
+func _talk(what: String) -> void:
+	var lines: Array = TALK.get(dealer, {}).get(what, [])
+	if lines.is_empty():
+		return
+	said = str(lines[_rand(lines.size())])
+	said_t = 4.0
 
 
 func _finish() -> void:
@@ -738,6 +834,12 @@ func _settle_end() -> void:
 	var end_note := _wager_end()
 	if end_note != "":
 		message += "  " + end_note
+	if dealer_stack <= 0:
+		_talk("out")
+	elif won_last and (_my_total() == 21 or rng.randf() < 0.4):
+		_talk("lose")
+	elif not won_last and message.find("push") < 0 and rng.randf() < 0.4:
+		_talk("win")
 	if gold <= 0 and not won_last:
 		gold = 0
 		phase = "over"
@@ -1373,6 +1475,7 @@ func _fx_tick(delta: float) -> void:
 	stack_shown = move_toward(stack_shown, float(dealer_stack), maxf(10.0, absf(dealer_stack - stack_shown) * 5.0) * delta)
 	flash = maxf(0.0, flash - delta)
 	cast_t = maxf(0.0, cast_t - delta)
+	said_t = maxf(0.0, said_t - delta)
 	for f in fx.duplicate():
 		f["life"] = float(f["life"]) - delta
 		if str(f["kind"]) == "coin":
@@ -1391,6 +1494,16 @@ func _draw_fx() -> void:
 	var cv: CanvasItem = host.canvas
 	if flash > 0.0:
 		cv.draw_rect(felt_at, Color(flash_col, minf(0.3, flash)))
+	if said_t > 0.0 and phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+		# the dealer's words: a bubble to the right of their head, its tail pointing back at them
+		var bw := minf(150.0, host.width(said, "label") + 14.0)
+		var bh: float = 12.0 * host.lines(bw - 12.0, said, "label") + 8.0
+		var b := Rect2(felt_at.get_center().x + 46, felt_at.position.y + 56, bw, bh)
+		var fade := clampf(said_t * 3.0, 0.0, 1.0)
+		cv.draw_colored_polygon(host.cut_rect(b.grow(1), 3), Color(0.08, 0.06, 0.14, fade))
+		cv.draw_colored_polygon(host.cut_rect(b, 3), Color(1.0, 0.96, 0.86, fade))
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(b.position.x + 1, b.position.y + 8), Vector2(b.position.x - 8, b.position.y + 14), Vector2(b.position.x + 1, b.position.y + 15)]), Color(1.0, 0.96, 0.86, fade))
+		host.wrap(Vector2(b.position.x + 6, b.position.y + 4), bw - 12.0, said, "label", Color(0.16, 0.11, 0.24, fade), 12.0)
 	if cast_t > 0.0 and SPELLS.has(cast_id):
 		var k := cast_t / 0.6
 		_motif(cast_id, Vector2(felt_at.get_center().x, felt_at.position.y + 196), 8.0 + 26.0 * (1.0 - k), 0.85 * k)
@@ -1459,6 +1572,7 @@ func press(id: String) -> void:
 	elif id == "stand": _stand()
 	elif id == "double": _double()
 	elif id == "split": _split()
+	elif id.begins_with("insure/"): _insure(id == "insure/1")
 	elif id == "next": _after_game()
 	elif id.begins_with("bet/"): _bet(id.substr(4).to_int())
 	elif id.begins_with("wager/"):
@@ -1521,6 +1635,8 @@ func key(code: int) -> void:
 		KEY_S: _stand()
 		KEY_D: _double()
 		KEY_P: _split()
+		KEY_Y: _insure(true)
+		KEY_N: _insure(false)
 		KEY_SPACE, KEY_ENTER:
 			if phase == "result": _after_game()
 			elif phase == "over": _fresh_run()
@@ -1622,6 +1738,9 @@ func draw(area: Rect2) -> void:
 		host.button("stand", Rect2(bx + 51, by, 76, 20), "End turn  S", not can_hit)
 		host.button("double", Rect2(bx + 130, by, 66, 20), "Double  D", false, _can_double())
 		host.button("split", Rect2(bx + 199, by, 54, 20), "Split  P", false, _can_split())
+	elif phase == "insure":
+		host.button("insure/1", Rect2(bx, by, 96, 20), "Insure  %d   Y" % _insure_cost(), true)
+		host.button("insure/0", Rect2(bx + 100, by, 86, 20), "No thanks  N")
 	elif phase == "result":
 		host.button("next", Rect2(bx, by, 100, 20), "Next", true)
 	elif phase == "bet":
