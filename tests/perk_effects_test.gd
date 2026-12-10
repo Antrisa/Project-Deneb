@@ -165,12 +165,46 @@ func test() -> void:
 	check(BridgeScript.scout_finds(s, area).size() == before_n + 1, "The scouts mark the gold vein, not the copper")
 	s.ore_nodes[s.ore_nodes.size() - 2]["hits"] = 0
 	check(BridgeScript.scout_finds(s, area).size() == before_n, "A cut-out vein leaves the report")
+	# the Grand Hotel Inspection: notice the Monday before, three days of marks, a verdict the Monday after
+	var h = s.hotel
+	h.stage = 1
+	h.first_guests_day = 5
+	s.day = 40
+	h.new_day()
+	check(h.inspection_day >= 5 + HotelScript.INSPECTION_AFTER and (h.inspection_day - 1) % 7 == 4, "The inspection is a year on, on a Friday (day %d)" % h.inspection_day)
+	h._inspect_say = []
+	s.day = h.inspection_day - 4
+	h.new_day()
+	check(not h._inspect_say.is_empty(), "S.A.R.A. hears he's coming on the Monday before")
+	h._inspect_say = []
+	h.rating = 4.0
+	h.guests_served = 80
+	for d in 3:
+		s.day = h.inspection_day + d
+		check(h.inspecting(), "He's staying on day %d" % s.day)
+		h.guests = [{"room": "x", "score": 3.4, "mood": "Happy"}]
+		h.lunch_dish = "starlight_souffle"
+		h.lunch_today = {"dish": "starlight_souffle", "served": 1, "short": 0}
+		h._inspector_day()
+	check(h.inspection_mark() >= HotelScript.INSPECTION_PASS, "With the soufflé his mark passes (%.2f)" % h.inspection_mark())
+	var pay_before: int = h.base_pay()
+	var money0: int = int(s.credits)
+	s.day = h.inspection_day + 3
+	h.new_day()
+	check(h.accredited and int(s.credits) > money0 and h.base_pay() > pay_before, "Accredited: a purse and better pay")
+	# and without the soufflé, the same stay falls short; he comes back a year on
+	var h2 = HotelScript.new()
+	h2.world = s
+	h2.rating = 4.0
+	h2.inspector_days = [3.4, 3.4, 3.4]
+	check(h2.inspection_mark() < HotelScript.INSPECTION_PASS, "Without the soufflé the same stay doesn't pass (%.2f)" % h2.inspection_mark())
+	h2.free()
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts, inspection; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

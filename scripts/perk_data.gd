@@ -25,7 +25,7 @@ const PERKS := {
 	"wildflower_honey": {"icon": 6, "name": "Wildflower Honey", "from": "Jasper & Evarra", "works": true,
 		"desc": "Bee hives of your own (two by letter, more from the plans): honey every 3 days."},
 	"starlight_souffle": {"icon": 7, "name": "Starlight Souffle", "from": "Jasper & Evarra", "works": true,
-		"desc": "A recipe: Starlight Souffle & Lunar Truffle Glaze, the best lunch the hotel can serve (+0.5 stars over the bourguignon)."},
+		"desc": "A recipe: Starlight Souffle & Lunar Truffle Glaze, the best hotel lunch (+0.5 stars over the bourguignon) and a big boost at the Grand Hotel Inspection."},
 	"family_table": {"icon": 8, "name": "Family Table", "from": "Jasper & Evarra", "works": true,
 		"desc": "Cooked meals restore 25% more health and energy."},
 	# Job

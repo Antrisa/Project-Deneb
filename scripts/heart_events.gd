@@ -2688,7 +2688,7 @@ const EVENTS := {
 			["pose", "Jasper", "talk"],
 			["say", "Jasper", ["[happy] And tonight's soufflé comes from no holo. Our honey, the caverns' truffles, and a little nerve. Paris never tasted anything like it."]],
 			["pose", "Jasper", ""],
-			["perk", "starlight_souffle", "Recipe: Starlight Soufflé & Lunar Truffle Glaze (the best lunch the hotel can serve)"],
+			["perk", "starlight_souffle", "Recipe: Starlight Soufflé & Lunar Truffle Glaze (the best hotel lunch, and a big boost at the Grand Hotel Inspection)"],
 			["face", "Evarra", "player"], ["pose", "Evarra", "talk"],
 			["say", "Evarra", ["[happy] You gave me my garden, and you gave my brother his kitchen.",
 				"[love] No matter where we came from before that escape pod, this is our home forever."]],

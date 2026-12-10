@@ -911,7 +911,7 @@ const ITEMS = {
 	"honey_lavender_brioche": {"name": "Honey-lavender brioche", "icon": 411, "use": "eat", "energy": 95, "heal": 3,
 			"desc": "Evarra's brioche, sweet with honey and a little lavender. +95 energy, 3 hearts."},
 	"starlight_souffle": {"name": "Starlight soufflé", "icon": 412, "use": "eat", "energy": 140, "heal": 6,
-			"desc": "Risen tall and glazed with lunar truffle. The best lunch the hotel can serve. +140 energy, 6 hearts."},
+			"desc": "Risen tall and glazed with lunar truffle. The best lunch the hotel can serve, and the Grand Inspector's favourite. +140 energy, 6 hearts."},
 }
 
 # The relics, and the ones Chernobog ships can drop.
