@@ -353,6 +353,12 @@ def bowerbird(p):
         p.poly([(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)], col)
 
 
+def moonhare(p):
+    """The Moon Hare: a pale silver hare's face under a crescent moon."""
+    face(p, "#d8dcf0", "#f4f6ff", "long", "#8a7ab8", "#b8a8e8")
+    p.poly([(24, 1), (27, 3), (28, 7), (26, 10), (23, 11), (25, 7), (25, 4)], "#fff2c4")
+
+
 def fetch(p):
     """The Fetch: your double. A pale face, and beside it the same face in shadow, its eyes alight."""
     for ox, skin, hair, eye in ((-5, "#e8dcc8", "#5a4a3a", "#150f24"), (6, "#3a2a5a", "#1a1030", "#d070ff")):
@@ -366,7 +372,7 @@ PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
            ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1),
-           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1)]
+           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0)]
 GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
            "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422"),}
 

@@ -372,6 +372,7 @@ def patron_sounds():
     o["pt_weasel"] = mix(0.5, *[(chirp(2800, 2400, 0.03), 0.04 * k, 0.6) for k in range(5)])
     # the charm patrons (10 Dec): the bowerbird's clicks and a trinket's chime; the Fetch, a voice and its echo, lower
     o["pt_bowerbird"] = mix(0.6, *[(wood(900 + 120 * k, 0.05), 0.05 * k, 0.6) for k in range(4)], (bell(hz(93), 0.4, 6.0), 0.22, 0.6), (clink(3400, 0.1), 0.24, 0.5))
+    o["pt_moonhare"] = mix(0.9, (wood(560, 0.08), 0.0, 0.6), (wood(700, 0.08), 0.08, 0.6), (bell(hz(84), 0.6, 4.0), 0.16, 0.5), (bell(hz(91), 0.6, 4.0), 0.24, 0.45), (bell(hz(96), 0.6, 4.0), 0.32, 0.4))
     o["pt_fetch"] = mix(1.0, (glide_tone(hz(76), hz(72), 0.4, 3, 3.0), 0.0, 0.6), (glide_tone(hz(64), hz(60), 0.5, 3, 2.5), 0.22, 0.6), (shimmer(0.4, 80, 64, 8, 61), 0.2, 0.3))
     return {k: (hall(v, 0.9, 0.22), 0.5) for k, v in o.items()}
 
@@ -559,7 +560,7 @@ def crack():
     return hall(x, 1.2, 0.3, 11)
 
 
-NEW_ITEMS = ["pt_bowerbird", "pt_fetch"]
+NEW_ITEMS = ["pt_moonhare"]
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "items":
     allsnd = {}

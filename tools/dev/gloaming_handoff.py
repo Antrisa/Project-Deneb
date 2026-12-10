@@ -73,6 +73,7 @@ PATRONS = {
     "weasel": "a weasel sitting up tall, facing you: tan fur, a white bib and chin, small ears, bright black eyes",
     "hobgoblin": "the face of a green hobgoblin with huge ears and small tusks, a purse of gold beside it (a Fae bargain: red ground)",
     "bowerbird": "a satin bowerbird, glossy blue-black, among the shiny trinkets it hoards: beads, a gold ring, glass chips",
+    "moonhare": "a pale silver hare's face, long ears, under a faceted crescent moon, soft moonlight",
     "fetch": "the Fetch, a fae double: a pale face and, beside it, the same face in purple shadow with glowing eyes (a Fae bargain: red ground)",
 }
 SPELLS = {

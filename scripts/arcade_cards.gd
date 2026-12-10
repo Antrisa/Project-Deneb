@@ -77,6 +77,8 @@ const PATRONS := {
 	# 10 Dec, for the charm slots (Zachary: "two patreons, one that adds a charm slot, a bargin one that like balatro
 	# creates a shadow copy of your right most charm every round, but also has a downside ... it costs money to use charms")
 	"bowerbird": ["Bowerbird", "+1 charm slot.", 5, false],
+	# (Zachary, 10 Dec, of the combo ideas: "Moon hare good")
+	"moonhare": ["Moon Hare", "Each win in a row adds x0.5 to your wins. A loss starts it over.", 7, false],
 	"fetch": ["The Fetch", "Each round, a shadow copy of your rightmost charm (it takes no slot). Every charm costs 2 gold to use.", 6, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
@@ -346,6 +348,7 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # a free slot; click it in the market or between games to use it on your deck as before, or during your turn, then a
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
+var moon_run := 0               # the Moon Hare: wins in a row
 var held: Array = []            # {"id": charm id, "dark": a shadow copy from the Fetch, which takes no slot}
 var armed := -1                 # the slot whose charm is waiting for you to pick a card in your hand
 var peeked := false
@@ -505,6 +508,7 @@ func _fresh_run() -> void:
 	games_won = 0
 	held.clear()
 	armed = -1
+	moon_run = 0
 	games_played = 0
 	peak_gold = START_GOLD
 	best_win = 0
@@ -1390,6 +1394,11 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			base *= 2
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "thorn"})
 
+		if has("moonhare") and moon_run > 0:
+			var m := 1.0 + 0.5 * moon_run
+			base = ceili(base * m)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(m), "sum": base, "patron": "moonhare"})
+		moon_run += 1
 		for c in mine:
 			if bool(c.get("name", false)):
 				base *= 3                # won with your own name in your hand
@@ -1438,6 +1447,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
 	elif how == "lose":
+		moon_run = 0
 		var cost: int = stake
 		if (bust and has("thorn")) or hag_took == "thorn":
 			cost *= 2
@@ -4614,7 +4624,7 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()
