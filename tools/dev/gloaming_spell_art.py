@@ -2,8 +2,9 @@
 spells like the patrons to be more exiting and themed to each spell but sdtill being able to read the words", then
 "good start needs some more depth shading complexity and some light animation when you hover your mouse over them").
 
-One sheet per spell, art/arcade/spells/<id>.png: eight 132 x 19 frames stacked top to bottom. Frame 0 is the button
-at rest; the game loops all eight while the pointer is on it. Each is an abstract picture of what the spell does, in
+One sheet per spell, art/arcade/spells/<id>.png: 24 frames of 132 x 19 stacked top to bottom (24 since Zachary's
+"slower without it being choppy": small steps, a slow loop). Frame 0 is the button at rest; the game loops them all,
+fading each into the next, while the pointer is on it. Each is an abstract picture of what the spell does, in
 its own colour:
   Flip     a card split light and dark; the diamonds along it turn over
   Redraw   cards sliding along, one after another
@@ -23,7 +24,7 @@ import math, os, random
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-W, H, FRAMES = 132, 19, 8
+W, H, FRAMES = 132, 19, 24
 COL = {"flip": "#b995e8", "redraw": "#7fd6b4", "peek": "#8fd0ff", "echo": "#e889b8", "nudge": "#f0a050",
        "ward": "#f0cc60", "trim": "#e0607a", "tithe": "#d8aa3f", "glimpse": "#c0ffb8"}
 BASE = (30, 24, 50)
@@ -215,7 +216,7 @@ def frame(sid, f):
         a.glow(117, 10, 16, 0.4)
         for k in range(14):
             x, y = rnd.randint(54, W - 22), rnd.randint(1, H - 6)
-            glint = (k % FRAMES) == f
+            glint = abs((t * 14) % 14 - k) < 1.0                     # each coin in turn
             a.gem([(x, y + 2), (x + 2, y), (x + 4, y + 2), (x + 2, y + 4)], 0.9 if glint else (0.6 if k % 3 == 0 else 0.38))
             if glint:
                 a.d.point((x + 2, y - 1), fill=(255, 255, 255, 220)); a.d.point((x + 2, y + 5), fill=(255, 255, 255, 120))
@@ -228,9 +229,9 @@ def frame(sid, f):
         a.glow(cx, cy, 18 + 6 * pulse, 0.5)
         for k in range(16):
             dx, dy = [(1, 0), (2, 1), (1, 1), (1, 2), (0, 1), (-1, 2), (-1, 1), (-2, 1), (-1, 0), (-2, -1), (-1, -1), (-1, -2), (0, -1), (1, -2), (1, -1), (2, -1)][k]
-            long_ray = (k % 2 == 0) == (f % 2 == 0)
-            ln = 15 if long_ray else 8
-            a.line([(cx, cy), (cx + dx * ln, cy + dy * ln * 0.5)], 0.6 if long_ray else 0.35)
+            grow = 0.5 + 0.5 * math.sin(ph * 2 + (math.pi if k % 2 else 0.0))   # the long and short rays trade places
+            ln = 8 + 7 * grow
+            a.line([(cx, cy), (cx + dx * ln, cy + dy * ln * 0.5)], 0.35 + 0.25 * grow)
         a.flush(False)
         r = 5 + round(pulse)
         a.gem([(cx, cy - r), (cx + 2, cy - 2), (cx + r, cy), (cx + 2, cy + 2), (cx, cy + r), (cx - 2, cy + 2), (cx - r, cy), (cx - 2, cy - 2)], 0.95)
