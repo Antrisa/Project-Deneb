@@ -21,7 +21,7 @@ const PERKS := {
 	"honey_lavender_brioche": {"icon": 4, "name": "Honey-Lavender Brioche", "from": "Evarra", "works": true,
 		"desc": "A recipe: Evarra's brioche, cooked with honey from your hives."},
 	"green_thumb": {"icon": 5, "name": "Green Thumb", "from": "Evarra", "works": true,
-		"desc": "Every crop is ready a day sooner, and crops ship for 10% more."},
+		"desc": "Your crops ship for 10% more. (Giant crops may come later.)"},
 	"wildflower_honey": {"icon": 6, "name": "Wildflower Honey", "from": "Jasper & Evarra", "works": true,
 		"desc": "Bee hives of your own (two by letter, more from the plans): honey every 3 days."},
 	"starlight_souffle": {"icon": 7, "name": "Starlight Souffle", "from": "Jasper & Evarra", "works": true,

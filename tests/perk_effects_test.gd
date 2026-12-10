@@ -137,17 +137,9 @@ func test() -> void:
 	s.minutes = 6 * 60 + 1
 	s._hive_use(key, "east", at)
 	check(s._count("honey") == honey0 + 1, "Honey after three days")
-	# Green Thumb: a day sooner, and crops ship for more
+	# Green Thumb: crops ship for 10% more
 	var pay0: int = s.ship_each("star_tomato")
-	var tile := Vector2i(999, 999)
-	s.farm[tile] = {"crop": "star_tomato", "age": 0, "watered": s.day}
 	s.story_flags["perk_green_thumb"] = true
-	s._grow_crops()
-	check(int(s.farm[tile]["age"]) == 2, "Green Thumb: the first watered night counts twice")
-	s.farm[tile]["watered"] = s.day
-	s._grow_crops()
-	check(int(s.farm[tile]["age"]) == 3, "Green Thumb: later nights count once")
-	s.farm.erase(tile)
 	check(s.ship_each("star_tomato") > pay0, "Green Thumb: crops ship for more (%d -> %d)" % [pay0, s.ship_each("star_tomato")])
 	# Chitin-Piercer Traps: shelled creatures, and the morning catch once the caverns are open
 	check(s._shelled("bug") and not s._shelled("gloamhound"), "Bugs have shells; gloamhounds don't")

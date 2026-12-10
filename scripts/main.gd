@@ -12853,10 +12853,6 @@ func _grow_crops() -> void:
 	for tile in farm:
 		var t: Dictionary = farm[tile]
 		if str(t["crop"]) != "" and (int(t["watered"]) == day or bool(t.get("bed", false))):
-			# Evarra's 8, Green Thumb (10 Dec): a new crop's first watered night counts twice, so every crop is
-			# ready a day sooner (not a regrowing crop's later fruit)
-			if int(t["age"]) == 0 and _flag("perk_green_thumb"):
-				t["age"] = 1
 			t["age"] = int(t["age"]) + 1
 			# Merrow's 8, Hydro-Boost: hydroponic beds grow a fifth faster (an extra day's growth in every five,
 			# the first one up front)
