@@ -12,7 +12,8 @@ extends Node
 #   the Mess hall                      Lit Mess-Window
 #   Survey Level (S.A.R.A.'s core)     The AI Core
 #   Observation Lounge                 Nebula Waltz
-#   an arcade cabinet's game           Belt Runner's or The Gloaming Table's own song, looping (9 Dec)
+#   an arcade cabinet's game           Belt Runner's song; The Gloaming Table's theme, by dealer (two table versions
+#                                      turn about; the hard dealers and free play get the heavier one), looping
 #   Agri Complex, 06:00-21:00          Greenhouse Plucks, Tram Past Greenhouses
 #   anywhere else on the station:
 #     06:00                            Moonlit Morning (both takes), A New Path
@@ -71,7 +72,13 @@ const SONGS := {
 	# 9 Dec: the two arcade cabinets (Zachary: "we just need music for each game"). The files in are stand-ins
 	# built from tones (tools/dev/arcade_music.py, saved as .ogg); a real song saved under the .mp3 name replaces one.
 	"arcade_belt_runner": ["arcade_belt_runner.mp3", -3.0],
-	"arcade_gloaming_table": ["arcade_gloaming_table.mp3", -2.0],
+	# 10 Dec: The Gloaming Table's theme. Claude wrote the tune (tools/dev/gloaming_theme_music.py), Zachary had Suno
+	# play it with real instruments, and the two table versions were cut to loops (tools/dev/music_loops/). The game
+	# says which one it wants (scripts/arcade_cards.gd music()): the two table themes turn about, the hard dealers
+	# and free play get the heavier one.
+	"gloaming_table_main": ["gloaming_table_main.mp3", -1.0],
+	"gloaming_table_main_2": ["gloaming_table_main_2.mp3", -2.0],
+	"gloaming_table_boss": ["gloaming_table_boss.mp3", -1.8],
 }
 # Scene scores (25 Nov, Zachary: "not the whole songs but the ends fit to the end of each scene"). A cutscene plays
 # the end of a song timed to it: from a starting point, holding on a stretch while the player reads (it loops, whole
@@ -92,8 +99,6 @@ const PLACE_SONGS := {
 	"mess": ["lit_mess_window"],
 	"top": ["the_ai_core"],
 	"lounge": ["nebula_waltz"],
-	"arcade:rocks": ["arcade_belt_runner"],          # while a cabinet's game is on the screen: its song, round and round
-	"arcade:cards": ["arcade_gloaming_table"],
 }
 const AGRI_SONGS := ["greenhouse_plucks", "tram_past_greenhouses"]
 const MORNING_SONGS := ["moonlit_morning", "moonlit_morning_2", "a_new_path"]
@@ -450,6 +455,8 @@ func playlist() -> Array:
 	var names: Array = []
 	if PLACE_SONGS.has(_place):
 		names = PLACE_SONGS[_place]
+	elif _place.begins_with("arcade:"):
+		names = [_place.substr(7)]       # the one song the cabinet's game asked for, round and round
 	elif _place.begins_with("fest:"):
 		names = [_place.substr(5)]
 	elif _everlight(world.current_area):
@@ -502,7 +509,7 @@ func _resumable(song: String) -> bool:
 
 # Somewhere with its own songs (Bram's, the mines, a flight, the greenhouse by day...) rather than the station's.
 func _has_own_songs() -> bool:
-	if PLACE_SONGS.has(_place) or _place.begins_with("fest:"):
+	if PLACE_SONGS.has(_place) or _place.begins_with("fest:") or _place.begins_with("arcade:"):
 		return true
 	var hour := float(world.minutes) / 60.0
 	return _place == "agri" and hour >= 6.0 and hour < 21.0
@@ -512,9 +519,9 @@ func _place_now() -> String:
 	if world.creator != null and world.creator.open:
 		return "creator"
 	if world.community_game != null and world.community_game.open:
-		var cabinet := "arcade:" + str(world.community_game.kind)
-		if PLACE_SONGS.has(cabinet) and (PLACE_SONGS[cabinet] as Array).any(_exists):
-			return cabinet               # (three in a row at the table has no song: the station's carries on)
+		var song := _arcade_song()
+		if song != "":
+			return "arcade:" + song      # (three in a row at the table has no song: the station's carries on)
 	if world.has_method("festival_song") and world.festival_song() != "":
 		return "fest:" + world.festival_song()        # a festival's own song while you're at it (29 Nov)
 	if world.battle != null and world.battle.open and (PLACE_SONGS["battle"] as Array).any(_exists):
@@ -529,6 +536,19 @@ func _place_now() -> String:
 	if area == "bram" or area == "mess" or area == "top" or area == "lounge" or area == "agri":
 		return area
 	return "station"
+
+
+# The song a cabinet's game wants now ("" for none): Belt Runner has one; The Gloaming Table picks by dealer.
+func _arcade_song() -> String:
+	var cabinet = world.community_game
+	var song := ""
+	if str(cabinet.kind) == "rocks":
+		song = "arcade_belt_runner"
+	elif str(cabinet.kind) == "cards" and cabinet.game != null and cabinet.game.has_method("music"):
+		song = str(cabinet.game.music())
+		if not _exists(song):
+			song = "gloaming_table_main"
+	return song if _exists(song) else ""
 
 
 func _ambient_now() -> String:

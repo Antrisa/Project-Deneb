@@ -307,6 +307,14 @@ func _init(h) -> void:
 	_fresh_run()
 
 
+# The song the table wants (scripts/music_director.gd asks): the heavier version for the cold and dark dealers and
+# for free play, otherwise the two table themes turn about, a dealer each. The song changes with a short fade.
+func music() -> String:
+	if house_broken or dealer in ["thorn_queen", "winter_king", "moth_queen", "spider", "coin_hag"]:
+		return "gloaming_table_boss"
+	return "gloaming_table_main" if round_no % 2 == 1 else "gloaming_table_main_2"
+
+
 func hint() -> String:
 	return "H HIT   S END TURN   D DOUBLE   P SPLIT   1-5 SPELLS   ESC LEAVE"
 
