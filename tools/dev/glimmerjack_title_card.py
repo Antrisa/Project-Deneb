@@ -205,8 +205,17 @@ def build():
     # the picture: a gold frame, the Fae above and the Fool below, split on a 45-degree slant
     fx, fy, fw, fh = 4, 4, HW, 76
     d.rectangle([fx - 1, fy - 1, fx + fw, fy + fh], fill=GOLD_DK)
-    top = fae()
-    bottom = fool().rotate(180)
+    top, bottom = fae(), fool()
+    # finished art (the ChatGPT handoff): art/arcade/title_parts/fae.png and fool.png, 48 x 36 each
+    for name in ("fae", "fool"):
+        path = os.path.join(ROOT, "art", "arcade", "title_parts", name + ".png")
+        if os.path.exists(path):
+            im = Image.open(path).convert("RGBA").resize((HW, HH), Image.NEAREST)
+            if name == "fae":
+                top = im
+            else:
+                bottom = im
+    bottom = bottom.rotate(180)
     pic = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
     pic.paste(top, (0, 0))
     pic.paste(bottom, (0, fh - HH))

@@ -129,6 +129,15 @@ def bevel(a):
 def frame(sid, f):
     col = hexc(COL[sid])
     a = Art(col)
+    painted = os.path.join(ROOT, "art", "arcade", "spell_parts", sid + ".png")
+    if os.path.exists(painted):
+        # finished art (the ChatGPT handoff): the painted strip, with this script's motes, shine sweep and shading over it
+        a.im.paste(Image.open(painted).convert("RGBA").resize((W, H), Image.NEAREST), (0, 0))
+        t = f / FRAMES
+        motes(a, random.Random(sum(map(ord, sid)) + 1), t)
+        shine(a, t if f > 0 else 0.0)
+        bevel(a)
+        return a.im.convert("RGB")
     rnd = random.Random(sum(map(ord, sid)))
     ground(a, sid, rnd)
     t = f / FRAMES                 # 0 .. 7/8: one loop

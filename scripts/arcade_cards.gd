@@ -315,6 +315,7 @@ var title_open := 0.0           # the title screen: seconds since it opened (a s
 var title_skip := false         # clicked before the title landed: show it now
 var title_cards: Array = []
 var title_card: Texture2D = null  # the Fae and the Fool, one double-ended card (tools/dev/glimmerjack_title_card.py)
+var title_art: Dictionary = {}  # painted title layers from the ChatGPT handoff (art/arcade/title/), null where not back yet
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
 # anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
@@ -1302,6 +1303,9 @@ func _draw_title(area: Rect2) -> void:
 		title_cards = [_card(1, 0), _card(13, 1), _card(12, 2), _card(11, 3), _card(1, 2)]
 	if title_card == null:
 		title_card = _texture("res://art/arcade/title_card.png")
+	if title_art.is_empty():
+		for part_ in ["sky", "hill", "trees_back", "trees_front", "logo"]:
+			title_art[part_] = _texture("res://art/arcade/title/%s.png" % part_)
 	# the camera: a slow push in towards the hollow hill's door over the wind-up (each layer by its own depth)
 	var zoom := 1.0 + 0.22 * pow(build, 1.5)
 	var hill_y := area.end.y - 62.0
@@ -1322,6 +1326,8 @@ func _draw_title(area: Rect2) -> void:
 		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(4.0 * (1.0 - hit_age / 0.35))
 	# the sky: night violet, a dusk glow low down that rises with the build
 	cv.draw_rect(area, Color("#08060f"))
+	if title_art["sky"] != null:
+		cv.draw_texture_rect(title_art["sky"], area, false, Color(1, 1, 1, 0.2 + 0.8 * dawn))
 	var glow := (0.15 + 0.55 * build) * dawn + 0.35 * after + (0.15 if landed else 0.0)
 	for k in 16:
 		var h := area.size.y / 16.0
@@ -1391,9 +1397,14 @@ func _draw_title(area: Rect2) -> void:
 		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)]), Color(0.94, 0.8, 0.38, pa), 1.0)
 	# far off: the hollow hill, where the Fair Folk keep their casino, its door lit and windows glowing
 	_cam(door_at, 1.0 + (zoom - 1.0) * 0.5, shake * 0.5)
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 170, hill_y + 40), Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74),
-		Vector2(hx + 30, hill_y - 70), Vector2(hx + 100, hill_y - 40), Vector2(hx + 180, hill_y + 40)]), Color("#1d1234"))
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74), Vector2(hx - 20, hill_y - 66), Vector2(hx - 76, hill_y - 44)]), Color("#2a1c48"))
+	var hill_tex: Texture2D = title_art["hill"]
+	if hill_tex != null:
+		# painted: its door (bottom middle, a fifth of the way up) set where the drawn door stands
+		var hw_ := 300.0
+		var hh_ := hw_ * hill_tex.get_height() / hill_tex.get_width()
+		cv.draw_texture_rect(hill_tex, Rect2(hx - hw_ / 2.0, hill_y - 12.0 + 0.2 * hh_ - hh_, hw_, hh_), false, Color(1, 1, 1, 0.3 + 0.7 * dawn))
+	else:
+		_draw_hill(hx, hill_y)
 	var door := minf(1.0, (0.5 + 0.5 * build) * dawn + 0.4 * after + door_open)
 	var dw := 4.0 + 5.0 * door_open
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
@@ -1406,7 +1417,7 @@ func _draw_title(area: Rect2) -> void:
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - dw, hill_y - 16), Vector2(hx + dw, hill_y - 16), Vector2(hx + 40, hill_y - 170), Vector2(hx - 70, hill_y - 170)]),
 			Color(1.0, 0.82, 0.5, 0.07 * door_open))
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 10, hill_y - 6), Vector2(hx + 10, hill_y - 6), Vector2(hx + 22, hill_y + 4), Vector2(hx - 22, hill_y + 4)]), Color(1.0, 0.78, 0.4, door * 0.25))
-	for wnd in [Vector2(-34, -30), Vector2(26, -36), Vector2(52, -22)]:
+	for wnd in ([] if hill_tex != null else [Vector2(-34, -30), Vector2(26, -36), Vector2(52, -22)]):
 		var fl := 0.6 + 0.4 * sin(t * 2.3 + wnd.x)
 		cv.draw_rect(Rect2(hx + wnd.x, hill_y + wnd.y, 2, 3), Color(1.0, 0.85, 0.5, door * fl))
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1431,6 +1442,17 @@ func _draw_title(area: Rect2) -> void:
 	# the wood's edge: two rows of angular trees and toadstools, the far one paler
 	for row in 2:
 		_cam(door_at, 1.0 + (zoom - 1.0) * (0.8 if row == 0 else 1.4), shake)
+		var strip: Texture2D = title_art["trees_back" if row == 0 else "trees_front"]
+		if strip != null:
+			# painted: the strip laid along the bottom, repeated across
+			var sw_ := area.size.x
+			var sh_ := sw_ * strip.get_height() / strip.get_width()
+			var sx_ := area.position.x - 60.0
+			while sx_ < area.end.x + 60.0:
+				cv.draw_texture_rect(strip, Rect2(sx_, area.end.y + (10.0 if row == 0 else 26.0) - sh_, sw_, sh_), false)
+				sx_ += sw_
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
 		var col := Color("#1a1030") if row == 0 else Color("#0c0818")
 		var base := area.end.y - (34.0 if row == 0 else 14.0)
 		var x := area.position.x - 60.0
@@ -1568,9 +1590,19 @@ func _draw_title(area: Rect2) -> void:
 	# up the scale; then a ripple runs along it now and then
 	var w: float = host.width(TITLE_WORD, "strong")
 	var top := c.y + 40.0
-	cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(2.0, 2.0))
+	var logo: Texture2D = title_art["logo"]
+	if logo != null:
+		# painted: the whole name drops in on the beat with a bounce (the letter chimes still play)
+		var lw := minf(280.0, 64.0 * logo.get_width() / logo.get_height())
+		var lh := lw * logo.get_height() / logo.get_width()
+		var dt := hit_age - TITLE_LETTERS
+		var fall := clampf((dt + 0.25) / 0.25, 0.0, 1.0)
+		var dy := -80.0 * (1.0 - fall) * (1.0 - fall) - (6.0 * sin(clampf(dt / 0.3, 0.0, 1.0) * PI) if dt > 0.0 else 0.0)
+		if dt > -0.25:
+			cv.draw_texture_rect(logo, Rect2(c.x - lw / 2.0 + shake.x, top - lh / 2.0 + dy + shake.y, lw, lh), false)
+		w = lw / 2.0
 	var x := -w / 2.0
-	for i in TITLE_WORD.length():
+	for i in (0 if logo != null else TITLE_WORD.length()):
 		var ch := TITLE_WORD.substr(i, 1)
 		var drop_t := hit_age - (TITLE_LETTERS + i * TITLE_BEAT * 0.25)
 		if drop_t < -0.18:
@@ -1600,6 +1632,14 @@ func _draw_title(area: Rect2) -> void:
 		if best > 0:
 			host.txt_c(c.x, area.end.y - 12, "Best: %d dealer%s outlasted" % [best, "" if best == 1 else "s"], "label", Color("#c6badf", fade * 0.8))
 	_draw_fx()
+
+
+# The hollow hill, drawn (until a painted one comes back from the handoff).
+func _draw_hill(hx: float, hill_y: float) -> void:
+	var cv: CanvasItem = host.canvas
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 170, hill_y + 40), Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74),
+		Vector2(hx + 30, hill_y - 70), Vector2(hx + 100, hill_y - 40), Vector2(hx + 180, hill_y + 40)]), Color("#1d1234"))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74), Vector2(hx - 20, hill_y - 66), Vector2(hx - 76, hill_y - 44)]), Color("#2a1c48"))
 
 
 # Draw what follows as seen by the title's camera: pushed in by `s` about `pivot` (a layer's depth sets its push).

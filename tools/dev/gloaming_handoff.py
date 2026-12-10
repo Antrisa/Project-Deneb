@@ -1,4 +1,5 @@
-"""The Gloaming Table: the ChatGPT art handoff (9 Dec 2026). Zachary: "art needs some work" (the playing cards, the
+"""Glimmerjack (The Gloaming Table): the ChatGPT art handoff (9 Dec 2026; the title, two-faced courts and spell
+strips added 10 Dec: Zachary, "make a handoff for intro and rest of game art"). Zachary: "art needs some work" (the playing cards, the
 patron pictures, the spell and shop tiles), to be made both ways: a better stand-in pass now, and this pack for
 the finished art.
 
@@ -45,6 +46,7 @@ STYLE = (
     "The setting is a Fae casino in a twilight forest: deep purples, fairy gold, lantern light."
 )
 COURTS = ["Spring", "Summer", "Autumn", "Winter"]
+SKIES = ["pale spring green with pink blossom drifting", "warm gold with faint sun rays", "rust orange with falling leaves", "pale ice blue with snow"]
 COURT_LOOK = ["fresh green, a new leaf", "orange and gold, a faceted sun", "red-brown, a turning three-pointed leaf", "ice blue, a six-sided ice crystal"]
 PATRONS = {
     "magpie": "a magpie in profile holding a gold coin in its beak",
@@ -121,7 +123,8 @@ WAGERS = {
 
 def targets():
     """Every picture asked for: [file name, batch, shape to draw, prompt subject, reference file or '']."""
-    test = {"patron_fox", "patron_redcap", "mark_spring", "folk_queen_spring", "card_back", "tile_spell_flip", "tile_pack_charm", "dealer_sorrel"}
+    test = {"patron_fox", "patron_redcap", "mark_spring", "court_top_knave_spring", "court_bottom_knave_spring", "card_back", "tile_spell_flip",
+            "tile_pack_charm", "dealer_sorrel", "title_fae", "title_hill", "spell_flip"}
     out = []
     def add(name, batch, shape, subject, ref):
         out.append([name, "A (test set: check these in the game before the rest)" if name in test else batch, shape, subject, ref])
@@ -131,11 +134,19 @@ def targets():
     for i, court in enumerate(COURTS):
         add("mark_" + court.lower(), "C (card parts)", "One small emblem, centred, on a flat magenta (#FF00FF) ground with nothing else.",
             "The %s court's mark for a playing card, like a suit pip: %s. Bold and simple, readable when very small." % (court, COURT_LOOK[i]), "refs/mark_%s.png" % court.lower())
-    for rank, who, look in [(11, "knave", "a young Fae page in a soft cap with one long feather"), (12, "queen", "a Fae queen with long pale hair and a gold tiara"), (13, "king", "an old Fae king with a white beard and a tall gold crown")]:
+    # the courts are double-ended (10 Dec): a Fae at one end, and at the other a Fool, a Witch or a Goblin
+    half = "A landscape picture, a little wider than tall (6 : 5), filled edge to edge: head and shoulders, facing you, centred, the court's sky behind. One end of a double-ended playing card (the other end is drawn upside down below it)."
+    for rank, who, fae, other in [(11, "knave", "a young Fae page in a soft cap with the court's badge", "a laughing Fool in a three-pointed jester's cap with gold bells, a white ruff, motley in the court's colours"),
+                                  (12, "queen", "a Fae queen with long hair and a gold tiara set with the court's stone", "a Witch with pale green skin, yellow eyes, a hooked nose and a sly grin, a tall bent pointed hat in the court's colour"),
+                                  (13, "king", "an old Fae king with a beard and a crown made in the court's own way", "a Goblin king with olive skin, huge pointed ears, yellow eyes and a toothy grin, a crooked crown of sticks")]:
         for i, court in enumerate(COURTS):
-            add("folk_%s_%s" % (who, court.lower()), "C (card parts)", "Head and shoulders only, facing you, centred, on a flat magenta (#FF00FF) ground with nothing else. Taller than wide (2 : 3).",
-                "The %s of the %s court for a playing card: %s, long pointed ears, dressed in the court's colour (%s)." % (who, court, look, COURT_LOOK[i].split(",")[0]),
-                "refs/folk_%s_%s.png" % (who, court.lower()))
+            sky = SKIES[i]
+            add("court_top_%s_%s" % (who, court.lower()), "I (two-faced courts)", half,
+                "The %s of the %s court, the Fae end: %s, long pointed ears, dressed in the court's colour (%s). Sky: %s." % (who, court, fae, COURT_LOOK[i].split(",")[0], sky),
+                "refs/court_top_%s_%s.png" % (who, court.lower()))
+            add("court_bottom_%s_%s" % (who, court.lower()), "I (two-faced courts)", half,
+                "The %s of the %s court, the other end: %s. Sky: %s, but dusk-dark, with a faint diamond lattice." % (who, court, other, sky),
+                "refs/court_bottom_%s_%s.png" % (who, court.lower()))
     add("card_back", "C (card parts)", "The whole back of one playing card, upright (5 : 7), filled edge to edge, its four corners cut at 45 degrees.",
         "The back of a Fae casino's playing cards: deep violet, a lattice of small diamonds, a gold four-pointed star in the middle inside a diamond frame.", "refs/card_back.png")
     wide = "A wide landscape picture (2 : 1), filled edge to edge, the subject in the middle on a dark twilight ground."
@@ -148,6 +159,25 @@ def targets():
     for wid, look in WAGERS.items():
         add("tile_wager_" + wid, "F (packs, wagers, the purse)", wide, "A side bet's picture: an eight-sided gambling chip in mint green, and beside it %s." % look, "")
     add("tile_gold", "F (packs, wagers, the purse)", wide, "A small leather purse spilling fairy gold coins (coins drawn as short stacks and diamonds, not circles).", "")
+    # the title screen (10 Dec): the double card's two ends, the logo, and the scene in layers
+    add("title_fae", "H (the title screen)", "A landscape picture (4 : 3), filled edge to edge: head and chest, facing you.",
+        "The Fae end of the title's double-ended jack card: a sly Fae with pointed ears, lilac hair, a crown of gold thorns with a green stone, gossamer wings, a blue gown with a gold collar, holding up a gold coin (eight-sided). A dusk-violet starry sky behind.", "refs/title_fae.png")
+    add("title_fool", "H (the title screen)", "A landscape picture (4 : 3), filled edge to edge: head and chest, facing you.",
+        "The Fool end of the title's double-ended jack card: a laughing Fool, eyes squeezed shut, a three-pointed jester's cap (red, green, red) with gold bells, a white ruff, red and green motley, holding a fan of playing cards. A warm red lamp-lit ground with a faint harlequin diamond lattice.", "refs/title_fool.png")
+    add("title_logo", "H (the title screen)", "The logo alone, centred, on a flat magenta (#FF00FF) ground with nothing else. Very wide (about 4 : 1).",
+        "A game logo: the word GLIMMERJACK in chunky gold pixel letters, a dark outline and a violet drop shadow, a small four-pointed sparkle on the J. Letters faceted (straight and 45-degree edges, no round letter shapes). THIS picture is the one exception to the no-text rule: it is the word GLIMMERJACK, spelled exactly.", "")
+    add("title_sky", "H (the title screen)", "A wide landscape picture (16 : 9), filled edge to edge. Sky only: no ground, no trees, no hill (those are separate layers).",
+        "The night sky over a Fae forest: deep violet at the top to a dusky rose glow at the bottom, many small stars, two faint slanted bands of aurora light.", "look/title_now.png")
+    add("title_hill", "H (the title screen)", "The hill alone, on a flat magenta (#FF00FF) ground with nothing else. Wide (5 : 2).",
+        "A hollow Fae hill seen from far off, where the Fair Folk keep their casino: a grassy mound (faceted, no curves), dark violet with soft rim light, a small pointed doorway at the bottom middle about a fifth of the way up from its base, three tiny lit windows.", "look/title_now.png")
+    add("title_trees_back", "H (the title screen)", "A very wide strip (4 : 1) on a flat magenta (#FF00FF) ground: the trees stand along the bottom edge, the magenta above them. The left and right edges should join when the strip is repeated.",
+        "The far edge of a Fae wood at night: pointed pine trees and a few toadstools in silhouette, dark violet, a little rim light from the sky.", "look/title_now.png")
+    add("title_trees_front", "H (the title screen)", "A very wide strip (4 : 1) on a flat magenta (#FF00FF) ground: the trees stand along the bottom edge, the magenta above them. The left and right edges should join when the strip is repeated.",
+        "The near edge of a Fae wood at night: bigger, darker pointed pine trees and toadstools in silhouette, two of the toadstools glowing faintly violet.", "look/title_now.png")
+    # the spells' strips (10 Dec): the background each spell button shows behind its name
+    for sid, look in SPELLS.items():
+        add("spell_" + sid, "J (spell strips)", "A very wide strip (7 : 1), filled edge to edge. Keep the left two thirds dark and quiet (the spell's name is written there in light letters); the detail and the light go on the right.",
+            "An abstract, magical background for the spell %s: %s." % (sid.capitalize(), look), "refs/spell_%s.png" % sid)
     for did, look in DEALERS.items():
         add("dealer_" + did, "G (the dealers)", "One figure from the waist up, facing you squarely, upright, wings (if any) spread wide to both sides, arms down at the sides and cut off at the bottom edge. Centred, on a flat magenta (#FF00FF) ground with nothing else: no table, no cards, no background.",
             "The dealer at a Fae casino table: %s. Long pointed ears. A calm, closed-mouth smile and open eyes." % look, "refs/dealer_%s.png" % did)
@@ -181,14 +211,23 @@ def refs():
         im = Image.new("RGBA", (21, 21), (0, 0, 0, 0)); cards.mark(ImageDraw.Draw(im), i, 10, 10, 9, cards.INKS[i], False)
         out["refs/mark_%s.png" % court.lower()] = big(im, 16)
         for rank, who in [(11, "knave"), (12, "queen"), (13, "king")]:
-            im = Image.new("RGBA", (19, 27), (0, 0, 0, 0)); cards.folk(ImageDraw.Draw(im), rank, 9, 14, cards.INKS[i], False)
-            out["refs/folk_%s_%s.png" % (who, court.lower())] = big(im, 16)
+            out["refs/court_top_%s_%s.png" % (who, court.lower())] = big(cards._half(rank, i, False), 16)
+            out["refs/court_bottom_%s_%s.png" % (who, court.lower())] = big(cards._other(rank, i, False), 16)
     out["refs/card_back.png"] = big(cards.back(), 12, (20, 16, 36, 255))
     for did in DEALERS:
         fig = Image.open(os.path.join(ARCADE, "gloaming_%s_wings.png" % did)).convert("RGBA")
         fig.alpha_composite(Image.open(os.path.join(ARCADE, "gloaming_%s_dealer.png" % did)).convert("RGBA"))
         out["refs/dealer_%s.png" % did] = big(fig.crop((110, 0, 356, 128)), 4)
         out["look/scene_%s.png" % did] = big(Image.open(os.path.join(ARCADE, "gloaming_%s.png" % did)), 2, (20, 16, 36, 255))
+    import glimmerjack_title_card as tc
+    out["refs/title_fae.png"] = big(tc.fae(), 10)
+    out["refs/title_fool.png"] = big(tc.fool(), 10)
+    look = os.path.join(os.path.dirname(os.path.abspath(__file__)), "handoff_look", "title_now.png")
+    if os.path.exists(look):
+        out["look/title_now.png"] = Image.open(look)
+    for sid in SPELLS:
+        strip = Image.open(os.path.join(ARCADE, "spells", sid + ".png")).crop((0, 0, 132, 19))
+        out["refs/spell_%s.png" % sid] = big(strip, 8, (20, 16, 36, 255))
     sheet = Image.open(os.path.join(ARCADE, "cards.png"))
     out["look/cards_now.png"] = big(sheet, 3, (43, 90, 62, 255))
     return out
@@ -199,9 +238,14 @@ def readme(T):
     for t in T:
         batches.setdefault(t[1], []).append(t[0])
     rows = "\n".join("| %s | %d |" % (b, len(names)) for b, names in sorted(batches.items()))
-    return """# The Gloaming Table: ChatGPT art handoff (9 Dec 2026)
+    return """# Glimmerjack: ChatGPT art handoff (9 Dec 2026, title screen and two-faced courts added 10 Dec)
 
-Zachary: "art needs some work" (the playing cards, the patron pictures, the spell and shop tiles).
+Zachary: "art needs some work" (the playing cards, the patron pictures, the spell and shop tiles), and on 10 Dec: "make a handoff for intro and rest of game art".
+
+New on 10 Dec:
+- **Batch H, the title screen:** the two ends of the Fae-and-Fool title card, the GLIMMERJACK logo, and the scene in layers (sky, the hollow hill, far trees, near trees). The game animates them: the camera pushes in, the cards fly out of the hill's door, the logo drops in on the beat.
+- **Batch I, two-faced courts:** every knave, queen and king is double-ended, a Fae at one end and a Fool, Witch or Goblin at the other. Each end is one picture; the card script turns the second upside down and adds the slant, the frame and the corners.
+- **Batch J, spell strips:** the background behind each spell's name. The game adds the shine sweep and the drifting motes.
 
 The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. This pack is for redrawing it in ChatGPT, one picture at a time. ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures into the game.
 
@@ -237,12 +281,14 @@ The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. Th
 - **It has depth:** three or four tones for each colour, lit from the top left, a dark outline round the subject.
 - **Readable when tiny.** A patron's portrait is shown 30 pixels wide on its card; a court figure is about 17 pixels wide on a playing card. One bold subject, no fine detail that matters.
 - **No text,** letters, numbers, signature or frame.
-- **Card parts are on flat magenta** with nothing else. Patron portraits and tile pictures fill the picture edge to edge on a dark ground.
+- **Card parts, the hill, the trees and the logo are on flat magenta** with nothing else. Patron portraits, tile pictures, court ends, the title card's ends, the sky and the spell strips fill the picture edge to edge.
+- **Tree strips join at the sides** (the game repeats them across the screen).
 - **Size doesn't matter.** The import shrinks every picture to fit.
 
 ## What ChatGPT doesn't draw
 
-- The ranks (A, 2 to 10, J, Q, K), the paper of the cards, the shadow-card versions and the gilt frame: the card script makes those, and lays the marks and figures into all 104 faces.
+- The ranks (A, 2 to 10, J, Q, K), the paper of the cards, the shadow-card versions and the gilt frame: the card script makes those, and lays the marks and court ends into all 104 faces.
+- The title's animation, glow, door light, sigil, lanterns, fireflies, mist and petals: the game draws those over the painted layers.
 - The hall behind each dealer and the table in front of them: those stay the game's own layers, so the dealer can move between them.
 - **Animation frames.** ChatGPT can't keep frames consistent, so it draws each dealer once, standing still. Claude then cuts that picture into the game's layers and redraws the moving pieces from it (see Animations below).
 - The game's effects (sparks, coins, glows, the result stamp).
@@ -281,7 +327,11 @@ For each picture it removes the magenta, crops to the subject, shrinks it to the
 | Picture | Goes to | Size |
 |---|---|---|
 | `patron_<id>.png` | `art/arcade/patrons/<id>_big.png` and `<id>.png` | 60 x 52 and 30 x 26 |
-| `mark_<court>.png`, `folk_<who>_<court>.png`, `card_back.png` | `art/arcade/card_parts/`, then the card sheet `art/arcade/cards.png` is rebuilt | marks up to 17 x 19, figures 17 x 25, the back 30 x 42 |
+| `mark_<court>.png`, `card_back.png` | `art/arcade/card_parts/`, then the card sheet `art/arcade/cards.png` is rebuilt | marks up to 17 x 19, the back 30 x 42 |
+| `court_top_<who>_<court>.png`, `court_bottom_<who>_<court>.png` | `art/arcade/card_parts/court_<end>_<rank>_<court>.png`, then the card sheet is rebuilt | 24 x 20 each end |
+| `title_fae.png`, `title_fool.png` | `art/arcade/title_parts/`, then `art/arcade/title_card.png` is rebuilt | 48 x 36 each end |
+| `title_sky.png`, `title_hill.png`, `title_trees_back.png`, `title_trees_front.png`, `title_logo.png` | `art/arcade/title/` | the sky 636 x 336, the hill 300 wide, trees 636 wide, the logo up to 280 x 70 |
+| `spell_<id>.png` | `art/arcade/spell_parts/`, then the 24-frame spell sheets are rebuilt | 132 x 19 |
 | `tile_<kind>_<id>.png` | `art/arcade/tiles/<kind>_<id>.png` | 118 x 58 |
 | `dealer_<id>.png` | `art/arcade/gloaming_<id>_dealer.png` (fitted where the stand-in figure and its wings stand) | within the 466 x 319 scene |
 
@@ -294,7 +344,7 @@ It lists what hasn't come back yet. Anything not returned keeps its stand-in.
 
 
 def prompts(T):
-    out = ["# The Gloaming Table: prompts\n", "Attach `palette/gloaming_palette.png` to every prompt, and the reference where one is named. Save each picture under its heading's name in `returns/`.\n"]
+    out = ["# Glimmerjack: prompts\n", "Attach `palette/gloaming_palette.png` to every prompt, and the reference where one is named. Save each picture under its heading's name in `returns/`.\n"]
     batches = {}
     for t in T:
         batches.setdefault(t[1], []).append(t)
@@ -357,7 +407,8 @@ def bring_in(folder):
     import subprocess
     T = targets()
     done, missing = [], []
-    for sub in ("patrons", "card_parts", "tiles"):
+    redo_title = redo_spells = False
+    for sub in ("patrons", "card_parts", "tiles", "title", "title_parts", "spell_parts"):
         os.makedirs(os.path.join(ARCADE, sub), exist_ok=True)
     for name, _, _, _, _ in T:
         path = os.path.join(folder, name + ".png")
@@ -373,10 +424,28 @@ def bring_in(folder):
         elif name.startswith("mark_"):
             part = cut_magenta(im); part.thumbnail((96, 96), Image.LANCZOS)
             snap(part).save(os.path.join(ARCADE, "card_parts", "mark_%d.png" % [c.lower() for c in COURTS].index(name[5:])))
-        elif name.startswith("folk_"):
-            _, who, court = name.split("_")
-            part = cut_magenta(im); part.thumbnail((76, 108), Image.LANCZOS)
-            snap(part).save(os.path.join(ARCADE, "card_parts", "folk_%d_%d.png" % ({"knave": 11, "queen": 12, "king": 13}[who], [c.lower() for c in COURTS].index(court))))
+        elif name.startswith("court_"):
+            _, end, who, court = name.split("_")
+            snap(cover(im, 24, 20)).save(os.path.join(ARCADE, "card_parts", "court_%s_%d_%d.png" % (end, {"knave": 11, "queen": 12, "king": 13}[who], [c.lower() for c in COURTS].index(court))))
+        elif name in ("title_fae", "title_fool"):
+            snap(cover(im, 48, 36)).save(os.path.join(ARCADE, "title_parts", name[6:] + ".png"))
+            redo_title = True
+        elif name == "title_sky":
+            cover(im, 636, 336).convert("RGB").save(os.path.join(ARCADE, "title", "sky.png"))
+        elif name == "title_logo":
+            part = cut_magenta(im); part.thumbnail((280, 70), Image.LANCZOS)
+            snap(part).save(os.path.join(ARCADE, "title", "logo.png"))
+        elif name == "title_hill":
+            part = cut_magenta(im)
+            part = part.resize((300, max(1, round(300 * part.height / part.width))), Image.LANCZOS)
+            snap(part).save(os.path.join(ARCADE, "title", "hill.png"))
+        elif name.startswith("title_trees_"):
+            part = cut_magenta(im)
+            part = part.resize((636, max(1, round(636 * part.height / part.width))), Image.LANCZOS)
+            snap(part).save(os.path.join(ARCADE, "title", name[6:] + ".png"))
+        elif name.startswith("spell_"):
+            snap(cover(im, 132, 19)).save(os.path.join(ARCADE, "spell_parts", name[6:] + ".png"))
+            redo_spells = True
         elif name.startswith("dealer_"):
             did = name[7:]
             old = Image.open(os.path.join(ARCADE, "gloaming_%s_wings.png" % did)).convert("RGBA")
@@ -403,7 +472,12 @@ def bring_in(folder):
         else:
             snap(cover(im, 118, 58)).save(os.path.join(ARCADE, "tiles", name[5:] + ".png"))
         done.append(name)
-    subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "gloaming_card_art.py"), os.path.join(ARCADE, "cards.png")], check=True)
+    here = os.path.dirname(os.path.abspath(__file__))
+    subprocess.run([sys.executable, "-I", os.path.join(here, "gloaming_card_art.py"), os.path.join(ARCADE, "cards.png")], check=True)
+    if redo_title:
+        subprocess.run([sys.executable, "-I", os.path.join(here, "glimmerjack_title_card.py")], check=True)
+    if redo_spells:
+        subprocess.run([sys.executable, "-I", os.path.join(here, "gloaming_spell_art.py")], check=True)
     print("brought in %d of %d pictures" % (len(done), len(T)))
     if missing:
         print("not returned yet (these keep their stand-ins): " + ", ".join(missing))
@@ -413,4 +487,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "import":
         bring_in(sys.argv[2])
     else:
-        pack(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "Gloaming_Table_ChatGPT_Art_Handoff.zip"))
+        pack(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "Glimmerjack_ChatGPT_Art_Handoff.zip"))

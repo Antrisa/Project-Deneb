@@ -193,8 +193,26 @@ def _outline(layer):
         px[q] = INKD
 
 
+def _painted(name, shadow):
+    """A painted court half from the ChatGPT handoff (art/arcade/card_parts/<name>.png, 24 x 20), dimmed for shadow."""
+    im = part(name)
+    if im is None:
+        return None
+    im = im.resize((24, 20), Image.NEAREST)
+    if shadow:
+        px = im.load()
+        for y in range(20):
+            for x in range(24):
+                r_, g_, b_, a_ = px[x, y]
+                px[x, y] = (int(r_ * 0.5 + 30), int(g_ * 0.42 + 20), int(b_ * 0.5 + 52), a_)
+    return im
+
+
 def _half(rank, suit, shadow):
     """One end of a court card: 24 x 20, the figure from the chest up."""
+    got = _painted("court_top_%d_%d" % (rank, suit), shadow)
+    if got is not None:
+        return got
     L = COURT_LOOK[suit]
     ink = INKS[suit]
     hw, hh = 24, 20
@@ -297,6 +315,9 @@ def _other(rank, suit, shadow):
     """The card's other end (10 Dec; Zachary: "they should all have a fae/fool or something along those lines, two
     faces"): under the knave a Fool, under the queen a Witch, under the king a Goblin, in the same court's colours,
     on a dusk-dark sky."""
+    got = _painted("court_bottom_%d_%d" % (rank, suit), shadow)
+    if got is not None:
+        return got
     L = COURT_LOOK[suit]
     ink = INKS[suit]
     hw, hh = 24, 20
@@ -437,7 +458,7 @@ def court(rank, suit, shadow):
 
 
 def face(rank, suit, shadow):
-    if rank >= 11 and part("folk_%d_%d" % (rank, suit)) is None:
+    if rank >= 11:
         return court(rank, suit, shadow)                  # the double-ended courts (10 Dec)
     im = paper(shadow); d = ImageDraw.Draw(im)
     ink = mix(INKS[suit], "#ffffff", 0.45) if shadow else hexc(INKS[suit])
