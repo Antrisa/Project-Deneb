@@ -566,9 +566,10 @@ func _ambient_now() -> String:
 	var place := _place_now()
 	if place == "creator":
 		return ""
-	# The Gloaming Table (10 Dec): the fae casino's room under its music, far-off voices, a hearth, glass chimes.
+	# Glimmerjack (The Gloaming Table): no room bed under its music. Its far-off voices droned against the Suno theme
+	# (Zachary, 10 Dec: "this deep ahhhhh ahhhh voice like sound in the backgorund ... please remove").
 	if world.community_game != null and world.community_game.open and str(world.community_game.kind) == "cards":
-		return "amb_gloaming"
+		return ""
 	# The Reliquary, the Custodians' screen: its own slow glow of glass tones while it's open (30 Nov, Zachary:
 	# "some magical ambiance for the relics"), in place of wherever you're standing.
 	if world.datapad != null and world.datapad.pad != null and str(world.datapad.pad.page) == "Relics":
