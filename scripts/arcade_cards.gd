@@ -1542,7 +1542,8 @@ func _draw_title(area: Rect2) -> void:
 				pull = 1.0 - out_
 			var fp := Vector2(fx_, fy_).lerp(ring, pull)
 			cv.draw_rect(Rect2(fp.x, fp.y, 1 if tr > 0 else 2, 1 if tr > 0 else 2), Color(0.85, 1.0, 0.6, minf(1.0, br + pull * 0.4)))
-	_draw_gate(c + shake, t, hit_age, landed)
+	if t >= TITLE_PORTAL:
+		_draw_gate(c + shake, t, hit_age, landed)       # (before then the way in draws it, over the dark)
 	# the cards: each flies in on its beat and circles the sigil, quicker as the build goes; on the hit, out to a fan
 	var n := title_cards.size()
 	var spin_all := 0.35 * t + 1.2 * TITLE_HIT * pow(build, 6.0)
@@ -1704,10 +1705,11 @@ func _frame(c: Vector2, fr: float, col: Color, a: float, width: float, seed_: in
 # the other world's light and beats with the music; each card comes out of it, opening it a moment; on the hit it
 # blows open, frames rushing out the way they did as you came in; after, it sits behind the title, breathing.
 func _draw_gate(c: Vector2, t: float, hit_age: float, landed: bool) -> void:
-	if t < TITLE_PORTAL - 0.2:
-		return
+	# (Zachary, 10 Dec: "maybe that purple prism in the middle is always there", so the screen is never empty: it is
+	# the first thing you see, in the dark, and the way in opens round it)
 	var cv: CanvasItem = host.canvas
-	var come := clampf((t - TITLE_PORTAL + 0.2) / 0.6, 0.0, 1.0)
+	var come := clampf((t - 0.2) / 1.6, 0.0, 1.0)
+	come = come * come * (3.0 - 2.0 * come)
 	var pulse := _swell(t) * 0.7
 	var open_ := 0.0
 	for i in 6:
@@ -1723,6 +1725,8 @@ func _draw_gate(c: Vector2, t: float, hit_age: float, landed: bool) -> void:
 			for j in 5:
 				var z := hit_age / 2.0 + float(j) * 0.12
 				_frame(c, gr + pow(z, 1.6) * 520.0, Color("#f0cc60") if j % 2 == 0 else Color("#b995e8"), (1.0 - hit_age / 2.0) * 0.9, 2.0, j)
+	if gr < 1.0:
+		return
 	# the light of the other world inside, layered from violet out to a pale core
 	for k in 4:
 		var rr := gr * (1.0 - 0.22 * k)
@@ -1775,13 +1779,8 @@ func _draw_portal(area: Rect2, c: Vector2, t: float) -> void:
 	cv.draw_polyline(PackedVector2Array([tp, rp, bp, lp, tp]), rim, 1.0)
 	var g := r + 3.0
 	cv.draw_polyline(PackedVector2Array([c + Vector2(0, -g), c + Vector2(g, 0), c + Vector2(0, g), c + Vector2(-g, 0), c + Vector2(0, -g)]), Color(0.72, 0.55, 1.0, (0.12 + 0.15 * swell) * fade_in), 3.0)
-	# the spark before anything opens
-	if t < 2.5:
-		var sp := clampf(t / 0.8, 0.0, 1.0) * (1.0 - clampf((t - 1.8) / 0.7, 0.0, 1.0))
-		var sk := 2.5 + 0.8 * sin(t * 2.0)
-		cv.draw_line(c + Vector2(-sk * 3.0, 0), c + Vector2(sk * 3.0, 0), Color(1, 0.95, 0.8, sp), 1.0)
-		cv.draw_line(c + Vector2(0, -sk * 3.0), c + Vector2(0, sk * 3.0), Color(1, 0.95, 0.8, sp), 1.0)
-		cv.draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, sp))
+	# the prism in the middle, there from the start: the way in opens round it
+	_draw_gate(c, t, t - TITLE_HIT, false)
 
 
 # The music's swell at time t, smooth: brightest on each beat (as hard as that beat hits), easing away between.
