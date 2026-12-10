@@ -222,6 +222,10 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", "sh_dart", "sh_shield", "sh_hull", "sh_hit",
 	"sh_miss", "sh_explode", "sh_fire", "sh_alarm", "sh_vent", "sh_fold", "sh_ready", "sh_blaster", "sh_pod", "sh_door"]
 # Nightfall's creatures (29 Nov, enemy.gd VOICES): pooled like the ship sounds, so a pack of crawlers can all be heard.
+# The Gloaming Table's own sounds (9 Dec, tools/dev/gloaming_sounds.py; stand-ins): a few players each, so cards and
+# coins can overlap.
+const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", "gt_win", "gt_twentyone", "gt_lose", "gt_bust", "gt_push",
+	"gt_stamp", "gt_spell", "gt_ward", "gt_shatter", "gt_talk", "gt_shop", "gt_buy", "gt_pack", "gt_house", "gt_over", "gt_minus21"]
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
 	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 
@@ -6099,11 +6103,11 @@ func _apply_volume(which: String) -> void:
 
 func _setup_sounds() -> void:
 	_setup_buses()
-	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS:
+	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS + ARCADE_SOUNDS:
 		var stream = _sound_stream(sound_name)
 		if stream == null:
 			continue                    # no file yet: sfx() of this name stays quiet
-		if SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name):
+		if SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name) or ARCADE_SOUNDS.has(sound_name):
 			var pool: Array = []        # a few players, so quick repeats in a fight overlap
 			for k in 3:
 				var sp := AudioStreamPlayer.new()

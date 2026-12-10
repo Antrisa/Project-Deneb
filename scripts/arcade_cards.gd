@@ -509,6 +509,7 @@ func _bet(i: int) -> void:
 			return
 		b = gold                         # all you have
 	stake = b
+	host.sfx("gt_chip")
 	_deal()
 
 
@@ -560,7 +561,7 @@ func _draw_mine() -> void:
 		pile = deck.duplicate(true)
 		pile.shuffle()
 	_take(pile.pop_back())
-	host.sfx("page_turn", rng.randf_range(1.0, 1.15), -6.0)
+	host.sfx("gt_card", rng.randf_range(1.0, 1.15), -4.0)
 
 
 # A card comes into your hand. A die card rolls, and waits for you to pick one die or both.
@@ -608,7 +609,7 @@ func _draw_theirs() -> void:
 	theirs.append(c)
 	dip_t = 0.14
 	born[int(c["id"])] = clock
-	host.sfx("page_turn", rng.randf_range(0.85, 1.0), -6.0)
+	host.sfx("gt_card", rng.randf_range(0.82, 0.95), -4.0)
 	if not (hidden and theirs.size() == 2):          # (her hidden card pricks when it's turned up)
 		_thorn(c)
 
@@ -638,14 +639,14 @@ func _run(action: String) -> void:
 		"g":
 			glam_extra = [house.pop_back()]
 			born[int(glam_extra[0]["id"])] = clock
-			host.sfx("page_turn", 0.9, -6.0)
+			host.sfx("gt_card", 0.9, -4.0)
 		"swap":
 			pick_later.erase(mine[0])
 			mine[0] = house.pop_back()
 			born[int(mine[0]["id"])] = clock
 			_sparks(_hand_at() + Vector2(-17, 0), 10, Color("#c9c2e8"))
 			message = "The Changeling swaps your first card."
-			host.sfx("page_turn", 0.7, -4.0)
+			host.sfx("gt_flip", 0.8, -2.0)
 		"check":
 			if not pick_later.is_empty():
 				_ask_pick(pick_later.pop_front())            # the deal's picks first, one at a time, then back here
@@ -667,7 +668,7 @@ func _run(action: String) -> void:
 			flip_at = clock
 			if theirs.size() > 1:
 				_thorn(theirs[1])
-			host.sfx("page_turn", 0.8, -6.0)
+			host.sfx("gt_flip", 1.0, -2.0)
 			queue.append([0.45, "step"])
 		"step":
 			var dl := _dealer_limit()
@@ -781,6 +782,9 @@ func _talk(what: String) -> void:
 		return
 	said = str(lines[_rand(lines.size())])
 	said_t = 4.0
+	# their voice: the same few syllables, pitched for each dealer
+	host.sfx("gt_talk", float({"sorrel": 1.25, "thorn_queen": 1.0, "winter_king": 0.68, "glamourer": 1.12, "puck": 1.45, "moth_queen": 0.95,
+		"piper": 0.82, "spider": 0.9, "coin_hag": 0.74, "changeling": 1.05}.get(dealer, 1.0)) * rng.randf_range(0.97, 1.03), -3.0)
 
 
 func _finish() -> void:
@@ -847,6 +851,11 @@ func _react(how: String, word: String, col: Color) -> void:
 	hand_fx_at = clock
 	stamp = word
 	stamp_col = col
+	host.sfx("gt_stamp", 1.0, -4.0)
+	if word == "TWENTY-ONE!":
+		host.sfx("gt_twentyone")
+	elif word != "MINUS 21!":
+		host.sfx("gt_" + how)            # gt_win, gt_lose, gt_bust or gt_push
 	games_played += 1
 	if how == "win":
 		games_won += 1
@@ -872,7 +881,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			_sparks(_hand_at(), 40, Color("#b995e8"), 130.0)
 			_sparks(_hand_at(), 20, Color("#f0cc60"), 90.0)
 			host.best["minus21"] = int(host.best.get("minus21", 0)) + 1
-			host.sfx("fest_fanfare")
+			host.sfx("gt_minus21")
 			said = "Minus twenty-one? In all my years..."
 			said_t = 5.0
 		if doubled and has("redcap"):
@@ -903,7 +912,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			flash_col = Color("#f0cc60")
 		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
-		host.sfx("coin")
+		host.sfx("gt_coins")
 	elif how == "lose":
 		var cost: int = stake
 		if (bust and has("thorn")) or hag_took == "thorn":
@@ -915,12 +924,12 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if warded:
 			message = "%s  The ward holds: it costs nothing." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
-			host.sfx("sh_shield", 1.1, -6.0)
+			host.sfx("gt_ward", 1.1, -4.0)
 		elif has("owl") and not owl_used:
 			owl_used = true
 			message = "%s  The Owl covers it." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
-			host.sfx("sh_shield", 1.1, -6.0)
+			host.sfx("gt_ward", 1.1, -4.0)
 		else:
 			cost = mini(cost, gold)
 			gold -= cost
@@ -929,7 +938,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			_word(_hand_at() + Vector2(0, -34), "-%d" % cost, Color("#e0607a"))
 			_coins(side_at.position + Vector2(16, 24), felt_at.position + Vector2(107, 146), clampi(cost, 2, 8))
 			message = "%s  -%d gold" % [why, cost]
-			host.sfx("deny")
+			host.sfx("gt_chip", 0.7, -6.0)
 	else:
 		message = why
 
@@ -949,7 +958,7 @@ func _settle_end() -> void:
 		gold = 0
 		phase = "over"
 		new_best = host.record(rounds_done)
-		host.sfx("lose_sting")
+		host.sfx("gt_over")
 
 
 # ---------------------------------------------------------------- wagers
@@ -971,7 +980,7 @@ func _wager_settle(hit: bool) -> String:
 		gold += win
 		_sparks(_hand_at() + Vector2(-70, 0), 14, Color("#7fd6b4"), 90.0)
 		_coins(_hand_at() + Vector2(-70, 0), side_at.position + Vector2(16, 24), clampi(win, 3, 10))
-		host.sfx("coin", 1.2)
+		host.sfx("gt_coins", 1.2)
 		return "%s pays +%d." % [called, win]
 	if has("crow") and not crow_used:
 		crow_used = true
@@ -1020,7 +1029,7 @@ func _advance() -> void:
 		gold += sweep_gold
 		resume_to = "enter_shop"
 		phase = "sweep"
-		host.sfx("fest_fanfare")
+		host.sfx("gt_house", 1.12)
 	elif dealer_stack <= 0 or game_no >= GAMES:
 		_enter_shop()
 	else:
@@ -1146,7 +1155,7 @@ func _split() -> void:
 	split_wait = [mine.pop_back()]
 	peeked = false
 	message = "Split: two hands, %d on each. This is the first." % stake
-	host.sfx("page_turn", 1.2, -4.0)
+	host.sfx("gt_card", 1.2, -2.0)
 	_draw_mine()
 	_bust_check()
 
@@ -1159,6 +1168,7 @@ func _double() -> void:
 		gold -= 1
 	stake *= 2
 	doubled = true
+	host.sfx("gt_chip", 1.1)
 	_sparks(_hand_at() + Vector2(-60, 0), 8, Color("#f0cc60"))
 	_draw_mine()
 	_bust_check()                        # (a double no longer ends your turn: you may still cast, then end it)
@@ -1210,7 +1220,7 @@ func _cast(id: String) -> void:
 				return
 			glimpsed = true
 	_act()
-	host.sfx("relic_place", 1.2, -4.0)
+	host.sfx("gt_spell", 1.0, -2.0)
 	cast_id = id
 	cast_t = 0.6
 	_sparks(_house_at() if id in ["nudge", "glimpse"] else _hand_at(), 16, Color(str(SPELLS[id][2])), 90.0)
@@ -1218,7 +1228,7 @@ func _cast(id: String) -> void:
 		if rng.randf() < 0.25:
 			_forget(id)
 			message = "The glass seal shatters: %s is gone." % SPELLS[id][0]
-			host.sfx("crate_break", 1.4, -4.0)
+			host.sfx("gt_shatter")
 	else:
 		charges[id] = int(charges[id]) - 1
 	_bust_check()
@@ -1283,7 +1293,7 @@ func _take_reward(i: int) -> void:
 	if phase != "reward" or i < 0 or i >= offers.size():
 		return
 	var o: String = offers[i]
-	host.sfx("perk_pick")
+	host.sfx("gt_buy")
 	if o.begins_with("spell/"):
 		_gain_spell(o.substr(6))
 	elif o.begins_with("charm/"):
@@ -1310,7 +1320,7 @@ func _swap(i: int) -> void:
 	_forget(str(spells[i]))
 	spells.append(swap_new)
 	charges[swap_new] = _uses(swap_new)
-	host.sfx("perk_pick")
+	host.sfx("gt_buy")
 	_resume()
 
 
@@ -1371,7 +1381,7 @@ func _pick(i: int) -> void:
 					deck.remove_at(k)
 					break
 		_: c["suit"] = pick_kind.substr(3).to_int()
-	host.sfx("relic_place", 1.0, -4.0)
+	host.sfx("gt_spell", 0.85, -4.0)
 	_resume()
 
 
@@ -1382,7 +1392,7 @@ func _seal(i: int) -> void:
 	var spent: int = _uses(id) - int(charges.get(id, 0)) if str(seals.get(id, "")) != "glass" else 0
 	seals[id] = "red" if pick_kind == "seal_red" else "glass"
 	charges[id] = maxi(0, _uses(id) - spent)
-	host.sfx("relic_place", 1.0, -4.0)
+	host.sfx("gt_spell", 0.85, -4.0)
 	_resume()
 
 
@@ -1404,7 +1414,7 @@ func _darken(what: String) -> void:
 		seats -= 1
 		max_spells += 1
 	dark.append(what)
-	host.sfx("relic_place", 0.7, -4.0)
+	host.sfx("gt_spell", 0.7, -4.0)
 	_resume()
 
 
@@ -1433,11 +1443,12 @@ func _enter_shop() -> void:
 	message = ""
 	_stock()
 	phase = "shop"
+	host.sfx("gt_shop")
 	if rounds_done >= DEALERS.size() and not house_broken:
 		house_broken = true              # the last of the ten: the win screen, then the market and free play
 		phase = "won"
 		new_best = host.record(rounds_done)
-		host.sfx("fest_fanfare")
+		host.sfx("gt_house")
 
 
 # A reroll costs more with each dealer you've passed, and more again each time you reroll in the same market
@@ -1493,7 +1504,7 @@ func _buy(i: int) -> void:
 	var item: Dictionary = shop_items[i]
 	gold -= int(item["price"])
 	item["sold"] = true
-	host.sfx("coin")
+	host.sfx("gt_buy")
 	if str(item["kind"]) == "patron":
 		patrons.append(str(item["id"]))
 	elif str(item["kind"]) == "wager":
@@ -1522,7 +1533,7 @@ func _open_pack(id: String) -> void:
 			for s in _some(_unknown_spells(), n):
 				pack_choices.append("spell/" + str(s))
 	phase = "pack"
-	host.sfx("letter_open")
+	host.sfx("gt_pack")
 
 
 func _pack_pick(i: int) -> void:
@@ -1535,13 +1546,13 @@ func _pack_pick(i: int) -> void:
 	pack_left -= 1
 	if o.begins_with("patron/"):
 		patrons.append(o.substr(7))
-		host.sfx("perk_pick")
+		host.sfx("gt_buy")
 		_resume()
 	elif o.begins_with("spell/"):
-		host.sfx("perk_pick")
+		host.sfx("gt_buy")
 		_gain_spell(o.substr(6))
 	else:
-		host.sfx("perk_pick")
+		host.sfx("gt_buy")
 		_use_charm(o.substr(6))
 
 
@@ -1566,7 +1577,7 @@ func _sell() -> void:
 		_forget(sell_what.substr(6))
 		gold += SELL_SPELL
 	sell_what = ""
-	host.sfx("coin")
+	host.sfx("gt_coins", 0.9)
 
 
 func _leave_shop() -> void:
@@ -1714,7 +1725,7 @@ func update(delta: float) -> void:
 		dice_t += delta                  # the dice tumble, then wait for your pick: nothing else moves
 		if dice_t >= DICE_ROLL and not dice_landed:
 			dice_landed = true
-			host.sfx("crate_hit", 1.5, -8.0)
+			host.sfx("gt_dice", 1.0, -2.0)
 		return
 	if queue.is_empty():
 		return
