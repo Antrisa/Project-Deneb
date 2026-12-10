@@ -79,7 +79,12 @@ const SONGS := {
 	"gloaming_table_main": ["gloaming_table_main.mp3", -1.0],
 	"gloaming_table_main_2": ["gloaming_table_main_2.mp3", -2.0],
 	"gloaming_table_boss": ["gloaming_table_boss.mp3", -1.8],
+	# 10 Dec: the title's music: four bars of build in front of the main theme, a hit as the title lands
+	# (tools/dev/gloaming_title_music.py). It plays on through the first dealer.
+	"gloaming_table_title": ["gloaming_table_title.mp3", -1.0],
 }
+# Songs that go round from a point past their start (an intro that plays once): seconds.
+const LOOP_FROM := {"gloaming_table_title": 13.44}
 # Scene scores (25 Nov, Zachary: "not the whole songs but the ends fit to the end of each scene"). A cutscene plays
 # the end of a song timed to it: from a starting point, holding on a stretch while the player reads (it loops, whole
 # bars), then jumping on to a cue the scene needs on time: Space Battle's breakdown and last big hit under the FTL
@@ -260,6 +265,8 @@ func _scene_music(mode: String, delta: float) -> void:
 func _stems_wanted() -> bool:
 	if world.community_game == null or not world.community_game.open or str(world.community_game.kind) != "cards":
 		return false
+	if _exists("gloaming_table_main"):
+		return false                     # Zachary's theme (Suno) is in: it plays instead of the stand-in layers
 	if _stem_ok == -1:
 		_stem_ok = 1
 		for i in STEMS.size():
@@ -677,6 +684,8 @@ func _start(song: String) -> void:
 	player.stream = stream
 	player.volume_db = _level(song)
 	var start_at := 0.0
+	if _resume.has(song) and LOOP_FROM.has(song):
+		_resume.erase(song)              # (a song with an intro starts from its start)
 	if _resume.has(song):
 		var saved: Array = _resume[song]
 		if _clock - float(saved[1]) < RESUME_FOR:
@@ -688,10 +697,20 @@ func _start(song: String) -> void:
 	player.play(start_at)
 
 
+# Where a song is (seconds in), if it's the one playing now; -1 if not. The Gloaming Table's title times its
+# animation to its music this way.
+func song_time(song: String) -> float:
+	if _song != song or _state != "playing" or not player.playing:
+		return -1.0
+	return player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+
+
 func _on_finished() -> void:
 	_resume.erase(_song)
 	if _place.begins_with("arcade:") and world.music_on:
 		_start(_song)                    # a cabinet's song goes straight round again
+		if LOOP_FROM.has(_song):
+			player.play(float(LOOP_FROM[_song]))      # (past its intro)
 		return
 	_song = ""
 	_rest()

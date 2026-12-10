@@ -311,6 +311,9 @@ var climb_span := 0.6           # how far the ticks rise over the climb (more fo
 var card_pop: Dictionary = {}   # card id -> when it was called out
 var seat_pop: Dictionary = {}   # patron id -> when it was called out
 var heart_t := 0.0              # the dealer's turn: time to the next heartbeat
+var title_open := 0.0           # the title screen: seconds since it opened (a stand-in clock if there's no music)
+var title_skip := false         # clicked before the title landed: show it now
+var title_cards: Array = []
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
 # anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
@@ -324,17 +327,25 @@ func _init(h) -> void:
 	host = h
 	rng.randomize()
 	_fresh_run()
+	phase = "title"                      # the title screen first, each time the cabinet is opened (10 Dec)
+	title_open = 0.0
 
 
 # The song the table wants (scripts/music_director.gd asks): the heavier version for the cold and dark dealers and
 # for free play, otherwise the two table themes turn about, a dealer each. The song changes with a short fade.
 func music() -> String:
+	# the title's music: four bars of build, a hit as the title lands, then the table theme, on through the first
+	# dealer (tools/dev/gloaming_title_music.py)
+	if phase == "title" or (round_no == 1 and not house_broken):
+		return "gloaming_table_title"
 	if house_broken or dealer in ["thorn_queen", "winter_king", "moth_queen", "spider", "coin_hag"]:
 		return "gloaming_table_boss"
 	return "gloaming_table_main" if round_no % 2 == 1 else "gloaming_table_main_2"
 
 
 func hint() -> String:
+	if phase == "title":
+		return "CLICK, SPACE OR ENTER TO PLAY   ESC LEAVE"
 	return "H HIT   S END TURN   D DOUBLE   P SPLIT   1-5 SPELLS   ESC LEAVE"
 
 
@@ -646,10 +657,40 @@ func _dice_confirm() -> void:
 	_bust_check()
 
 
-# The dealer's turn (10 Dec): each card she draws strikes a note that rises with her total.
+# The dealer's turn (10 Dec; Zachary: "the dealers cards need more of the tension ... slow it down and make it
+# dramtic"). Before each card she draws a rising swell, longer the nearer she is to busting; the card lands with her
+# new total called out over her hand, each call a note higher; a heartbeat underneath quickens as her total climbs;
+# when she stands, a drumroll before the verdict.
 func _tension() -> void:
 	var t := total(theirs, _dealer_limit())
-	host.sfx("gt_tension", clampf(0.75 + 0.03 * (t - 8), 0.75, 1.25), -5.0)
+	host.sfx("gt_tension", clampf(0.75 + 0.03 * (t - 8), 0.75, 1.25), -4.0)
+	dip_t = 0.3                          # she reaches for the shoe
+
+
+# How long she holds the card before it lands: longer from twelve up, where it could break her.
+func _suspense(t: int) -> float:
+	return 0.55 + 0.55 * clampf((t - 11) / 5.0, 0.0, 1.0)
+
+
+func _call_theirs() -> void:
+	if theirs.is_empty():
+		return
+	var dl := _dealer_limit()
+	var t := total(theirs, dl)
+	var n := theirs.size()
+	var mid := felt_at.get_center().x
+	var at := Vector2(mid - (n * 34 - 4) / 2.0 + (n - 1) * 34 + 15, felt_at.position.y + 132)
+	card_pop[int(theirs[n - 1]["id"])] = clock
+	var step: int = clampi(n - 2, 0, PENTA.size() - 1)
+	var note: float = minf(2.2, pow(2.0, float(PENTA[step]) / 12.0))
+	if t > dl:
+		_word(at, "BUST %d" % t, Color("#7fd6b4"))
+		_sparks(at + Vector2(0, 16), 22, Color("#7fd6b4"), 110.0)
+		host.sfx("gt_mult", 0.8, -2.0)
+	else:
+		_word(at, str(t), Color("#e0607a") if t >= 17 else host.IVORY)
+		_sparks(at + Vector2(0, 16), 6 + 2 * step, Color("#c9c2e8"), 50.0)
+		host.sfx("gt_score", note * 0.7, -3.0)
 
 
 func _draw_theirs() -> void:
@@ -717,7 +758,14 @@ func _run(action: String) -> void:
 			if theirs.size() > 1:
 				_thorn(theirs[1])
 			host.sfx("gt_flip", 1.0, -2.0)
-			queue.append([0.45, "step"])
+			queue.append([TURN_OVER, "callout"])
+		"callout":
+			_call_theirs()                   # her total, called out as the card turns face up
+			queue.append([0.65, "step"])
+		"draw":
+			_draw_theirs()
+			_call_theirs()
+			queue.append([0.6, "step"])
 		"step":
 			var dl := _dealer_limit()
 			var t := total(theirs, dl)
@@ -729,11 +777,10 @@ func _run(action: String) -> void:
 					message = "Puck swaps his last card."
 					queue.append([0.6, "step"])
 				else:
-					queue.append([0.3, "roll"])
+					queue.append([0.55, "end"])        # (her bust lands on the card: no drumroll)
 			elif _dealer_hits(t):
-				_draw_theirs()
 				_tension()
-				queue.append([0.5, "step"])
+				queue.append([_suspense(t), "draw"])
 			elif nudged:
 				nudged = false
 				# 10 Dec (Zachary: "Nudge is super OP"): the card she's nudged into is a low one, Ace to 6, so it busts
@@ -742,10 +789,9 @@ func _run(action: String) -> void:
 					if int(house[k]["rank"]) <= 6:
 						house.append(house.pop_at(k))
 						break
-				_draw_theirs()
 				_tension()
 				message = "Nudge: one more card for the house."
-				queue.append([0.5, "step"])
+				queue.append([_suspense(t), "draw"])
 			else:
 				queue.append([0.3, "roll"])
 		"roll":
@@ -1058,10 +1104,9 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if why.begins_with("Five cards: the Toad"):
 			_tally_add({"wait": start, "do": "chime", "patron": "toad"})
 			start = 0.35
-		for k in mine.size():
-			var run := total(mine.slice(0, k + 1), _limit())
-			_tally_add({"wait": start if k == 0 else 0.3, "do": "card", "card": int(mine[k]["id"]), "at": spots[k], "text": str(run)})
-		_tally_add({"wait": 0.4, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "BET %d" % stake, "sum": stake})
+		# (10 Dec, Zachary: "the dealers cards need more of the tension then the player cards since we know our score":
+		# your cards aren't counted out again; the count starts at your bet)
+		_tally_add({"wait": start, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "BET %d" % stake, "sum": stake})
 		if why == MINUS_21:
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": ""})
 		elif natural:
@@ -1150,6 +1195,130 @@ func _settle_end() -> void:
 		phase = "over"
 		new_best = host.record(rounds_done)
 		host.sfx("gt_over")
+
+
+# ---------------------------------------------------------------- the title screen (10 Dec)
+# Zachary: "a game start screen with that new music build up like balatro has a cool intro animation and title
+# screen". It runs to the music (audio/music/gloaming_table_title.ogg): over four bars of build, four cards drift in
+# from the corners, turning, faster with each bar, a diamond pulse on every beat; on the hit they burst out into a fan
+# behind the title, which slams down in a flash of gold. Then the letters sway and "Click to play" glows. A click
+# before the hit shows the title at once; a click after it starts the run.
+const TITLE_HIT := 8.96                # the hit, in seconds of the title music (four bars at 107 bpm)
+const TITLE_BEAT := 0.56
+const TITLE_WORD := "THE GLOAMING TABLE"
+
+
+# Where the title is in its music: the song's own position while it plays (so the hit lands on the boom), else a
+# clock of its own.
+func _title_time() -> float:
+	var t := title_open - 2.0
+	var d = host.main.music_director if host.main != null and "music_director" in host.main else null
+	if d != null and d.has_method("song_time"):
+		var at: float = d.song_time("gloaming_table_title")
+		if at >= 0.0:
+			t = at
+		elif title_open < 2.0:
+			t = 0.0                      # (the music is still fading in: wait for it)
+	if title_skip:
+		t = maxf(t, TITLE_HIT + 0.6)
+	return t
+
+
+func _title_go() -> void:
+	if _title_time() < TITLE_HIT:
+		title_skip = true                # the first click shows the title
+		host.sfx("gt_sparkle", 1.0, -4.0)
+		return
+	phase = "bet"
+	host.sfx("gt_shuffle", 1.0, -2.0)
+	host.sfx("gt_arrive", 1.0, -4.0)
+	_sparks(felt_at.get_center(), 30, Color("#f0cc60"), 120.0)
+
+
+func _draw_title(area: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	var t := _title_time()
+	var c := area.get_center()
+	var hit_age := t - TITLE_HIT
+	var landed := hit_age >= 0.0
+	var build := clampf(t / TITLE_HIT, 0.0, 1.0)
+	if title_cards.is_empty():
+		title_cards = [_card(1, 0), _card(13, 1), _card(12, 2), _card(11, 3), _card(1, 2)]
+	# the room: deep violet, a band of dusk light that grows with the build
+	cv.draw_rect(area, Color("#0b0816"))
+	var glow := 0.25 + 0.5 * build + (0.35 * maxf(0.0, 1.0 - hit_age / 1.2) if landed else 0.0)
+	for k in 12:
+		var h := area.size.y / 12.0
+		var a := glow * (1.0 - absf(k - 6.0) / 6.0) * 0.22
+		cv.draw_rect(Rect2(area.position.x, area.position.y + k * h, area.size.x, h + 1), Color(0.42, 0.22, 0.62, a))
+	# drifting motes
+	for i in 46:
+		var sx := fposmod(float(i) * 97.31 + t * (6.0 + float(i % 5) * 3.0), area.size.x)
+		var sy := fposmod(float(i) * 53.7 - t * (4.0 + float(i % 7) * 2.5), area.size.y)
+		var tw := 0.35 + 0.35 * sin(t * 3.0 + i)
+		cv.draw_rect(Rect2(area.position.x + sx, area.position.y + sy, 1, 1), Color(0.95, 0.85, 0.55, tw * (0.4 + 0.6 * build)))
+	# a diamond pulse on each beat of the build (and slower ones after)
+	var beat_t := fposmod(t, TITLE_BEAT if not landed else TITLE_BEAT * 4.0) / (TITLE_BEAT if not landed else TITLE_BEAT * 4.0)
+	if t > 0.0:
+		var rad := 20.0 + beat_t * (90.0 + 120.0 * build)
+		var pa := (1.0 - beat_t) * (0.18 + 0.4 * build) * (0.5 if landed else 1.0)
+		var pts := PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)])
+		cv.draw_polyline(pts, Color(0.94, 0.8, 0.38, pa), 1.0)
+	# the cards: in from the corners, turning, faster with the build; out to a fan on the hit
+	var shake := Vector2.ZERO
+	if not landed and t > TITLE_HIT - 2.24:
+		var s := (t - (TITLE_HIT - 2.24)) / 2.24
+		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(2.0 * s)
+	elif landed and hit_age < 0.35:
+		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(4.0 * (1.0 - hit_age / 0.35))
+	var n := title_cards.size()
+	for i in n:
+		var pos: Vector2
+		var ang: float
+		if not landed:
+			var spin := build * build * 9.0 + float(i) * TAU / n
+			var dist := lerpf(230.0, 34.0, build * build)
+			pos = c + Vector2(cos(spin), sin(spin) * 0.55) * dist
+			ang = spin * 0.6 + build * 3.0
+		else:
+			var e := 1.0 - pow(1.0 - clampf(hit_age / 0.45, 0.0, 1.0), 3.0)
+			var fan := (float(i) - (n - 1) / 2.0) * 0.32
+			var home := c + Vector2(sin(fan) * 120.0, -cos(fan) * 50.0 + 4.0 + sin(t * 1.6 + i) * 2.0)
+			pos = c.lerp(home, e)
+			ang = lerpf(0.0, fan, e) + sin(t * 1.3 + i * 0.7) * 0.03
+		cv.draw_set_transform(pos + shake, ang, Vector2(1.6, 1.6))
+		_draw_card(title_cards[i], Vector2(-15, -21), not landed and i % 2 == 1)
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the flash on the hit
+	if landed and hit_age < 0.5:
+		cv.draw_rect(area, Color(1.0, 0.9, 0.6, 0.7 * (1.0 - hit_age / 0.5)))
+	if not landed:
+		return
+	# the title: it slams down big and settles, then each letter sways on its own
+	var land := clampf(hit_age / 0.22, 0.0, 1.0)
+	var big := lerpf(3.0, 2.0, 1.0 - pow(1.0 - land, 2.0))
+	var w: float = host.width(TITLE_WORD, "strong")
+	var top := c.y + 32.0
+	cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(big, big))
+	var x := -w / 2.0
+	for i in TITLE_WORD.length():
+		var ch := TITLE_WORD.substr(i, 1)
+		var bob := roundf(sin(t * 3.2 - i * 0.45) * 1.2) if hit_age > 0.6 else 0.0      # (whole pixels: the letters stay crisp)
+		host.txt(Vector2(x + 1, -7 + bob + 1), ch, "strong", Color("#2a1c47"))
+		host.txt(Vector2(x, -7 + bob), ch, "strong", Color("#f0cc60").lerp(Color("#fff2c4"), 0.5 + 0.5 * sin(t * 2.0 - i * 0.6)))
+		x += host.width(ch, "strong")
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if hit_age > 0.5:
+		var fade := clampf((hit_age - 0.5) / 0.6, 0.0, 1.0)
+		host.txt_c(c.x, top + 20, "A FAE CASINO", "micro", Color("#c6badf", fade))
+		var blink := 0.75 + 0.25 * sin(t * 4.0)
+		host.txt_c(c.x, top + 52, "Click to play", "label", Color(host.IVORY, fade * blink))
+		var best: int = int(host.best.get("cards", 0))
+		if best > 0:
+			host.txt_c(c.x, area.end.y - 18, "Best: %d dealer%s outlasted" % [best, "" if best == 1 else "s"], "label", Color("#c6badf", fade * 0.8))
+	if hit_age < 1.0 and rng.randf() < 0.5:
+		_sparks(Vector2(c.x + rng.randf_range(-w, w), top + rng.randf_range(-10, 10)), 2, Color("#f0cc60"), 60.0)
+	_draw_fx()
 
 
 # ---------------------------------------------------------------- the count (10 Dec)
@@ -1459,7 +1628,7 @@ func _stand() -> void:
 			_finish()                    # both hands over: nothing for the dealer to play
 			return
 	phase = "dealer"
-	queue.append([0.3, "reveal"])
+	queue.append([0.6, "reveal"])         # a breath before her card turns
 
 
 func _can_double() -> bool:
@@ -2130,6 +2299,8 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 
 func update(delta: float) -> void:
 	clock += delta
+	if phase == "title":
+		title_open += delta
 	_fx_tick(delta)
 	_tally_tick(delta)
 	if phase == "dealer":
@@ -2160,6 +2331,9 @@ func update(delta: float) -> void:
 
 
 func press(id: String) -> void:
+	if phase == "title":
+		_title_go()
+		return
 	if not dice_wait.is_empty():
 		if id.begins_with("die/") and dice_t >= DICE_ROLL:
 			var k := id.substr(4).to_int()
@@ -2315,6 +2489,9 @@ func press_sound(id: String) -> String:
 
 
 func click() -> void:
+	if phase == "title":
+		_title_go()
+		return
 	if not dice_wait.is_empty():
 		return
 	if phase == "result":
@@ -2340,7 +2517,8 @@ func key(code: int) -> void:
 		KEY_Y: _insure(true)
 		KEY_N: _insure(false)
 		KEY_SPACE, KEY_ENTER:
-			if phase == "result": _after_game()
+			if phase == "title": _title_go()
+			elif phase == "result": _after_game()
 			elif phase == "over": _fresh_run()
 			elif phase == "won": phase = "shop"
 	if code >= KEY_1 and code <= KEY_5:
@@ -2365,6 +2543,10 @@ func draw(area: Rect2) -> void:
 	var side := 150.0
 	var felt := Rect2(area.position.x + 2, area.position.y + 2, area.size.x - side - 14, area.size.y - 4)
 	felt_at = felt
+	side_at = Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
+	if phase == "title":
+		_draw_title(area)
+		return
 	var scene: Texture2D = scenes.get(dealer)
 	if not layers.has(dealer):
 		var got := {}
@@ -2448,7 +2630,7 @@ func draw(area: Rect2) -> void:
 			_draw_card(theirs[i], Vector2.ZERO, turn < 0.5)
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
-		var their_at := _slide(theirs[i], Vector2(dx + i * 34, dy))
+		var their_at := _slide(theirs[i], Vector2(dx + i * 34, dy)) + _pop(theirs[i])
 		if clock - house_bust_at < 0.45:
 			their_at += Vector2(rng.randi_range(-2, 2), rng.randi_range(-1, 1))
 		_draw_card(theirs[i], their_at, _face_down(i))
