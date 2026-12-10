@@ -6882,6 +6882,8 @@ const BASE_PLACEABLE := {
 	# the hotel kitchen's machines (29 Nov): the vat grows glow plankton, the synthesizer makes it into synth protein
 	"plankton_vat": {"art": "plankton_vat", "w": 1, "h": 1, "name": "Plankton vat", "station": ""},
 	"protein_synthesizer": {"art": "protein_synthesizer", "w": 1, "h": 1, "name": "Protein synthesizer", "station": ""},
+	# the siblings' bees (Jasper & Evarra's 6, 10 Dec): honey every HIVE_DAYS days (_hive_use)
+	"bee_hive": {"art": "bee_hive", "w": 1, "h": 1, "name": "Bee hive", "station": ""},
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
 	"toy_rocket": {"art": "pip_toy_rocket", "detail_face": "pip_rocket_detail", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
 	"nub_drawing": {"art": "nub_drawing", "detail_face": "Framed", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
@@ -6912,7 +6914,8 @@ func _build(item: String) -> void:
 	if item == "nub_drawing" and current_area == flat_key(my_flat()):
 		_build_decor(item)
 		return
-	if not current_area in BUILD_AREAS and not own_rocket:
+	var hive_here: bool = item == "bee_hive" and current_area == "east"     # bees belong in the garden dome too
+	if not current_area in BUILD_AREAS and not own_rocket and not hive_here:
 		sfx("deny")
 		_toast("Set Pip’s rocket down in your quarters, the Agri complex or your rooms in the hotel." if item == "toy_rocket" else "Set it up at home: your Agri complex, or your rooms in the hotel")
 		return
@@ -6929,6 +6932,8 @@ func _build(item: String) -> void:
 	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
 	if item == "plankton_vat":
 		_vat_start(key, current_area, placed_nodes[key]["thing"]["pos"])
+	elif item == "bee_hive":
+		_hive_start(key, current_area, placed_nodes[key]["thing"]["pos"])
 
 
 # Why a piece can't be set down here with its top-left tile on t0 ("" if it can): its tiles run right and down from
@@ -7158,6 +7163,9 @@ func _use_placed(t: Dictionary) -> void:
 	if str(t["item"]) == "plankton_vat":
 		_vat_use(key, str(t["area"]), t["pos"])
 		return
+	if str(t["item"]) == "bee_hive":
+		_hive_use(key, str(t["area"]), t["pos"])
+		return
 	if str(t["item"]) == "protein_synthesizer":
 		if machines.has(key) or ItemData.SYNTHESIZER.has(str(slots[selected])):
 			_furnace_use(key, str(t["area"]), t["pos"], "synth")
@@ -7241,8 +7249,8 @@ func _pick_up(key: String) -> void:
 		return
 	if machines.has(key):
 		var m: Dictionary = machines[key]
-		if str(m.get("kind", "")) == "vat" and clock_now() < float(m["ready"]):
-			machines.erase(key)          # a vat's growing batch drains away with the water
+		if str(m.get("kind", "")) in ["vat", "hive"] and clock_now() < float(m["ready"]):
+			machines.erase(key)          # a vat's growing batch drains away with the water (a hive's bees start over)
 		else:
 			sfx("deny")
 			_toast("Take out what's inside first" if clock_now() >= float(m["ready"]) \
@@ -7788,6 +7796,47 @@ func _vat_use(key: String, area: String, at: Vector2) -> void:
 	_pop_item("bio_plankton", at + Vector2(0, -22))
 	_toast("+%d %s  (%d)" % [n, _item_name("bio_plankton"), _count("bio_plankton")])
 	_vat_start(key, area, at)
+
+
+# Bee hives (Jasper & Evarra's 6, Wildflower Honey; 10 Dec). Like the plankton vat: the honey is ready on the
+# morning HIVE_DAYS days on, taking it starts the next lot, and the white card shows when it's ready.
+const HIVE_DAYS := 3
+const HIVE_HONEY := 1
+
+func _hive_start(key: String, area: String, at: Vector2) -> void:
+	machines[key] = {"makes": "honey", "n": HIVE_HONEY, "ready": float(day + HIVE_DAYS) * 1440.0, "area": area,
+			"pos": at, "kind": "hive"}
+
+
+func _hive_use(key: String, area: String, at: Vector2) -> void:
+	if not machines.has(key):
+		_hive_start(key, area, at)
+	var m: Dictionary = machines[key]
+	if clock_now() < float(m["ready"]):
+		var days_left: int = maxi(1, int(ceil((float(m["ready"]) - clock_now()) / 1440.0)))
+		_say("Bee hive", ["A low, busy hum. The bees are out among the flowers; the honey will be ready %s." %
+				("in the morning" if days_left <= 1 else "in %d days" % days_left)],
+				Callable(self, "_pick_up").bind(key), "Pick it up")
+		return
+	var n: int = int(m.get("n", HIVE_HONEY))
+	_give("honey", n)
+	sfx("item_pickup")
+	_flash(at + Vector2(0, -6), Color(1.0, 0.82, 0.35), 1.2)
+	_pop_item("honey", at + Vector2(0, -22))
+	_toast("+%d %s  (%d)" % [n, _item_name("honey"), _count("honey")])
+	_hive_start(key, area, at)
+
+
+# What the heart-event perks teach that has to be kept up (10 Dec): the honey dishes' recipes, and the letter that
+# brings the hives. Run each morning and on load, so saves from before this pick them up too.
+const PERK_RECIPES := {"perk_honey_lavender_brioche": "honey_lavender_brioche", "perk_starlight_souffle": "starlight_souffle"}
+
+func _perk_unlocks() -> void:
+	for flag in PERK_RECIPES:
+		if _flag(flag) and not shops.known_recipes.has(PERK_RECIPES[flag]):
+			shops.known_recipes.append(PERK_RECIPES[flag])
+	if _flag("perk_wildflower_honey"):
+		send_mail("siblings_hives", 1)
 
 
 # A furnace you built shows lit and animated while it cooks, cold when idle.
@@ -10153,6 +10202,7 @@ func _next_day() -> void:
 			ps.persons[who]["talks_today"] = 0
 	var mended: Array = _custodian_rewards()
 	_sync_forage()
+	_perk_unlocks()
 	var post: int = _deliver_mail()
 	var repaired: Array = _finish_repairs()
 	if repaired.has("ponds"):
@@ -11136,6 +11186,7 @@ func _load_game() -> void:
 	welcomed = bool(cfg.get_value("game", "welcomed", day > 1 or int(items.get("hoe", 0)) > 0))
 	var saved_recipes = cfg.get_value("shops", "known_recipes", [])
 	shops.known_recipes = saved_recipes if saved_recipes is Array else []
+	_perk_unlocks()
 	var saved_wearing = cfg.get_value("shops", "wearing", {})
 	shops.wearing = saved_wearing if saved_wearing is Dictionary else {}
 	if not bool(cfg.get_value("shops", "worn_apart", false)):

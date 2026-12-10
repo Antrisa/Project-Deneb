@@ -902,6 +902,16 @@ const ITEMS = {
 			"desc": "Cold leek and potato soup, silky. +110 energy, 4 hearts."},
 	"tarte_tatin": {"name": "Tarte tatin", "icon": 409, "use": "eat", "energy": 130, "heal": 5,
 			"desc": "Upside-down apple tart, dark with caramel. +130 energy, 5 hearts."},
+	# The siblings' bees (Jasper & Evarra's 6, Wildflower Honey): hives you set down at home make honey (main.gd
+	# _hive_use); Evarra's 6 and the siblings' 10 teach the honey dishes (ShopData.COOKING)
+	"bee_hive": {"name": "Bee hive", "icon": 413, "use": "build",
+			"desc": "A hive of the garden dome's bees. Set it down in your Agri complex, the garden dome or your hotel rooms: honey every 3 days."},
+	"honey": {"name": "Wildflower honey", "icon": 410, "use": "eat", "energy": 25, "heal": 1,
+			"desc": "Honey from the garden dome's bees, tasting of every flower under the glass. +25 energy, 1 heart."},
+	"honey_lavender_brioche": {"name": "Honey-lavender brioche", "icon": 411, "use": "eat", "energy": 95, "heal": 3,
+			"desc": "Evarra's brioche, sweet with honey and a little lavender. +95 energy, 3 hearts."},
+	"starlight_souffle": {"name": "Starlight soufflé", "icon": 412, "use": "eat", "energy": 140, "heal": 6,
+			"desc": "Risen tall and glazed with lunar truffle. The best lunch the hotel can serve. +140 energy, 6 hearts."},
 }
 
 # The relics, and the ones Chernobog ships can drop.
@@ -1041,6 +1051,9 @@ const RECIPES = [
 	# Crafting page shows "Learn from <teacher>" where the station goes)
 	{"makes": "heirloom_chair", "n": 1, "needs": {"real_wood": 3, "hide": 1}, "station": "Manufacturing Hub",
 		"learn": "perk_heirloom_chair", "teacher": "Tobbin"},
+	# Jasper & Evarra's 6 (Wildflower Honey) teaches the hive; the letter that comes with it brings two
+	{"makes": "bee_hive", "n": 1, "needs": {"hardwood": 4, "copper_bar": 1, "glass_pane": 1}, "station": "Manufacturing Hub",
+		"learn": "perk_wildflower_honey", "teacher": "Jasper & Evarra"},
 	# Quill's 4 teaches his Xeno-Salve (10 Dec): made anywhere, from one of Maren's medpacks
 	{"makes": "xeno_salve", "n": 1, "needs": {"medpack": 1, "chitin": 2, "quartz": 1},
 		"learn": "perk_xeno_salve", "teacher": "Quill"},

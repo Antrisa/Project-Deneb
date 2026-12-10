@@ -11,7 +11,9 @@ ICONS = {400: "healing_tonic",          # xeno_salve
          402: "body_armour_titanium",   # aegis_plate
          403: "boots_titanium",         # aegis_greaves
          404: "baguette", 405: "pain_au_chocolat", 406: "madeleines", 407: "salade_nicoise",
-         408: "vichyssoise", 409: "tarte_tatin"}
+         408: "vichyssoise", 409: "tarte_tatin",
+         410: "honey", 411: "honey_nectar_brioche",   # honey_lavender_brioche
+         412: "starlight_souffle", 413: "machine_bee_hive"}   # bee_hive
 
 sheet = Image.open(root + "/art/items.png").convert("RGBA")
 cell = sheet.height

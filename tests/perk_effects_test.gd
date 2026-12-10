@@ -1,11 +1,13 @@
 extends SceneTree
 # The heart-event perks that do nothing yet (10 Dec, Zachary: "lets work on them 11. do what you can"). Checks the
-# four built now: Zaas's Deep-Sea Sonar Lure, Quill's Xeno-Salve, Jasper's Parisian Bistro Menu, Ix'ali's Aegis.
+# ones built: Zaas's Deep-Sea Sonar Lure, Quill's Xeno-Salve, Jasper's Parisian Bistro Menu, Ix'ali's Aegis, and the
+# siblings' bees (Wildflower Honey, the Honey-Lavender Brioche, the Starlight Soufflé).
 #   godot --headless --script res://tests/perk_effects_test.gd
 
 const ItemData = preload("res://scripts/item_data.gd")
 const ShopData = preload("res://scripts/shop_data.gd")
 const PerkData = preload("res://scripts/perk_data.gd")
+const HotelScript = preload("res://scripts/hotel.gd")
 
 var failures: Array[String] = []
 var file := ""
@@ -49,10 +51,11 @@ func deep_share(s, n: int) -> float:
 
 func test() -> void:
 	file = "user://perk_effects_%d.cfg" % Time.get_ticks_usec()
-	for id in ["deep_sea_sonar_lure", "xeno_salve", "parisian_bistro_menu", "star_knight_aegis"]:
+	for id in ["deep_sea_sonar_lure", "xeno_salve", "parisian_bistro_menu", "star_knight_aegis", "wildflower_honey",
+			"honey_lavender_brioche", "starlight_souffle"]:
 		check(bool(PerkData.PERKS[id]["works"]), "%s is marked working" % id)
 	for id in ["xeno_salve", "aegis_helm", "aegis_plate", "aegis_greaves", "baguette", "pain_au_chocolat", "madeleines",
-			"salade_nicoise", "vichyssoise", "tarte_tatin"]:
+			"salade_nicoise", "vichyssoise", "tarte_tatin", "honey", "honey_lavender_brioche", "starlight_souffle", "bee_hive"]:
 		check(ItemData.ITEMS.has(id), "%s is an item" % id)
 		check(ShopData.VALUE.has(id), "%s has a value" % id)
 	var s = await game()
@@ -95,12 +98,50 @@ func test() -> void:
 	s._give("aegis_greaves", 1)
 	s.shops.set_wearing({"head": "aegis_helm", "armor": "aegis_plate", "boots": "aegis_greaves"})
 	check(s.shops.defence() - def_before == 8, "The full Aegis gives 8 defence (got %d)" % (s.shops.defence() - def_before))
+	# the bees: the perk sends two hives by letter and teaches the hive plans; a hive makes honey every 3 days
+	check(HotelScript.lunch_score("starlight_souffle") > HotelScript.lunch_score("space_bourguignon"), "The soufflé beats the bourguignon at lunch")
+	s.story_flags["perk_wildflower_honey"] = true
+	s.story_flags["perk_honey_lavender_brioche"] = true
+	s.story_flags["perk_starlight_souffle"] = true
+	s._perk_unlocks()
+	check(s.mail_due.has("siblings_hives"), "The hives' letter is on its way")
+	check(s.shops.known_recipes.has("honey_lavender_brioche") and s.shops.known_recipes.has("starlight_souffle"), "The honey dishes are known")
+	s._go_to("east", Vector2i(30, 30), false)
+	s._give("bee_hive", 1)
+	var t0 := Vector2i(-1, -1)
+	var why := "no open tile found"
+	for y in range(5, 60):
+		for x in range(5, 80):
+			if s.place_blocked("bee_hive", Vector2i(x, y)) == "":
+				t0 = Vector2i(x, y)
+				why = ""
+				break
+		if why == "":
+			break
+	print("hive in the garden dome: ", "ok" if why == "" else why)
+	var key := ""
+	if why == "":
+		key = s.place_piece("bee_hive", t0)
+		s._hive_start(key, "east", s.placed_nodes[key]["thing"]["pos"])
+	else:
+		s._go_to("agri", Vector2i(55, 57), false)
+		key = s.place_piece("bee_hive", Vector2i(52, 56))
+		s._hive_start(key, "agri", s.placed_nodes[key]["thing"]["pos"])
+	check(s.machines.has(key) and str(s.machines[key]["makes"]) == "honey", "A set-down hive starts making honey (%s)" % why)
+	var at: Vector2 = s.placed_nodes[key]["thing"]["pos"]
+	var honey0: int = s._count("honey")
+	s._hive_use(key, "east", at)
+	check(s._count("honey") == honey0, "No honey before it's ready")
+	s.day += 3
+	s.minutes = 6 * 60 + 1
+	s._hive_use(key, "east", at)
+	check(s._count("honey") == honey0 + 1, "Honey after three days")
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

@@ -971,6 +971,19 @@ const LETTERS := {
 		"sign": "Merrow",
 		"gift": {"plankton_vat": 1},
 	},
+	# Jasper & Evarra's 6, Wildflower Honey (10 Dec): the siblings send two hives of the garden dome's bees
+	"siblings_hives": {
+		"from": "Jasper & Evarra",
+		"title": "Two hives",
+		"body": [
+			"{name},",
+			"The bees took to the dome so well they've split twice already. Evarra says they need more room. Jasper says they need more customers.",
+			"So here are two hives of your own. Set them down at home and leave them to it: there'll be honey every few days. The plans are on your datapad if you want more.",
+			"Save us a jar. Or two.",
+		],
+		"sign": "Jasper & Evarra",
+		"gift": {"bee_hive": 2},
+	},
 }
 
 const DATED := {"welcome": 1, "sara_storage": 3, "landing_day": 19}

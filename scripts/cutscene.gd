@@ -353,6 +353,8 @@ func _step(s: Array) -> void:
 			world._add_friendship(str(s[1]), int(s[2]))
 		"perk":
 			world.story_flags["perk_" + str(s[1])] = true
+			if world.has_method("_perk_unlocks"):
+				world._perk_unlocks()            # a recipe it teaches is known at once (10 Dec)
 			world.sfx("quest")
 			world._toast(str(s[2]))
 		"keepsake":

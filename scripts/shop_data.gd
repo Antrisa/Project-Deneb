@@ -78,6 +78,7 @@ const VALUE := {
 	"pearl_ring": 860, "sunstone_ring": 1090, "sun_garnet_ring": 1160, "dawn_ring": 1360,
 	# the perks' things (10 Dec): Quill's salve, Ix'ali's Aegis, Jasper's bistro dishes
 	"xeno_salve": 90, "aegis_helm": 300, "aegis_plate": 600, "aegis_greaves": 300,
+	"honey": 45, "honey_lavender_brioche": 95, "starlight_souffle": 240, "bee_hive": 120,
 	"baguette": 38, "pain_au_chocolat": 55, "madeleines": 50, "salade_nicoise": 105, "vichyssoise": 115, "tarte_tatin": 150,
 }
 
@@ -92,7 +93,8 @@ const BUYS := {
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
 		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere",
-		"baguette", "pain_au_chocolat", "madeleines", "salade_nicoise", "vichyssoise", "tarte_tatin"],
+		"baguette", "pain_au_chocolat", "madeleines", "salade_nicoise", "vichyssoise", "tarte_tatin", "honey",
+		"honey_lavender_brioche", "starlight_souffle"],
 	"Sesska": ["chitin", "hide", "glass_carapace", "cinder_hide", "sentinel_core"],
 	"Rusk": ["ice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
@@ -308,6 +310,10 @@ const COOKING := [
 	{"makes": "crayfish_boil", "needs": {"thermal_crayfish": 2, "crater_potato": 1, "dust_carrot": 1}},
 	{"makes": "lantern_eel_sushi", "needs": {"lantern_eel": 1, "moon_wheat": 1}},
 	{"makes": "king_crab_feast", "needs": {"abyssal_king_crab": 1, "void_onion": 1, "milk_powder": 1}},
+	# the siblings' honey (10 Dec): Evarra's 6 teaches the brioche, Jasper & Evarra's 10 the soufflé (main.gd
+	# _perk_unlocks). The soufflé is the one lunch worth more than the bourguignon (hotel.gd lunch_score).
+	{"makes": "honey_lavender_brioche", "needs": {"honey": 1, "flour": 1, "milk_powder": 1}},
+	{"makes": "starlight_souffle", "needs": {"honey": 1, "milk_powder": 1, "flour": 1, "glow_moss": 1}},
 ]
 # The French dishes' names, for the recipe rows before you know them.
 const RECIPE_NAMES := {
@@ -318,6 +324,7 @@ const RECIPE_NAMES := {
 	"pike_pie": "Fish pie", "plank_salmon": "Plank-roast fish", "grilled_fish": "Grilled fish",
 	"fish_meuniere": "Fish meuniere", "crayfish_boil": "Crayfish boil", "lantern_eel_sushi": "Lantern-eel sushi",
 	"king_crab_feast": "King crab feast",
+	"honey_lavender_brioche": "Honey-lavender brioche", "starlight_souffle": "Starlight soufflé",
 }
 
 # ---------------------------------------------------------------- wearables

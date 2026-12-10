@@ -114,6 +114,9 @@ const LINENS_COMFORT := 0.2         # Sesska's 8, Void-Silk Linens: every guest 
 const PANTRY := "hotel:pantry"      # the kitchen's store, in main.gd chests (saved and shared like the chests)
 const DESK_STORE := "hotel:desk"    # the desk's own storage: materials and pieces for build mode (scripts/hotel_builder.gd)
 const LUNCH_MAX := 1.5
+# Jasper & Evarra's 10 (10 Dec): the Starlight Soufflé is "a big boost" past even the bourguignon
+const SOUFFLE := "starlight_souffle"
+const SOUFFLE_BONUS := 0.5
 const TOP_DISH := "space_bourguignon"   # the whole 1.5 stars (Zachary: "beuf borgingion best dish in the game")
 # Stage 4 (30 Nov): things to do, up to 1 star. The lounge up to LOUNGE_MAX for the furniture in it, the rest from
 # places on the station a guest can enjoy (station_fun).
@@ -253,6 +256,8 @@ static func dish_points(dish: String) -> float:
 static func lunch_score(dish: String) -> float:
 	if dish == "" or dish == "ration" or not ItemData.ITEMS.has(dish):
 		return 0.0
+	if dish == SOUFFLE:
+		return LUNCH_MAX + SOUFFLE_BONUS
 	var share: float = clampf(dish_points(dish) / dish_points(TOP_DISH), 0.0, 1.0)
 	return snappedf(LUNCH_MAX * sqrt(share), 0.05)
 
