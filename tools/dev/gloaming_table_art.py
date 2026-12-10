@@ -1,6 +1,10 @@
 """Stand-in scenes for The Gloaming Table (the Fae blackjack arcade game, 9 Dec 2026): your seat's view of a
 half-octagon table in a twilight forest hall, the dealer facing you. One 466 x 319 picture per dealer
 (art/arcade/gloaming_<id>.png), each dressed to match their trick. Straight edges only.
+The same picture is also saved in layers, so the game can move the dealer (9 Dec; Zachary: "the dealer should be more
+animated"): gloaming_<id>_back.png (the hall), _wings.png, _dealer.png (the figure), _table.png (the table, with
+the dealer's hands on it), and three small faces to lay over the figure's own: _blink.png, _happy.png, _sad.png
+(33 x 20, from 217, 44 in the picture).
 Run: python3 -I tools/dev/gloaming_table_art.py art/arcade"""
 import os, random, sys
 from PIL import Image, ImageDraw
@@ -34,7 +38,10 @@ DEALERS = {
                        skin="#f1dccb", skin_dk="#8a9cc0", eye="#7fd6b4", lamps=["#ffffff", "#8a9cc0", "#ffffff"], crown="split"),
 }
 
-def build(P, seed=21):
+FACE = (CX - 16, 44, CX + 17, 64)
+
+
+def build(P, seed=21, part="all", mood=""):
     rnd = random.Random(seed)
     im = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(im)
     def over(fn):
@@ -83,6 +90,9 @@ def build(P, seed=21):
         for sx, sy in [(-14, 102), (-2, 95), (9, 101), (17, 107)]:
             d.polygon([(cx + sx, sy - 2), (cx + sx + 3, sy), (cx + sx, sy + 2), (cx + sx - 3, sy)], fill=hexc("#f3d9ff"))
     cx = CX
+    if part == "back": return im
+    if part in ("wings", "dealer"):
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     # wings
     if P["wing1"] == "moth":
         for s in (-1, 1):
@@ -102,6 +112,9 @@ def build(P, seed=21):
             for tx, ty in [(92, 24), (98, 42), (74, 76)]:
                 d.line([(cx + s * 16, 86), (cx + s * tx, ty)], fill=vein)
             d.line([(cx + s * 16, 98), (cx + s * 92, 108)], fill=vein); d.line([(cx + s * 58, 30), (cx + s * 92, 22), (cx + s * 100, 44)], fill=vein)
+    if part == "wings": return im
+    if part == "dealer":
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     if P["crown"] == "web":                       # four extra arms, thin, behind her
         for s in (-1, 1):
             for (mx, my, ex, ey) in [(54, 60, 78, 104), (62, 84, 92, 122)]:
@@ -130,9 +143,17 @@ def build(P, seed=21):
     d.polygon([(cx - 15, 44), (cx - 10, 32), (cx + 10, 32), (cx + 15, 44), (cx + 8, 40), (cx + 2, 44), (cx - 4, 39), (cx - 10, 45)], fill=hexc(P["fringe"]))
     if split: d.polygon([(cx, 32), (cx + 10, 32), (cx + 15, 44), (cx + 8, 40), (cx + 2, 44), (cx, 42)], fill=hexc(P["hair_dk"]))
     for i, ex in enumerate((-8, 4)):
-        d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else P["eye"]))
+        if mood == "blink":
+            d.line([(cx + ex, 50), (cx + ex + 4, 50)], fill=hexc("#2a1c47"))
+        else:
+            d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else P["eye"]))
         d.line([(cx + ex - 1, 46), (cx + ex + 5, 46)], fill=lerp(hexc(P["hair_dk"]), (0, 0, 0), 0.2))
-    d.line([(cx - 3, 59), (cx + 3, 59)], fill=hexc("#b0566a")); d.point((cx + 4, 58), fill=hexc("#b0566a")); d.point((cx - 4, 58), fill=hexc("#b0566a"))
+    if mood == "happy":
+        d.line([(cx - 4, 57), (cx - 2, 60), (cx + 2, 60), (cx + 4, 57)], fill=hexc("#b0566a")); d.line([(cx - 2, 59), (cx + 2, 59)], fill=hexc("#fff6f0"))
+    elif mood == "sad":
+        d.line([(cx - 4, 61), (cx - 2, 59), (cx + 2, 59), (cx + 4, 61)], fill=hexc("#b0566a"))
+    else:
+        d.line([(cx - 3, 59), (cx + 3, 59)], fill=hexc("#b0566a")); d.point((cx + 4, 58), fill=hexc("#b0566a")); d.point((cx - 4, 58), fill=hexc("#b0566a"))
     c = P["crown"]
     if c == "flowers":
         for fx, col in [(-12, "#e889b8"), (-6, "#f0cc60"), (0, "#ffffff"), (6, "#e889b8"), (12, "#7fd6b4")]:
@@ -178,6 +199,9 @@ def build(P, seed=21):
         d.polygon([(cx - 20, 38), (cx - 8, 24), (cx, 24), (cx - 9, 34), (cx - 15, 42), (cx - 15, 56), (cx - 22, 70)], fill=hexc(P["dress"]))
         d.polygon([(cx - 1, 50), (cx + 3, 57), (cx - 2, 57)], fill=hexc(P["skin_dk"]))
         for k in range(3): d.rectangle([cx - 3 + k * 3, 74, cx - 2 + k * 3, 76], fill=hexc("#d8aa3f"))
+    if part == "dealer": return im
+    if part == "table":
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     # the table
     d.polygon([(18, 152), (70, 124), (396, 124), (448, 152), (466, 204), (466, H), (0, H), (0, 204)], fill=hexc("#3a2416"))
     d.polygon([(22, 154), (72, 128), (394, 128), (444, 154), (462, 206), (462, H), (4, H), (4, 206)], fill=hexc("#5b3a22"))
@@ -224,3 +248,7 @@ out = sys.argv[1]
 for i, (name, over_) in enumerate(DEALERS.items()):
     P = dict(BASE); P.update(over_)
     build(P).save(os.path.join(out, "gloaming_%s.png" % name))
+    for part in ("back", "wings", "dealer", "table"):
+        build(P, part=part).save(os.path.join(out, "gloaming_%s_%s.png" % (name, part)))
+    for mood in ("blink", "happy", "sad"):
+        build(P, part="dealer", mood=mood).crop(FACE).save(os.path.join(out, "gloaming_%s_%s.png" % (name, mood)))

@@ -5,8 +5,9 @@ the finished art.
     python3 -I tools/dev/gloaming_handoff.py pack [out.zip]     # build the pack: README, PROMPTS, refs, palette
     python3 -I tools/dev/gloaming_handoff.py import returns/    # bring ChatGPT's pictures into the game
 
-69 pictures: 21 patron portraits, 17 card parts (4 court marks, 12 court figures, the card back) and 31 tile
-pictures (9 spells, 14 charms, 3 packs, 4 wagers, the purse). ChatGPT gets sizes wrong, so the import fixes them:
+79 pictures: 21 patron portraits, 17 card parts (4 court marks, 12 court figures, the card back), 31 tile
+pictures (9 spells, 14 charms, 3 packs, 4 wagers, the purse) and the 10 dealers (one still figure each; the
+animation frames are made from it afterwards). ChatGPT gets sizes wrong, so the import fixes them:
 it removes the magenta, crops, shrinks each picture to the size the game draws, snaps it to the palette, writes it
 where the game looks, and rebuilds the card sheet (tools/dev/gloaming_card_art.py).
 """
@@ -96,6 +97,18 @@ CHARMS = {
     "seal_glass": "a diamond-shaped seal of clear pale-blue glass with a white glint and one hairline crack",
 }
 PACKS = {"charm": "mint green", "patron": "fairy gold", "spell": "violet"}
+DEALERS = {
+    "sorrel": "Sorrel, a gentle young Fae with long lilac hair, a crown of small flowers, a green dress with a gold collar, glassy mint and violet wings",
+    "thorn_queen": "the Thorn Queen: dark red hair, a crown of black thorns with red buds, a wine-red dress, rose-pink wings, a hard stare",
+    "winter_king": "the Winter King: white hair, pale blue skin, antlers of ice and a small ice crown, a blue coat with a white collar, no wings",
+    "glamourer": "the Glamourer: violet hair, a half-mask of ivory and gold over one side of her face, a magenta and black gown, pink shimmering wings",
+    "puck": "Puck: a grinning trickster in a red and gold jester's cap with bells, green hair, a red and gold tunic, one pale green wing",
+    "moth_queen": "the Moth Queen: sandy hair, feathery antennae, a fur ruff, a brown gown, wide brown moth wings with gold eye spots",
+    "piper": "the Piper: black hair under a teal pointed hat with a gold feather, a teal coat with a yellow sash, a set of pan pipes at his chest, no wings",
+    "spider": "the Weaver: dark violet hair, three red eyes on her brow, a black gown with a lilac collar, four extra thin arms behind her, no wings",
+    "coin_hag": "the Hag: an old Fae in an olive hood, grey hair, a hooked nose, gold coins sewn at her collar, no wings",
+    "changeling": "the Changeling: split down the middle, one half white-haired and pale in a white coat, the other half black-haired and blue-skinned in a black coat, one pale wing and one dark",
+}
 WAGERS = {
     "pair": "two identical playing cards side by side",
     "court": "two playing cards with the same court mark, a leaf",
@@ -106,7 +119,7 @@ WAGERS = {
 
 def targets():
     """Every picture asked for: [file name, batch, shape to draw, prompt subject, reference file or '']."""
-    test = {"patron_fox", "patron_redcap", "mark_spring", "folk_queen_spring", "card_back", "tile_spell_flip", "tile_pack_charm"}
+    test = {"patron_fox", "patron_redcap", "mark_spring", "folk_queen_spring", "card_back", "tile_spell_flip", "tile_pack_charm", "dealer_sorrel"}
     out = []
     def add(name, batch, shape, subject, ref):
         out.append([name, "A (test set: check these in the game before the rest)" if name in test else batch, shape, subject, ref])
@@ -133,6 +146,9 @@ def targets():
     for wid, look in WAGERS.items():
         add("tile_wager_" + wid, "F (packs, wagers, the purse)", wide, "A side bet's picture: an eight-sided gambling chip in mint green, and beside it %s." % look, "")
     add("tile_gold", "F (packs, wagers, the purse)", wide, "A small leather purse spilling fairy gold coins (coins drawn as short stacks and diamonds, not circles).", "")
+    for did, look in DEALERS.items():
+        add("dealer_" + did, "G (the dealers)", "One figure from the waist up, facing you squarely, upright, wings (if any) spread wide to both sides, arms down at the sides and cut off at the bottom edge. Centred, on a flat magenta (#FF00FF) ground with nothing else: no table, no cards, no background.",
+            "The dealer at a Fae casino table: %s. Long pointed ears. A calm, closed-mouth smile and open eyes." % look, "refs/dealer_%s.png" % did)
     return out
 
 
@@ -166,6 +182,11 @@ def refs():
             im = Image.new("RGBA", (19, 27), (0, 0, 0, 0)); cards.folk(ImageDraw.Draw(im), rank, 9, 14, cards.INKS[i], False)
             out["refs/folk_%s_%s.png" % (who, court.lower())] = big(im, 16)
     out["refs/card_back.png"] = big(cards.back(), 12, (20, 16, 36, 255))
+    for did in DEALERS:
+        fig = Image.open(os.path.join(ARCADE, "gloaming_%s_wings.png" % did)).convert("RGBA")
+        fig.alpha_composite(Image.open(os.path.join(ARCADE, "gloaming_%s_dealer.png" % did)).convert("RGBA"))
+        out["refs/dealer_%s.png" % did] = big(fig.crop((110, 0, 356, 128)), 4)
+        out["look/scene_%s.png" % did] = big(Image.open(os.path.join(ARCADE, "gloaming_%s.png" % did)), 2, (20, 16, 36, 255))
     sheet = Image.open(os.path.join(ARCADE, "cards.png"))
     out["look/cards_now.png"] = big(sheet, 3, (43, 90, 62, 255))
     return out
@@ -182,7 +203,7 @@ Zachary: "art needs some work" (the playing cards, the patron pictures, the spel
 
 The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. This pack is for redrawing it in ChatGPT, one picture at a time. ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures into the game.
 
-**%d pictures** in 6 batches. **Do batch A first** (7 pictures, one of each kind) and check it in the game before doing the rest.
+**%d pictures** in %d batches. **Do batch A first** (%d pictures, one of each kind) and check it in the game before doing the rest.
 
 | Batch | Pictures |
 |---|---|
@@ -196,7 +217,7 @@ The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. Th
 | `PROMPTS.md` | One prompt per picture, ready to paste, grouped in batches. Each heading is the file name to save it as. |
 | `refs/` | The current stand-in for each patron and card part, enlarged. ChatGPT should match its subject and layout, and draw it better. The tile pictures have no reference: the game draws those from code today. |
 | `palette/` | `gloaming_palette.png` (attach to every prompt) and `.hex`. |
-| `look/` | The whole card sheet as it is now, to see how the parts are used. |
+| `look/` | The whole card sheet as it is now, and each dealer's whole scene, to see how the parts are used. |
 | `returns/` | Put ChatGPT's pictures here. |
 
 ## How to make each picture
@@ -220,8 +241,30 @@ The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. Th
 ## What ChatGPT doesn't draw
 
 - The ranks (A, 2 to 10, J, Q, K), the paper of the cards, the shadow-card versions and the gilt frame: the card script makes those, and lays the marks and figures into all 104 faces.
-- The dealers and their tables (not in this pack).
-- The game's effects (sparks, coins, glows).
+- The hall behind each dealer and the table in front of them: those stay the game's own layers, so the dealer can move between them.
+- **Animation frames.** ChatGPT can't keep frames consistent, so it draws each dealer once, standing still. Claude then cuts that picture into the game's layers and redraws the moving pieces from it (see Animations below).
+- The game's effects (sparks, coins, glows, the result stamp).
+
+## Animations
+
+What the game moves today, all from code and the stand-in layers:
+
+| What | How it moves |
+|---|---|
+| The dealer | Breathes (a one-pixel rise and fall), leans in as each card is dealt, shudders on a bust |
+| The dealer's face | Blinks every few seconds; smiles when you lose a game, frowns when you win one |
+| Wings | Open and close slightly |
+| Cards | Slide from the shoe; the hidden card turns over; your hand hops on a win, shakes and reddens on a bust, sinks and dims on a loss |
+| Results | A word (WIN, BUST, PUSH, TWENTY-ONE!) stamps under your hand; coins fly between the dealer's stack and your gold; sparks and a flash |
+| Spells | Sparks in the spell's colour and its symbol blooming over the table |
+
+What finished art adds, after a dealer's picture comes back (Claude's job, not ChatGPT's):
+
+1. Cut the figure into layers: wings, body, head, and the two hands resting on the table.
+2. Redraw three small faces from the new head: eyes shut, a smile, a frown.
+3. Later, if wanted: a dealing arm (two or three frames of a hand sliding a card out), a head tilt, hair and wing frames, and a dealer-specific flourish (the Piper lifting his pipes, the Weaver's extra arms, Puck's bells).
+
+Until that pass is done, a returned dealer shows as one still figure that breathes and leans; the wings and the blinking face are switched off for that dealer so nothing mismatched is laid over the new art.
 
 ## Bringing the pictures in
 
@@ -238,13 +281,14 @@ For each picture it removes the magenta, crops to the subject, shrinks it to the
 | `patron_<id>.png` | `art/arcade/patrons/<id>_big.png` and `<id>.png` | 60 x 52 and 30 x 26 |
 | `mark_<court>.png`, `folk_<who>_<court>.png`, `card_back.png` | `art/arcade/card_parts/`, then the card sheet `art/arcade/cards.png` is rebuilt | marks up to 17 x 19, figures 17 x 25, the back 30 x 42 |
 | `tile_<kind>_<id>.png` | `art/arcade/tiles/<kind>_<id>.png` | 118 x 58 |
+| `dealer_<id>.png` | `art/arcade/gloaming_<id>_dealer.png` (fitted where the stand-in figure and its wings stand) | within the 466 x 319 scene |
 
 It lists what hasn't come back yet. Anything not returned keeps its stand-in.
 
 ## Remaking this pack
 
 `python3 -I tools/dev/gloaming_handoff.py pack` rebuilds the zip; the references are whatever is in the game now.
-""" % (len(T), rows)
+""" % (len(T), len(batches), len([t for t in T if t[1].startswith("A ")]), rows)
 
 
 def prompts(T):
@@ -331,6 +375,22 @@ def bring_in(folder):
             _, who, court = name.split("_")
             part = cut_magenta(im); part.thumbnail((76, 108), Image.LANCZOS)
             snap(part).save(os.path.join(ARCADE, "card_parts", "folk_%d_%d.png" % ({"knave": 11, "queen": 12, "king": 13}[who], [c.lower() for c in COURTS].index(court))))
+        elif name.startswith("dealer_"):
+            did = name[7:]
+            old = Image.open(os.path.join(ARCADE, "gloaming_%s_wings.png" % did)).convert("RGBA")
+            old.alpha_composite(Image.open(os.path.join(ARCADE, "gloaming_%s_dealer.png" % did)).convert("RGBA"))
+            x0, y0, x1, y1 = old.getbbox()
+            fig = cut_magenta(im)
+            k = min((x1 - x0) / fig.width, (y1 - y0) / fig.height)
+            fig = snap(fig.resize((max(1, round(fig.width * k)), max(1, round(fig.height * k))), Image.LANCZOS))
+            layer = Image.new("RGBA", old.size, (0, 0, 0, 0))
+            layer.alpha_composite(fig, (round((x0 + x1) / 2.0 - fig.width / 2.0), y1 - fig.height))     # centred, standing on the same line
+            layer.save(os.path.join(ARCADE, "gloaming_%s_dealer.png" % did))
+            Image.new("RGBA", old.size, (0, 0, 0, 0)).save(os.path.join(ARCADE, "gloaming_%s_wings.png" % did))    # the wings are in the new figure
+            for face in ("blink", "happy", "sad"):                                                # the old faces would not match
+                path2 = os.path.join(ARCADE, "gloaming_%s_%s.png" % (did, face))
+                if os.path.exists(path2):
+                    os.remove(path2)
         elif name == "card_back":
             out = snap(cover(im, 30, 42)).copy(); px = out.load()
             for x in range(30):

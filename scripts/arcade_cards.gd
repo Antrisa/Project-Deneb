@@ -256,6 +256,25 @@ var cast_id := ""               # the spell just cast: its motif blooms over the
 var cast_t := 0.0
 var gold_shown := float(START_GOLD)
 var stack_shown := 0.0
+# The dealer moves (9 Dec, Zachary: "the dealer should be more animated as well as card eeffects and busting winning
+# etc"). The scene comes in layers (tools/dev/gloaming_table_art.py): the hall, the wings, the figure, the table.
+# The figure breathes, dips a little as each card is dealt, blinks, smiles when you lose and frowns when you win;
+# the wings beat slowly. Your cards hop on a win, shake on a bust and sink on a loss, and a word stamps the result.
+var layers := {}                # dealer id -> {"back", "wings", "dealer", "table", "blink", "happy", "sad"} (or {} if not all there)
+var mood := ""                  # happy or sad, while mood_t runs
+var mood_t := 0.0
+var dip_t := 0.0                # the figure leans in as a card leaves their hand
+var hand_fx := ""               # win, lose, bust or push: how your cards react
+var hand_fx_at := -10.0
+var stamp := ""                 # the word stamped under your hand
+var stamp_col := Color.WHITE
+var house_bust_at := -10.0
+# The run so far, for the end screen (Zachary: "an end screen when you lose of how many rounds you passed").
+var games_won := 0
+var games_played := 0
+var peak_gold := START_GOLD
+var best_win := 0
+var beaten: Array = []          # the dealers you outlasted, in order
 var said := ""                  # what the dealer is saying, in a bubble by their head
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
@@ -294,6 +313,11 @@ func _fresh_run() -> void:
 	round_no = 1
 	rounds_done = 0
 	new_best = false
+	games_won = 0
+	games_played = 0
+	peak_gold = START_GOLD
+	best_win = 0
+	beaten.clear()
 	_begin_round()
 
 
@@ -492,6 +516,9 @@ func _deal() -> void:
 	hidden = true
 	born.clear()
 	flip_at = -10.0
+	hand_fx = ""
+	stamp = ""
+	house_bust_at = -10.0
 	insured = 0
 	doubled = false
 	split_wait = []
@@ -532,6 +559,7 @@ func _draw_mine() -> void:
 # A card comes into your hand. A die card rolls, and waits for you to pick one die or both.
 func _take(c: Dictionary) -> void:
 	mine.append(c)
+	dip_t = 0.14
 	born[int(c["id"])] = clock
 	if bool(c.get("die", false)) or c.has("opts"):
 		c.erase("pick")
@@ -571,6 +599,7 @@ func _dice_confirm() -> void:
 func _draw_theirs() -> void:
 	var c: Dictionary = house.pop_back()
 	theirs.append(c)
+	dip_t = 0.14
 	born[int(c["id"])] = clock
 	host.sfx("page_turn", rng.randf_range(0.85, 1.0), -6.0)
 	if not (hidden and theirs.size() == 2):          # (her hidden card pricks when it's turned up)
@@ -773,6 +802,13 @@ func _finish() -> void:
 		words.append({"win": "wins", "lose": "loses", "push": "pushes"}[str(o[0])])
 	won_last = won
 	message = "First hand %s, second %s.  %s%d gold" % [words[0], words[1], "+" if gold >= before else "", gold - before]
+	if gold > before:
+		_react("win", "WIN", Color("#f0cc60"))
+	elif gold < before:
+		_react("lose", "LOSE", Color("#e0607a"))
+	else:
+		_react("push", "PUSH", Color("#d9f2e2"))
+	best_win = maxi(best_win, gold - before)
 	_settle_end()
 
 
@@ -782,8 +818,38 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 	queue.clear()
 	dice_wait.clear()
 	won_last = how == "win"
+	var before := gold
 	_pay(how, why, natural, bust)
+	if why == MINUS_21:
+		_react("win", "MINUS 21!", Color("#b995e8"))
+	elif natural:
+		_react("win", "TWENTY-ONE!", Color("#f0cc60"))
+	elif how == "win":
+		_react("win", "WIN", Color("#f0cc60"))
+	elif how == "push":
+		_react("push", "PUSH", Color("#d9f2e2"))
+	else:
+		_react("bust" if bust else "lose", "BUST" if bust else "LOSE", Color("#e0607a"))
+	best_win = maxi(best_win, gold - before)
 	_settle_end()
+
+
+# How the table takes a result: your cards move, a word is stamped, and the dealer's face changes.
+func _react(how: String, word: String, col: Color) -> void:
+	hand_fx = how
+	hand_fx_at = clock
+	stamp = word
+	stamp_col = col
+	games_played += 1
+	if how == "win":
+		games_won += 1
+		mood = "sad"
+		mood_t = 2.2
+	elif how != "push":
+		mood = "happy"
+		mood_t = 2.2
+	if dealer_bust:
+		house_bust_at = clock
 
 
 # Pay (or take) one hand's bet: the hand in `mine`, on `stake`.
@@ -1350,6 +1416,7 @@ func _undark(what: String) -> void:
 # ---------------------------------------------------------------- the Moonlit Market
 func _enter_shop() -> void:
 	rounds_done += 1
+	beaten.append(_name())
 	if has("squirrel"):
 		gold += mini(5, int(gold / 5.0))
 	reroll_cost = 2
@@ -1523,6 +1590,9 @@ func _fx_tick(delta: float) -> void:
 	flash = maxf(0.0, flash - delta)
 	cast_t = maxf(0.0, cast_t - delta)
 	said_t = maxf(0.0, said_t - delta)
+	mood_t = maxf(0.0, mood_t - delta)
+	dip_t = maxf(0.0, dip_t - delta)
+	peak_gold = maxi(peak_gold, gold)
 	for f in fx.duplicate():
 		f["life"] = float(f["life"]) - delta
 		if str(f["kind"]) == "coin":
@@ -1551,6 +1621,18 @@ func _draw_fx() -> void:
 		cv.draw_colored_polygon(host.cut_rect(b, 3), Color(1.0, 0.96, 0.86, fade))
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(b.position.x + 1, b.position.y + 8), Vector2(b.position.x - 8, b.position.y + 14), Vector2(b.position.x + 1, b.position.y + 15)]), Color(1.0, 0.96, 0.86, fade))
 		host.wrap(Vector2(b.position.x + 6, b.position.y + 4), bw - 12.0, said, "label", Color(0.16, 0.11, 0.24, fade), 12.0)
+	var stamp_age := clock - hand_fx_at
+	if stamp != "" and stamp_age < 1.8 and phase == "result":
+		# the result, stamped under your hand: it lands big and settles
+		var land := clampf(stamp_age / 0.14, 0.0, 1.0)
+		var size := 1.8 - 0.8 * land
+		var fade := clampf((1.8 - stamp_age) * 3.0, 0.0, 1.0) * land
+		var sw: float = host.width(stamp, "strong") + 16.0
+		cv.draw_set_transform(Vector2(felt_at.get_center().x, felt_at.position.y + 261), 0.0, Vector2(size, size))
+		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0 - 1, -10, sw + 2, 20), 3), Color(stamp_col, fade))
+		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0, -9, sw, 18), 3), Color(0.07, 0.05, 0.13, fade))
+		host.txt(Vector2(-sw / 2.0 + 8, -7), stamp, "strong", Color(stamp_col, fade))
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if cast_t > 0.0 and SPELLS.has(cast_id):
 		var k := cast_t / 0.6
 		_motif(cast_id, Vector2(felt_at.get_center().x, felt_at.position.y + 196), 8.0 + 26.0 * (1.0 - k), 0.85 * k)
@@ -1573,6 +1655,23 @@ func _draw_fx() -> void:
 				var at: Vector2 = f["p"]
 				host.txt(Vector2(at.x - host.width(text, "strong") / 2.0 + 1, at.y + 1), text, "strong", Color(0.04, 0.03, 0.09, a))
 				host.txt(Vector2(at.x - host.width(text, "strong") / 2.0, at.y), text, "strong", Color(f["col"], a))
+
+
+# How far one of your cards is from its place after a result: a win hops along the hand, a bust shakes then drops,
+# a loss sinks.
+func _hand_shift(i: int) -> Vector2:
+	var t := clock - hand_fx_at
+	match hand_fx:
+		"win":
+			if t < 1.3:
+				return Vector2(0, -roundf(5.0 * maxf(0.0, sin(t * 9.0 - i * 0.8))))
+		"bust":
+			if t < 0.45:
+				return Vector2(rng.randi_range(-2, 2), rng.randi_range(-1, 1))
+			return Vector2(0, 3)
+		"lose":
+			return Vector2(0, roundf(minf(3.0, t * 14.0)))
+	return Vector2.ZERO
 
 
 # Where a card is drawn: on its way from the shoe for a moment after it's dealt, then at its place.
@@ -1710,7 +1809,34 @@ func draw(area: Rect2) -> void:
 	var felt := Rect2(area.position.x + 2, area.position.y + 2, area.size.x - side - 14, area.size.y - 4)
 	felt_at = felt
 	var scene: Texture2D = scenes.get(dealer)
-	if scene != null:
+	if not layers.has(dealer):
+		var got := {}
+		for part in ["back", "wings", "dealer", "table", "blink", "happy", "sad"]:
+			got[part] = _texture("res://art/arcade/gloaming_%s_%s.png" % [dealer, part])
+		layers[dealer] = got if got["back"] != null and got["dealer"] != null and got["table"] != null else {}
+	var parts: Dictionary = layers[dealer]
+	if scene != null and not parts.is_empty():
+		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
+		cv.draw_rect(felt.grow(1), host.EDGE)
+		cv.draw_texture_rect(parts["back"], felt, false)
+		# the figure: a slow breath, a lean as a card is dealt, a shudder when they bust
+		var off := Vector2(0, (1.0 if sin(clock * 1.7) > 0.25 else 0.0) + (2.0 if dip_t > 0.0 else 0.0))
+		if clock - house_bust_at < 0.5:
+			off.x = float(rng.randi_range(-2, 2))
+		if parts["wings"] != null:
+			var beat := 1.0 + 0.03 * sin(clock * 4.5)        # the wings open and close a little, about the middle
+			var mid_x := felt.get_center().x
+			cv.draw_set_transform(Vector2(mid_x - mid_x * beat + off.x, off.y), 0.0, Vector2(beat, 1.0))
+			cv.draw_texture_rect(parts["wings"], felt, false)
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		cv.draw_texture_rect(parts["dealer"], Rect2(felt.position + off, felt.size), false)
+		var look := mood if mood_t > 0.0 else ("blink" if fposmod(clock + round_no * 1.3, 4.3) < 0.13 else "")
+		if look != "" and parts.get(look) != null:
+			var kx := felt.size.x / 466.0                   # (the picture is 466 wide; the face piece sits at 217, 44 in it)
+			cv.draw_texture_rect(parts[look], Rect2(felt.position.x + 217.0 * kx + off.x, felt.position.y + 44 + off.y, 33.0 * kx, 20), false)
+		cv.draw_texture_rect(parts["table"], felt, false)
+		_fireflies(felt)
+	elif scene != null:
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
 		cv.draw_rect(felt.grow(1), host.EDGE)
 		cv.draw_texture_rect(scene, felt, false)
@@ -1748,7 +1874,12 @@ func draw(area: Rect2) -> void:
 			_draw_card(theirs[i], Vector2.ZERO, turn < 0.5)
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
-		_draw_card(theirs[i], _slide(theirs[i], Vector2(dx + i * 34, dy)), _face_down(i))
+		var their_at := _slide(theirs[i], Vector2(dx + i * 34, dy))
+		if clock - house_bust_at < 0.45:
+			their_at += Vector2(rng.randi_range(-2, 2), rng.randi_range(-1, 1))
+		_draw_card(theirs[i], their_at, _face_down(i))
+		if house_bust_at > 0.0 and phase == "result":
+			cv.draw_colored_polygon(host.cut_rect(Rect2(their_at, Vector2(30, 42)), 3), Color(0.88, 0.2, 0.3, 0.28))
 	if not theirs.is_empty():
 		var shown := "?" if hidden else str(total(theirs, _dealer_limit()))
 		_tag(Vector2(dx + shown_cards * 34 + 4, dy + 14), shown, host.SCREEN_TEXT)
@@ -1762,7 +1893,10 @@ func draw(area: Rect2) -> void:
 	var py := felt.position.y + 208
 	var px := mid - (mine.size() * 34 - 4) / 2.0
 	for i in mine.size():
-		_draw_card(mine[i], _slide(mine[i], Vector2(px + i * 34, py)), false)
+		var card_at := _slide(mine[i], Vector2(px + i * 34, py)) + _hand_shift(i)
+		_draw_card(mine[i], card_at, false)
+		if hand_fx == "bust" or hand_fx == "lose":         # a lost hand goes dim (a bust, red)
+			cv.draw_colored_polygon(host.cut_rect(Rect2(card_at, Vector2(30, 42)), 3), Color(0.88, 0.2, 0.3, 0.28) if hand_fx == "bust" else Color(0.04, 0.03, 0.09, 0.35))
 	if not mine.is_empty():
 		var t := _my_total()
 		_tag(Vector2(px + mine.size() * 34 + 4, py + 14), str(t), host.RED if t > _limit() else host.GOLD)
@@ -2380,12 +2514,41 @@ func _draw_shop(felt: Rect2) -> void:
 
 
 func _draw_over(felt: Rect2) -> void:
-	host.canvas.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.78))
-	var r := Rect2(felt.get_center().x - 120, felt.get_center().y - 72, 240, 144)
+	var cv: CanvasItem = host.canvas
+	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.82))
+	var r := Rect2(felt.get_center().x - 150, felt.position.y + 34, 300, 226)
 	host.panel(r)
-	host.txt_c(r.get_center().x, r.position.y + 10, "OUT OF FAIRY GOLD", "micro", host.MUTED)
-	host.txt_c(r.get_center().x, r.position.y + 24, "%d dealers outlasted" % rounds_done, "strong", host.GOLD)
-	host.txt_c(r.get_center().x, r.position.y + 48, "%s took the last of it." % _name(), "label", host.INK)
-	host.txt_c(r.get_center().x, r.position.y + 63, "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
-	host.button("again", Rect2(r.position.x + 14, r.end.y - 32, 100, 20), "Play again", true)
-	host.button("leave", Rect2(r.end.x - 114, r.end.y - 32, 100, 20), "Leave")
+	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 14)), Color(host.RED, 0.25))
+	host.txt_c(r.get_center().x, r.position.y + 3, "OUT OF FAIRY GOLD", "micro", host.RED)
+	host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted" % [rounds_done, "" if rounds_done == 1 else "s"], "strong", host.GOLD)
+	host.txt_c(r.get_center().x, r.position.y + 42, "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
+	host.txt_c(r.get_center().x, r.position.y + 56, "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
+	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
+	# the run in numbers
+	var rows: Array = [["Games won", "%d of %d" % [games_won, games_played]], ["Most gold held", str(peak_gold)], ["Biggest win", "+%d" % best_win],
+		["Deck", "%d cards" % deck.size()], ["Spells", str(spells.size())]]
+	var y := r.position.y + 79
+	for row in rows:
+		host.txt(Vector2(r.position.x + 18, y), str(row[0]), "label", host.MUTED)
+		host.txt(Vector2(r.position.x + 150 - host.width(str(row[1]), "label"), y), str(row[1]), "label", host.INK)
+		y += 13
+	# the dealers outlasted, and the patrons who sat with you
+	var x2 := r.position.x + 164
+	host.txt(Vector2(x2, r.position.y + 79), "OUTLASTED", "micro", host.MUTED)
+	var names := "No one yet" if beaten.is_empty() else ", ".join(PackedStringArray(beaten))
+	host.wrap(Vector2(x2, r.position.y + 90), r.end.x - 14 - x2, names, "label", host.INK, 12.0)
+	host.txt(Vector2(r.position.x + 18, r.position.y + 150), "YOUR PATRONS", "micro", host.MUTED)
+	if patrons.is_empty():
+		host.txt(Vector2(r.position.x + 18, r.position.y + 162), "None", "label", host.MUTED)
+	for i in patrons.size():
+		var id: String = patrons[i]
+		if not art.has(id):
+			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
+		var pic := Rect2(r.position.x + 18 + i * 34, r.position.y + 161, 30, 26)
+		if art[id] != null:
+			cv.draw_texture_rect(art[id], pic, false)
+		else:
+			cv.draw_rect(pic, Color("#17122a"))
+			host.txt_c(pic.get_center().x, pic.position.y + 8, _plate(id).substr(0, 4), "micro", host.GOLD)
+	host.button("again", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Play again", true)
+	host.button("leave", Rect2(r.end.x - 114, r.end.y - 30, 100, 20), "Leave")
