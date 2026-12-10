@@ -155,6 +155,7 @@ static func _in(item: String, entries: Array, items: Dictionary) -> bool:
 
 # "love", "like", "neutral", "dislike" or "hate"
 static func taste(who: String, item: String, items: Dictionary) -> String:
+	item = str(items.get(item, {}).get("base", item))     # a silver or gold one tastes like the plain one
 	var own: Dictionary = TASTES.get(who, {})
 	for tier in ["love", "hate", "like", "dislike"]:
 		if _in(item, own.get(tier, []), items):

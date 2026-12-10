@@ -112,7 +112,8 @@ func setup(game) -> bool:
 	for id in ItemData.ITEMS:
 		var info: Dictionary = ItemData.ITEMS[id]
 		pad.catalog[id] = [str(info["name"]), _category(info), _kind(id, info), str(info.get("desc", ""))]
-		pad.extra_textures[id] = _icon(int(info["icon"]))
+		pad.extra_textures[id] = _icon(int(info["icon"])) if int(info.get("quality", 0)) == 0 \
+				else _starred_icon(int(info["icon"]), int(info["quality"]))
 	pad.extra_textures["codex"] = _icon(CODEX_ICON)      # the Lore page's codex (tools/dev/perk_item_icons.py)
 	# the Skills tab's icons: the datapad's own where it has one, else the skill's item as a plain shape
 	for sk in SkillDataRef.SKILLS:
@@ -427,6 +428,46 @@ func _icon(index: int) -> Texture2D:
 	pic.atlas = tex
 	pic.region = Rect2(index * cell, 0, cell, cell)
 	return pic
+
+
+# A silver or gold food's icon (10 Dec): the plain icon with a star in its lower-left corner. Cached per icon.
+var _starred := {}
+var _sheet_img: Image = null
+func _starred_icon(index: int, q: int) -> Texture2D:
+	var key := "%d:%d" % [index, q]
+	if _starred.has(key):
+		return _starred[key]
+	if _sheet_img == null:
+		_sheet_img = world.items_tex.get_image()
+		if _sheet_img.is_compressed():
+			_sheet_img.decompress()
+	var sheet: Image = _sheet_img
+	var cell: int = sheet.get_height()
+	var img: Image = sheet.get_region(Rect2i(index * cell, 0, cell, cell))
+	img.convert(Image.FORMAT_RGBA8)
+	var fill := Color(0.86, 0.9, 0.97) if q == 1 else Color(1.0, 0.78, 0.2)
+	var dark := Color(0.12, 0.08, 0.05)
+	# a 7x7 pixel star, outlined
+	var star := ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##"]
+	var ox := 0
+	var oy := cell - 7
+	for y in 7:
+		for x in 7:
+			if star[y][x] == "#":
+				for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+					var p: Vector2i = Vector2i(ox + x, oy + y) + d
+					if p.x >= 0 and p.y >= 0 and p.x < cell and p.y < cell:
+						var yy: int = p.y - oy
+						var xx: int = p.x - ox
+						if yy < 0 or yy >= 7 or xx < 0 or xx >= 7 or star[yy][xx] != "#":
+							img.set_pixelv(p, dark)
+	for y in 7:
+		for x in 7:
+			if star[y][x] == "#":
+				img.set_pixel(ox + x, oy + y, fill)
+	var tex := ImageTexture.create_from_image(img)
+	_starred[key] = tex
+	return tex
 
 
 func _category(info: Dictionary) -> String:

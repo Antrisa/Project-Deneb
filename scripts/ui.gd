@@ -285,7 +285,10 @@ func _draw_slot(pos: Vector2, item: String, state: int) -> void:
 	# One art pixel to one screen pixel of the 640x360 picture: half an interface unit (24-pixel icons are 12 across).
 	var isz: float = _items_tex.get_height() * 0.5
 	draw_texture_rect_region(_items_tex, Rect2(pos + Vector2(9 - isz * 0.5, 9 - isz * 0.5), Vector2(isz, isz)), Rect2(icon * _items_tex.get_height(), 0, _items_tex.get_height(), _items_tex.get_height()))
-	var n: int = world.count_of(item)
+	var q: int = ItemData.quality(item)        # silver or gold food (10 Dec): a little star in the corner
+	if q > 0:
+		draw_star(self, pos + Vector2(4, SLOT - 5), 3.2, Color(0.86, 0.9, 0.97) if q == 1 else Color(1.0, 0.78, 0.2))
+	var n: int = world._own(item)
 	if n > 1:
 		var label: String = str(n)
 		var w: float = 4.0 * label.length() + 1.0
@@ -400,7 +403,7 @@ func _draw_inventory() -> void:
 	var under: String = world.slots[cursor]
 	if under != "":
 		var info: Dictionary = ItemData.ITEMS[under]
-		_txt(Vector2(16, 122), "%s   x%d" % [info["name"], world.count_of(under)], GOLD)
+		_txt(Vector2(16, 122), "%s   x%d" % [info["name"], world._own(under)], GOLD)
 		var desc: String = info["desc"]
 		draw_multiline_string(_font, Vector2(16, 132), desc, HORIZONTAL_ALIGNMENT_LEFT, 288, 6, 3, Color.WHITE)
 	elif held != -1:
@@ -499,3 +502,16 @@ func _draw_friends() -> void:
 		if st["talked_today"]:
 			draw_rect(Rect2(x + 11, y + 1, 3, 3), Color("7ee07a"))      # green dot: talked to today
 		i += 1
+
+
+# A five-pointed star (quality marks), outlined dark so it shows on any icon.
+static func draw_star(on: CanvasItem, at: Vector2, r: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a: float = -PI / 2.0 + i * PI / 5.0
+		pts.append(at + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+	var rim := PackedVector2Array()
+	for p in pts:
+		rim.append(at + (p - at) * 1.35)
+	on.draw_colored_polygon(rim, Color(0.12, 0.08, 0.05, 0.9))
+	on.draw_colored_polygon(pts, color)

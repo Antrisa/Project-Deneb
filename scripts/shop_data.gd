@@ -378,14 +378,22 @@ const RING_EFFECTS := {
 }
 
 static func value(item: String) -> int:
+	var q: int = FishItems.quality(item)         # silver and gold food (10 Dec) are worth more than the plain one
+	if q > 0:
+		return int(round(int(VALUE.get(FishItems.base_of(item), 0)) * float(FishItems.QUALITY_VALUE[q])))
 	return int(VALUE.get(item, 0))
+
+
+# Whether anyone pays for it at all (the shipping crate takes it).
+static func sells(item: String) -> bool:
+	return VALUE.has(FishItems.base_of(item))
 
 
 # What a shop pays for one: full value where it buys that kind, Bram's rate at his counter, else 0.
 static func pays(shop: String, item: String) -> int:
-	if not VALUE.has(item):
+	if not sells(item):
 		return 0
-	if BUYS.get(shop, []).has(item):
+	if BUYS.get(shop, []).has(FishItems.base_of(item)):
 		return value(item)
 	if shop == "Bram":
 		return maxi(1, int(floor(value(item) * BRAM_RATE)))
@@ -408,34 +416,44 @@ static func fish_order() -> Array:
 	out.sort_custom(func(a, b):
 		var ga: int = int(FishItems.ITEMS[a]["fish"])
 		var gb: int = int(FishItems.ITEMS[b]["fish"])
-		return ga < gb if ga != gb else value(str(a)) < value(str(b)))
+		if ga != gb:
+			return ga < gb
+		var qa: int = FishItems.quality(str(a))      # plain fish before silver before gold
+		var qb: int = FishItems.quality(str(b))
+		return qa < qb if qa != qb else value(str(a)) < value(str(b)))
 	return out
 
 
+# What counts for the item, plainest first: any fish for "any fish"; the plain, silver and gold item for a plain one
+# that comes in qualities (10 Dec); else just the item.
+static func pool_ids(item: String) -> Array:
+	if item == ANY_FISH:
+		return fish_order()
+	if FishItems.quality(item) == 0 and FishItems.has_qualities(item):
+		return [item, item + "_silver", item + "_gold"]
+	return [item]
+
+
 static func pool_count(pool: Dictionary, item: String) -> int:
-	if item != ANY_FISH:
-		return int(pool.get(item, 0))
 	var n := 0
-	for id in fish_order():
+	for id in pool_ids(item):
 		n += int(pool.get(id, 0))
 	return n
 
 
-# Takes n of the item from the pool (any fish: the plainest first). Returns how many it took.
-static func pool_take(pool: Dictionary, item: String, n: int) -> int:
+# Takes n of the item from the pool, the plainest first. Returns how many it took; what it took (id -> n) is added
+# to taken, if given (cooking makes a dish of the ingredients' average quality).
+static func pool_take(pool: Dictionary, item: String, n: int, taken: Dictionary = {}) -> int:
 	if n <= 0:
 		return 0
-	if item != ANY_FISH:
-		var t: int = mini(n, int(pool.get(item, 0)))
-		pool[item] = int(pool.get(item, 0)) - t
-		return t
 	var left := n
-	for id in fish_order():
+	for id in pool_ids(item):
 		if left <= 0:
 			break
 		var t: int = mini(left, int(pool.get(id, 0)))
 		if t > 0:
 			pool[id] = int(pool[id]) - t
+			taken[id] = int(taken.get(id, 0)) + t
 			left -= t
 	return n - left
 

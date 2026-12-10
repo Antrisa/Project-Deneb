@@ -315,7 +315,7 @@ static func lunches_in(pantry: Dictionary, dish: String) -> int:
 		can = mini(can, ShopData.pool_count(pantry, str(item)) / maxi(1, int(needs[item])))
 	if needs.is_empty():
 		can = 0
-	return int(pantry.get(dish, 0)) + can
+	return ShopData.pool_count(pantry, dish) + can      # ready-made ones of any quality (10 Dec)
 
 
 # The kitchen bot cooks lunch for n guests from the pantry: {"dish", "served", "short"}.
@@ -324,9 +324,8 @@ func _cook_lunch(n: int) -> Dictionary:
 	if lunch_dish == "" or n <= 0:
 		return out
 	var pantry: Dictionary = world.chest_items(PANTRY).duplicate()
-	var ready: int = mini(n, int(pantry.get(lunch_dish, 0)))
-	pantry[lunch_dish] = int(pantry.get(lunch_dish, 0)) - ready
-	var cook: int = mini(n - ready, lunches_in(pantry, lunch_dish) - int(pantry.get(lunch_dish, 0)))
+	var ready: int = ShopData.pool_take(pantry, lunch_dish, n)
+	var cook: int = mini(n - ready, lunches_in(pantry, lunch_dish) - ShopData.pool_count(pantry, lunch_dish))
 	var needs: Dictionary = recipe_needs(lunch_dish)
 	for item in needs:
 		ShopData.pool_take(pantry, str(item), int(needs[item]) * cook)

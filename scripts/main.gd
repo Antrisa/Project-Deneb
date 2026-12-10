@@ -6317,9 +6317,13 @@ func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0)
 
 # ---------------------------------------------------------------- items
 
+# How many count as the item: any fish for "any fish", and for a plain food any quality of it (10 Dec). A silver or
+# gold item counts only itself. The slots and screens use _own, what's held under that exact id.
 func _count(item: String) -> int:
-	if item == ShopData.ANY_FISH:
-		return ShopData.pool_count(items, item)
+	return ShopData.pool_count(items, item)
+
+
+func _own(item: String) -> int:
 	return int(items.get(item, 0))
 
 
@@ -6328,13 +6332,16 @@ func count_of(item: String) -> int:
 
 
 # Adds (or with a negative number, removes) items, and keeps the inventory slots in step.
+var last_taken := {}                # what removals of a pooled item took, id -> n (cooking reads it for the dish's quality)
+
 func _give(item: String, n: int) -> void:
-	if item == ShopData.ANY_FISH:       # a recipe's "any fish" (10 Dec): the commonest fish go first
+	if item == ShopData.ANY_FISH or (n < 0 and ShopData.pool_ids(item).size() > 1):
+		# a recipe's "any fish", or a plain food of any quality (10 Dec): the commonest go first
 		if n < 0:
-			ShopData.pool_take(items, item, -n)
+			ShopData.pool_take(items, item, -n, last_taken)
 			_sync_slots()
 		return
-	items[item] = maxi(0, _count(item) + n)
+	items[item] = maxi(0, _own(item) + n)
 	if n > 0 and ItemData.ITEMS.has(item) and ItemData.ITEMS[item].has("relic") and not relics_found.has(item):
 		relics_found.append(item)
 	_sync_slots()
@@ -6346,10 +6353,10 @@ func _sync_slots() -> void:
 		slots.append("")
 	for i in slots.size():
 		var held_item: String = slots[i]
-		if held_item != "" and (_count(held_item) <= 0 or not ItemData.ITEMS.has(held_item) or slots.find(held_item) != i):
+		if held_item != "" and (_own(held_item) <= 0 or not ItemData.ITEMS.has(held_item) or slots.find(held_item) != i):
 			slots[i] = ""
 	for item in items:
-		if _count(item) > 0 and ItemData.ITEMS.has(item) and not slots.has(item):
+		if _own(item) > 0 and ItemData.ITEMS.has(item) and not slots.has(item):
 			var free: int = slots.find("")
 			if free != -1:
 				slots[free] = item
@@ -6358,9 +6365,9 @@ func _sync_slots() -> void:
 # Trade one of an item for another in the same slot (Tikka's tool upgrades): the new tool sits where the old one was.
 func _swap_item(old: String, new_item: String) -> void:
 	var at: int = slots.find(old)
-	items[old] = maxi(0, _count(old) - 1)
-	items[new_item] = _count(new_item) + 1
-	if at != -1 and _count(old) <= 0 and not slots.has(new_item):
+	items[old] = maxi(0, _own(old) - 1)
+	items[new_item] = _own(new_item) + 1
+	if at != -1 and _own(old) <= 0 and not slots.has(new_item):
 		slots[at] = new_item
 	_sync_slots()
 
@@ -8642,7 +8649,7 @@ func _cooked(item: String) -> bool:
 func _bars_value() -> int:
 	var total := 0
 	for item in items:
-		if ShopData.VALUE.has(item):
+		if ShopData.sells(item):
 			total += _count(str(item)) * ShopData.value(str(item))
 	return total
 
@@ -8679,7 +8686,7 @@ func _shipping_crate() -> void:
 		datapad.open_shipping()
 		return
 	var held: String = slots[selected]
-	if held != "" and ShopData.VALUE.has(held) and _count(held) > 0:
+	if held != "" and ShopData.sells(held) and _count(held) > 0:
 		_ship(held, _count(held))
 		_toast("Shipped %d %s  (Bram pays %d cr in the morning)" % [int(shipping[held]), _item_name(held).to_lower(), _shipping_value()])
 		return
@@ -8709,7 +8716,7 @@ func ship_slot(k: int) -> void:
 	if k < 0 or k >= slots.size():
 		return
 	var item: String = str(slots[k])
-	if item == "" or not ShopData.VALUE.has(item):
+	if item == "" or not ShopData.sells(item):
 		return
 	var n: int = _count(item)
 	if n > 0:
@@ -8733,7 +8740,7 @@ func unship_last() -> void:
 func _ship_all() -> void:
 	for item in items.keys():
 		var n: int = _count(str(item))
-		if n > 0 and ShopData.VALUE.has(item):
+		if n > 0 and ShopData.sells(item):
 			_ship(str(item), n)
 	_toast("Shipped  (Bram pays %d cr in the morning)" % _shipping_value())
 
@@ -8755,6 +8762,7 @@ func _collect_shipping() -> void:
 # Farming (crops, and wine from them), Foraging (Everlight's wood and wild things), Fishing, Mining (ore, rock,
 # salvage, bars, gems and geodes), or Other (cooking, crafted things, monster drops, furniture).
 func ship_category(item: String) -> String:
+	item = ItemData.base_of(item)         # silver and gold count with the plain item
 	if item in ["nebula_wine", "flour"] or ItemData.artisan_good(item):
 		return "Farming"
 	for seed in ItemData.ITEMS:
@@ -13201,7 +13209,7 @@ func ship_each(item: String) -> int:
 		return 0
 	var bonus := 0.0
 	var cat: String = ship_category(item)
-	var cooked: bool = not ShopData.cooking_for(item).is_empty()
+	var cooked: bool = not ShopData.cooking_for(ItemData.base_of(item)).is_empty()
 	if cat == "Farming" and not item in ["nebula_wine", "flour"] and not ItemData.artisan_good(item):
 		bonus += (0.10 if has_perk("grower") else 0.0) + (0.15 if has_perk("merchant") else 0.0)
 		bonus += GREEN_THUMB_SHIP if _flag("perk_green_thumb") else 0.0    # Evarra's 8: her care shows
@@ -13222,6 +13230,21 @@ func ship_each(item: String) -> int:
 	return roundi(base * (1.0 + bonus))
 
 
+# Quality (10 Dec): a harvest or a catch is gold, silver or plain. Skill raises the odds, as in Stardew: at level 0
+# 1% gold and 2% silver, at level 10 21% gold and 42% silver.
+var _last_quality_got := ""
+
+func roll_quality(level: int, bonus: float = 0.0) -> int:
+	var gold: float = 0.01 + 0.02 * level + bonus
+	var silver: float = minf(0.75, gold * 2.0)
+	var r := randf()
+	if r < gold:
+		return 2
+	if r < gold + silver * (1.0 - gold):
+		return 1
+	return 0
+
+
 func _try_harvest() -> bool:
 	if not farmable(farm_target()): return false
 	var tile: Vector2i = farm_target()
@@ -13240,14 +13263,15 @@ func _try_harvest() -> bool:
 		player.show_pickup(_held_item_picture(got))
 		player_did("pickup", [got], int(player._dir))
 	var n := 2 if _skill_extra("farming") else 1
-	_give(got, n)
+	_last_quality_got = ItemData.with_quality(got, roll_quality(skill_level("farming")))    # silver and gold (10 Dec)
+	_give(_last_quality_got, n)
 	if has_perk("seed_saver") and randf() < 0.25:
 		for sd in ItemData.ITEMS:
 			if str(ItemData.ITEMS[sd].get("crop", "")) == got:
 				_give(str(sd), 1)        # Seed saver: a seed back
 				break
 	sfx("harvest")
-	_toast("+%d %s" % [n, _item_name(got)])
+	_toast("+%d %s" % [n, _item_name(_last_quality_got)])
 	add_skill_xp("farming", SkillData.XP["harvest"])
 	if int(c["regrow"]) > 0:
 		t["age"] = int(c["days"]) - int(c["regrow"])   # fruits again after a few more watered days
