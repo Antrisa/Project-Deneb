@@ -7137,7 +7137,7 @@ func _use_placed(t: Dictionary) -> void:
 	var spec: Dictionary = PLACEABLE[str(t["item"])]
 	if str(t["item"]) == "arcade_cabinet":
 		# a cabinet of your own plays either game (9 Dec)
-		_say_choice("Arcade cabinet", ["Which game?"], ["Belt Runner", "The Gloaming Table", "Not now"],
+		_say_choice("Arcade cabinet", ["Which game?"], ["Belt Runner", "Glimmerjack", "Not now"],
 			Callable(self, "_arcade_pick"), "", 2)
 		return
 	if bool(spec.get("deco", false)):

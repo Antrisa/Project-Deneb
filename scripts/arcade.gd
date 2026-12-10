@@ -61,7 +61,7 @@ const THEMES := {
 		"GOLD": "#f0cc60", "BACK": "#120e20", "EDGE": "#6a55a0", "HILITE": "#4a3d6b", "SHADE": "#1a1430",
 		"BTN_LIT_EDGE": "#3f2670", "BTN_LIT_TOP": "#a680dc", "BTN_LIT_BOT": "#5a3890", "BTN_OFF": "#221b36", "PANEL_HOVER": "#3a2f5c"},
 }
-const BRANDS := {"pad": ["TERRAN", "COMMUNITY ARCADE"], "fae": ["The Gloaming Table", "FAE CASINO"]}
+const BRANDS := {"pad": ["TERRAN", "COMMUNITY ARCADE"], "fae": ["Glimmerjack", "FAE CASINO"]}
 
 
 func set_theme(which: String) -> void:
@@ -72,7 +72,7 @@ func set_theme(which: String) -> void:
 	SUB = str(BRANDS[which][1])
 
 # (the colours are vars, not consts, so the games read them as host.INK and so on)
-const NAMES := {"rocks": "Belt Runner", "cards": "The Gloaming Table", "table": "Three in a row"}
+const NAMES := {"rocks": "Belt Runner", "cards": "Glimmerjack", "table": "Three in a row"}
 
 var open := false
 var main = null                 # main.gd

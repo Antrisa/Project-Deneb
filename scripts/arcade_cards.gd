@@ -314,6 +314,7 @@ var heart_t := 0.0              # the dealer's turn: time to the next heartbeat
 var title_open := 0.0           # the title screen: seconds since it opened (a stand-in clock if there's no music)
 var title_skip := false         # clicked before the title landed: show it now
 var title_cards: Array = []
+var title_card: Texture2D = null  # the Fae and the Fool, one double-ended card (tools/dev/glimmerjack_title_card.py)
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
 # anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
@@ -1205,7 +1206,7 @@ func _settle_end() -> void:
 # before the hit shows the title at once; a click after it starts the run.
 const TITLE_HIT := 8.96                # the hit, in seconds of the title music (four bars at 107 bpm)
 const TITLE_BEAT := 0.56
-const TITLE_WORD := "THE GLOAMING TABLE"
+const TITLE_WORD := "GLIMMERJACK"          # (10 Dec: the game's working name, Zachary's pick)
 
 
 # Where the title is in its music: the song's own position while it plays (so the hit lands on the boom), else a
@@ -1289,6 +1290,32 @@ func _draw_title(area: Rect2) -> void:
 		cv.draw_set_transform(pos + shake, ang, Vector2(1.6, 1.6))
 		_draw_card(title_cards[i], Vector2(-15, -21), not landed and i % 2 == 1)
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the Fae and the Fool: spinning in, growing, through the build, square on the hit; then every eight beats it
+	# turns end over end, so the Fool is up a while, then the Fae again (Zachary, 10 Dec: "a duel card like how they
+	# have a top and bottom on top a fae and on the bottom a fool")
+	if title_card == null:
+		title_card = _texture("res://art/arcade/title_card.png")
+	if title_card != null and t > 0.0:
+		var spin := 0.0
+		var big := 0.4 + 1.1 * build * build
+		var at := c + Vector2(0, -52)
+		if not landed:
+			spin = pow(1.0 - build, 2.0) * TAU * 3.0
+		else:
+			big = 1.5 + 0.4 * maxf(0.0, 1.0 - hit_age / 0.25)
+			var cycle := TITLE_BEAT * 8.0
+			var turns := floorf(maxf(0.0, hit_age - 2.0) / cycle)
+			var into := fposmod(maxf(0.0, hit_age - 2.0), cycle)
+			var turning := clampf((into - (cycle - 0.5)) / 0.5, 0.0, 1.0) if hit_age > 2.0 else 0.0
+			spin = PI * (turns + (1.0 - pow(1.0 - turning, 3.0)))
+			at.y += sin(t * 1.4) * 2.0
+		cv.draw_set_transform(at + shake, spin, Vector2(big, big))
+		cv.draw_colored_polygon(host.cut_rect(Rect2(-27, -39, 56, 84), 4), Color(0, 0, 0, 0.45))
+		if landed:
+			var halo := 0.25 + 0.15 * sin(t * 3.0)
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-31, -45, 62, 90), 6), Color(0.94, 0.8, 0.38, halo))
+		cv.draw_texture_rect(title_card, Rect2(-28, -42, 56, 84), false)
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the flash on the hit
 	if landed and hit_age < 0.5:
 		cv.draw_rect(area, Color(1.0, 0.9, 0.6, 0.7 * (1.0 - hit_age / 0.5)))
@@ -1303,7 +1330,7 @@ func _draw_title(area: Rect2) -> void:
 	var x := -w / 2.0
 	for i in TITLE_WORD.length():
 		var ch := TITLE_WORD.substr(i, 1)
-		var bob := roundf(sin(t * 3.2 - i * 0.45) * 1.2) if hit_age > 0.6 else 0.0      # (whole pixels: the letters stay crisp)
+		var bob := -1.0 if hit_age > 0.6 and sin(t * 2.4 - i * 0.5) > 0.8 else 0.0      # a ripple runs along it (whole pixels)
 		host.txt(Vector2(x + 1, -7 + bob + 1), ch, "strong", Color("#2a1c47"))
 		host.txt(Vector2(x, -7 + bob), ch, "strong", Color("#f0cc60").lerp(Color("#fff2c4"), 0.5 + 0.5 * sin(t * 2.0 - i * 0.6)))
 		x += host.width(ch, "strong")
