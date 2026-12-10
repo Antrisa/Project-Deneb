@@ -1,0 +1,325 @@
+"""Stand-in pictures for The Gloaming Table's patron cards (9 Dec 2026; Zachary: "some more art and effects for
+blackjack"). One 30 x 26 picture per patron, art/arcade/patrons/<id>.png: the creature on a twilight ground (a red
+ground for a bargain). scripts/arcade_cards.gd draws them on the patron cards and falls back to an emblem when a
+file is missing. Straight edges only: no circles. Light comes from the top left.
+Run: python3 -I tools/dev/gloaming_patron_art.py art/arcade/patrons [sheet.png]"""
+import os, sys
+from PIL import Image, ImageDraw
+W, H = 30, 26
+
+
+def hexc(c):
+    c = c.lstrip("#"); return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
+
+
+def mix(a, b, t):
+    a, b = hexc(a) if isinstance(a, str) else a, hexc(b) if isinstance(b, str) else b
+    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def lit(c, t=0.3): return mix(c, "#ffffff", t)
+def dim(c, t=0.3): return mix(c, "#0d0a18", t)
+
+
+class Pic:
+    def __init__(self, top, low, glints="#ffffff"):
+        self.im = Image.new("RGBA", (W, H)); self.d = ImageDraw.Draw(self.im)
+        for y in range(H):
+            self.d.line([(0, y), (W, y)], fill=mix(top, low, y / (H - 1)))
+        for x, y in [(3, 4), (25, 3), (27, 12), (2, 17), (22, 22)]:
+            self.px(x, y, mix(low, glints, 0.45))
+        # the ground's own frame: a darker edge, so the picture sits in its card
+        self.d.rectangle([0, 0, W - 1, H - 1], outline=mix(top, "#000000", 0.35))
+
+    def poly(self, pts, col, a=255):
+        col = hexc(col) if isinstance(col, str) else col
+        if a == 255:
+            self.d.polygon(pts, fill=col)
+        else:
+            o = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(o).polygon(pts, fill=col + (a,)); self.im.alpha_composite(o)
+            self.d = ImageDraw.Draw(self.im)
+
+    def rect(self, x0, y0, x1, y1, col):
+        self.d.rectangle([x0, y0, x1, y1], fill=hexc(col) if isinstance(col, str) else col)
+
+    def px(self, x, y, col):
+        self.d.point((x, y), fill=hexc(col) if isinstance(col, str) else col)
+
+    def line(self, pts, col):
+        self.d.line(pts, fill=hexc(col) if isinstance(col, str) else col)
+
+    def glow(self, cx, cy, r, col, a=70):
+        for k in range(3, 0, -1):
+            rr = r * k / 3
+            self.poly([(cx, cy - rr), (cx + rr, cy), (cx, cy + rr), (cx - rr, cy)], col, a // k)
+
+    def eyes(self, y, xl=11, xr=18, col="#150f24", shine="#ffffff"):
+        for x in (xl, xr):
+            self.rect(x, y, x + 1, y + 1, col); self.px(x, y, shine)
+
+
+TWILIGHT = ("#2a2156", "#16203a")
+BARGAIN = ("#4a1730", "#1c0b1c")
+
+
+# ---------------------------------------------------------------- shapes shared by several
+def face(p, base, muzzle, ears, nose="#150f24", inner=None):
+    """A furred face, front on: fox, hare, squirrel, mouse."""
+    dk, lt = dim(base, 0.3), lit(base, 0.22)
+    inner = inner or lit(base, 0.45)
+    if ears == "long":
+        for s in (0, 1):
+            x = [8, 18][s]
+            p.poly([(x, 11), (x - 1 + 2 * s, 1), (x + 3, 1), (x + 4, 11)], base); p.poly([(x + 1, 10), (x + 1, 3), (x + 2, 3), (x + 3, 10)], inner)
+    elif ears == "pointy":
+        p.poly([(6, 12), (7, 2), (13, 9)], base); p.poly([(8, 9), (8, 5), (11, 9)], inner)
+        p.poly([(23, 12), (22, 2), (16, 9)], dk); p.poly([(21, 9), (21, 5), (18, 9)], inner)
+    elif ears == "round":
+        for x in (3, 19):
+            p.poly([(x + 2, 3), (x + 6, 3), (x + 8, 5), (x + 8, 9), (x + 6, 11), (x + 2, 11), (x, 9), (x, 5)], base)
+            p.poly([(x + 3, 5), (x + 5, 5), (x + 6, 6), (x + 6, 8), (x + 5, 9), (x + 3, 9), (x + 2, 8), (x + 2, 6)], inner)
+    elif ears == "tuft":
+        p.poly([(7, 11), (7, 2), (9, 4), (12, 9)], base); p.poly([(22, 11), (22, 2), (20, 4), (17, 9)], dk)
+    p.poly([(9, 9), (20, 9), (24, 14), (21, 21), (15, 24), (8, 21), (5, 14)], base)
+    p.poly([(9, 9), (14, 9), (9, 14), (5, 14)], lt)
+    p.poly([(20, 14), (24, 14), (21, 21), (15, 24), (17, 20)], dk)
+    p.poly([(11, 17), (18, 17), (20, 20), (15, 24), (9, 20)], muzzle)
+    p.eyes(13)
+    p.rect(14, 18, 15, 19, nose)
+
+
+def bird(p, body, belly, wing, beak="#d8aa3f", tail_up=False, small=False):
+    """A bird in profile, looking left."""
+    dk, lt = dim(body, 0.3), lit(body, 0.22)
+    oy = 2 if small else 0
+    if tail_up:
+        p.poly([(19, 14 + oy), (26, 4 + oy), (28, 6 + oy), (23, 17 + oy)], dk)
+    else:
+        p.poly([(19, 15), (28, 21), (27, 23), (18, 19)], dk)
+    p.poly([(9, 12 + oy), (14, 9 + oy), (20, 11 + oy), (23, 16 + oy), (20, 21), (12, 21), (9, 17 + oy)], body)      # body
+    p.poly([(11, 15 + oy), (16, 15 + oy), (18, 20), (12, 20)], belly)
+    p.poly([(15, 11 + oy), (22, 14 + oy), (21, 18 + oy), (16, 16 + oy)], wing)
+    p.poly([(15, 11 + oy), (22, 14 + oy), (18, 13 + oy)], lit(wing, 0.25))
+    p.poly([(6, 8 + oy), (10, 5 + oy), (14, 7 + oy), (14, 12 + oy), (9, 13 + oy), (6, 11 + oy)], body)           # head
+    p.poly([(6, 8 + oy), (10, 5 + oy), (11, 7 + oy), (7, 10 + oy)], lt)
+    p.poly([(6, 9 + oy), (2, 11 + oy), (6, 12 + oy)], beak)
+    p.rect(9, 8 + oy, 10, 9 + oy, "#150f24"); p.px(9, 8 + oy, "#ffffff")
+    p.line([(13, 21), (13, 23)], beak); p.line([(17, 21), (17, 23)], beak)
+
+
+def sprite(p, skin, hair, eye="#150f24"):
+    """One of the Folk, front on: a face with long ears. Hair and hats go on top of it."""
+    dk, lt = dim(skin, 0.25), lit(skin, 0.2)
+    p.poly([(8, 12), (1, 9), (7, 16)], skin); p.poly([(21, 12), (28, 9), (22, 16)], dk)       # ears
+    p.poly([(9, 8), (20, 8), (22, 13), (20, 20), (15, 23), (9, 20), (7, 13)], skin)
+    p.poly([(9, 8), (14, 8), (9, 13), (7, 13)], lt)
+    p.poly([(20, 13), (22, 13), (20, 20), (15, 23), (17, 19)], dk)
+    p.eyes(13, 11, 17, eye)
+    p.poly([(8, 9), (9, 5), (15, 4), (21, 6), (21, 9), (15, 8)], hair)
+
+
+# ---------------------------------------------------------------- the patrons
+def magpie(p):
+    bird(p, "#1c1a2a", "#f2efe7", "#3f6fa8")
+    p.poly([(2, 13), (4, 15), (2, 17), (0, 15)], "#f0cc60"); p.px(2, 14, "#fff3c0")          # a coin in its beak
+
+
+def hare(p):
+    face(p, "#c9b08a", "#f2e6cc", "long", "#c7748a")
+    p.poly([(22, 22), (25, 19), (27, 22), (24, 25)], "#3f8a4a"); p.px(24, 21, "#7fd6b4")      # a spring leaf
+
+
+def bee(p):
+    p.poly([(9, 9), (2, 4), (4, 12)], "#d9f2e2", 190); p.poly([(20, 9), (27, 4), (25, 12)], "#d9f2e2", 190)
+    p.poly([(11, 7), (18, 7), (21, 12), (19, 20), (15, 23), (10, 20), (8, 12)], "#f0cc60")
+    p.poly([(11, 7), (14, 7), (10, 12), (8, 12)], "#fff3c0")
+    for y in (11, 15, 19):
+        p.rect(9 if y < 19 else 11, y, 20 if y < 19 else 18, y + 1, "#2a2238")
+    p.eyes(8, 12, 16); p.line([(12, 6), (10, 2)], "#2a2238"); p.line([(17, 6), (19, 2)], "#2a2238")
+    p.poly([(15, 23), (14, 25), (16, 25)], "#2a2238")
+
+
+def fox(p):
+    face(p, "#c7742a", "#f2efe7", "pointy")
+
+
+def owl(p):
+    base = "#b8c8e6"
+    p.poly([(6, 6), (8, 2), (11, 6)], base); p.poly([(23, 6), (21, 2), (18, 6)], dim(base, 0.25))
+    p.poly([(8, 5), (21, 5), (24, 11), (23, 21), (15, 24), (6, 21), (5, 11)], base)
+    p.poly([(8, 5), (14, 5), (8, 11), (5, 11)], lit(base, 0.3))
+    p.poly([(21, 12), (24, 11), (23, 21), (15, 24), (19, 19)], dim(base, 0.25))
+    for x in (7, 16):                                                                     # big eye discs, as octagons
+        p.poly([(x + 2, 8), (x + 5, 8), (x + 7, 10), (x + 7, 13), (x + 5, 15), (x + 2, 15), (x, 13), (x, 10)], "#f2efe7")
+        p.rect(x + 2, 10, x + 4, 12, "#f0cc60"); p.rect(x + 3, 11, x + 4, 12, "#150f24")
+    p.poly([(14, 13), (16, 13), (15, 17)], "#d8aa3f")
+    for x, y in [(10, 18), (14, 19), (18, 18), (12, 21), (16, 21)]:
+        p.px(x, y, "#3f6fa8"); p.px(x + 1, y, "#3f6fa8")
+
+
+def moth(p):
+    wing = "#b09472"
+    p.poly([(14, 9), (2, 3), (1, 13), (8, 16)], wing); p.poly([(15, 9), (27, 3), (28, 13), (21, 16)], dim(wing, 0.2))
+    p.poly([(13, 14), (5, 17), (7, 23), (13, 19)], dim(wing, 0.15)); p.poly([(16, 14), (24, 17), (22, 23), (16, 19)], dim(wing, 0.35))
+    p.poly([(14, 9), (2, 3), (4, 8)], lit(wing, 0.3))
+    for x in (5, 22):
+        p.rect(x, 8, x + 2, 10, "#f2e6cc"); p.px(x + 1, 9, "#2a2238")
+    p.poly([(13, 7), (16, 7), (17, 12), (16, 21), (13, 21), (12, 12)], "#f2e6cc"); p.rect(13, 12, 15, 12, "#8a6f52"); p.rect(13, 16, 15, 16, "#8a6f52")
+    p.line([(13, 7), (10, 2)], "#f2e6cc"); p.line([(16, 7), (19, 2)], "#f2e6cc")
+
+
+def firefly(p):
+    p.glow(15, 19, 11, "#e8ff9a", 90)
+    p.poly([(13, 9), (4, 5), (7, 13)], "#d9f2e2", 170); p.poly([(16, 9), (25, 5), (22, 13)], "#d9f2e2", 170)
+    p.poly([(12, 5), (17, 5), (18, 9), (17, 14), (12, 14), (11, 9)], "#2a2238")
+    p.rect(12, 6, 13, 7, "#e0607a"); p.rect(16, 6, 17, 7, "#e0607a")
+    p.poly([(12, 14), (17, 14), (18, 19), (15, 23), (11, 19)], "#e8ff9a"); p.poly([(13, 15), (15, 15), (13, 19)], "#ffffff")
+
+
+def squirrel(p):
+    p.poly([(19, 23), (29, 17), (29, 4), (24, 1), (19, 5), (24, 11), (20, 18)], "#5e3420")           # the tail behind
+    p.poly([(24, 1), (19, 5), (22, 7), (26, 4)], "#d8a070"); p.poly([(26, 6), (28, 8), (27, 16), (25, 12)], "#8a5030")
+    face(p, "#9a6a48", "#f2e6cc", "tuft")
+    p.poly([(11, 22), (15, 20), (18, 22), (15, 25)], "#6a4a2a"); p.rect(13, 20, 16, 20, "#46301a")       # an acorn
+
+
+def toad(p):
+    base = "#5a8a3a"
+    p.poly([(4, 16), (8, 10), (21, 10), (25, 16), (26, 22), (3, 22)], base)
+    p.poly([(4, 16), (8, 10), (14, 10), (8, 16)], lit(base, 0.25))
+    p.poly([(20, 16), (25, 16), (26, 22), (15, 22)], dim(base, 0.25))
+    for x in (6, 18):
+        p.poly([(x, 10), (x + 1, 6), (x + 5, 6), (x + 6, 10)], base); p.rect(x + 2, 7, x + 4, 9, "#f0cc60"); p.rect(x + 3, 7, x + 3, 9, "#150f24")
+    p.line([(8, 17), (11, 19), (18, 19), (21, 17)], "#2a4a1e")
+    p.rect(5, 22, 9, 23, dim(base, 0.2)); p.rect(20, 22, 24, 23, dim(base, 0.4))
+    for x, y in [(11, 13), (17, 14), (14, 12)]:
+        p.px(x, y, "#8ab85a")
+
+
+def spider(p):
+    for s in (-1, 1):
+        for k, (dx, dy) in enumerate([(9, -8), (12, -3), (12, 4), (9, 9)]):
+            p.line([(15 + s * 3, 13), (15 + s * (dx - 3), 13 + dy * 0.4), (15 + s * dx, 13 + dy)], "#b995e8")
+    p.poly([(12, 13), (18, 13), (20, 17), (18, 22), (12, 22), (10, 17)], "#2a1c47")
+    p.poly([(12, 13), (15, 13), (11, 17), (10, 17)], "#5a3890")
+    p.poly([(15, 15), (17, 18), (15, 21), (13, 18)], "#e0607a")
+    p.poly([(12, 8), (18, 8), (19, 11), (18, 13), (12, 13), (11, 11)], "#3a2860")
+    for x in (12, 14, 16, 18):
+        p.px(x, 10, "#e0607a")
+    p.line([(15, 0), (15, 7)], "#d9f2e2")
+
+
+def wren(p):
+    bird(p, "#8a5a36", "#e6cfa8", "#6a4226", "#d8aa3f", tail_up=True, small=True)
+
+
+def mouse(p):
+    face(p, "#9a9aa8", "#e6e0ea", "round", "#e889b8", "#e8a8c0")
+    p.line([(9, 19), (4, 18)], "#e6e0ea"); p.line([(9, 20), (4, 21)], "#e6e0ea")
+    p.line([(20, 19), (25, 18)], "#e6e0ea"); p.line([(20, 20), (25, 21)], "#e6e0ea")
+
+
+def dragonfly(p):
+    for s in (-1, 1):
+        p.poly([(15, 9), (15 + s * 13, 4), (15 + s * 13, 7), (15, 11)], "#a7f0e0", 200)
+        p.poly([(15, 12), (15 + s * 11, 13), (15 + s * 10, 16), (15, 14)], "#c9b5ff", 190)
+    p.poly([(13, 4), (17, 4), (18, 7), (17, 9), (13, 9), (12, 7)], "#1f8a8a")
+    p.rect(13, 5, 13, 6, "#f0cc60"); p.rect(17, 5, 17, 6, "#f0cc60")
+    p.poly([(14, 9), (16, 9), (17, 13), (16, 24), (14, 24), (13, 13)], "#2fb0a0")
+    p.line([(14, 10), (14, 23)], "#7fe6d6")
+    for y in (14, 17, 20):
+        p.rect(14, y, 16, y, "#145e62")
+
+
+def crow(p):
+    bird(p, "#17131f", "#2a2238", "#3a2860", "#6a6a78")
+    p.poly([(2, 14), (4, 16), (2, 18), (0, 16)], "#7fd6b4"); p.px(2, 15, "#d9f2e2")           # a wager's chip, brought back
+
+
+def thorn(p):
+    sprite(p, "#d9bca9", "#7a1f3a", "#8a2340")
+    for x in (8, 12, 16, 20):                                                             # a crown of thorns
+        p.poly([(x, 6), (x + 1, 0), (x + 3, 6)], "#b33a5c")
+    p.line([(7, 6), (22, 6)], "#3f8a4a")
+    p.line([(12, 19), (15, 18), (18, 19)], "#7a1f3a")
+
+
+def wisp(p):
+    p.glow(15, 13, 13, "#8fd0ff", 110)
+    p.poly([(15, 2), (20, 10), (22, 16), (15, 23), (8, 16), (10, 10)], "#8fd0ff")
+    p.poly([(15, 7), (18, 12), (19, 16), (15, 20), (11, 16), (12, 12)], "#e6f2ff")
+    p.poly([(15, 12), (17, 15), (15, 18), (13, 15)], "#ffffff")
+    p.rect(13, 14, 13, 15, "#3f6fa8"); p.rect(17, 14, 17, 15, "#3f6fa8")
+    p.px(6, 6, "#e6f2ff"); p.px(24, 8, "#e6f2ff"); p.px(22, 21, "#8fd0ff")
+
+
+def banshee(p):
+    sprite(p, "#dfe6f0", "#f2f6ff", "#150f24")
+    p.poly([(7, 8), (9, 5), (9, 20), (5, 25), (3, 18)], "#f2f6ff"); p.poly([(22, 8), (20, 5), (20, 20), (24, 25), (26, 18)], "#c2d0e6")     # long hair
+    p.poly([(13, 17), (17, 17), (18, 20), (15, 22), (12, 20)], "#150f24")                  # the wail
+    p.rect(11, 15, 11, 17, "#8fb0d8"); p.rect(18, 15, 18, 17, "#8fb0d8")
+
+
+def kelpie(p):
+    base = "#1f6a6a"
+    p.poly([(17, 3), (22, 2), (24, 8), (22, 22), (16, 22), (15, 12)], dim(base, 0.3))          # the neck
+    p.poly([(5, 14), (9, 7), (16, 4), (20, 8), (18, 15), (10, 21), (6, 20)], base)             # a horse's head, looking left
+    p.poly([(5, 14), (9, 7), (16, 4), (12, 9)], lit(base, 0.25))
+    p.poly([(16, 4), (18, 0), (20, 5)], base)
+    for k in range(5):                                                                    # a mane of weed
+        p.poly([(18 + k, 4 + k * 3), (25 + (k % 2) * 2, 6 + k * 3), (20 + k // 2, 8 + k * 3)], "#3f8a4a" if k % 2 else "#7fd6b4")
+    p.rect(12, 10, 13, 11, "#e8ff9a"); p.px(13, 11, "#150f24")
+    p.px(7, 18, "#0d2a2a"); p.line([(7, 20), (10, 19)], "#0d2a2a")
+    for x, y in [(4, 23), (9, 24), (14, 23)]:
+        p.rect(x, y, x + 2, y, "#8fd0ff")
+
+
+def pixie(p):
+    sprite(p, "#f1dccb", "#3f8a4a", "#150f24")
+    p.poly([(8, 9), (12, 1), (20, 4), (22, 9), (15, 7)], "#3f8a4a"); p.poly([(12, 1), (9, 0), (11, 4)], "#f0cc60")     # a leaf cap
+    p.rect(8, 12, 21, 15, "#2a2238"); p.rect(11, 13, 12, 14, "#ffffff"); p.rect(17, 13, 18, 14, "#ffffff")           # a thief's mask
+    p.line([(12, 18), (14, 20), (17, 20), (19, 17)], "#8a2340")
+    p.poly([(24, 20), (27, 23), (24, 25), (22, 23)], "#f0cc60")
+
+
+def redcap(p):
+    sprite(p, "#c9c2a8", "#8a8a8a", "#e0607a")
+    p.poly([(6, 9), (10, 3), (19, 0), (24, 2), (22, 9), (15, 7)], "#c0392f"); p.poly([(10, 3), (19, 0), (14, 4)], "#e05a4a")
+    p.poly([(22, 9), (24, 2), (26, 6), (25, 11)], "#8a2340")
+    p.poly([(10, 19), (20, 19), (18, 24), (15, 25), (12, 24)], "#e6e0d0")                  # a beard
+    p.line([(10, 12), (13, 13)], "#46301a"); p.line([(19, 12), (16, 13)], "#46301a")
+    p.rect(13, 18, 16, 18, "#46301a")
+
+
+def hobgoblin(p):
+    sprite(p, "#7a8a4a", "#46301a", "#f0cc60")
+    p.poly([(8, 11), (0, 5), (6, 15)], "#7a8a4a"); p.poly([(21, 11), (29, 5), (23, 15)], "#5e6c38")        # bigger ears
+    p.rect(12, 18, 17, 19, "#2a2238"); p.rect(12, 17, 12, 18, "#f2efe7"); p.rect(17, 17, 17, 18, "#f2efe7")     # tusks
+    p.rect(14, 15, 15, 16, "#5e6c38")
+    p.poly([(22, 19), (26, 19), (27, 22), (24, 25), (21, 22)], "#d8aa3f"); p.rect(23, 21, 24, 22, "#fff3c0")      # a purse
+
+
+PATRONS = [("magpie", magpie, 0), ("hare", hare, 0), ("bee", bee, 0), ("fox", fox, 0), ("owl", owl, 0), ("moth", moth, 0), ("firefly", firefly, 0),
+           ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
+           ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
+           ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1)]
+GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
+           "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422")}
+
+if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else "art/arcade/patrons"
+    os.makedirs(out, exist_ok=True)
+    pics = []
+    for pid, fn, bargain in PATRONS:
+        top, low = GROUNDS.get(pid, BARGAIN if bargain else TWILIGHT)
+        p = Pic(top, low)
+        fn(p)
+        p.im.save(os.path.join(out, pid + ".png"))
+        pics.append(p.im)
+    if len(sys.argv) > 2:
+        k = 6
+        sheet = Image.new("RGBA", ((W + 4) * 7 * k, (H + 4) * 3 * k), (20, 16, 36, 255))
+        for i, im in enumerate(pics):
+            sheet.paste(im.resize((W * k, H * k), Image.NEAREST), ((i % 7) * (W + 4) * k + 2 * k, (i // 7) * (H + 4) * k + 2 * k))
+        sheet.save(sys.argv[2])
+    print(len(pics), "patron pictures in", out)

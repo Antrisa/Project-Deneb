@@ -196,6 +196,22 @@ var new_best := false
 var tip := ""
 var clock := 0.0
 var _uid := 0
+# Effects (9 Dec, Zachary: "some more art and effects for blackjack"). Nothing here changes a rule: cards slide out
+# of the shoe, her hidden card turns over, coins fly from her stack to your gold on a win, the gold counts up or
+# down, a spell throws sparks in its colour, and a loss flashes the felt red. All squares and diamonds: no circles.
+const SLIDE := 0.2              # seconds a card takes from the shoe
+const TURN_OVER := 0.26         # seconds her hidden card takes to turn
+var fx: Array = []              # {"kind": spark / coin / word, ...}
+var born := {}                  # card id -> clock when it was dealt
+var flip_at := -10.0            # clock when her hidden card was turned up
+var flash := 0.0
+var flash_col := Color.WHITE
+var cast_id := ""               # the spell just cast: its motif blooms over the table
+var cast_t := 0.0
+var gold_shown := float(START_GOLD)
+var stack_shown := 0.0
+var felt_at := Rect2(2, 2, 460, 300)       # where the table and the side panel were last drawn
+var side_at := Rect2(470, 0, 150, 300)
 
 
 func _init(h) -> void:
@@ -421,6 +437,8 @@ func _deal() -> void:
 			house.append(_card(rank, suit))
 	house.shuffle()
 	hidden = true
+	born.clear()
+	flip_at = -10.0
 	doubled = false
 	split_wait = []
 	split_first = {}
@@ -459,6 +477,7 @@ func _draw_mine() -> void:
 # A card comes into your hand. A die card rolls, and waits for you to pick one die or both.
 func _take(c: Dictionary) -> void:
 	mine.append(c)
+	born[int(c["id"])] = clock
 	if bool(c.get("die", false)):
 		_roll(c)
 		c.erase("pick")
@@ -490,6 +509,7 @@ func _dice_confirm() -> void:
 func _draw_theirs() -> void:
 	var c: Dictionary = house.pop_back()
 	theirs.append(c)
+	born[int(c["id"])] = clock
 	host.sfx("page_turn", rng.randf_range(0.85, 1.0), -6.0)
 	if not (hidden and theirs.size() == 2):          # (her hidden card pricks when it's turned up)
 		_thorn(c)
@@ -519,9 +539,12 @@ func _run(action: String) -> void:
 			_draw_theirs()
 		"g":
 			glam_extra = [house.pop_back()]
+			born[int(glam_extra[0]["id"])] = clock
 			host.sfx("page_turn", 0.9, -6.0)
 		"swap":
 			mine[0] = house.pop_back()
+			born[int(mine[0]["id"])] = clock
+			_sparks(_hand_at() + Vector2(-17, 0), 10, Color("#c9c2e8"))
 			message = "The Changeling swaps your first card."
 			host.sfx("page_turn", 0.7, -4.0)
 		"check":
@@ -546,6 +569,7 @@ func _run(action: String) -> void:
 				message = note if phase == "turn" else message + "  " + note
 		"reveal":
 			hidden = false
+			flip_at = clock
 			if theirs.size() > 1:
 				_thorn(theirs[1])
 			host.sfx("page_turn", 0.8, -6.0)
@@ -665,6 +689,12 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			bonus += 3
 			tithed = false               # (once: a split pays two hands)
 		gold += base + bonus
+		_coins(felt_at.position + Vector2(107, 146), side_at.position + Vector2(16, 24), clampi(base + bonus, 3, 14))
+		_sparks(_hand_at(), 26 if natural else 12, Color("#f0cc60"), 110.0 if natural else 70.0)
+		_word(_hand_at() + Vector2(0, -34), "+%d" % (base + bonus), Color("#f0cc60"))
+		if natural:
+			flash = 0.3
+			flash_col = Color("#f0cc60")
 		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
 		host.sfx("coin")
@@ -678,14 +708,20 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			cost += 1
 		if warded:
 			message = "%s  The ward holds: it costs nothing." % why
+			_sparks(_hand_at(), 14, Color("#7fd6b4"))
 			host.sfx("sh_shield", 1.1, -6.0)
 		elif has("owl") and not owl_used:
 			owl_used = true
 			message = "%s  The Owl covers it." % why
+			_sparks(_hand_at(), 14, Color("#7fd6b4"))
 			host.sfx("sh_shield", 1.1, -6.0)
 		else:
 			cost = mini(cost, gold)
 			gold -= cost
+			flash = 0.3
+			flash_col = Color("#e0607a")
+			_word(_hand_at() + Vector2(0, -34), "-%d" % cost, Color("#e0607a"))
+			_coins(side_at.position + Vector2(16, 24), felt_at.position + Vector2(107, 146), clampi(cost, 2, 8))
 			message = "%s  -%d gold" % [why, cost]
 			host.sfx("deny")
 	else:
@@ -721,6 +757,8 @@ func _wager_settle(hit: bool) -> String:
 	if hit:
 		var win: int = paid * _wager_pays(wager_on)
 		gold += win
+		_sparks(_hand_at() + Vector2(-70, 0), 14, Color("#7fd6b4"), 90.0)
+		_coins(_hand_at() + Vector2(-70, 0), side_at.position + Vector2(16, 24), clampi(win, 3, 10))
 		host.sfx("coin", 1.2)
 		return "%s pays +%d." % [called, win]
 	if has("crow") and not crow_used:
@@ -894,6 +932,7 @@ func _double() -> void:
 		gold -= 1
 	stake *= 2
 	doubled = true
+	_sparks(_hand_at() + Vector2(-60, 0), 8, Color("#f0cc60"))
 	_draw_mine()
 	_bust_check()                        # (a double no longer ends your turn: you may still cast, then end it)
 
@@ -945,6 +984,9 @@ func _cast(id: String) -> void:
 			glimpsed = true
 	_act()
 	host.sfx("relic_place", 1.2, -4.0)
+	cast_id = id
+	cast_t = 0.6
+	_sparks(_house_at() if id in ["nudge", "glimpse"] else _hand_at(), 16, Color(str(SPELLS[id][2])), 90.0)
 	if str(seals.get(id, "")) == "glass":
 		if rng.randf() < 0.25:
 			_forget(id)
@@ -1292,8 +1334,94 @@ func _leave_shop() -> void:
 
 
 # ---------------------------------------------------------------- each frame and input
+# ---------------------------------------------------------------- effects
+func _hand_at() -> Vector2:
+	return Vector2(felt_at.get_center().x, felt_at.position.y + 229)
+
+
+func _house_at() -> Vector2:
+	return Vector2(felt_at.get_center().x, felt_at.position.y + 159)
+
+
+func _shoe_at() -> Vector2:
+	return felt_at.position + Vector2(350, 150)
+
+
+func _sparks(at: Vector2, n: int, col: Color, speed: float = 70.0) -> void:
+	for k in n:
+		fx.append({"kind": "spark", "p": at + Vector2(rng.randf_range(-12, 12), rng.randf_range(-8, 8)),
+			"v": Vector2.RIGHT.rotated(rng.randf_range(0, TAU)) * rng.randf_range(0.3, 1.0) * speed, "life": rng.randf_range(0.35, 0.8), "col": col})
+
+
+func _coins(from: Vector2, to: Vector2, n: int) -> void:
+	for k in n:
+		fx.append({"kind": "coin", "a": from + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), "b": to + Vector2(rng.randf_range(-4, 4), 0),
+			"t": -0.05 * k, "dur": rng.randf_range(0.45, 0.6), "life": 2.0})
+
+
+func _word(at: Vector2, text: String, col: Color) -> void:
+	fx.append({"kind": "word", "p": at, "v": Vector2(0, -22), "life": 1.1, "col": col, "text": text})
+
+
+func _fx_tick(delta: float) -> void:
+	gold_shown = move_toward(gold_shown, float(gold), maxf(10.0, absf(gold - gold_shown) * 5.0) * delta)
+	stack_shown = move_toward(stack_shown, float(dealer_stack), maxf(10.0, absf(dealer_stack - stack_shown) * 5.0) * delta)
+	flash = maxf(0.0, flash - delta)
+	cast_t = maxf(0.0, cast_t - delta)
+	for f in fx.duplicate():
+		f["life"] = float(f["life"]) - delta
+		if str(f["kind"]) == "coin":
+			f["t"] = float(f["t"]) + delta
+			if float(f["t"]) >= float(f["dur"]):
+				f["life"] = 0.0
+		else:
+			f["p"] = Vector2(f["p"]) + Vector2(f["v"]) * delta
+			if str(f["kind"]) == "spark":
+				f["v"] = Vector2(f["v"]) * pow(0.12, delta) + Vector2(0, 40) * delta
+		if float(f["life"]) <= 0.0:
+			fx.erase(f)
+
+
+func _draw_fx() -> void:
+	var cv: CanvasItem = host.canvas
+	if flash > 0.0:
+		cv.draw_rect(felt_at, Color(flash_col, minf(0.3, flash)))
+	if cast_t > 0.0 and SPELLS.has(cast_id):
+		var k := cast_t / 0.6
+		_motif(cast_id, Vector2(felt_at.get_center().x, felt_at.position.y + 196), 8.0 + 26.0 * (1.0 - k), 0.85 * k)
+	for f in fx:
+		match str(f["kind"]):
+			"spark":
+				var p: Vector2 = f["p"]
+				var a := clampf(float(f["life"]) * 2.5, 0.0, 1.0)
+				host.dot(p, 1.5, Color(f["col"], a))
+			"coin":
+				if float(f["t"]) < 0.0:
+					continue
+				var k := float(f["t"]) / float(f["dur"])
+				var p: Vector2 = Vector2(f["a"]).lerp(f["b"], k * k * (3.0 - 2.0 * k)) + Vector2(0, -34.0 * sin(k * PI))
+				cv.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), Color("#f0cc60"))
+				cv.draw_rect(Rect2(p.x - 1, p.y - 1, 1, 1), Color("#fff3c0"))
+			"word":
+				var a := clampf(float(f["life"]) * 2.0, 0.0, 1.0)
+				var text := str(f["text"])
+				var at: Vector2 = f["p"]
+				host.txt(Vector2(at.x - host.width(text, "strong") / 2.0 + 1, at.y + 1), text, "strong", Color(0.04, 0.03, 0.09, a))
+				host.txt(Vector2(at.x - host.width(text, "strong") / 2.0, at.y), text, "strong", Color(f["col"], a))
+
+
+# Where a card is drawn: on its way from the shoe for a moment after it's dealt, then at its place.
+func _slide(c: Dictionary, to: Vector2) -> Vector2:
+	var age := clock - float(born.get(int(c["id"]), -10.0))
+	if age >= SLIDE:
+		return to
+	var k := clampf(age / SLIDE, 0.0, 1.0)
+	return _shoe_at().lerp(to, 1.0 - (1.0 - k) * (1.0 - k))
+
+
 func update(delta: float) -> void:
 	clock += delta
+	_fx_tick(delta)
 	if not dice_wait.is_empty():
 		dice_t += delta                  # the dice tumble, then wait for your pick: nothing else moves
 		if dice_t >= DICE_ROLL and not dice_landed:
@@ -1412,6 +1540,7 @@ func draw(area: Rect2) -> void:
 	tip = ""
 	var side := 150.0
 	var felt := Rect2(area.position.x + 2, area.position.y + 2, area.size.x - side - 14, area.size.y - 4)
+	felt_at = felt
 	var scene: Texture2D = scenes.get(dealer)
 	if scene != null:
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
@@ -1425,7 +1554,7 @@ func draw(area: Rect2) -> void:
 	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 27 if trick != "" else 15)), Color(0.04, 0.03, 0.09, 0.72))
 	var who := "DEALER %d   GAME %d OF %d   %s" % [round_no, game_no, GAMES, _name().to_upper()]
 	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if trick != "" else host.SCREEN_TEXT)
-	var stack := "HER GOLD %d" % dealer_stack
+	var stack := "HER GOLD %d" % roundi(stack_shown)
 	host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
 	if trick != "":
 		if dealer == "winter_king" and phase in ["bet", "deal", "turn"]:
@@ -1440,10 +1569,18 @@ func draw(area: Rect2) -> void:
 			var pair: Array = [theirs[0], glam_extra[0]]
 			if int(pair[0]["id"]) > int(pair[1]["id"]):
 				pair.reverse()
-			_draw_card(pair[0], Vector2(dx, dy - 22), false)
-			_draw_card(pair[1], Vector2(dx, dy), false)
+			_draw_card(pair[0], _slide(pair[0], Vector2(dx, dy - 22)), false)
+			_draw_card(pair[1], _slide(pair[1], Vector2(dx, dy)), false)
 			continue
-		_draw_card(theirs[i], Vector2(dx + i * 34, dy), _face_down(i))
+		var turn := (clock - flip_at) / TURN_OVER
+		if i == 1 and turn >= 0.0 and turn < 1.0:
+			# her hidden card turns over: it narrows to its edge, back up, then widens, face up
+			var wide := maxf(0.06, absf(1.0 - 2.0 * turn))
+			cv.draw_set_transform(Vector2(dx + i * 34 + 15.0 * (1.0 - wide), dy - 6.0 * sin(turn * PI)), 0.0, Vector2(wide, 1.0))
+			_draw_card(theirs[i], Vector2.ZERO, turn < 0.5)
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
+		_draw_card(theirs[i], _slide(theirs[i], Vector2(dx + i * 34, dy)), _face_down(i))
 	if not theirs.is_empty():
 		var shown := "?" if hidden else str(total(theirs, _dealer_limit()))
 		_tag(Vector2(dx + shown_cards * 34 + 4, dy + 14), shown, host.SCREEN_TEXT)
@@ -1457,7 +1594,7 @@ func draw(area: Rect2) -> void:
 	var py := felt.position.y + 208
 	var px := mid - (mine.size() * 34 - 4) / 2.0
 	for i in mine.size():
-		_draw_card(mine[i], Vector2(px + i * 34, py), false)
+		_draw_card(mine[i], _slide(mine[i], Vector2(px + i * 34, py)), false)
 	if not mine.is_empty():
 		var t := _my_total()
 		_tag(Vector2(px + mine.size() * 34 + 4, py + 14), str(t), host.RED if t > _limit() else host.GOLD)
@@ -1496,6 +1633,7 @@ func draw(area: Rect2) -> void:
 			if host.hover == wid:
 				tip = "Side bet: %s Pays %d times its cost." % [WAGERS[w][1], _wager_pays(w)]
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
+	side_at = panel
 	_draw_side(panel)
 	match phase:
 		"reward": _draw_choices(felt, "YOU WON THE GAME", "TAKE ONE, OR SKIP", offers, "offer", "Take it", true, false)
@@ -1517,6 +1655,7 @@ func draw(area: Rect2) -> void:
 		_draw_dice(felt)
 	if tip != "":
 		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 74), side - 18, tip, "label", host.INK, 12.0)
+	_draw_fx()
 
 
 func _spell_list() -> Array:
@@ -1739,12 +1878,21 @@ func _draw_seats(felt: Rect2) -> void:
 			cv.draw_rect(pic, Color("#17122a"))
 			_suit(PATRONS.keys().find(id) % 4, pic.get_center(), 9.0, Color(edge, 0.85))
 		cv.draw_rect(Rect2(r.position.x + 2, r.position.y + 28, 30, 1), edge)
-		host.txt_c(r.get_center().x, r.position.y + 30, str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper(), "micro", edge)
+		host.txt_c(r.get_center().x, r.position.y + 30, _plate(id), "micro", edge)
 		if id == hag_took:
 			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.75))
 			host.txt_c(r.get_center().x, r.position.y + 14, "TAKEN", "micro", host.RED)
 		if host.hover == seat_id:
 			tip = "%s: %s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark.)" if dark.has("patron/" + id) else ""]
+
+
+# A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
+func _plate(id: String) -> String:
+	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE"}
+	if short.has(id):
+		return str(short[id])
+	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()
 
 
 # A spell's button on the side: its colour and motif, its name, and how many casts are left this round.
@@ -1782,7 +1930,7 @@ func _draw_side(p: Rect2) -> void:
 	var x := p.position.x + 9
 	var y := p.position.y + 8
 	host.txt(Vector2(x, y), "FAIRY GOLD", "micro", host.MUTED)
-	host.txt(Vector2(x, y + 9), str(gold), "strong", host.GOLD)
+	host.txt(Vector2(x, y + 9), str(roundi(gold_shown)), "strong", host.GOLD)
 	host.txt(Vector2(x + 74, y), "DEALERS", "micro", host.MUTED)
 	host.txt(Vector2(x + 74, y + 9), str(rounds_done), "strong", host.INK)
 	y += 34
