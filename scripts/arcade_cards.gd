@@ -38,7 +38,7 @@ const SPELLS := {
 	"redraw": ["Redraw", "Put your last card back and draw another.", "#7fd6b4"],
 	"peek": ["Peek", "See the next card in your deck.", "#8fd0ff"],
 	"echo": ["Echo", "Take a copy of your last card.", "#e889b8"],
-	"nudge": ["Nudge", "When the dealer stops, she takes one more card.", "#f0a050"],
+	"nudge": ["Nudge", "When the dealer stops, she takes one more card: a low one, Ace to 6.", "#f0a050"],
 	"ward": ["Ward", "If you lose this game, it costs nothing.", "#f0cc60"],
 	"trim": ["Trim", "Throw away your last card.", "#e0607a"],
 	"tithe": ["Tithe", "If you win this game, 3 gold more.", "#d8aa3f"],
@@ -701,6 +701,12 @@ func _run(action: String) -> void:
 				queue.append([0.5, "step"])
 			elif nudged:
 				nudged = false
+				# 10 Dec (Zachary: "Nudge is super OP"): the card she's nudged into is a low one, Ace to 6, so it busts
+				# her less often (from 17: a third of the time, not two in three) and can even help her
+				for k in range(house.size() - 1, -1, -1):
+					if int(house[k]["rank"]) <= 6:
+						house.append(house.pop_at(k))
+						break
 				_draw_theirs()
 				message = "Nudge: one more card for the house."
 				queue.append([0.5, "step"])
@@ -1980,6 +1986,59 @@ func press(id: String) -> void:
 	elif id == "leave": host.hide_game()
 
 
+# Dragging to the trash (10 Dec). scripts/arcade.gd asks draggable() on a press, and calls drop() when a drag ends
+# (a press without moving is still a plain press).
+func draggable(id: String) -> bool:
+	if not dice_wait.is_empty() or phase in ["over", "won", "pick", "pickspell", "pickdark", "swap", "dealer", "deal"]:
+		return false
+	if id.begins_with("seat/"):
+		return id.substr(5).to_int() < patrons.size()
+	return id.begins_with("cast/") and spells.has(id.substr(5))
+
+
+func drop(id: String, at: Vector2) -> void:
+	if not trash_at.grow(4).has_point(at) or not draggable(id):
+		return
+	var what := ""
+	if id.begins_with("seat/"):
+		var k := id.substr(5).to_int()
+		what = str(PATRONS[patrons[k]][0])
+		_undark("patron/" + str(patrons[k]))
+		if hag_took == str(patrons[k]):
+			hag_took = ""
+		patrons.remove_at(k)
+	else:
+		var sid := id.substr(5)
+		what = str(SPELLS[sid][0])
+		_forget(sid)
+	sell_what = ""
+	message = "You threw away %s." % what
+	host.sfx("gt_trash", 1.0, -2.0)
+	_sparks(trash_at.get_center() + Vector2(0, -6), 10, Color("#b995e8"), 50.0)
+
+
+# What's being carried, drawn under the pointer.
+func _draw_carried() -> void:
+	if not host.dragging:
+		return
+	var m: Vector2 = host.canvas.get_local_mouse_position()
+	if host.drag_id.begins_with("seat/"):
+		var k := str(host.drag_id).substr(5).to_int()
+		if k < patrons.size():
+			_patron_card(k, Rect2(m - Vector2(PATRON_W / 2.0, PATRON_H / 2.0), Vector2(PATRON_W, PATRON_H)), true)
+	elif host.drag_id.begins_with("cast/"):
+		var sid := str(host.drag_id).substr(5)
+		if spells.has(sid):
+			var r := Rect2(m - Vector2(60, 9), Vector2(120, 19))
+			host.canvas.draw_rect(r.grow(2), Color(Color(str(SPELLS[sid][2])), 0.35))
+			host.canvas.draw_rect(r, Color(str(SPELLS[sid][2])))
+			host.canvas.draw_rect(r.grow(-1), host.PANEL)
+			if tile_art.get("bar_" + sid) != null:
+				host.canvas.draw_texture_rect(tile_art["bar_" + sid], r.grow(-1), false)
+			_motif(sid, Vector2(r.position.x + 9, r.get_center().y), 5.0, 0.95)
+			host.txt(Vector2(r.position.x + 20, r.position.y + 3), str(SPELLS[sid][0]), "label", host.INK)
+
+
 # The sound a button makes as it's pressed: "" where the move plays its own (10 Dec).
 func press_sound(id: String) -> String:
 	for own in ["hit", "stand", "double", "split", "insure/1", "bet/", "wager/", "cast/", "buy/", "reroll", "sell", "pick/", "seal/", "seat/"]:
@@ -2163,10 +2222,11 @@ func draw(area: Rect2) -> void:
 	var bx := felt.position.x + 8
 	if phase == "turn":
 		var can_hit: bool = not doubled and _my_total() <= _limit()
-		host.button("hit", Rect2(bx, by, 48, 20), "Hit  H", can_hit, can_hit)
-		host.button("stand", Rect2(bx + 51, by, 76, 20), "End turn  S", not can_hit)
-		host.button("double", Rect2(bx + 130, by, 66, 20), "Double  D", false, _can_double())
-		host.button("split", Rect2(bx + 199, by, 54, 20), "Split  P", false, _can_split())
+		# (the keys, H S D P, are in the bar along the top; the buttons leave them off to make room for the patrons)
+		host.button("hit", Rect2(bx, by, 40, 20), "Hit", can_hit, can_hit)
+		host.button("stand", Rect2(bx + 43, by, 62, 20), "End turn", not can_hit)
+		host.button("double", Rect2(bx + 108, by, 54, 20), "Double", false, _can_double())
+		host.button("split", Rect2(bx + 165, by, 44, 20), "Split", false, _can_split())
 	elif phase == "insure":
 		host.button("insure/1", Rect2(bx, by, 96, 20), "Insure  %d   Y" % _insure_cost(), true)
 		host.button("insure/0", Rect2(bx + 100, by, 86, 20), "No thanks  N")
@@ -2212,11 +2272,13 @@ func draw(area: Rect2) -> void:
 		"shop": _draw_shop(felt)
 		"over", "won": _draw_over(felt)
 	_draw_seats(felt)
+	_draw_peek(felt)
 	if not dice_wait.is_empty():
 		_draw_dice(felt)
 	if tip != "":
-		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 74), side - 18, tip, "label", host.INK, 12.0)
+		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 86), side - 50, tip, "label", host.INK, 12.0)
 	_draw_fx()
+	_draw_carried()
 
 
 func _spell_list() -> Array:
@@ -2429,39 +2491,73 @@ func _motif(id: String, c: Vector2, k: float, a: float) -> void:
 func _draw_seats(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	var shown: int = patrons.size() + maxi(0, seats - _seats_used())     # every patron, then the empty seats
-	var x0 := felt.end.x - 7 - shown * 37 + 3
-	var y := felt.end.y - 52
+	# 10 Dec (Zachary: "the paterons can be a tiny bit bigger so make room for future artwork"): 40 x 54 cards with a
+	# 36 x 31 picture window. Past five they overlap a little, like a fanned hand, to stay clear of the buttons.
+	var step := minf(PATRON_W + 3.0, (felt.end.x - 7 - (felt.position.x + 228) - PATRON_W) / maxf(1.0, shown - 1.0))
+	var x0 := felt.end.x - 7 - PATRON_W - step * (shown - 1)
+	var y := felt.end.y - PATRON_H - 6
+	var top := -1
 	for i in shown:
-		var r := Rect2(x0 + i * 37, y, 34, 46)
+		var r := Rect2(roundf(x0 + i * step), y, PATRON_W, PATRON_H)
 		if i >= patrons.size():
 			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.5))
 			cv.draw_rect(Rect2(r.position.x + 4, r.position.y + 4, r.size.x - 8, r.size.y - 8), Color(1, 1, 1, 0.06), false, 1.0)
 			continue
-		var id: String = patrons[i]
-		var bargain: bool = bool(PATRONS[id][3])
 		var seat_id := "seat/%d" % i
-		var lit: bool = host.hover == seat_id or sell_what == seat_id
 		host.hits.append([seat_id, r, true])
-		var edge: Color = host.RED if bargain else host.GOLD
-		cv.draw_colored_polygon(host.cut_rect(Rect2(r.position + Vector2(1, 2), r.size), 4), Color(0, 0, 0, 0.4))
-		cv.draw_colored_polygon(host.cut_rect(r, 4), edge)
-		cv.draw_colored_polygon(host.cut_rect(r.grow(-1), 3), host.PANEL_HOVER if lit else (Color("#0d0a18") if dark.has("patron/" + id) else host.PANEL))
-		var pic := Rect2(r.position.x + 2, r.position.y + 2, 30, 26)
-		if not art.has(id):
-			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
-		if art[id] != null:
-			cv.draw_texture_rect(art[id], pic, false)
+		if host.hover == seat_id or (host.dragging and host.drag_id == seat_id):
+			top = i                    # the hovered (or carried) one is drawn last, on top
+			continue
+		_patron_card(i, r)
+	if top >= 0:
+		var r := Rect2(roundf(x0 + top * step), y, PATRON_W, PATRON_H)
+		if host.dragging and host.drag_id == "seat/%d" % top:
+			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.5))      # its empty place
 		else:
-			# no picture yet: an emblem on a dark ground
-			cv.draw_rect(pic, Color("#17122a"))
-			_suit(PATRONS.keys().find(id) % 4, pic.get_center(), 9.0, Color(edge, 0.85))
-		cv.draw_rect(Rect2(r.position.x + 2, r.position.y + 28, 30, 1), edge)
-		host.txt_c(r.get_center().x, r.position.y + 30, _plate(id), "micro", edge)
-		if id == hag_took:
-			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.75))
-			host.txt_c(r.get_center().x, r.position.y + 14, "TAKEN", "micro", host.RED)
-		if host.hover == seat_id:
-			tip = "%s: %s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark.)" if dark.has("patron/" + id) else ""]
+			_patron_card(top, r)
+
+
+const PATRON_W := 40.0
+const PATRON_H := 54.0
+
+
+# One patron's card. Hovered, it pops: lifted, a touch bigger, a gold glow, its picture bobbing (10 Dec, Zachary: "we
+# should animate the paterons or spells when you mouse over them. just make them pop out a bit more").
+func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
+	var cv: CanvasItem = host.canvas
+	var id: String = patrons[i]
+	var seat_id := "seat/%d" % i
+	var hot: bool = carried or host.hover == seat_id
+	if hot:
+		r = Rect2(r.position + Vector2(-2, -6), r.size + Vector2(4, 4))
+	var bargain: bool = bool(PATRONS[id][3])
+	var lit: bool = hot or sell_what == seat_id
+	var edge: Color = host.RED if bargain else host.GOLD
+	cv.draw_colored_polygon(host.cut_rect(Rect2(r.position + Vector2(1, 3 if hot else 2), r.size), 4), Color(0, 0, 0, 0.5 if hot else 0.4))
+	if hot:
+		var glow := 0.35 + 0.15 * sin(clock * 6.0)
+		cv.draw_colored_polygon(host.cut_rect(r.grow(2), 5), Color(edge, glow))
+	cv.draw_colored_polygon(host.cut_rect(r, 4), edge)
+	cv.draw_colored_polygon(host.cut_rect(r.grow(-1), 3), host.PANEL_HOVER if lit else (Color("#0d0a18") if dark.has("patron/" + id) else host.PANEL))
+	var pic := Rect2(r.position.x + (r.size.x - 36) / 2.0, r.position.y + 2, 36, 31)
+	cv.draw_rect(pic, Color("#17122a"))
+	if not art.has(id):
+		art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
+	var bob := (roundf(sin(clock * 5.0)) if hot else 0.0)
+	if art[id] != null:
+		cv.draw_texture_rect(art[id], Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), false)
+	else:
+		_suit(PATRONS.keys().find(id) % 4, pic.get_center() + Vector2(0, bob), 9.0, Color(edge, 0.85))
+	cv.draw_rect(pic, Color(edge, 0.5), false, 1.0)
+	cv.draw_rect(Rect2(r.position.x + 2, pic.end.y + 1, r.size.x - 4, 1), edge)
+	host.txt_c(r.get_center().x, pic.end.y + 3, _plate(id), "micro", edge)
+	if hot and fposmod(clock, 0.6) < 0.05 and rng.randf() < 0.5:
+		_sparks(Vector2(rng.randf_range(r.position.x, r.end.x), r.position.y + 4), 1, edge, 25.0)
+	if id == hag_took:
+		cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.75))
+		host.txt_c(r.get_center().x, r.position.y + 18, "TAKEN", "micro", host.RED)
+	if host.hover == seat_id:
+		tip = "%s: %s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else ""]
 
 
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
@@ -2479,10 +2575,23 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 	var bid := "cast/" + id
 	var can: bool = _can_cast(id) or phase == "shop" or phase == "pickdark"
 	var lit: bool = can and (host.hover == bid or sell_what == "spell/" + id)
-	host.hits.append([bid, r, can])
+	host.hits.append([bid, r, true])          # (always live, so it can be dragged to the trash; casting checks can)
+	if host.dragging and host.drag_id == bid:
+		cv.draw_rect(r, Color(0.04, 0.03, 0.09, 0.5))
+		return
 	var col := Color(str(SPELLS[id][2]))
+	if host.hover == bid:                     # it pops: nudged out to the left, with a glow (10 Dec)
+		r = Rect2(r.position + Vector2(-3, 0), r.size + Vector2(3, 0))
+		cv.draw_rect(r.grow(2), Color(col, 0.3 + 0.12 * sin(clock * 6.0)))
 	cv.draw_rect(r, col if can else host.EDGE)
 	cv.draw_rect(r.grow(-1), host.PANEL_HOVER if lit else (host.PANEL if can else host.BTN_OFF))
+	# its own picture behind the words (art/arcade/spells/<id>.png, tools/dev/gloaming_spell_art.py; 10 Dec)
+	if not tile_art.has("bar_" + id):
+		tile_art["bar_" + id] = _texture("res://art/arcade/spells/%s.png" % id)
+	if tile_art["bar_" + id] != null:
+		cv.draw_texture_rect(tile_art["bar_" + id], r.grow(-1), false, Color(1, 1, 1, 1.0 if can else 0.45))
+		if lit:
+			cv.draw_rect(r.grow(-1), Color(1, 1, 1, 0.07))
 	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(15, r.size.y - 2)), Color(col, 0.22 if can else 0.1))
 	_motif(id, Vector2(r.position.x + 9, r.get_center().y), 5.0, 0.95 if can else 0.4)
 	host.txt(Vector2(r.position.x + 20, r.position.y + (r.size.y - 13) / 2.0), "%d  %s" % [n, SPELLS[id][0]], "label", host.INK if can else host.MUTED)
@@ -2529,10 +2638,46 @@ func _draw_side(p: Rect2) -> void:
 	for i in spells.size():
 		_spell_button(str(spells[i]), Rect2(x, y, p.size.x - 18, 19), i + 1)
 		y += 22
-	if peeked and not pile.is_empty():
-		host.txt(Vector2(x, y + 16), "NEXT CARD", "micro", host.TEAL)
-		_draw_card(pile[pile.size() - 1], Vector2(x + 64, y + 2))
 	host.txt(Vector2(x, p.end.y - 18), "BEST  %d DEALERS" % int(host.best.get("cards", 0)), "micro", host.TEAL)
+	_draw_trash(Rect2(p.end.x - 30, p.end.y - 34, 22, 28))
+
+
+# Peek's next card, in a little window of its own on the table, right of the cards (10 Dec, Zachary: it sat in the
+# side panel and covered the spells' descriptions).
+func _draw_peek(felt: Rect2) -> void:
+	if not peeked or pile.is_empty():
+		return
+	var w := Rect2(felt.end.x - 60, felt.end.y - PATRON_H - 82, 48, 66)
+	host.panel(w)
+	host.canvas.draw_rect(Rect2(w.position + Vector2(1, 1), Vector2(w.size.x - 2, 11)), Color("#8fd0ff", 0.22))
+	host.txt_c(w.get_center().x, w.position.y + 2, "NEXT", "micro", host.TEAL)
+	_draw_card(pile[pile.size() - 1], Vector2(w.position.x + 9, w.position.y + 17))
+
+
+# The trash (10 Dec; Zachary: "like balatro you should be able to remove paterons or spells whenever so we need a
+# trash can and the ability to drag patreons and spells to the trash"): a little bin at the foot of the side panel.
+# Drag a patron or a spell onto it to throw it away (no gold back: selling, for gold, is the market's).
+var trash_at := Rect2()
+
+
+func _draw_trash(r: Rect2) -> void:
+	trash_at = r
+	var cv: CanvasItem = host.canvas
+	var over: bool = host.dragging and r.grow(4).has_point(host.canvas.get_local_mouse_position())
+	var col: Color = host.RED if over else (host.MUTED if host.dragging else host.EDGE)
+	var lift := -4.0 if over else (-1.0 if host.dragging else 0.0)
+	var body := PackedVector2Array([r.position + Vector2(3, 9), Vector2(r.end.x - 3, r.position.y + 9), Vector2(r.end.x - 5, r.end.y), Vector2(r.position.x + 5, r.end.y)])
+	cv.draw_colored_polygon(body, Color("#150f24"))
+	cv.draw_polyline(PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), col, 1.0)
+	for k in 3:
+		var lx := r.position.x + 8 + k * 3
+		cv.draw_line(Vector2(lx, r.position.y + 12), Vector2(lx, r.end.y - 3), Color(col, 0.6), 1.0)
+	cv.draw_rect(Rect2(r.position.x + 1, r.position.y + 5 + lift, r.size.x - 2, 2), col)
+	cv.draw_rect(Rect2(r.get_center().x - 3, r.position.y + 3 + lift, 6, 2), col)
+	if over:
+		cv.draw_colored_polygon(host.cut_rect(r.grow(3), 3), Color(host.RED, 0.15))
+	if host.hover == "" and r.has_point(host.canvas.get_local_mouse_position()) and not host.dragging:
+		tip = "The trash. Drag a patron or a spell here to throw it away."
 
 
 # The colour a thing goes by on its tile: a spell's own, gold for a patron (red for a bargain), and so on.

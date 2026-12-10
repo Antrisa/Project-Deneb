@@ -82,6 +82,9 @@ var best := {}                  # game id -> best score (main.gd saves it)
 var canvas: Node2D
 var hits: Array = []            # [id, Rect2, enabled] for the buttons drawn this frame
 var hover := ""
+var drag_id := ""               # a button held down that can be carried (the Gloaming Table's patrons and spells, 10 Dec)
+var drag_from := Vector2.ZERO
+var dragging := false           # ... and it has moved far enough to be a drag, not a click
 var view := Rect2(0, 0, 640, 360)
 
 
@@ -96,6 +99,8 @@ func _ready() -> void:
 # The community table's three in a row (main.gd's old call).
 func start(which: String = "table") -> void:
 	kind = which
+	drag_id = ""
+	dragging = false
 	set_theme("fae" if which == "cards" else "pad")
 	match which:
 		"rocks": game = Rocks.new(self)
@@ -141,11 +146,31 @@ func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var was := hover
 		hover = _hit_at(canvas.get_local_mouse_position())
+		if drag_id != "" and not dragging and canvas.get_local_mouse_position().distance_to(drag_from) > 4.0:
+			dragging = true
+			sfx("gt_hover", 0.8, -8.0)
 		if kind == "cards" and hover != "" and hover != was:
 			sfx("gt_hover", randf_range(0.94, 1.08), -12.0)     # a glass tick as the pointer finds a button (10 Dec)
 		return
+	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and drag_id != "":
+		# a held patron or spell let go: dropped somewhere if it was carried, otherwise an ordinary click
+		var held := drag_id
+		var carried := dragging
+		drag_id = ""
+		dragging = false
+		if carried:
+			game.drop(held, canvas.get_local_mouse_position())
+		else:
+			sfx(str(game.press_sound(held)) if game.has_method("press_sound") else "click")
+			game.press(held)
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var id := _hit_at(canvas.get_local_mouse_position())
+		if id != "" and game.has_method("draggable") and game.draggable(id):
+			drag_id = id                 # wait for the release: it may be a drag
+			drag_from = canvas.get_local_mouse_position()
+			dragging = false
+			return
 		if id != "":
 			# the Gloaming Table's buttons make their own sounds (hit, double, a spell...); the rest a soft tock (10 Dec)
 			sfx(str(game.press_sound(id)) if game.has_method("press_sound") else "click")
