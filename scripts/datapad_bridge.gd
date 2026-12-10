@@ -773,7 +773,8 @@ func _sector_refresh() -> void:
 
 
 # What the Junior Scouts mark: [position, name] for each rare vein or cache not yet cut out in the area.
-const SCOUT_VALUE := 40           # a vein worth this much a piece is a rare find (gold ore and up), and so is a geode
+const SCOUT_VALUE := 40           # a vein worth this much a piece is a rare find (gems), and so is a geode
+const SCOUT_RARE := ["gold_ore", "titanium_ore", "lithium_salts", "cobalt_60", "basalt_core", "precursor_ore"]   # ore is cheap since the 10 Dec economy pass
 static func scout_finds(w, area: String) -> Array:
 	var out: Array = []
 	for t in w.things:
@@ -783,7 +784,7 @@ static func scout_finds(w, area: String) -> Array:
 		if idx < 0 or idx >= w.ore_nodes.size() or int(w.ore_nodes[idx].get("hits", 0)) <= 0:
 			continue
 		var item: String = str(w.ore_nodes[idx]["item"])
-		if item in ["geode", "sun_cache"] or ShopData.value(item) >= SCOUT_VALUE:
+		if item in ["geode", "sun_cache"] or item in SCOUT_RARE or ShopData.value(item) >= SCOUT_VALUE:
 			out.append([t["pos"], str(t["name"])])
 	return out
 
