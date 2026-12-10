@@ -227,7 +227,20 @@ const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", 
 const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", "gt_win", "gt_twentyone", "gt_lose", "gt_bust", "gt_push",
 	"gt_stamp", "gt_spell", "gt_ward", "gt_shatter", "gt_talk", "gt_shop", "gt_buy", "gt_pack", "gt_house", "gt_over", "gt_minus21",
 	"gt_hover", "gt_tick", "gt_patron", "gt_shuffle", "gt_arrive", "gt_glamour", "gt_reroll", "gt_sell", "gt_sparkle",
-	"gt_v_chime", "gt_v_reed", "gt_v_hum", "gt_v_whisper"]     # (10 Dec; the voices are six takes each)
+	# (10 Dec, later) each dealer's voice (six takes), laugh, gasp and hmph; each spell, patron and table move its own
+	"gt_v_sorrel", "gt_laugh_sorrel", "gt_gasp_sorrel", "gt_hmph_sorrel", "gt_v_thorn_queen", "gt_laugh_thorn_queen",
+	"gt_gasp_thorn_queen", "gt_hmph_thorn_queen", "gt_v_winter_king", "gt_laugh_winter_king", "gt_gasp_winter_king",
+	"gt_hmph_winter_king", "gt_v_glamourer", "gt_laugh_glamourer", "gt_gasp_glamourer", "gt_hmph_glamourer",
+	"gt_v_puck", "gt_laugh_puck", "gt_gasp_puck", "gt_hmph_puck", "gt_v_moth_queen", "gt_laugh_moth_queen",
+	"gt_gasp_moth_queen", "gt_hmph_moth_queen", "gt_v_piper", "gt_laugh_piper", "gt_gasp_piper", "gt_hmph_piper",
+	"gt_v_spider", "gt_laugh_spider", "gt_gasp_spider", "gt_hmph_spider", "gt_v_coin_hag", "gt_laugh_coin_hag",
+	"gt_gasp_coin_hag", "gt_hmph_coin_hag", "gt_v_changeling", "gt_laugh_changeling", "gt_gasp_changeling",
+	"gt_hmph_changeling", "gt_sp_flip", "gt_sp_redraw", "gt_sp_peek", "gt_sp_echo", "gt_sp_nudge", "gt_sp_ward",
+	"gt_sp_trim", "gt_sp_tithe", "gt_sp_glimpse", "gt_pt_magpie", "gt_pt_hare", "gt_pt_bee", "gt_pt_fox", "gt_pt_owl",
+	"gt_pt_moth", "gt_pt_firefly", "gt_pt_squirrel", "gt_pt_toad", "gt_pt_spider", "gt_pt_wren", "gt_pt_mouse",
+	"gt_pt_dragonfly", "gt_pt_thorn", "gt_pt_wisp", "gt_pt_banshee", "gt_pt_kelpie", "gt_pt_pixie", "gt_pt_redcap",
+	"gt_pt_crow", "gt_pt_hobgoblin", "gt_pt_jay", "gt_pt_weasel", "gt_op_hit", "gt_op_stand", "gt_op_double",
+	"gt_op_split", "gt_op_insure", "gt_op_gem_on", "gt_op_gem_off", "gt_press", "gt_dark"]
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
 	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 
