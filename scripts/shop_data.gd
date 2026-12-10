@@ -14,15 +14,15 @@ const FishItems = preload("res://scripts/item_data.gd")     # for "any fish" (fi
 
 # What each item is worth. Relics are not on the list: they are for Tar'Besh's museum.
 const VALUE := {
-	# ore and rock (Tikka)
-	"stone": 1, "iron_ore": 5, "copper_ore": 7, "aluminium_ore": 10, "gold_ore": 40, "titanium_ore": 25, "carbon": 6,
-	"silica_sand": 4, "lithium_salts": 30, "sulphur": 15, "basalt_core": 60,
+	# ore and rock (Tikka). Economy pass, 10 Dec: ore is cheap so a bar is worth about 1.5 times its ore (smelting pays)
+	"stone": 1, "iron_ore": 2, "copper_ore": 3, "aluminium_ore": 6, "gold_ore": 12, "titanium_ore": 8, "carbon": 6,
+	"silica_sand": 4, "lithium_salts": 8, "sulphur": 15, "basalt_core": 60,
 	# bars and parts (Tikka)
-	"iron_bar": 12, "copper_bar": 18, "aluminium_bar": 35, "steel_bar": 32, "gold_bar": 90, "titanium_bar": 60,
-	"hull_plate": 42, "coil_wire": 42, "glass_pane": 12, "refined_silicon": 30, "brick": 5, "magnet": 50, "motor": 140,
+	"iron_bar": 12, "copper_bar": 18, "aluminium_bar": 35, "steel_bar": 40, "gold_bar": 90, "titanium_bar": 60,
+	"hull_plate": 42, "coil_wire": 42, "glass_pane": 12, "refined_silicon": 30, "brick": 5, "magnet": 50, "motor": 220,
 	"precision_lens": 160, "high_density_core": 600,
 	# salvage (Tikka)
-	"scrap": 2, "circuit_board": 45, "lithium_cell": 35, "rare_earths": 25, "helium_3": 80, "cobalt_60": 70,
+	"scrap": 2, "circuit_board": 130, "lithium_cell": 35, "rare_earths": 25, "helium_3": 80, "cobalt_60": 70,
 	# creature drops (Sesska)
 	"chitin": 6, "hide": 10,
 	# crops and cooking (Jasper)
@@ -122,7 +122,7 @@ const STOCK := {
 		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
 		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
-		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"],
+		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 160, "flown"], ["lithium_cell", 90, "flown"],
 		["blaster_pack", 60, "blaster"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
 		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
