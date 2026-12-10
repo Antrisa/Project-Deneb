@@ -52,7 +52,7 @@ func deep_share(s, n: int) -> float:
 func test() -> void:
 	file = "user://perk_effects_%d.cfg" % Time.get_ticks_usec()
 	for id in ["deep_sea_sonar_lure", "xeno_salve", "parisian_bistro_menu", "star_knight_aegis", "wildflower_honey",
-			"honey_lavender_brioche", "starlight_souffle"]:
+			"honey_lavender_brioche", "starlight_souffle", "green_thumb"]:
 		check(bool(PerkData.PERKS[id]["works"]), "%s is marked working" % id)
 	for id in ["xeno_salve", "aegis_helm", "aegis_plate", "aegis_greaves", "baguette", "pain_au_chocolat", "madeleines",
 			"salade_nicoise", "vichyssoise", "tarte_tatin", "honey", "honey_lavender_brioche", "starlight_souffle", "bee_hive"]:
@@ -136,12 +136,24 @@ func test() -> void:
 	s.minutes = 6 * 60 + 1
 	s._hive_use(key, "east", at)
 	check(s._count("honey") == honey0 + 1, "Honey after three days")
+	# Green Thumb: a day sooner, and crops ship for more
+	var pay0: int = s.ship_each("star_tomato")
+	var tile := Vector2i(999, 999)
+	s.farm[tile] = {"crop": "star_tomato", "age": 0, "watered": s.day}
+	s.story_flags["perk_green_thumb"] = true
+	s._grow_crops()
+	check(int(s.farm[tile]["age"]) == 2, "Green Thumb: the first watered night counts twice")
+	s.farm[tile]["watered"] = s.day
+	s._grow_crops()
+	check(int(s.farm[tile]["age"]) == 3, "Green Thumb: later nights count once")
+	s.farm.erase(tile)
+	check(s.ship_each("star_tomato") > pay0, "Green Thumb: crops ship for more (%d -> %d)" % [pay0, s.ship_each("star_tomato")])
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

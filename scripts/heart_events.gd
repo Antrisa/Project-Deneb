@@ -1027,7 +1027,7 @@ const EVENTS := {
 			["pose", "Evarra", "talk"],
 			["say", "Evarra", ["[happy] And come and find me whenever you're planting. I'll teach you how to get the best out of your soil."]],
 			["pose", "Evarra", ""],
-			["perk", "green_thumb", "Perk: Green Thumb (better-quality crops)"],
+			["perk", "green_thumb", "Perk: Green Thumb (crops ready a day sooner, and they ship for more)"],
 		],
 	},
 	"evarra_10": {

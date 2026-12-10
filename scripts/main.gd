@@ -12746,6 +12746,8 @@ func pending_perk_for(skill: String) -> Array:
 	return []
 
 
+const GREEN_THUMB_SHIP := 0.10
+
 # What the crate pays for one, with the shipping perks (Grower, Smith, Fisher...).
 func ship_each(item: String) -> int:
 	var base: int = ShopData.value(item)
@@ -12756,6 +12758,7 @@ func ship_each(item: String) -> int:
 	var cooked: bool = not ShopData.cooking_for(item).is_empty()
 	if cat == "Farming" and not item in ["nebula_wine", "flour"]:
 		bonus += (0.10 if has_perk("grower") else 0.0) + (0.15 if has_perk("merchant") else 0.0)
+		bonus += GREEN_THUMB_SHIP if _flag("perk_green_thumb") else 0.0    # Evarra's 8: her care shows
 	if has_perk("artisan") and (item in ["nebula_wine", "flour"] or cooked):
 		bonus += 0.40
 	if has_perk("smith") and item.ends_with("_bar"):
@@ -12826,6 +12829,10 @@ func _grow_crops() -> void:
 	for tile in farm:
 		var t: Dictionary = farm[tile]
 		if str(t["crop"]) != "" and (int(t["watered"]) == day or bool(t.get("bed", false))):
+			# Evarra's 8, Green Thumb (10 Dec): a new crop's first watered night counts twice, so every crop is
+			# ready a day sooner (not a regrowing crop's later fruit)
+			if int(t["age"]) == 0 and _flag("perk_green_thumb"):
+				t["age"] = 1
 			t["age"] = int(t["age"]) + 1
 			# Merrow's 8, Hydro-Boost: hydroponic beds grow a fifth faster (an extra day's growth in every five,
 			# the first one up front)
