@@ -27,6 +27,8 @@ const VALUE := {
 	"chitin": 6, "hide": 10,
 	# crops and cooking (Jasper)
 	"crater_potato": 18, "moon_wheat": 10, "star_tomato": 30, "flour": 10, "milk_powder": 3,
+	# the orchard's fruit (10 Dec economy pass: it had no worth, so it shipped for nothing; a tree fruits every 4 days)
+	"moon_peach": 55, "star_apple": 60, "sun_fig": 75,
 	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 80, "station_breakfast": 70,
 	# the hotel kitchen (29 Nov): the new vegetables, synth protein from the protein synthesizer, and the French dishes
 	"void_onion": 20, "moon_leek": 26, "dust_carrot": 14, "sky_bean": 22, "star_aubergine": 34, "ion_pepper": 30,
@@ -50,7 +52,7 @@ const VALUE := {
 	# Tobbin's planks (after his 4); nobody buys them back but Bram and the crate
 	"real_wood": 40,
 	# Everlight Falls (29 Nov): its wood, forage and Nightfall's drops (Okko and Corvin)
-	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 20, "ember_aster": 15,
+	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 38, "ember_aster": 15,
 	"bio_plankton": 18, "shade_silk": 20,
 	# Corvin's goods (30 Nov): what they fetch if you sell them on
 	"dusk_table": 120, "dusk_chair": 50, "dusk_bed": 180, "dusk_wardrobe": 160, "dusk_bench": 80, "lantern_post": 70,
@@ -89,7 +91,7 @@ const BUYS := {
 		"titanium_bar", "hull_plate", "coil_wire", "glass_pane", "refined_silicon", "brick", "magnet", "motor",
 		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60",
 		"precursor_ore", "precursor_alloy"],
-	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "flour", "moon_wheat_bread", "crater_potato_mash",
+	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "moon_peach", "star_apple", "sun_fig", "flour", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
 		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere",

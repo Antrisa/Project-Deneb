@@ -8740,6 +8740,9 @@ func ship_category(item: String) -> String:
 	for seed in ItemData.ITEMS:
 		if str(ItemData.ITEMS[seed].get("crop", "")) == item:
 			return "Farming"
+	for crop in CROPS:                   # tree fruit too (the crop is the tree, the item its fruit)
+		if str(CROPS[crop]["item"]) == item:
+			return "Farming"
 	if item in ShopData.BUYS.get("Moro", []) and not item in ["fishing_rod", "bait"]:
 		return "Fishing"
 	if item in ShopData.BUYS.get("Okko", []) or item in ShopData.BUYS.get("Corvin", []):
