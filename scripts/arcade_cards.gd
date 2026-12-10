@@ -1810,21 +1810,39 @@ func _cam(pivot: Vector2, s: float, shake: Vector2) -> void:
 	host.canvas.draw_set_transform(pivot * (1.0 - s) + shake, 0.0, Vector2(s, s))
 
 
-# A small fae rune: three or four strokes, straight and slanted, different for each point of the sigil.
+# The sigil's runes are Ogham, the old Irish tree letters (Zachary, 10 Dec: "specific fae symbols like runes",
+# pointing at an Ogham gallery). All straight strokes off a stem, read bottom to top, so they fit the no-circles
+# rule. Round the sigil, clockwise from the top left, they spell AOS SIDHE, the folk of the fairy mounds, one letter
+# lighting as each card comes out of the gate.
+#   [group, strokes]: "B" to the right of the stem, "H" to the left, "M" slanting across, "A" (vowels) notches across
+const OGHAM := {"A": ["A", 1], "O": ["A", 2], "U": ["A", 3], "E": ["A", 4], "I": ["A", 5],
+	"B": ["B", 1], "L": ["B", 2], "F": ["B", 3], "S": ["B", 4], "N": ["B", 5],
+	"H": ["H", 1], "D": ["H", 2], "T": ["H", 3], "C": ["H", 4], "Q": ["H", 5],
+	"M": ["M", 1], "G": ["M", 2], "NG": ["M", 3], "Z": ["M", 4], "R": ["M", 5]}
+const SIGIL_OGHAM := ["A", "O", "S", "S", "I", "D", "H", "E"]
+
+
 func _rune(at: Vector2, k: int, col: Color) -> void:
+	_ogham(at, str(SIGIL_OGHAM[k % SIGIL_OGHAM.size()]), col)
+
+
+# One Ogham letter on its own stem, centred on at.
+func _ogham(at: Vector2, letter: String, col: Color) -> void:
 	var cv: CanvasItem = host.canvas
-	var shapes := [
-		[[-2, -3, -2, 3], [-2, -3, 2, 0], [-2, 0, 2, 3]],
-		[[0, -3, 0, 3], [-2, -1, 2, -1], [-2, 2, 0, 0]],
-		[[-2, 3, 0, -3], [0, -3, 2, 3], [-1, 1, 1, 1]],
-		[[-2, -3, 2, -3], [0, -3, 0, 3], [-2, 3, 2, 1]],
-		[[-2, -2, 2, 2], [2, -2, -2, 2], [0, -3, 0, -1]],
-		[[-2, -3, -2, 3], [2, -3, 2, 3], [-2, 0, 2, 0]],
-		[[0, -3, 2, 0], [2, 0, 0, 3], [0, 3, -2, 0], [-2, 0, 0, -3]],
-		[[-2, -3, 2, -1], [2, -1, -2, 1], [-2, 1, 2, 3]],
-	]
-	for st in shapes[k % shapes.size()]:
-		cv.draw_line(at + Vector2(st[0], st[1]), at + Vector2(st[2], st[3]), col, 1.0)
+	var g: Array = OGHAM.get(letter, ["A", 1])
+	var n := int(g[1])
+	var half := maxi(4, n + 2)                           # the stem: a little past the strokes at each end
+	var x := roundf(at.x) + 0.5
+	var y := roundf(at.y) + 0.5
+	cv.draw_line(Vector2(x, y - half), Vector2(x, y + half), col, 1.0)
+	for k in n:
+		var sy := y + float(n - 1) - 2.0 * k             # from the bottom up, two pixels apart
+		match str(g[0]):
+			"B": cv.draw_line(Vector2(x, sy), Vector2(x + 3.0, sy), col, 1.0)
+			"H": cv.draw_line(Vector2(x - 3.0, sy), Vector2(x, sy), col, 1.0)
+			"M": cv.draw_line(Vector2(x - 2.0, sy + 2.0), Vector2(x + 2.0, sy - 2.0), col, 1.0)
+			_: cv.draw_line(Vector2(x - 1.0, sy), Vector2(x + 2.0, sy), col, 1.0)
+
 
 # ---------------------------------------------------------------- the count (10 Dec)
 const PENTA := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31]   # each step a note higher, up a pentatonic scale
