@@ -2427,6 +2427,9 @@ func _spawn_things() -> void:
 				things.append({"kind": "look", "name": str(ap[5]), "hint": "Look", "area": "museum",
 					"pos": Vector2(int(ap[1]) * TILE + int(ap[3]) * TILE * float(f), (int(ap[2]) + int(ap[4])) * TILE - 8), "radius": 26.0, "who": ""})
 
+	# The mine's ore hopper: Job's rebuilt rig fills it each night (_rig_hopper, 10 Dec)
+	things.append({"kind": "look", "name": "Ore hopper", "hint": "Look", "area": "mine", "pos": RIG_HOPPER, "radius": 30.0, "who": ""})
+
 	# Eshu's crew board in the Shuttle Bay's booth (23 Nov), with a board picture standing there (CREW_BOARD).
 	things.append({"kind": "look", "name": "Crew board", "hint": "Read the board", "area": "bay",
 		"pos": Vector2(CREW_BOARD.x * 16 + 16, (CREW_BOARD.y + 3) * 16), "radius": 24.0, "who": ""})
@@ -3619,6 +3622,8 @@ func _interact(t: Dictionary) -> void:
 		_read_el_board()
 	elif current_area == "bay" and t.name == "Crew board":
 		_crew_board()
+	elif current_area == "mine" and kind == "look" and str(t["name"]) == "Ore hopper":
+		_rig_hopper()
 	elif current_area == "bay" and kind == "look" and t.name == "Covered fighter" and flights >= 2:
 		_covered_fighter()
 	elif current_area == "bay" and kind == "look" and t.name == "Hangar windows":
@@ -3872,6 +3877,8 @@ func _talk(who: String) -> void:
 		_offer_oath_crest()
 	elif who == "Tar'Besh" and _first_relic(current_area != "museum") != "":
 		_offer_relic("Tar'Besh")
+	elif who == "Tikka" and _rig_talk_due():
+		_tikka_rig()
 	elif who == "Tikka" and repair_stage < REPAIRS.size() and not _at_workplace(who):
 		_tikka_repair()
 	elif who == "Job" and (job_quest <= 2 or job_quest == 4):
@@ -8039,6 +8046,96 @@ func _perk_unlocks() -> void:
 			shops.known_recipes.append(PERK_RECIPES[flag])
 	if _flag("perk_wildflower_honey"):
 		send_mail("siblings_hives", 1)
+	_rig_morning()
+
+
+# Job's Reinforced Mining Rig (10 Dec). Job's 4-heart event sets job_rig_quest; Tikka then asks for RIG_PARTS and
+# rebuilds his drill overnight. From the next morning the mine's ore hopper (by the belt, top of the mine) holds
+# RIG_ORE ore each morning: mostly iron and copper, sometimes gold or a geode. It is a machine (kind "rig") like the
+# plankton vat, so the white card shows when it's full and co-op shares it.
+const RIG_PARTS := {"steel_bar": 10, "motor": 2, "circuit_board": 2, "hull_plate": 5}
+const RIG_KEY := "job_rig"
+const RIG_HOPPER := Vector2(60 * 16 + 24, 8 * 16 - 8)    # MapData AREA_PROPS mine "Ore hopper" (60, 4, 3x4)
+const RIG_ORE := Vector2i(6, 10)
+const RIG_GOLD := 0.10
+const RIG_GEODE := 0.15
+
+func _rig_due() -> bool:
+	return _flag("job_rig_quest") and not story_flags.has("job_rig_ordered")
+
+
+# Tikka brings the rig up the first time you talk after Job's 4, and again whenever you carry all the parts.
+func _rig_talk_due() -> bool:
+	return _rig_due() and (not _flag("job_rig_asked") or _has_all(RIG_PARTS))
+
+
+func _tikka_rig() -> void:
+	_tikka_gesture("repair_quote")
+	var what: String = _needs_text(RIG_PARTS)
+	if _has_all(RIG_PARTS):
+		_say("Tikka", ["Job's drill rig. I've seen it. Tape, rust and stubbornness, and only one of those is load-bearing.",
+				"You've got %s. Leave them with me and it'll be running by morning." % what],
+				Callable(self, "_rig_order"), "Hand them over")
+		return
+	story_flags["job_rig_asked"] = true
+	_say("Tikka", [
+		"Job told me about the cave-in. He also told me his drill rig is fine, which is a lie.",
+		"I can rebuild it properly, a reinforced rig, so the iron bay feeds the hopper every night. I need %s." % what,
+		"Steel from the furnace, motors and boards from the Manufacturing Hub. Bring the lot and I'll do it overnight.",
+	])
+
+
+func _rig_order() -> void:
+	if not _has_all(RIG_PARTS):
+		return
+	for item in RIG_PARTS:
+		_give(item, -int(RIG_PARTS[item]))
+	story_flags["job_rig_ordered"] = day
+	sfx("repair_done")
+	_tikka_gesture("signoff")
+	_toast("Tikka is rebuilding Job's rig tonight")
+	_say("Tikka", ["[happy] Good. Don't tell Job. I want to see his face, and he'll only try to help."])
+
+
+# Each morning: the night after the parts were handed over, the rig is built and the hopper starts filling.
+func _rig_morning() -> void:
+	if not story_flags.has("job_rig_ordered") or _flag("job_rig_built"):
+		return
+	if day <= int(story_flags["job_rig_ordered"]):
+		return
+	story_flags["job_rig_built"] = true
+	_rig_start(float(day) * 1440.0)        # the first load is waiting this morning
+	send_mail("job_rig", 0)
+
+
+func _rig_start(ready: float) -> void:
+	machines[RIG_KEY] = {"makes": "iron_ore", "n": 0, "ready": ready, "area": "mine", "pos": RIG_HOPPER, "kind": "rig"}
+
+
+func _rig_hopper() -> void:
+	if not _flag("job_rig_built"):
+		_say("Ore hopper", ["A big steel hopper at the end of the belt. The drill rig that feeds it hasn't turned properly in years."])
+		return
+	if not machines.has(RIG_KEY):
+		_rig_start(float(day + 1) * 1440.0)
+	if clock_now() < float(machines[RIG_KEY]["ready"]):
+		_say("Ore hopper", ["Job's reinforced rig grinds away somewhere down the shaft. The hopper fills overnight: come back in the morning."])
+		return
+	var haul := {}
+	for i in randi_range(RIG_ORE.x, RIG_ORE.y):
+		var r := randf()
+		var ore: String = "gold_ore" if r < RIG_GOLD else ("copper_ore" if r < RIG_GOLD + 0.35 else "iron_ore")
+		haul[ore] = int(haul.get(ore, 0)) + 1
+	if randf() < RIG_GEODE:
+		haul["geode"] = 1
+	var parts := PackedStringArray()
+	for item in haul:
+		_give(item, int(haul[item]))
+		parts.append("+%d %s" % [int(haul[item]), _item_name(item)])
+	sfx("ore_find")
+	_pop_item("iron_ore", RIG_HOPPER + Vector2(0, -22))
+	_toast("  ".join(parts))
+	_rig_start(float(day + 1) * 1440.0)
 
 
 # A furnace you built shows lit and animated while it cooks, cold when idle.

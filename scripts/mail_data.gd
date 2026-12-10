@@ -1028,6 +1028,18 @@ const LETTERS := {
 		"sign": "Jasper & Evarra",
 		"gift": {"bee_hive": 2},
 	},
+	# Job's Reinforced Mining Rig (10 Dec, main.gd _rig_morning): the morning after Tikka rebuilds it
+	"job_rig": {
+		"from": "Job",
+		"title": "The rig",
+		"body": [
+			"{name},",
+			"Went down to start my shift and the old rig was gone. In its place: a reinforced drill, new motors, steel frame, Tikka's initials scratched in the housing like a signature on a painting.",
+			"She says you brought every part. I said I'd have managed. She laughed for a while.",
+			"It runs all night now. Whatever it brings up lands in the ore hopper at the top of the mine. It's yours, take it every morning. Least I can do for a roof that didn't come down.",
+		],
+		"sign": "Job",
+	},
 	# Owen and the lore codexes (10 Dec, scripts/codex_data.gd): halfway, and the whole set (main.gd _codex_found)
 	"owen_codex_half": {
 		"from": "Owen",

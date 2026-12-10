@@ -30,7 +30,7 @@
 
 **What he says on those days** (`scripts/npc_data.gd`, `DAY_LINES`): Saturday is boots off and doing nothing on the porch; Sunday is a pot of gumbo "by noon". The station calendar lists his days off.
 
-**Flags this arc sets:** `job_rig_quest` (4: the Reinforced Mining Rig quest with Tikka, not built yet), the perk `perk_bedrock_strength` (8), the keepsake `keepsake_oar_charm` (10), and `partner` = Job if you accept at 8.
+**Flags this arc sets:** `job_rig_quest` (4: the Reinforced Mining Rig quest with Tikka, built 10 Dec), the perk `perk_bedrock_strength` (8), the keepsake `keepsake_oar_charm` (10), and `partner` = Job if you accept at 8.
 
 ## In the game (22 Nov)
 
@@ -38,7 +38,7 @@ All five are playable cutscenes in `scripts/heart_events.gd`. He poses from his 
 
 - **To test:** in a debug build, **F12** plays the next event in order, **Ctrl+F12** all of them in a row (Job's 2 is the sixteenth press). **F5** opens the garden dome (8 at the hot springs). The lake versions of 6 and 10 need the Leviathan dead.
 - **Checked offline:** `python3 tests/check_heart_events.py` (6, 8 and 10 at both their places).
-- **In play since 24 Nov:** Bedrock Strength (mining costs a fifth less energy; geodes turn up half as often again). **Not in yet:** the Reinforced Mining Rig quest itself, the skiff (art, and rowing it: the crossing happens under a fade), and the oar charm as an item you can hold.
+- **In play since 24 Nov:** Bedrock Strength (mining costs a fifth less energy; geodes turn up half as often again). **In play since 10 Dec:** the Reinforced Mining Rig. After his 4, Tikka asks for 10 steel bars, 2 motors, 2 circuit boards and 5 hull plates, rebuilds the rig overnight and Job writes; from then on the mine's ore hopper holds 6 to 10 ore each morning (main.gd _rig_*). **Not in yet:** the skiff (art, and rowing it: the crossing happens under a fade), and the oar charm as an item you can hold.
 - **Still open:** Zaas's 8 christens a research skiff on the same sea; the review suggested making it the same boat (Job builds it with Tobbin, Zaas christens it).
 
 ---
