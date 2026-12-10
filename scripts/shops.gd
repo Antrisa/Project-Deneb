@@ -446,18 +446,9 @@ func _cook(dish: String, n: int) -> void:
 	var made := 0
 	while made < n and world._has_all(r["needs"]):
 		var needs: Dictionary = r["needs"]
-		world.last_taken.clear()
 		for item in needs:
 			world._give(str(item), -int(needs[item]))
-		# The dish is the average quality of its ingredients that come in qualities (10 Dec), rounded
-		var units := 0
-		var stars := 0
-		for id in world.last_taken:
-			if ItemData.has_qualities(str(id)):
-				units += int(world.last_taken[id])
-				stars += int(world.last_taken[id]) * ItemData.quality(str(id))
-		var q: int = int(round(float(stars) / units)) if units > 0 else 0
-		world._give(ItemData.with_quality(dish, q), 1)
+		world._give(dish, 1)        # dishes are always plain (Zachary, 10 Dec: quality on crops only)
 		made += 1
 	if made == 0:
 		world.sfx("deny")

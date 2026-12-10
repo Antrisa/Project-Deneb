@@ -968,7 +968,7 @@ static var ITEMS: Dictionary = {
 }
 
 # Quality (10 Dec, Zachary: "the more quality the more health and energy it gives and the more it is worth"):
-# crops, fruit, fish and cooked dishes come in normal, silver and gold, as in Stardew. Silver and gold are items of
+# crops and fruit come in normal, silver and gold, as in Stardew (Zachary, 10 Dec: crops only, not dishes or fish). Silver and gold are items of
 # their own ("star_tomato_silver"), made here from the plain one, so they stack apart and show a star; anything that
 # asks for the plain item (recipes, bundles, requests, the pantry) takes any quality, plainest first (main.gd _count,
 # _give; ShopData.pool_*). Worth and energy scale by QUALITY_VALUE and QUALITY_ENERGY.
@@ -976,16 +976,12 @@ const QUALITY_NAMES := ["", "silver", "gold"]
 const QUALITY_VALUE := [1.0, 1.25, 1.5]
 const QUALITY_ENERGY := [1.0, 1.4, 1.8]
 const QUALITY_FOODS := ["crater_potato", "dust_carrot", "ember_aster", "ion_pepper", "moon_leek", "moon_peach", "moon_wheat",
-	"nebula_grape", "sky_bean", "star_apple", "star_aubergine", "star_tomato", "sun_fig", "sun_lily", "void_onion",
-	"moon_wheat_bread", "crater_potato_mash", "star_tomato_soup", "mess_hall_stew", "station_breakfast", "croissant",
-	"french_onion_soup", "quiche_aux_poireaux", "ratatouille", "creme_brulee", "cassoulet", "bouillabaisse",
-	"space_bourguignon", "smoked_trout", "carp_cakes", "perch_chowder", "pike_pie", "plank_salmon", "grilled_fish",
-	"fish_meuniere", "crayfish_boil", "lantern_eel_sushi", "king_crab_feast", "honey_lavender_brioche", "starlight_souffle"]
+	"nebula_grape", "sky_bean", "star_apple", "star_aubergine", "star_tomato", "sun_fig", "sun_lily", "void_onion"]
 
 static func _static_init() -> void:
 	var bases: Array = []
 	for id in ITEMS:
-		if QUALITY_FOODS.has(id) or ITEMS[id].has("fish"):
+		if QUALITY_FOODS.has(id):
 			bases.append(id)
 	for id in bases:
 		var info: Dictionary = ITEMS[id]
