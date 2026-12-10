@@ -1218,6 +1218,7 @@ const TITLE_ONE := 0.19                # its first beat
 const TITLE_WORD := "GLIMMERJACK"          # (10 Dec: the game's working name, Zachary's pick)
 const TITLE_SCALE := [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]   # C minor pentatonic over C5 (gt_ding's note; the theme is in C minor)
 const TITLE_ARRIVE := TITLE_ONE + 16 * TITLE_BEAT       # the first card in (bar 5); one every two beats after
+const TITLE_LETTERS := TITLE_BEAT * 1.0                  # the name starts spelling itself a beat after the hit
 
 
 # What the title plays, on the music's beats: [seconds, sound, step up TITLE_SCALE (dings), db, an octave down?]
@@ -1236,6 +1237,8 @@ func _title_dings() -> Array:
 		out.append([at.call(30.0 + k * 0.5), "gt_ding", 7 + k, -9.0, false])
 		out.append([at.call(30.0 + k * 0.5), "gt_card", 0, -12.0, false])
 	out.append([TITLE_HIT, "gt_shuffle", 0, -3.0, false])     # the fan opening as the band comes in
+	for i in TITLE_WORD.length():                        # the letters landing
+		out.append([TITLE_HIT + TITLE_LETTERS + i * TITLE_BEAT * 0.25, "gt_ding", i % 11, -15.0, false])
 	return out
 
 
@@ -1299,6 +1302,19 @@ func _draw_title(area: Rect2) -> void:
 		title_cards = [_card(1, 0), _card(13, 1), _card(12, 2), _card(11, 3), _card(1, 2)]
 	if title_card == null:
 		title_card = _texture("res://art/arcade/title_card.png")
+	# the camera: a slow push in towards the hollow hill's door over the wind-up (each layer by its own depth)
+	var zoom := 1.0 + 0.22 * pow(build, 1.5)
+	var hill_y := area.end.y - 62.0
+	var hx := area.position.x + area.size.x * 0.74
+	var door_at := Vector2(hx, hill_y - 12)
+	# the door: it opens a crack as each card comes out of it, and wide on the hit
+	var door_open := 0.0
+	for i in 6:
+		var since := t - (TITLE_ARRIVE + i * TITLE_BEAT * 2.0)
+		if since > -0.15 and since < 0.5:
+			door_open = maxf(door_open, 0.55 * (1.0 - absf(since - 0.05) / 0.45))
+	if landed:
+		door_open = maxf(door_open, 1.0 - 0.4 * clampf(hit_age / 1.5, 0.0, 1.0))
 	var shake := Vector2.ZERO
 	if not landed and last_bar > 0.0:
 		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(2.0 * last_bar)
@@ -1319,6 +1335,18 @@ func _draw_title(area: Rect2) -> void:
 		var on := clampf(dawn * 1.6 - float(i % 9) / 9.0, 0.0, 1.0)
 		var big := 1 if i % 11 != 0 else 2
 		cv.draw_rect(Rect2(area.position.x + sx, area.position.y + sy, big, big), Color(0.95, 0.9, 1.0, tw * on * 0.8))
+	# after the title lands: cards drifting up through the sky far off, slowly turning, dim with distance
+	if landed:
+		var dim := 1.0 - 0.45 * clampf(hit_age / 1.5, 0.0, 1.0)
+		for i in 6:
+			var fx0 := area.position.x + 30.0 + float(i) * 108.0 + sin(t * 0.4 + i * 1.3) * 14.0
+			var fy0 := area.end.y + 30.0 - fposmod(hit_age * (10.0 + float(i % 3) * 3.0) + float(i) * 67.0, area.size.y + 70.0)
+			if fy0 < area.position.y + 26.0:
+				continue
+			cv.draw_set_transform(Vector2(fx0, fy0), t * (0.25 + 0.05 * i) + i, Vector2(0.9, 0.9))
+			_draw_card(title_cards[i % title_cards.size()], Vector2(-15, -21), i % 2 == 0)
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-16, -22, 32, 44), 3), Color(0.05, 0.03, 0.1, dim))
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# light through the trees: slanted shafts, swaying
 	for i in 5:
 		var x0 := area.position.x + 70.0 + i * 120.0 + sin(t * 0.5 + i) * 10.0
@@ -1362,17 +1390,26 @@ func _draw_title(area: Rect2) -> void:
 		var pa := (1.0 - pk) * (0.15 + 0.35 * build) * (0.5 if landed else 1.0)
 		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)]), Color(0.94, 0.8, 0.38, pa), 1.0)
 	# far off: the hollow hill, where the Fair Folk keep their casino, its door lit and windows glowing
-	var hill_y := area.end.y - 40.0
-	var hx := area.position.x + area.size.x * 0.78
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 120, hill_y), Vector2(hx - 70, hill_y - 46), Vector2(hx - 20, hill_y - 62),
-		Vector2(hx + 30, hill_y - 58), Vector2(hx + 80, hill_y - 36), Vector2(hx + 130, hill_y)]), Color("#150d26"))
-	var door := (0.5 + 0.5 * build) * dawn + 0.4 * after
+	_cam(door_at, 1.0 + (zoom - 1.0) * 0.5, shake * 0.5)
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 170, hill_y + 40), Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74),
+		Vector2(hx + 30, hill_y - 70), Vector2(hx + 100, hill_y - 40), Vector2(hx + 180, hill_y + 40)]), Color("#1d1234"))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74), Vector2(hx - 20, hill_y - 66), Vector2(hx - 76, hill_y - 44)]), Color("#2a1c48"))
+	var door := minf(1.0, (0.5 + 0.5 * build) * dawn + 0.4 * after + door_open)
+	var dw := 4.0 + 5.0 * door_open
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
+		Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color("#2a1030"))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - dw, hill_y - 18), Vector2(hx, hill_y - 18 - dw * 1.5), Vector2(hx + dw, hill_y - 18),
+		Vector2(hx + dw, hill_y - 6), Vector2(hx - dw, hill_y - 6)]).slice(0, 5) if door_open > 0.0 else PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
 		Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color(1.0, 0.78, 0.4, door))
+	if door_open > 0.0:
+		# light spilling out of the open door, up across the sky
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - dw, hill_y - 16), Vector2(hx + dw, hill_y - 16), Vector2(hx + 40, hill_y - 170), Vector2(hx - 70, hill_y - 170)]),
+			Color(1.0, 0.82, 0.5, 0.07 * door_open))
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 10, hill_y - 6), Vector2(hx + 10, hill_y - 6), Vector2(hx + 22, hill_y + 4), Vector2(hx - 22, hill_y + 4)]), Color(1.0, 0.78, 0.4, door * 0.25))
 	for wnd in [Vector2(-34, -30), Vector2(26, -36), Vector2(52, -22)]:
 		var fl := 0.6 + 0.4 * sin(t * 2.3 + wnd.x)
 		cv.draw_rect(Rect2(hx + wnd.x, hill_y + wnd.y, 2, 3), Color(1.0, 0.85, 0.5, door * fl))
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# fae lanterns drifting over the wood: small diamonds of light, bobbing, each on its own string of glow
 	for i in 7:
 		var on := clampf(dawn * 1.5 - float(i) / 10.0, 0.0, 1.0)
@@ -1393,11 +1430,12 @@ func _draw_title(area: Rect2) -> void:
 		cv.draw_rect(Rect2(px_, py_, 2 if flip_ else 1, 1 if flip_ else 2), Color(pcol, 0.7 * on))
 	# the wood's edge: two rows of angular trees and toadstools, the far one paler
 	for row in 2:
+		_cam(door_at, 1.0 + (zoom - 1.0) * (0.8 if row == 0 else 1.4), shake)
 		var col := Color("#1a1030") if row == 0 else Color("#0c0818")
 		var base := area.end.y - (34.0 if row == 0 else 14.0)
-		var x := area.position.x - 10.0
+		var x := area.position.x - 60.0
 		var i := 0
-		while x < area.end.x + 10.0:
+		while x < area.end.x + 60.0:
 			var hgt := 30.0 + float((i * 37 + row * 11) % 5) * 9.0 - row * 6.0
 			var wdt := 18.0 + float((i * 13) % 3) * 6.0
 			if (i + row) % 4 == 3:
@@ -1411,7 +1449,8 @@ func _draw_title(area: Rect2) -> void:
 				cv.draw_colored_polygon(PackedVector2Array([Vector2(x + 3, base - hgt * 0.45), Vector2(x + wdt / 2.0, base - hgt * 1.1), Vector2(x + wdt - 3, base - hgt * 0.45)]), col)
 			x += wdt - 2.0
 			i += 1
-		cv.draw_rect(Rect2(area.position.x, base, area.size.x, area.end.y - base), col)
+		cv.draw_rect(Rect2(area.position.x - 40, base, area.size.x + 80, area.end.y - base + 40), col)
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# mist through the trees, drifting in long bands
 	for i in 3:
 		var my := area.end.y - 52.0 + i * 13.0
@@ -1431,7 +1470,18 @@ func _draw_title(area: Rect2) -> void:
 			var fx_ := area.position.x + fposmod(float(i) * 61.0 + sin(tt * (0.3 + i * 0.03) + i) * 60.0 + tt * 4.0, area.size.x)
 			var fy_ := area.end.y - 60.0 - fposmod(float(i) * 23.0, 140.0) + sin(tt * (0.7 + float(i % 3) * 0.2) + i * 2.0) * 14.0
 			var br := (0.5 + 0.5 * sin(t * 3.0 + i)) * on * (1.0 - tr * 0.35)
-			cv.draw_rect(Rect2(fx_, fy_, 1 if tr > 0 else 2, 1 if tr > 0 else 2), Color(0.85, 1.0, 0.6, br))
+			# in the last bar they gather round the sigil in a diamond, faster and tighter; on the hit they scatter
+			var ang_ := tt * (1.5 + 3.0 * last_bar) + float(i) * TAU / 18.0
+			var dv := Vector2(cos(ang_), sin(ang_))
+			dv /= absf(dv.x) + absf(dv.y)
+			var ring := c + dv * Vector2(110.0, 80.0) * (1.0 - 0.35 * last_bar)
+			var pull := last_bar * last_bar
+			if landed:
+				var out_ := clampf(hit_age / 1.4, 0.0, 1.0)
+				ring = c + dv * Vector2(110.0, 80.0) * (0.65 + 2.5 * out_)
+				pull = 1.0 - out_
+			var fp := Vector2(fx_, fy_).lerp(ring, pull)
+			cv.draw_rect(Rect2(fp.x, fp.y, 1 if tr > 0 else 2, 1 if tr > 0 else 2), Color(0.85, 1.0, 0.6, minf(1.0, br + pull * 0.4)))
 	# the cards: each flies in on its beat and circles the sigil, quicker as the build goes; on the hit, out to a fan
 	var n := title_cards.size()
 	var spin_all := 0.35 * t + 1.2 * TITLE_HIT * pow(build, 6.0)
@@ -1446,9 +1496,9 @@ func _draw_title(area: Rect2) -> void:
 			var dist := lerpf(150.0, 40.0, last_bar * last_bar)
 			var orbit := c + Vector2(cos(th) * 1.25, sin(th) * 0.55) * dist
 			var fly := clampf((t - arrive) / 0.45, 0.0, 1.0)
-			var from := c + Vector2(cos(i * 2.4) * 420.0, -260.0 + 120.0 * float(i % 2) * 4.0)
-			pos = from.lerp(orbit, 1.0 - pow(1.0 - fly, 3.0))
-			ang = th * 0.5 + (1.0 - fly) * 4.0
+			var fly_e := 1.0 - pow(1.0 - fly, 3.0)
+			pos = door_at.lerp(orbit, fly_e) + Vector2(0, -60.0 * sin(fly * PI))      # out of the hill's door, in an arc
+			ang = th * 0.5 + (1.0 - fly) * 6.0
 			if fly < 1.0 or t - arrive < 0.6:
 				var flash := maxf(0.0, 1.0 - (t - arrive - 0.45) / 0.3)
 				if fly >= 1.0 and flash > 0.0 and rng.randf() < 0.6:
@@ -1459,7 +1509,10 @@ func _draw_title(area: Rect2) -> void:
 			var home := c + Vector2(sin(fan) * 120.0, -cos(fan) * 50.0 + 4.0 + sin(t * 1.6 + i) * 2.0)
 			pos = c.lerp(home, e)
 			ang = lerpf(0.0, fan, e) + sin(t * 1.3 + i * 0.7) * 0.03
-		cv.draw_set_transform(pos + shake, ang, Vector2(1.6, 1.6))
+		var grow := 1.6
+		if not landed:
+			grow = lerpf(0.4, 1.6, clampf((t - arrive) / 0.45, 0.0, 1.0))      # small at the far door, full size here
+		cv.draw_set_transform(pos + shake, ang, Vector2(grow, grow))
 		_draw_card(title_cards[i], Vector2(-15, -21), not landed and i % 2 == 1)
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the Fae and the Fool: in last, small and spinning in the middle, growing; square on the hit; then every eight
@@ -1482,12 +1535,25 @@ func _draw_title(area: Rect2) -> void:
 			var turning := clampf((into - (cycle - 0.5)) / 0.5, 0.0, 1.0) if hit_age > 2.0 else 0.0
 			spin = PI * (turns + (1.0 - pow(1.0 - turning, 3.0)))
 			at.y += sin(t * 1.4) * 2.0
-		cv.draw_set_transform(at + shake, spin, Vector2(big, big))
-		cv.draw_colored_polygon(host.cut_rect(Rect2(-27, -39, 56, 84), 4), Color(0, 0, 0, 0.45))
+		# once it's landed it leans toward the pointer, Balatro-style: a turn, a squash on the side away from it, a skew
+		var lean := Vector2.ZERO
+		if landed:
+			lean = ((host.canvas.get_local_mouse_position() - at) / 140.0).clamp(Vector2(-1, -1), Vector2(1, 1)) * clampf(hit_age / 0.6, 0.0, 1.0)
+		var xf := Transform2D(spin + lean.x * 0.05, Vector2(big * (1.0 - 0.1 * absf(lean.x)), big * (1.0 - 0.05 * absf(lean.y))), lean.x * 0.08, at + shake)
+		cv.draw_set_transform_matrix(xf)
+		cv.draw_colored_polygon(host.cut_rect(Rect2(-27 - lean.x * 3.0, -39 - lean.y * 2.0, 56, 84), 4), Color(0, 0, 0, 0.45))
 		var halo := (0.25 + 0.15 * sin(t * 3.0)) if landed else 0.5 * last_bar
 		if halo > 0.0:
 			cv.draw_colored_polygon(host.cut_rect(Rect2(-31, -45, 62, 90), 6), Color(0.94, 0.8, 0.38, halo))
 		cv.draw_texture_rect(title_card, Rect2(-28, -42, 56, 84), false)
+		if landed:
+			# a shine across the face: it sweeps by every few seconds, and follows the pointer
+			var sx := -60.0 + 120.0 * fposmod((hit_age + 0.4) / 3.6, 1.0) * 1.0 + lean.x * 14.0
+			var band := PackedVector2Array()
+			for v in [Vector2(sx, -40), Vector2(sx + 9, -40), Vector2(sx - 15, 40), Vector2(sx - 24, 40)]:
+				band.append(Vector2(clampf(v.x, -26.0, 26.0), v.y))
+			if band[1].x - band[0].x > 0.5 or band[2].x - band[3].x > 0.5:
+				cv.draw_colored_polygon(band, Color(1.0, 0.98, 0.9, 0.22))
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the flash on the hit
 	if landed and hit_age < 0.5:
@@ -1498,22 +1564,33 @@ func _draw_title(area: Rect2) -> void:
 	if not landed:
 		_draw_fx()
 		return
-	# the name: it slams down big and settles; a ripple runs along it now and then
-	var land := clampf(hit_age / 0.22, 0.0, 1.0)
-	var big_t := lerpf(3.0, 2.0, 1.0 - pow(1.0 - land, 2.0))
+	# the name: the letters drop in one at a time on the music's sixteenths, each landing with a bounce and a tick
+	# up the scale; then a ripple runs along it now and then
 	var w: float = host.width(TITLE_WORD, "strong")
 	var top := c.y + 40.0
-	cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(big_t, big_t))
+	cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(2.0, 2.0))
 	var x := -w / 2.0
 	for i in TITLE_WORD.length():
 		var ch := TITLE_WORD.substr(i, 1)
-		var bob := -1.0 if hit_age > 0.6 and sin(t * 2.4 - i * 0.5) > 0.8 else 0.0      # (whole pixels)
+		var drop_t := hit_age - (TITLE_LETTERS + i * TITLE_BEAT * 0.25)
+		if drop_t < -0.18:
+			x += host.width(ch, "strong")
+			continue
+		var fall := clampf((drop_t + 0.18) / 0.18, 0.0, 1.0)
+		var bob := -roundf(24.0 * (1.0 - fall) * (1.0 - fall))
+		if fall >= 1.0 and drop_t < 0.2:
+			bob = -roundf(3.0 * sin(drop_t / 0.2 * PI))
+		elif hit_age > TITLE_LETTERS + TITLE_WORD.length() * TITLE_BEAT * 0.25 + 0.6 and sin(t * 2.4 - i * 0.5) > 0.8:
+			bob = -1.0                    # (whole pixels)
+		if fall >= 1.0 and drop_t < 0.04 and rng.randf() < 0.7:
+			_sparks(Vector2(c.x + (x + 3) * 2.0, top + 8), 3, Color("#f0cc60"), 50.0)
 		host.txt(Vector2(x + 1, -7 + bob + 1), ch, "strong", Color("#2a1c47"))
 		host.txt(Vector2(x, -7 + bob), ch, "strong", Color("#f0cc60").lerp(Color("#fff2c4"), 0.5 + 0.5 * sin(t * 2.0 - i * 0.6)))
 		x += host.width(ch, "strong")
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if hit_age > 0.5:
-		var fade := clampf((hit_age - 0.5) / 0.6, 0.0, 1.0)
+	var spelled := TITLE_LETTERS + TITLE_WORD.length() * TITLE_BEAT * 0.25
+	if hit_age > spelled:
+		var fade := clampf((hit_age - spelled) / 0.6, 0.0, 1.0)
 		var sw: float = host.width("FAE CASINO", "micro") + 12.0
 		cv.draw_rect(Rect2(c.x - sw / 2.0, top + 18, sw, 11), Color(0.03, 0.02, 0.07, 0.85 * fade))
 		host.txt_c(c.x, top + 20, "FAE CASINO", "micro", Color("#c6badf", fade))
@@ -1522,9 +1599,12 @@ func _draw_title(area: Rect2) -> void:
 		var best: int = int(host.best.get("cards", 0))
 		if best > 0:
 			host.txt_c(c.x, area.end.y - 12, "Best: %d dealer%s outlasted" % [best, "" if best == 1 else "s"], "label", Color("#c6badf", fade * 0.8))
-	if hit_age < 1.0 and rng.randf() < 0.5:
-		_sparks(Vector2(c.x + rng.randf_range(-w, w), top + rng.randf_range(-10, 10)), 2, Color("#f0cc60"), 60.0)
 	_draw_fx()
+
+
+# Draw what follows as seen by the title's camera: pushed in by `s` about `pivot` (a layer's depth sets its push).
+func _cam(pivot: Vector2, s: float, shake: Vector2) -> void:
+	host.canvas.draw_set_transform(pivot * (1.0 - s) + shake, 0.0, Vector2(s, s))
 
 
 # A small fae rune: three or four strokes, straight and slanted, different for each point of the sigil.
