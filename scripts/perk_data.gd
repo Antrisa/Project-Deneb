@@ -14,8 +14,8 @@ const PERKS := {
 	"master_mechanic": {"icon": 1, "name": "Master Mechanic", "from": "Freya", "works": true,
 		"desc": "20% off ship upgrades."},
 	# Jasper, Evarra, and the two of them together
-	"parisian_bistro_menu": {"icon": 2, "name": "Parisian Bistro Menu", "from": "Jasper", "works": false,
-		"desc": "Jasper's bistro dishes, on the mess hall's menu."},
+	"parisian_bistro_menu": {"icon": 2, "name": "Parisian Bistro Menu", "from": "Jasper", "works": true,
+		"desc": "Jasper's bistro dishes on the mess hall's menu: baguettes, pain au chocolat, madeleines, salade niçoise, vichyssoise and tarte tatin."},
 	"sous_chefs_blessing": {"icon": 3, "name": "Sous-Chef's Blessing", "from": "Jasper", "works": true,
 		"desc": "Food and drink buffs last 20% longer."},
 	"honey_lavender_brioche": {"icon": 4, "name": "Honey-Lavender Brioche", "from": "Evarra", "works": false,
@@ -32,13 +32,13 @@ const PERKS := {
 	"bedrock_strength": {"icon": 9, "name": "Bedrock Strength", "from": "Job", "works": true,
 		"desc": "Mining uses 20% less energy, and more geodes turn up."},
 	# Quill
-	"xeno_salve": {"icon": 10, "name": "Xeno-Salve", "from": "Quill", "works": false,
-		"desc": "A recipe: Xeno-Salve restores full health and cures what ails you."},
+	"xeno_salve": {"icon": 10, "name": "Xeno-Salve", "from": "Quill", "works": true,
+		"desc": "A recipe (Crafting page): Xeno-Salve restores every heart and all your energy."},
 	"guardian_medic": {"icon": 11, "name": "Guardian Medic", "from": "Quill", "works": true,
 		"desc": "Two more hearts of health, and collapsing costs no Scrip."},
 	# Ix'ali
-	"star_knight_aegis": {"icon": 12, "name": "Star-Knight Aegis", "from": "Ix'ali", "works": false,
-		"desc": "Ix'ali can forge the Star-Knight Aegis armour tier."},
+	"star_knight_aegis": {"icon": 12, "name": "Star-Knight Aegis", "from": "Ix'ali", "works": true,
+		"desc": "Ix'ali forges the Star-Knight Aegis at her shop: helm, plate and greaves, +8 defence in all."},
 	"chivalric_guard": {"icon": 13, "name": "Chivalric Guard", "from": "Ix'ali", "works": true,
 		"desc": "Take 20% less damage."},
 	# Artie
@@ -59,8 +59,8 @@ const PERKS := {
 	"relic_appraisal": {"icon": 19, "name": "Relic Appraisal", "from": "Tar'Besh", "works": true,
 		"desc": "+25% on the Scrip the museum pays you for every 5 relics you give."},
 	# Zaas
-	"deep_sea_sonar_lure": {"icon": 20, "name": "Deep-Sea Sonar Lure", "from": "Zaas", "works": false,
-		"desc": "A lure for the deep water, for when there's fishing."},
+	"deep_sea_sonar_lure": {"icon": 20, "name": "Deep-Sea Sonar Lure", "from": "Zaas", "works": true,
+		"desc": "With your float in deep water, fish bite sooner and the deep fish come up far more often."},
 	# Vzz'ket, and Vzz'ket & Rusk
 	"monster_radar": {"icon": 21, "name": "Cavern Monster Radar", "from": "Vzz'ket", "works": true,
 		"desc": "S.A.R.A. warns you what's waiting on the floor below."},

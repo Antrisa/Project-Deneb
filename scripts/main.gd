@@ -9321,7 +9321,7 @@ func _collapse() -> void:
 
 # Drinks gulp, the medpack hisses, everything else crunches.
 func _eat_sound(item: String) -> String:
-	if item == "medpack":
+	if item == "medpack" or item == "xeno_salve":
 		return "medpack"
 	return "drink" if bool(ItemData.ITEMS.get(item, {}).get("drink", false)) else "eat"
 
@@ -9346,7 +9346,7 @@ func _eat(item: String) -> void:
 	sfx(_eat_sound(item))
 	# Food is eaten with the Stardew-style animation (player.play_eating); the medpack is held up instead.
 	var animated := false
-	if gives_energy > 0 and creator != null:
+	if gives_energy > 0 and creator != null and item != "xeno_salve":     # the salve is held up, like a medpack
 		animated = player.play_eating(appearance if not appearance.is_empty() else maker.defaults(), _held_item_picture(item))
 		if animated:
 			player_did("eat", [item], 0)
@@ -9356,6 +9356,8 @@ func _eat(item: String) -> void:
 		shops.start_drink(item)
 	if item == "medpack":
 		_toast("The medpack hisses. Everything stops hurting at once.")
+	elif item == "xeno_salve":
+		_toast("The Xeno-Salve goes on cool and smells of cave mint. You feel brand new.")
 	elif item == "ration":
 		_toast("Ration pack six. It restores you, and that is all that can be said for it.")
 	else:

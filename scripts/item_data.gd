@@ -877,6 +877,31 @@ const ITEMS = {
 			"desc": "A dawn opal ringed with sun-crystal on Precursor alloy: the best ring on the moon. (Ring: +1 heart, +1 defence, a little faster, and skills learn a tenth faster.)"},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
 			"desc": "A glass tank on a duskwood stand, with three little fish. Guests could watch it for hours. Set it down in the hotel."},
+	# The heart-event perks that wait for nothing now (10 Dec, Zachary: "do what you can"). Icons from the artist's
+	# art/items/ pictures, added to art/items.png by tools/dev/perk_item_icons.py.
+	# Quill's 4: the recipe for his Xeno-Salve (main.gd _eat: every heart and all your energy)
+	"xeno_salve": {"name": "Xeno-Salve", "icon": 400, "use": "eat", "heal": 99, "energy": 999,
+			"desc": "Quill's salve, good for any species. Every heart and all your energy back at once."},
+	# Ix'ali's 6: the Star-Knight Aegis, forged at her shop
+	"aegis_helm": {"name": "Aegis helm", "icon": 401, "use": "", "wear": "head",
+			"desc": "Ix'ali's Star-Knight helm, forged from folded titanium. Head: +2 defence."},
+	"aegis_plate": {"name": "Aegis plate", "icon": 402, "use": "", "wear": "armor",
+			"desc": "Ix'ali's Star-Knight breastplate, folded titanium with her star on it. Body armour: +4 defence."},
+	"aegis_greaves": {"name": "Aegis greaves", "icon": 403, "use": "", "wear": "boots",
+			"desc": "Ix'ali's Star-Knight greaves. Boots: +2 defence."},
+	# Jasper's 6: his bistro dishes, on the mess hall's menu
+	"baguette": {"name": "Baguette", "icon": 404, "use": "eat", "energy": 55, "heal": 1,
+			"desc": "Jasper's bistro loaf, crackling crust. +55 energy, 1 heart."},
+	"pain_au_chocolat": {"name": "Pain au chocolat", "icon": 405, "use": "eat", "energy": 75, "heal": 2,
+			"desc": "Butter, pastry and two lines of dark chocolate. +75 energy, 2 hearts."},
+	"madeleines": {"name": "Madeleines", "icon": 406, "use": "eat", "energy": 65, "heal": 2,
+			"desc": "Little shell-shaped cakes, still warm. +65 energy, 2 hearts."},
+	"salade_nicoise": {"name": "Salade niçoise", "icon": 407, "use": "eat", "energy": 100, "heal": 4,
+			"desc": "Potato, beans, egg and fish on greens. +100 energy, 4 hearts."},
+	"vichyssoise": {"name": "Vichyssoise", "icon": 408, "use": "eat", "energy": 110, "heal": 4,
+			"desc": "Cold leek and potato soup, silky. +110 energy, 4 hearts."},
+	"tarte_tatin": {"name": "Tarte tatin", "icon": 409, "use": "eat", "energy": 130, "heal": 5,
+			"desc": "Upside-down apple tart, dark with caramel. +130 energy, 5 hearts."},
 }
 
 # The relics, and the ones Chernobog ships can drop.
@@ -1016,6 +1041,9 @@ const RECIPES = [
 	# Crafting page shows "Learn from <teacher>" where the station goes)
 	{"makes": "heirloom_chair", "n": 1, "needs": {"real_wood": 3, "hide": 1}, "station": "Manufacturing Hub",
 		"learn": "perk_heirloom_chair", "teacher": "Tobbin"},
+	# Quill's 4 teaches his Xeno-Salve (10 Dec): made anywhere, from one of Maren's medpacks
+	{"makes": "xeno_salve", "n": 1, "needs": {"medpack": 1, "chitin": 2, "quartz": 1},
+		"learn": "perk_xeno_salve", "teacher": "Quill"},
 	# at a manufacturing hub
 	{"makes": "magnet", "n": 1, "needs": {"rare_earths": 1, "iron_bar": 1}, "station": "Manufacturing Hub"},
 	{"makes": "motor", "n": 1, "needs": {"coil_wire": 2, "steel_bar": 1, "magnet": 1}, "station": "Manufacturing Hub"},

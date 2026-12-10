@@ -128,6 +128,8 @@ func unlocked(rule: String) -> bool:
 			return world._flag("gloak_found")
 		"hunt":                       # the Warden's Hunt bundle is done
 			return world.bundles_done.has("warden/hunt")
+	if rule.begins_with("perk:"):     # a heart-event perk unlocks it (Jasper's bistro menu, Ix'ali's Aegis)
+		return world._flag("perk_" + rule.trim_prefix("perk:"))
 	if rule.begins_with("week:"):     # Corvin's rare piece: one of four, turn and turn about, a new one each week
 		return ((int(world.day) - 1) / 7) % 4 == int(rule.trim_prefix("week:"))
 	return false                   # "later": its system isn't in the game yet
