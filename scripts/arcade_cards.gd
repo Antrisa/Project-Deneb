@@ -90,6 +90,31 @@ const DEALERS := {
 # acheivement"): end your turn on exactly minus twenty-one and the hand wins outright, at three times the bet. How
 # often it has happened is kept with the cabinet's best scores (best["minus21"]), ready for an achievement later.
 const MINUS_21 := "Minus twenty-one! The table turns inside out."
+# The dealers in three tiers (Zachary, 10 Dec: "make some of the later dealers more powerful and/or interesting").
+# Dealers 2-4 come from the first tier, 5-7 the second, 8-10 the third, each tier in a random order. From dealer 6
+# each one also borrows a trick from another dealer; the tenth is Crowned: two borrowed tricks and a deeper purse.
+const DEALER_TIERS := [["thorn_queen", "piper", "moth_queen"], ["puck", "glamourer", "changeling"], ["winter_king", "spider", "coin_hag"]]
+const TRICK_SHORT := {
+	"thorn_queen": "Thorns (her face cards raise the bet)",
+	"winter_king": "Frost (three actions a game)",
+	"glamourer": "Glamour (two cards, she picks)",
+	"puck": "Puck's luck (swaps a bust card)",
+	"moth_queen": "Moth flame (busts over 22)",
+	"piper": "Piper's tune (bets doubled)",
+	"spider": "Web (one spell tied up)",
+	"coin_hag": "Hag's grasp (takes a patron)",
+	"changeling": "Swap (your first card replaced)",
+}
+# The decks (Zachary, 10 Dec: "a few special cards in the generic deck so you don't have to buy them to experience
+# them, then some other themed decks you unlock by beating the game"). Each win unlocks the next deck in the list.
+# id: [name, what's in it, the colour of its back]
+const DECKS := {
+	"fair": ["Fair Deck", "The fifty-two, with four fae cards to try: a shadow 5, a gilded 9, a die card and an Even Steven.", "#ffffff"],
+	"unseelie": ["Unseelie Deck", "Every 2 to 6 of Autumn and Winter is a shadow card. The Magpie sits with you from the start.", "#9a8fb8"],
+	"seelie": ["Seelie Deck", "No 2s or 3s, and every court card is gilded. You start with 8 gold, not 12.", "#ffe08a"],
+	"bones": ["Puck's Bones", "Every 2 to 6 of Spring and Summer is a die card. You know Redraw from the start.", "#9fe0b0"],
+	"hunt": ["Wild Hunt Deck", "The four Aces are wild. Every dealer comes with half again as much gold.", "#ff9a8a"],
+}
 const TALK := {
 	"sorrel": {"sit": ["First time at my table? Sit. I'll be gentle.", "Fairy gold spends like any other. For now."],
 		"lose": ["Oh, well played!", "You've done this before."], "win": ["The house thanks you.", "Better luck on the next."],
@@ -207,6 +232,10 @@ var rounds_done := 0
 var dealer := "sorrel"
 var dealer_stack := 0
 var dealers_met: Array = []
+var borrowed: Array = []        # tricks this dealer has borrowed from others (dealer 6 on)
+var crowned := false            # the tenth dealer: two borrowed tricks, a deeper purse
+var deck_id := "fair"           # the deck this run is played with (DECKS)
+var deck_sel := "fair"          # the one picked on the deck screen
 var phase := "bet"              # bet, deal, turn, dealer, result, reward, pick, pickspell, swap, sweep, pack, shop, over
 var pile: Array = []
 var house: Array = []
@@ -350,25 +379,28 @@ func music() -> String:
 func hint() -> String:
 	if phase == "title":
 		return "CLICK, SPACE OR ENTER TO PLAY   ESC LEAVE"
+	if phase == "decks":
+		return "1-5 PICK A DECK   ENTER PLAY   ESC LEAVE"
 	return "H HIT   S END TURN   D DOUBLE   P SPLIT   1-5 SPELLS   ESC LEAVE"
 
 
 func _fresh_run() -> void:
 	_tally_skip()
-	deck.clear()
-	for suit in 4:
-		for rank in range(1, 14):
-			deck.append(_card(rank, suit))
+	_build_deck()
 	spells = ["flip", "peek"]
 	seals.clear()
 	dark.clear()
 	seats = START_SEATS
 	max_spells = START_SPELLS
 	patrons.clear()
+	if deck_id == "unseelie":
+		patrons.append("magpie")
+	if deck_id == "bones":
+		spells.append("redraw")
 	wagers.clear()
 	wager_on = ""
 	dealers_met.clear()
-	gold = START_GOLD
+	gold = START_GOLD - (4 if deck_id == "seelie" else 0)
 	round_no = 1
 	rounds_done = 0
 	new_best = false
@@ -379,6 +411,40 @@ func _fresh_run() -> void:
 	best_win = 0
 	beaten.clear()
 	_begin_round()
+
+
+# The run's deck, by deck_id (DECKS).
+func _build_deck() -> void:
+	deck.clear()
+	for suit in 4:
+		for rank in range(1, 14):
+			if deck_id == "seelie" and rank in [2, 3]:
+				continue
+			var c := _card(rank, suit)
+			match deck_id:
+				"fair":
+					if suit == 2 and rank == 5: c["neg"] = true        # a shadow 5 of Autumn
+					elif suit == 1 and rank == 9: c["gilt"] = true     # a gilded 9 of Summer
+					elif suit == 0 and rank == 4: c["die"] = true      # a die card (the 4 of Spring)
+					elif suit == 3 and rank == 6: c["opts"] = [2, 4, 6]   # an Even Steven (the 6 of Winter)
+				"unseelie":
+					if suit >= 2 and rank >= 2 and rank <= 6: c["neg"] = true
+				"seelie":
+					if rank >= 11: c["gilt"] = true
+				"bones":
+					if suit <= 1 and rank >= 2 and rank <= 6: c["die"] = true
+				"hunt":
+					if rank == 1: c["star"] = true
+			deck.append(c)
+
+
+# How many runs have been won (each unlocks the next deck), and whether a deck is open yet.
+func _wins() -> int:
+	return int(host.best.get("cards_wins", 0))
+
+
+func _deck_open(id: String) -> bool:
+	return DECKS.keys().find(id) <= _wins()
 
 
 func _card(rank: int, suit: int, neg: bool = false, star: bool = false, gilt: bool = false) -> Dictionary:
@@ -414,7 +480,7 @@ func _limit() -> int:
 
 
 func _dealer_limit() -> int:
-	return (22 if dealer == "moth_queen" else 21) + (1 if hag_took == "moth" else 0)
+	return (22 if _trick("moth_queen") else 21) + (1 if hag_took == "moth" else 0)
 
 
 # Does the dealer take another card on t? Normally she draws to 17. Against the Kelpie she plays freely: she can
@@ -492,13 +558,21 @@ func _uses(id: String) -> int:
 
 
 func _begin_round() -> void:
+	borrowed.clear()
+	crowned = false
 	if round_no == 1:
 		dealer = "sorrel"
 	else:
+		# from the tier for this dealer (free play: any not met lately)
+		var tier: int = clampi((round_no - 2) / 3, 0, 2)
 		var left: Array = []
-		for id in DEALERS:
+		for id in (DEALER_TIERS[tier] if not house_broken else DEALERS.keys()):
 			if id != "sorrel" and not dealers_met.has(id):
 				left.append(id)
+		if left.is_empty():
+			for id in DEALERS:
+				if id != "sorrel" and not dealers_met.has(id):
+					left.append(id)
 		if left.is_empty():
 			dealers_met.clear()
 			for id in DEALERS:
@@ -506,9 +580,23 @@ func _begin_round() -> void:
 					left.append(id)
 		dealer = str(left[_rand(left.size())])
 		dealers_met.append(dealer)
+		# later dealers borrow tricks: one from dealer 6, two for the tenth (Crowned) and in free play
+		var n := 0
+		if round_no >= 6:
+			n = 1
+		if round_no >= DEALERS.size() or house_broken:
+			n = 2
+			crowned = true
+		var pool: Array = []
+		for id in TRICK_SHORT:
+			if id != dealer and not (id == "winter_king" and not crowned):
+				pool.append(id)
+		borrowed = _some(pool, n)
 	if not scenes.has(dealer):
 		scenes[dealer] = _texture("res://art/arcade/gloaming_%s.png" % dealer)
-	dealer_stack = 9 * _bets()[0]
+	dealer_stack = (12 if crowned else 9) * _bets()[0]
+	if deck_id == "hunt":
+		dealer_stack = int(dealer_stack * 1.5)
 	game_no = 1
 	owl_used = false
 	crow_used = false
@@ -516,7 +604,7 @@ func _begin_round() -> void:
 	for id in spells:
 		charges[id] = _uses(id)
 	tied = ""
-	if dealer == "spider" and not spells.is_empty():
+	if _trick("spider") and not spells.is_empty():
 		tied = str(spells[_rand(spells.size())])
 	if has("pixie"):
 		gold += 3
@@ -527,12 +615,17 @@ func _begin_round() -> void:
 
 
 func _name() -> String:
-	return str(DEALERS[dealer][0])
+	return str(DEALERS[dealer][0]) + (", Crowned" if crowned else "")
+
+
+# Does this dealer play this trick (their own, or one they've borrowed)?
+func _trick(id: String) -> bool:
+	return dealer == id or borrowed.has(id)
 
 
 # The three bets on offer this round: low, middle, high.
 func _bets() -> Array:
-	var u: int = round_no * (2 if dealer == "piper" else 1)
+	var u: int = round_no * (2 if _trick("piper") else 1)
 	return [u, u * 2, u * 3]
 
 
@@ -556,7 +649,7 @@ func _bet(i: int) -> void:
 	if wager_on != "" and wagers.has(wager_on) and gold > _wager_cost():
 		wager_paid = _wager_cost()
 		gold -= wager_paid
-		if dealer == "winter_king":
+		if _trick("winter_king"):
 			actions -= 1
 	var b: int = int(_bets()[i])
 	if gold < b:
@@ -601,14 +694,14 @@ func _deal() -> void:
 	pick_later.clear()
 	message = ""
 	hag_took = ""
-	if dealer == "coin_hag" and not patrons.is_empty():
+	if _trick("coin_hag") and not patrons.is_empty():
 		hag_took = str(patrons[_rand(patrons.size())])
 		message = "The Hag takes your %s for this game." % PATRONS[hag_took][0]
 	phase = "deal"
 	queue = [[0.25, "p"], [0.25, "d"], [0.25, "p"], [0.25, "d"]]
-	if dealer == "glamourer":
+	if _trick("glamourer"):
 		queue.append([0.25, "g"])
-	if dealer == "changeling":
+	if _trick("changeling"):
 		queue.append([0.4, "swap"])
 	queue.append([0.2, "check"])
 
@@ -709,7 +802,7 @@ func _draw_theirs() -> void:
 
 # The Thorn Queen: each face card she shows raises the bet by the low bet.
 func _thorn(c: Dictionary) -> void:
-	if dealer == "thorn_queen" and int(c["rank"]) >= 11:
+	if _trick("thorn_queen") and int(c["rank"]) >= 11:
 		stake += int(_bets()[0])
 		message = "A thorn: the bet rises to %d." % stake
 		host.sfx("hurt", 1.3, -10.0)
@@ -774,7 +867,7 @@ func _run(action: String) -> void:
 			var dl := _dealer_limit()
 			var t := total(theirs, dl)
 			if t > dl:
-				if dealer == "puck" and not puck_used:
+				if _trick("puck") and not puck_used:
 					puck_used = true
 					theirs.pop_back()
 					_draw_theirs()
@@ -1286,11 +1379,37 @@ func _title_go() -> void:
 		title_skip = true                # the first click shows the title
 		host.sfx("gt_sparkle", 1.0, -4.0)
 		return
-	phase = "bet"
-	_talk("sit")
+	_to_decks()
+
+
+# The deck screen: pick the deck for this run (the last one played is picked to start with).
+func _to_decks() -> void:
+	phase = "decks"
+	var last := str(host.best.get("cards_deck", "fair"))
+	deck_sel = last if DECKS.has(last) and _deck_open(last) else "fair"
+	host.sfx("gt_shuffle", 1.0, -6.0)
+
+
+func _deck_go() -> void:
+	deck_id = deck_sel
+	host.best["cards_deck"] = deck_id
+	_fresh_run()                         # (Sorrel sits down and says hello)
 	host.sfx("gt_shuffle", 1.0, -2.0)
-	host.sfx("gt_arrive", 1.0, -4.0)
 	_sparks(felt_at.get_center(), 30, Color("#f0cc60"), 120.0)
+
+
+func _deck_pick(i: int) -> void:
+	var ids: Array = DECKS.keys()
+	if i < 0 or i >= ids.size():
+		return
+	if not _deck_open(str(ids[i])):
+		host.sfx("deny")
+		return
+	if deck_sel == str(ids[i]):
+		_deck_go()                       # (a second click on the picked deck plays it)
+		return
+	deck_sel = str(ids[i])
+	host.sfx("gt_flip", 1.0, -6.0)
 
 
 func _draw_title(area: Rect2) -> void:
@@ -2112,7 +2231,7 @@ func _hit() -> void:
 
 # The Winter King allows three actions a game: a wager, a hit, a spell and a double each count as one.
 func _act() -> bool:
-	if dealer != "winter_king":
+	if not _trick("winter_king"):
 		return true
 	if actions <= 0:
 		host.sfx("deny")
@@ -2155,7 +2274,7 @@ func _stand() -> void:
 
 
 func _can_double() -> bool:
-	return phase == "turn" and _my_total() <= _limit() and (mine.size() == 2 or has("wren")) and not doubled and (dealer != "winter_king" or actions > 0) \
+	return phase == "turn" and _my_total() <= _limit() and (mine.size() == 2 or has("wren")) and not doubled and (not _trick("winter_king") or actions > 0) \
 		and gold >= stake * 2 + _other_stake() + (1 if has("redcap") else 0)
 
 
@@ -2172,7 +2291,7 @@ func _can_split() -> bool:
 	if phase != "turn" or mine.size() != 2 or doubled or not split_wait.is_empty() or not split_first.is_empty():
 		return false
 	var a := _pair_value(mine[0])
-	return a > 0 and a == _pair_value(mine[1]) and gold >= stake * 2 and (dealer != "winter_king" or actions > 0)
+	return a > 0 and a == _pair_value(mine[1]) and gold >= stake * 2 and (not _trick("winter_king") or actions > 0)
 
 
 # What a card counts as when looking for a pair to split: its rank, or for a die card, an Even Steven or an Odd Todd
@@ -2214,7 +2333,7 @@ func _double() -> void:
 
 
 func _can_cast(id: String) -> bool:
-	return phase == "turn" and id != tied and int(charges.get(id, 0)) > 0 and not mine.is_empty() and (dealer != "winter_king" or actions > 0)
+	return phase == "turn" and id != tied and int(charges.get(id, 0)) > 0 and not mine.is_empty() and (not _trick("winter_king") or actions > 0)
 
 
 func _cast(id: String) -> void:
@@ -2486,6 +2605,8 @@ func _enter_shop() -> void:
 		house_broken = true              # the last of the ten: the win screen, then the market and free play
 		phase = "won"
 		new_best = host.record(rounds_done)
+		host.best["cards_wins"] = _wins() + 1          # each win opens the next deck
+		host.best["cards_won_" + deck_id] = 1
 		host.sfx("gt_house")
 
 
@@ -2858,6 +2979,12 @@ func press(id: String) -> void:
 	if phase == "title":
 		_title_go()
 		return
+	if phase == "decks":
+		if id.begins_with("deck/"):
+			_deck_pick(id.substr(5).to_int())
+		elif id == "deck_go":
+			_deck_go()
+		return
 	if not dice_wait.is_empty():
 		if id.begins_with("die/") and dice_t >= DICE_ROLL:
 			var k := id.substr(4).to_int()
@@ -2912,7 +3039,7 @@ func press(id: String) -> void:
 			sell_what = "" if sell_what == id else id
 		elif phase == "pickdark" and id.substr(5).to_int() < patrons.size():
 			_darken("patron/" + str(patrons[id.substr(5).to_int()]))
-	elif id == "again": _fresh_run()
+	elif id == "again": _to_decks()
 	elif id == "keep":
 		if phase == "won":
 			phase = "shop"               # on into free play, by way of the market
@@ -3042,12 +3169,14 @@ func key(code: int) -> void:
 		KEY_N: _insure(false)
 		KEY_SPACE, KEY_ENTER:
 			if phase == "title": _title_go()
+			elif phase == "decks": _deck_go()
 			elif phase == "result": _after_game()
-			elif phase == "over": _fresh_run()
+			elif phase == "over": _to_decks()
 			elif phase == "won": phase = "shop"
 	if code >= KEY_1 and code <= KEY_5:
 		var i := code - KEY_1
 		match phase:
+			"decks": _deck_pick(i)
 			"bet": _bet(i)
 			"turn":
 				if i < spells.size(): _cast(str(spells[i]))
@@ -3125,15 +3254,20 @@ func draw(area: Rect2) -> void:
 		host.scope(felt)
 	var mid := felt.get_center().x
 	var trick := str(DEALERS[dealer][1])
-	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 27 if trick != "" else 15)), Color(0.04, 0.03, 0.09, 0.72))
+	var also := ""
+	for b in borrowed:
+		also += ("BORROWED: " if also == "" else "  +  ") + str(TRICK_SHORT[b])
+	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, (27 if trick != "" else 15) + (11 if also != "" else 0))), Color(0.04, 0.03, 0.09, 0.72))
 	var who := "DEALER %d   GAME %d OF %d   %s%s" % [round_no, game_no, GAMES, _name().to_upper(), "   FREE PLAY" if house_broken else ""]
 	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if trick != "" else host.SCREEN_TEXT)
 	var stack := "HER GOLD %d" % roundi(stack_shown)
 	host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
 	if trick != "":
-		if dealer == "winter_king" and phase in ["bet", "deal", "turn"]:
+		if _trick("winter_king") and phase in ["bet", "deal", "turn"]:
 			trick += "  Left: %d" % actions
 		host.txt(Vector2(felt.position.x + 8, felt.position.y + 12), trick, "label", host.COPPER_LIT)
+	if also != "":
+		host.txt(Vector2(felt.position.x + 8, felt.position.y + 25), also.strip_edges(), "micro", Color("#e889b8"))
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
 	var dx := mid - (shown_cards * 34 - 4) / 2.0
@@ -3244,6 +3378,7 @@ func draw(area: Rect2) -> void:
 		"pick": _draw_pick(felt)
 		"shop": _draw_shop(felt)
 		"over", "won": _draw_over(felt)
+		"decks": _draw_decks(felt)
 	_draw_seats(felt)
 	_draw_peek(felt)
 	if not dice_wait.is_empty():
@@ -3845,6 +3980,63 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
 	if skip:
 		host.button("skip", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
+
+
+# The deck screen: the five decks face down, the locked ones dark, the picked one lifted with its tale below.
+func _draw_decks(felt: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	_dim(felt, "CHOOSE YOUR DECK", "EACH RUN YOU WIN OPENS THE NEXT ONE")
+	var ids: Array = DECKS.keys()
+	var n := ids.size()
+	var w: float = minf(76.0, floorf((felt.size.x - 20.0 - 6.0 * (n - 1)) / n))
+	var x0 := felt.get_center().x - (w * n + 6.0 * (n - 1)) / 2.0
+	var show := deck_sel
+	for i in n:
+		var id := str(ids[i])
+		var open := _deck_open(id)
+		var r := Rect2(x0 + i * (w + 6.0), felt.position.y + 52, w, 112)
+		var picked := id == deck_sel
+		var over: bool = host.hover == "deck/%d" % i
+		if over and open:
+			show = id
+		host.hits.append(["deck/%d" % i, r, true])
+		cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.1, 0.07, 0.18, 0.9) if not picked else Color(0.22, 0.15, 0.32, 0.95))
+		if picked:
+			cv.draw_polyline(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]), Color("#f0cc60"), 1.0)
+		# the deck: a few backs stacked, the top one lifted when picked or hovered
+		var lift := -4.0 if picked else (-2.0 if over and open else 0.0)
+		var bc := Vector2(r.get_center().x, r.position.y + 42 + lift)
+		var tint := Color(str(DECKS[id][2])) if open else Color(0.25, 0.22, 0.3)
+		for k in 3:
+			var at := bc + Vector2(-22.5 + (2 - k) * 1.5, -31.5 + (2 - k) * 1.5)
+			_draw_back(Rect2(at, Vector2(45, 63)), tint)
+		if not open:
+			host.txt_c(bc.x, bc.y - 6, "LOCKED", "micro", host.MUTED)
+		host.wrap(Vector2(r.position.x + 4, r.position.y + 80), w - 8, str(DECKS[id][0]) if open else "?", "micro", host.GOLD if open else host.MUTED, 9.0)
+		if int(host.best.get("cards_won_" + id, 0)) > 0:
+			_suit(1, Vector2(r.end.x - 7, r.position.y + 7), 4.0, Color("#f0cc60"))     # won with this deck
+		if not open:
+			var need := i - _wins()
+			host.txt_c(r.get_center().x, r.end.y - 13, "WIN %d MORE" % need, "micro", host.MUTED)
+		elif picked:
+			host.txt_c(r.get_center().x, r.end.y - 13, "PICKED", "micro", Color("#f0cc60"))
+	host.wrap(Vector2(felt.position.x + 24, felt.position.y + 172), felt.size.x - 48, str(DECKS[show][0]) + ". " + str(DECKS[show][1]), "label", host.SCREEN_TEXT, 12.0)
+	host.button("deck_go", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Play", true)
+
+
+# A card's back, any size, tinted (the deck screen).
+func _draw_back(r: Rect2, tint: Color) -> void:
+	var cv: CanvasItem = host.canvas
+	cv.draw_colored_polygon(host.cut_rect(Rect2(r.position + Vector2(1, 2), r.size), 3), Color(0, 0, 0, 0.35))
+	cv.draw_colored_polygon(host.cut_rect(r.grow(1), 3), Color("#150f24"))
+	if not sheet_tried:
+		sheet_tried = true
+		sheet = _texture("res://art/arcade/cards.png")
+	if sheet != null:
+		cv.draw_texture_rect_region(sheet, r, Rect2(0, 8 * 42, 30, 42), tint)
+	else:
+		cv.draw_colored_polygon(host.cut_rect(r, 3), Color("#4a2f7a") * tint)
+		_suit(1, r.get_center(), r.size.x * 0.27, Color("#f0cc60"))
 
 
 func _draw_pick(felt: Rect2) -> void:
