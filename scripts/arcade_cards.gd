@@ -1367,35 +1367,65 @@ func _draw_title(area: Rect2) -> void:
 		var a := (0.04 + 0.05 * build) * dawn * (0.7 + 0.3 * sin(t * 0.9 + i * 2.0)) + 0.06 * after
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(x0, area.position.y), Vector2(x0 + wv, area.position.y),
 			Vector2(x0 + wv - 140, area.end.y), Vector2(x0 - 140, area.end.y)]), Color(0.85, 0.75, 1.0, a))
-	# the sigil: a square and a diamond (an eight-pointed star) and a diamond inside, a line drawn on each beat of the
-	# first two bars, glowing harder as the build goes, and blazing in the last bar
-	var r := 96.0
+	# the sigil: a square and a diamond (an eight-pointed star) and a diamond inside. (Zachary, 10 Dec: the two squares
+	# being drawn felt like waiting on them, "the most boring part".) Now it traces itself in one smooth sweep as you
+	# come through the way in, both shapes at once; light runs round its edges, quicker as the build goes; each card
+	# that comes out of the gate lights one of its runes; in the last bar it draws in on the gate, feeding it, and on
+	# the hit it is flung back out with the burst.
+	var sweep := clampf((t - (TITLE_PORTAL - TITLE_BEAT)) / (TITLE_BEAT * 3.0), 0.0, 1.0)
+	sweep = sweep * sweep * (3.0 - 2.0 * sweep)
+	var shrink := 1.0
+	if not landed:
+		var lb := last_bar * last_bar * (3.0 - 2.0 * last_bar)
+		shrink = 1.0 - 0.72 * lb
+	else:
+		var back := clampf(hit_age / 0.9, 0.0, 1.0)
+		shrink = lerpf(0.28, 1.0, 1.0 - pow(1.0 - back, 3.0))
+	var r := 96.0 * shrink
 	var sq := [c + Vector2(-r * 0.7, -r * 0.7), c + Vector2(r * 0.7, -r * 0.7), c + Vector2(r * 0.7, r * 0.7), c + Vector2(-r * 0.7, r * 0.7)]
 	var dm := [c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]
-	var lines: Array = []
-	for k in 4:
-		lines.append([sq[k], sq[(k + 1) % 4]])
-		lines.append([dm[k], dm[(k + 1) % 4]])
-	var drawn := (t - TITLE_ONE) / (TITLE_BEAT * 2.0)
-	var sig := (0.25 + 0.35 * build + 0.4 * last_bar) * (1.0 - 0.7 * float(landed)) + 0.3 * after
-	for k in lines.size():
-		var part := clampf(drawn - k, 0.0, 1.0)
-		if part <= 0.0:
+	var sig := (0.3 + 0.35 * build + 0.35 * last_bar) * (1.0 - 0.7 * float(landed)) + 0.3 * after
+	var shapes := [sq, [dm[0], dm[3], dm[2], dm[1]]]       # the diamond runs the other way round
+	for si in 2:
+		var pts: Array = shapes[si]
+		# traced in: each side in turn, the pen at its tip
+		for k in 4:
+			var part := clampf(sweep * 4.0 - k, 0.0, 1.0)
+			if part <= 0.0:
+				continue
+			var p0: Vector2 = pts[k] + shake
+			var p1: Vector2 = (pts[k] as Vector2).lerp(pts[(k + 1) % 4], part) + shake
+			cv.draw_line(p0, p1, Color(0.55, 0.35, 0.85, sig * 0.6), 3.0)
+			cv.draw_line(p0, p1, Color(0.95, 0.82, 0.45, sig), 1.0)
+			if part < 1.0:
+				cv.draw_rect(Rect2(p1 - Vector2(1.5, 1.5), Vector2(3, 3)), Color(1.0, 0.95, 0.8, 0.9))
+		# light running round the edges: two comets on each shape, a short trail behind each
+		if sweep >= 1.0:
+			var run := 0.10 * t + 0.9 * pow(build, 3.0) + 0.5 * last_bar
+			for q in 2:
+				for tr in 6:
+					var ph := fposmod(run * (1.0 if si == 0 else -1.0) * 1.0 + q * 0.5 - (tr * 0.012 if si == 0 else -tr * 0.012), 1.0) * 4.0
+					var side := int(ph) % 4
+					var at: Vector2 = (pts[side] as Vector2).lerp(pts[(side + 1) % 4], ph - floorf(ph)) + shake
+					var ca := (1.0 - tr / 6.0) * (0.5 + 0.5 * sig) * (1.0 - 0.6 * float(landed))
+					var sz := 2.0 if tr == 0 else 1.0
+					cv.draw_rect(Rect2(at - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), Color(1.0, 0.92, 0.7, ca))
+	if sweep >= 1.0:
+		var ir := r * 0.38 * (1.0 + 0.04 * _swell(t))
+		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -ir), c + Vector2(ir, 0), c + Vector2(0, ir), c + Vector2(-ir, 0), c + Vector2(0, -ir)]), Color(0.95, 0.82, 0.45, sig * 0.8), 1.0)
+	# the runes at the eight points: each lit by a card coming out of the gate (the last two in the last bar)
+	for k in 8:
+		var lit_at := TITLE_ARRIVE + k * TITLE_BEAT * 2.0 if k < 6 else TITLE_HIT - TITLE_BEAT * (4.0 - 2.0 * (k - 6))
+		var lit := clampf((t - lit_at) / 0.4, 0.0, 1.0)
+		var on := sweep * (0.18 + 0.82 * lit)
+		if on <= 0.01:
 			continue
-		var p0: Vector2 = lines[k][0] + shake
-		var p1: Vector2 = (lines[k][0] as Vector2).lerp(lines[k][1], part) + shake
-		cv.draw_line(p0, p1, Color(0.55, 0.35, 0.85, sig * 0.6), 3.0)
-		cv.draw_line(p0, p1, Color(0.95, 0.82, 0.45, sig), 1.0)
-		if part < 1.0:
-			_sparks(p1, 1, Color("#f0cc60"), 30.0)          # the pen's tip
-	if drawn > 8.0:
-		var ir := r * 0.38 * (1.0 + 0.08 * (1.0 - beat_k))
-		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -ir), c + Vector2(ir, 0), c + Vector2(0, ir), c + Vector2(-ir, 0), c + Vector2(0, -ir)]) + PackedVector2Array(), Color(0.95, 0.82, 0.45, sig * 0.8), 1.0)
-		# runes at the eight points, flickering
-		for k in 8:
-			var at: Vector2 = (sq[k / 2] if k % 2 == 0 else dm[k / 2]) + shake
-			var fl := 0.5 + 0.5 * sin(t * 5.0 + k * 1.7)
-			_rune(at, k, Color(0.95, 0.82, 0.45, sig * (0.5 + 0.5 * fl)))
+		var at: Vector2 = (sq[k / 2] if k % 2 == 0 else dm[k / 2]) + shake
+		var fl := 0.75 + 0.25 * sin(t * 2.0 + k * 1.7)
+		if lit > 0.0 and lit < 1.0:
+			var gr_ := 6.0 + 8.0 * lit
+			cv.draw_polyline(PackedVector2Array([at + Vector2(0, -gr_), at + Vector2(gr_, 0), at + Vector2(0, gr_), at + Vector2(-gr_, 0), at + Vector2(0, -gr_)]), Color(1.0, 0.9, 0.6, (1.0 - lit) * 0.8), 1.0)
+		_rune(at, k, Color(0.95, 0.82, 0.45, minf(1.0, on * fl * (sig + 0.4 * lit))))
 	# the pulse: a diamond out from the middle on every beat once the cards are in (slower after the hit)
 	var pk := fposmod(t - TITLE_ONE, TITLE_BEAT * (4.0 if landed else 1.0)) / (TITLE_BEAT * (4.0 if landed else 1.0))
 	if t > TITLE_PORTAL:
