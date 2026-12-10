@@ -2023,13 +2023,13 @@ func _spell_strip(id: String, inner: Rect2, moving: bool, alpha: float) -> void:
 	var tex = tile_art["bar_" + id]
 	if tex == null:
 		return
-	var f := int(clock * 10.0) % 8 if moving and (tex as Texture2D).get_height() >= 19 * 8 else 0
+	var f := int(clock * 6.0) % 8 if moving and (tex as Texture2D).get_height() >= 19 * 8 else 0
 	var w := minf(inner.size.x, 130.0)
 	host.canvas.draw_texture_rect_region(tex, Rect2(inner.position, Vector2(w, inner.size.y)), Rect2(1, f * 19 + 1, w, inner.size.y), Color(1, 1, 1, alpha))
 
 
 # A band of light sweeping across a picture, left to right, once every `every` seconds (the patrons' hover, 10 Dec).
-func _shine(r: Rect2, every: float = 1.1) -> void:
+func _shine(r: Rect2, every: float = 1.8) -> void:
 	var t := fposmod(clock, every) / every
 	var x0 := r.position.x - 12.0 + (r.size.x + 24.0) * t
 	for x in range(int(r.position.x), int(r.end.x)):
@@ -2611,7 +2611,7 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 	cv.draw_rect(r, col if can else host.EDGE)
 	cv.draw_rect(r.grow(-1), host.PANEL_HOVER if lit else (host.PANEL if can else host.BTN_OFF))
 	# its own picture behind the words (art/arcade/spells/<id>.png, tools/dev/gloaming_spell_art.py; 10 Dec): eight
-	# frames, the first at rest, all eight looping at ten a second while the pointer is on it
+	# frames, the first at rest, all eight looping at six a second while the pointer is on it
 	_spell_strip(id, r.grow(-1), host.hover == bid, 1.0 if can else 0.45)
 	if tile_art.get("bar_" + id) != null:
 		if lit:
