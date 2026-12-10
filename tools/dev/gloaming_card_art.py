@@ -293,8 +293,94 @@ def _half(rank, suit, shadow):
     return bg
 
 
+def _other(rank, suit, shadow):
+    """The card's other end (10 Dec; Zachary: "they should all have a fae/fool or something along those lines, two
+    faces"): under the knave a Fool, under the queen a Witch, under the king a Goblin, in the same court's colours,
+    on a dusk-dark sky."""
+    L = COURT_LOOK[suit]
+    ink = INKS[suit]
+    hw, hh = 24, 20
+    bg = Image.new("RGBA", (hw, hh), (0, 0, 0, 255)); d = ImageDraw.Draw(bg)
+    for y in range(hh):
+        d.line([(0, y), (hw, y)], fill=mix(mix(L["sky"][0], "#2a1838", 0.55), mix(L["sky"][1], "#1a1028", 0.6), y / (hh - 1)) + (255,))
+    for gx in range(-hh, hw + hh, 6):                    # a faint harlequin lattice
+        d.line([(gx, 0), (gx + hh, hh)], fill=mix(L["sky"][1], "#2a1838", 0.4) + (255,))
+    fig = Image.new("RGBA", (hw, hh), (0, 0, 0, 0)); f = ImageDraw.Draw(fig)
+    def C(c): return (hexc(c) if isinstance(c, str) else tuple(c[:3])) + (255,)
+    robe, robe_dk = C(ink), C(mix(ink, "#150f24", 0.35))
+    trim = C(L["trim"])
+    gold, gold_lt = C(GOLD), C(GOLD_LT)
+    cx = 12
+    if rank == 11:      # the Fool: a three-pointed cap with bells, a ruff, motley, a grin
+        skin, skin_dk = C("#f4d0b0"), C("#d4a888")
+        f.polygon([(2, hh), (4, 15), (cx, 13), (cx, hh)], fill=robe)
+        f.polygon([(cx, 13), (hw - 4, 15), (hw - 2, hh), (cx, hh)], fill=trim)
+        f.rectangle([cx - 1, 11, cx + 1, 13], fill=skin_dk)
+        f.polygon([(cx - 5, 5), (cx + 5, 5), (cx + 5, 9), (cx + 3, 12), (cx - 3, 12), (cx - 5, 9)], fill=skin)
+        f.polygon([(cx + 3, 6), (cx + 5, 6), (cx + 5, 9), (cx + 3, 12)], fill=skin_dk)
+        f.polygon([(cx - 5, 5), (cx + 5, 5), (cx + 5, 3), (cx - 5, 3)], fill=trim)
+        f.polygon([(cx - 5, 4), (cx - 3, 1), (cx - 8, -1), (cx - 10, 3)], fill=robe)          # floppy points
+        f.polygon([(cx - 1, 3), (cx, -2), (cx + 1, 3)], fill=trim)
+        f.polygon([(cx + 5, 4), (cx + 3, 1), (cx + 8, -1), (cx + 10, 3)], fill=robe)
+        for x, y in ((cx - 10, 3), (cx, -1), (cx + 10, 3)):
+            f.point((x, y), fill=gold); f.point((x, y + 1), fill=gold_lt)
+        f.line([(cx - 3, 7), (cx - 2, 6), (cx - 1, 7)], fill=INKD); f.line([(cx + 1, 7), (cx + 2, 6), (cx + 3, 7)], fill=INKD)
+        f.polygon([(cx - 2, 9), (cx + 2, 9), (cx + 1, 11), (cx - 1, 11)], fill=C("#5a1424"))
+        f.line([(cx - 1, 9), (cx + 1, 9)], fill=C("#ffffff"))
+        f.point((cx - 4, 9), fill=C("#e4746a")); f.point((cx + 4, 9), fill=C("#e4746a"))
+        for i in range(7):                               # the ruff
+            f.point((cx - 6 + i * 2, 13 + (i % 2)), fill=C("#f5f0e6")); f.point((cx - 5 + i * 2, 13), fill=C("#f5f0e6"))
+    elif rank == 12:    # the Witch: a tall bent hat in the court's colour, green skin, a hooked nose, a sly grin
+        skin, skin_dk = C("#b8d49a"), C("#8aaa70")
+        hair = C("#2a2238")
+        f.polygon([(cx - 6, 5), (cx + 6, 5), (cx + 7, 16), (cx - 7, 16)], fill=hair)       # long dark hair
+        f.polygon([(2, hh), (4, 15), (cx - 3, 13), (cx + 3, 13), (hw - 4, 15), (hw - 2, hh)], fill=C("#2e2446"))
+        f.polygon([(cx - 3, 13), (cx + 3, 13), (cx, 17)], fill=trim)                   # a brooch at the throat
+        f.rectangle([cx - 1, 11, cx + 1, 13], fill=skin_dk)
+        f.polygon([(cx - 4, 5), (cx + 4, 5), (cx + 4, 9), (cx + 2, 12), (cx - 2, 12), (cx - 4, 9)], fill=skin)
+        f.polygon([(cx + 2, 6), (cx + 4, 6), (cx + 4, 9), (cx + 2, 12)], fill=skin_dk)
+        f.polygon([(cx, 7), (cx + 3, 9), (cx + 1, 9)], fill=skin_dk)                   # the nose
+        f.point((cx - 2, 7), fill=C("#f0d040")); f.point((cx + 2, 7), fill=C("#f0d040"))    # yellow eyes
+        f.line([(cx - 2, 10), (cx + 2, 11)], fill=C("#3a1424")); f.point((cx, 11), fill=C("#ffffff"))
+        f.polygon([(cx - 9, 5), (cx + 9, 5), (cx + 6, 3), (cx - 6, 3)], fill=robe)          # brim
+        f.polygon([(cx - 4, 3), (cx + 4, 3), (cx + 2, -1), (cx + 6, -3), (cx, -2), (cx - 2, -1)], fill=robe)
+        f.line([(cx - 4, 3), (cx + 4, 3)], fill=gold)
+        f.point((cx + 6, -3), fill=trim)
+    else:               # the Goblin: olive skin, ears out to the edges, a toothy grin, a crown of sticks
+        skin, skin_dk = C("#8fa860"), C("#6a8040")
+        f.polygon([(2, hh), (4, 15), (cx - 3, 13), (cx + 3, 13), (hw - 4, 15), (hw - 2, hh)], fill=C("#6a4a30"))
+        f.polygon([(4, 15), (cx - 3, 13), (cx + 3, 13), (hw - 4, 15), (hw - 4, 16), (4, 16)], fill=trim)
+        f.rectangle([cx - 2, 11, cx + 2, 13], fill=skin_dk)
+        f.polygon([(cx - 4, 7), (cx - 11, 4), (cx - 9, 7), (cx - 4, 10)], fill=skin)      # big ears
+        f.polygon([(cx + 4, 7), (cx + 11, 4), (cx + 9, 7), (cx + 4, 10)], fill=skin_dk)
+        f.polygon([(cx - 5, 4), (cx + 5, 4), (cx + 6, 8), (cx + 3, 12), (cx - 3, 12), (cx - 6, 8)], fill=skin)
+        f.polygon([(cx + 3, 5), (cx + 5, 4), (cx + 6, 8), (cx + 3, 12)], fill=skin_dk)
+        f.rectangle([cx - 3, 6, cx - 2, 7], fill=C("#f0d040")); f.rectangle([cx + 2, 6, cx + 3, 7], fill=C("#f0d040"))
+        f.point((cx - 2, 7), fill=INKD); f.point((cx + 2, 7), fill=INKD)
+        f.polygon([(cx - 3, 9), (cx + 3, 9), (cx + 2, 11), (cx - 2, 11)], fill=C("#3a1424"))
+        for x in (cx - 2, cx, cx + 2):
+            f.point((x, 9), fill=C("#fff6e0"))
+        f.point((cx - 1, 11), fill=C("#fff6e0"))
+        cr = C(L["crown"])
+        for x in (cx - 4, cx - 1, cx + 2, cx + 4):       # a crooked crown of sticks, tipped in the court's own make
+            f.line([(x, 4), (x + (1 if x > cx else -1), 0)], fill=C("#8a6a40"))
+            f.point((x + (1 if x > cx else -1), 0), fill=cr)
+        f.line([(cx - 5, 4), (cx + 5, 4)], fill=gold)
+    _outline(fig)
+    bg.alpha_composite(fig)
+    md = ImageDraw.Draw(bg)
+    mark(md, suit, hw - 4, 5, 2, ink if isinstance(ink, str) else "#%02x%02x%02x" % ink, False)
+    if shadow:
+        px = bg.load()
+        for y in range(hh):
+            for x in range(hw):
+                r_, g_, b_, a_ = px[x, y]
+                px[x, y] = (int(r_ * 0.5 + 30), int(g_ * 0.42 + 20), int(b_ * 0.5 + 52), a_)
+    return bg
+
+
 def court(rank, suit, shadow):
-    """A knave, queen or king: double-ended, like the title's Fae-and-Fool."""
+    """A knave, queen or king: double-ended, like the title's Fae-and-Fool: the Fae above, the other end below."""
     im = paper(shadow); d = ImageDraw.Draw(im)
     ink = mix(INKS[suit], "#ffffff", 0.45) if shadow else hexc(INKS[suit])
     ink_hex = "#%02x%02x%02x" % ink
@@ -302,7 +388,7 @@ def court(rank, suit, shadow):
     gold_dk = hexc(GOLD_DK); gold = hexc(GOLD)
     px0, py0, pw, ph = 3, 3, 24, 36
     top = _half(rank, suit, shadow)
-    bot = top.rotate(180)
+    bot = _other(rank, suit, shadow).rotate(180)       # (the Fool, the Witch or the Goblin, upside down)
     pic = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
     for y in range(ph):
         for x in range(pw):

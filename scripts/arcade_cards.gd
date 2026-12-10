@@ -330,6 +330,8 @@ func _init(h) -> void:
 	_fresh_run()
 	phase = "title"                      # the title screen first, each time the cabinet is opened (10 Dec)
 	title_open = 0.0
+	sounds_due.clear()                   # (the first dealer says hello when you sit down, not over the title)
+	said_t = 0.0
 
 
 # The song the table wants (scripts/music_director.gd asks): the heavier version for the cold and dark dealers and
@@ -1210,25 +1212,30 @@ func _settle_end() -> void:
 #   bar 6      everything quickens: a chime on every beat, then every half beat, the sigil blazing, the room shaking
 #   the hit    a gold flash; the cards fan out, the double card lands square and the name slams down
 # A click before the hit shows the title at once; a click after it starts the run.
-const TITLE_HIT := 13.44               # the hit, in seconds of the title music (six bars at 107 bpm)
-const TITLE_BEAT := 0.56
+const TITLE_HIT := 18.03               # where the band comes in (tools/dev/gloaming_title_music.py WIND_UP)
+const TITLE_BEAT := 0.5574             # the wind-up's beat (107.65 bpm)
+const TITLE_ONE := 0.19                # its first beat
 const TITLE_WORD := "GLIMMERJACK"          # (10 Dec: the game's working name, Zachary's pick)
-const TITLE_SCALE := [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]   # D minor pentatonic over D5 (gt_ding's note)
-const TITLE_ARRIVE := 4.48             # the first card in (bar 3); one every two beats after
+const TITLE_SCALE := [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]   # C minor pentatonic over C5 (gt_ding's note; the theme is in C minor)
+const TITLE_ARRIVE := TITLE_ONE + 16 * TITLE_BEAT       # the first card in (bar 5); one every two beats after
 
 
-# The chimes, timed to the music: [seconds, step up TITLE_SCALE, db, octave down?]
+# What the title plays, on the music's beats: [seconds, sound, step up TITLE_SCALE (dings), db, an octave down?]
 func _title_dings() -> Array:
 	var out: Array = []
-	for k in 8:                                          # the sigil, a line a beat over the first two bars
-		out.append([k * TITLE_BEAT, k % 6, -14.0 + k, true])
-	for i in 6:                                          # the cards (the sixth: the double card)
-		out.append([TITLE_ARRIVE + i * TITLE_BEAT * 2.0, 2 + i, -6.0, false])
-	out.append([TITLE_ARRIVE + 5 * TITLE_BEAT * 2.0, 4, -8.0, false])     # (a chord for the double card)
-	for k in 4:                                          # the last bar: beats, then half beats
-		out.append([TITLE_HIT - TITLE_BEAT * 4.0 + k * TITLE_BEAT * 0.5, 5 + k, -5.0, false])
+	var at := func(b: float) -> float: return TITLE_ONE + b * TITLE_BEAT
+	for k in 8:                                          # the sigil, a line every two beats over the first four bars
+		out.append([at.call(2.0 * k), "gt_ding", k % 6, -17.0 + k * 0.5, true])
+	for i in 6:                                          # the cards fly in (the sixth: the double card)
+		out.append([at.call(16.0 + 2.0 * i) - 0.12, "gt_card", 0, -6.0, false])
+		out.append([at.call(16.0 + 2.0 * i), "gt_ding", 2 + i, -11.0, false])
+	out.append([at.call(26.0), "gt_flip", 0, -4.0, false])
+	for k in 2:                                          # the last bar: on the beat, then the half beat
+		out.append([at.call(28.0 + k), "gt_ding", 5 + k, -10.0, false])
 	for k in 4:
-		out.append([TITLE_HIT - TITLE_BEAT * 2.0 + k * TITLE_BEAT * 0.5, 7 + k, -4.0, false])
+		out.append([at.call(30.0 + k * 0.5), "gt_ding", 7 + k, -9.0, false])
+		out.append([at.call(30.0 + k * 0.5), "gt_card", 0, -12.0, false])
+	out.append([TITLE_HIT, "gt_shuffle", 0, -3.0, false])     # the fan opening as the band comes in
 	return out
 
 
@@ -1242,8 +1249,12 @@ func _title_sounds() -> void:
 		return
 	for dg in _title_dings():
 		if float(dg[0]) > title_heard and float(dg[0]) <= t:
-			var pitch: float = pow(2.0, float(TITLE_SCALE[mini(int(dg[1]), TITLE_SCALE.size() - 1)]) / 12.0)
-			host.sfx("gt_ding", pitch * (0.5 if bool(dg[3]) else 1.0), float(dg[2]))
+			var pitch := 1.0
+			if str(dg[1]) == "gt_ding":
+				pitch = pow(2.0, float(TITLE_SCALE[mini(int(dg[2]), TITLE_SCALE.size() - 1)]) / 12.0) * (0.5 if bool(dg[4]) else 1.0)
+			else:
+				pitch = rng.randf_range(0.92, 1.08)
+			host.sfx(str(dg[1]), pitch, float(dg[3]))
 	title_heard = t
 
 
@@ -1267,6 +1278,7 @@ func _title_go() -> void:
 		host.sfx("gt_sparkle", 1.0, -4.0)
 		return
 	phase = "bet"
+	_talk("sit")
 	host.sfx("gt_shuffle", 1.0, -2.0)
 	host.sfx("gt_arrive", 1.0, -4.0)
 	_sparks(felt_at.get_center(), 30, Color("#f0cc60"), 120.0)
@@ -1279,9 +1291,9 @@ func _draw_title(area: Rect2) -> void:
 	var hit_age := t - TITLE_HIT
 	var landed := hit_age >= 0.0
 	var build := clampf(t / TITLE_HIT, 0.0, 1.0)
-	var dawn := clampf(t / (TITLE_BEAT * 8.0), 0.0, 1.0)            # out of the dark over the first two bars
+	var dawn := clampf(t / (TITLE_BEAT * 16.0), 0.0, 1.0)           # out of the dark over the first four bars
 	var last_bar := clampf((t - (TITLE_HIT - TITLE_BEAT * 4.0)) / (TITLE_BEAT * 4.0), 0.0, 1.0)
-	var beat_k := fposmod(t, TITLE_BEAT) / TITLE_BEAT
+	var beat_k := fposmod(t - TITLE_ONE, TITLE_BEAT) / TITLE_BEAT
 	var after := maxf(0.0, 1.0 - hit_age / 1.2) if landed else 0.0
 	if title_cards.is_empty():
 		title_cards = [_card(1, 0), _card(13, 1), _card(12, 2), _card(11, 3), _card(1, 2)]
@@ -1323,7 +1335,7 @@ func _draw_title(area: Rect2) -> void:
 	for k in 4:
 		lines.append([sq[k], sq[(k + 1) % 4]])
 		lines.append([dm[k], dm[(k + 1) % 4]])
-	var drawn := t / TITLE_BEAT
+	var drawn := (t - TITLE_ONE) / (TITLE_BEAT * 2.0)
 	var sig := (0.25 + 0.35 * build + 0.4 * last_bar) * (1.0 - 0.7 * float(landed)) + 0.3 * after
 	for k in lines.size():
 		var part := clampf(drawn - k, 0.0, 1.0)
@@ -1344,11 +1356,41 @@ func _draw_title(area: Rect2) -> void:
 			var fl := 0.5 + 0.5 * sin(t * 5.0 + k * 1.7)
 			_rune(at, k, Color(0.95, 0.82, 0.45, sig * (0.5 + 0.5 * fl)))
 	# the pulse: a diamond out from the middle on every beat once the cards are in (slower after the hit)
-	var pk := fposmod(t, TITLE_BEAT * (4.0 if landed else 1.0)) / (TITLE_BEAT * (4.0 if landed else 1.0))
+	var pk := fposmod(t - TITLE_ONE, TITLE_BEAT * (4.0 if landed else 1.0)) / (TITLE_BEAT * (4.0 if landed else 1.0))
 	if t > TITLE_ARRIVE:
 		var rad := 20.0 + pk * (100.0 + 140.0 * build)
 		var pa := (1.0 - pk) * (0.15 + 0.35 * build) * (0.5 if landed else 1.0)
 		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)]), Color(0.94, 0.8, 0.38, pa), 1.0)
+	# far off: the hollow hill, where the Fair Folk keep their casino, its door lit and windows glowing
+	var hill_y := area.end.y - 40.0
+	var hx := area.position.x + area.size.x * 0.78
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 120, hill_y), Vector2(hx - 70, hill_y - 46), Vector2(hx - 20, hill_y - 62),
+		Vector2(hx + 30, hill_y - 58), Vector2(hx + 80, hill_y - 36), Vector2(hx + 130, hill_y)]), Color("#150d26"))
+	var door := (0.5 + 0.5 * build) * dawn + 0.4 * after
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
+		Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color(1.0, 0.78, 0.4, door))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 10, hill_y - 6), Vector2(hx + 10, hill_y - 6), Vector2(hx + 22, hill_y + 4), Vector2(hx - 22, hill_y + 4)]), Color(1.0, 0.78, 0.4, door * 0.25))
+	for wnd in [Vector2(-34, -30), Vector2(26, -36), Vector2(52, -22)]:
+		var fl := 0.6 + 0.4 * sin(t * 2.3 + wnd.x)
+		cv.draw_rect(Rect2(hx + wnd.x, hill_y + wnd.y, 2, 3), Color(1.0, 0.85, 0.5, door * fl))
+	# fae lanterns drifting over the wood: small diamonds of light, bobbing, each on its own string of glow
+	for i in 7:
+		var on := clampf(dawn * 1.5 - float(i) / 10.0, 0.0, 1.0)
+		var lx := area.position.x + fposmod(40.0 + i * 89.0 + t * (3.0 + i % 3), area.size.x)
+		var ly := area.end.y - 110.0 - float(i % 4) * 22.0 + sin(t * 0.8 + i * 1.9) * 5.0
+		var lc: Color = [Color(1.0, 0.75, 0.4), Color(0.75, 0.6, 1.0), Color(0.55, 1.0, 0.8)][i % 3]
+		var lg := (0.55 + 0.25 * sin(t * 2.0 + i)) * on
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(lx, ly - 7), Vector2(lx + 5, ly), Vector2(lx, ly + 7), Vector2(lx - 5, ly)]), Color(lc, lg * 0.18))
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(lx, ly - 3), Vector2(lx + 2, ly), Vector2(lx, ly + 3), Vector2(lx - 2, ly)]), Color(lc, lg))
+		cv.draw_line(Vector2(lx, ly + 3), Vector2(lx, ly + 7), Color(lc, lg * 0.4), 1.0)
+	# petals and leaves falling slowly, turning
+	for i in 14:
+		var on := clampf(dawn * 2.0 - float(i % 5) / 5.0, 0.0, 1.0)
+		var py_ := area.position.y + fposmod(float(i) * 47.0 + t * (9.0 + i % 4 * 3.0), area.size.y)
+		var px_ := area.position.x + fposmod(float(i) * 113.0 + sin(t * 0.9 + i) * 18.0 + t * 5.0, area.size.x)
+		var pcol: Color = Color("#f3b8d0") if i % 3 != 0 else Color("#e0b546")
+		var flip_ := sin(t * 3.0 + i) > 0.0
+		cv.draw_rect(Rect2(px_, py_, 2 if flip_ else 1, 1 if flip_ else 2), Color(pcol, 0.7 * on))
 	# the wood's edge: two rows of angular trees and toadstools, the far one paler
 	for row in 2:
 		var col := Color("#1a1030") if row == 0 else Color("#0c0818")
@@ -1370,6 +1412,15 @@ func _draw_title(area: Rect2) -> void:
 			x += wdt - 2.0
 			i += 1
 		cv.draw_rect(Rect2(area.position.x, base, area.size.x, area.end.y - base), col)
+	# mist through the trees, drifting in long bands
+	for i in 3:
+		var my := area.end.y - 52.0 + i * 13.0
+		var mx := fposmod(t * (6.0 + i * 3.0) + i * 140.0, 260.0) - 260.0
+		var ma := (0.05 + 0.03 * i) * dawn
+		var xx := area.position.x + mx
+		while xx < area.end.x:
+			cv.draw_colored_polygon(PackedVector2Array([Vector2(xx, my), Vector2(xx + 90, my - 4), Vector2(xx + 200, my), Vector2(xx + 110, my + 5)]), Color(0.8, 0.75, 0.95, ma))
+			xx += 260.0
 	# fireflies, drifting on their own paths with short trails
 	for i in 18:
 		var on := clampf(dawn * 2.0 - float(i % 6) / 6.0, 0.0, 1.0)
@@ -1463,9 +1514,9 @@ func _draw_title(area: Rect2) -> void:
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if hit_age > 0.5:
 		var fade := clampf((hit_age - 0.5) / 0.6, 0.0, 1.0)
-		var sw: float = host.width("A FAE CASINO", "micro") + 12.0
+		var sw: float = host.width("FAE CASINO", "micro") + 12.0
 		cv.draw_rect(Rect2(c.x - sw / 2.0, top + 18, sw, 11), Color(0.03, 0.02, 0.07, 0.85 * fade))
-		host.txt_c(c.x, top + 20, "A FAE CASINO", "micro", Color("#c6badf", fade))
+		host.txt_c(c.x, top + 20, "FAE CASINO", "micro", Color("#c6badf", fade))
 		var blink := 0.75 + 0.25 * sin(t * 4.0)
 		host.txt_c(c.x, top + 48, "Click to play", "label", Color(host.IVORY, fade * blink))
 		var best: int = int(host.best.get("cards", 0))
