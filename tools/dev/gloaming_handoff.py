@@ -1,0 +1,354 @@
+"""The Gloaming Table: the ChatGPT art handoff (9 Dec 2026). Zachary: "art needs some work" (the playing cards, the
+patron pictures, the spell and shop tiles), to be made both ways: a better stand-in pass now, and this pack for
+the finished art.
+
+    python3 -I tools/dev/gloaming_handoff.py pack [out.zip]     # build the pack: README, PROMPTS, refs, palette
+    python3 -I tools/dev/gloaming_handoff.py import returns/    # bring ChatGPT's pictures into the game
+
+69 pictures: 21 patron portraits, 17 card parts (4 court marks, 12 court figures, the card back) and 31 tile
+pictures (9 spells, 14 charms, 3 packs, 4 wagers, the purse). ChatGPT gets sizes wrong, so the import fixes them:
+it removes the magenta, crops, shrinks each picture to the size the game draws, snaps it to the palette, writes it
+where the game looks, and rebuilds the card sheet (tools/dev/gloaming_card_art.py).
+"""
+import io, os, sys, zipfile
+from PIL import Image, ImageDraw
+import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ARCADE = os.path.join(ROOT, "art", "arcade")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# The Gloaming Table's own palette: twilight purples, fairy gold, the four courts' inks, and the game's naturals.
+PAL = {
+    "night": ["0d0a18", "150f24", "1d1830", "2b2344", "3a2f5c"],
+    "violet": ["2f1c52", "4a2f7a", "6a48a8", "8f6fd0", "b995e8"],
+    "gold": ["5a3a22", "9a7424", "d8aa3f", "f0cc60", "fff3c0"],
+    "ivory": ["8a8272", "b8b09c", "d6cfbd", "f2efe7", "fffdf7"],
+    "spring": ["1f3a32", "2f6a3a", "3f8a4a", "7fd6b4", "c0ffb8"],
+    "summer": ["5a2f1a", "8f4a1e", "c7742a", "f0a050", "ffd9a0"],
+    "autumn": ["3d1a16", "6e2c22", "a4472f", "d86a4a", "f0a890"],
+    "winter": ["1b2c56", "2a4d7a", "3f6fa8", "8fd0ff", "e6f2ff"],
+    "rose": ["4a1730", "8a2340", "c0392f", "e0607a", "e889b8"],
+    "fur": ["3d2426", "6a4a2a", "9a6a48", "c9b08a", "f2e6cc"],
+    "stone": ["2a2238", "4b4659", "6f6878", "9a9aa8", "c9c1c4"],
+    "skin": ["6b3a3a", "a8704f", "d9bca9", "f1dccb", "cdbfe0"],
+    "moss": ["2a4a1e", "46622a", "5a8a3a", "7a8a4a", "8ab85a"],
+}
+PALETTE = np.array([[int(h[i:i + 2], 16) for i in (0, 2, 4)] for r in PAL.values() for h in r], dtype=np.int32)
+
+STYLE = (
+    "Pixel art for a small game screen, in the style of Stardew Valley: chunky pixels, a dark outline round the subject, "
+    "three or four tones for every colour so shapes look solid (not flat), light coming from the top left. "
+    "NO CIRCLES and no curves: every round shape is faceted with straight and 45-degree edges (this is a rule for the whole game). "
+    "Use only the colours in the attached palette picture. No text, no letters, no numbers, no signature, no border or frame. "
+    "The setting is a Fae casino in a twilight forest: deep purples, fairy gold, lantern light."
+)
+COURTS = ["Spring", "Summer", "Autumn", "Winter"]
+COURT_LOOK = ["fresh green, a new leaf", "orange and gold, a faceted sun", "red-brown, a turning three-pointed leaf", "ice blue, a six-sided ice crystal"]
+PATRONS = {
+    "magpie": "a magpie in profile holding a gold coin in its beak",
+    "hare": "the face of a spring hare, long upright ears, a green leaf beside it",
+    "bee": "a fat striped bumblebee seen from above, small pale wings",
+    "fox": "the face of a red fox, white muzzle, sly eyes",
+    "owl": "a pale blue-white snowy owl facing you, big gold eyes",
+    "moth": "a brown moth seen from above, wings spread, an eye spot on each wing",
+    "firefly": "a firefly seen from above, its tail glowing yellow-green",
+    "squirrel": "the face of a squirrel with a bushy tail curled behind it, holding an acorn",
+    "toad": "a squat green toad facing you, gold eyes",
+    "spider": "a dark purple spider hanging on a thread, a red mark on its back",
+    "wren": "a small brown wren in profile, its tail cocked up",
+    "mouse": "the face of a grey mouse, big round ears drawn as octagons, pink nose, whiskers",
+    "dragonfly": "a teal dragonfly seen from above, four narrow glassy wings",
+    "crow": "a black crow in profile holding a green gambling chip in its beak",
+    "thorn": "the face of a fierce little sprite wearing a crown of red thorns, long pointed ears (a Fae bargain: red ground)",
+    "wisp": "a will-o'-the-wisp: a blue-white flame with two small eyes, glowing (a Fae bargain: red ground)",
+    "banshee": "the face of a banshee: pale, long white hair, mouth open in a wail (a Fae bargain: red ground)",
+    "kelpie": "the head of a kelpie, a dark teal water-horse with a mane of green weed, a yellow eye (a Fae bargain: red ground)",
+    "pixie": "the face of a grinning pixie thief in a green leaf cap and a black eye-mask, long ears (a Fae bargain: red ground)",
+    "redcap": "the face of a redcap: a mean old goblin in a blood-red pointed cap, grey beard, red eyes (a Fae bargain: red ground)",
+    "hobgoblin": "the face of a green hobgoblin with huge ears and small tusks, a purse of gold beside it (a Fae bargain: red ground)",
+}
+SPELLS = {
+    "flip": "one card turning over in mid-air, half ivory, half shadow-dark, violet sparks",
+    "redraw": "a card sliding back into a deck while another is drawn out, mint-green sparks",
+    "peek": "a faceted eye looking at the top card of a deck, pale blue light",
+    "echo": "one card and a ghostly pink copy of it beside it, ripples drawn as nested diamonds",
+    "nudge": "a hand in a lace cuff pushing a card across green felt, orange light",
+    "ward": "a faceted golden shield in front of a small pile of coins",
+    "trim": "a pair of silver shears cutting a card in two, red sparks",
+    "tithe": "three stacks of gold coins with one coin falling onto the tallest",
+    "glimpse": "a beam of pale green light falling on a face-down purple card, lifting its corner",
+}
+CHARMS = {
+    "shadow": "a pot of black ink tipping over an ivory playing card, the card turning dark where the ink runs",
+    "even": "a playing card showing two matched leaf marks side by side, neat and tidy, on green felt",
+    "odd": "a playing card showing three leaf marks in a crooked row, one tilted, on green felt",
+    "gilt": "a playing card being edged with gold leaf by a small brush",
+    "mirror": "a hand mirror (faceted, eight-sided) with a playing card and its reflection",
+    "banish": "a small heap of white salt on a playing card that is crumbling away at one corner",
+    "dye0": "a glass bottle of green dye with a new leaf on its label",
+    "dye1": "a glass bottle of orange dye with a faceted sun on its label",
+    "dye2": "a glass bottle of red-brown dye with a three-pointed leaf on its label",
+    "dye3": "a glass bottle of ice-blue dye with an ice crystal on its label",
+    "die": "two ivory dice (cubes, square pips) tumbling over a playing card",
+    "seal_red": "a wax seal shaped as a diamond, in three colours: pink, mint and gold",
+    "seal_shadow": "a square wax seal of black wax with a violet edge",
+    "seal_glass": "a diamond-shaped seal of clear pale-blue glass with a white glint and one hairline crack",
+}
+PACKS = {"charm": "mint green", "patron": "fairy gold", "spell": "violet"}
+WAGERS = {
+    "pair": "two identical playing cards side by side",
+    "court": "two playing cards with the same court mark, a leaf",
+    "shadow": "one shadow-dark playing card among ivory ones",
+    "bust": "a dealer's hand of cards scattered, gone over, with a small burst behind it",
+}
+
+
+def targets():
+    """Every picture asked for: [file name, batch, shape to draw, prompt subject, reference file or '']."""
+    test = {"patron_fox", "patron_redcap", "mark_spring", "folk_queen_spring", "card_back", "tile_spell_flip", "tile_pack_charm"}
+    out = []
+    def add(name, batch, shape, subject, ref):
+        out.append([name, "A (test set: check these in the game before the rest)" if name in test else batch, shape, subject, ref])
+    for pid, look in PATRONS.items():
+        add("patron_" + pid, "B (patron portraits)", "A landscape picture, a little wider than tall (15 : 13), filled edge to edge: the subject large in the middle on a simple dark twilight ground (dark red for a Fae bargain), a soft light behind it.",
+            "A portrait for a patron's card: %s." % look, "refs/patron_%s.png" % pid)
+    for i, court in enumerate(COURTS):
+        add("mark_" + court.lower(), "C (card parts)", "One small emblem, centred, on a flat magenta (#FF00FF) ground with nothing else.",
+            "The %s court's mark for a playing card, like a suit pip: %s. Bold and simple, readable when very small." % (court, COURT_LOOK[i]), "refs/mark_%s.png" % court.lower())
+    for rank, who, look in [(11, "knave", "a young Fae page in a soft cap with one long feather"), (12, "queen", "a Fae queen with long pale hair and a gold tiara"), (13, "king", "an old Fae king with a white beard and a tall gold crown")]:
+        for i, court in enumerate(COURTS):
+            add("folk_%s_%s" % (who, court.lower()), "C (card parts)", "Head and shoulders only, facing you, centred, on a flat magenta (#FF00FF) ground with nothing else. Taller than wide (2 : 3).",
+                "The %s of the %s court for a playing card: %s, long pointed ears, dressed in the court's colour (%s)." % (who, court, look, COURT_LOOK[i].split(",")[0]),
+                "refs/folk_%s_%s.png" % (who, court.lower()))
+    add("card_back", "C (card parts)", "The whole back of one playing card, upright (5 : 7), filled edge to edge, its four corners cut at 45 degrees.",
+        "The back of a Fae casino's playing cards: deep violet, a lattice of small diamonds, a gold four-pointed star in the middle inside a diamond frame.", "refs/card_back.png")
+    wide = "A wide landscape picture (2 : 1), filled edge to edge, the subject in the middle on a dark twilight ground."
+    for sid, look in SPELLS.items():
+        add("tile_spell_" + sid, "D (spell pictures)", wide, "A spell's picture: %s." % look, "")
+    for cid, look in CHARMS.items():
+        add("tile_charm_" + cid, "E (charm pictures)", wide, "A charm's picture: %s." % look, "")
+    for pid, colour in PACKS.items():
+        add("tile_pack_" + pid, "F (packs, wagers, the purse)", wide, "A sealed pack of cards, like a booster pack, wrapped in %s paper and tied with ribbon, three card backs fanned behind it." % colour, "")
+    for wid, look in WAGERS.items():
+        add("tile_wager_" + wid, "F (packs, wagers, the purse)", wide, "A side bet's picture: an eight-sided gambling chip in mint green, and beside it %s." % look, "")
+    add("tile_gold", "F (packs, wagers, the purse)", wide, "A small leather purse spilling fairy gold coins (coins drawn as short stacks and diamonds, not circles).", "")
+    return out
+
+
+def swatch():
+    rows = list(PAL.items())
+    im = Image.new("RGB", (5 * 96 + 20, len(rows) * 56 + 20), (20, 16, 36)); d = ImageDraw.Draw(im)
+    for r, (_, cols) in enumerate(rows):
+        for c, h in enumerate(cols):
+            x, y = 10 + c * 96, 10 + r * 56
+            d.rectangle([x, y, x + 90, y + 50], fill=tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)))
+            d.text((x + 4, y + 36), "#" + h, fill=(255, 255, 255) if c < 3 else (0, 0, 0))
+    return im
+
+
+def big(im, k, ground=(255, 0, 255, 255)):
+    out = Image.new("RGBA", (im.width * k, im.height * k), ground)
+    out.alpha_composite(im.convert("RGBA").resize((im.width * k, im.height * k), Image.NEAREST))
+    return out
+
+
+def refs():
+    """The stand-ins in the game now, enlarged: what each picture has to match in subject and layout."""
+    import gloaming_card_art as cards
+    out = {}
+    for pid in PATRONS:
+        out["refs/patron_%s.png" % pid] = big(Image.open(os.path.join(ARCADE, "patrons", pid + "_big.png")), 8)
+    for i, court in enumerate(COURTS):
+        im = Image.new("RGBA", (21, 21), (0, 0, 0, 0)); cards.mark(ImageDraw.Draw(im), i, 10, 10, 9, cards.INKS[i], False)
+        out["refs/mark_%s.png" % court.lower()] = big(im, 16)
+        for rank, who in [(11, "knave"), (12, "queen"), (13, "king")]:
+            im = Image.new("RGBA", (19, 27), (0, 0, 0, 0)); cards.folk(ImageDraw.Draw(im), rank, 9, 14, cards.INKS[i], False)
+            out["refs/folk_%s_%s.png" % (who, court.lower())] = big(im, 16)
+    out["refs/card_back.png"] = big(cards.back(), 12, (20, 16, 36, 255))
+    sheet = Image.open(os.path.join(ARCADE, "cards.png"))
+    out["look/cards_now.png"] = big(sheet, 3, (43, 90, 62, 255))
+    return out
+
+
+def readme(T):
+    batches = {}
+    for t in T:
+        batches.setdefault(t[1], []).append(t[0])
+    rows = "\n".join("| %s | %d |" % (b, len(names)) for b, names in sorted(batches.items()))
+    return """# The Gloaming Table: ChatGPT art handoff (9 Dec 2026)
+
+Zachary: "art needs some work" (the playing cards, the patron pictures, the spell and shop tiles).
+
+The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. This pack is for redrawing it in ChatGPT, one picture at a time. ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures into the game.
+
+**%d pictures** in 6 batches. **Do batch A first** (7 pictures, one of each kind) and check it in the game before doing the rest.
+
+| Batch | Pictures |
+|---|---|
+%s
+
+## What's in the pack
+
+| | |
+|---|---|
+| `README.md` | This file. |
+| `PROMPTS.md` | One prompt per picture, ready to paste, grouped in batches. Each heading is the file name to save it as. |
+| `refs/` | The current stand-in for each patron and card part, enlarged. ChatGPT should match its subject and layout, and draw it better. The tile pictures have no reference: the game draws those from code today. |
+| `palette/` | `gloaming_palette.png` (attach to every prompt) and `.hex`. |
+| `look/` | The whole card sheet as it is now, to see how the parts are used. |
+| `returns/` | Put ChatGPT's pictures here. |
+
+## How to make each picture
+
+1. Start a new ChatGPT chat for each batch, so the style doesn't drift.
+2. Attach `palette/gloaming_palette.png`, and the picture's reference from `refs/` if the prompt names one.
+3. Paste the prompt from `PROMPTS.md`.
+4. Check it against the list below. If something is wrong, say what in one line and ask again.
+5. Save it in `returns/` with the exact file name from the heading, for example `patron_fox.png`.
+6. When a batch is done, zip `returns/` and send it to Claude, or run the import yourself.
+
+## What to check before saving
+
+- **No circles.** Round shapes are faceted: straight and 45-degree edges. Coins are diamonds or short stacks, eyes are squares, chips are eight-sided.
+- **It has depth:** three or four tones for each colour, lit from the top left, a dark outline round the subject.
+- **Readable when tiny.** A patron's portrait is shown 30 pixels wide on its card; a court figure is about 17 pixels wide on a playing card. One bold subject, no fine detail that matters.
+- **No text,** letters, numbers, signature or frame.
+- **Card parts are on flat magenta** with nothing else. Patron portraits and tile pictures fill the picture edge to edge on a dark ground.
+- **Size doesn't matter.** The import shrinks every picture to fit.
+
+## What ChatGPT doesn't draw
+
+- The ranks (A, 2 to 10, J, Q, K), the paper of the cards, the shadow-card versions and the gilt frame: the card script makes those, and lays the marks and figures into all 104 faces.
+- The dealers and their tables (not in this pack).
+- The game's effects (sparks, coins, glows).
+
+## Bringing the pictures in
+
+Send the zipped `returns/` folder to Claude. Or run it from the project folder:
+
+```
+python3 -I tools/dev/gloaming_handoff.py import returns/
+```
+
+For each picture it removes the magenta, crops to the subject, shrinks it to the size the game draws, snaps the colours to the palette, and writes it where the game looks:
+
+| Picture | Goes to | Size |
+|---|---|---|
+| `patron_<id>.png` | `art/arcade/patrons/<id>_big.png` and `<id>.png` | 60 x 52 and 30 x 26 |
+| `mark_<court>.png`, `folk_<who>_<court>.png`, `card_back.png` | `art/arcade/card_parts/`, then the card sheet `art/arcade/cards.png` is rebuilt | marks up to 17 x 19, figures 17 x 25, the back 30 x 42 |
+| `tile_<kind>_<id>.png` | `art/arcade/tiles/<kind>_<id>.png` | 118 x 58 |
+
+It lists what hasn't come back yet. Anything not returned keeps its stand-in.
+
+## Remaking this pack
+
+`python3 -I tools/dev/gloaming_handoff.py pack` rebuilds the zip; the references are whatever is in the game now.
+""" % (len(T), rows)
+
+
+def prompts(T):
+    out = ["# The Gloaming Table: prompts\n", "Attach `palette/gloaming_palette.png` to every prompt, and the reference where one is named. Save each picture under its heading's name in `returns/`.\n"]
+    batches = {}
+    for t in T:
+        batches.setdefault(t[1], []).append(t)
+    for b in sorted(batches):
+        out.append("\n## Batch %s\n" % b)
+        for name, _, shape, subject, ref in batches[b]:
+            out.append("### %s.png\n" % name)
+            if ref:
+                out.append("Attach: `palette/gloaming_palette.png`, `%s`\n" % ref)
+            else:
+                out.append("Attach: `palette/gloaming_palette.png`\n")
+            out.append("```\n%s\n\n%s\n\n%s%s\n```\n" % (subject, shape, STYLE,
+                "\n\nThe attached reference shows the current stand-in: keep its subject, pose and layout, and draw it with more care and depth." if ref else ""))
+    return "\n".join(out)
+
+
+def pack(out_path):
+    T = targets()
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.md", readme(T))
+        z.writestr("PROMPTS.md", prompts(T))
+        b = io.BytesIO(); swatch().save(b, "PNG"); z.writestr("palette/gloaming_palette.png", b.getvalue())
+        z.writestr("palette/gloaming_palette.hex", "\n".join(h for r in PAL.values() for h in r) + "\n")
+        for name, im in refs().items():
+            b = io.BytesIO(); im.save(b, "PNG"); z.writestr(name, b.getvalue())
+        z.writestr("returns/PUT_PICTURES_HERE.txt", "Save ChatGPT's pictures in this folder, named as in PROMPTS.md.\n")
+    print("%s: %d pictures to draw" % (out_path, len(T)))
+
+
+# ---------------------------------------------------------------- the import
+def cut_magenta(im):
+    a = np.array(im.convert("RGBA")).astype(np.int32)
+    far = np.abs(a[..., 0] - 255) + a[..., 1] + np.abs(a[..., 2] - 255)
+    pinkish = (a[..., 0] > 150) & (a[..., 2] > 150) & (a[..., 1] < 110) & (np.abs(a[..., 0] - a[..., 2]) < 70)
+    a[(far < 150) | pinkish, 3] = 0
+    out = Image.fromarray(a.astype(np.uint8), "RGBA")
+    box = out.getbbox()
+    return out.crop(box) if box else out
+
+
+def snap(im):
+    a = np.array(im.convert("RGBA")).astype(np.int32)
+    rgb = a[..., :3].reshape(-1, 1, 3)
+    idx = ((rgb - PALETTE[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
+    a[..., :3] = PALETTE[idx].reshape(a.shape[0], a.shape[1], 3)
+    a[..., 3] = np.where(a[..., 3] > 120, 255, 0)
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def cover(im, w, h):
+    """Fill w x h: crop the picture's middle to that shape, then shrink."""
+    im = im.convert("RGBA")
+    k = max(w / im.width, h / im.height)
+    cw, ch = w / k, h / k
+    x0, y0 = (im.width - cw) / 2.0, (im.height - ch) / 2.0
+    return im.resize((w, h), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
+
+
+def bring_in(folder):
+    import subprocess
+    T = targets()
+    done, missing = [], []
+    for sub in ("patrons", "card_parts", "tiles"):
+        os.makedirs(os.path.join(ARCADE, sub), exist_ok=True)
+    for name, _, _, _, _ in T:
+        path = os.path.join(folder, name + ".png")
+        if not os.path.exists(path):
+            missing.append(name); continue
+        im = Image.open(path)
+        if name.startswith("patron_"):
+            pid = name[7:]
+            for w, h, to in ((60, 52, pid + "_big"), (30, 26, pid)):
+                out = snap(cover(im, w, h)).copy()
+                ImageDraw.Draw(out).rectangle([0, 0, w - 1, h - 1], outline=(13, 10, 24, 255))
+                out.save(os.path.join(ARCADE, "patrons", to + ".png"))
+        elif name.startswith("mark_"):
+            part = cut_magenta(im); part.thumbnail((96, 96), Image.LANCZOS)
+            snap(part).save(os.path.join(ARCADE, "card_parts", "mark_%d.png" % [c.lower() for c in COURTS].index(name[5:])))
+        elif name.startswith("folk_"):
+            _, who, court = name.split("_")
+            part = cut_magenta(im); part.thumbnail((76, 108), Image.LANCZOS)
+            snap(part).save(os.path.join(ARCADE, "card_parts", "folk_%d_%d.png" % ({"knave": 11, "queen": 12, "king": 13}[who], [c.lower() for c in COURTS].index(court))))
+        elif name == "card_back":
+            out = snap(cover(im, 30, 42)).copy(); px = out.load()
+            for x in range(30):
+                for y in range(42):
+                    if min(x, 29 - x) + min(y, 41 - y) < 3:
+                        px[x, y] = (0, 0, 0, 0)                   # the corners cut at 45 degrees
+            out.save(os.path.join(ARCADE, "card_parts", "back.png"))
+        else:
+            snap(cover(im, 118, 58)).save(os.path.join(ARCADE, "tiles", name[5:] + ".png"))
+        done.append(name)
+    subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "gloaming_card_art.py"), os.path.join(ARCADE, "cards.png")], check=True)
+    print("brought in %d of %d pictures" % (len(done), len(T)))
+    if missing:
+        print("not returned yet (these keep their stand-ins): " + ", ".join(missing))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "import":
+        bring_in(sys.argv[2])
+    else:
+        pack(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "Gloaming_Table_ChatGPT_Art_Handoff.zip"))

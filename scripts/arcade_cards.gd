@@ -149,6 +149,7 @@ var art_big := {}               # patron id -> its 60 x 52 picture, for the tile
 var sheet_tried := false
 var sheet: Texture2D            # art/arcade/cards.png: every card face (tools/dev/gloaming_card_art.py), or null
 var samples := {}               # charm id -> the card(s) its tile shows
+var tile_art := {}              # "spell_flip", "charm_gilt", "pack_charm", "wager_pair", "gold": art/arcade/tiles/<that>.png or null
 var deck: Array = []            # your deck: {"id", "rank", "suit", "neg", "star", "gilt"}
 var spells: Array = []          # the spell ids you know, in order
 var seals := {}                 # spell id -> "red" or "glass"
@@ -2033,6 +2034,15 @@ func _tile_art(o: String, a: Rect2) -> void:
 	cv.draw_rect(a.grow(-1), Color("#17122a"))
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(a.position.x + 2, c.y), Vector2(c.x, a.position.y + 1), Vector2(a.end.x - 2, c.y), Vector2(c.x, a.end.y - 1)]), Color(col, 0.1))
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(c.x - a.size.x * 0.28, c.y), Vector2(c.x, a.position.y + 6), Vector2(c.x + a.size.x * 0.28, c.y), Vector2(c.x, a.end.y - 6)]), Color(col, 0.1))
+	# a finished picture (118 x 58, art/arcade/tiles/) takes the code-drawn one's place; a smaller window shows its middle
+	var key := o.replace("/", "_").replace("pack_mega_", "pack_")
+	if not tile_art.has(key):
+		tile_art[key] = _texture("res://art/arcade/tiles/%s.png" % key)
+	if tile_art[key] != null and not o.begins_with("patron/"):
+		var tw: float = minf(118.0, a.size.x - 2)
+		var th: float = minf(58.0, a.size.y - 2)
+		cv.draw_texture_rect_region(tile_art[key], Rect2(roundf(c.x - tw / 2.0), roundf(c.y - th / 2.0), tw, th), Rect2(floorf((118.0 - tw) / 2.0), floorf((58.0 - th) / 2.0), tw, th))
+		return
 	if o.begins_with("spell/"):
 		_motif(o.substr(6), c, minf(a.size.y * 0.36, 20.0), 0.95)
 	elif o.begins_with("patron/"):

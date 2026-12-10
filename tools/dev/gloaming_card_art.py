@@ -7,9 +7,36 @@ Each face: the rank and a small court mark top left, the mark again bottom right
 mark (number cards), a larger one in a frame (the ace), or one of the Folk: a knave, a queen, a king.
 Paper is lit from the top left. Straight edges only: no circles.
 scripts/arcade_cards.gd draws from the sheet, and falls back to its plain drawn cards if the file is missing.
+Finished art (the ChatGPT handoff, tools/dev/gloaming_handoff.py import) goes in art/arcade/card_parts/ and is used
+in place of the drawn stand-ins: mark_<0-3>.png (a court's mark, transparent ground), folk_<11-13>_<0-3>.png (knave,
+queen, king of each court, transparent ground), back.png (30 x 42). The ranks and the paper stay this script's.
 Run: python3 -I tools/dev/gloaming_card_art.py art/arcade/cards.png [preview.png]"""
-import sys
+import os, sys
 from PIL import Image, ImageDraw
+PARTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "art", "arcade", "card_parts")
+
+
+def part(name):
+    path = os.path.join(PARTS, name + ".png")
+    return Image.open(path).convert("RGBA") if os.path.exists(path) else None
+
+
+def fit(im, w, h, shadow=False):
+    """A drawn part shrunk to fit w x h (kept in proportion, hard-edged); shadow cards get it paler."""
+    box = im.getbbox()
+    if box:
+        im = im.crop(box)
+    k = min(w / im.width, h / im.height)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    a = im.split()[3].point(lambda v: 255 if v > 120 else 0)
+    if shadow:
+        im = Image.blend(im.convert("RGB"), Image.new("RGB", im.size, (226, 216, 240)), 0.4).convert("RGBA")
+    im.putalpha(a)
+    return im
+
+
+def stamp(card, im, cx, cy):
+    card.alpha_composite(im, (round(cx - im.width / 2.0), round(cy - im.height / 2.0)))
 CW, CH = 30, 42
 
 
@@ -140,6 +167,19 @@ def face(rank, suit, shadow):
     ink_hex = "#%02x%02x%02x" % ink
     label = ("-" if shadow else "") + RANKS[rank - 1]
     text(d, 3, 3, label, ink)
+    drawn = part("mark_%d" % suit)
+    if drawn is not None:                                # finished marks: the same layout, the drawn mark shrunk in
+        stamp(im, fit(drawn, 5, 7, shadow), 5, 15)
+        cx, cy = 16, 24
+        person = part("folk_%d_%d" % (rank, suit)) if rank >= 11 else None
+        if person is not None:
+            stamp(im, fit(person, 19, 27, shadow), 18, 24)
+        elif rank >= 11:
+            folk(d, rank, 18, cy, ink_hex, shadow)
+        else:
+            stamp(im, fit(drawn, 5, 7, shadow), CW - 6, CH - 6)
+            stamp(im, fit(drawn, 17 if rank == 1 else 15, 19 if rank == 1 else 17, shadow), cx, cy + (0 if rank == 1 else 1))
+        return im
     mark(d, suit, 5, 15, 3, ink_hex, shadow)
     cx, cy = 16, 24
     if rank >= 11:
@@ -147,7 +187,11 @@ def face(rank, suit, shadow):
         frame = mix(ink, hexc("#2a2238") if shadow else hexc("#f2efe7"), 0.55)
         d.rectangle([cx - 9, cy - 14, cx + 9, cy + 12], outline=frame)
         d.rectangle([cx - 8, cy - 13, cx + 8, cy + 11], fill=mix(ink, hexc("#2a2238") if shadow else hexc("#f2efe7"), 0.86))
-        folk(d, rank, cx, cy, ink_hex, shadow)
+        person = part("folk_%d_%d" % (rank, suit))
+        if person is not None:
+            stamp(im, fit(person, 17, 25, shadow), cx, cy - 1)
+        else:
+            folk(d, rank, cx, cy, ink_hex, shadow)
         return im
     mark(d, suit, CW - 6, CH - 6, 3, ink_hex, shadow)
     if False:
@@ -162,6 +206,9 @@ def face(rank, suit, shadow):
 
 
 def back():
+    drawn = part("back")
+    if drawn is not None:
+        return drawn.resize((CW, CH), Image.NEAREST) if drawn.size != (CW, CH) else drawn
     im = Image.new("RGBA", (CW, CH), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     shape = [(3, 0), (CW - 4, 0), (CW - 1, 3), (CW - 1, CH - 4), (CW - 4, CH - 1), (3, CH - 1), (0, CH - 4), (0, 3)]
     d.polygon(shape, fill=hexc("#4a2f7a"))
