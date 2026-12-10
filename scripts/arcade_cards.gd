@@ -1341,17 +1341,23 @@ func _draw_title(area: Rect2) -> void:
 		var on := clampf(dawn * 1.6 - float(i % 9) / 9.0, 0.0, 1.0)
 		var big := 1 if i % 11 != 0 else 2
 		cv.draw_rect(Rect2(area.position.x + sx, area.position.y + sy, big, big), Color(0.95, 0.9, 1.0, tw * on * 0.8))
-	# after the title lands: cards drifting up through the sky far off, slowly turning, dim with distance
+	# after the title lands: cards drifting up through the sky, swaying side to side and tumbling over as they go
+	# (face, back, face), the far ones small, slow and dim, the near ones bigger and quicker (Zachary, 10 Dec: "more
+	# movement animation of the title loop of some of the background cards")
 	if landed:
-		var dim := 1.0 - 0.45 * clampf(hit_age / 1.5, 0.0, 1.0)
-		for i in 6:
-			var fx0 := area.position.x + 30.0 + float(i) * 108.0 + sin(t * 0.4 + i * 1.3) * 14.0
-			var fy0 := area.end.y + 30.0 - fposmod(hit_age * (10.0 + float(i % 3) * 3.0) + float(i) * 67.0, area.size.y + 70.0)
+		var come := clampf(hit_age / 1.5, 0.0, 1.0)
+		for i in 11:
+			var near := float((i * 7) % 4) / 3.0                         # 0 far .. 1 near
+			var size := lerpf(0.55, 1.1, near)
+			var fx0 := area.position.x + 24.0 + fposmod(float(i) * 59.0, area.size.x - 48.0) + sin(t * (0.35 + 0.1 * near) + i * 1.3) * (10.0 + 16.0 * near)
+			var fy0 := area.end.y + 30.0 - fposmod(hit_age * lerpf(8.0, 22.0, near) + float(i) * 53.0, area.size.y + 70.0)
 			if fy0 < area.position.y + 26.0:
 				continue
-			cv.draw_set_transform(Vector2(fx0, fy0), t * (0.25 + 0.05 * i) + i, Vector2(0.9, 0.9))
-			_draw_card(title_cards[i % title_cards.size()], Vector2(-15, -21), i % 2 == 0)
-			cv.draw_colored_polygon(host.cut_rect(Rect2(-16, -22, 32, 44), 3), Color(0.05, 0.03, 0.1, dim))
+			var tumble := cos(t * lerpf(0.5, 1.1, near) + i * 2.1)       # end over end: the card's width
+			var rot := sin(t * 0.3 + i) * 0.5 + t * 0.12 * (1.0 if i % 2 == 0 else -1.0)
+			cv.draw_set_transform(Vector2(fx0, fy0), rot, Vector2(size * maxf(0.08, absf(tumble)), size))
+			_draw_card(title_cards[i % title_cards.size()], Vector2(-15, -21), tumble < 0.0)
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-16, -22, 32, 44), 3), Color(0.05, 0.03, 0.1, (0.75 - 0.35 * near) * come + (1.0 - come)))
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# light through the trees: slanted shafts, swaying
 	for i in 5:
@@ -1531,11 +1537,23 @@ func _draw_title(area: Rect2) -> void:
 			var home := c + Vector2(sin(fan) * 120.0, -cos(fan) * 50.0 + 4.0 + sin(t * 1.6 + i) * 2.0)
 			pos = c.lerp(home, e)
 			ang = lerpf(0.0, fan, e) + sin(t * 1.3 + i * 0.7) * 0.03
+			# a wave along the fan every four beats: each card in turn hops up and tips out
+			var wave := fposmod(hit_age - 1.0 - float(i) * TITLE_BEAT * 0.5, TITLE_BEAT * 4.0) / (TITLE_BEAT * 0.9)
+			if hit_age > 1.0 and wave < 1.0:
+				var hop := sin(wave * PI)
+				pos += Vector2(sin(fan) * 6.0, -9.0) * hop
+				ang += fan * 0.4 * hop
 		var grow := 1.6
+		var turn := 1.0
+		if landed and hit_age > 3.0:
+			# every sixteen beats the fan turns over, card by card, and back again
+			var into := fposmod(hit_age - 3.0 - float(i) * TITLE_BEAT * 0.5, TITLE_BEAT * 16.0)
+			if into < TITLE_BEAT * 3.0:
+				turn = cos(clampf(into / (TITLE_BEAT * 3.0), 0.0, 1.0) * TAU)
 		if not landed:
 			grow = lerpf(0.4, 1.6, clampf((t - arrive) / 0.45, 0.0, 1.0))      # small at the far door, full size here
-		cv.draw_set_transform(pos + shake, ang, Vector2(grow, grow))
-		_draw_card(title_cards[i], Vector2(-15, -21), not landed and i % 2 == 1)
+		cv.draw_set_transform(pos + shake, ang, Vector2(grow * maxf(0.06, absf(turn)), grow))
+		_draw_card(title_cards[i], Vector2(-15, -21), (not landed and i % 2 == 1) or turn < 0.0)
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the Fae and the Fool: in last, small and spinning in the middle, growing; square on the hit; then every eight
 	# beats it turns end over end, so the Fool is up a while, then the Fae again (Zachary, 10 Dec: "a duel card like
@@ -1557,20 +1575,18 @@ func _draw_title(area: Rect2) -> void:
 			var turning := clampf((into - (cycle - 0.5)) / 0.5, 0.0, 1.0) if hit_age > 2.0 else 0.0
 			spin = PI * (turns + (1.0 - pow(1.0 - turning, 3.0)))
 			at.y += sin(t * 1.4) * 2.0
-		# once it's landed it leans toward the pointer, Balatro-style: a turn, a squash on the side away from it, a skew
-		var lean := Vector2.ZERO
 		if landed:
-			lean = ((host.canvas.get_local_mouse_position() - at) / 140.0).clamp(Vector2(-1, -1), Vector2(1, 1)) * clampf(hit_age / 0.6, 0.0, 1.0)
-		var xf := Transform2D(spin + lean.x * 0.05, Vector2(big * (1.0 - 0.1 * absf(lean.x)), big * (1.0 - 0.05 * absf(lean.y))), lean.x * 0.08, at + shake)
-		cv.draw_set_transform_matrix(xf)
-		cv.draw_colored_polygon(host.cut_rect(Rect2(-27 - lean.x * 3.0, -39 - lean.y * 2.0, 56, 84), 4), Color(0, 0, 0, 0.45))
+			at.y += sin(t * 0.7) * 2.0                                       # a slow sway on top of the bob
+			spin += sin(t * 0.9) * 0.04
+		cv.draw_set_transform(at + shake, spin, Vector2(big, big))
+		cv.draw_colored_polygon(host.cut_rect(Rect2(-27, -39, 56, 84), 4), Color(0, 0, 0, 0.45))
 		var halo := (0.25 + 0.15 * sin(t * 3.0)) if landed else 0.5 * last_bar
 		if halo > 0.0:
 			cv.draw_colored_polygon(host.cut_rect(Rect2(-31, -45, 62, 90), 6), Color(0.94, 0.8, 0.38, halo))
 		cv.draw_texture_rect(title_card, Rect2(-28, -42, 56, 84), false)
 		if landed:
-			# a shine across the face: it sweeps by every few seconds, and follows the pointer
-			var sx := -60.0 + 120.0 * fposmod((hit_age + 0.4) / 3.6, 1.0) * 1.0 + lean.x * 14.0
+			# a shine across the face: it sweeps by every few seconds
+			var sx := -60.0 + 120.0 * fposmod((hit_age + 0.4) / 3.6, 1.0)
 			var band := PackedVector2Array()
 			for v in [Vector2(sx, -40), Vector2(sx + 9, -40), Vector2(sx - 15, 40), Vector2(sx - 24, 40)]:
 				band.append(Vector2(clampf(v.x, -26.0, 26.0), v.y))
@@ -1601,6 +1617,8 @@ func _draw_title(area: Rect2) -> void:
 		if dt > -0.25:
 			cv.draw_texture_rect(logo, Rect2(c.x - lw / 2.0 + shake.x, top - lh / 2.0 + dy + shake.y, lw, lh), false)
 		w = lw / 2.0
+	else:
+		cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(2.0, 2.0))
 	var x := -w / 2.0
 	for i in (0 if logo != null else TITLE_WORD.length()):
 		var ch := TITLE_WORD.substr(i, 1)
