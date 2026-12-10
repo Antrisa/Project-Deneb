@@ -43,7 +43,7 @@ const PERKS := {
 		"desc": "Take 20% less damage."},
 	# Artie
 	"junior_scout_reports": {"icon": 14, "name": "Junior Scout Reports", "from": "Artie", "works": true,
-		"desc": "The Junior Scouts mark rare finds on your map: gold dots for the rich veins, geodes and caches where you are."},
+		"desc": "The Junior Scouts find you treasure caches in the caverns and the Glare, and mark rare finds on your map in gold."},
 	"thrifty": {"icon": 15, "name": "Thrifty", "from": "Artie", "works": true,
 		"desc": "Geodes sometimes hold rare finds. (Recycling too, once the station has a recycler.)"},
 	# Stu

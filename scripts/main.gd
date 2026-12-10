@@ -406,17 +406,26 @@ const CACHE_FINDS := {
 	"canyons": [["precursor_ore", 5, 2, 3], ["titanium_ore", 2, 2, 4], ["cobalt_60", 2, 1, 2], ["basalt_core", 2, 1, 2],
 		["thermal_quartz", 1, 1, 2]],
 	"anchor": [["precursor_ore", 6, 2, 4], ["cobalt_60", 2, 2, 3], ["basalt_core", 2, 2, 3]],
+	# the caverns' own (10 Dec), for the Junior Scouts' caches
+	"rock": [["copper_ore", 4, 4, 8], ["iron_ore", 4, 4, 8], ["aluminium_ore", 2, 3, 5], ["geode", 2, 1, 3]],
+	"lush": [["gold_ore", 3, 2, 4], ["titanium_ore", 3, 2, 4], ["rare_earths", 2, 1, 3], ["geode", 2, 2, 3]],
+	"steam": [["titanium_ore", 3, 3, 5], ["lithium_salts", 2, 2, 4], ["cobalt_60", 1, 1, 2], ["basalt_core", 2, 1, 2],
+		["precursor_ore", 1, 1, 2]],
 }
-const CACHE_ROLLS := {"flats": 2, "canyons": 2, "anchor": 3}
+const CACHE_ROLLS := {"flats": 2, "canyons": 2, "anchor": 3, "rock": 2, "lush": 2, "steam": 2}
+const SCOUT_CACHE_CHANCE := 0.25   # Junior Scout Reports: a cavern floor or Glare leg with one more cache
 # ...and a gem in every cache (a second one time in three), to sell to Job or give (10 Dec): [gem, weight]. Each band
 # has its own most of all: sunstone on the Flats, sun garnet in the Canyons, dawn opal in the Anchor.
 const CACHE_GEMS := {
 	"flats": [["sunstone", 5], ["sun_garnet", 2], ["fire_opal", 2], ["spinel", 2], ["crater_garnet", 1]],
 	"canyons": [["sun_garnet", 5], ["sunstone", 2], ["fire_opal", 2], ["spinel", 1], ["moon_opal", 1]],
 	"anchor": [["dawn_opal", 4], ["sun_garnet", 2], ["sunstone", 1], ["moon_opal", 1], ["void_sapphire", 1]],
+	"rock": [["lunar_agate", 4], ["anorthosite", 3], ["moon_olivine", 3], ["regolith_jasper", 3], ["quartz", 2]],
+	"lush": [["moon_opal", 3], ["ilmenite", 3], ["selenite_rose", 2], ["spinel", 2], ["crater_garnet", 1]],
+	"steam": [["fire_opal", 3], ["armalcolite", 2], ["tranquillityite", 2], ["void_sapphire", 1], ["basalt_glass", 3]],
 }
 const CACHE_SECOND_GEM := 0.35
-const CACHE_SHARD := {"flats": 0.08, "canyons": 0.15, "anchor": 0.25}
+const CACHE_SHARD := {"flats": 0.08, "canyons": 0.15, "anchor": 0.25, "rock": 0.0, "lush": 0.0, "steam": 0.03}
 const SUN_CACHE_HITS := 3          # a crystal cache takes three cuts, two sun-crystals a cut
 var sun_camp := 0                  # the deepest camp reached (every fifth leg), saved and shared
 var sun_deepest := 0
@@ -13957,6 +13966,11 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 	var glare: bool = n > SUN_BASE
 	var depth: int = n - SUN_BASE if glare else n        # (the Glare's veins go by leg)
 	var caches: int = mini(3, randi_range(1, 1 + depth / 8)) if glare else 0     # sun-crystal caches (9 Dec)
+	# Artie's 4, Junior Scout Reports (10 Dec, Zachary: "chance for treasure caches to spawn in caverns and
+	# dungeons"): the scouts have found one more, sometimes (rolled always, so the floor's other dice don't move)
+	var scout_roll: float = randf()
+	if _flag("perk_junior_scout_reports") and scout_roll < SCOUT_CACHE_CHANCE:
+		caches += 1
 	var hp_mult: float = 1.0 + 0.02 * float(depth - 1) if glare else 1.0         # the Glare's creatures toughen as you go
 	cav_rocks = randi_range(40, 55)
 	cav_rocks_left = cav_rocks
@@ -14004,7 +14018,7 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 			_add_node("sun_cache", key, tile, 1, true)          # a sun-crystal cache: three cuts (_cache_finds)
 			var cache: Dictionary = ore_nodes[ore_nodes.size() - 1]
 			cache["hits"] = SUN_CACHE_HITS
-			cache["give"] = "sun_crystal"
+			cache["give"] = "sun_crystal" if glare else "quartz"
 			cache["yield"] = 2
 		elif i < mobs + veins + caches + cav_rocks:
 			var looks: Array = CAV_STONES.get(band, ["stone"])

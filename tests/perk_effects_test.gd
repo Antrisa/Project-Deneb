@@ -199,12 +199,31 @@ func test() -> void:
 	h2.inspector_days = [3.4, 3.4, 3.4]
 	check(h2.inspection_mark() < HotelScript.INSPECTION_PASS, "Without the soufflé the same stay doesn't pass (%.2f)" % h2.inspection_mark())
 	h2.free()
+	# Junior Scout Reports: extra caches on cavern floors, with the caverns' own finds
+	s.story_flags["perk_junior_scout_reports"] = true
+	var with_cache := 0
+	for n in range(2, 14):
+		s._enter_cavern(n)
+		for t in s.things:
+			if str(t.get("kind", "")) == "ore" and str(t.get("area", "")) == s.current_area and t.has("node") \
+					and int(t["node"]) < s.ore_nodes.size() and str(s.ore_nodes[int(t["node"])]["item"]) == "sun_cache":
+				with_cache += 1
+				break
+	check(with_cache >= 1, "The scouts' caches turn up on some cavern floors (%d of 12)" % with_cache)
+	var bag0: int = 0
+	for id in s.items:
+		bag0 += int(s.items[id])
+	s._cache_finds(Vector2(100, 100))
+	var bag1: int = 0
+	for id in s.items:
+		bag1 += int(s.items[id])
+	check(bag1 > bag0, "A cavern cache gives its finds")
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts, inspection; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts, caches, inspection; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)
