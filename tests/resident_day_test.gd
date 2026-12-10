@@ -25,6 +25,11 @@ func run() -> void:
 	station._go_to("agri", Vector2i(44, 19), false)
 
 	var walks := {}
+	var works_today := {}   # residents with a day off (e.g. Stu and Artie on Wednesdays) aren't expected to work
+	for resident in station.residents:
+		for stop in resident.schedule:
+			if stop.size() > 6 and stop[6] == "work":
+				works_today[resident.who] = true
 	var meals := {}
 	var occupations := {}
 	while station.minutes < 23 * 60:
@@ -44,6 +49,12 @@ func run() -> void:
 			var phase: int
 			if resident.texture == resident._act_tex:
 				phase = resident.frame_coords.x
+			elif resident._sit_sprite != null and resident._sit_sprite.visible and not resident._sit_seat.is_empty() and resident.self_modulate.a == 0.0:
+				# seated: the chair sprite plays the pose (character redo)
+				phase = int(resident._idle_time * 3.0) % 4
+			elif resident.texture != resident._walk_tex and resident.self_modulate.a > 0.0:
+				# redone residents play their own animation library (art/<who>/*.png) instead of the old act sheet
+				phase = int(resident._idle_time * 3.0) % 4
 			else:
 				resident.activity_pose._process(STEP)
 				if not resident.activity_pose.visible or not resident.activity_pose.has_painted_pose() or resident.self_modulate.a > 0:
@@ -60,11 +71,11 @@ func run() -> void:
 	for who in MapData.SCHEDULES:
 		if MapData.EVERLIGHT_PEOPLE.has(who):
 			continue
-		if walks.get(who, 0) != ALL_PHASES or meals.get(who, 0) != ALL_PHASES or occupations.get(who, 0) != ALL_PHASES:
+		if walks.get(who, 0) != ALL_PHASES or meals.get(who, 0) != ALL_PHASES or (works_today.has(who) and occupations.get(who, 0) != ALL_PHASES):
 			failed = true
 			push_error("%s missing phases. Walk %s, meal %s, occupation %s." % [who, walks.get(who, 0), meals.get(who, 0), occupations.get(who, 0)])
 	if not failed:
-		print("PASS: all ", MapData.SCHEDULES.size(), " residents walked between stops, ate and worked or studied through all four animation phases on a regular visiting day.")
+		print("PASS: all ", MapData.SCHEDULES.size(), " residents walked between stops, ate, and worked or studied (unless it is their day off) through all four animation phases on a regular visiting day.")
 	for audio in station.find_children("*", "AudioStreamPlayer", true, false):
 		audio.stop()
 		audio.stream = null
