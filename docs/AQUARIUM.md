@@ -17,7 +17,7 @@ Zachary: "an aquarium somewhere to donate fish and see em swimming like in a wal
   500 Scrip and a Fish tank for your rooms; 15 kinds 750 Scrip and 20 glow bait; all 20, 2500 Scrip.
 - **Hotel:** the museum's "station fun" line now counts fish as well as relics (0.01 each, still up to 0.15).
 - **Saved** under `[museum] aquarium` and `aquarium_thanked`; shared in co-op like the museum (`net.gd VALUES`).
-- **Art:** placeholders. The tank is `art/lunar/aquarium_tank.png` (432 x 72), drawn by
+- **Art:** placeholders. The tank is `art/lunar/aquarium_tank.png` (432 x 96, as tall as the wall), drawn by
   `tools/dev/aquarium/tank_art.py`; the fish are their item icons, turned level. To redraw in the ChatGPT art pass:
   the tank (housing, water, sand and weed, no fish) and, if wanted, side-on swimming sprites for each fish.
 - **Test:** `tests/aquarium_test.gd`.

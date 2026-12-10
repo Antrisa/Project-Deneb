@@ -5,7 +5,7 @@ extends Node2D
 # underground lake), the east one Everlight's (the streams and the Upper Lake). Each fish you give swims here.
 #
 # This node is a child of the tank's prop sprite, so it draws in the tank picture's own pixels: the picture is
-# 432 x 72 and stands on its bottom edge, so (0, -72) is its top-left corner. The picture is the housing, the water
+# 432 x 96 (as tall as the wall) and stands on its bottom edge, so (0, -96) is its top-left corner. The picture is the housing, the water
 # and the sand; the fish, the bubbles and the glint on the glass are drawn here.
 #   - Most fish swim back and forth at their own depth and speed, bob a little, stop now and then, turn at the glass.
 #   - Crayfish, the king crab and the sculpin crawl along the sand.
@@ -16,8 +16,8 @@ extends Node2D
 const ItemData = preload("res://scripts/item_data.gd")
 
 const W := 432.0
-const H := 72.0
-const WATER := Rect2(6, -62, 420, 44)      # where a fish can be: inside the glass, above the sand
+const H := 96.0
+const WATER := Rect2(6, -82, 420, 64)      # where a fish can be: inside the glass, above the sand
 const SAND_Y := -19.0                       # where crawlers walk
 
 # id: [size in art pixels, depth (0 top - 1 bottom), speed (px/s), how it moves ("swim", "crawl", "eel"), glows at night]

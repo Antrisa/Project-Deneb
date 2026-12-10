@@ -1,8 +1,9 @@
 """Placeholder art for the museum's aquarium wall (10 Dec): art/lunar/aquarium_tank.png.
 
 Zachary, 10 Dec: "an aquarium somewhere to donate fish and see em swimming like in a wall". Two long tanks are set
-into the museum's north wall (tools/survey.py). This draws one tank, 18 tiles wide and 3 tall on the 24-pixel art
-grid (432 x 72): a copper-and-steel frame flush with the wall, dark water, a sand bed with stones and weed. Straight
+into the museum's north wall (tools/survey.py). This draws one tank, 18 tiles wide and 4 tall on the 24-pixel art
+grid (432 x 96): as tall as the wall, up to the cornice that leans over it, so the glass replaces the wall (Zachary, 10 Dec: "it can be as tall as the wall like
+it replaces the wall"): a copper-and-steel frame flush with the wall, dark water, a sand bed with stones and weed. Straight
 and 45-degree edges only (no circles). The fish, bubbles and the glass glint are drawn over it by the game
 (scripts/aquarium.gd), so this picture holds no fish. To be redrawn properly in the ChatGPT art pass.
 
@@ -12,7 +13,7 @@ import os
 import random
 from PIL import Image, ImageDraw
 
-W, H = 432, 72
+W, H = 432, 96
 FRAME = (110, 84, 64, 255)          # the copper housing
 FRAME_LIT = (168, 112, 74, 255)
 FRAME_DK = (58, 44, 38, 255)
@@ -72,8 +73,8 @@ for sx in (40, 130, 214, 300, 380):
     d.polygon([(sx + 2, top), (sx + w - 2, top), (sx + w, top + 2), (sx + w, sand_top + 3), (sx, sand_top + 3), (sx, top + 2)], fill=STONE)
     d.line([sx + 2, top, sx + w - 3, top], fill=STONE_LIT)
 # weed: zigzag stalks
-for sx in (22, 70, 96, 160, 188, 250, 276, 330, 356, 410):
-    h = random.randint(14, 30)
+for sx in (14, 22, 70, 96, 118, 160, 188, 250, 276, 300, 330, 356, 392, 410):
+    h = random.randint(14, 50)
     for i in range(h):
         x = sx + (1 if (i // 4) % 2 else 0)
         d.point([x, sand_top - i], fill=WEED if i % 3 else WEED_DK)
