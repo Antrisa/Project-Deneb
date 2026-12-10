@@ -126,6 +126,10 @@ func unlocked(rule: String) -> bool:
 			return world._flag("gloak_found")
 		"hunt":                       # the Warden's Hunt bundle is done
 			return world.bundles_done.has("warden/hunt")
+	if rule.begins_with("seen:"):     # a story scene you've seen (Refugee Night's lantern, 10 Dec)
+		return world.events_seen.has(rule.trim_prefix("seen:"))
+	if rule.begins_with("fest_"):     # a festival you've been to once: Bram stocks its piece (10 Dec)
+		return world._flag(rule)
 	if rule.begins_with("week:"):     # Corvin's rare piece: one of four, turn and turn about, a new one each week
 		return ((int(world.day) - 1) / 7) % 4 == int(rule.trim_prefix("week:"))
 	return false                   # "later": its system isn't in the game yet
@@ -421,6 +425,7 @@ const THRIFTY_CHANCE := 0.15
 func maybe_geode(area: String) -> void:
 	var chance: float = ShopData.GEODE_CHANCE * (1.5 if world._flag("perk_bedrock_strength") else 1.0)   # Job's 8
 	chance *= (2.0 if world.has_perk("geologist") else 1.0) * (2.0 if world.has_perk("excavator") else 1.0)
+	chance *= 1.0 + world.ring_bonus("geode")      # the ilmenite ring (10 Dec)
 	if (area == "mine" or area == "tunnels") and _rng.randf() < chance:
 		world._give("geode", 1)
 		world._toast("A geode fell out of the rock! Job cracks them open.")

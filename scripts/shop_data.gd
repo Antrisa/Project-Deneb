@@ -69,6 +69,11 @@ const VALUE := {
 	"moon_carp": 40, "ghost_koi": 160, "blind_cavefish": 45, "lantern_eel": 190,
 	"abyssal_king_crab": 320, "ancient_coelacanth": 800, "dusk_trout": 40, "twilight_perch": 45, "moonscale_char": 95,
 	"duskfin": 450,
+	# the crafted rings (10 Dec): a quarter more than what goes into them
+	"agate_ring": 70, "olivine_ring": 85, "jasper_ring": 80, "anorthosite_ring": 60, "ilmenite_ring": 130,
+	"bead_ring": 170, "basalt_ring": 130, "selenite_ring": 175, "moon_opal_ring": 190, "spinel_ring": 225,
+	"garnet_ring": 225, "fire_opal_ring": 220, "tranquil_ring": 250, "void_sapphire_ring": 250, "armalcolite_ring": 225,
+	"pearl_ring": 860, "sunstone_ring": 1090, "sun_garnet_ring": 1160, "dawn_ring": 1360,
 }
 
 # Who pays full value for what. Bram is the general dealer: he buys anything in VALUE, at BRAM_RATE.
@@ -105,13 +110,17 @@ const STOCK := {
 		# the hotel kitchen's vegetables (29 Nov)
 		["dust_carrot_seeds", 7, ""], ["void_onion_seeds", 10, ""], ["moon_leek_seeds", 14, ""],
 		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
-		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
+		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"],
+		# decorations (10 Dec): salvage and station bits, and each festival's piece once you've been to it
+		["crate_stack", 60, ""], ["barrel", 45, ""], ["recycling_bin", 50, ""], ["notice_board", 90, ""], ["poster", 40, ""],
+		["hazard_barrier", 25, ""], ["hazard_beacon", 80, ""], ["moogli_paper_lantern", 70, ""],
+		["landing_day_moon_banner", 150, "fest_landing_day"], ["refugee_night_lantern", 150, "seen:refugee_night"]],
 	"Tikka": [["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
 		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 115, "flown"], ["lithium_cell", 90, "flown"],
-		["blaster_pack", 60, "blaster"]],
+		["blaster_pack", 60, "blaster"], ["tool_rack", 120, ""]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
 		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
-		["garden_cordial", 50, "later"], ["comet_float", 60, "later"]],
+		["garden_cordial", 50, "later"], ["comet_float", 60, "later"], ["jukebox", 1500, ""]],
 	"Jasper": [["ration", 12, ""], ["moon_wheat_bread", 48, ""], ["crater_potato_mash", 69, ""],
 		["star_tomato_soup", 100, ""], ["station_breakfast", 105, ""], ["mess_hall_stew", 120, ""],
 		["flour", 25, ""], ["milk_powder", 8, ""],
@@ -123,8 +132,10 @@ const STOCK := {
 		["recipe:creme_brulee", 300, "hotel_kitchen"], ["recipe:cassoulet", 320, "hotel_kitchen"],
 		["recipe:bouillabaisse", 380, "hotel_kitchen"], ["recipe:space_bourguignon", 600, "hotel_kitchen_8_hearts"]],
 	"Sesska": [["knit_cap", 45, ""], ["woven_scarf", 45, ""], ["work_shirt", 65, ""], ["woven_shawl", 110, ""],
-		["station_coat", 140, ""], ["silk_coat", 280, "sesska_silk"]],
-	"Ix'ali": [["shed_scale", 250, "partner"], ["hard_hat", 70, ""], ["padded_vest", 110, ""], ["work_boots", 90, ""]],
+		["station_coat", 140, ""], ["silk_coat", 280, "sesska_silk"],
+		["floor_cushion", 60, ""], ["banner", 120, ""], ["rug", 220, ""]],
+	"Ix'ali": [["shed_scale", 250, "partner"], ["hard_hat", 70, ""], ["padded_vest", 110, ""], ["work_boots", 90, ""],
+		["spear_rack", 180, ""], ["armour_stand", 240, ""]],
 	"Maren": [["medpack", 40, ""]],
 	# Tobbin's furniture (Zachary, 24 Nov: "he will sell a bunch of furniture in his shop"): the hotel's furniture
 	# ready-made, at about two and a half times what it costs to craft; real-wood planks after his 4
@@ -134,12 +145,17 @@ const STOCK := {
 		# his wood furniture line (30 Nov): once Okko's duskwood reaches the station (the Warden's Kindling bundle),
 		# Tobbin makes Everlight's duskwood pieces too, and sells the wood itself
 		["dusk_table", 260, "timber"], ["dusk_chair", 110, "timber"], ["dusk_bench", 180, "timber"],
-		["dusk_bed", 400, "timber"], ["dusk_wardrobe", 360, "timber"], ["hardwood", 45, "timber"]],
+		["dusk_bed", 400, "timber"], ["dusk_wardrobe", 360, "timber"], ["hardwood", 45, "timber"],
+		# decorations (10 Dec): his outdoor and café furniture, and a couple of lamps
+		["patio_chair", 60, ""], ["patio_table", 90, ""], ["bistro_chair", 70, ""], ["bistro_table", 110, ""],
+		["park_bench", 140, ""], ["picnic_bench", 120, ""], ["picnic_table", 160, ""], ["coffee_table", 150, ""],
+		["floor_lamp", 130, ""], ["desk_lamp", 90, ""], ["duskwood_bench", 180, "timber"]],
 	# Everlight Falls (29 Nov, docs: echo-landing-everlight-cast). Okko: axes and wood at the saw shed. Corvin: only
 	# things made or grown on Everlight (his duskwood furniture recipes come when crafting them is built). Moro:
 	# tea at the stream bar, the rod and bait, and he buys every fish (29 Nov). He still sells the cave trout and
 	# thermal crayfish the bouillabaisse needs, for anyone who'd rather not fish.
-	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""]],
+	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""],
+		["duskwood_tree", 1200, ""]],
 	# Corvin (30 Nov, Zachary: "sounds right"): plans that teach Everlight furniture, lights and decor; a few pieces
 	# ready-made; Everlight's flower seeds; and one rare piece from Nightfall, a different one each week
 	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""],
@@ -151,6 +167,7 @@ const STOCK := {
 		["plan:plan_gloak_dining", 400, "gloak"], ["plan:plan_gloak_bedroom", 500, "gloak"], ["plan:plan_gloak_study", 450, "gloak"],
 		["plan:plan_gloak_papers", 400, "gloak"], ["plan:plan_gloak_floors", 300, "gloak"],
 		["firefly_jar", 120, ""], ["wind_chime", 220, ""], ["everlight_painting", 450, ""],
+		["everlight_firefly_jar", 90, ""], ["lumen_fungus", 800, "hunt"],
 		["nightwood_carving", 1200, "week:0"], ["glowmoth_case", 900, "week:1"], ["gloam_pearl", 1500, "week:2"],
 		["singing_crystal", 1400, "week:3"]],
 	# rods and bait (30 Nov, Zachary: "morro sells better poles and bait"); the crystal rod after the ward lamps
@@ -256,10 +273,42 @@ const WEAR := {
 	"hard_hat": ["head", 1], "padded_vest": ["armor", 2], "work_boots": ["boots", 1],
 	"survey_boots": ["boots", 1], "survey_armour": ["armor", 3], "leech_ring": ["ring", 0],     # the mine's caches
 	"glare_visor": ["head", 2], "sunstride_boots": ["boots", 2], "sunfire_ring": ["ring", 0], "precursor_plate": ["armor", 5],  # the Glare's
+	# the crafted rings (10 Dec): defence where they give it, their other effects in RING_EFFECTS
+	"agate_ring": ["ring", 1], "olivine_ring": ["ring", 0], "jasper_ring": ["ring", 0], "anorthosite_ring": ["ring", 0],
+	"ilmenite_ring": ["ring", 0], "bead_ring": ["ring", 0], "basalt_ring": ["ring", 2], "selenite_ring": ["ring", 0],
+	"moon_opal_ring": ["ring", 0], "spinel_ring": ["ring", 0], "garnet_ring": ["ring", 0],
+	"fire_opal_ring": ["ring", 0], "tranquil_ring": ["ring", 0], "void_sapphire_ring": ["ring", 0],
+	"armalcolite_ring": ["ring", 0], "pearl_ring": ["ring", 0], "sunstone_ring": ["ring", 0],
+	"sun_garnet_ring": ["ring", 0], "dawn_ring": ["ring", 1],
 	"knit_cap": ["hat", 0], "woven_scarf": ["hat", 0],
 	"work_shirt": ["outfit", 0], "woven_shawl": ["outfit", 0], "station_coat": ["outfit", 0], "silk_coat": ["outfit", 0],
 }
 
+
+# What a crafted ring does besides defence (10 Dec), read through main.gd ring_bonus(key). Keys: farm, forage,
+# mine_extra (added to the skills' extra-piece chances), mine_energy (share of cutting energy saved), geode and
+# treasure (more often by that share), xp (skill XP), fish (dial zones wider), speed (walking), hp (hearts), blade
+# (damage), energy (bar length), gem_ship (gems and minerals ship for more), gift (friendship from gifts). Two rings
+# with the same effect add up; two of the same ring count twice.
+const RING_EFFECTS := {
+	"olivine_ring": {"farm": 0.1},
+	"jasper_ring": {"forage": 0.1},
+	"anorthosite_ring": {"mine_energy": 0.1},
+	"ilmenite_ring": {"geode": 0.5},
+	"bead_ring": {"treasure": 1.0},
+	"selenite_ring": {"xp": 0.1},
+	"moon_opal_ring": {"fish": 0.1},
+	"spinel_ring": {"speed": 0.08},
+	"garnet_ring": {"hp": 1},
+	"fire_opal_ring": {"blade": 1},
+	"tranquil_ring": {"energy": 30},
+	"void_sapphire_ring": {"mine_extra": 0.15},
+	"armalcolite_ring": {"gem_ship": 0.2},
+	"pearl_ring": {"gift": 0.2},
+	"sunstone_ring": {"mine_energy": 0.25},
+	"sun_garnet_ring": {"hp": 2},
+	"dawn_ring": {"hp": 1, "speed": 0.08, "xp": 0.1},
+}
 
 static func value(item: String) -> int:
 	return int(VALUE.get(item, 0))

@@ -28,6 +28,7 @@ var world                                 # main.gd
 var open := false
 var held := ""                            # the relic id in your hand, or ""
 var hover_slot := -1                      # the case under the mouse (index into MapData.MUSEUM_SLOTS)
+var tray_page := 0                        # the tray's page, when you carry more pieces than fit along it
 var screen: ShipScreen
 var _saved := {}                          # the camera as it was
 
@@ -56,6 +57,7 @@ func start() -> void:
 	cam.reset_smoothing()
 	held = world._relic_to_place()
 	hover_slot = -1
+	tray_page = 0
 	open = true
 	visible = true
 	screen.redraw()
@@ -103,6 +105,10 @@ func _click(id: String, p: Vector2, button: int) -> void:
 	if id == "done":
 		close()
 		return
+	if id == "tray/prev" or id == "tray/next":
+		tray_page += 1 if id == "tray/next" else -1
+		world.sfx("click")
+		return
 	if id.begins_with("relic/"):
 		var rid: String = id.get_slice("/", 1)
 		held = "" if held == rid else rid
@@ -133,10 +139,10 @@ func _click(id: String, p: Vector2, button: int) -> void:
 
 # ---------------------------------------------------------------- layout (page pixels)
 
-# Your relics (in the bag), in item order.
+# Your relics, then gems and minerals (in the bag), in item order (10 Dec: the Mineralogy cases take gems too).
 func _bag() -> Array:
 	var out: Array = []
-	for id in ItemData.relics():
+	for id in ItemData.museum_pieces():
 		if world._count(id) > 0 and not world.museum_has(id):      # one of each on show
 			out.append(id)
 	return out
@@ -153,6 +159,11 @@ func _tray_rect() -> Rect2:
 func _cell_rect(i: int) -> Rect2:
 	var tray: Rect2 = _tray_rect()
 	return Rect2(tray.position.x + 10 + i * (CELL + 4), tray.position.y + 8, CELL, CELL)
+
+
+# How many pieces fit along the tray at once, leaving room for the page arrows, the count and Done.
+func _per_page() -> int:
+	return maxi(1, int((_tray_rect().size.x - 10 - 92 - 150) / (CELL + 4)))
 
 
 func _done_rect() -> Rect2:
@@ -210,14 +221,18 @@ func _paint() -> void:
 	s.frame(top, PAPER)
 	s.img("i_mark", Rect2(top.position.x + 8, top.position.y + 8, 13, 13), ShipScreen.OCHRE)
 	s.text(top.position.x + 27, top.position.y + 7, "MUSEUM DONATIONS", "strong", ShipScreen.INK)
-	var how := "Click a relic below, then an empty case. Click yours to move them. Right-click or Esc when done."
+	var how := "Click a relic or gem below, then an empty case. Click yours to move them. Right-click or Esc when done."
 	s.text_fit(top.position.x + 190, top.position.y + 10, top.size.x - 200, how, "label", ShipScreen.MUTED)
 	# the tray of relics
 	var tray: Rect2 = _tray_rect()
 	s.frame(tray, PAPER)
-	var bag: Array = _bag()
-	if bag.is_empty() and held == "":
-		s.text(tray.position.x + 12, tray.position.y + 16, "No relics in your bag. You can still move the ones you've given.", "label", ShipScreen.MUTED)
+	var pieces: Array = _bag()
+	var per: int = _per_page()
+	var pages: int = maxi(1, ceili(pieces.size() / float(per)))
+	tray_page = clampi(tray_page, 0, pages - 1)
+	var bag: Array = pieces.slice(tray_page * per, tray_page * per + per)
+	if pieces.is_empty() and held == "":
+		s.text(tray.position.x + 12, tray.position.y + 16, "No relics or gems in your bag. You can still move the ones you've given.", "label", ShipScreen.MUTED)
 	for i in bag.size():
 		var cr: Rect2 = _cell_rect(i)
 		var id: String = bag[i]
@@ -227,9 +242,14 @@ func _paint() -> void:
 			s.outline(cr, ShipScreen.ORANGE, 2.0)
 		_icon(id, cr.grow(-3))
 		s.hit("relic/" + id, cr)
-	if not bag.is_empty():
-		s.text(_cell_rect(bag.size()).position.x + 4.0, tray.position.y + 17,
-				"%d IN YOUR BAG   %d ON SHOW" % [bag.size(), world.museum_gifts.size()], "micro", ShipScreen.MUTED)
+	if not pieces.is_empty():
+		var after: float = _cell_rect(per).position.x + 4.0
+		if pages > 1:
+			s.button("tray/prev", Rect2(after, tray.position.y + 13, 22, 20), "<", false, "label", tray_page > 0)
+			s.button("tray/next", Rect2(after + 26, tray.position.y + 13, 22, 20), ">", false, "label", tray_page + 1 < pages)
+			after += 54.0
+		s.text(after, tray.position.y + 17,
+				"%d IN YOUR BAG   %d ON SHOW" % [pieces.size(), world.museum_gifts.size()], "micro", ShipScreen.MUTED)
 	s.solid_button("done", _done_rect(), "Done")
 	# what's under the mouse
 	var tip := ""

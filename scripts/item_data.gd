@@ -819,6 +819,47 @@ const ITEMS = {
 			"desc": "A scale a Zaa'sh has shed and outgrown. Given to the one you're with, it says: this is over."},
 	"derby_trophy": {"name": "Derby trophy", "icon": 233, "use": "build",
 			"desc": "Moro's gold cup, with a little fish on it. Your name is scratched under forty years of his. Set it down in the hotel."},
+	# Rings (10 Dec, Zachary: "gems usage ... in ring crafting"): a gem on a bar, made at a Manufacturing Hub and worn in
+	# the gear page's two Ring slots. What each does is ShopData.RING_EFFECTS (and WEAR for defence). Placeholder icons
+	# from tools/dev/ring_icons.py (a band and its gem's colour) until the art handoff comes back.
+	"agate_ring": {"name": "Agate ring", "icon": 376, "use": "", "wear": "ring",
+			"desc": "A copper band set with banded moon agate. (Ring: +1 defence.)"},
+	"olivine_ring": {"name": "Olivine ring", "icon": 377, "use": "", "wear": "ring",
+			"desc": "Green olivine on copper. Things grow for you. (Ring: crops have a tenth more chance of an extra one at harvest.)"},
+	"jasper_ring": {"name": "Jasper ring", "icon": 378, "use": "", "wear": "ring",
+			"desc": "Red regolith jasper on copper, a forager's stone. (Ring: a tenth more chance of an extra piece when foraging.)"},
+	"anorthosite_ring": {"name": "Anorthosite ring", "icon": 379, "use": "", "wear": "ring",
+			"desc": "Pale highland crystal on iron. The laser feels lighter. (Ring: cutting rock costs a tenth less energy.)"},
+	"ilmenite_ring": {"name": "Ilmenite ring", "icon": 380, "use": "", "wear": "ring",
+			"desc": "Black ilmenite on iron. Job swears it can smell a geode. (Ring: geodes turn up half again as often.)"},
+	"bead_ring": {"name": "Bead ring", "icon": 381, "use": "", "wear": "ring",
+			"desc": "Orange glass beads strung on copper wire. Lucky, the anglers say. (Ring: treasure on the line twice as often.)"},
+	"basalt_ring": {"name": "Basalt ring", "icon": 382, "use": "", "wear": "ring",
+			"desc": "A heavy steel band with a slab of basalt glass. (Ring: +2 defence.)"},
+	"selenite_ring": {"name": "Selenite ring", "icon": 383, "use": "", "wear": "ring",
+			"desc": "A selenite rose set in gold. It makes you want to keep practising. (Ring: every skill learns a tenth faster.)"},
+	"moon_opal_ring": {"name": "Moon opal ring", "icon": 384, "use": "", "wear": "ring",
+			"desc": "A moon opal set in gold, with water-light inside it. (Ring: the fishing dial's zones are a tenth wider.)"},
+	"spinel_ring": {"name": "Spinel ring", "icon": 385, "use": "", "wear": "ring",
+			"desc": "Two red spinels on a thin gold band. (Ring: you move a little faster.)"},
+	"garnet_ring": {"name": "Garnet ring", "icon": 386, "use": "", "wear": "ring",
+			"desc": "A deep crater garnet set in gold, warm as a heartbeat. (Ring: +1 heart of health.)"},
+	"fire_opal_ring": {"name": "Fire opal ring", "icon": 387, "use": "", "wear": "ring",
+			"desc": "A fire opal set in gold. It flashes when you swing. (Ring: your blade hits a point harder.)"},
+	"tranquil_ring": {"name": "Tranquillity ring", "icon": 388, "use": "", "wear": "ring",
+			"desc": "Tranquillityite, rarest of the moon's own minerals, set in gold. (Ring: your energy bar is 30 longer.)"},
+	"void_sapphire_ring": {"name": "Void sapphire ring", "icon": 389, "use": "", "wear": "ring",
+			"desc": "A void sapphire in titanium. Rock seems to give a little more. (Ring: 15% more chance of an extra piece when mining.)"},
+	"armalcolite_ring": {"name": "Armalcolite ring", "icon": 390, "use": "", "wear": "ring",
+			"desc": "Armalcolite on titanium. Job says buyers can't resist it. (Ring: gems and minerals ship for a fifth more.)"},
+	"pearl_ring": {"name": "Gloam pearl ring", "icon": 391, "use": "", "wear": "ring",
+			"desc": "A gloam pearl in gold, softly glowing. People notice it. (Ring: gifts mean a fifth more to residents.)"},
+	"sunstone_ring": {"name": "Sunstone ring", "icon": 392, "use": "", "wear": "ring",
+			"desc": "A sunstone set in Precursor alloy. The laser barely tires you. (Ring: cutting rock costs a quarter less energy.)"},
+	"sun_garnet_ring": {"name": "Sun garnet ring", "icon": 393, "use": "", "wear": "ring",
+			"desc": "A sun garnet in Precursor alloy, hot to the touch. (Ring: +2 hearts of health.)"},
+	"dawn_ring": {"name": "Dawn ring", "icon": 394, "use": "", "wear": "ring",
+			"desc": "A dawn opal ringed with sun-crystal on Precursor alloy: the best ring on the moon. (Ring: +1 heart, +1 defence, a little faster, and skills learn a tenth faster.)"},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
 			"desc": "A glass tank on a duskwood stand, with three little fish. Guests could watch it for hours. Set it down in the hotel."},
 }
@@ -838,6 +879,30 @@ static func pirate_relics() -> Array:
 		if bool(ITEMS[id].get("pirate", false)):
 			out.append(id)
 	return out
+
+
+# Gems and minerals for the museum's Mineralogy cases (10 Dec, Zachary: "gems usage in musem"): one of each, placed
+# like the relics. Their picture in a case is art/museum/mineral_<id>.png (tools/dev/mineral_exhibits.py, cut from
+# the item icons). Tar'Besh thanks you for them separately (main.gd _museum_thanks).
+const MINERALS := ["quartz", "thermal_quartz", "lunar_agate", "anorthosite", "moon_olivine", "regolith_jasper",
+	"moon_opal", "ilmenite", "selenite_rose", "armalcolite", "orange_glass", "spinel", "basalt_glass", "crater_garnet",
+	"fire_opal", "tranquillityite", "void_sapphire", "sunstone", "sun_garnet", "dawn_opal", "gloam_pearl"]
+
+
+# Anything the museum takes: the relics, then the minerals.
+static func museum_pieces() -> Array:
+	return relics() + MINERALS
+
+
+static func museum_piece(id: String) -> bool:
+	return ITEMS.has(id) and (ITEMS[id].has("relic") or MINERALS.has(id))
+
+
+# What a case shows for it (a picture in art/museum/).
+static func museum_picture(id: String) -> String:
+	if ITEMS.has(id) and ITEMS[id].has("relic"):
+		return str(ITEMS[id]["relic"])
+	return "mineral_" + id
 
 
 # The relic item with this name ("Pilgrim's bell"), or "" (space events name relics by their names).
@@ -949,4 +1014,94 @@ const RECIPES = [
 	{"makes": "precursor_sword", "n": 1, "needs": {"precursor_alloy": 4, "precursor_shard": 1, "sentinel_core": 1}, "station": "Manufacturing Hub"},
 	{"makes": "precursor_spear", "n": 1, "needs": {"precursor_alloy": 4, "precursor_shard": 1, "glass_carapace": 4}, "station": "Manufacturing Hub"},
 	{"makes": "sun_lamp", "n": 1, "needs": {"sun_crystal": 3, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	# rings (10 Dec): a gem and a bar at a Manufacturing Hub (see the ring items above)
+	{"makes": "agate_ring", "n": 1, "needs": {"lunar_agate": 2, "copper_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "olivine_ring", "n": 1, "needs": {"moon_olivine": 2, "copper_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "jasper_ring", "n": 1, "needs": {"regolith_jasper": 2, "copper_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "anorthosite_ring", "n": 1, "needs": {"anorthosite": 2, "iron_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "ilmenite_ring", "n": 1, "needs": {"ilmenite": 2, "iron_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "bead_ring", "n": 1, "needs": {"orange_glass": 3, "copper_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "basalt_ring", "n": 1, "needs": {"basalt_glass": 2, "steel_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "selenite_ring", "n": 1, "needs": {"selenite_rose": 1, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "moon_opal_ring", "n": 1, "needs": {"moon_opal": 1, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "spinel_ring", "n": 1, "needs": {"spinel": 2, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "garnet_ring", "n": 1, "needs": {"crater_garnet": 1, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "fire_opal_ring", "n": 1, "needs": {"fire_opal": 1, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "tranquil_ring", "n": 1, "needs": {"tranquillityite": 1, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "void_sapphire_ring", "n": 1, "needs": {"void_sapphire": 1, "titanium_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "armalcolite_ring", "n": 1, "needs": {"armalcolite": 1, "titanium_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "pearl_ring", "n": 1, "needs": {"gloam_pearl": 1, "gold_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "sunstone_ring", "n": 1, "needs": {"sunstone": 1, "precursor_alloy": 1}, "station": "Manufacturing Hub"},
+	{"makes": "sun_garnet_ring", "n": 1, "needs": {"sun_garnet": 1, "precursor_alloy": 1}, "station": "Manufacturing Hub"},
+	{"makes": "dawn_ring", "n": 1, "needs": {"dawn_opal": 1, "precursor_alloy": 1, "sun_crystal": 2}, "station": "Manufacturing Hub"},
+	# Decorations (10 Dec, Zachary: "non obtainable furnature"). The cheap basics are crafted anywhere, as the decorations
+	# doc planned (floors, fences, simple lamps and seats, potted plants); bigger and electric pieces at a Manufacturing Hub.
+	# Everything else is sold: Tobbin (wooden furniture), Sesska (soft things), Bram (station bits), Ix'ali (racks),
+	# Corvin and Okko (Everlight pieces), Rusk (the jukebox), Tikka (the tool rack); see shop_data.gd STOCK. The rare
+	# pieces are rewards: the Custodian statues for finishing a Custodian, the geode cluster, crystal spire and meteorite
+	# chunk from Tar'Besh's mineral collection (main.gd _museum_thanks), the festival pieces from Bram after the festival.
+	# floors and paths (a craft makes several, like the gloak floors)
+	{"makes": "deck_plating", "n": 5, "needs": {"iron_bar": 1}},
+	{"makes": "grated_deck", "n": 5, "needs": {"iron_bar": 1, "scrap": 2}},
+	{"makes": "regolith_pavers", "n": 6, "needs": {"stone": 3}},
+	{"makes": "crater_cobbles", "n": 6, "needs": {"stone": 4}},
+	{"makes": "gravel_bed", "n": 10, "needs": {"stone": 2}},
+	{"makes": "brick_path", "n": 6, "needs": {"brick": 2}},
+	{"makes": "basketweave_brick", "n": 6, "needs": {"brick": 3}},
+	{"makes": "moss_tiles", "n": 6, "needs": {"stone": 3, "glow_moss": 1}},
+	{"makes": "parquet", "n": 6, "needs": {"real_wood": 1}},
+	{"makes": "duskwood_boards", "n": 6, "needs": {"hardwood": 1}},
+	{"makes": "checker_tile", "n": 6, "needs": {"brick": 2, "silica_sand": 1}},
+	{"makes": "diamond_tile", "n": 6, "needs": {"brick": 2, "copper_bar": 1}},
+	{"makes": "marble", "n": 6, "needs": {"stone": 5, "quartz": 1}},
+	{"makes": "glow_strip_path", "n": 5, "needs": {"steel_bar": 1, "ember_dust": 1}, "station": "Manufacturing Hub"},
+	# fences and gates
+	{"makes": "guard_rail", "n": 4, "needs": {"iron_bar": 1}},
+	{"makes": "steel_fence", "n": 4, "needs": {"steel_bar": 1}},
+	{"makes": "glass_panel", "n": 4, "needs": {"iron_bar": 1, "glass_pane": 2}},
+	{"makes": "duskwood_fence", "n": 4, "needs": {"hardwood": 2}},
+	{"makes": "low_planter_wall", "n": 4, "needs": {"brick": 2, "moon_wheat": 1}},
+	{"makes": "hedge", "n": 4, "needs": {"moon_wheat": 2, "carbon": 1}},
+	{"makes": "steel_gate", "n": 1, "needs": {"steel_bar": 2}},
+	{"makes": "duskwood_gate", "n": 1, "needs": {"hardwood": 3}},
+	# lights
+	{"makes": "glow_lantern", "n": 1, "needs": {"iron_bar": 1, "glass_pane": 1, "copper_bar": 1}},
+	{"makes": "wall_lamp", "n": 1, "needs": {"copper_bar": 1, "glass_pane": 1}},
+	{"makes": "glow_moss_sconce", "n": 1, "needs": {"iron_bar": 1, "glow_moss": 3}},
+	{"makes": "quartz_crystal_lamp", "n": 1, "needs": {"quartz": 2, "thermal_quartz": 1, "stone": 2}},
+	{"makes": "string_lights", "n": 1, "needs": {"coil_wire": 1, "glass_pane": 2}, "station": "Manufacturing Hub"},
+	{"makes": "lumen_post", "n": 1, "needs": {"steel_bar": 1, "glass_pane": 1, "lithium_cell": 1}, "station": "Manufacturing Hub"},
+	{"makes": "neon_sign", "n": 1, "needs": {"glass_pane": 2, "helium_3": 1, "coil_wire": 1}, "station": "Manufacturing Hub"},
+	# seats and tables
+	{"makes": "stool", "n": 1, "needs": {"iron_bar": 1}},
+	{"makes": "crate_seat", "n": 1, "needs": {"scrap": 6}},
+	{"makes": "work_table", "n": 1, "needs": {"iron_bar": 3, "steel_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "deck_lounger", "n": 1, "needs": {"hardwood": 3, "cinder_hide": 2}, "station": "Manufacturing Hub"},
+	# plants: a pot or tub and something growing in it
+	{"makes": "potted_fern", "n": 1, "needs": {"brick": 1, "moon_wheat": 1}},
+	{"makes": "potted_sunflower", "n": 1, "needs": {"brick": 1, "sun_lily": 1}},
+	{"makes": "glow_moss_pot", "n": 1, "needs": {"brick": 1, "glow_moss": 2}},
+	{"makes": "moon_cactus_pot", "n": 1, "needs": {"brick": 1, "silica_sand": 2}},
+	{"makes": "duskwood_bonsai", "n": 1, "needs": {"brick": 1, "duskwood_sapling": 1}},
+	{"makes": "flower_box", "n": 1, "needs": {"hardwood": 1, "sun_lily": 1}},
+	{"makes": "hanging_basket", "n": 1, "needs": {"copper_bar": 1, "ember_aster": 1}},
+	{"makes": "sun_lily_planter", "n": 1, "needs": {"hardwood": 2, "sun_lily": 2}},
+	{"makes": "ember_aster_planter", "n": 1, "needs": {"hardwood": 2, "ember_aster": 2}},
+	{"makes": "herb_trough", "n": 1, "needs": {"hardwood": 2, "moon_leek": 1, "void_onion": 1}},
+	{"makes": "vine_trellis", "n": 1, "needs": {"hardwood": 2, "nebula_grape": 1}},
+	{"makes": "dwarf_star_apple_tub", "n": 1, "needs": {"hardwood": 2, "star_apple": 2}},
+	{"makes": "tree_in_tub", "n": 1, "needs": {"brick": 4, "duskwood_sapling": 1}},
+	{"makes": "hydro_tower", "n": 1, "needs": {"steel_bar": 2, "glass_pane": 2, "motor": 1}, "station": "Manufacturing Hub"},
+	# water, glass and machines (a motor runs the pumps)
+	{"makes": "glow_moss_terrarium", "n": 1, "needs": {"glass_pane": 2, "glow_moss": 3}},
+	{"makes": "chime_mobile", "n": 1, "needs": {"copper_bar": 2, "quartz": 1}},
+	{"makes": "fountain_kit", "n": 1, "needs": {"stone": 15, "copper_bar": 2, "motor": 1}, "station": "Manufacturing Hub"},
+	{"makes": "water_wall", "n": 1, "needs": {"glass_pane": 4, "stone": 5, "motor": 1}, "station": "Manufacturing Hub"},
+	{"makes": "floor_aquarium", "n": 1, "needs": {"glass_pane": 4, "iron_bar": 2, "glow_tetra": 2}, "station": "Manufacturing Hub"},
+	{"makes": "kelp_column", "n": 1, "needs": {"glass_pane": 4, "bio_plankton": 3, "ghost_koi": 1}, "station": "Manufacturing Hub"},
+	{"makes": "holo_projector", "n": 1, "needs": {"circuit_board": 2, "precision_lens": 1, "lithium_cell": 1}, "station": "Manufacturing Hub"},
+	{"makes": "arcade_cabinet", "n": 1, "needs": {"circuit_board": 2, "glass_pane": 1, "hardwood": 4}, "station": "Manufacturing Hub"},
+	{"makes": "ship_model", "n": 1, "needs": {"hull_plate": 1, "copper_bar": 2, "coil_wire": 1}, "station": "Manufacturing Hub"},
+	{"makes": "relic_case", "n": 1, "needs": {"glass_pane": 3, "gold_bar": 1, "hardwood": 2}, "station": "Manufacturing Hub"},
+	{"makes": "trophy_plinth", "n": 1, "needs": {"leviathan_scale": 1, "stone": 10, "gold_bar": 1}, "station": "Manufacturing Hub"},
 ]
