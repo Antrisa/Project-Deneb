@@ -984,6 +984,29 @@ const LETTERS := {
 		"sign": "Jasper & Evarra",
 		"gift": {"bee_hive": 2},
 	},
+	# Owen and the lore codexes (10 Dec, scripts/codex_data.gd): halfway, and the whole set (main.gd _codex_found)
+	"owen_codex_half": {
+		"from": "Owen",
+		"title": "Half a story",
+		"body": [
+			"{name},",
+			"Six codexes! I've had them on my desk all week, cross-referenced and tied with string. Pip says the desk is now mostly string.",
+			"Read side by side, they start to argue with each other, which is how you know they're real. Somebody was here long before us, and somebody else came looking for them.",
+			"Keep bringing them home. I want to know how it ends.",
+		],
+		"sign": "Owen",
+	},
+	"owen_codex_all": {
+		"from": "Owen",
+		"title": "The Compendium, complete",
+		"body": [
+			"{name},",
+			"Twelve of twelve. I read them all again last night, in order, and then once more out of order, and then I sat in the dark for a while.",
+			"The Landing's story was never just ours. Thank you for finding the rest of it. The library has put a little purse aside for you: a finder's fee, and not nearly enough.",
+			"I've started a second volume. Blank, for now. I suspect you'll fill it.",
+		],
+		"sign": "Owen",
+	},
 }
 
 const DATED := {"welcome": 1, "sara_storage": 3, "landing_day": 19}

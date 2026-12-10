@@ -896,7 +896,7 @@ const ITEMS = {
 			"desc": "Butter, pastry and two lines of dark chocolate. +75 energy, 2 hearts."},
 	"madeleines": {"name": "Madeleines", "icon": 406, "use": "eat", "energy": 65, "heal": 2,
 			"desc": "Little shell-shaped cakes, still warm. +65 energy, 2 hearts."},
-	"salade_nicoise": {"name": "Salade niçoise", "icon": 407, "use": "eat", "energy": 100, "heal": 4,
+	"salade_nicoise": {"name": "Salade nicoise", "icon": 407, "use": "eat", "energy": 100, "heal": 4,
 			"desc": "Potato, beans, egg and fish on greens. +100 energy, 4 hearts."},
 	"vichyssoise": {"name": "Vichyssoise", "icon": 408, "use": "eat", "energy": 110, "heal": 4,
 			"desc": "Cold leek and potato soup, silky. +110 energy, 4 hearts."},
@@ -910,7 +910,7 @@ const ITEMS = {
 			"desc": "Honey from the garden dome's bees, tasting of every flower under the glass. +25 energy, 1 heart."},
 	"honey_lavender_brioche": {"name": "Honey-lavender brioche", "icon": 411, "use": "eat", "energy": 95, "heal": 3,
 			"desc": "Evarra's brioche, sweet with honey and a little lavender. +95 energy, 3 hearts."},
-	"starlight_souffle": {"name": "Starlight soufflé", "icon": 412, "use": "eat", "energy": 140, "heal": 6,
+	"starlight_souffle": {"name": "Starlight souffle", "icon": 412, "use": "eat", "energy": 140, "heal": 6,
 			"desc": "Risen tall and glazed with lunar truffle. The best lunch the hotel can serve, and the Grand Inspector's favourite. +140 energy, 6 hearts."},
 }
 

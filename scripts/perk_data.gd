@@ -15,7 +15,7 @@ const PERKS := {
 		"desc": "20% off ship upgrades."},
 	# Jasper, Evarra, and the two of them together
 	"parisian_bistro_menu": {"icon": 2, "name": "Parisian Bistro Menu", "from": "Jasper", "works": true,
-		"desc": "Jasper's bistro dishes on the mess hall's menu: baguettes, pain au chocolat, madeleines, salade niçoise, vichyssoise and tarte tatin."},
+		"desc": "Jasper's bistro dishes on the mess hall's menu: baguettes, pain au chocolat, madeleines, salade nicoise, vichyssoise and tarte tatin."},
 	"sous_chefs_blessing": {"icon": 3, "name": "Sous-Chef's Blessing", "from": "Jasper", "works": true,
 		"desc": "Food and drink buffs last 20% longer."},
 	"honey_lavender_brioche": {"icon": 4, "name": "Honey-Lavender Brioche", "from": "Evarra", "works": true,
@@ -77,8 +77,8 @@ const PERKS := {
 	# Maren, Owen & Pip
 	"advanced_med_stims": {"icon": 26, "name": "Advanced Med-Stims", "from": "Maren", "works": true,
 		"desc": "Medpacks heal twice as much."},
-	"library_lore_compendium": {"icon": 27, "name": "Lore Compendium", "from": "Owen", "works": false,
-		"desc": "The codexes you find will fill it in."},
+	"library_lore_compendium": {"icon": 27, "name": "Lore Compendium", "from": "Owen", "works": true,
+		"desc": "The lore codexes you find, to read on the datapad's Lore page. Owen writes at six, and at all twelve."},
 	# Tobbin, Merrow & Nub
 	"heirloom_chair": {"icon": 28, "name": "Heirloom Chair", "from": "Tobbin", "works": true,
 		"desc": "The recipe: 3 real-wood planks and a hide, at a manufacturing hub."},

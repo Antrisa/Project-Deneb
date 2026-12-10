@@ -53,7 +53,7 @@ func deep_share(s, n: int) -> float:
 func test() -> void:
 	file = "user://perk_effects_%d.cfg" % Time.get_ticks_usec()
 	for id in ["deep_sea_sonar_lure", "xeno_salve", "parisian_bistro_menu", "star_knight_aegis", "wildflower_honey",
-			"honey_lavender_brioche", "starlight_souffle", "green_thumb", "chitin_piercer_traps", "junior_scout_reports"]:
+			"honey_lavender_brioche", "starlight_souffle", "green_thumb", "chitin_piercer_traps", "junior_scout_reports", "library_lore_compendium"]:
 		check(bool(PerkData.PERKS[id]["works"]), "%s is marked working" % id)
 	for id in ["xeno_salve", "aegis_helm", "aegis_plate", "aegis_greaves", "baguette", "pain_au_chocolat", "madeleines",
 			"salade_nicoise", "vichyssoise", "tarte_tatin", "honey", "honey_lavender_brioche", "starlight_souffle", "bee_hive"]:
@@ -218,12 +218,31 @@ func test() -> void:
 	for id in s.items:
 		bag1 += int(s.items[id])
 	check(bag1 > bag0, "A cavern cache gives its finds")
+	# the lore codexes: one of the place's kind at a time, Owen's letters at six and twelve, the Lore page
+	var CodexData = load("res://scripts/codex_data.gd")
+	check(CodexData.ORDER.size() == CodexData.CODEXES.size(), "Every codex is in the order")
+	s.codexes_found = []
+	var got_ids: Array = []
+	for i in 6:
+		var id: String = s._codex_chance("cavern", 1.0, Vector2(10, 10))
+		if id != "":
+			got_ids.append(id)
+	check(got_ids.size() == 3 and s._codex_chance("cavern", 1.0, Vector2.ZERO) == "", "The caverns' three codexes, each once")
+	for id in CodexData.ORDER:
+		s._codex_found(id)
+	check(s.mail_due.has("owen_codex_half") and s.mail_due.has("owen_codex_all") and s._flag("codexes_complete"), "Owen writes at six and at twelve")
+	s.story_flags["perk_library_lore_compendium"] = true
+	s.datapad.open_page("Lore")
+	await process_frame
+	check(str(s.datapad.pad.page) == "Lore", "The Lore page opens (on %s)" % str(s.datapad.pad.page))
+	check(s.datapad.pad.lore_log.size() == CodexData.ORDER.size() and bool(s.datapad.pad.lore_open), "The Lore page lists every codex")
+	s._save_game()
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts, caches, inspection; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts, caches, inspection, codexes; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

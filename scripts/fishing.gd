@@ -44,6 +44,7 @@ const JUNK_CHANCE := 0.07
 const TREASURE := "treasure_chest"
 const TREASURE_CHANCE := 0.05
 const TREASURE_FIGHT := 3
+const CODEX_TREASURE := 0.35
 # [item, fewest, most, weight]: two different draws a chest
 const LOOT := [["bait", 5, 10, 30.0], ["copper_ore", 3, 6, 20.0], ["iron_ore", 3, 6, 18.0], ["quartz", 1, 3, 15.0],
 	["geode", 1, 2, 14.0], ["gold_ore", 2, 4, 8.0], ["moon_opal", 1, 1, 5.0], ["fire_opal", 1, 1, 3.0],
@@ -472,6 +473,7 @@ func _open_treasure() -> void:
 	main._money(scrip, "Fishing")
 	main._pop_item(TREASURE, main.player.position + Vector2(0, -30))
 	main._toast("Treasure! %s and %d scrip." % [" and ".join(got), scrip])
+	main._codex_chance("fishing", CODEX_TREASURE, main.player.position)     # a lore codex, sometimes (10 Dec)
 	end_text = "TREASURE!"
 
 

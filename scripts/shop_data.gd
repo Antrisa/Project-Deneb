@@ -324,7 +324,7 @@ const RECIPE_NAMES := {
 	"pike_pie": "Fish pie", "plank_salmon": "Plank-roast fish", "grilled_fish": "Grilled fish",
 	"fish_meuniere": "Fish meuniere", "crayfish_boil": "Crayfish boil", "lantern_eel_sushi": "Lantern-eel sushi",
 	"king_crab_feast": "King crab feast",
-	"honey_lavender_brioche": "Honey-lavender brioche", "starlight_souffle": "Starlight soufflé",
+	"honey_lavender_brioche": "Honey-lavender brioche", "starlight_souffle": "Starlight souffle",
 }
 
 # ---------------------------------------------------------------- wearables

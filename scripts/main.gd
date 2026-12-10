@@ -4810,6 +4810,9 @@ func _after_run_fight(result: String, hull_left: int) -> void:
 		loot.append_array(_contract_done(str(stop.get("contract", "")), was_captured))
 		loot.append_array(_quest_fight_won(stop))
 		var got: Dictionary = apply_space_effects(loot)
+		var codex: String = _codex_chance("space", CODEX_SALVAGE, Vector2.ZERO)
+		if codex != "":
+			got["gains"].append(["Codex: " + str(CodexData.CODEXES[codex]["title"]), Color("e6c46a")])
 		# The salvage shows in the event window over the stop, like an event's outcome.
 		ship_event.show_backdrop(stop)
 		ship_event.show_result("Captured" if was_captured else "Salvage", words, got["gains"], Callable(self, "_after_salvage"))
@@ -6875,6 +6878,8 @@ func _mine(t: Dictionary) -> void:
 	_toast("+%d %s  (%d)" % [amount, _item_name(item), _count(item)])
 	if cache and int(node["hits"]) <= 0:
 		_cache_finds(vein_pos)            # the last cut of a sun-crystal cache: the rare things in it (9 Dec)
+	elif bool(node.get("cav", false)) and int(node["hits"]) <= 0:
+		_codex_chance("glare" if cav_floor > SUN_BASE else "cavern", CODEX_ROCK, vein_pos)
 	if energy < CUT_ENERGY:
 		_toast("You're worn out. Eat something, or call it a day.")
 
@@ -11060,6 +11065,7 @@ func _save_game() -> void:
 	cfg.set_value("skills", "perks", skill_perks)
 	cfg.set_value("gifts", "known", gift_known)
 	cfg.set_value("museum", "thanked", museum_thanked)
+	cfg.set_value("lore", "codexes", codexes_found)
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
 	cfg.set_value("ship", "weapons", ship_weapons)
@@ -11276,6 +11282,8 @@ func _load_game() -> void:
 	_museum_dedupe()
 	var saved_thanks = cfg.get_value("museum", "thanked", [])
 	museum_thanked = saved_thanks if saved_thanks is Array else []
+	var saved_codexes = cfg.get_value("lore", "codexes", [])
+	codexes_found = saved_codexes if saved_codexes is Array else []
 	_show_museum_gifts()
 	missiles = int(cfg.get_value("ship", "missiles", 0))
 	drone_parts = int(cfg.get_value("ship", "drone_parts", 0))
@@ -11691,6 +11699,7 @@ const MUSEUM_STEP := 5
 const MUSEUM_SCRIP := [250, 500]     # at 5 and 10 relics; after that, 50 a relic (15 relics: 750)
 const RELIC_APPRAISAL := 1.25
 var museum_thanked: Array = []     # the counts already thanked (5, 10...), saved
+var codexes_found: Array = []      # the lore codexes you've found (scripts/codex_data.gd), in the order found, saved
 
 
 func _museum_thanks() -> void:
@@ -13027,6 +13036,51 @@ func bundle_state(cid: String, bid: String) -> String:
 
 
 # The Warden's Hunt (29 Nov) is a bundle of creatures beaten, not items given: "kills" is kind -> how many.
+# ---------------------------------------------------------------- lore codexes (10 Dec; scripts/codex_data.gd)
+# Zachary: "we need codexs for lore". A missing codex of the place's kind turns up now and then; Owen's 8, the Library
+# Lore Compendium, opens the datapad's Lore page to read them. Owen writes at CodexData.HALF and when you have them all.
+const CodexData = preload("res://scripts/codex_data.gd")
+const CODEX_ROCK := 0.006          # each cavern or Glare rock you break (about one floor in four, at 45 rocks a floor)
+const CODEX_CACHE := 0.3           # a cache
+const CODEX_FORAGE := 0.03         # a piece of Everlight's forage
+const CODEX_SALVAGE := 0.15        # a ship you beat
+const CODEX_FULL_PURSE := 2500
+# (fishing treasure: fishing.gd CODEX_TREASURE)
+
+func _codex_chance(from: String, chance: float, at: Vector2) -> String:
+	if randf() >= chance:
+		return ""
+	var missing: Array = []
+	for id in CodexData.ORDER:
+		if str(CodexData.CODEXES[id]["from"]) == from and not codexes_found.has(id):
+			missing.append(id)
+	if missing.is_empty():
+		return ""
+	var id: String = missing[randi() % missing.size()]
+	_codex_found(id, at)
+	return id
+
+
+func _codex_found(id: String, at: Vector2 = Vector2.ZERO) -> void:
+	if codexes_found.has(id) or not CodexData.CODEXES.has(id):
+		return
+	codexes_found.append(id)
+	sfx("quest")
+	if at != Vector2.ZERO:
+		_flash(at + Vector2(0, -6), Color(0.95, 0.85, 0.5), 1.0)
+	var title: String = str(CodexData.CODEXES[id]["title"])
+	if _flag("perk_library_lore_compendium"):
+		_toast("Codex found: %s. Read it on the datapad's Lore page (%d of %d)." % [title, codexes_found.size(), CodexData.ORDER.size()])
+	else:
+		_toast("Codex found: %s. Owen collects these: he'll want to see it." % title)
+	if codexes_found.size() >= CodexData.HALF:
+		send_mail("owen_codex_half", 1)
+	if codexes_found.size() >= CodexData.ORDER.size() and not _flag("codexes_complete"):
+		story_flags["codexes_complete"] = true
+		_money(CODEX_FULL_PURSE, "Owen's Compendium")
+		send_mail("owen_codex_all", 1)
+
+
 # Chitin-Piercer Traps (Vzz'ket & Rusk's 8, 10 Dec): the creatures with a shell, and each morning what Ix'ali's
 # traps at the cavern gate caught overnight goes in your pack (once the caverns are open).
 const SHELL_DROPS := ["chitin", "glass_carapace"]
@@ -13720,6 +13774,8 @@ func _forage(t: Dictionary) -> void:
 	_toast("+%d %s" % [n, str(ItemData.ITEMS[str(t["name"])]["name"])] if ItemData.ITEMS.has(str(t["name"])) else "Picked")
 	add_skill_xp("foraging", SkillData.XP["forage"])
 	_sync_forage()
+	if _in_everlight():
+		_codex_chance("everlight", CODEX_FORAGE, t["pos"])
 
 
 # Forage lies on the ground as its item's icon, gone once picked until the next day.
@@ -14450,6 +14506,7 @@ func _cache_finds(at: Vector2) -> void:
 		_pop_item(f, at + Vector2(randf_range(-6, 6), -14))
 		said.append("%d %s" % [int(finds[f]), _item_name(f).to_lower()])
 	_toast("Inside the cache: %s" % ", ".join(said))
+	_codex_chance("glare" if cav_floor > SUN_BASE else "cavern", CODEX_CACHE, at)
 	if finds.has("precursor_shard"):
 		sfx("quest")
 	else:
