@@ -81,6 +81,9 @@ const PATRONS := {
 	# code, art and sound are kept for later: put its line back to bring it in.)
 	#"moonhare": ["Moon Hare", "Each win in a row adds x0.5 to your wins. A loss starts it over.", 7, false],
 	"echo": ["Echo Bell", "Copies the patron to its right.", 8, false],
+	# (Zachary, 10 Dec: "something like reflecting pool, rare card after beating the next dealer, sell or remove to
+	# duplicate another patron", like Balatro's Invisible Joker)
+	"pool": ["Reflecting Pool", "Rare. Once you've beaten the next dealer, sell it or bin it to copy one of your other patrons at random.", 6, false],
 	"horn": ["Hunt Horn", "Each dealer you've beaten adds x0.2 to your wins. Every dealer sits down with half again as much gold.", 6, true],
 	"fetch": ["The Fetch", "Each round, a shadow copy of your rightmost charm (it takes no slot). Every charm costs 2 gold to use.", 6, true],
 }
@@ -352,6 +355,7 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
 var moon_run := 0               # the Moon Hare: wins in a row
+var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
 var held: Array = []            # {"id": charm id, "dark": a shadow copy from the Fetch, which takes no slot}
 var armed := -1                 # the slot whose charm is waiting for you to pick a card in your hand
 var peeked := false
@@ -512,6 +516,7 @@ func _fresh_run() -> void:
 	held.clear()
 	armed = -1
 	moon_run = 0
+	pool_at = -1
 	games_played = 0
 	peak_gold = START_GOLD
 	best_win = 0
@@ -572,7 +577,7 @@ func has(p: String) -> bool:
 # How many of a patron are working for you: your own, and every Echo Bell copying it (the patron to a bell's right;
 # a bell beside a bell copies whatever that one copies). Effects that add up count each one.
 func _n(p: String) -> int:
-	var n := 1 if patrons.has(p) and p != hag_took else 0
+	var n: int = patrons.count(p) - (1 if p == hag_took and patrons.has(p) else 0)
 	for i in patrons.size():
 		if patrons[i] != "echo" or hag_took == "echo":
 			continue
@@ -3084,10 +3089,42 @@ func _reroll_price() -> int:
 	return ceili(price / 2.0) if has("weasel") else price
 
 
+func _seat_patron(id: String) -> void:
+	patrons.append(id)
+	if id == "pool":
+		pool_at = rounds_done
+
+
+func _pool_ready() -> bool:
+	return pool_at >= 0 and rounds_done > pool_at
+
+
+# The Reflecting Pool, sold or thrown away once it's ready: one of your other patrons, at random, doubled.
+func _pool_reflects() -> void:
+	var ready := _pool_ready()
+	pool_at = -1
+	if not ready:
+		return
+	var pool: Array = []
+	for p in patrons:
+		if p != "pool":
+			pool.append(p)
+	if pool.is_empty():
+		return
+	var twin := str(pool[_rand(pool.size())])
+	patrons.append(twin)
+	seat_pop[twin] = clock
+	message = "The pool reflects your %s: now there are two." % PATRONS[twin][0]
+	host.sfx("gt_pt_pool", 1.0, -2.0)
+	_chimes([twin], 0.6)
+
+
 func _unowned() -> Array:
 	var out: Array = []
 	for id in PATRONS:
 		if not patrons.has(id):
+			if id == "pool" and rng.randf() > 0.2:
+				continue                 # the Reflecting Pool is rare: offered one time in five
 			out.append(id)
 	return out
 
@@ -3129,7 +3166,7 @@ func _buy(i: int) -> void:
 	item["sold"] = true
 	host.sfx("gt_buy")
 	if str(item["kind"]) == "patron":
-		patrons.append(str(item["id"]))
+		_seat_patron(str(item["id"]))
 		_chimes([str(item["id"])], 0.18)          # it says hello
 	elif str(item["kind"]) == "wager":
 		wagers.append(str(item["id"]))
@@ -3169,7 +3206,7 @@ func _pack_pick(i: int) -> void:
 	pack_choices.remove_at(i)
 	pack_left -= 1
 	if o.begins_with("patron/"):
-		patrons.append(o.substr(7))
+		_seat_patron(o.substr(7))
 		host.sfx("gt_buy")
 		_resume()
 	elif o.begins_with("spell/"):
@@ -3196,8 +3233,11 @@ func _sell() -> void:
 		var k := sell_what.substr(5).to_int()
 		if k < patrons.size():
 			_undark("patron/" + str(patrons[k]))
+			var gone := str(patrons[k])
 			patrons.remove_at(k)
 			gold += SELL_PATRON
+			if gone == "pool":
+				_pool_reflects()
 	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
 		_forget(sell_what.substr(6))
 		gold += SELL_SPELL
@@ -3947,7 +3987,10 @@ func drop(id: String, at: Vector2) -> void:
 		_undark("patron/" + str(patrons[k]))
 		if hag_took == str(patrons[k]):
 			hag_took = ""
+		var gone := str(patrons[k])
 		patrons.remove_at(k)
+		if gone == "pool":
+			_pool_reflects()
 	elif id.begins_with("held/"):
 		var k := id.substr(5).to_int()
 		what = str(CHARMS[str(held[k]["id"])][0])
@@ -4645,14 +4688,18 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	if id == hag_took:
 		cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.75))
 		host.txt_c(r.get_center().x, r.position.y + 18, "TAKEN", "micro", host.RED)
+	if id == "pool":
+		var ready := _pool_ready()
+		host.txt_c(r.get_center().x, r.position.y + 12, "READY" if ready else "WAIT", "micro", Color("#c8f0ff", 0.6 + 0.4 * sin(clock * 4.0)) if ready else host.MUTED)
 	if host.hover == seat_id:
-		tip = "%s: %s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else ""]
+		tip = "%s: %s%s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else "",
+			("  READY: sell it or bin it now." if _pool_ready() else "  Not yet: beat the next dealer first.") if id == "pool" else ""]
 
 
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()

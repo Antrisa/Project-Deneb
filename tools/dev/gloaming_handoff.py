@@ -76,6 +76,7 @@ PATRONS = {
     "moonhare": "a pale silver hare's face, long ears, under a faceted crescent moon, soft moonlight",
     "echo": "a faceted silver-gold bell ringing, its sound drawn as nested pale-blue diamonds spreading out",
     "horn": "a curled hunting horn bound with gold bands and a red cord, a cold moon behind it (a Fae bargain: red ground)",
+    "pool": "a still faceted pool in a ring of grey stones, a gold fae star above it and its pale reflection in the water",
     "fetch": "the Fetch, a fae double: a pale face and, beside it, the same face in purple shadow with glowing eyes (a Fae bargain: red ground)",
 }
 SPELLS = {

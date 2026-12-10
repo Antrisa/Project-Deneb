@@ -384,6 +384,17 @@ def horn(p):
     p.rect(3, 19, 5, 22, dim(base, 0.3))                                                           # mouthpiece
 
 
+def pool(p):
+    """The Reflecting Pool: a still, faceted pool in a ring of stones, a fae star mirrored in it."""
+    p.poly([(3, 15), (8, 10), (22, 10), (27, 15), (22, 21), (8, 21)], "#6a6478")                  # stones
+    p.poly([(5, 15), (9, 12), (21, 12), (25, 15), (21, 19), (9, 19)], "#2a6a9a")                   # water
+    p.poly([(5, 15), (9, 12), (21, 12), (15, 14), (9, 16)], "#5aa8d8")
+    p.poly([(15, 2), (16, 5), (19, 6), (16, 7), (15, 10), (14, 7), (11, 6), (14, 5)], "#fff2c4")   # the star above
+    p.poly([(15, 13), (16, 15), (18, 15.5), (16, 16), (15, 18), (14, 16), (12, 15.5), (14, 15)], "#c8f0ff")   # ... and below
+    for x, y in ((8, 11), (22, 11), (4, 16), (26, 16), (9, 20), (21, 20)):
+        p.px(x, y, "#8a8498")
+
+
 def fetch(p):
     """The Fetch: your double. A pale face, and beside it the same face in shadow, its eyes alight."""
     for ox, skin, hair, eye in ((-5, "#e8dcc8", "#5a4a3a", "#150f24"), (6, "#3a2a5a", "#1a1030", "#d070ff")):
@@ -397,7 +408,7 @@ PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
            ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1),
-           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1)]
+           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1), ("pool", pool, 0)]
 GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
            "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422"),}
 
