@@ -372,6 +372,51 @@ const LETTERS := {
 		"sign": "Tar'Besh",
 		"gift": {"void_sapphire": 1},
 	},
+	# The Mineralogy cases (10 Dec): at 5, 10 and 15 gems and minerals on show, and all of them (main.gd _mineral_thanks)
+	"tarbesh_minerals_5": {
+		"from": "Tar'Besh",
+		"title": "Five stones",
+		"body": [
+			"Friend,",
+			"Five stones in the Mineralogy cases. The Zaa'sh say a stone is a prayer the world said slowly. I am inclined to agree.",
+			"Job brought me this cluster years ago and I never found it a case. It belongs with you now. Set it wherever the light is good.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"geode_cluster": 1},
+	},
+	"tarbesh_minerals_10": {
+		"from": "Tar'Besh",
+		"title": "Ten stones",
+		"body": [
+			"Friend,",
+			"Ten. Owen has started bringing the children to the middle of the hall to name the colours. They are wrong about most of them, loudly.",
+			"Here is a crystal spire from the deep caverns. It hums if you stand close enough. I have decided not to find that alarming.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"crystal_spire": 1},
+	},
+	"tarbesh_minerals_15": {
+		"from": "Tar'Besh",
+		"title": "Fifteen stones",
+		"body": [
+			"Friend,",
+			"Fifteen. I catch myself straightening the cases at night, which is the first sign of a curator who is happy.",
+			"This piece fell on the moon long before the station did. It came a very long way to sit still. I think you should have it.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"meteorite_chunk": 1},
+	},
+	"tarbesh_minerals_all": {
+		"from": "Tar'Besh",
+		"title": "Every stone",
+		"body": [
+			"Friend,",
+			"Every stone this moon has shown us is in a case. I have walked the hall three times today just to look.",
+			"The Assembly once told me the stars were silent. They were wrong, and so were the rocks. Thank you for letting them speak.",
+			"I sent the museum's thanks to your account. Spend it on something that makes you happy, and tell me what it was.",
+		],
+		"sign": "Tar'Besh, curator",
+	},
 	"tarbesh_letter": {
 		"from": "Tar'Besh",
 		"title": "A better letter",

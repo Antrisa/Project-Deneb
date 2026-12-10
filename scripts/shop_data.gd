@@ -71,6 +71,11 @@ const VALUE := {
 	"moon_carp": 40, "ghost_koi": 160, "blind_cavefish": 45, "lantern_eel": 190,
 	"abyssal_king_crab": 320, "ancient_coelacanth": 800, "dusk_trout": 40, "twilight_perch": 45, "moonscale_char": 95,
 	"duskfin": 450,
+	# the crafted rings (10 Dec): a quarter more than what goes into them
+	"agate_ring": 70, "olivine_ring": 85, "jasper_ring": 80, "anorthosite_ring": 60, "ilmenite_ring": 130,
+	"bead_ring": 170, "basalt_ring": 130, "selenite_ring": 175, "moon_opal_ring": 190, "spinel_ring": 225,
+	"garnet_ring": 225, "fire_opal_ring": 220, "tranquil_ring": 250, "void_sapphire_ring": 250, "armalcolite_ring": 225,
+	"pearl_ring": 860, "sunstone_ring": 1090, "sun_garnet_ring": 1160, "dawn_ring": 1360,
 }
 
 # Who pays full value for what. Bram is the general dealer: he buys anything in VALUE, at BRAM_RATE.
@@ -311,10 +316,42 @@ const WEAR := {
 	"hard_hat": ["head", 1], "padded_vest": ["armor", 2], "work_boots": ["boots", 1],
 	"survey_boots": ["boots", 1], "survey_armour": ["armor", 3], "leech_ring": ["ring", 0],     # the mine's caches
 	"glare_visor": ["head", 2], "sunstride_boots": ["boots", 2], "sunfire_ring": ["ring", 0], "precursor_plate": ["armor", 5],  # the Glare's
+	# the crafted rings (10 Dec): defence where they give it, their other effects in RING_EFFECTS
+	"agate_ring": ["ring", 1], "olivine_ring": ["ring", 0], "jasper_ring": ["ring", 0], "anorthosite_ring": ["ring", 0],
+	"ilmenite_ring": ["ring", 0], "bead_ring": ["ring", 0], "basalt_ring": ["ring", 2], "selenite_ring": ["ring", 0],
+	"moon_opal_ring": ["ring", 0], "spinel_ring": ["ring", 0], "garnet_ring": ["ring", 0],
+	"fire_opal_ring": ["ring", 0], "tranquil_ring": ["ring", 0], "void_sapphire_ring": ["ring", 0],
+	"armalcolite_ring": ["ring", 0], "pearl_ring": ["ring", 0], "sunstone_ring": ["ring", 0],
+	"sun_garnet_ring": ["ring", 0], "dawn_ring": ["ring", 1],
 	"knit_cap": ["hat", 0], "woven_scarf": ["hat", 0],
 	"work_shirt": ["outfit", 0], "woven_shawl": ["outfit", 0], "station_coat": ["outfit", 0], "silk_coat": ["outfit", 0],
 }
 
+
+# What a crafted ring does besides defence (10 Dec), read through main.gd ring_bonus(key). Keys: farm, forage,
+# mine_extra (added to the skills' extra-piece chances), mine_energy (share of cutting energy saved), geode and
+# treasure (more often by that share), xp (skill XP), fish (dial zones wider), speed (walking), hp (hearts), blade
+# (damage), energy (bar length), gem_ship (gems and minerals ship for more), gift (friendship from gifts). Two rings
+# with the same effect add up; two of the same ring count twice.
+const RING_EFFECTS := {
+	"olivine_ring": {"farm": 0.1},
+	"jasper_ring": {"forage": 0.1},
+	"anorthosite_ring": {"mine_energy": 0.1},
+	"ilmenite_ring": {"geode": 0.5},
+	"bead_ring": {"treasure": 1.0},
+	"selenite_ring": {"xp": 0.1},
+	"moon_opal_ring": {"fish": 0.1},
+	"spinel_ring": {"speed": 0.08},
+	"garnet_ring": {"hp": 1},
+	"fire_opal_ring": {"blade": 1},
+	"tranquil_ring": {"energy": 30},
+	"void_sapphire_ring": {"mine_extra": 0.15},
+	"armalcolite_ring": {"gem_ship": 0.2},
+	"pearl_ring": {"gift": 0.2},
+	"sunstone_ring": {"mine_energy": 0.25},
+	"sun_garnet_ring": {"hp": 2},
+	"dawn_ring": {"hp": 1, "speed": 0.08, "xp": 0.1},
+}
 
 static func value(item: String) -> int:
 	return int(VALUE.get(item, 0))

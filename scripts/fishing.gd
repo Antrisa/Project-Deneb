@@ -271,7 +271,7 @@ func _bite() -> void:
 
 
 func _pick_fish() -> String:
-	if randf() < TREASURE_CHANCE * (3.0 if main.has_perk("treasure_hunter") else 1.0):
+	if randf() < TREASURE_CHANCE * (3.0 if main.has_perk("treasure_hunter") else 1.0) * (1.0 + main.ring_bonus("treasure")):
 		return TREASURE
 	if randf() < JUNK_CHANCE * (float(bait_used[3]) if not bait_used.is_empty() else 1.0):
 		return JUNK[water]
@@ -340,7 +340,7 @@ func _start_reel() -> void:
 	var d: Array = DIAL[clampi(fight, 1, 5)]
 	var gear: Array = RODS.get(rod, RODS["fishing_rod"])
 	var skill: float = 1.0 + main.skill_level("fishing") * 0.03     # the Fishing skill (skill_data.gd)
-	skill += (0.10 if main.has_perk("steady_rod") else 0.0) + (0.10 if main.has_perk("patient") else 0.0)
+	skill += (0.10 if main.has_perk("steady_rod") else 0.0) + (0.10 if main.has_perk("patient") else 0.0) + main.ring_bonus("fish")
 	greens_needed = int(d[0])
 	green_w = float(d[1]) * float(gear[0]) * skill
 	yellow_w = float(d[2]) * float(gear[0]) * skill

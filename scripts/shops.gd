@@ -431,6 +431,7 @@ const THRIFTY_CHANCE := 0.15
 func maybe_geode(area: String) -> void:
 	var chance: float = ShopData.GEODE_CHANCE * (1.5 if world._flag("perk_bedrock_strength") else 1.0)   # Job's 8
 	chance *= (2.0 if world.has_perk("geologist") else 1.0) * (2.0 if world.has_perk("excavator") else 1.0)
+	chance *= 1.0 + world.ring_bonus("geode")      # the ilmenite ring (10 Dec)
 	if (area == "mine" or area == "tunnels") and _rng.randf() < chance:
 		world._give("geode", 1)
 		world._toast("A geode fell out of the rock! Job cracks them open.")

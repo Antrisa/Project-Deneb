@@ -252,6 +252,12 @@ def build(g):
                 spot = museum.near('case_empty', cx_ + 1, base + .5, title)
                 assert spot, ('museum case', gname, cx_, base)
                 slots.append([spot[0], spot[1], gname, title if filled else '', icon_])
+    # Mineralogy (10 Dec): eight more cases down the middle of the hall, north and south of the atrium, for the gems
+    # and minerals (ItemData.MINERALS). Set by tile, in pairs either side of the centre line; all start empty.
+    mineral_cases = [(24, 9), (28, 9), (35, 9), (39, 9), (24, 31), (28, 31), (35, 31), (39, 31)]
+    for mx, my in mineral_cases:
+        museum.prop('case_empty', mx, my, 'Empty display')
+        slots.append([mx, my, 'Mineralogy', '', ''])
     for gx, gy in ((23.5, 8.5), (42.5, 8.5), (23.5, 34.5), (42.5, 34.5)):
         museum.near('terminal', gx, gy, 'Audio guide')
     museum.near('flowers', 33.0, 7.5, 'Museum flower bed', 'inspect', 'Inspect'); museum.near('flowers', 33.0, 36.0, 'Museum flower bed', 'inspect', 'Inspect')
@@ -260,7 +266,8 @@ def build(g):
     museum.prop('bed', 41, 41, 'Day bed', None); museum.prop('wardrobe', 48, 41, 'Curator\'s wardrobe', None)   # he sleeps at home now (Residences C)
     museum.near('books', 42, 46.5, "Tar'Besh's books"); museum.near('plants', 48.5, 46.5, 'Prayer garden', 'inspect', 'Inspect')
     museum.t.zones += [["Tar'Besh's museum", X0, Y0, X1, Y1], ["Curator's rest room", 41, 41, 50, 46]] + \
-        [[gname, cols[0] - 1, rows[0] - 3, cols[-1] + 2, rows[1] + 1] for gname, cols, rows in galleries]
+        [[gname, cols[0] - 1, rows[0] - 3, cols[-1] + 2, rows[1] + 1] for gname, cols, rows in galleries] + \
+        [['Mineralogy', 23, 7, 42, 11], ['Mineralogy', 23, 29, 42, 33]]
 
     # ================================================================== sanctum: the Precursor Sanctum
     # Laid out again on 30 Nov for the scene where the Custodians first speak. Zachary: "the map here needs redone

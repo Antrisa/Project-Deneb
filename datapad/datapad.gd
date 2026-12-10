@@ -1167,6 +1167,7 @@ func _recipe_indices() -> Array:
 	for i in recipes.size():
 		if recipe_filter=="Pocket" and recipes[i][4]!="Pocket":continue
 		if recipe_filter=="Ready" and craft_costs(i).is_empty():continue
+		if (recipe_filter=="Decor" or recipe_filter=="Rings") and (recipes[i].size()<7 or str(recipes[i][6])!=recipe_filter):continue
 		result.append(i)
 	return result
 
@@ -2435,7 +2436,7 @@ func _craft() -> void:
 	_txt(66,96,"Crafting","title")
 	# the filters, right of the title
 	var fx:=700
-	for group in ["Ready","Pocket","All"]:
+	for group in ["Ready","Pocket","Decor","Rings","All"]:
 		var fw:=_width(group,"label")+25
 		fx-=fw
 		_btn("recipe_filter/"+group,fx,102,fw,21,group,recipe_filter==group)

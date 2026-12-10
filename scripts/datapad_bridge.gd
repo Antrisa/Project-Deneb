@@ -473,7 +473,10 @@ func _recipes() -> Array:
 		var station: String = str(recipe.get("station", "Pocket"))
 		if recipe.has("learn") and not world._flag(str(recipe["learn"])):
 			station = "Learn from " + str(recipe.get("teacher", "someone"))     # not taught yet (Tobbin's 8)
-		out.append([str(recipe["makes"]), first, int(needs[first]), int(recipe["n"]), station, needs.duplicate()])
+		# its group, for the Crafting page's filters (10 Dec: with the decorations and rings there are 150 recipes)
+		var info: Dictionary = ItemData.ITEMS.get(str(recipe["makes"]), {})
+		var group: String = "Rings" if str(info.get("wear", "")) == "ring" else ("Decor" if bool(info.get("decor", false)) else "")
+		out.append([str(recipe["makes"]), first, int(needs[first]), int(recipe["n"]), station, needs.duplicate(), group])
 	return out
 
 

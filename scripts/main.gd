@@ -2651,6 +2651,8 @@ func _try_gift(who: String) -> bool:
 		return false
 	var tier: String = GiftData.taste(who, item, ItemData.ITEMS)
 	var pts: int = int(GiftData.POINTS[tier]) * (GiftData.BIRTHDAY_TIMES if birthday else 1)
+	if pts > 0:
+		pts = roundi(pts * (1.0 + ring_bonus("gift")))     # the gloam pearl ring (10 Dec)
 	_give(item, -1)
 	st["gift_day"] = day
 	if not birthday:
@@ -3806,7 +3808,7 @@ func _talk(who: String) -> void:
 		pass
 	elif who == "Tar'Besh" and _oath_crest_due():
 		_offer_oath_crest()
-	elif who == "Tar'Besh" and _first_relic() != "":
+	elif who == "Tar'Besh" and _first_relic(current_area != "museum") != "":
 		_offer_relic("Tar'Besh")
 	elif who == "Tikka" and repair_stage < REPAIRS.size() and not _at_workplace(who):
 		_tikka_repair()
@@ -8217,7 +8219,16 @@ const WELL_FED_ENERGY := 30
 
 
 func _max_energy() -> int:
-	return MAX_ENERGY + (WELL_FED_ENERGY if _flag("perk_well_fed") else 0)
+	return MAX_ENERGY + (WELL_FED_ENERGY if _flag("perk_well_fed") else 0) + int(ring_bonus("energy"))
+
+
+# The crafted rings' effects (10 Dec, ShopData.RING_EFFECTS): the sum of `key` over the two Ring slots.
+func ring_bonus(key: String) -> float:
+	var total := 0.0
+	for slot in shops.wearing:
+		var fx: Dictionary = ShopData.RING_EFFECTS.get(str(shops.wearing[slot]), {})
+		total += float(fx.get(key, 0.0))
+	return total
 
 
 # Quill's 8, Guardian Medic: two more hearts of health (and collapsing costs nothing, in _collapse).
@@ -8226,7 +8237,8 @@ const GUARDIAN_HP := 2
 
 func _max_hp() -> int:
 	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0) + skill_level("combat") / 2 \
-			+ (2 if has_perk("tough") else 0) + (3 if has_perk("survivor") else 0)   # a heart every second Combat level
+			+ (2 if has_perk("tough") else 0) + (3 if has_perk("survivor") else 0) \
+			+ int(ring_bonus("hp"))   # a heart every second Combat level; the garnet rings (10 Dec)
 
 
 # Job's 8, Bedrock Strength: mining costs a fifth less energy. Energy is whole points, so the fifth saved on each
@@ -8236,7 +8248,8 @@ var _mining_saved := 0.0
 
 func _mining_energy() -> int:
 	var cost: int = shops.tool_energy(CUT_ENERGY)
-	var save: float = (0.2 if _flag("perk_bedrock_strength") else 0.0) + (0.25 if has_perk("steady_hands") else 0.0)
+	var save: float = (0.2 if _flag("perk_bedrock_strength") else 0.0) + (0.25 if has_perk("steady_hands") else 0.0) \
+			+ ring_bonus("mine_energy")      # the anorthosite and sunstone rings (10 Dec)
 	if save > 0.0:
 		_mining_saved += cost * save
 		if _mining_saved >= 1.0:
@@ -9207,6 +9220,7 @@ func _blade_damage(kind: String) -> int:
 	var dmg: int = int(ItemData.ITEMS.get(kind, {}).get("damage", WEAPON_DAMAGE))
 	if shops.wearing.values().has("sunfire_ring"):
 		dmg += 1                         # the leg-15 cache's ring (9 Dec)
+	dmg += int(ring_bonus("blade"))      # the fire opal ring (10 Dec)
 	return dmg
 
 
@@ -9727,6 +9741,7 @@ func _process(delta: float) -> void:
 		player.gear_mult = 1.1 if shops.wearing.values().has("survey_boots") else 1.0    # sprung soles (2 Dec)
 		if shops.wearing.values().has("sunstride_boots"):
 			player.gear_mult = 7.0 / 6.0     # the leg-10 cache's boots: a sixth faster (9 Dec)
+		player.gear_mult *= 1.0 + ring_bonus("speed")     # the spinel and dawn rings (10 Dec)
 
 		# Lifts, the airlock and the mine ramp: step on the pad to travel.
 		var here: Dictionary = warps[current_area]
@@ -11526,15 +11541,16 @@ func _apply_prop_season() -> void:
 # The relic to start with: the one selected on the hotbar, or the first in the bag, or "".
 func _relic_to_place() -> String:
 	var held: String = slots[selected] if selected < slots.size() else ""
-	if held != "" and ItemData.ITEMS.has(held) and ItemData.ITEMS[held].has("relic") and _count(held) > 0 and not museum_has(held):
+	if held != "" and ItemData.museum_piece(held) and _count(held) > 0 and not museum_has(held):
 		return held
 	return _first_relic()
 
 
-# A relic you carry that isn't on show yet (one of each in the museum, as in Stardew: 30 Nov, Zachary found two
-# raider's compasses in the cases).
-func _first_relic() -> String:
-	for id in ItemData.relics():
+# A relic, gem or mineral you carry that isn't on show yet (one of each in the museum, as in Stardew: 30 Nov,
+# Zachary found two raider's compasses in the cases). relics_only: just the relics (Tar'Besh only stops you to
+# ask about a gem in his own museum, so carrying quartz about doesn't keep turning every chat into a donation).
+func _first_relic(relics_only := false) -> String:
+	for id in (ItemData.relics() if relics_only else ItemData.museum_pieces()):
 		if _count(id) > 0 and not museum_has(id):
 			return id
 	return ""
@@ -11560,19 +11576,23 @@ func _museum_dedupe() -> void:
 
 # Tar'Besh (or his desk) offers the placing view.
 func _offer_relic(speaker: String) -> void:
-	var have: String = _first_relic()
+	var have: String = _first_relic(current_area != "museum")
 	if current_area != "museum":
 		_say(speaker, ["[happy] Is that a %s? Bring it to the museum and find me there. Or leave it at my desk." % str(ItemData.ITEMS[have]["name"]).to_lower()])
 		return
 	var lines: Array
 	if speaker == "Tar'Besh":
 		_tarbesh_gesture("invite_donation")
-		lines = ["[happy] Is that... a %s? Where did you find it? No, tell me later." % str(ItemData.ITEMS[have]["name"]).to_lower(),
-			"Choose a case for it yourself. Group things however you like; I trust your eye."]
+		if ItemData.MINERALS.has(have):
+			lines = ["[happy] Is that %s in your pack? The rock remembers what the moon was before any of us." % str(ItemData.ITEMS[have]["name"]).to_lower(),
+				"The Mineralogy cases are down the middle of the hall. Choose one for it yourself; I trust your eye."]
+		else:
+			lines = ["[happy] Is that... a %s? Where did you find it? No, tell me later." % str(ItemData.ITEMS[have]["name"]).to_lower(),
+				"Choose a case for it yourself. Group things however you like; I trust your eye."]
 	elif have != "":
 		lines = ["Tar'Besh isn't here. A card on the desk says: DONATIONS: choose any empty case and place your find inside."]
 	else:
-		lines = ["Tar'Besh's desk. A card says: DONORS MAY ARRANGE THEIR OWN PIECES.", "Move the relics you've given?"]
+		lines = ["Tar'Besh's desk. A card says: DONORS MAY ARRANGE THEIR OWN PIECES.", "Move the pieces you've given?"]
 	_say(speaker, lines, Callable(self, "_open_museum_view"), "Choose a case" if have != "" else "Arrange")
 
 
@@ -11590,7 +11610,7 @@ func museum_place(id: String, slot: int) -> void:
 		return
 	_give(id, -1)
 	museum_gifts[str(slot)] = id
-	show_exhibit(slot, str(ItemData.ITEMS[id]["relic"]))
+	show_exhibit(slot, ItemData.museum_picture(id))
 	sfx("museum_place")
 	_museum_thanks()
 
@@ -11605,8 +11625,13 @@ var museum_thanked: Array = []     # the counts already thanked (5, 10...), save
 
 
 func _museum_thanks() -> void:
+	_mineral_thanks()
+	var relic_count := 0
+	for key in museum_gifts:
+		if ItemData.ITEMS.has(str(museum_gifts[key])) and ItemData.ITEMS[str(museum_gifts[key])].has("relic"):
+			relic_count += 1
 	var m := MUSEUM_STEP
-	while m <= museum_gifts.size():
+	while m <= relic_count:
 		if not museum_thanked.has(m):
 			museum_thanked.append(m)
 			var k: int = m / MUSEUM_STEP - 1
@@ -11622,6 +11647,36 @@ func _museum_thanks() -> void:
 			elif m == 10:
 				send_mail("tarbesh_museum_10", 1)
 		m += MUSEUM_STEP
+
+
+# The Mineralogy cases' thanks (10 Dec): at 5, 10 and 15 gems and minerals on show Tar'Besh writes with one of the
+# rare decorations nobody sells (a geode cluster, a crystal spire, a meteorite chunk); with every one of them on show,
+# 2500 scrip. Kept in museum_thanked as "m5", "m10"... so they never mix with the relic counts.
+const MINERAL_STEPS := [5, 10, 15]
+const MINERAL_ALL_SCRIP := 2500
+
+
+func _mineral_thanks() -> void:
+	var n := 0
+	for key in museum_gifts:
+		if ItemData.MINERALS.has(str(museum_gifts[key])):
+			n += 1
+	for at in MINERAL_STEPS:
+		var mark: String = "m%d" % int(at)
+		if n >= int(at) and not museum_thanked.has(mark):
+			museum_thanked.append(mark)
+			sfx("quest")
+			_toast("Tar'Besh: %d gems and minerals on show. He'll write." % int(at))
+			match int(at):
+				5: send_mail("tarbesh_minerals_5", 1)
+				10: send_mail("tarbesh_minerals_10", 1)
+				15: send_mail("tarbesh_minerals_15", 1)
+	if n >= ItemData.MINERALS.size() and not museum_thanked.has("m_all"):
+		museum_thanked.append("m_all")
+		_money(MINERAL_ALL_SCRIP, "The museum's thanks")
+		sfx("quest")
+		_toast("Tar'Besh: every mineral the moon has shown us, on show. +%d scrip" % MINERAL_ALL_SCRIP)
+		send_mail("tarbesh_minerals_all", 1)
 
 
 func museum_take(slot: int) -> void:
@@ -11648,7 +11703,7 @@ func _show_museum_gifts() -> void:
 	for key in museum_gifts:
 		var id: String = str(museum_gifts[key])
 		if ItemData.ITEMS.has(id):
-			show_exhibit(int(key), str(ItemData.ITEMS[id]["relic"]))
+			show_exhibit(int(key), ItemData.museum_picture(id))
 
 
 # The museum case whose Look spot is at `at` (THINGS puts it at the case's tile + (16, 24)), or -1.
@@ -12567,6 +12622,7 @@ func skill_level(skill: String) -> int:
 func add_skill_xp(skill: String, amount: int) -> void:
 	if amount <= 0 or not SkillData.SKILLS.has(skill):
 		return
+	amount = maxi(amount, roundi(amount * (1.0 + ring_bonus("xp"))))     # the selenite and dawn rings (10 Dec)
 	var before := skill_level(skill)
 	skill_xp[skill] = int(skill_xp.get(skill, 0)) + amount
 	var after := skill_level(skill)
@@ -12586,9 +12642,9 @@ func _skill_perk_line(skill: String, lvl: int) -> String:
 func _skill_extra(skill: String) -> bool:
 	var chance: float = skill_level(skill) * SkillData.CHANCE_PER_LEVEL
 	match skill:
-		"farming": chance += (0.10 if has_perk("gardener") else 0.0) + (0.15 if has_perk("green_thumb") else 0.0)
-		"mining": chance += 0.10 if has_perk("prospector") else 0.0
-		"foraging": chance += (0.10 if has_perk("gatherer") else 0.0) + (0.25 if has_perk("abundance") else 0.0)
+		"farming": chance += (0.10 if has_perk("gardener") else 0.0) + (0.15 if has_perk("green_thumb") else 0.0) + ring_bonus("farm")
+		"mining": chance += (0.10 if has_perk("prospector") else 0.0) + ring_bonus("mine_extra")
+		"foraging": chance += (0.10 if has_perk("gatherer") else 0.0) + (0.25 if has_perk("abundance") else 0.0) + ring_bonus("forage")
 	return randf() < chance
 
 
@@ -12652,6 +12708,8 @@ func ship_each(item: String) -> int:
 		bonus += 0.50
 	if has_perk("gemologist") and item in ShopData.BUYS.get("Job", []):
 		bonus += 0.30
+	if item in ShopData.BUYS.get("Job", []):
+		bonus += ring_bonus("gem_ship")          # the armalcolite ring (10 Dec)
 	if cat == "Foraging" and not item in ["hardwood", "resin"]:
 		bonus += 0.40 if has_perk("botanist") else 0.0
 	if has_perk("woodworker") and item in ["hardwood", "resin", "real_wood"]:
