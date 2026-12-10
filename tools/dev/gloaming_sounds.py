@@ -370,15 +370,9 @@ def patron_sounds():
     o["pt_hobgoblin"] = mix(0.6, (wood(160, 0.2), 0.0, 1.0), (wood(140, 0.2), 0.12, 0.9), (wood(190, 0.15), 0.24, 0.8))
     o["pt_jay"] = mix(0.5, (chirp(2200, 1600, 0.1), 0.0, 0.9), (chirp(2300, 1700, 0.1), 0.13, 0.8))
     o["pt_weasel"] = mix(0.5, *[(chirp(2800, 2400, 0.03), 0.04 * k, 0.6) for k in range(5)])
-    # the second batch (10 Dec)
-    splash = lambda: lowpass(highpass(noise(0.25), 0.2), 0.5) * np.exp(-14 * t_of(0.25))
-    o["pt_salmon"] = mix(0.8, (splash(), 0.0, 0.8), (bell(hz(88), 0.5, 5.0), 0.1, 0.6), (bell(hz(95), 0.5, 5.0), 0.18, 0.5))
-    o["pt_badger"] = mix(0.6, (wood(120, 0.15), 0.0, 1.0), (lowpass(noise(0.1), 0.15) * np.exp(-30 * t_of(0.1)), 0.08, 0.8), (wood(150, 0.15), 0.18, 0.9))
-    o["pt_nightingale"] = mix(0.7, *[(chirp(2600 + 500 * (k % 3), 3400 + 300 * (k % 2), 0.04), 0.05 * k, 0.7) for k in range(8)], (bell(hz(96), 0.3, 8.0), 0.42, 0.4))
-    o["pt_heron"] = mix(0.6, (buzz(170, 0.2, 40), 0.0, 0.7), (splash(), 0.2, 0.5))
-    o["pt_selkie"] = mix(0.9, (splash(), 0.0, 0.6), (glide_tone(hz(74), hz(81), 0.5, 2, 2.0) * np.sin(np.pi * t_of(0.5) / 0.5), 0.1, 0.6))
-    o["pt_leannan"] = mix(0.9, (glide_tone(hz(72), hz(79), 0.7, 2, 1.5) * np.sin(np.pi * t_of(0.7) / 0.7), 0.0, 0.5),
-                          (bell(hz(84), 0.6, 4.0), 0.25, 0.4), (bell(hz(88), 0.6, 4.0), 0.32, 0.35), (bell(hz(91), 0.6, 4.0), 0.4, 0.3))
+    # the charm patrons (10 Dec): the bowerbird's clicks and a trinket's chime; the Fetch, a voice and its echo, lower
+    o["pt_bowerbird"] = mix(0.6, *[(wood(900 + 120 * k, 0.05), 0.05 * k, 0.6) for k in range(4)], (bell(hz(93), 0.4, 6.0), 0.22, 0.6), (clink(3400, 0.1), 0.24, 0.5))
+    o["pt_fetch"] = mix(1.0, (glide_tone(hz(76), hz(72), 0.4, 3, 3.0), 0.0, 0.6), (glide_tone(hz(64), hz(60), 0.5, 3, 2.5), 0.22, 0.6), (shimmer(0.4, 80, 64, 8, 61), 0.2, 0.3))
     return {k: (hall(v, 0.9, 0.22), 0.5) for k, v in o.items()}
 
 
@@ -565,7 +559,7 @@ def crack():
     return hall(x, 1.2, 0.3, 11)
 
 
-NEW_ITEMS = ["sp_swap", "sp_hush", "sp_goldleaf", "pt_salmon", "pt_badger", "pt_nightingale", "pt_heron", "pt_selkie", "pt_leannan"]
+NEW_ITEMS = ["pt_bowerbird", "pt_fetch"]
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "items":
     allsnd = {}
