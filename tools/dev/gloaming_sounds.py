@@ -379,6 +379,10 @@ def option_sounds():
     o["op_insure"] = mix(0.8, (bell(hz(69), 0.6, 4.0), 0.0, 0.6), (swish(0.4, 0.02, 0.1, 0.4), 0.0, 1.0))
     o["op_gem_on"] = mix(0.4, (clink(3400, 0.05), 0.0, 0.7), (bell(hz(91), 0.25, 9.0), 0.02, 0.6))
     o["op_gem_off"] = mix(0.3, (clink(2200, 0.05), 0.0, 0.6), (wood(300, 0.08), 0.01, 0.4))
+    crumple = np.zeros(int(SR * 0.3))                                                     # trash: a crumple, a lid, a poof
+    for k in range(9):
+        place(crumple, highpass(noise(0.02), 0.3) * np.exp(-150 * t_of(0.02)), 0.03 * k + float(rng.uniform(0, 0.01)), float(rng.uniform(0.4, 0.9)))
+    o["trash"] = mix(1.0, (crumple, 0.0, 0.9), (wood(180, 0.15), 0.28, 0.9), (shimmer(0.3, 86, 70, 7, 31), 0.32, 0.4))
     o["press"] = mix(0.15, (wood(420, 0.08), 0.0, 0.6), (tap, 0.0, 0.5))                   # any other button: a soft wooden tock
     return {k: (hall(v, 0.6, 0.12), 0.45) for k, v in o.items()}
 
