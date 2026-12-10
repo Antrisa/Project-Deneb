@@ -1214,8 +1214,12 @@ func _settle_end() -> void:
 #   the hit    a gold flash; the cards fan out, the double card lands square and the name slams down
 # A click before the hit shows the title at once; a click after it starts the run.
 const TITLE_HIT := 18.03               # where the band comes in (tools/dev/gloaming_title_music.py WIND_UP)
-const TITLE_BEAT := 0.5574             # the wind-up's beat (107.65 bpm)
-const TITLE_ONE := 0.19                # its first beat
+const TITLE_BEAT := 0.5606             # the wind-up's beat (107.0 bpm), measured from its onsets back from the hit
+const TITLE_ONE := 0.09                # its first beat: TITLE_ONE + 32 beats = TITLE_HIT
+# How hard the music hits on each beat of the wind-up (0-32; the onset strength, 1 = the strongest), so the way in
+# pulses with it (Zachary, 10 Dec: "it just needs effects timed with music")
+const TITLE_ACCENT := [0.33, 0.51, 0.34, 0.52, 0.35, 0.43, 0.4, 0.68, 0.24, 0.6, 0.35, 0.59, 0.33, 0.49, 0.55, 0.79,
+	0.52, 0.62, 0.67, 0.58, 0.52, 0.66, 0.8, 1.0, 0.73, 0.69, 0.59, 0.67, 0.54, 0.38, 0.62, 0.89, 0.94]
 const TITLE_WORD := "GLIMMERJACK"          # (10 Dec: the game's working name, Zachary's pick)
 const TITLE_SCALE := [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]   # C minor pentatonic over C5 (gt_ding's note; the theme is in C minor)
 const TITLE_ARRIVE := TITLE_ONE + 16 * TITLE_BEAT       # the first card in (bar 5); one every two beats after
@@ -1312,12 +1316,8 @@ func _draw_title(area: Rect2) -> void:
 	var hill_y := area.end.y - 62.0
 	var hx := area.position.x + area.size.x * 0.74
 	var door_at := Vector2(hx, hill_y - 12)
-	# the door: it opens a crack as each card comes out of it, and wide on the hit
+	# the door: it opens wide on the hit
 	var door_open := 0.0
-	for i in 6:
-		var since := t - (TITLE_ARRIVE + i * TITLE_BEAT * 2.0)
-		if since > -0.15 and since < 0.5:
-			door_open = maxf(door_open, 0.55 * (1.0 - absf(since - 0.05) / 0.45))
 	if landed:
 		door_open = maxf(door_open, 1.0 - 0.4 * clampf(hit_age / 1.5, 0.0, 1.0))
 	var shake := Vector2.ZERO
@@ -1398,10 +1398,11 @@ func _draw_title(area: Rect2) -> void:
 			_rune(at, k, Color(0.95, 0.82, 0.45, sig * (0.5 + 0.5 * fl)))
 	# the pulse: a diamond out from the middle on every beat once the cards are in (slower after the hit)
 	var pk := fposmod(t - TITLE_ONE, TITLE_BEAT * (4.0 if landed else 1.0)) / (TITLE_BEAT * (4.0 if landed else 1.0))
-	if t > TITLE_ARRIVE:
-		var rad := 20.0 + pk * (100.0 + 140.0 * build)
-		var pa := (1.0 - pk) * (0.15 + 0.35 * build) * (0.5 if landed else 1.0)
-		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)]), Color(0.94, 0.8, 0.38, pa), 1.0)
+	if t > TITLE_PORTAL:
+		var rad := 18.0 + pk * (110.0 + 140.0 * build)
+		var pa := (1.0 - pk) * (0.25 + 0.45 * build) * (0.5 if landed else _accent(t - pk * TITLE_BEAT + 0.01) * 1.2)
+		var nb := int(floorf((t - TITLE_ONE) / TITLE_BEAT))
+		_frame(c, rad, Color("#b995e8") if nb % 2 == 0 else Color("#f0cc60"), pa, 1.0 + pk, nb)
 	# far off: the hollow hill, where the Fair Folk keep their casino, its door lit and windows glowing
 	_cam(door_at, 1.0 + (zoom - 1.0) * 0.5, shake * 0.5)
 	var hill_tex: Texture2D = title_art["hill"]
@@ -1511,6 +1512,7 @@ func _draw_title(area: Rect2) -> void:
 				pull = 1.0 - out_
 			var fp := Vector2(fx_, fy_).lerp(ring, pull)
 			cv.draw_rect(Rect2(fp.x, fp.y, 1 if tr > 0 else 2, 1 if tr > 0 else 2), Color(0.85, 1.0, 0.6, minf(1.0, br + pull * 0.4)))
+	_draw_gate(c + shake, t, hit_age, landed)
 	# the cards: each flies in on its beat and circles the sigil, quicker as the build goes; on the hit, out to a fan
 	var n := title_cards.size()
 	var spin_all := 0.35 * t + 1.2 * TITLE_HIT * pow(build, 6.0)
@@ -1526,7 +1528,7 @@ func _draw_title(area: Rect2) -> void:
 			var orbit := c + Vector2(cos(th) * 1.25, sin(th) * 0.55) * dist
 			var fly := clampf((t - arrive) / 0.45, 0.0, 1.0)
 			var fly_e := 1.0 - pow(1.0 - fly, 3.0)
-			pos = door_at.lerp(orbit, fly_e) + Vector2(0, -60.0 * sin(fly * PI))      # out of the hill's door, in an arc
+			pos = c.lerp(orbit, fly_e) + Vector2(0, -40.0 * sin(fly * PI))      # out of the gate, in an arc
 			ang = th * 0.5 + (1.0 - fly) * 6.0
 			if fly < 1.0 or t - arrive < 0.6:
 				var flash := maxf(0.0, 1.0 - (t - arrive - 0.45) / 0.3)
@@ -1552,7 +1554,7 @@ func _draw_title(area: Rect2) -> void:
 			if into < TITLE_BEAT * 3.0:
 				turn = cos(clampf(into / (TITLE_BEAT * 3.0), 0.0, 1.0) * TAU)
 		if not landed:
-			grow = lerpf(0.4, 1.6, clampf((t - arrive) / 0.45, 0.0, 1.0))      # small at the far door, full size here
+			grow = lerpf(0.15, 1.6, clampf((t - arrive) / 0.45, 0.0, 1.0))      # small in the gate, full size here
 		cv.draw_set_transform(pos + shake, ang, Vector2(grow * maxf(0.06, absf(turn)), grow))
 		_draw_card(title_cards[i], Vector2(-15, -21), (not landed and i % 2 == 1) or turn < 0.0)
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1656,6 +1658,57 @@ func _draw_title(area: Rect2) -> void:
 
 
 # The hollow hill, drawn (until a painted one comes back from the handoff).
+# How hard the music hits at time t: the last beat's accent, falling away before the next.
+func _accent(t: float) -> float:
+	var b := clampi(int(floorf((t - TITLE_ONE) / TITLE_BEAT + 0.02)), 0, TITLE_ACCENT.size() - 1)
+	return float(TITLE_ACCENT[b])
+
+
+# A frame of the way in: a diamond with a suit at each point (the portal's, the gate's, the beat's).
+func _frame(c: Vector2, fr: float, col: Color, a: float, width: float, seed_: int) -> void:
+	if a <= 0.01:
+		return
+	var cv: CanvasItem = host.canvas
+	var pts := PackedVector2Array([c + Vector2(0, -fr), c + Vector2(fr, 0), c + Vector2(0, fr), c + Vector2(-fr, 0), c + Vector2(0, -fr)])
+	cv.draw_polyline(pts, Color(col, minf(1.0, a * 0.8)), width)
+	var k := 1.5 + fr * 0.045
+	for q in 4:
+		_suit((seed_ + q) % 4, pts[q], k, Color(col, minf(1.0, a * 0.9)))
+
+
+# The gate (after the way in): the way you came through, small now, standing in the middle of the wood. It glows with
+# the other world's light and beats with the music; each card comes out of it, opening it a moment; on the hit it
+# blows open, frames rushing out the way they did as you came in; after, it sits behind the title, breathing.
+func _draw_gate(c: Vector2, t: float, hit_age: float, landed: bool) -> void:
+	if t < TITLE_PORTAL - 0.2:
+		return
+	var cv: CanvasItem = host.canvas
+	var come := clampf((t - TITLE_PORTAL + 0.2) / 0.6, 0.0, 1.0)
+	var since := fposmod(t - TITLE_ONE, TITLE_BEAT)
+	var pulse := exp(-since * 6.0) * _accent(t)
+	var open_ := 0.0
+	for i in 6:
+		var dt := t - (TITLE_ARRIVE + i * TITLE_BEAT * 2.0)
+		if dt > -0.2 and dt < 0.5:
+			open_ = maxf(open_, 1.0 - absf(dt) / 0.5)
+	var gr := (14.0 + 4.0 * pulse + 10.0 * open_) * come
+	if landed:
+		gr = lerpf(56.0, 22.0, clampf(hit_age / 1.2, 0.0, 1.0)) + 2.0 * sin(t * 1.6)
+		# the hit: the gate blows open, frames rushing out
+		if hit_age < 2.0:
+			for j in 5:
+				var z := hit_age / 2.0 + float(j) * 0.12
+				_frame(c, gr + pow(z, 1.6) * 520.0, Color("#f0cc60") if j % 2 == 0 else Color("#b995e8"), (1.0 - hit_age / 2.0) * 0.9, 2.0, j)
+	# the light of the other world inside, layered from violet out to a pale core
+	for k in 4:
+		var rr := gr * (1.0 - 0.22 * k)
+		var cols := [Color(0.3, 0.15, 0.5, 0.55), Color(0.5, 0.3, 0.8, 0.45), Color(0.8, 0.65, 1.0, 0.4), Color(1.0, 0.95, 0.85, 0.45)]
+		var col: Color = cols[k]
+		col.a *= come * (0.7 + 0.5 * pulse + 0.4 * open_)
+		cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -rr), c + Vector2(rr, 0), c + Vector2(0, rr), c + Vector2(-rr, 0)]), col)
+	_frame(c, gr + 2.0, Color("#f0cc60"), come * (0.6 + 0.5 * pulse), 1.0 + pulse, 0)
+
+
 # The way in (Zachary, 10 Dec: "the beginning of the intro needs something to make us feel we are being pulled into
 # another world"): the dark, a spark, and a diamond opening in it with the wood beyond; frame after frame of fae
 # diamonds rush out past us on each chime, starlight streaks out of the middle, and the hole grows faster and faster
@@ -1664,8 +1717,8 @@ func _draw_portal(area: Rect2, c: Vector2, t: float) -> void:
 	var cv: CanvasItem = host.canvas
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var u := clampf(t / TITLE_PORTAL, 0.0, 1.0)
-	var since := fposmod(t - TITLE_ONE, TITLE_BEAT * 2.0)            # the chimes: every other beat
-	var pulse := exp(-since * 5.0) if t > TITLE_ONE else 0.0
+	var since := fposmod(t - TITLE_ONE, TITLE_BEAT)                  # on every beat, as hard as the music hits it
+	var pulse := exp(-since * 6.0) * pow(_accent(t), 1.5) * 1.6 if t > TITLE_ONE else 0.0
 	var reach := area.size.x / 2.0 + area.size.y / 2.0 + 30.0          # a diamond this big covers the screen
 	var r := 1.5 + (reach - 1.5) * pow(u, 3.2)
 	r *= 1.0 + 0.1 * pulse * (1.0 - u)
@@ -1675,7 +1728,7 @@ func _draw_portal(area: Rect2, c: Vector2, t: float) -> void:
 	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-far, -far), c + Vector2(far, -far), c + Vector2(far, 0), rp, tp, lp, c + Vector2(-far, 0)]), dark)
 	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-far, far), c + Vector2(far, far), c + Vector2(far, 0), rp, bp, lp, c + Vector2(-far, 0)]), dark)
 	# starlight streaking out of the middle, longer and quicker as we speed up
-	var speed := 0.25 + 3.0 * u * u
+	var speed := (0.25 + 3.0 * u * u) * (1.0 + 0.8 * pulse)
 	for i in 48:
 		var ang := float(i) * 2.399 + float(i % 5) * 0.3
 		var dv := Vector2(cos(ang), sin(ang))
@@ -1686,21 +1739,17 @@ func _draw_portal(area: Rect2, c: Vector2, t: float) -> void:
 		var col := Color(0.85, 0.8, 1.0, a) if i % 3 != 0 else Color(0.95, 0.82, 0.45, a)
 		cv.draw_line(c + dv * d0, c + dv * d1, col, 1.0)
 	# frames of the way: diamonds rushing out past us, each with a suit at its points, one more on every chime
-	var flow := (t - TITLE_ONE) / (TITLE_BEAT * 2.0)
+	# (a frame leaves the hole on each beat and rushes out past us; its brightness is that beat's)
+	var beats := (t - TITLE_ONE) / TITLE_BEAT
 	for j in 8:
-		var z := fposmod(float(j) - flow, 8.0) / 8.0                  # 0 at the hole .. 1 gone past us
-		var fr := r * (1.12 + 0.2 * u) * pow(5.0, z * (1.0 + 2.0 * u))
-		if fr > reach * 1.6 or t < 0.6:
+		var born := floorf(beats) - float(j)
+		var z := (beats - born) / 8.0                                  # 0 at the hole .. 1 gone past us
+		var fr := r * (1.08 + 0.2 * u) * pow(5.0, z * (1.0 + 2.0 * u))
+		if fr > reach * 1.6 or born < 0.0:
 			continue
-		var a := minf(1.0, z * 6.0) * (1.0 - z) * clampf((t - 0.6) / 2.0, 0.0, 1.0)
-		var col := Color("#b995e8") if j % 2 == 0 else Color("#f0cc60")
-		col.a = a * 0.8
-		var pts := PackedVector2Array([c + Vector2(0, -fr), c + Vector2(fr, 0), c + Vector2(0, fr), c + Vector2(-fr, 0), c + Vector2(0, -fr)])
-		cv.draw_polyline(pts, col, 1.0 + 2.0 * z)
-		var k := 1.5 + fr * 0.045
-		for q in 4:
-			var at: Vector2 = pts[q]
-			_suit((j + q) % 4, at, k, Color(col, a * 0.9))
+		var hit := float(TITLE_ACCENT[clampi(int(born), 0, TITLE_ACCENT.size() - 1)])
+		var a := minf(1.0, z * 10.0) * (1.0 - z) * (0.35 + 0.9 * hit)
+		_frame(c, fr, Color("#b995e8") if int(born) % 2 == 0 else Color("#f0cc60"), a, 1.0 + 2.0 * z + hit, int(born))
 	# the rim of the way in: a lit edge round the hole, bright on each chime
 	var rim := Color(1.0, 0.9, 0.62, (0.4 + 0.6 * pulse) * clampf(t / 1.2, 0.0, 1.0))
 	cv.draw_polyline(PackedVector2Array([tp, rp, bp, lp, tp]), rim, 1.0 + 1.5 * pulse)
