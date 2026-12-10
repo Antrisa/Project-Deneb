@@ -241,7 +241,7 @@ const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", 
 	"gt_pt_dragonfly", "gt_pt_thorn", "gt_pt_wisp", "gt_pt_banshee", "gt_pt_kelpie", "gt_pt_pixie", "gt_pt_redcap",
 	"gt_pt_crow", "gt_pt_hobgoblin", "gt_pt_jay", "gt_pt_weasel", "gt_op_hit", "gt_op_stand", "gt_op_double",
 	"gt_op_split", "gt_op_insure", "gt_op_gem_on", "gt_op_gem_off", "gt_press", "gt_dark", "gt_trash",
-	"gt_score", "gt_mult", "gt_drain", "gt_tension", "gt_heart", "gt_roll", "gt_pay_1", "gt_pay_2", "gt_pay_3", "gt_pay_4"]
+	"gt_score", "gt_mult", "gt_drain", "gt_tension", "gt_heart", "gt_roll", "gt_pay_1", "gt_pay_2", "gt_pay_3", "gt_pay_4", "gt_ding"]
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
 	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 

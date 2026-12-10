@@ -2,7 +2,7 @@
 balatro has a cool intro animation and title screen").
 
 Takes the table theme loop (audio/music/gloaming_table_main.ogg, Suno's take on Claude's tune, 48 bars at about
-107 bpm) and puts a four-bar build in front of it: the loop's own last four bars (they lead straight into its first
+107 bpm) and puts a six-bar build in front of it: the loop's own last four bars (they lead straight into its first
 bar), heard first as if through a closed door, opening up and swelling, with a rising wash of noise and a drum roll
 that tightens over the last bar. On the downbeat of the loop a hit lands: a deep boom, a crash and a fall of bells.
 The title card lands on that hit (scripts/arcade_cards.gd TITLE_HIT).
@@ -20,7 +20,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 SRC = os.path.join(ROOT, "audio/music/gloaming_table_main.ogg")
 OUT = os.path.join(ROOT, "audio/music/gloaming_table_title.ogg")
 FS = 48000
-BARS = 4
+BARS = 6
 
 raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", SRC, "-f", "s16le", "-ac", "2", "-ar", str(FS), "-"],
                      capture_output=True, check=True).stdout
@@ -45,14 +45,14 @@ for s in range(0, n, hopb):
     seg = np.zeros((block, 2), np.float32)
     lo = max(0, s - 4096)                                 # (run the filter in from a little earlier: no clicks)
     pre = tail[lo:e]
-    cut = 220.0 * (14000.0 / 220.0) ** (min(1.0, (s / n) ** 1.6))
+    cut = 160.0 * (14000.0 / 160.0) ** (min(1.0, (s / n) ** 1.8))
     sos = butter(4, min(cut, FS * 0.45), btype="low", fs=FS, output="sos")
     y = sosfilt(sos, pre, axis=0)[s - lo:]
     seg[:e - s] = y
     swept[s:e] += (seg * win)[:e - s]
     norm[s:e] += win[:e - s]
 swept /= np.maximum(norm, 1e-3)
-gain = 10 ** ((-26.0 + 23.0 * k ** 1.3) / 20.0)          # -26 dB up to -3 dB
+gain = 10 ** ((-44.0 + 41.0 * k ** 0.8) / 20.0)          # a fade in from near silence (Balatro-like), up to -3 dB
 build = swept * gain[:, None]
 
 # 2. a rising wash: noise through a band that climbs, swelling to the hit
@@ -83,7 +83,9 @@ def hit(length, tone, snap, seed):
 roll = np.zeros(n, np.float32)
 steps = []
 for b in range(BARS * 4):                                 # each beat of the build
-    per = 1 if b < 8 else (2 if b < 12 else (4 if b < 14 else 8))
+    if b < 8:
+        continue                                          # (the first two bars: no drums, just the fade in)
+    per = 1 if b < 16 else (2 if b < 20 else (4 if b < 22 else 8))
     for j in range(per):
         steps.append((b + j / per) * beat)
 for i, at in enumerate(steps):
@@ -129,3 +131,33 @@ os.remove(tmp)
 print("LOOP_FROM %.3f" % ((n + m) / FS))
 print("build %.3f s (%d bars at %.2f bpm), song %.2f s, %d KB" % (n / FS, BARS, 240.0 / bar * FS, len(song) / FS,
                                                                     os.path.getsize(OUT) // 1024))
+
+
+# The title's chime (audio/gt_ding.wav): a glassy bell on D5, the theme's key note. The title plays it at the pitch
+# of each note it needs (up the D minor pentatonic: D F G A C) as cards arrive and the sigil draws itself.
+def ding():
+    import wave
+    sr = 44100
+    sec = 2.2
+    tt = np.arange(int(sr * sec)) / sr
+    f0 = 587.33
+    x = np.zeros_like(tt)
+    for mult, amp, dec in ((1.0, 1.0, 2.6), (2.0, 0.45, 4.0), (3.01, 0.22, 6.0), (4.2, 0.12, 9.0), (5.43, 0.06, 12.0)):
+        x += amp * np.sin(2 * np.pi * f0 * mult * tt) * np.exp(-tt * dec)
+    x *= np.minimum(1.0, tt / 0.002)                     # a hard but click-free strike
+    x += 0.15 * np.sin(2 * np.pi * f0 * 0.5 * tt) * np.exp(-tt * 3.0)   # a soft body an octave down
+    r = np.random.default_rng(4)
+    n = int(1.6 * sr); ti = np.arange(n) / sr
+    ir = r.uniform(-1, 1, n) * np.exp(-6.9 * ti / 1.6); ir /= np.sqrt(np.sum(ir ** 2))
+    m = len(x) + n
+    wet = np.fft.irfft(np.fft.rfft(x, m) * np.fft.rfft(ir, m), m)[:len(x)]
+    y = x + 0.5 * wet
+    y = y / np.abs(y).max() * 0.7
+    out = os.path.join(ROOT, "audio/gt_ding.wav")
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((y * 32767).astype(np.int16).tobytes())
+    print("wrote", out)
+
+
+ding()

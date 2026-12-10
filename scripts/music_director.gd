@@ -76,15 +76,16 @@ const SONGS := {
 	# play it with real instruments, and the two table versions were cut to loops (tools/dev/music_loops/). The game
 	# says which one it wants (scripts/arcade_cards.gd music()): the two table themes turn about, the hard dealers
 	# and free play get the heavier one.
-	"gloaming_table_main": ["gloaming_table_main.mp3", -1.0],
-	"gloaming_table_main_2": ["gloaming_table_main_2.mp3", -2.0],
-	"gloaming_table_boss": ["gloaming_table_boss.mp3", -1.8],
-	# 10 Dec: the title's music: four bars of build in front of the main theme, a hit as the title lands
+	# (10 Dec, Zachary: "the music can be a touch louder": all four up 3 dB)
+	"gloaming_table_main": ["gloaming_table_main.mp3", 2.0],
+	"gloaming_table_main_2": ["gloaming_table_main_2.mp3", 1.0],
+	"gloaming_table_boss": ["gloaming_table_boss.mp3", 1.2],
+	# 10 Dec: the title's music: six bars of build in front of the main theme, a hit as the title lands
 	# (tools/dev/gloaming_title_music.py). It plays on through the first dealer.
-	"gloaming_table_title": ["gloaming_table_title.mp3", -1.0],
+	"gloaming_table_title": ["gloaming_table_title.mp3", 2.0],
 }
 # Songs that go round from a point past their start (an intro that plays once): seconds.
-const LOOP_FROM := {"gloaming_table_title": 13.44}
+const LOOP_FROM := {"gloaming_table_title": 17.92}
 # Scene scores (25 Nov, Zachary: "not the whole songs but the ends fit to the end of each scene"). A cutscene plays
 # the end of a song timed to it: from a starting point, holding on a stretch while the player reads (it loops, whole
 # bars), then jumping on to a cue the scene needs on time: Space Battle's breakdown and last big hit under the FTL

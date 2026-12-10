@@ -1200,17 +1200,53 @@ func _settle_end() -> void:
 
 # ---------------------------------------------------------------- the title screen (10 Dec)
 # Zachary: "a game start screen with that new music build up like balatro has a cool intro animation and title
-# screen". It runs to the music (audio/music/gloaming_table_title.ogg): over four bars of build, four cards drift in
-# from the corners, turning, faster with each bar, a diamond pulse on every beat; on the hit they burst out into a fan
-# behind the title, which slams down in a flash of gold. Then the letters sway and "Click to play" glows. A click
-# before the hit shows the title at once; a click after it starts the run.
-const TITLE_HIT := 8.96                # the hit, in seconds of the title music (four bars at 107 bpm)
+# screen", then "a bit more detailed and even a tiny bit longer using the music fade in like balatro ... more details
+# in background for magic vibe, some more dings timed with the cards ... a little more epic".
+# It runs to the music (audio/music/gloaming_table_title.ogg, six bars of build):
+#   bars 1-2   out of the dark: stars, a fae wood's edge, light through the trees; a sigil draws itself, a line
+#              and a chime on each beat
+#   bars 3-5   the cards fly in, one every two beats, each with a chime a note higher, and circle the sigil;
+#              the Fae-and-Fool card last, small, in the middle
+#   bar 6      everything quickens: a chime on every beat, then every half beat, the sigil blazing, the room shaking
+#   the hit    a gold flash; the cards fan out, the double card lands square and the name slams down
+# A click before the hit shows the title at once; a click after it starts the run.
+const TITLE_HIT := 13.44               # the hit, in seconds of the title music (six bars at 107 bpm)
 const TITLE_BEAT := 0.56
 const TITLE_WORD := "GLIMMERJACK"          # (10 Dec: the game's working name, Zachary's pick)
+const TITLE_SCALE := [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]   # D minor pentatonic over D5 (gt_ding's note)
+const TITLE_ARRIVE := 4.48             # the first card in (bar 3); one every two beats after
 
 
-# Where the title is in its music: the song's own position while it plays (so the hit lands on the boom), else a
-# clock of its own.
+# The chimes, timed to the music: [seconds, step up TITLE_SCALE, db, octave down?]
+func _title_dings() -> Array:
+	var out: Array = []
+	for k in 8:                                          # the sigil, a line a beat over the first two bars
+		out.append([k * TITLE_BEAT, k % 6, -14.0 + k, true])
+	for i in 6:                                          # the cards (the sixth: the double card)
+		out.append([TITLE_ARRIVE + i * TITLE_BEAT * 2.0, 2 + i, -6.0, false])
+	out.append([TITLE_ARRIVE + 5 * TITLE_BEAT * 2.0, 4, -8.0, false])     # (a chord for the double card)
+	for k in 4:                                          # the last bar: beats, then half beats
+		out.append([TITLE_HIT - TITLE_BEAT * 4.0 + k * TITLE_BEAT * 0.5, 5 + k, -5.0, false])
+	for k in 4:
+		out.append([TITLE_HIT - TITLE_BEAT * 2.0 + k * TITLE_BEAT * 0.5, 7 + k, -4.0, false])
+	return out
+
+
+var title_heard := -1.0               # the music time the chimes have been played up to
+
+
+func _title_sounds() -> void:
+	var t := _title_time()
+	if t < title_heard - 1.0 or t - title_heard > 0.4:
+		title_heard = t                  # (a jump, a skip or the song going round: no burst of chimes)
+		return
+	for dg in _title_dings():
+		if float(dg[0]) > title_heard and float(dg[0]) <= t:
+			var pitch: float = pow(2.0, float(TITLE_SCALE[mini(int(dg[1]), TITLE_SCALE.size() - 1)]) / 12.0)
+			host.sfx("gt_ding", pitch * (0.5 if bool(dg[3]) else 1.0), float(dg[2]))
+	title_heard = t
+
+
 func _title_time() -> float:
 	var t := title_open - 2.0
 	var d = host.main.music_director if host.main != null and "music_director" in host.main else null
@@ -1239,48 +1275,133 @@ func _title_go() -> void:
 func _draw_title(area: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	var t := _title_time()
-	var c := area.get_center()
+	var c := area.get_center() + Vector2(0, -4)
 	var hit_age := t - TITLE_HIT
 	var landed := hit_age >= 0.0
 	var build := clampf(t / TITLE_HIT, 0.0, 1.0)
+	var dawn := clampf(t / (TITLE_BEAT * 8.0), 0.0, 1.0)            # out of the dark over the first two bars
+	var last_bar := clampf((t - (TITLE_HIT - TITLE_BEAT * 4.0)) / (TITLE_BEAT * 4.0), 0.0, 1.0)
+	var beat_k := fposmod(t, TITLE_BEAT) / TITLE_BEAT
+	var after := maxf(0.0, 1.0 - hit_age / 1.2) if landed else 0.0
 	if title_cards.is_empty():
 		title_cards = [_card(1, 0), _card(13, 1), _card(12, 2), _card(11, 3), _card(1, 2)]
-	# the room: deep violet, a band of dusk light that grows with the build
-	cv.draw_rect(area, Color("#0b0816"))
-	var glow := 0.25 + 0.5 * build + (0.35 * maxf(0.0, 1.0 - hit_age / 1.2) if landed else 0.0)
-	for k in 12:
-		var h := area.size.y / 12.0
-		var a := glow * (1.0 - absf(k - 6.0) / 6.0) * 0.22
-		cv.draw_rect(Rect2(area.position.x, area.position.y + k * h, area.size.x, h + 1), Color(0.42, 0.22, 0.62, a))
-	# drifting motes
-	for i in 46:
-		var sx := fposmod(float(i) * 97.31 + t * (6.0 + float(i % 5) * 3.0), area.size.x)
-		var sy := fposmod(float(i) * 53.7 - t * (4.0 + float(i % 7) * 2.5), area.size.y)
-		var tw := 0.35 + 0.35 * sin(t * 3.0 + i)
-		cv.draw_rect(Rect2(area.position.x + sx, area.position.y + sy, 1, 1), Color(0.95, 0.85, 0.55, tw * (0.4 + 0.6 * build)))
-	# a diamond pulse on each beat of the build (and slower ones after)
-	var beat_t := fposmod(t, TITLE_BEAT if not landed else TITLE_BEAT * 4.0) / (TITLE_BEAT if not landed else TITLE_BEAT * 4.0)
-	if t > 0.0:
-		var rad := 20.0 + beat_t * (90.0 + 120.0 * build)
-		var pa := (1.0 - beat_t) * (0.18 + 0.4 * build) * (0.5 if landed else 1.0)
-		var pts := PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)])
-		cv.draw_polyline(pts, Color(0.94, 0.8, 0.38, pa), 1.0)
-	# the cards: in from the corners, turning, faster with the build; out to a fan on the hit
+	if title_card == null:
+		title_card = _texture("res://art/arcade/title_card.png")
 	var shake := Vector2.ZERO
-	if not landed and t > TITLE_HIT - 2.24:
-		var s := (t - (TITLE_HIT - 2.24)) / 2.24
-		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(2.0 * s)
+	if not landed and last_bar > 0.0:
+		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(2.0 * last_bar)
 	elif landed and hit_age < 0.35:
 		shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * roundf(4.0 * (1.0 - hit_age / 0.35))
+	# the sky: night violet, a dusk glow low down that rises with the build
+	cv.draw_rect(area, Color("#08060f"))
+	var glow := (0.15 + 0.55 * build) * dawn + 0.35 * after + (0.15 if landed else 0.0)
+	for k in 16:
+		var h := area.size.y / 16.0
+		var a := glow * pow(k / 15.0, 1.6) * 0.32
+		cv.draw_rect(Rect2(area.position.x, area.position.y + k * h, area.size.x, h + 1), Color(0.45, 0.2, 0.6, a))
+	# stars, twinkling in as it dawns
+	for i in 70:
+		var sx := fposmod(float(i) * 131.7, area.size.x)
+		var sy := fposmod(float(i) * 71.3, area.size.y * 0.7)
+		var tw := 0.4 + 0.6 * maxf(0.0, sin(t * (1.0 + float(i % 4) * 0.6) + i))
+		var on := clampf(dawn * 1.6 - float(i % 9) / 9.0, 0.0, 1.0)
+		var big := 1 if i % 11 != 0 else 2
+		cv.draw_rect(Rect2(area.position.x + sx, area.position.y + sy, big, big), Color(0.95, 0.9, 1.0, tw * on * 0.8))
+	# light through the trees: slanted shafts, swaying
+	for i in 5:
+		var x0 := area.position.x + 70.0 + i * 120.0 + sin(t * 0.5 + i) * 10.0
+		var wv := 26.0 + 10.0 * float(i % 3)
+		var a := (0.04 + 0.05 * build) * dawn * (0.7 + 0.3 * sin(t * 0.9 + i * 2.0)) + 0.06 * after
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(x0, area.position.y), Vector2(x0 + wv, area.position.y),
+			Vector2(x0 + wv - 140, area.end.y), Vector2(x0 - 140, area.end.y)]), Color(0.85, 0.75, 1.0, a))
+	# the sigil: a square and a diamond (an eight-pointed star) and a diamond inside, a line drawn on each beat of the
+	# first two bars, glowing harder as the build goes, and blazing in the last bar
+	var r := 96.0
+	var sq := [c + Vector2(-r * 0.7, -r * 0.7), c + Vector2(r * 0.7, -r * 0.7), c + Vector2(r * 0.7, r * 0.7), c + Vector2(-r * 0.7, r * 0.7)]
+	var dm := [c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]
+	var lines: Array = []
+	for k in 4:
+		lines.append([sq[k], sq[(k + 1) % 4]])
+		lines.append([dm[k], dm[(k + 1) % 4]])
+	var drawn := t / TITLE_BEAT
+	var sig := (0.25 + 0.35 * build + 0.4 * last_bar) * (1.0 - 0.7 * float(landed)) + 0.3 * after
+	for k in lines.size():
+		var part := clampf(drawn - k, 0.0, 1.0)
+		if part <= 0.0:
+			continue
+		var p0: Vector2 = lines[k][0] + shake
+		var p1: Vector2 = (lines[k][0] as Vector2).lerp(lines[k][1], part) + shake
+		cv.draw_line(p0, p1, Color(0.55, 0.35, 0.85, sig * 0.6), 3.0)
+		cv.draw_line(p0, p1, Color(0.95, 0.82, 0.45, sig), 1.0)
+		if part < 1.0:
+			_sparks(p1, 1, Color("#f0cc60"), 30.0)          # the pen's tip
+	if drawn > 8.0:
+		var ir := r * 0.38 * (1.0 + 0.08 * (1.0 - beat_k))
+		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -ir), c + Vector2(ir, 0), c + Vector2(0, ir), c + Vector2(-ir, 0), c + Vector2(0, -ir)]) + PackedVector2Array(), Color(0.95, 0.82, 0.45, sig * 0.8), 1.0)
+		# runes at the eight points, flickering
+		for k in 8:
+			var at: Vector2 = (sq[k / 2] if k % 2 == 0 else dm[k / 2]) + shake
+			var fl := 0.5 + 0.5 * sin(t * 5.0 + k * 1.7)
+			_rune(at, k, Color(0.95, 0.82, 0.45, sig * (0.5 + 0.5 * fl)))
+	# the pulse: a diamond out from the middle on every beat once the cards are in (slower after the hit)
+	var pk := fposmod(t, TITLE_BEAT * (4.0 if landed else 1.0)) / (TITLE_BEAT * (4.0 if landed else 1.0))
+	if t > TITLE_ARRIVE:
+		var rad := 20.0 + pk * (100.0 + 140.0 * build)
+		var pa := (1.0 - pk) * (0.15 + 0.35 * build) * (0.5 if landed else 1.0)
+		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -rad), c + Vector2(rad * 1.4, 0), c + Vector2(0, rad), c + Vector2(-rad * 1.4, 0), c + Vector2(0, -rad)]), Color(0.94, 0.8, 0.38, pa), 1.0)
+	# the wood's edge: two rows of angular trees and toadstools, the far one paler
+	for row in 2:
+		var col := Color("#1a1030") if row == 0 else Color("#0c0818")
+		var base := area.end.y - (34.0 if row == 0 else 14.0)
+		var x := area.position.x - 10.0
+		var i := 0
+		while x < area.end.x + 10.0:
+			var hgt := 30.0 + float((i * 37 + row * 11) % 5) * 9.0 - row * 6.0
+			var wdt := 18.0 + float((i * 13) % 3) * 6.0
+			if (i + row) % 4 == 3:
+				# a toadstool: a slanted cap on a stem (no curves)
+				cv.draw_rect(Rect2(x + wdt / 2.0 - 2, base - 12, 4, 13), col)
+				cv.draw_colored_polygon(PackedVector2Array([Vector2(x, base - 11), Vector2(x + 5, base - 17), Vector2(x + wdt - 5, base - 17), Vector2(x + wdt, base - 11)]), col)
+				if row == 0:
+					cv.draw_rect(Rect2(x + 6, base - 15, 1, 1), Color(0.9, 0.6, 1.0, 0.5 * dawn))
+			else:
+				cv.draw_colored_polygon(PackedVector2Array([Vector2(x, base), Vector2(x + wdt / 2.0, base - hgt), Vector2(x + wdt, base)]), col)
+				cv.draw_colored_polygon(PackedVector2Array([Vector2(x + 3, base - hgt * 0.45), Vector2(x + wdt / 2.0, base - hgt * 1.1), Vector2(x + wdt - 3, base - hgt * 0.45)]), col)
+			x += wdt - 2.0
+			i += 1
+		cv.draw_rect(Rect2(area.position.x, base, area.size.x, area.end.y - base), col)
+	# fireflies, drifting on their own paths with short trails
+	for i in 18:
+		var on := clampf(dawn * 2.0 - float(i % 6) / 6.0, 0.0, 1.0)
+		if on <= 0.0:
+			continue
+		for tr in 3:
+			var tt := t - tr * 0.08
+			var fx_ := area.position.x + fposmod(float(i) * 61.0 + sin(tt * (0.3 + i * 0.03) + i) * 60.0 + tt * 4.0, area.size.x)
+			var fy_ := area.end.y - 60.0 - fposmod(float(i) * 23.0, 140.0) + sin(tt * (0.7 + float(i % 3) * 0.2) + i * 2.0) * 14.0
+			var br := (0.5 + 0.5 * sin(t * 3.0 + i)) * on * (1.0 - tr * 0.35)
+			cv.draw_rect(Rect2(fx_, fy_, 1 if tr > 0 else 2, 1 if tr > 0 else 2), Color(0.85, 1.0, 0.6, br))
+	# the cards: each flies in on its beat and circles the sigil, quicker as the build goes; on the hit, out to a fan
 	var n := title_cards.size()
+	var spin_all := 0.35 * t + 1.2 * TITLE_HIT * pow(build, 6.0)
 	for i in n:
+		var arrive := TITLE_ARRIVE + i * TITLE_BEAT * 2.0
+		if t < arrive:
+			continue
 		var pos: Vector2
 		var ang: float
 		if not landed:
-			var spin := build * build * 9.0 + float(i) * TAU / n
-			var dist := lerpf(230.0, 34.0, build * build)
-			pos = c + Vector2(cos(spin), sin(spin) * 0.55) * dist
-			ang = spin * 0.6 + build * 3.0
+			var th := spin_all + float(i) * TAU / n
+			var dist := lerpf(150.0, 40.0, last_bar * last_bar)
+			var orbit := c + Vector2(cos(th) * 1.25, sin(th) * 0.55) * dist
+			var fly := clampf((t - arrive) / 0.45, 0.0, 1.0)
+			var from := c + Vector2(cos(i * 2.4) * 420.0, -260.0 + 120.0 * float(i % 2) * 4.0)
+			pos = from.lerp(orbit, 1.0 - pow(1.0 - fly, 3.0))
+			ang = th * 0.5 + (1.0 - fly) * 4.0
+			if fly < 1.0 or t - arrive < 0.6:
+				var flash := maxf(0.0, 1.0 - (t - arrive - 0.45) / 0.3)
+				if fly >= 1.0 and flash > 0.0 and rng.randf() < 0.6:
+					_sparks(pos, 3, Color("#f0cc60"), 70.0)
 		else:
 			var e := 1.0 - pow(1.0 - clampf(hit_age / 0.45, 0.0, 1.0), 3.0)
 			var fan := (float(i) - (n - 1) / 2.0) * 0.32
@@ -1290,17 +1411,18 @@ func _draw_title(area: Rect2) -> void:
 		cv.draw_set_transform(pos + shake, ang, Vector2(1.6, 1.6))
 		_draw_card(title_cards[i], Vector2(-15, -21), not landed and i % 2 == 1)
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# the Fae and the Fool: spinning in, growing, through the build, square on the hit; then every eight beats it
-	# turns end over end, so the Fool is up a while, then the Fae again (Zachary, 10 Dec: "a duel card like how they
-	# have a top and bottom on top a fae and on the bottom a fool")
-	if title_card == null:
-		title_card = _texture("res://art/arcade/title_card.png")
-	if title_card != null and t > 0.0:
+	# the Fae and the Fool: in last, small and spinning in the middle, growing; square on the hit; then every eight
+	# beats it turns end over end, so the Fool is up a while, then the Fae again (Zachary, 10 Dec: "a duel card like
+	# how they have a top and bottom on top a fae and on the bottom a fool")
+	var card_in := TITLE_ARRIVE + 5 * TITLE_BEAT * 2.0
+	if title_card != null and t > card_in:
 		var spin := 0.0
-		var big := 0.4 + 1.1 * build * build
+		var k := clampf((t - card_in) / (TITLE_HIT - card_in), 0.0, 1.0)
+		var big := 0.3 + 1.2 * k * k
 		var at := c + Vector2(0, -52)
 		if not landed:
-			spin = pow(1.0 - build, 2.0) * TAU * 3.0
+			spin = pow(1.0 - k, 2.0) * TAU * 3.0
+			at = c.lerp(at, k)
 		else:
 			big = 1.5 + 0.4 * maxf(0.0, 1.0 - hit_age / 0.25)
 			var cycle := TITLE_BEAT * 8.0
@@ -1311,42 +1433,64 @@ func _draw_title(area: Rect2) -> void:
 			at.y += sin(t * 1.4) * 2.0
 		cv.draw_set_transform(at + shake, spin, Vector2(big, big))
 		cv.draw_colored_polygon(host.cut_rect(Rect2(-27, -39, 56, 84), 4), Color(0, 0, 0, 0.45))
-		if landed:
-			var halo := 0.25 + 0.15 * sin(t * 3.0)
+		var halo := (0.25 + 0.15 * sin(t * 3.0)) if landed else 0.5 * last_bar
+		if halo > 0.0:
 			cv.draw_colored_polygon(host.cut_rect(Rect2(-31, -45, 62, 90), 6), Color(0.94, 0.8, 0.38, halo))
 		cv.draw_texture_rect(title_card, Rect2(-28, -42, 56, 84), false)
 		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the flash on the hit
 	if landed and hit_age < 0.5:
 		cv.draw_rect(area, Color(1.0, 0.9, 0.6, 0.7 * (1.0 - hit_age / 0.5)))
+	if landed and hit_age < 0.05:
+		for k in 8:
+			_sparks(c + Vector2(0, -20), 12, [Color("#f0cc60"), Color("#b995e8"), Color("#7fd6b4")][k % 3], 160.0)
 	if not landed:
+		_draw_fx()
 		return
-	# the title: it slams down big and settles, then each letter sways on its own
+	# the name: it slams down big and settles; a ripple runs along it now and then
 	var land := clampf(hit_age / 0.22, 0.0, 1.0)
-	var big := lerpf(3.0, 2.0, 1.0 - pow(1.0 - land, 2.0))
+	var big_t := lerpf(3.0, 2.0, 1.0 - pow(1.0 - land, 2.0))
 	var w: float = host.width(TITLE_WORD, "strong")
-	var top := c.y + 32.0
-	cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(big, big))
+	var top := c.y + 40.0
+	cv.draw_set_transform(Vector2(c.x, top) + shake, 0.0, Vector2(big_t, big_t))
 	var x := -w / 2.0
 	for i in TITLE_WORD.length():
 		var ch := TITLE_WORD.substr(i, 1)
-		var bob := -1.0 if hit_age > 0.6 and sin(t * 2.4 - i * 0.5) > 0.8 else 0.0      # a ripple runs along it (whole pixels)
+		var bob := -1.0 if hit_age > 0.6 and sin(t * 2.4 - i * 0.5) > 0.8 else 0.0      # (whole pixels)
 		host.txt(Vector2(x + 1, -7 + bob + 1), ch, "strong", Color("#2a1c47"))
 		host.txt(Vector2(x, -7 + bob), ch, "strong", Color("#f0cc60").lerp(Color("#fff2c4"), 0.5 + 0.5 * sin(t * 2.0 - i * 0.6)))
 		x += host.width(ch, "strong")
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if hit_age > 0.5:
 		var fade := clampf((hit_age - 0.5) / 0.6, 0.0, 1.0)
+		var sw: float = host.width("A FAE CASINO", "micro") + 12.0
+		cv.draw_rect(Rect2(c.x - sw / 2.0, top + 18, sw, 11), Color(0.03, 0.02, 0.07, 0.85 * fade))
 		host.txt_c(c.x, top + 20, "A FAE CASINO", "micro", Color("#c6badf", fade))
 		var blink := 0.75 + 0.25 * sin(t * 4.0)
-		host.txt_c(c.x, top + 52, "Click to play", "label", Color(host.IVORY, fade * blink))
+		host.txt_c(c.x, top + 48, "Click to play", "label", Color(host.IVORY, fade * blink))
 		var best: int = int(host.best.get("cards", 0))
 		if best > 0:
-			host.txt_c(c.x, area.end.y - 18, "Best: %d dealer%s outlasted" % [best, "" if best == 1 else "s"], "label", Color("#c6badf", fade * 0.8))
+			host.txt_c(c.x, area.end.y - 12, "Best: %d dealer%s outlasted" % [best, "" if best == 1 else "s"], "label", Color("#c6badf", fade * 0.8))
 	if hit_age < 1.0 and rng.randf() < 0.5:
 		_sparks(Vector2(c.x + rng.randf_range(-w, w), top + rng.randf_range(-10, 10)), 2, Color("#f0cc60"), 60.0)
 	_draw_fx()
 
+
+# A small fae rune: three or four strokes, straight and slanted, different for each point of the sigil.
+func _rune(at: Vector2, k: int, col: Color) -> void:
+	var cv: CanvasItem = host.canvas
+	var shapes := [
+		[[-2, -3, -2, 3], [-2, -3, 2, 0], [-2, 0, 2, 3]],
+		[[0, -3, 0, 3], [-2, -1, 2, -1], [-2, 2, 0, 0]],
+		[[-2, 3, 0, -3], [0, -3, 2, 3], [-1, 1, 1, 1]],
+		[[-2, -3, 2, -3], [0, -3, 0, 3], [-2, 3, 2, 1]],
+		[[-2, -2, 2, 2], [2, -2, -2, 2], [0, -3, 0, -1]],
+		[[-2, -3, -2, 3], [2, -3, 2, 3], [-2, 0, 2, 0]],
+		[[0, -3, 2, 0], [2, 0, 0, 3], [0, 3, -2, 0], [-2, 0, 0, -3]],
+		[[-2, -3, 2, -1], [2, -1, -2, 1], [-2, 1, 2, 3]],
+	]
+	for st in shapes[k % shapes.size()]:
+		cv.draw_line(at + Vector2(st[0], st[1]), at + Vector2(st[2], st[3]), col, 1.0)
 
 # ---------------------------------------------------------------- the count (10 Dec)
 const PENTA := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31]   # each step a note higher, up a pentatonic scale
@@ -2328,6 +2472,7 @@ func update(delta: float) -> void:
 	clock += delta
 	if phase == "title":
 		title_open += delta
+		_title_sounds()
 	_fx_tick(delta)
 	_tally_tick(delta)
 	if phase == "dealer":
