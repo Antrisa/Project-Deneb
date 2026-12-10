@@ -2017,6 +2017,30 @@ func drop(id: String, at: Vector2) -> void:
 	_sparks(trash_at.get_center() + Vector2(0, -6), 10, Color("#b995e8"), 50.0)
 
 
+func _spell_strip(id: String, inner: Rect2, moving: bool, alpha: float) -> void:
+	if not tile_art.has("bar_" + id):
+		tile_art["bar_" + id] = _texture("res://art/arcade/spells/%s.png" % id)
+	var tex = tile_art["bar_" + id]
+	if tex == null:
+		return
+	var f := int(clock * 10.0) % 8 if moving and (tex as Texture2D).get_height() >= 19 * 8 else 0
+	var w := minf(inner.size.x, 130.0)
+	host.canvas.draw_texture_rect_region(tex, Rect2(inner.position, Vector2(w, inner.size.y)), Rect2(1, f * 19 + 1, w, inner.size.y), Color(1, 1, 1, alpha))
+
+
+# A band of light sweeping across a picture, left to right, once every `every` seconds (the patrons' hover, 10 Dec).
+func _shine(r: Rect2, every: float = 1.1) -> void:
+	var t := fposmod(clock, every) / every
+	var x0 := r.position.x - 12.0 + (r.size.x + 24.0) * t
+	for x in range(int(r.position.x), int(r.end.x)):
+		# the band leans: at the top it's further right than at the bottom
+		var lo := (x0 - float(x)) * 2.0
+		var y0 := clampf(r.position.y + lo, r.position.y, r.end.y)
+		var y1 := clampf(r.position.y + lo + 12.0, r.position.y, r.end.y)
+		if y1 > y0:
+			host.canvas.draw_rect(Rect2(x, y0, 1, y1 - y0), Color(1, 1, 1, 0.22))
+
+
 # What's being carried, drawn under the pointer.
 func _draw_carried() -> void:
 	if not host.dragging:
@@ -2033,8 +2057,7 @@ func _draw_carried() -> void:
 			host.canvas.draw_rect(r.grow(2), Color(Color(str(SPELLS[sid][2])), 0.35))
 			host.canvas.draw_rect(r, Color(str(SPELLS[sid][2])))
 			host.canvas.draw_rect(r.grow(-1), host.PANEL)
-			if tile_art.get("bar_" + sid) != null:
-				host.canvas.draw_texture_rect(tile_art["bar_" + sid], r.grow(-1), false)
+			_spell_strip(sid, r.grow(-1), true, 1.0)
 			_motif(sid, Vector2(r.position.x + 9, r.get_center().y), 5.0, 0.95)
 			host.txt(Vector2(r.position.x + 20, r.position.y + 3), str(SPELLS[sid][0]), "label", host.INK)
 
@@ -2548,6 +2571,8 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 		cv.draw_texture_rect(art[id], Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), false)
 	else:
 		_suit(PATRONS.keys().find(id) % 4, pic.get_center() + Vector2(0, bob), 9.0, Color(edge, 0.85))
+	if hot:
+		_shine(pic)                    # light runs across the picture while it's hovered
 	cv.draw_rect(pic, Color(edge, 0.5), false, 1.0)
 	cv.draw_rect(Rect2(r.position.x + 2, pic.end.y + 1, r.size.x - 4, 1), edge)
 	host.txt_c(r.get_center().x, pic.end.y + 3, _plate(id), "micro", edge)
@@ -2585,11 +2610,10 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 		cv.draw_rect(r.grow(2), Color(col, 0.3 + 0.12 * sin(clock * 6.0)))
 	cv.draw_rect(r, col if can else host.EDGE)
 	cv.draw_rect(r.grow(-1), host.PANEL_HOVER if lit else (host.PANEL if can else host.BTN_OFF))
-	# its own picture behind the words (art/arcade/spells/<id>.png, tools/dev/gloaming_spell_art.py; 10 Dec)
-	if not tile_art.has("bar_" + id):
-		tile_art["bar_" + id] = _texture("res://art/arcade/spells/%s.png" % id)
-	if tile_art["bar_" + id] != null:
-		cv.draw_texture_rect(tile_art["bar_" + id], r.grow(-1), false, Color(1, 1, 1, 1.0 if can else 0.45))
+	# its own picture behind the words (art/arcade/spells/<id>.png, tools/dev/gloaming_spell_art.py; 10 Dec): eight
+	# frames, the first at rest, all eight looping at ten a second while the pointer is on it
+	_spell_strip(id, r.grow(-1), host.hover == bid, 1.0 if can else 0.45)
+	if tile_art.get("bar_" + id) != null:
 		if lit:
 			cv.draw_rect(r.grow(-1), Color(1, 1, 1, 0.07))
 	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(15, r.size.y - 2)), Color(col, 0.22 if can else 0.1))
