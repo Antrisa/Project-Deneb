@@ -8,6 +8,13 @@ extends RefCounted
 #   across the screen and shoot at you. Clear every rock and cutter and the sector is done.
 # - Between sectors you pick one of three refits (twin guns, quicker trigger, deflector and the rest), so every run
 #   builds a different ship. Three hulls to start; lose them all and the run is over. Your best score is kept.
+# - Zachary's first long run (9 Dec, sector 25, every refit fitted): "i got so far in astroids i broke it i cant
+#   continue, also the sismnic charge is way to OP to make it a single use then you have to find it again. it gets
+#   pretty easy later stages so be sure to add more obsuclues later game". So: there is always something to pick
+#   (a field repair or a survey bounty once the refits run out); the seismic charge is one charge, spent when used,
+#   and has to turn up again; spare hulls stop at three; and the belt gets nastier: iron rocks that take three hits
+#   from sector 6, seeker mines that drift after you from sector 9, and cutters that come oftener, tougher, and
+#   fire two shots from sector 12.
 # Everything is drawn in straight lines (rocks are jagged polygons, shots are squares): the game has no circles.
 const FIELD := Vector2(480, 290)
 const TURN := 3.6               # radians a second
@@ -27,11 +34,20 @@ const REFITS := {
 	"range": ["Long barrels", "Shots fly half again as far.", 2],
 	"pierce": ["Piercing rounds", "Each shot goes through one rock.", 1],
 	"shield": ["Deflector", "Shrug off one hit every sector.", 2],
-	"hull": ["Spare hull", "One more life.", 9],
+	"hull": ["Spare hull", "One more life.", 3],
 	"engine": ["Bigger engine", "Faster, and quicker to turn.", 2],
-	"bomb": ["Seismic charge", "Once a sector, B shatters every rock on screen.", 1],
+	"bomb": ["Seismic charge", "One charge: B cracks every rock on screen, then it's spent.", 1],
 	"salvage": ["Salvage claws", "Rocks score half again.", 2],
+	# never in the normal pool (their limit is 0): they fill the offer when the refits run short, and can repeat
+	"patch": ["Field repair", "One lost hull back.", 0],
+	"bounty": ["Survey bounty", "Bank 300 points for every sector cleared so far.", 0],
 }
+# Sector 25 is the last (Zachary, 9 Dec: "maybe 25 is last round so ad a you win and a scoreboard with some other
+# NPC scores to see how u did"). The board's names and scores are Claude's placeholders.
+const LAST_SECTOR := 25
+const BOARD := [["Quill", 412000], ["Kit", 268500], ["Saffi", 151200], ["Garrick", 88400], ["Maren", 37900]]
+const START_LIVES := 3
+const MINE_POINTS := 80
 
 var host
 var rng := RandomNumberGenerator.new()
@@ -52,6 +68,7 @@ var bombs := 0
 var shots: Array = []           # {p, v, life, pierce, enemy}
 var rocks: Array = []           # {p, v, size, rot, spin, shape}
 var cutters: Array = []         # {p, v, hp, fire}
+var mines: Array = []           # {p, v}: seeker mines, from sector 9
 var bits: Array = []            # {p, v, life, col}: bits of rock and sparks
 var banner := ""
 var banner_time := 0.0
@@ -73,7 +90,7 @@ func _init(h) -> void:
 
 
 func hint() -> String:
-	return "W/A/D  FLY   SPACE  FIRE   ESC  PAUSE"
+	return "W/A/D  FLY   SPACE  FIRE   B  CHARGE   ESC  PAUSE"
 
 
 # ---------------------------------------------------------------- the run
@@ -85,26 +102,35 @@ func _begin_sector() -> void:
 	rocks.clear()
 	cutters.clear()
 	shots.clear()
+	mines.clear()
 	shield = _level("shield")
-	bombs = _level("bomb")
 	ship_pos = FIELD / 2.0
 	ship_vel = Vector2.ZERO
 	ship_angle = -PI / 2.0
 	invuln = 2.0
-	var count := 2 + sector
+	var count := mini(2 + sector, 12)            # past sector 10 the belt gets harder, not just fuller
+	var iron_share := clampf(0.1 * (sector - 5), 0.0, 0.6)
 	for i in count:
-		var p := Vector2(rng.randf_range(0, FIELD.x), rng.randf_range(0, FIELD.y))
-		while p.distance_to(FIELD / 2.0) < 90.0:
-			p = Vector2(rng.randf_range(0, FIELD.x), rng.randf_range(0, FIELD.y))
-		_add_rock(p, 3)
+		_add_rock(_far_spot(90.0), 3, Vector2.ZERO, rng.randf() < iron_share)
+	for i in clampi(int((sector - 7) / 2.0), 0, 6):
+		mines.append({"id": _id(), "p": _far_spot(130.0), "v": Vector2.ZERO})
 	cutter_timer = rng.randf_range(6.0, 10.0) if sector >= 3 else -1.0
-	banner = "SECTOR %d" % sector
+	banner = "SECTOR %d OF %d" % [sector, LAST_SECTOR]
 	banner_time = 1.8
 	state = "play"
 	host.sfx("map_jump", 1.0, -6.0)
 
 
-func _add_rock(p: Vector2, size: int, from_v: Vector2 = Vector2.ZERO) -> void:
+# Somewhere on the field at least d from the middle, where the fighter starts.
+func _far_spot(d: float) -> Vector2:
+	var p := Vector2(rng.randf_range(0, FIELD.x), rng.randf_range(0, FIELD.y))
+	while p.distance_to(FIELD / 2.0) < d:
+		p = Vector2(rng.randf_range(0, FIELD.x), rng.randf_range(0, FIELD.y))
+	return p
+
+
+# An iron rock takes three hits to break (its pieces are ordinary rock).
+func _add_rock(p: Vector2, size: int, from_v: Vector2 = Vector2.ZERO, iron: bool = false) -> void:
 	var speed := rng.randf_range(18.0, 34.0) * (1.0 + 0.08 * (sector - 1)) * (1.0 + (3 - size) * 0.35)
 	var dir := Vector2.RIGHT.rotated(rng.randf_range(0, TAU))
 	var shape := PackedVector2Array()
@@ -113,7 +139,7 @@ func _add_rock(p: Vector2, size: int, from_v: Vector2 = Vector2.ZERO) -> void:
 		var a := TAU * k / corners + rng.randf_range(-0.2, 0.2)
 		shape.append(Vector2.RIGHT.rotated(a) * float(SIZES[size]) * rng.randf_range(0.72, 1.12))
 	rocks.append({"id": _id(), "p": p, "v": from_v * 0.4 + dir * speed, "size": size, "rot": rng.randf_range(0, TAU),
-		"spin": rng.randf_range(-1.2, 1.2), "shape": shape})
+		"spin": rng.randf_range(-1.2, 1.2), "shape": shape, "hp": 3 if iron else 1, "iron": iron})
 
 
 func _offer_refits() -> void:
@@ -123,12 +149,19 @@ func _offer_refits() -> void:
 			continue
 		if id == "spread" and _level("twin") == 0:
 			continue
+		if id == "bomb" and bombs > 0:
+			continue                     # one charge at a time
 		pool.append(id)
 	offers.clear()
 	while offers.size() < 3 and not pool.is_empty():
 		var i := rng.randi_range(0, pool.size() - 1)
 		offers.append(pool[i])
 		pool.remove_at(i)
+	# never an empty offer (a run past every refit used to stop here for good)
+	if offers.size() < 3 and lives < START_LIVES + _level("hull"):
+		offers.append("patch")
+	if offers.size() < 3:
+		offers.append("bounty")
 	state = "refit"
 	host.sfx("level_up", 1.0, -4.0)
 
@@ -137,9 +170,16 @@ func _take_refit(i: int) -> void:
 	if i < 0 or i >= offers.size():
 		return
 	var id: String = offers[i]
-	refits[id] = _level(id) + 1
-	if id == "hull":
+	if id == "patch":
 		lives += 1
+	elif id == "bounty":
+		score += 300 * sector
+	elif id == "bomb":
+		bombs = 1                        # a charge is carried, not fitted: use it and it has to turn up again
+	else:
+		refits[id] = _level(id) + 1
+		if id == "hull":
+			lives += 1
 	host.sfx("perk_pick")
 	sector += 1
 	_begin_sector()
@@ -166,7 +206,8 @@ func _lose_life() -> void:
 func _restart() -> void:
 	sector = 1
 	score = 0
-	lives = 3
+	lives = START_LIVES
+	bombs = 0
 	refits.clear()
 	bits.clear()
 	new_best = false
@@ -199,6 +240,16 @@ func _bomb() -> void:
 	bombs -= 1
 	host.sfx("rock_break", 0.7, -2.0)
 	for r in rocks.duplicate():
+		_damage_rock(r)
+
+
+# One hit on a rock: an ordinary one breaks, an iron one takes three.
+func _damage_rock(r: Dictionary) -> void:
+	r["hp"] = int(r["hp"]) - 1
+	if int(r["hp"]) > 0:
+		_burst(r["p"], 3, host.COPPER_LIT)
+		host.sfx("sh_hit", 0.8, -8.0)
+	else:
 		_hit_rock(r)
 
 
@@ -240,7 +291,7 @@ func update(delta: float) -> void:
 		b["p"] = Vector2(b["p"]) + Vector2(b["v"]) * delta
 		if float(b["life"]) <= 0.0:
 			bits.erase(b)
-	if state in ["refit", "over", "paused"]:
+	if state in ["refit", "over", "won", "paused"]:
 		return
 	for r in rocks:
 		r["p"] = _wrap(Vector2(r["p"]) + Vector2(r["v"]) * delta)
@@ -287,11 +338,21 @@ func update(delta: float) -> void:
 			continue
 		for r in rocks:
 			if _near(s["p"], r["p"], float(SIZES[int(r["size"])])):
-				_hit_rock(r)
+				_damage_rock(r)
 				if int(s["pierce"]) > 0:
 					s["pierce"] = int(s["pierce"]) - 1
 				else:
 					shots.erase(s)
+				break
+		if not shots.has(s):
+			continue
+		for m in mines:
+			if _near(s["p"], m["p"], 7.0):
+				shots.erase(s)
+				mines.erase(m)
+				score += MINE_POINTS
+				_burst(m["p"], 10, host.RED)
+				host.sfx("sh_explode", 1.5, -8.0)
 				break
 		if not shots.has(s):
 			continue
@@ -309,12 +370,12 @@ func update(delta: float) -> void:
 	# the Chernobog
 	if cutter_timer >= 0.0:
 		cutter_timer -= delta
-		if cutter_timer <= 0.0 and cutters.size() < 1 + int((sector - 3) / 2.0):
+		if cutter_timer <= 0.0 and cutters.size() < 1 + int((sector - 3) / 2.0) and not (rocks.is_empty() and mines.is_empty()):
 			var from_left := rng.randf() < 0.5
 			cutters.append({"id": _id(), "p": Vector2(0.0 if from_left else FIELD.x, rng.randf_range(30, FIELD.y - 30)),
 				"v": Vector2(1 if from_left else -1, rng.randf_range(-0.3, 0.3)) * (40.0 + 4.0 * sector),
-				"hp": 2, "fire": 1.5, "life": 14.0})
-			cutter_timer = rng.randf_range(9.0, 14.0)
+				"hp": 2 + int(sector / 6.0), "fire": 1.5, "life": 14.0})
+			cutter_timer = rng.randf_range(9.0, 14.0) * maxf(0.35, 1.0 - 0.04 * (sector - 3))
 	for c in cutters.duplicate():
 		c["p"] = _wrap(Vector2(c["p"]) + Vector2(c["v"]) * delta)
 		c["fire"] = float(c["fire"]) - delta
@@ -322,12 +383,28 @@ func update(delta: float) -> void:
 		if float(c["fire"]) <= 0.0:
 			c["fire"] = maxf(1.2, 2.4 - 0.1 * sector)
 			var aim := (ship_pos - Vector2(c["p"])).normalized().rotated(rng.randf_range(-0.15, 0.15))
-			shots.append({"id": _id(), "p": c["p"], "v": aim * 150.0, "life": 1.6, "pierce": 0, "enemy": true})
+			for turn in ([-0.12, 0.12] if sector >= 12 else [0.0]):
+				shots.append({"id": _id(), "p": c["p"], "v": aim.rotated(float(turn)) * 150.0, "life": 1.6, "pierce": 0, "enemy": true})
 			host.sfx("sh_blaster", 0.9, -12.0)
 		if float(c["life"]) <= 0.0:
 			cutters.erase(c)             # it jumps out
 		elif invuln <= 0.0 and _near(c["p"], ship_pos, 10.0):
 			cutters.erase(c)
+			_lose_life()
+			return
+	# seeker mines: they drift after the fighter, the short way round the wrapped screen
+	var mine_speed := minf(70.0, 24.0 + 1.5 * sector)
+	for m in mines.duplicate():
+		var to := ship_pos - Vector2(m["p"])
+		if absf(to.x) > FIELD.x / 2.0:
+			to.x -= signf(to.x) * FIELD.x
+		if absf(to.y) > FIELD.y / 2.0:
+			to.y -= signf(to.y) * FIELD.y
+		m["v"] = Vector2(m["v"]).move_toward(to.normalized() * mine_speed, 60.0 * delta)
+		m["p"] = _wrap(Vector2(m["p"]) + Vector2(m["v"]) * delta)
+		if invuln <= 0.0 and _near(m["p"], ship_pos, 8.0):
+			mines.erase(m)
+			_burst(m["p"], 10, host.RED)
 			_lose_life()
 			return
 	# rocks against the fighter
@@ -337,9 +414,14 @@ func update(delta: float) -> void:
 				_hit_rock(r)
 				_lose_life()
 				return
-	if rocks.is_empty() and cutters.is_empty():
+	if rocks.is_empty() and cutters.is_empty() and mines.is_empty():
 		score += 100 * sector
-		_offer_refits()
+		if sector >= LAST_SECTOR:
+			state = "won"                # the belt is run
+			new_best = host.record(score)
+			host.sfx("fest_fanfare")
+		else:
+			_offer_refits()
 
 
 # ---------------------------------------------------------------- input
@@ -363,7 +445,7 @@ func cancel() -> void:
 		state = "play"
 	elif state in ["play", "dead"]:
 		state = "paused"
-	elif state == "over":
+	elif state in ["over", "won"]:
 		host.hide_game()
 
 
@@ -372,7 +454,7 @@ func key(code: int) -> void:
 		_bomb()
 	elif state == "refit" and code >= KEY_1 and code <= KEY_3:
 		_take_refit(code - KEY_1)
-	elif state == "over" and (code == KEY_ENTER or code == KEY_R):
+	elif state in ["over", "won"] and (code == KEY_ENTER or code == KEY_R):
 		_restart()
 
 
@@ -387,9 +469,16 @@ func draw(area: Rect2) -> void:
 		var pts := PackedVector2Array()
 		for v in r["shape"]:
 			pts.append(o + Vector2(r["p"]) + Vector2(v).rotated(float(r["rot"])))
-		cv.draw_colored_polygon(pts, Color("#3b463f"))
+		var iron: bool = bool(r.get("iron", false))
+		cv.draw_colored_polygon(pts, Color("#4d4136") if iron else Color("#3b463f"))
 		pts.append(pts[0])
-		cv.draw_polyline(pts, host.SCREEN_TEXT, 1.0)
+		cv.draw_polyline(pts, host.OCHRE if iron else host.SCREEN_TEXT, 2.0 if iron and int(r["hp"]) > 1 else 1.0)
+	for m in mines:
+		var p: Vector2 = o + Vector2(m["p"])
+		cv.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)]), Color("#2a1614"))
+		cv.draw_polyline(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0), p + Vector2(0, -6)]), host.RED, 1.0)
+		if int(Time.get_ticks_msec() / 250.0) % 2 == 0:
+			cv.draw_rect(Rect2(p.x - 1, p.y - 1, 3, 3), host.RED)
 	for c in cutters:
 		var p: Vector2 = o + Vector2(c["p"])
 		var f := 1.0 if Vector2(c["v"]).x >= 0 else -1.0
@@ -425,7 +514,7 @@ func draw(area: Rect2) -> void:
 	_draw_side(Rect2(play.end.x + 12, play.position.y - 2, side, play.size.y + 4))
 	if state == "refit":
 		_draw_refits(play)
-	elif state == "over":
+	elif state in ["over", "won"]:
 		_draw_over(play)
 	elif state == "paused":
 		_draw_paused(play)
@@ -479,16 +568,33 @@ func _draw_refits(play: Rect2) -> void:
 		host.button("refit/%d" % i, Rect2(r.position.x + 8, r.end.y - 28, w - 16, 20), "Fit it", lit)
 
 
+# The end of a run, lost or won: your score, and where it lands on the cabinet's board.
 func _draw_over(play: Rect2) -> void:
 	host.canvas.draw_rect(play, Color(0, 0, 0, 0.5))
-	var r := Rect2(play.get_center().x - 110, play.get_center().y - 70, 220, 140)
+	var r := Rect2(play.get_center().x - 120, play.get_center().y - 118, 240, 236)
 	host.panel(r)
-	host.txt_c(r.get_center().x, r.position.y + 10, "RUN OVER", "micro", host.MUTED)
-	host.txt_c(r.get_center().x, r.position.y + 24, "Score %d" % score, "strong", host.OCHRE)
-	host.txt_c(r.get_center().x, r.position.y + 48, "You reached sector %d." % sector, "label", host.INK)
+	var won: bool = state == "won"
+	host.txt_c(r.get_center().x, r.position.y + 10, "BELT CLEARED" if won else "RUN OVER", "micro", host.TEAL if won else host.MUTED)
+	host.txt_c(r.get_center().x, r.position.y + 24, "You win!  %d" % score if won else "Score %d" % score, "strong", host.OCHRE)
+	host.txt_c(r.get_center().x, r.position.y + 48, "All %d sectors run." % LAST_SECTOR if won else "You reached sector %d of %d." % [sector, LAST_SECTOR], "label", host.INK)
 	host.txt_c(r.get_center().x, r.position.y + 63, "A new best!" if new_best else "Best: %d" % int(host.best.get("rocks", 0)), "label", host.TEAL)
-	host.button("again", Rect2(r.position.x + 14, r.end.y - 32, 92, 20), "Play again", true)
-	host.button("leave", Rect2(r.end.x - 106, r.end.y - 32, 92, 20), "Leave")
+	var rows: Array = BOARD.duplicate()
+	rows.append(["You", score])
+	rows.sort_custom(func(a, b): return int(a[1]) > int(b[1]))
+	var y := r.position.y + 84
+	host.canvas.draw_rect(Rect2(r.position.x + 14, y - 4, r.size.x - 28, 1), host.RULE)
+	for i in rows.size():
+		var mine_row: bool = str(rows[i][0]) == "You"
+		var col: Color = host.OCHRE if mine_row else host.INK
+		if mine_row:
+			host.canvas.draw_rect(Rect2(r.position.x + 14, y - 1, r.size.x - 28, 15), host.PANEL_HOVER)
+		host.txt(Vector2(r.position.x + 20, y), "%d" % (i + 1), "label", host.MUTED)
+		host.txt(Vector2(r.position.x + 40, y), str(rows[i][0]), "label", col)
+		var pts := str(int(rows[i][1]))
+		host.txt(Vector2(r.end.x - 20 - host.width(pts, "label"), y), pts, "label", col)
+		y += 16
+	host.button("again", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Play again", true)
+	host.button("leave", Rect2(r.end.x - 114, r.end.y - 30, 100, 20), "Leave")
 
 
 func _draw_paused(play: Rect2) -> void:
