@@ -359,6 +359,42 @@ def moonhare(p):
     p.poly([(24, 1), (27, 3), (28, 7), (26, 10), (23, 11), (25, 7), (25, 4)], "#fff2c4")
 
 
+def echo(p):
+    """The Echo Bell: a faceted silver-gold bell, its ring spreading out as nested diamonds."""
+    for i, r in enumerate((13, 10)):
+        p.poly([(15 - r, 13), (15, 13 - r), (15 + r, 13), (15, 13 + r)], "#8fd0ff", 60 + 40 * i)
+    base = "#e0c070"
+    p.rect(14, 3, 15, 4, dim(base, 0.3))                                                        # the loop
+    p.poly([(12, 5), (17, 5), (19, 9), (20, 16), (23, 19), (6, 19), (9, 16), (10, 9)], base)
+    p.poly([(12, 5), (14, 5), (12, 9), (11, 16), (9, 16), (10, 9)], lit(base, 0.35))
+    p.poly([(17, 5), (19, 9), (20, 16), (23, 19), (18, 19), (18, 12)], dim(base, 0.3))
+    p.rect(13, 20, 16, 21, dim(base, 0.4))                                                       # the clapper
+
+
+def horn(p):
+    """The Hunt Horn: a curled horn bound in gold, a red cord, the Wild Hunt's moon behind."""
+    base = "#e8d8b0"
+    p.poly([(4, 18), (8, 12), (14, 8), (21, 6), (26, 7), (25, 11), (20, 11), (15, 13), (10, 17), (7, 21)], base)
+    p.poly([(4, 18), (8, 12), (14, 8), (21, 6), (20, 8), (14, 10), (9, 14), (6, 18)], lit(base, 0.3))
+    p.poly([(23, 5), (28, 4), (28, 13), (23, 12)], dim(base, 0.15))                              # the bell end
+    p.poly([(25, 6), (27, 6), (27, 11), (25, 11)], "#3a2a2a")
+    for x, y in ((10, 14), (17, 9)):
+        p.rect(x, y, x + 1, y + 3, "#f0cc60")                                                     # gold bands
+    p.line([(12, 15), (13, 20), (16, 22), (19, 20)], "#c0303a")                                   # the cord
+    p.rect(3, 19, 5, 22, dim(base, 0.3))                                                           # mouthpiece
+
+
+def pool(p):
+    """The Reflecting Pool: a still, faceted pool in a ring of stones, a fae star mirrored in it."""
+    p.poly([(3, 15), (8, 10), (22, 10), (27, 15), (22, 21), (8, 21)], "#6a6478")                  # stones
+    p.poly([(5, 15), (9, 12), (21, 12), (25, 15), (21, 19), (9, 19)], "#2a6a9a")                   # water
+    p.poly([(5, 15), (9, 12), (21, 12), (15, 14), (9, 16)], "#5aa8d8")
+    p.poly([(15, 2), (16, 5), (19, 6), (16, 7), (15, 10), (14, 7), (11, 6), (14, 5)], "#fff2c4")   # the star above
+    p.poly([(15, 13), (16, 15), (18, 15.5), (16, 16), (15, 18), (14, 16), (12, 15.5), (14, 15)], "#c8f0ff")   # ... and below
+    for x, y in ((8, 11), (22, 11), (4, 16), (26, 16), (9, 20), (21, 20)):
+        p.px(x, y, "#8a8498")
+
+
 def fetch(p):
     """The Fetch: your double. A pale face, and beside it the same face in shadow, its eyes alight."""
     for ox, skin, hair, eye in ((-5, "#e8dcc8", "#5a4a3a", "#150f24"), (6, "#3a2a5a", "#1a1030", "#d070ff")):
@@ -372,7 +408,7 @@ PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
            ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1),
-           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0)]
+           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1), ("pool", pool, 0)]
 GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
            "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422"),}
 
