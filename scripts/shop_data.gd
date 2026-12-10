@@ -29,6 +29,8 @@ const VALUE := {
 	"crater_potato": 24, "moon_wheat": 12, "star_tomato": 35, "flour": 10, "milk_powder": 3,
 	# the orchard's fruit (10 Dec economy pass: it had no worth, so it shipped for nothing; a tree fruits every 4 days)
 	"moon_peach": 55, "star_apple": 60, "sun_fig": 75,
+	# the fermenting barrel and the preserve jars (10 Dec): Rusk buys the drinks, Jasper the jellies and pickles
+	"moon_peach_wine": 165, "moon_peach_jelly": 125, "star_apple_cider": 180, "star_apple_jelly": 135, "sun_fig_wine": 225, "sun_fig_jelly": 165, "crater_potato_juice": 54, "pickled_crater_potato": 63, "dust_carrot_juice": 45, "pickled_dust_carrot": 55, "void_onion_juice": 63, "pickled_void_onion": 71, "moon_leek_juice": 90, "pickled_moon_leek": 95, "sky_bean_juice": 63, "pickled_sky_bean": 71, "star_aubergine_juice": 124, "pickled_star_aubergine": 125, "ion_pepper_juice": 86, "pickled_ion_pepper": 91, "star_tomato_juice": 79, "pickled_star_tomato": 85, "moon_ale": 60,
 	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 105, "station_breakfast": 90,
 	# the hotel kitchen (29 Nov): the new vegetables, synth protein from the protein synthesizer, and the French dishes
 	"void_onion": 28, "moon_leek": 40, "dust_carrot": 20, "sky_bean": 28, "star_aubergine": 55, "ion_pepper": 38,   # spread out, 10 Dec: dearer seeds and longer growth pay more
@@ -91,14 +93,14 @@ const BUYS := {
 		"titanium_bar", "hull_plate", "coil_wire", "glass_pane", "refined_silicon", "brick", "magnet", "motor",
 		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60",
 		"precursor_ore", "precursor_alloy"],
-	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "moon_peach", "star_apple", "sun_fig", "flour", "moon_wheat_bread", "crater_potato_mash",
+	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "moon_peach", "star_apple", "sun_fig", "flour", "moon_peach_jelly", "star_apple_jelly", "sun_fig_jelly", "pickled_crater_potato", "pickled_dust_carrot", "pickled_void_onion", "pickled_moon_leek", "pickled_sky_bean", "pickled_star_aubergine", "pickled_ion_pepper", "pickled_star_tomato", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
 		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere",
 		"baguette", "pain_au_chocolat", "madeleines", "salade_nicoise", "vichyssoise", "tarte_tatin", "honey",
 		"honey_lavender_brioche", "starlight_souffle"],
 	"Sesska": ["chitin", "hide", "glass_carapace", "cinder_hide", "sentinel_core"],
-	"Rusk": ["ice"],
+	"Rusk": ["ice", "moon_ale", "moon_peach_wine", "star_apple_cider", "sun_fig_wine", "crater_potato_juice", "dust_carrot_juice", "void_onion_juice", "moon_leek_juice", "sky_bean_juice", "star_aubergine_juice", "ion_pepper_juice", "star_tomato_juice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
 	"Corvin": ["sun_lily", "ember_aster", "bio_plankton", "glow_moss", "shade_silk", "sun_crystal", "glass_carapace",
 		"cinder_hide", "ember_dust"],

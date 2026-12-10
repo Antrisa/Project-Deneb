@@ -7093,6 +7093,9 @@ const BASE_PLACEABLE := {
 	"protein_synthesizer": {"art": "protein_synthesizer", "w": 1, "h": 1, "name": "Protein synthesizer", "station": ""},
 	# the siblings' bees (Jasper & Evarra's 6, 10 Dec): honey every HIVE_DAYS days (_hive_use)
 	"bee_hive": {"art": "bee_hive", "w": 1, "h": 1, "name": "Bee hive", "station": ""},
+	# artisan goods (10 Dec): hold fruit, vegetables or wheat and use them (_furnace_use kinds "keg" and "jar")
+	"fermenting_barrel": {"art": "fermenter", "w": 1, "h": 1, "name": "Fermenting barrel", "station": ""},
+	"preserve_jars": {"art": "preserver", "w": 1, "h": 1, "name": "Preserve jars", "station": ""},
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
 	"toy_rocket": {"art": "pip_toy_rocket", "detail_face": "pip_rocket_detail", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
 	"nub_drawing": {"art": "nub_drawing", "detail_face": "Framed", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
@@ -7374,6 +7377,17 @@ func _use_placed(t: Dictionary) -> void:
 		return
 	if str(t["item"]) == "bee_hive":
 		_hive_use(key, str(t["area"]), t["pos"])
+		return
+	if str(t["item"]) in ["fermenting_barrel", "preserve_jars"]:
+		var keg: bool = str(t["item"]) == "fermenting_barrel"
+		if machines.has(key) or (ItemData.FERMENTER if keg else ItemData.PRESERVER).has(str(slots[selected])):
+			_furnace_use(key, str(t["area"]), t["pos"], "keg" if keg else "jar")
+		elif keg and str(slots[selected]) == "nebula_grape":
+			_say("Fermenting barrel", ["Nebula grapes want Rusk's cask, and Rusk's patience. Take them to him."])
+		else:
+			_say(str(spec["name"]), ["Empty. Hold fruit and use it for wine, a vegetable for juice, or moon wheat for ale." if keg
+					else "Empty jars. Hold fruit and use them for jelly, or a vegetable for pickles."],
+					Callable(self, "_pick_up").bind(key), "Pick it up")
 		return
 	if str(t["item"]) == "protein_synthesizer":
 		if machines.has(key) or ItemData.SYNTHESIZER.has(str(slots[selected])):
@@ -7929,8 +7943,9 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 		if left > 0.0:
 			sfx("deny")
 			var mins := int(ceil(left))
-			_toast("%s %s: %s left" % ["Making" if synth else "Cooking", _item_name(str(m["makes"])).to_lower(),
-					("%d min" % mins) if mins < 60 else ("%dh %02dm" % [mins / 60, mins % 60])])
+			_toast("%s %s: %s left" % ["Making" if synth or kind in ["keg", "jar"] else "Cooking", _item_name(str(m["makes"])).to_lower(),
+					("%d min" % mins) if mins < 60 else (("%dh %02dm" % [mins / 60, mins % 60]) if mins < 1440 \
+					else ("%d days %dh" % [mins / 1440, (mins % 1440) / 60]))])
 			return
 		var made: String = str(m["makes"])
 		var n: int = maxi(1, int(m.get("n", 1)))
@@ -7940,16 +7955,20 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0) if synth else Color(1.0, 0.6, 0.25), 1.6)
 		_pop_item(made, at + Vector2(0, -22))
 		_toast("+%d %s  (%d)" % [n, _item_name(made), _count(made)])
-		if job_quest == 2 and not synth:
+		if job_quest == 2 and kind == "furnace":
 			job_quest = 3
 			sfx("quest")
 		_furnace_look(key)
 		return
+	var artisan: bool = kind in ["keg", "jar"]
 	var table: Dictionary = ItemData.SYNTHESIZER if synth else ItemData.FURNACE
+	if artisan:
+		table = ItemData.FERMENTER if kind == "keg" else ItemData.PRESERVER
 	var in_hand: String = slots[selected]
 	if not table.has(in_hand):
 		sfx("deny")
-		_toast("Hold glow plankton to load the synthesizer" if synth else "Hold ore, stone, sand or salts to load the furnace")
+		_toast("Hold glow plankton to load the synthesizer" if synth else ("Hold fruit or vegetables to fill it" if artisan \
+				else "Hold ore, stone, sand or salts to load the furnace"))
 		return
 	var r: Dictionary = table[in_hand]
 	var needs := {in_hand: int(r["n"])}
@@ -7966,16 +7985,17 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 	for id in needs:
 		_give(id, -int(needs[id]))
 	# Tikka's 8 (Smelter Overclock): her regulators on every furnace, so everything smelts in half the time
-	var cook_mins: float = float(r["mins"]) * (0.5 if _flag("perk_smelter_overclock") and not synth else 1.0)
+	var cook_mins: float = float(r["mins"]) * (0.5 if _flag("perk_smelter_overclock") and not synth and not artisan else 1.0)
 	machines[key] = {"makes": str(r["makes"]), "ready": clock_now() + cook_mins, "area": area, "pos": at, "kind": kind}
-	if synth:
-		sfx("water_pour", 1.2)
-		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0), 1.0)
+	if synth or artisan:
+		sfx("water_pour", 1.2 if synth else 0.9)
+		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0) if synth else Color(0.95, 0.75, 0.35), 1.0)
 	else:
 		sfx("furnace_load")
 		_flash(at + Vector2(0, 2), Color(1.0, 0.55, 0.2), 1.2)
-	var time_text: String = ("%d min" % int(ceil(cook_mins))) if cook_mins < 60.0 else ("%d hours" % int(round(cook_mins / 60.0)))
-	_toast("%s %s, ready in %s" % ["Making" if synth else "Smelting", _item_name(str(r["makes"])).to_lower(), time_text])
+	var time_text: String = ("%d min" % int(ceil(cook_mins))) if cook_mins < 60.0 else \
+			(("%d hours" % int(round(cook_mins / 60.0))) if cook_mins < 1440.0 else ("%d days" % int(round(cook_mins / 1440.0))))
+	_toast("%s %s, ready in %s" % ["Making" if synth or artisan else "Smelting", _item_name(str(r["makes"])).to_lower(), time_text])
 	_furnace_look(key)
 
 
@@ -8735,7 +8755,7 @@ func _collect_shipping() -> void:
 # Farming (crops, and wine from them), Foraging (Everlight's wood and wild things), Fishing, Mining (ore, rock,
 # salvage, bars, gems and geodes), or Other (cooking, crafted things, monster drops, furniture).
 func ship_category(item: String) -> String:
-	if item in ["nebula_wine", "flour"]:
+	if item in ["nebula_wine", "flour"] or ItemData.artisan_good(item):
 		return "Farming"
 	for seed in ItemData.ITEMS:
 		if str(ItemData.ITEMS[seed].get("crop", "")) == item:
@@ -13182,10 +13202,10 @@ func ship_each(item: String) -> int:
 	var bonus := 0.0
 	var cat: String = ship_category(item)
 	var cooked: bool = not ShopData.cooking_for(item).is_empty()
-	if cat == "Farming" and not item in ["nebula_wine", "flour"]:
+	if cat == "Farming" and not item in ["nebula_wine", "flour"] and not ItemData.artisan_good(item):
 		bonus += (0.10 if has_perk("grower") else 0.0) + (0.15 if has_perk("merchant") else 0.0)
 		bonus += GREEN_THUMB_SHIP if _flag("perk_green_thumb") else 0.0    # Evarra's 8: her care shows
-	if has_perk("artisan") and (item in ["nebula_wine", "flour"] or cooked):
+	if has_perk("artisan") and (item in ["nebula_wine", "flour"] or cooked or ItemData.artisan_good(item)):
 		bonus += 0.40
 	if has_perk("smith") and item.ends_with("_bar"):
 		bonus += 0.50

@@ -906,6 +906,58 @@ const ITEMS = {
 	# _hive_use); Evarra's 6 and the siblings' 10 teach the honey dishes (ShopData.COOKING)
 	"bee_hive": {"name": "Bee hive", "icon": 413, "use": "build",
 			"desc": "A hive of the garden dome's bees. Set it down in your Agri complex, the garden dome or your hotel rooms: honey every 3 days."},
+	# The fermenting barrel and the preserve jars (10 Dec, art/lunar/fermenter.png, preserver.png): artisan goods
+	# worth more than what goes in, as in Stardew (wine 3x the fruit, juice 2.25x, jelly and pickles 2x + 15).
+	"moon_peach_wine": {"name": "Moon-peach wine", "icon": 417, "use": "",
+			"desc": "Moon-peachs aged five days in a fermenting barrel. Rusk pours it at the bar, and pays well for a bottle."},
+	"moon_peach_jelly": {"name": "Moon-peach jelly", "icon": 420, "use": "eat", "energy": 50, "heal": 2,
+			"desc": "Moon-peachs set in a preserve jar. Sweet enough to eat by the spoon. +50 energy, 2 hearts."},
+	"star_apple_cider": {"name": "Star-apple cider", "icon": 418, "use": "",
+			"desc": "Star-apples aged five days in a fermenting barrel. Rusk pours it at the bar, and pays well for a bottle."},
+	"star_apple_jelly": {"name": "Star-apple jelly", "icon": 421, "use": "eat", "energy": 50, "heal": 2,
+			"desc": "Star-apples set in a preserve jar. Sweet enough to eat by the spoon. +50 energy, 2 hearts."},
+	"sun_fig_wine": {"name": "Sun-fig wine", "icon": 419, "use": "",
+			"desc": "Sun-figs aged five days in a fermenting barrel. Rusk pours it at the bar, and pays well for a bottle."},
+	"sun_fig_jelly": {"name": "Sun-fig jelly", "icon": 422, "use": "eat", "energy": 60, "heal": 2,
+			"desc": "Sun-figs set in a preserve jar. Sweet enough to eat by the spoon. +60 energy, 2 hearts."},
+	"crater_potato_juice": {"name": "Crater potato juice", "icon": 423, "use": "eat", "energy": 30, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +30 energy."},
+	"pickled_crater_potato": {"name": "Pickled crater potato", "icon": 424, "use": "eat", "energy": 30, "heal": 1,
+			"desc": "Crater potato in brine, two days in a preserve jar. Jasper swears by them. +30 energy."},
+	"dust_carrot_juice": {"name": "Dust carrot juice", "icon": 423, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +24 energy."},
+	"pickled_dust_carrot": {"name": "Pickled dust carrot", "icon": 424, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Dust carrot in brine, two days in a preserve jar. Jasper swears by them. +24 energy."},
+	"void_onion_juice": {"name": "Void onion juice", "icon": 423, "use": "eat", "energy": 20, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +20 energy."},
+	"pickled_void_onion": {"name": "Pickled void onion", "icon": 424, "use": "eat", "energy": 20, "heal": 1,
+			"desc": "Void onion in brine, two days in a preserve jar. Jasper swears by them. +20 energy."},
+	"moon_leek_juice": {"name": "Moon leek juice", "icon": 423, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +24 energy."},
+	"pickled_moon_leek": {"name": "Pickled moon leek", "icon": 424, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Moon leek in brine, two days in a preserve jar. Jasper swears by them. +24 energy."},
+	"sky_bean_juice": {"name": "Sky bean juice", "icon": 423, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +24 energy."},
+	"pickled_sky_bean": {"name": "Pickled sky bean", "icon": 424, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Sky bean in brine, two days in a preserve jar. Jasper swears by them. +24 energy."},
+	"star_aubergine_juice": {"name": "Star aubergine juice", "icon": 423, "use": "eat", "energy": 30, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +30 energy."},
+	"pickled_star_aubergine": {"name": "Pickled star aubergine", "icon": 424, "use": "eat", "energy": 30, "heal": 1,
+			"desc": "Star aubergine in brine, two days in a preserve jar. Jasper swears by them. +30 energy."},
+	"ion_pepper_juice": {"name": "Ion pepper juice", "icon": 423, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +24 energy."},
+	"pickled_ion_pepper": {"name": "Pickled ion pepper", "icon": 424, "use": "eat", "energy": 24, "heal": 1,
+			"desc": "Ion pepper in brine, two days in a preserve jar. Jasper swears by them. +24 energy."},
+	"star_tomato_juice": {"name": "Star tomato juice", "icon": 423, "use": "eat", "energy": 40, "heal": 1,
+			"desc": "Pressed and fermented in a barrel for three days. Better than it sounds. +40 energy."},
+	"pickled_star_tomato": {"name": "Pickled star tomato", "icon": 424, "use": "eat", "energy": 40, "heal": 1,
+			"desc": "Star tomato in brine, two days in a preserve jar. Jasper swears by them. +40 energy."},
+	"moon_ale": {"name": "Moon ale", "icon": 425, "use": "",
+			"desc": "Moon wheat brewed overnight in a fermenting barrel. Rusk sells it by the pint."},
+	"fermenting_barrel": {"name": "Fermenting barrel", "icon": 415, "use": "build",
+			"desc": "Hold fruit and use it: wine in five days. Vegetables make juice in three, moon wheat makes ale overnight."},
+	"preserve_jars": {"name": "Preserve jars", "icon": 416, "use": "build",
+			"desc": "A shelf of jars. Hold fruit for jelly or a vegetable for pickles: ready in two days."},
 	"honey": {"name": "Wildflower honey", "icon": 410, "use": "eat", "energy": 25, "heal": 1,
 			"desc": "Honey from the garden dome's bees, tasting of every flower under the glass. +25 energy, 1 heart."},
 	"honey_lavender_brioche": {"name": "Honey-lavender brioche", "icon": 411, "use": "eat", "energy": 95, "heal": 3,
@@ -984,6 +1036,44 @@ const FURNACE = {
 
 # The protein synthesizer works the same way (29 Nov, main.gd _furnace_use kind "synth"): hold glow plankton and use
 # it. Its synth protein is the meat in any dish that wants meat (the cassoulet and the boeuf bourguignon, so far).
+# The fermenting barrel and the preserve jars (10 Dec) load like the furnace, one at a time (main.gd _furnace_use
+# kinds "keg" and "jar"). Nebula grapes stay Rusk's: only his cask makes Nebula wine.
+const FERMENTER = {
+	"moon_peach": {"n": 1, "makes": "moon_peach_wine", "mins": 5 * 1440},
+	"star_apple": {"n": 1, "makes": "star_apple_cider", "mins": 5 * 1440},
+	"sun_fig": {"n": 1, "makes": "sun_fig_wine", "mins": 5 * 1440},
+	"crater_potato": {"n": 1, "makes": "crater_potato_juice", "mins": 3 * 1440},
+	"dust_carrot": {"n": 1, "makes": "dust_carrot_juice", "mins": 3 * 1440},
+	"void_onion": {"n": 1, "makes": "void_onion_juice", "mins": 3 * 1440},
+	"moon_leek": {"n": 1, "makes": "moon_leek_juice", "mins": 3 * 1440},
+	"sky_bean": {"n": 1, "makes": "sky_bean_juice", "mins": 3 * 1440},
+	"star_aubergine": {"n": 1, "makes": "star_aubergine_juice", "mins": 3 * 1440},
+	"ion_pepper": {"n": 1, "makes": "ion_pepper_juice", "mins": 3 * 1440},
+	"star_tomato": {"n": 1, "makes": "star_tomato_juice", "mins": 3 * 1440},
+	"moon_wheat": {"n": 1, "makes": "moon_ale", "mins": 1440},
+}
+const PRESERVER = {
+	"moon_peach": {"n": 1, "makes": "moon_peach_jelly", "mins": 2 * 1440},
+	"star_apple": {"n": 1, "makes": "star_apple_jelly", "mins": 2 * 1440},
+	"sun_fig": {"n": 1, "makes": "sun_fig_jelly", "mins": 2 * 1440},
+	"crater_potato": {"n": 1, "makes": "pickled_crater_potato", "mins": 2 * 1440},
+	"dust_carrot": {"n": 1, "makes": "pickled_dust_carrot", "mins": 2 * 1440},
+	"void_onion": {"n": 1, "makes": "pickled_void_onion", "mins": 2 * 1440},
+	"moon_leek": {"n": 1, "makes": "pickled_moon_leek", "mins": 2 * 1440},
+	"sky_bean": {"n": 1, "makes": "pickled_sky_bean", "mins": 2 * 1440},
+	"star_aubergine": {"n": 1, "makes": "pickled_star_aubergine", "mins": 2 * 1440},
+	"ion_pepper": {"n": 1, "makes": "pickled_ion_pepper", "mins": 2 * 1440},
+	"star_tomato": {"n": 1, "makes": "pickled_star_tomato", "mins": 2 * 1440},
+}
+
+# A product of the barrel or the jars (end-of-day summary: Farming; the artisan skill perk counts them).
+static func artisan_good(id: String) -> bool:
+	for table in [FERMENTER, PRESERVER]:
+		for k in table:
+			if str(table[k]["makes"]) == id:
+				return true
+	return false
+
 const SYNTHESIZER = {
 	"bio_plankton": {"n": 3, "makes": "synth_protein", "mins": 720},
 }
@@ -994,6 +1084,8 @@ const SYNTHESIZER = {
 const RECIPES = [
 	# anywhere
 	{"makes": "hull_plate", "n": 1, "needs": {"iron_bar": 3}},
+	{"makes": "fermenting_barrel", "n": 1, "needs": {"hardwood": 6, "iron_bar": 2, "resin": 1}, "station": "Manufacturing Hub"},   # 10 Dec
+	{"makes": "preserve_jars", "n": 1, "needs": {"glass_pane": 4, "iron_bar": 2, "copper_bar": 1}, "station": "Manufacturing Hub"},
 	{"makes": "coil_wire", "n": 1, "needs": {"copper_bar": 2}},
 	{"makes": "hydro_bed", "n": 1, "needs": {"steel_bar": 2, "coil_wire": 1, "circuit_board": 1}},   # Zachary, 23 Nov: they were too cheap
 	# the Sovereign of Hydro-Flora's first bundle teaches it (24 Nov)
