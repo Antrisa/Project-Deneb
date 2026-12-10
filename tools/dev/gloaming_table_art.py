@@ -45,12 +45,14 @@ DEALERS = {
     # her gold the facade cracks, golden cracks appear in her face and bits fall off; her final form a dark shadow
     # queen, very angry"). The game draws the cracks over the Gilded Queen; below a quarter of her gold she becomes
     # the Shadow Queen.
-    "queen": dict(hair="#f6e3a0", hair_dk="#d8b866", fringe="#fff2c4", dress="#f2ead6", dress_dk="#cdb88e", dress_lt="#fffaf0", collar="#f0cc60",
-                  wing1="#fff0b0", wing2="#ffd0f0", skin="#fbe8dc", skin_dk="#e8c8b8", eye="#8fd0ff", lamps=["#f0cc60", "#fff2c4", "#f0cc60"],
+    # (Zachary, later: not blonde and pale, "something that contrasts a little with the gold cracks"; the dark one
+    # "slightly more purple"; "for fun one blue one purple eye")
+    "queen": dict(hair="#3a2468", hair_dk="#221444", fringe="#5a3a92", dress="#f2ead6", dress_dk="#cdb88e", dress_lt="#fffaf0", collar="#f0cc60",
+                  wing1="#fff0b0", wing2="#ffd0f0", skin="#9a6250", skin_dk="#7a4838", eye="#8fd0ff", eye2="#c08aff", lamps=["#f0cc60", "#fff2c4", "#f0cc60"],
                   felt="#3a2a5a", crown="gilded", smile=True, sky=("#1c1430", "#3e2c58", "#5a4636")),
-    "shadow_queen": dict(hair="#1a1024", hair_dk="#0a0612", fringe="#2a1838", dress="#1e1428", dress_dk="#0c0814", dress_lt="#3a1e48", collar="#6a1e3a",
-                         wing1="#3a1048", wing2="#5a0e2a", skin="#4a3a5e", skin_dk="#2e2240", eye="#ff3048", lamps=["#e0303a", "#6a1e3a", "#e0303a"],
-                         felt="#1e1428", crown="shadow", angry=True, sky=("#06040c", "#140a1e", "#2a0a1a")),
+    "shadow_queen": dict(hair="#1e0c3a", hair_dk="#0e0620", fringe="#34185e", dress="#2a1448", dress_dk="#140a26", dress_lt="#4a2678", collar="#8a3ac0",
+                         wing1="#5a2a9a", wing2="#3a1468", skin="#5a3a82", skin_dk="#3e2662", eye="#8fd0ff", eye2="#d070ff", brow="#e070ff",
+                         lamps=["#b060ff", "#5a2a9a", "#8fd0ff"], felt="#20143a", crown="shadow", angry=True, sky=("#08040f", "#180a2e", "#2a0e3e")),
 }
 
 FACE = (CX - 16, 44, CX + 17, 64)
@@ -161,9 +163,9 @@ def build(P, seed=21, part="all", mood=""):
         if mood == "blink":
             d.line([(cx + ex, 50), (cx + ex + 4, 50)], fill=hexc("#2a1c47"))
         else:
-            d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else P["eye"]))
+            d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else (P.get("eye2", P["eye"]) if i else P["eye"])))
         if P.get("angry"):                        # brows down to the middle
-            d.line([(cx + ex - 1, 45 if ex < 0 else 47), (cx + ex + 5, 47 if ex < 0 else 45)], fill=hexc("#ff3048"))
+            d.line([(cx + ex - 1, 45 if ex < 0 else 47), (cx + ex + 5, 47 if ex < 0 else 45)], fill=hexc(P.get("brow", "#ff3048")))
         else:
             d.line([(cx + ex - 1, 46), (cx + ex + 5, 46)], fill=lerp(hexc(P["hair_dk"]), (0, 0, 0), 0.2))
     if mood in ("laugh", "gasp"):                 # paint the open eyes over, then draw the new ones
@@ -187,7 +189,7 @@ def build(P, seed=21, part="all", mood=""):
     elif P.get("smile"):                         # her resting face is a smile
         d.line([(cx - 4, 57), (cx - 2, 59), (cx + 2, 59), (cx + 4, 57)], fill=hexc("#c0566a"))
     elif P.get("angry"):                         # a snarl: down at the corners, teeth showing
-        d.line([(cx - 4, 60), (cx - 2, 58), (cx + 2, 58), (cx + 4, 60)], fill=hexc("#ff3048")); d.line([(cx - 2, 59), (cx + 2, 59)], fill=hexc("#fff6f0"))
+        d.line([(cx - 4, 60), (cx - 2, 58), (cx + 2, 58), (cx + 4, 60)], fill=hexc(P.get("brow", "#ff3048"))); d.line([(cx - 2, 59), (cx + 2, 59)], fill=hexc("#fff6f0"))
     else:
         d.line([(cx - 3, 59), (cx + 3, 59)], fill=hexc("#b0566a")); d.point((cx + 4, 58), fill=hexc("#b0566a")); d.point((cx - 4, 58), fill=hexc("#b0566a"))
     c = P["crown"]
@@ -216,7 +218,7 @@ def build(P, seed=21, part="all", mood=""):
             d.polygon([(cx + fx - 3, 34), (cx + fx, top), (cx + fx + 3, 34)], fill=hexc("#0a0612"))
             d.line([(cx + fx - 3, 34), (cx + fx, top)], fill=hexc("#3a1e48"))
         for gx in (-9, 0, 9):
-            d.polygon([(cx + gx, 28), (cx + gx + 2, 30), (cx + gx, 32), (cx + gx - 2, 30)], fill=hexc("#e0303a"))
+            d.polygon([(cx + gx, 28), (cx + gx + 2, 30), (cx + gx, 32), (cx + gx - 2, 30)], fill=hexc("#c060ff"))
     elif c == "mask":
         d.polygon([(cx - 15, 42), (cx - 9, 36), (cx + 1, 36), (cx + 1, 56), (cx - 10, 56), (cx - 15, 52)], fill=hexc("#fff6dc"))
         d.line([(cx + 1, 36), (cx + 1, 56)], fill=hexc("#d8aa3f")); d.rectangle([cx - 8, 48, cx - 4, 50], fill=hexc("#1a1430"))

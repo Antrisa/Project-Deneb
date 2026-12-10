@@ -158,13 +158,26 @@ const TALK := {
 	"coin_hag": {"sit": ["Lend me a friend, dearie.", "What's yours is mine, a game at a time."],
 		"lose": ["Keep it, then. For now.", "Bah."], "win": ["Into the purse it goes.", "I'll have that, and that."],
 		"out": ["Robbed! Me! The cheek of it."]},
-	"queen": {"sit": ["At last! The one who climbed all the way up. Sit, sit.", "I've kept your name safe, darling. Win it back."],
-		"lose": ["Oh, how lovely for you!", "Take it, take it. I have plenty."], "win": ["Thank you, sweet thing.", "Don't frown. It's only gold."],
-		"crack1": ["Oh! A little scratch. It's nothing.", "Hm? Something on my face?"],
-		"crack2": ["Stop it. Stop that at once.", "You're spoiling my lovely face."]},
-	"shadow_queen": {"sit": ["Enough smiling."], "crack3": ["ENOUGH. No more pretty faces.", "You want your name? COME AND TAKE IT."],
-		"lose": ["No. NO.", "You'll pay for every coin."], "win": ["Mine. All of it is MINE.", "Crawl back to your little life."],
-		"out": ["My gold... my name... take it, then. TAKE IT."]},
+	"queen": {"sit": ["At last! The one who climbed all the way up. Sit, sit.", "I've kept your name safe, darling. Win it back.",
+			"Such a long climb for such a little name.", "Shall we play for it? Everything else is so dull."],
+		"lose": ["Oh, how lovely for you!", "Take it, take it. I have plenty.", "Clever thing!", "Oh, you ARE fun.",
+			"Mm. Take it. I've a mountain more."],
+		"win": ["Thank you, sweet thing.", "Don't frown. It's only gold.", "Back where it belongs.", "Lovely. Again?",
+			"Your name looks so pretty in my book."],
+		"crack1": ["Oh! A little scratch. It's nothing.", "Hm? Something on my face?", "That's... nothing. A trick of the light."],
+		"crack2": ["Stop it. Stop that at once.", "You're spoiling my lovely face.", "My face. MY FACE.",
+			"Do you know how long I wore this smile?"],
+		# once you've beaten her, the mask back on, and a reason to stay (Zachary: "the first time you win, a little line to
+		# make you want to free play ... flirts a little with you to get you to play again. You have won your name, but
+		# can you win my heart?")
+		"flirt_first": ["You've won back your name, darling. But can you win my heart?"],
+		"flirt": ["Your name is yours. Shall we play for something sweeter?", "Leaving so soon? I was just starting to like you.",
+			"Stay a while. The night is young, and so am I. Well. Younger.", "Again? I do love a rematch. And you."]},
+	"shadow_queen": {"sit": ["Enough smiling."],
+		"crack3": ["ENOUGH. No more pretty faces.", "You want your name? COME AND TAKE IT.", "You wanted to see me? HERE I AM."],
+		"lose": ["No. NO.", "You'll pay for every coin.", "Every coin you take, I take back twice.", "Insolent little mortal."],
+		"win": ["Mine. All of it is MINE.", "Crawl back to your little life.", "Kneel.", "Your name will rot in my ledger."],
+		"out": ["My gold... my name... take it, then. TAKE IT.", "No... I had it... I had your NAME..."]},
 	"changeling": {"sit": ["Was that card always yours?", "I left you something in its place."],
 		"lose": ["That wasn't the one I gave you.", "Clever. Too clever."], "win": ["It never was your card.", "Look closer next time."],
 		"out": ["Nothing left to swap. Take it all."]},
@@ -2866,6 +2879,14 @@ func _queen_beaten() -> void:
 	host.sfx("gt_house")
 	host.sfx("gt_crack", 0.6, -2.0)
 	_sparks(_queen_face(), 80, Color("#f0cc60"), 160.0)
+	# the mask goes back on, smiling, and she wants you to stay
+	queen_phase = 0
+	var first := int(host.best.get("cards_flirted", 0)) == 0
+	host.best["cards_flirted"] = 1
+	sounds_due.clear()
+	_talk("flirt_first" if first else "flirt")
+	said_t = 9.0
+	_gesture("", "happy", 3.0)
 
 
 # Where her face is on the table (the picture's 233, 50).
@@ -3445,7 +3466,7 @@ func draw(area: Rect2) -> void:
 		_tag(Vector2(dx + shown_cards * 34 + 4, dy + 14), shown, host.SCREEN_TEXT)
 	var say := message
 	if phase == "bet":
-		say = "Place your bet. Empty her stack before game %d for a big prize." % GAMES
+		say = "Place your bet. Bankrupt her to win back your name." if dealer == "queen" else "Place your bet. Empty her stack before game %d for a big prize." % GAMES
 	if say != "":
 		var mw: float = host.width(say, "label") + 16
 		cv.draw_rect(Rect2(mid - mw / 2.0, felt.position.y + 187, mw, 17), Color(0.04, 0.03, 0.09, 0.8))
@@ -4207,8 +4228,9 @@ func _draw_cracks(felt: Rect2, off: Vector2) -> void:
 		for q in segs:
 			var a: Vector2 = at.call(line[q])
 			var b: Vector2 = at.call(line[q + 1])
-			cv.draw_line(a, b, Color(1.0, 0.95, 0.7, 0.35 * shine), 3.0)
-			cv.draw_line(a, b, Color("#f0cc60"), 1.0)
+			cv.draw_line(a, b, Color(1.0, 0.9, 0.55, 0.3 * shine), 3.0)               # light leaking through
+			cv.draw_line(a + Vector2(1, 1), b + Vector2(1, 1), Color("#2a1408"), 1.0)  # the seam's shadow
+			cv.draw_line(a, b, Color("#ffd75a"), 1.0)
 
 
 # The Queen's purse as a great gold bar across the top of the table, chipping away (Zachary: "a giant gold health bar
@@ -4312,11 +4334,14 @@ func _draw_over(felt: Rect2) -> void:
 	host.txt_c(r.get_center().x, r.position.y + 3, "YOU WON BACK YOUR NAME" if won else "OUT OF FAIRY GOLD", "micro", host.GOLD if won else host.RED)
 	if won:
 		host.txt_c(r.get_center().x, r.position.y + 22, "The Queen is bankrupt!", "strong", host.GOLD)
-		host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
+		if dealer == "queen" and said != "":
+			host.wrap(Vector2(r.position.x + 16, r.position.y + 39), r.size.x - 32, "\"%s\"" % said, "label", Color("#7a3fa0"), 10.0)   # her line, behind the mask again
+		else:
+			host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
 	else:
 		host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted%s" % [rounds_done, "" if rounds_done == 1 else "s", " (free play)" if house_broken else ""], "strong", host.GOLD)
 		host.txt_c(r.get_center().x, r.position.y + 42, "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
-	host.txt_c(r.get_center().x, r.position.y + 56, "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
+	host.txt_c(r.get_center().x, r.position.y + (61 if won and dealer == "queen" else 56), "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
 	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
 	# the run in numbers
 	var rows: Array = [["Games won", "%d of %d" % [games_won, games_played]], ["Most gold held", str(peak_gold)], ["Biggest win", "+%d" % best_win],
