@@ -47,9 +47,11 @@ DEALERS = {
     # the Shadow Queen.
     # (Zachary, later: not blonde and pale, "something that contrasts a little with the gold cracks"; the dark one
     # "slightly more purple"; "for fun one blue one purple eye")
-    "queen": dict(hair="#3a2468", hair_dk="#221444", fringe="#5a3a92", dress="#f2ead6", dress_dk="#cdb88e", dress_lt="#fffaf0", collar="#f0cc60",
-                  wing1="#fff0b0", wing2="#ffd0f0", skin="#9a6250", skin_dk="#7a4838", eye="#8fd0ff", eye2="#c08aff", lamps=["#f0cc60", "#fff2c4", "#f0cc60"],
-                  felt="#3a2a5a", crown="gilded", smile=True, sky=("#1c1430", "#3e2c58", "#5a4636")),
+    # (and then: "not deep brown, white just not pale; a flower crown, and some not white clothes, something bright and
+    # spring fashioned")
+    "queen": dict(hair="#c8602e", hair_dk="#94401c", fringe="#e08a4a", dress="#6ccf62", dress_dk="#3e9a44", dress_lt="#a8f090", collar="#ffb8dc",
+                  wing1="#fff0b0", wing2="#ffd0f0", skin="#f2cdb0", skin_dk="#dba98c", eye="#5aa8ff", eye2="#a86aff", lamps=["#ffb8dc", "#fff2c4", "#a8f090"],
+                  felt="#3a2a5a", crown="bloom", smile=True, sky=("#1c1430", "#3e2c58", "#4a5a3a")),
     "shadow_queen": dict(hair="#1e0c3a", hair_dk="#0e0620", fringe="#34185e", dress="#2a1448", dress_dk="#140a26", dress_lt="#4a2678", collar="#8a3ac0",
                          wing1="#5a2a9a", wing2="#3a1468", skin="#5a3a82", skin_dk="#3e2662", eye="#8fd0ff", eye2="#d070ff", brow="#e070ff",
                          lamps=["#b060ff", "#5a2a9a", "#8fd0ff"], felt="#20143a", crown="shadow", angry=True, sky=("#08040f", "#180a2e", "#2a0e3e")),
@@ -206,6 +208,12 @@ def build(P, seed=21, part="all", mood=""):
             for pts in [[(8, 32), (14, 16), (12, 2)], [(14, 16), (24, 8)], [(13, 9), (4, 2)], [(14, 20), (26, 20), (32, 12)]]:
                 d.line([(cx + s * x, y) for x, y in pts], fill=hexc("#e6f2ff"), width=2)
         d.polygon([(cx - 10, 33), (cx - 6, 27), (cx, 31), (cx + 6, 27), (cx + 10, 33)], fill=hexc("#8fd0ff"))
+    elif c == "bloom":                           # a crown of spring flowers, big and bright, leaves between, a gold point in front
+        for fx, fy, col in [(-17, 33, "#ff8ac0"), (-12, 28, "#fff6a0"), (-6, 25, "#ffffff"), (0, 24, "#ff8ac0"), (6, 25, "#c8a0ff"), (12, 28, "#fff6a0"), (17, 33, "#ffffff")]:
+            d.polygon([(cx + fx - 1, fy + 3), (cx + fx - 4, fy + 5), (cx + fx - 2, fy + 1)], fill=hexc("#4aa84a"))   # a leaf
+            d.polygon([(cx + fx, fy - 3), (cx + fx + 3, fy), (cx + fx, fy + 3), (cx + fx - 3, fy)], fill=hexc(col))
+            d.point((cx + fx, fy), fill=hexc("#f0cc60"))
+        d.polygon([(cx - 2, 26), (cx, 18), (cx + 2, 26)], fill=hexc("#f0cc60")); d.point((cx, 18), fill=hexc("#ffffff"))
     elif c == "gilded":                          # a tall gold crown, five points, a gem in each
         d.polygon([(cx - 14, 34), (cx - 15, 22), (cx - 10, 27), (cx - 6, 16), (cx - 2, 26), (cx, 12), (cx + 2, 26), (cx + 6, 16), (cx + 10, 27), (cx + 15, 22), (cx + 14, 34)], fill=hexc("#f0cc60"))
         d.polygon([(cx + 2, 26), (cx, 12), (cx + 2, 26), (cx + 6, 16), (cx + 10, 27), (cx + 15, 22), (cx + 14, 34), (cx + 2, 34)], fill=hexc("#d8aa3f"))

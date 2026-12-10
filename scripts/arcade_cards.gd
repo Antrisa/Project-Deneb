@@ -132,6 +132,11 @@ const DECKS := {
 }
 const TALK := {
 	"sorrel": {"sit": ["First time at my table? Sit. I'll be gentle.", "Fairy gold spends like any other. For now."],
+		# the Queen is dead, and the dealer from your first table comes back to keep you playing (Zachary, 10 Dec: "the
+		# flirting should be the original dealer from the first round flirting with you, the queen is dead")
+		"flirt_first": ["You won back your name! ...But can you win my heart?"],
+		"flirt": ["Back again? I was hoping you'd stay.", "The Queen's gone, and the night's still young. Deal you in?",
+			"Your name is yours. Shall we play for something sweeter?", "Leaving so soon? I was just starting to like you."],
 		"lose": ["Oh, well played!", "You've done this before."], "win": ["The house thanks you.", "Better luck on the next."],
 		"out": ["Cleaned out! I'll fetch someone meaner."]},
 	"thorn_queen": {"sit": ["Every crown I turn will cost you.", "Mind the thorns, little guest."],
@@ -167,17 +172,13 @@ const TALK := {
 		"crack1": ["Oh! A little scratch. It's nothing.", "Hm? Something on my face?", "That's... nothing. A trick of the light."],
 		"crack2": ["Stop it. Stop that at once.", "You're spoiling my lovely face.", "My face. MY FACE.",
 			"Do you know how long I wore this smile?"],
-		# once you've beaten her, the mask back on, and a reason to stay (Zachary: "the first time you win, a little line to
-		# make you want to free play ... flirts a little with you to get you to play again. You have won your name, but
-		# can you win my heart?")
-		"flirt_first": ["You've won back your name, darling. But can you win my heart?"],
-		"flirt": ["Your name is yours. Shall we play for something sweeter?", "Leaving so soon? I was just starting to like you.",
-			"Stay a while. The night is young, and so am I. Well. Younger.", "Again? I do love a rematch. And you."]},
+		},
 	"shadow_queen": {"sit": ["Enough smiling."],
 		"crack3": ["ENOUGH. No more pretty faces.", "You want your name? COME AND TAKE IT.", "You wanted to see me? HERE I AM."],
 		"lose": ["No. NO.", "You'll pay for every coin.", "Every coin you take, I take back twice.", "Insolent little mortal."],
 		"win": ["Mine. All of it is MINE.", "Crawl back to your little life.", "Kneel.", "Your name will rot in my ledger."],
-		"out": ["My gold... my name... take it, then. TAKE IT.", "No... I had it... I had your NAME..."]},
+		"out": ["My gold... my name... take it, then. TAKE IT.", "No... I had it... I had your NAME..."],
+		"die": ["No... no, no, NO!", "My face... my CROWN...", "I am the QUEEN... I am...", "You can't... not to ME..."]},
 	"changeling": {"sit": ["Was that card always yours?", "I left you something in its place."],
 		"lose": ["That wasn't the one I gave you.", "Clever. Too clever."], "win": ["It never was your card.", "Look closer next time."],
 		"out": ["Nothing left to swap. Take it all."]},
@@ -275,6 +276,27 @@ var queen_phase := 0            # 0 the Gilded Queen ... 3 the Shadow Queen
 var queen_games := 0            # games played against her
 var crack_at := -10.0           # clock when her face last cracked
 var bar_ghost := 0.0            # the gold bar's white trail as it chips away
+# The Queen's boss animations (Zachary, 10 Dec: "she should have a lot of animations as the final boss"): she fades
+# in on a drift of petals, petals fall from her flower crown, she recoils and sheds coins as you take her gold, her
+# mask shatters into the Shadow Queen, smoke curls off her and her eyes burn, and when she's broke she cracks apart
+# and shatters. Then Sorrel, your first dealer, comes back to the empty chair.
+const SHIFT_SWAP := 0.9         # seconds from the last crack until the Shadow Queen shows
+const DIE_SHATTER := 1.9        # seconds into her death when she shatters
+const DIE_SORREL := 3.2         # ... when Sorrel fades in
+const DIE_TALK := 4.2           # ... when Sorrel speaks
+const DIE_END := 10.0           # ... when the win screen comes up on its own
+var enter_at := -10.0           # clock when the dealer began to fade in (the Queen; Sorrel after her)
+var enter_len := 1.0
+var shift_at := -10.0           # clock when the Gilded Queen began to turn
+var shift_done := true
+var die_at := -10.0
+var die_steps := 0
+var die_rays: Array = []        # the cracks that run all over her as she dies
+var queen_gone := false
+var recoil_at := -10.0
+var stack_seen := 0
+var qfx: Array = []             # petals, smoke, shards and spilled coins
+var flirt_line := ""
 var deck_sel := "fair"          # the one picked on the deck screen
 var phase := "bet"              # bet, deal, turn, dealer, result, reward, pick, pickspell, swap, sweep, pack, shop, over
 var pile: Array = []
@@ -648,6 +670,19 @@ func _begin_round() -> void:
 		dealer_stack = int(dealer_stack * 1.5)
 	queen_full = dealer_stack
 	bar_ghost = dealer_stack
+	stack_seen = dealer_stack
+	shift_done = true
+	queen_gone = false
+	enter_at = -10.0
+	if dealer == "queen":
+		enter_at = clock + 0.3           # she arrives on a gust of petals and gold light
+		enter_len = 2.0
+		flash = 0.5
+		flash_col = Color("#fff2c4")
+		for k in 60:
+			_petal(Vector2(felt_at.position.x + rng.randf_range(0, felt_at.size.x), felt_at.position.y - rng.randf_range(0, 40)), true)
+		sounds_due.append([0.3, "gt_sparkle", 0.8, -4.0])
+		sounds_due.append([0.9, "gt_sparkle", 1.2, -6.0])
 	game_no = 1
 	owl_used = false
 	crow_used = false
@@ -683,6 +718,13 @@ func _regulars() -> Array:
 # Whose face, voice and manner are at the table: the Queen turns into the Shadow Queen.
 func _art_id() -> String:
 	return "shadow_queen" if dealer == "queen" and queen_phase >= 3 else dealer
+
+
+# What's drawn: the Shadow Queen only once the gold mask has finished breaking.
+func _look_id() -> String:
+	if dealer == "queen" and queen_phase >= 3 and clock - shift_at < SHIFT_SWAP:
+		return "queen"
+	return _art_id()
 
 
 # Does this dealer play this trick (their own, or one they've borrowed)?
@@ -2270,7 +2312,7 @@ func _after_game() -> void:
 func _advance() -> void:
 	if dealer == "queen" and not house_broken:
 		if dealer_stack <= 0:
-			_queen_beaten()
+			_queen_falls()
 			return
 		queen_games += 1
 		game_no += 1
@@ -2849,13 +2891,12 @@ func _queen_check() -> void:
 	crack_at = clock
 	var face := _queen_face()
 	if queen_phase >= 3:
-		flash = 0.5
-		flash_col = Color("#3a0a1e")
-		_sparks(face, 60, Color("#e0303a"), 150.0)
+		shift_at = clock                 # the mask shakes and sheds gold, then bursts (_queen_tick)
+		shift_done = false
 		_sparks(face, 30, Color("#f0cc60"), 110.0)
 		host.sfx("gt_crack", 0.7, 0.0)
-		sounds_due.append([0.5, "gt_laugh_shadow_queen", 0.9, -1.0])
-		twitch_t = 0.8
+		sounds_due.append([0.45, "gt_crack", 0.6, -2.0])
+		sounds_due.append([SHIFT_SWAP + 0.3, "gt_laugh_shadow_queen", 0.9, -1.0])
 		_talk("crack3")
 	else:
 		flash = 0.25
@@ -2867,26 +2908,217 @@ func _queen_check() -> void:
 	message = "%s  %s" % ["She cracks!" if queen_phase < 3 else "The mask falls: the Shadow Queen!", QUEEN_POWERS[queen_phase]]
 
 
-# You bankrupt her: your name is yours again. The run is won; free play after, as before.
-func _queen_beaten() -> void:
+# You bankrupt her: she cracks all over, shatters, and is gone. Sorrel comes back to the table (_queen_tick), then
+# _queen_beaten() shows the win.
+func _queen_falls() -> void:
+	if queen_phase < 3 or not shift_done:          # (broke in one blow: the mask is off at once)
+		queen_phase = 3
+		shift_at = clock - SHIFT_SWAP
+		shift_done = true
+	phase = "dying"
+	die_at = clock
+	die_steps = 0
+	mine.clear()
+	theirs.clear()
+	split_wait.clear()
+	message = ""
+	stamp = ""
+	die_rays.clear()
+	for k in 11:
+		var ray: Array = [Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4))]
+		var ang := TAU * k / 11.0 + rng.randf_range(-0.2, 0.2)
+		for q in 5:
+			ang += rng.randf_range(-0.5, 0.5)
+			ray.append(Vector2(ray[-1]) + Vector2.RIGHT.rotated(ang) * rng.randf_range(5, 11))
+		die_rays.append(ray)
+	_talk("die")
+	_gesture("cover", "gasp", DIE_SHATTER)
+	host.sfx("gt_crack", 0.8, 0.0)
+	_record_queen_win()
+
+
+func _record_queen_win() -> void:
 	rounds_done += 1
 	beaten.append("The Shadow Queen")
 	house_broken = true
-	phase = "won"
 	new_best = host.record(rounds_done)
 	host.best["cards_wins"] = _wins() + 1          # each win opens the next deck
 	host.best["cards_won_" + deck_id] = 1
+	flirt_line = ""
+
+
+func _queen_beaten() -> void:
+	if phase != "dying":
+		return
+	phase = "won"
 	host.sfx("gt_house")
-	host.sfx("gt_crack", 0.6, -2.0)
-	_sparks(_queen_face(), 80, Color("#f0cc60"), 160.0)
-	# the mask goes back on, smiling, and she wants you to stay
-	queen_phase = 0
-	var first := int(host.best.get("cards_flirted", 0)) == 0
-	host.best["cards_flirted"] = 1
-	sounds_due.clear()
-	_talk("flirt_first" if first else "flirt")
-	said_t = 9.0
-	_gesture("", "happy", 3.0)
+
+
+# Her death, step by step: cracks run all over her, she shatters, Sorrel fades into the empty chair and has a word.
+func _dying_tick() -> void:
+	var t := clock - die_at
+	var face := _queen_face()
+	if die_steps == 0 and t >= 0.7:
+		die_steps = 1
+		host.sfx("gt_crack", 0.7, -1.0)
+		_sparks(face, 20, Color("#fff0c0"), 80.0)
+	if die_steps == 1 and t >= 1.3:
+		die_steps = 2
+		host.sfx("gt_crack", 0.55, 0.0)
+		host.sfx("gt_gasp_shadow_queen", 0.85, -1.0)
+		_sparks(face, 30, Color("#e070ff"), 110.0)
+	if die_steps == 2 and t >= DIE_SHATTER:
+		die_steps = 3
+		queen_gone = true
+		flash = 0.9
+		flash_col = Color("#fff6e8")
+		host.sfx("gt_crack", 0.4, 2.0)
+		host.sfx("gt_house", 0.7, -2.0)
+		var cols := [Color("#5a3a82"), Color("#3e2662"), Color("#5a2a9a"), Color("#d070ff"), Color("#ffd75a"), Color("#8fd0ff")]
+		var kx := felt_at.size.x / 466.0
+		for k in 90:
+			var at := felt_at.position + Vector2((233.0 + rng.randf_range(-60, 60)) * kx, rng.randf_range(24, 150))
+			qfx.append({"kind": "shard", "p": at, "v": (at - face).normalized() * rng.randf_range(60, 200) + Vector2(0, -60),
+				"life": rng.randf_range(1.0, 1.8), "col": cols[rng.randi_range(0, cols.size() - 1)], "rot": rng.randf_range(0, TAU),
+				"spin": rng.randf_range(-9, 9), "size": rng.randf_range(2.0, 5.0)})
+		for k in 30:
+			_smoke(face + Vector2(rng.randf_range(-40, 40), rng.randf_range(-10, 70)), 40.0)
+		_sparks(face, 60, Color("#ffd75a"), 180.0)
+		said_t = 0.0
+		dealer = "sorrel"                # (the felt changes under the flash; she's not in her chair yet)
+		borrowed.clear()
+		crowned = false
+		enter_at = die_at + DIE_SORREL
+		enter_len = 1.0
+	if die_steps == 3 and t >= DIE_SORREL:
+		die_steps = 4
+		queen_gone = false
+		host.sfx("gt_arrive", 1.1, -4.0)
+		for k in 24:
+			_sparks(face + Vector2(rng.randf_range(-30, 30), rng.randf_range(-10, 60)), 1, Color("#a7f0e0"), 30.0)
+	if die_steps == 4 and t >= DIE_TALK:
+		die_steps = 5
+		var first := int(host.best.get("cards_flirted", 0)) == 0
+		host.best["cards_flirted"] = 1
+		_talk("flirt_first" if first else "flirt")
+		flirt_line = said
+		said_t = DIE_END - DIE_TALK
+		_gesture("", "happy", 2.5)
+	if t >= DIE_END:
+		_queen_beaten()
+
+
+func _petal(at: Vector2, gust: bool = false) -> void:
+	var cols := [Color("#ffb8dc"), Color("#fff2c4"), Color("#ffd0f0"), Color("#f0f8ff"), Color("#a8f090")]
+	qfx.append({"kind": "petal", "p": at, "v": Vector2(rng.randf_range(20, 70) if gust else rng.randf_range(-6, 6), rng.randf_range(12, 26)),
+		"life": rng.randf_range(2.5, 4.5), "col": cols[rng.randi_range(0, cols.size() - 1)], "ph": rng.randf_range(0, TAU)})
+
+
+func _smoke(at: Vector2, rise: float = 18.0) -> void:
+	qfx.append({"kind": "smoke", "p": at, "v": Vector2(rng.randf_range(-6, 6), -rng.randf_range(rise * 0.5, rise)),
+		"life": rng.randf_range(1.2, 2.2), "max": 2.2, "col": Color("#7a3ab0") if rng.randf() < 0.6 else Color("#2a1040"), "ph": rng.randf_range(0, TAU)})
+
+
+# Each frame for the Queen: her coins spill when you take her gold, the mask bursts, petals or smoke, her death.
+func _queen_tick(delta: float) -> void:
+	var face := _queen_face()
+	var kx := felt_at.size.x / 466.0
+	if dealer == "queen" and phase != "dying":
+		if dealer_stack < stack_seen:
+			recoil_at = clock            # she flinches, and gold spills from her
+			var n := clampi((stack_seen - dealer_stack) * 3 / maxi(1, int(_bets()[0])), 8, 36)
+			for k in n:
+				qfx.append({"kind": "coin", "p": face + Vector2(rng.randf_range(-18, 18), rng.randf_range(10, 40)),
+					"v": Vector2(rng.randf_range(-90, 90), -rng.randf_range(60, 150)), "life": rng.randf_range(1.0, 1.5), "ph": rng.randf_range(0, TAU)})
+		stack_seen = dealer_stack
+		if not shift_done and clock - shift_at >= SHIFT_SWAP:
+			shift_done = true            # the gold mask bursts: a purple flash, smoke, and there she is
+			flash = 0.8
+			flash_col = Color("#6a2aa8")
+			twitch_t = 0.8
+			_sparks(face, 50, Color("#f0cc60"), 160.0)
+			_sparks(face, 40, Color("#d070ff"), 130.0)
+			for k in 40:
+				_smoke(face + Vector2(rng.randf_range(-50, 50), rng.randf_range(-20, 80)), 30.0)
+			host.sfx("gt_crack", 0.5, 1.0)
+	if not queen_gone and dealer == "queen":
+		if _look_id() == "queen":
+			if rng.randf() < delta * (3.5 - queen_phase):       # petals off the flower crown, fewer as she cracks
+				_petal(felt_at.position + Vector2((233.0 + rng.randf_range(-16, 16)) * kx, rng.randf_range(24, 34)))
+		elif rng.randf() < delta * 9.0:                         # smoke curling off her
+			var side := -1.0 if rng.randf() < 0.5 else 1.0
+			_smoke(felt_at.position + Vector2((233.0 + side * rng.randf_range(14, 60)) * kx, rng.randf_range(60, 150)))
+	if phase == "dying":
+		if not queen_gone and rng.randf() < delta * 30.0:
+			_smoke(face + Vector2(rng.randf_range(-40, 40), rng.randf_range(0, 90)), 26.0)
+		_dying_tick()
+	for f in qfx.duplicate():
+		f["life"] = float(f["life"]) - delta
+		var v: Vector2 = f["v"]
+		match str(f["kind"]):
+			"petal":
+				v.x = move_toward(v.x, 10.0 * sin(clock * 2.0 + float(f["ph"])), 30.0 * delta)
+			"smoke":
+				v *= pow(0.6, delta)
+			"shard":
+				v += Vector2(0, 260) * delta
+				f["rot"] = float(f["rot"]) + float(f["spin"]) * delta
+			"coin":
+				v += Vector2(0, 320) * delta
+		f["v"] = v
+		f["p"] = Vector2(f["p"]) + v * delta
+		if float(f["life"]) <= 0.0 or Vector2(f["p"]).y > felt_at.end.y + 10:
+			qfx.erase(f)
+
+
+func _draw_qfx(smoke: bool) -> void:
+	var cv: CanvasItem = host.canvas
+	for f in qfx:
+		var kind := str(f["kind"])
+		if (kind == "smoke") != smoke:
+			continue
+		var p: Vector2 = f["p"]
+		var life := float(f["life"])
+		match kind:
+			"petal":                     # a fleck that flutters: wide, then edge-on, then wide
+				var a := clampf(life, 0.0, 1.0)
+				var w := 3.0 if sin(clock * 6.0 + float(f["ph"])) > 0.0 else 1.0
+				cv.draw_rect(Rect2(p.round() - Vector2(w / 2.0, 1), Vector2(w, 2)), Color(f["col"], a))
+			"smoke":                     # swelling as it rises and thins (cut squares, no circles)
+				var k := 1.0 - life / float(f["max"])
+				var r := 3.0 + 9.0 * k
+				var a := 0.28 * clampf(life, 0.0, 1.0) * minf(1.0, k * 6.0)
+				cv.draw_colored_polygon(host.cut_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), r * 0.4), Color(f["col"], a))
+			"shard":
+				var a := clampf(life * 1.5, 0.0, 1.0)
+				var sz := float(f["size"])
+				var pts := PackedVector2Array()
+				for q in 3:
+					pts.append(p + Vector2.RIGHT.rotated(float(f["rot"]) + q * 2.3) * sz * (1.0 if q != 1 else 0.6))
+				cv.draw_colored_polygon(pts, Color(f["col"], a))
+			"coin":                      # a coin spinning: its width comes and goes
+				var a := clampf(life * 2.0, 0.0, 1.0)
+				var w := maxf(1.0, roundf(3.0 * absf(sin(clock * 12.0 + float(f["ph"])))))
+				cv.draw_rect(Rect2(p.round() - Vector2(w / 2.0, 1.5), Vector2(w, 3)), Color("#f0cc60", a))
+				cv.draw_rect(Rect2(p.round() - Vector2(w / 2.0, 1.5), Vector2(w, 1)), Color("#fff2c4", a))
+
+
+# The cracks that run all over her as she dies, white-gold light pouring out of them.
+func _draw_death_cracks(felt: Rect2, off: Vector2) -> void:
+	var cv: CanvasItem = host.canvas
+	var k := clampf((clock - die_at) / (DIE_SHATTER - 0.1), 0.0, 1.0)
+	var kx := felt.size.x / 466.0
+	var o := felt.position + Vector2(233.0 * kx, 56.0) + off
+	for ray in die_rays:
+		var segs: int = ray.size() - 1
+		var shown := k * segs
+		for q in segs:
+			if q >= shown:
+				break
+			var a: Vector2 = o + Vector2(ray[q])
+			var b: Vector2 = o + Vector2(ray[q]).lerp(Vector2(ray[q + 1]), minf(1.0, shown - q))
+			cv.draw_line(a, b, Color(1.0, 0.85, 0.5, 0.25 + 0.3 * k), 3.0)
+			cv.draw_line(a, b, Color("#fff6e0"), 1.0)
 
 
 # Where her face is on the table (the picture's 233, 50).
@@ -3007,7 +3239,7 @@ func _draw_fx() -> void:
 	var cv: CanvasItem = host.canvas
 	if flash > 0.0:
 		cv.draw_rect(felt_at, Color(flash_col, minf(0.3, flash)))
-	if said_t > 0.0 and phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+	if said_t > 0.0 and phase in ["bet", "deal", "insure", "turn", "dealer", "result", "dying"]:
 		# the dealer's words: a bubble to the right of their head, its tail pointing back at them
 		var bw := minf(150.0, host.width(said, "label") + 14.0)
 		var bh: float = 12.0 * host.lines(bw - 12.0, said, "label") + 8.0
@@ -3096,6 +3328,8 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 
 func update(delta: float) -> void:
 	clock += delta
+	if dealer == "queen" or phase == "dying" or not qfx.is_empty():
+		_queen_tick(delta)
 	if dealer == "queen":
 		bar_ghost = stack_shown if bar_ghost < stack_shown else move_toward(bar_ghost, stack_shown, maxf(4.0, float(queen_full) * 0.12) * delta)
 		if queen_phase in [1, 2] and rng.randf() < delta * (0.6 * queen_phase):
@@ -3306,6 +3540,8 @@ func click() -> void:
 		return
 	if phase == "result":
 		_after_game()
+	elif phase == "dying" and clock - die_at >= DIE_TALK:
+		_queen_beaten()
 
 
 func cancel() -> void:
@@ -3330,6 +3566,7 @@ func key(code: int) -> void:
 			if phase == "title": _title_go()
 			elif phase == "decks": _deck_go()
 			elif phase == "result": _after_game()
+			elif phase == "dying" and clock - die_at >= DIE_TALK: _queen_beaten()
 			elif phase == "over": _to_decks()
 			elif phase == "won": phase = "shop"
 	if code >= KEY_1 and code <= KEY_5:
@@ -3359,7 +3596,7 @@ func draw(area: Rect2) -> void:
 	if phase == "title":
 		_draw_title(area)
 		return
-	var look_id := _art_id()
+	var look_id := _look_id()
 	if not scenes.has(look_id):
 		scenes[look_id] = _texture("res://art/arcade/gloaming_%s.png" % look_id)
 	var scene: Texture2D = scenes.get(look_id)
@@ -3375,7 +3612,7 @@ func draw(area: Rect2) -> void:
 		cv.draw_texture_rect(parts["back"], felt, false)
 		# the figure: a slow breath, a lean as a card is dealt, a shudder when they bust
 		# each dealer's own way of sitting (MOTION), then the pose's own movement
-		var m: Array = MOTION.get(_art_id(), [1.7, 1.0, 0.0, "", 0.0])
+		var m: Array = MOTION.get(look_id, [1.7, 1.0, 0.0, "", 0.0])
 		var bob := float(m[1])
 		var breath := roundf(bob * sin(clock * float(m[0]))) if bob > 1.0 else (1.0 if sin(clock * float(m[0])) > 0.25 else 0.0)
 		var off := Vector2(roundf(float(m[2]) * sin(clock * float(m[0]) * 0.5)), breath + (2.0 if dip_t > 0.0 else 0.0))
@@ -3387,27 +3624,58 @@ func draw(area: Rect2) -> void:
 				"cover": off.y += 1.0
 		if clock - house_bust_at < 0.5 or twitch_t > 0.0:
 			off.x = float(rng.randi_range(-2, 2) if twitch_t <= 0.0 else rng.randi_range(-1, 1))
-		if parts["wings"] != null:
+		# the Queen's moments (and Sorrel coming back after): fading in, flinching, the mask shaking, dying
+		var fade := clampf((clock - enter_at) / enter_len, 0.0, 1.0)
+		if queen_gone:
+			fade = 0.0
+		off.y += roundf(12.0 * (1.0 - fade) * (1.0 - fade))
+		var rk := (clock - recoil_at) / 0.4
+		if dealer == "queen" and rk >= 0.0 and rk < 1.0:
+			off.y -= roundf(4.0 * sin(rk * PI))
+			off.x += float(rng.randi_range(-1, 1))
+		var shk := (clock - shift_at) / SHIFT_SWAP
+		if dealer == "queen" and shk >= 0.0 and shk < 1.0:
+			off.x += float(rng.randi_range(-1, 1)) * roundf(1.0 + 3.0 * shk)
+			off.y += float(rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * shk)
+		var dk := (clock - die_at) / DIE_SHATTER
+		if phase == "dying" and dk < 1.0:
+			off.x += float(rng.randi_range(-1, 1)) * roundf(1.0 + 4.0 * dk)
+			off.y += float(rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * dk)
+		var tint := Color(1, 1, 1, fade)
+		_draw_qfx(true)
+		if parts["wings"] != null and fade > 0.0:
 			var beat := 1.0 + 0.03 * sin(clock * 4.5)        # the wings open and close a little, about the middle
 			var mid_x := felt.get_center().x
 			cv.draw_set_transform(Vector2(mid_x - mid_x * beat + off.x, off.y), 0.0, Vector2(beat, 1.0))
-			cv.draw_texture_rect(parts["wings"], felt, false)
+			cv.draw_texture_rect(parts["wings"], felt, false, tint)
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		cv.draw_texture_rect(parts["dealer"], Rect2(felt.position + off, felt.size), false)
+		if fade > 0.0:
+			cv.draw_texture_rect(parts["dealer"], Rect2(felt.position + off, felt.size), false, tint)
 		var look := mood if mood_t > 0.0 else ("blink" if fposmod(clock + round_no * 1.3, 4.3) < 0.13 else "")
 		if pose_t > 0.0 and pose_face != "":
 			look = pose_face
-		if look != "" and parts.get(look) != null:
+		if look != "" and parts.get(look) != null and fade > 0.0:
 			var kx := felt.size.x / 466.0                   # (the picture is 466 wide; the face piece sits at 217, 44 in it)
-			cv.draw_texture_rect(parts[look], Rect2(felt.position.x + 217.0 * kx + off.x, felt.position.y + 44 + off.y, 33.0 * kx, 20), false)
-		if dealer == "queen" and queen_phase in [1, 2]:
+			cv.draw_texture_rect(parts[look], Rect2(felt.position.x + 217.0 * kx + off.x, felt.position.y + 44 + off.y, 33.0 * kx, 20), false, tint)
+		if dealer == "queen" and look_id == "queen" and queen_phase >= 1:
 			_draw_cracks(felt, off)
+		if look_id == "shadow_queen" and fade > 0.0 and not look in ["blink", "laugh"]:
+			# her eyes burn, one blue and one purple
+			var kx := felt.size.x / 466.0
+			var glow := 0.55 + 0.45 * sin(clock * 5.0)
+			for e in [[-7.0, Color("#8fd0ff")], [5.0, Color("#d070ff")]]:
+				var ep := Vector2(felt.position.x + (233.0 + float(e[0])) * kx + off.x, felt.position.y + 48 + off.y)
+				cv.draw_rect(Rect2(ep - Vector2(2, 1), Vector2(6, 4)), Color(e[1], 0.35 * glow))
+				cv.draw_rect(Rect2(ep, Vector2(2, 2)), Color(Color(e[1]).lightened(0.5), 0.6 + 0.4 * glow))
+		if phase == "dying" and dealer == "queen":
+			_draw_death_cracks(felt, off)
 		cv.draw_texture_rect(parts["table"], felt, false)
 		var arms = parts.get("arms_" + pose) if pose_t > 0.0 and pose != "" else null
 		if arms == null:
 			arms = parts.get("arms")
-		if arms != null:
-			cv.draw_texture_rect(arms, Rect2(felt.position + off, felt.size), false)
+		if arms != null and fade > 0.0:
+			cv.draw_texture_rect(arms, Rect2(felt.position + off, felt.size), false, tint)
+		_draw_qfx(false)
 		_fireflies(felt)
 	elif scene != null:
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
@@ -3417,7 +3685,9 @@ func draw(area: Rect2) -> void:
 	else:
 		host.scope(felt)
 	var mid := felt.get_center().x
-	if dealer == "queen":
+	if phase == "dying":
+		pass
+	elif dealer == "queen":
 		_draw_queen_bar(felt)
 	else:
 		var trick := str(DEALERS[dealer][1])
@@ -4333,15 +4603,15 @@ func _draw_over(felt: Rect2) -> void:
 	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 14)), Color(host.GOLD if won else host.RED, 0.25))
 	host.txt_c(r.get_center().x, r.position.y + 3, "YOU WON BACK YOUR NAME" if won else "OUT OF FAIRY GOLD", "micro", host.GOLD if won else host.RED)
 	if won:
-		host.txt_c(r.get_center().x, r.position.y + 22, "The Queen is bankrupt!", "strong", host.GOLD)
-		if dealer == "queen" and said != "":
-			host.wrap(Vector2(r.position.x + 16, r.position.y + 39), r.size.x - 32, "\"%s\"" % said, "label", Color("#7a3fa0"), 10.0)   # her line, behind the mask again
+		host.txt_c(r.get_center().x, r.position.y + 22, "The Queen has fallen!", "strong", host.GOLD)
+		if flirt_line != "":
+			host.wrap(Vector2(r.position.x + 16, r.position.y + 39), r.size.x - 32, "\"%s\"  - Sorrel" % flirt_line, "label", Color("#2f8a6a"), 10.0)   # your first dealer, back again
 		else:
 			host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
 	else:
 		host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted%s" % [rounds_done, "" if rounds_done == 1 else "s", " (free play)" if house_broken else ""], "strong", host.GOLD)
 		host.txt_c(r.get_center().x, r.position.y + 42, "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
-	host.txt_c(r.get_center().x, r.position.y + (61 if won and dealer == "queen" else 56), "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
+	host.txt_c(r.get_center().x, r.position.y + (61 if won and flirt_line != "" else 56), "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
 	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
 	# the run in numbers
 	var rows: Array = [["Games won", "%d of %d" % [games_won, games_played]], ["Most gold held", str(peak_gold)], ["Biggest win", "+%d" % best_win],
