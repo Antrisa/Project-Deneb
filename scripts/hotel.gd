@@ -462,13 +462,13 @@ func lounge_stars() -> float:
 # The places on the station a guest can enjoy: [name, stars, open, how it opens or what's there]. Up to 0.6 in all.
 # Rusk's bar is there from the start; the rest open as the story and the station's repairs go on.
 func station_fun() -> Array:
-	var relics: int = world.museum_gifts.size()
+	var relics: int = world.museum_gifts.size() + world.aquarium_fish.size()     # the aquarium wall's fish count too (10 Dec)
 	return [
 		["Rusk's bar", 0.1, true, "Open from the start"],
 		["The hot springs", 0.15, world.station_fixed.has("ponds"),
 			"Repaired" if world.station_fixed.has("ponds") else "S.A.R.A. can repair them once the Leviathan is gone"],
 		["The museum", snappedf(minf(0.15, 0.01 * relics), 0.01), relics > 0,
-			"%d relic%s on show (0.01 each, up to 15)" % [relics, "" if relics == 1 else "s"]],
+			"%d piece%s and fish on show (0.01 each, up to 15)" % [relics, "" if relics == 1 else "s"]],
 		["The garden dome", 0.1, world._flag("east_dome"),
 			"Open" if world._flag("east_dome") else "The Harbinger's blast brings the sea to it"],
 		["Everlight Falls", 0.1, world._flag("gates") and world._flag("storm_ends"),
