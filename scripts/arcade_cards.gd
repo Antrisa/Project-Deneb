@@ -1220,6 +1220,7 @@ const TITLE_WORD := "GLIMMERJACK"          # (10 Dec: the game's working name, Z
 const TITLE_SCALE := [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]   # C minor pentatonic over C5 (gt_ding's note; the theme is in C minor)
 const TITLE_ARRIVE := TITLE_ONE + 16 * TITLE_BEAT       # the first card in (bar 5); one every two beats after
 const TITLE_LETTERS := TITLE_BEAT * 1.0                  # the name starts spelling itself a beat after the hit
+const TITLE_PORTAL := TITLE_ONE + 14.0 * TITLE_BEAT    # through the way in to the wood (_draw_portal)
 
 
 # What the title plays, on the music's beats: [seconds, sound, step up TITLE_SCALE (dings), db, an octave down?]
@@ -1601,6 +1602,8 @@ func _draw_title(area: Rect2) -> void:
 			_sparks(c + Vector2(0, -20), 12, [Color("#f0cc60"), Color("#b995e8"), Color("#7fd6b4")][k % 3], 160.0)
 	if not landed:
 		_draw_fx()
+		if t < TITLE_PORTAL:
+			_draw_portal(area, c, t)
 		return
 	# the name: the letters drop in one at a time on the music's sixteenths, each landing with a bounce and a tick
 	# up the scale; then a ripple runs along it now and then
@@ -1653,6 +1656,69 @@ func _draw_title(area: Rect2) -> void:
 
 
 # The hollow hill, drawn (until a painted one comes back from the handoff).
+# The way in (Zachary, 10 Dec: "the beginning of the intro needs something to make us feel we are being pulled into
+# another world"): the dark, a spark, and a diamond opening in it with the wood beyond; frame after frame of fae
+# diamonds rush out past us on each chime, starlight streaks out of the middle, and the hole grows faster and faster
+# until we are through, into the wood, as the first card comes out of the hill.
+func _draw_portal(area: Rect2, c: Vector2, t: float) -> void:
+	var cv: CanvasItem = host.canvas
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var u := clampf(t / TITLE_PORTAL, 0.0, 1.0)
+	var since := fposmod(t - TITLE_ONE, TITLE_BEAT * 2.0)            # the chimes: every other beat
+	var pulse := exp(-since * 5.0) if t > TITLE_ONE else 0.0
+	var reach := area.size.x / 2.0 + area.size.y / 2.0 + 30.0          # a diamond this big covers the screen
+	var r := 1.5 + (reach - 1.5) * pow(u, 3.2)
+	r *= 1.0 + 0.1 * pulse * (1.0 - u)
+	var dark := Color("#050309")
+	var far := 4000.0
+	var tp := c + Vector2(0, -r); var rp := c + Vector2(r, 0); var bp := c + Vector2(0, r); var lp := c + Vector2(-r, 0)
+	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-far, -far), c + Vector2(far, -far), c + Vector2(far, 0), rp, tp, lp, c + Vector2(-far, 0)]), dark)
+	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-far, far), c + Vector2(far, far), c + Vector2(far, 0), rp, bp, lp, c + Vector2(-far, 0)]), dark)
+	# starlight streaking out of the middle, longer and quicker as we speed up
+	var speed := 0.25 + 3.0 * u * u
+	for i in 48:
+		var ang := float(i) * 2.399 + float(i % 5) * 0.3
+		var dv := Vector2(cos(ang), sin(ang))
+		var d := fposmod(float(i) * 0.137 + t * speed * (0.6 + 0.08 * float(i % 6)), 1.0)
+		var d0 := r + 4.0 + pow(d, 2.0) * reach * 1.3
+		var d1 := d0 * (1.0 + 0.04 + 0.35 * u * u)
+		var a := clampf(d * 3.0, 0.0, 1.0) * clampf(t / 1.5, 0.0, 1.0) * (0.35 + 0.5 * u)
+		var col := Color(0.85, 0.8, 1.0, a) if i % 3 != 0 else Color(0.95, 0.82, 0.45, a)
+		cv.draw_line(c + dv * d0, c + dv * d1, col, 1.0)
+	# frames of the way: diamonds rushing out past us, each with a suit at its points, one more on every chime
+	var flow := (t - TITLE_ONE) / (TITLE_BEAT * 2.0)
+	for j in 8:
+		var z := fposmod(float(j) - flow, 8.0) / 8.0                  # 0 at the hole .. 1 gone past us
+		var fr := r * (1.12 + 0.2 * u) * pow(5.0, z * (1.0 + 2.0 * u))
+		if fr > reach * 1.6 or t < 0.6:
+			continue
+		var a := minf(1.0, z * 6.0) * (1.0 - z) * clampf((t - 0.6) / 2.0, 0.0, 1.0)
+		var col := Color("#b995e8") if j % 2 == 0 else Color("#f0cc60")
+		col.a = a * 0.8
+		var pts := PackedVector2Array([c + Vector2(0, -fr), c + Vector2(fr, 0), c + Vector2(0, fr), c + Vector2(-fr, 0), c + Vector2(0, -fr)])
+		cv.draw_polyline(pts, col, 1.0 + 2.0 * z)
+		var k := 1.5 + fr * 0.045
+		for q in 4:
+			var at: Vector2 = pts[q]
+			_suit((j + q) % 4, at, k, Color(col, a * 0.9))
+	# the rim of the way in: a lit edge round the hole, bright on each chime
+	var rim := Color(1.0, 0.9, 0.62, (0.4 + 0.6 * pulse) * clampf(t / 1.2, 0.0, 1.0))
+	cv.draw_polyline(PackedVector2Array([tp, rp, bp, lp, tp]), rim, 1.0 + 1.5 * pulse)
+	var glow := Color(0.72, 0.55, 1.0, 0.25 * clampf(t / 1.2, 0.0, 1.0) * (0.5 + pulse))
+	var g := r + 3.0
+	cv.draw_polyline(PackedVector2Array([c + Vector2(0, -g), c + Vector2(g, 0), c + Vector2(0, g), c + Vector2(-g, 0), c + Vector2(0, -g)]), glow, 3.0)
+	# the spark before anything opens
+	if t < 2.5:
+		var sp := clampf(t / 0.8, 0.0, 1.0) * (1.0 - clampf((t - 1.8) / 0.7, 0.0, 1.0))
+		var sk := 2.0 + 2.0 * sin(t * 6.0)
+		cv.draw_line(c + Vector2(-sk * 3.0, 0), c + Vector2(sk * 3.0, 0), Color(1, 0.95, 0.8, sp), 1.0)
+		cv.draw_line(c + Vector2(0, -sk * 3.0), c + Vector2(0, sk * 3.0), Color(1, 0.95, 0.8, sp), 1.0)
+		cv.draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, sp))
+	# breaking through: a soft flash of the wood's light
+	if u > 0.9:
+		cv.draw_rect(area, Color(0.9, 0.8, 1.0, 0.12 * (u - 0.9) / 0.1))
+
+
 func _draw_hill(hx: float, hill_y: float) -> void:
 	var cv: CanvasItem = host.canvas
 	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 170, hill_y + 40), Vector2(hx - 90, hill_y - 50), Vector2(hx - 30, hill_y - 74),
