@@ -84,7 +84,7 @@ const DEALERS := {
 	"coin_hag": ["The Hag", "Each game she takes one of your patrons and uses it against you."],
 	"changeling": ["The Changeling", "After the deal, your first card is replaced with one from her deck."],
 	# the final boss (the final table, below): not one of the run's ten
-	"queen": ["The Gilded Queen", "She holds your name. Bankrupt her to win it back."],
+	"queen": ["Queen Aurelith", "She holds your name. Bankrupt her to win it back."],
 }
 const RUN_LEN := 10             # dealers in a run before the Queen
 
@@ -702,7 +702,7 @@ func _begin_round() -> void:
 
 func _name() -> String:
 	if dealer == "queen":
-		return "The Shadow Queen" if queen_phase >= 3 else "The Gilded Queen"
+		return "Queen Aurelith, the %s Queen" % ("Shadow" if _look_id() == "shadow_queen" else "Gilded")
 	return str(DEALERS[dealer][0]) + (", Crowned" if crowned else "")
 
 
@@ -2745,7 +2745,7 @@ func _enter_shop() -> void:
 	phase = "shop"
 	host.sfx("gt_shop")
 	if rounds_done >= RUN_LEN and not house_broken:
-		message = "The Gilded Queen is waiting. Spend well."
+		message = "Queen Aurelith is waiting. Spend well."
 
 
 # A reroll costs more with each dealer you've passed, and more again each time you reroll in the same market
@@ -2905,7 +2905,7 @@ func _queen_check() -> void:
 		host.sfx("gt_crack", 1.0 if queen_phase == 1 else 0.85, -2.0)
 		_gesture("cover", "gasp", 1.4)
 		_talk("crack%d" % queen_phase)
-	message = "%s  %s" % ["She cracks!" if queen_phase < 3 else "The mask falls: the Shadow Queen!", QUEEN_POWERS[queen_phase]]
+	message = "%s  %s" % ["She cracks!" if queen_phase < 3 else "The mask falls: Aurelith, the Shadow Queen!", QUEEN_POWERS[queen_phase]]
 
 
 # You bankrupt her: she cracks all over, shatters, and is gone. Sorrel comes back to the table (_queen_tick), then
@@ -2939,7 +2939,7 @@ func _queen_falls() -> void:
 
 func _record_queen_win() -> void:
 	rounds_done += 1
-	beaten.append("The Shadow Queen")
+	beaten.append("Queen Aurelith")
 	house_broken = true
 	new_best = host.record(rounds_done)
 	host.best["cards_wins"] = _wins() + 1          # each win opens the next deck
@@ -3041,6 +3041,7 @@ func _queen_tick(delta: float) -> void:
 			for k in 40:
 				_smoke(face + Vector2(rng.randf_range(-50, 50), rng.randf_range(-20, 80)), 30.0)
 			host.sfx("gt_crack", 0.5, 1.0)
+			sounds_due.append([0.2, "gt_house", 0.6, -3.0])     # the new name lands
 	if not queen_gone and dealer == "queen":
 		if _look_id() == "queen":
 			if rng.randf() < delta * (3.5 - queen_phase):       # petals off the flower crown, fewer as she cracks
@@ -3101,6 +3102,78 @@ func _draw_qfx(smoke: bool) -> void:
 				var w := maxf(1.0, roundf(3.0 * absf(sin(clock * 12.0 + float(f["ph"])))))
 				cv.draw_rect(Rect2(p.round() - Vector2(w / 2.0, 1.5), Vector2(w, 3)), Color("#f0cc60", a))
 				cv.draw_rect(Rect2(p.round() - Vector2(w / 2.0, 1.5), Vector2(w, 1)), Color("#fff2c4", a))
+
+
+# Her name across the table, like a boss's title card (Zachary, 10 Dec: "Queen Aurelith - The Gilded Queen, then when
+# she sheds her skin, a dramatic transformation of the name: Queen Aurelith - The Shadow Queen"). When she sits down
+# it fades in, gold; as her mask shakes, the gold title shakes with it, cracks and falls away, and THE SHADOW QUEEN
+# slams down in its place.
+func _draw_queen_names() -> void:
+	var cv: CanvasItem = host.canvas
+	var mid := felt_at.get_center().x
+	var y := felt_at.position.y + 92
+	var t := -1.0
+	var shift := false
+	if queen_phase >= 3 and clock - shift_at < SHIFT_SWAP + 3.0:
+		t = clock - shift_at
+		shift = true
+	elif queen_phase == 0 and clock - enter_at < 3.8:
+		t = clock - enter_at - 0.4
+	if t < 0.0:
+		return
+	var end := (SHIFT_SWAP + 3.0) if shift else 3.4
+	var open := clampf(t / 0.35, 0.0, 1.0)
+	var fade := clampf((end - t) / 0.5, 0.0, 1.0)
+	open = open * open * (3.0 - 2.0 * open)
+	var bw := 300.0 * open
+	cv.draw_rect(Rect2(mid - bw / 2.0, y, bw, 52), Color(0.03, 0.02, 0.07, 0.78 * fade))
+	var dark := shift and t >= SHIFT_SWAP
+	var edge := Color("#d070ff") if dark else Color("#f0cc60")
+	cv.draw_rect(Rect2(mid - bw / 2.0, y, bw, 1), Color(edge, fade))
+	cv.draw_rect(Rect2(mid - bw / 2.0, y + 51, bw, 1), Color(edge, fade))
+	if open < 1.0:
+		return
+	var a := fade * clampf((t - 0.35) / 0.3, 0.0, 1.0) if not shift else fade
+	var jit := Vector2.ZERO
+	if shift and t < SHIFT_SWAP:
+		jit = Vector2(rng.randi_range(-1, 1), rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * t / SHIFT_SWAP)
+	var name_col := Color("#e8c8ff") if dark else Color("#ffe08a")
+	var top := "QUEEN AURELITH"
+	var w: float = host.width(top, "strong") * 2.0
+	cv.draw_set_transform(Vector2(mid - w / 2.0, y + 3) + jit, 0.0, Vector2(2, 2))
+	host.txt(Vector2(1, 1), top, "strong", Color(0, 0, 0, a * 0.6))
+	host.txt(Vector2.ZERO, top, "strong", Color(name_col, a))
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var sub_y := y + 34
+	if not dark:
+		var sub := "THE GILDED QUEEN"
+		var sw: float = host.width(sub, "label")
+		host.txt(Vector2(mid - sw / 2.0, sub_y) + jit, sub, "label", Color("#f0cc60", a))
+		if shift and t > SHIFT_SWAP * 0.5:           # a crack runs through her gold title
+			var k := clampf((t - SHIFT_SWAP * 0.5) / (SHIFT_SWAP * 0.4), 0.0, 1.0)
+			var x0 := mid - sw / 2.0 - 4
+			cv.draw_line(Vector2(x0, sub_y + 7) + jit, Vector2(x0 + (sw + 8) * k, sub_y + 3 + 2.0 * sin(k * 9.0)) + jit, Color("#fff6e0", a), 1.0)
+	else:
+		var since := t - SHIFT_SWAP
+		# the gold letters fall away ...
+		var drop := 60.0 * since * since
+		if since < 0.7:
+			var sub := "THE GILDED QUEEN"
+			var sw: float = host.width(sub, "label")
+			var half := sw / 2.0
+			host.txt(Vector2(mid - half - 10.0 * since, sub_y + drop), sub.substr(0, 8), "label", Color("#f0cc60", 1.0 - since / 0.7))
+			host.txt(Vector2(mid - half + host.width(sub.substr(0, 8), "label") + 10.0 * since, sub_y + drop * 1.3), sub.substr(8), "label", Color("#f0cc60", 1.0 - since / 0.7))
+		# ... and the new title slams down, big, then settles
+		var land := clampf((since - 0.15) / 0.18, 0.0, 1.0)
+		if since >= 0.15:
+			var sub := "THE SHADOW QUEEN"
+			var size := 2.4 - 1.4 * land
+			var sw: float = host.width(sub, "strong")
+			var shake := Vector2(rng.randi_range(-2, 2), rng.randi_range(-1, 1)) if since < 0.55 else Vector2.ZERO
+			cv.draw_set_transform(Vector2(mid, sub_y + 5) + shake, 0.0, Vector2(size, size))
+			host.txt(Vector2(-sw / 2.0 + 1, -5), sub, "strong", Color(0, 0, 0, fade * land))
+			host.txt(Vector2(-sw / 2.0, -6), sub, "strong", Color(Color("#ff5a8a").lerp(Color("#d070ff"), 0.5 + 0.5 * sin(clock * 4.0)), fade * land))
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # The cracks that run all over her as she dies, white-gold light pouring out of them.
@@ -3249,6 +3322,8 @@ func _draw_fx() -> void:
 		cv.draw_colored_polygon(host.cut_rect(b, 3), Color(1.0, 0.96, 0.86, fade))
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(b.position.x + 1, b.position.y + 8), Vector2(b.position.x - 8, b.position.y + 14), Vector2(b.position.x + 1, b.position.y + 15)]), Color(1.0, 0.96, 0.86, fade))
 		host.wrap(Vector2(b.position.x + 6, b.position.y + 4), bw - 12.0, said, "label", Color(0.16, 0.11, 0.24, fade), 12.0)
+	if dealer == "queen":
+		_draw_queen_names()
 	var stamp_age := clock - hand_fx_at
 	var stamp_life := 1.8                # (it stays while the count runs, and a moment after)
 	if holding:
@@ -4509,7 +4584,7 @@ func _draw_queen_bar(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	var shadow := queen_phase >= 3
 	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 31)), Color(0.04, 0.03, 0.09, 0.8))
-	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), "THE FINAL TABLE   GAME %d   %s" % [queen_games + 1, _name().to_upper()], "micro", Color("#ff6070") if shadow else host.GOLD)
+	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), "FINAL TABLE   GAME %d   %s" % [queen_games + 1, _name().to_upper()], "micro", Color("#ff6070") if shadow else host.GOLD)
 	var stack := "HER GOLD %d" % roundi(stack_shown)
 	host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
 	var bar := Rect2(felt.position.x + 8, felt.position.y + 11, felt.size.x - 16, 8)
