@@ -14,26 +14,26 @@ const FishItems = preload("res://scripts/item_data.gd")     # for "any fish" (fi
 
 # What each item is worth. Relics are not on the list: they are for Tar'Besh's museum.
 const VALUE := {
-	# ore and rock (Tikka). Economy pass, 10 Dec: ore is cheap so a bar is worth about 1.5 times its ore (smelting pays)
+	# ore and rock (Tikka). Economy pass, 10 Dec: ore is cheap and a bar is worth about twice its ore (smelting pays)
 	"stone": 1, "iron_ore": 2, "copper_ore": 3, "aluminium_ore": 6, "gold_ore": 12, "titanium_ore": 8, "carbon": 6,
 	"silica_sand": 4, "lithium_salts": 8, "sulphur": 15, "basalt_core": 60,
 	# bars and parts (Tikka)
-	"iron_bar": 12, "copper_bar": 18, "aluminium_bar": 35, "steel_bar": 40, "gold_bar": 90, "titanium_bar": 60,
-	"hull_plate": 42, "coil_wire": 42, "glass_pane": 12, "refined_silicon": 30, "brick": 5, "magnet": 50, "motor": 220,
+	"iron_bar": 16, "copper_bar": 24, "aluminium_bar": 45, "steel_bar": 55, "gold_bar": 120, "titanium_bar": 80,
+	"hull_plate": 60, "coil_wire": 60, "glass_pane": 18, "refined_silicon": 30, "brick": 8, "magnet": 50, "motor": 290,
 	"precision_lens": 160, "high_density_core": 600,
 	# salvage (Tikka)
-	"scrap": 2, "circuit_board": 130, "lithium_cell": 35, "rare_earths": 25, "helium_3": 80, "cobalt_60": 70,
+	"scrap": 2, "circuit_board": 130, "lithium_cell": 48, "rare_earths": 25, "helium_3": 80, "cobalt_60": 70,
 	# creature drops (Sesska)
 	"chitin": 6, "hide": 10,
 	# crops and cooking (Jasper)
-	"crater_potato": 18, "moon_wheat": 10, "star_tomato": 30, "flour": 10, "milk_powder": 3,
+	"crater_potato": 24, "moon_wheat": 12, "star_tomato": 35, "flour": 10, "milk_powder": 3,
 	# the orchard's fruit (10 Dec economy pass: it had no worth, so it shipped for nothing; a tree fruits every 4 days)
 	"moon_peach": 55, "star_apple": 60, "sun_fig": 75,
-	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 80, "station_breakfast": 70,
+	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 105, "station_breakfast": 90,
 	# the hotel kitchen (29 Nov): the new vegetables, synth protein from the protein synthesizer, and the French dishes
-	"void_onion": 20, "moon_leek": 26, "dust_carrot": 14, "sky_bean": 22, "star_aubergine": 34, "ion_pepper": 30,
-	"synth_protein": 70, "croissant": 35, "french_onion_soup": 85, "quiche_aux_poireaux": 80, "ratatouille": 130,
-	"creme_brulee": 70, "cassoulet": 170, "bouillabaisse": 190, "space_bourguignon": 260,
+	"void_onion": 28, "moon_leek": 40, "dust_carrot": 20, "sky_bean": 28, "star_aubergine": 55, "ion_pepper": 38,   # spread out, 10 Dec: dearer seeds and longer growth pay more
+	"synth_protein": 70, "croissant": 35, "french_onion_soup": 85, "quiche_aux_poireaux": 80, "ratatouille": 175,
+	"creme_brulee": 105, "cassoulet": 170, "bouillabaisse": 190, "space_bourguignon": 260,
 	# Moro's fish (until there's fishing) and Rusk's cooking wine
 	"cave_trout": 30, "thermal_crayfish": 40, "cooking_wine": 12,
 	# the seasonal fish and Moro's fish dishes (30 Nov), and the fish tank
@@ -129,7 +129,7 @@ const STOCK := {
 		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
 		["garden_cordial", 50, "later"], ["comet_float", 60, "later"]],
 	"Jasper": [["ration", 12, ""], ["moon_wheat_bread", 48, ""], ["crater_potato_mash", 69, ""],
-		["star_tomato_soup", 100, ""], ["station_breakfast", 105, ""], ["mess_hall_stew", 120, ""],
+		["star_tomato_soup", 100, ""], ["station_breakfast", 135, ""], ["mess_hall_stew", 155, ""],
 		["flour", 25, ""], ["milk_powder", 8, ""],
 		["recipe:moon_wheat_bread", 100, ""], ["recipe:crater_potato_mash", 120, ""], ["recipe:station_breakfast", 140, ""],
 		["recipe:mess_hall_stew", 150, ""], ["recipe:star_tomato_soup", 180, ""],

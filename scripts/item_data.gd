@@ -1061,7 +1061,7 @@ const RECIPES = [
 	{"makes": "magnet", "n": 1, "needs": {"rare_earths": 1, "iron_bar": 1}, "station": "Manufacturing Hub"},
 	{"makes": "motor", "n": 1, "needs": {"coil_wire": 2, "steel_bar": 1, "magnet": 1}, "station": "Manufacturing Hub"},
 	{"makes": "circuit_board", "n": 1, "needs": {"copper_bar": 2, "refined_silicon": 2}, "station": "Manufacturing Hub"},
-	{"makes": "hull_plate", "n": 1, "needs": {"aluminium_bar": 2}, "station": "Manufacturing Hub"},
+	{"makes": "hull_plate", "n": 2, "needs": {"aluminium_bar": 2}, "station": "Manufacturing Hub"},   # two (10 Dec: one was worth less than the bars)
 	{"makes": "precision_lens", "n": 1, "needs": {"thermal_quartz": 2, "copper_bar": 1, "refined_silicon": 1}, "station": "Manufacturing Hub"},
 	# Merrow's letter teaches them once S.A.R.A. has repaired the hot springs (29 Nov, main.gd _next_day)
 	{"makes": "plankton_vat", "n": 1, "needs": {"titanium_bar": 2, "glass_pane": 2, "resin": 1}, "station": "Manufacturing Hub",
