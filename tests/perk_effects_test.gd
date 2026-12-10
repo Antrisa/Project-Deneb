@@ -8,6 +8,7 @@ const ItemData = preload("res://scripts/item_data.gd")
 const ShopData = preload("res://scripts/shop_data.gd")
 const PerkData = preload("res://scripts/perk_data.gd")
 const HotelScript = preload("res://scripts/hotel.gd")
+const BridgeScript = preload("res://scripts/datapad_bridge.gd")
 
 var failures: Array[String] = []
 var file := ""
@@ -52,7 +53,7 @@ func deep_share(s, n: int) -> float:
 func test() -> void:
 	file = "user://perk_effects_%d.cfg" % Time.get_ticks_usec()
 	for id in ["deep_sea_sonar_lure", "xeno_salve", "parisian_bistro_menu", "star_knight_aegis", "wildflower_honey",
-			"honey_lavender_brioche", "starlight_souffle", "green_thumb", "chitin_piercer_traps"]:
+			"honey_lavender_brioche", "starlight_souffle", "green_thumb", "chitin_piercer_traps", "junior_scout_reports"]:
 		check(bool(PerkData.PERKS[id]["works"]), "%s is marked working" % id)
 	for id in ["xeno_salve", "aegis_helm", "aegis_plate", "aegis_greaves", "baguette", "pain_au_chocolat", "madeleines",
 			"salade_nicoise", "vichyssoise", "tarte_tatin", "honey", "honey_lavender_brioche", "starlight_souffle", "bee_hive"]:
@@ -156,12 +157,20 @@ func test() -> void:
 	s.caverns_open = true
 	var shells0: int = s._count("chitin")
 	check(s._trap_catch() != "" and s._count("chitin") > shells0, "The traps catch bug shells overnight")
+	# Junior Scout Reports: a rich vein is a rare find, a copper one isn't, and a cut-out one goes off the report
+	var area: String = s.current_area
+	var before_n: int = BridgeScript.scout_finds(s, area).size()
+	s._add_node("gold_ore", area, Vector2i(2, 2), 1, false)
+	s._add_node("copper_ore", area, Vector2i(3, 2), 1, false)
+	check(BridgeScript.scout_finds(s, area).size() == before_n + 1, "The scouts mark the gold vein, not the copper")
+	s.ore_nodes[s.ore_nodes.size() - 2]["hits"] = 0
+	check(BridgeScript.scout_finds(s, area).size() == before_n, "A cut-out vein leaves the report")
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps, scouts; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

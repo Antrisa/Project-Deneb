@@ -42,8 +42,8 @@ const PERKS := {
 	"chivalric_guard": {"icon": 13, "name": "Chivalric Guard", "from": "Ix'ali", "works": true,
 		"desc": "Take 20% less damage."},
 	# Artie
-	"junior_scout_reports": {"icon": 14, "name": "Junior Scout Reports", "from": "Artie", "works": false,
-		"desc": "The Junior Scouts mark rare finds on your map."},
+	"junior_scout_reports": {"icon": 14, "name": "Junior Scout Reports", "from": "Artie", "works": true,
+		"desc": "The Junior Scouts mark rare finds on your map: gold dots for the rich veins, geodes and caches where you are."},
 	"thrifty": {"icon": 15, "name": "Thrifty", "from": "Artie", "works": true,
 		"desc": "Geodes sometimes hold rare finds. (Recycling too, once the station has a recycler.)"},
 	# Stu

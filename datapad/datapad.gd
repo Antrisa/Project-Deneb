@@ -1237,8 +1237,9 @@ func _sector_page() -> void:
 	_outline(mx-1,my-1,int(sector_size.x)+2,int(sector_size.y)+2,"#596055")
 	for fi in sector_forage.size():
 		var fa:Vector2=sector_forage[fi][0]
-		_rect(mx+int(fa.x)-2,my+int(fa.y)-2,4,4,"#2f5a2a")
-		_rect(mx+int(fa.x)-1,my+int(fa.y)-1,2,2,"#9fe07a")
+		var rare:bool=sector_forage[fi].size()>2   # the Junior Scouts' rare finds, in gold (10 Dec)
+		_rect(mx+int(fa.x)-2,my+int(fa.y)-2,4,4,"#6b4a1e" if rare else "#2f5a2a")
+		_rect(mx+int(fa.x)-1,my+int(fa.y)-1,2,2,"#f0c35a" if rare else "#9fe07a")
 		_hit("forage/"+str(fi),mx+int(fa.x)-3,my+int(fa.y)-3,7,7)
 	for person in sector_people:
 		var at:Vector2=person[0]

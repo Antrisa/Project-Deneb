@@ -762,7 +762,28 @@ func _sector_refresh() -> void:
 				var nm: String = str(t["name"])
 				var label: String = str(ItemData.ITEMS[nm]["name"]) if ItemData.ITEMS.has(nm) else nm
 				forage.append([(t["pos"] as Vector2) * _sector_tiles_to_map, label])
+	# Artie's 4, Junior Scout Reports (10 Dec): the scouts' reports mark the rare veins and caches still uncut where
+	# you are (the caverns, the Glare), as gold dots
+	if world._flag("perk_junior_scout_reports"):
+		for f in scout_finds(world, area):
+			forage.append([(f[0] as Vector2) * _sector_tiles_to_map, "Scouts' report: " + str(f[1]), "rare"])
 	pad.sector_forage = forage
+
+
+# What the Junior Scouts mark: [position, name] for each rare vein or cache not yet cut out in the area.
+const SCOUT_VALUE := 40           # a vein worth this much a piece is a rare find (gold ore and up), and so is a geode
+static func scout_finds(w, area: String) -> Array:
+	var out: Array = []
+	for t in w.things:
+		if str(t.get("kind", "")) != "ore" or str(t.get("area", "")) != area or not t.has("node"):
+			continue
+		var idx: int = int(t["node"])
+		if idx < 0 or idx >= w.ore_nodes.size() or int(w.ore_nodes[idx].get("hits", 0)) <= 0:
+			continue
+		var item: String = str(w.ore_nodes[idx]["item"])
+		if item in ["geode", "sun_cache"] or ShopData.value(item) >= SCOUT_VALUE:
+			out.append([t["pos"], str(t["name"])])
+	return out
 
 
 # The places on the map that are somebody's: the Map page's cards say who and whether they're in.
