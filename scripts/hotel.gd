@@ -114,6 +114,23 @@ const LINENS_COMFORT := 0.2         # Sesska's 8, Void-Silk Linens: every guest 
 const PANTRY := "hotel:pantry"      # the kitchen's store, in main.gd chests (saved and shared like the chests)
 const DESK_STORE := "hotel:desk"    # the desk's own storage: materials and pieces for build mode (scripts/hotel_builder.gd)
 const LUNCH_MAX := 1.5
+# The Grand Hotel Inspection (10 Dec, Zachary: "like Grandpa coming back to inspect the farm in stardew ... after one
+# year of doing the hotel an inspector comes to officially rate it. based on how many guests you have served and the
+# average star rating"). A year (121 days) after the first guests, the Merrow Line's Grand Inspector stays a weekend.
+# S.A.R.A. hears on the Monday before. Each of his three days he takes the guests' average score; the Starlight
+# Soufflé at lunch earns him SOUFFLE_INSPECTION more that day. On the Monday after, his mark is his stay (60%) and the
+# hotel's rating (40%), out of 5. A mark of INSPECTION_PASS, with INSPECTION_GUESTS guests served, is Accredited:
+# ACCREDITED_PAY on every night's base pay and ACCREDITED_PURSE in his letter of credit. Short of it, he comes back a
+# year on.
+const INSPECTION_AFTER := 121
+const INSPECTION_PASS := 3.75
+const INSPECTION_GUESTS := 60
+const SOUFFLE_INSPECTION := 0.75
+const ACCREDITED_PAY := 1.15
+const ACCREDITED_PURSE := 3000
+# Jasper & Evarra's 10 (10 Dec): the Starlight Soufflé is "a big boost" past even the bourguignon
+const SOUFFLE := "starlight_souffle"
+const SOUFFLE_BONUS := 0.5
 const TOP_DISH := "space_bourguignon"   # the whole 1.5 stars (Zachary: "beuf borgingion best dish in the game")
 # Stage 4 (30 Nov): things to do, up to 1 star. The lounge up to LOUNGE_MAX for the furniture in it, the rest from
 # places on the station a guest can enjoy (station_fun).
@@ -136,6 +153,11 @@ var plan: Dictionary = {}           # the blueprint (30 Nov): tile -> "hotel_wal
 var lunch_dish := ""                # what the kitchen bot cooks for the guests; "" for nothing (rations)
 var lunch_today: Dictionary = {}    # how today's lunch went: {"dish", "served", "short"}
 var _call_due := false
+var inspection_day := -1            # the Friday the Grand Inspector arrives (-1 before the hotel has had guests)
+var inspector_days: Array = []      # his three days' scores, this inspection weekend
+var accredited := false
+var inspections := 0                # how many times he has come
+var _inspect_say: Array = []        # what S.A.R.A. has to tell you (his coming, his verdict), said at the next tick
 
 
 func setup(main_world) -> void:
@@ -151,6 +173,10 @@ func tick(_delta: float) -> void:
 	if _call_due:
 		_call_due = false
 		_sara_call()
+	elif not _inspect_say.is_empty():
+		world._say("Sara", _inspect_say)
+		world.sfx("quest")
+		_inspect_say = []
 	elif _news != "":
 		world._toast(_news)
 		_news = ""
@@ -168,10 +194,13 @@ func new_day() -> void:
 		world.send_mail("jasper_french", 1)       # his French recipes go on sale with the kitchen (shops.gd unlocked)
 	if stage < 1 or int(world.day) < first_guests_day:
 		return
+	_inspection_new_day(weekday)
 	if weekday == 4:
 		_check_in()
 	if weekday >= 4 and not guests.is_empty():
 		_score_day()
+		if inspecting():
+			_inspector_day()
 
 
 # ---------------------------------------------------------------- guests
@@ -187,6 +216,8 @@ func base_pay() -> int:
 	var pay: float = BASE_PAY_AT_3 * rating / 3.0
 	if world._flag("perk_five_star_partner"):
 		pay *= FIVE_STAR_PERK
+	if accredited:
+		pay *= ACCREDITED_PAY
 	return int(round(pay))
 
 
@@ -253,6 +284,8 @@ static func dish_points(dish: String) -> float:
 static func lunch_score(dish: String) -> float:
 	if dish == "" or dish == "ration" or not ItemData.ITEMS.has(dish):
 		return 0.0
+	if dish == SOUFFLE:
+		return LUNCH_MAX + SOUFFLE_BONUS
 	var share: float = clampf(dish_points(dish) / dish_points(TOP_DISH), 0.0, 1.0)
 	return snappedf(LUNCH_MAX * sqrt(share), 0.05)
 
@@ -429,13 +462,13 @@ func lounge_stars() -> float:
 # The places on the station a guest can enjoy: [name, stars, open, how it opens or what's there]. Up to 0.6 in all.
 # Rusk's bar is there from the start; the rest open as the story and the station's repairs go on.
 func station_fun() -> Array:
-	var relics: int = world.museum_gifts.size()
+	var relics: int = world.museum_gifts.size() + world.aquarium_fish.size()     # the aquarium wall's fish count too (10 Dec)
 	return [
 		["Rusk's bar", 0.1, true, "Open from the start"],
 		["The hot springs", 0.15, world.station_fixed.has("ponds"),
 			"Repaired" if world.station_fixed.has("ponds") else "S.A.R.A. can repair them once the Leviathan is gone"],
 		["The museum", snappedf(minf(0.15, 0.01 * relics), 0.01), relics > 0,
-			"%d relic%s on show (0.01 each, up to 15)" % [relics, "" if relics == 1 else "s"]],
+			"%d piece%s and fish on show (0.01 each, up to 15)" % [relics, "" if relics == 1 else "s"]],
 		["The garden dome", 0.1, world._flag("east_dome"),
 			"Open" if world._flag("east_dome") else "The Harbinger's blast brings the sea to it"],
 		["Everlight Falls", 0.1, world._flag("gates") and world._flag("storm_ends"),
@@ -481,6 +514,92 @@ func _sara_call() -> void:
 		"The ship arrives on Friday. That gives us a week. [happy] Oh, this is going to be wonderful.",
 	])
 	world.sfx("quest")
+
+
+# ---------------------------------------------------------------- the Grand Hotel Inspection (10 Dec)
+
+# Is the inspector staying this weekend (Friday to Sunday of the inspection)?
+func inspecting() -> bool:
+	return inspection_day >= 0 and int(world.day) >= inspection_day and int(world.day) <= inspection_day + 2
+
+
+func _inspection_new_day(weekday: int) -> void:
+	if accredited:
+		return
+	if inspection_day < 0:                       # first set a year on from the first guests, on a Friday
+		inspection_day = _friday_on_or_after(maxi(first_guests_day + INSPECTION_AFTER, int(world.day) + 5))
+	if int(world.day) == inspection_day - 4:      # the Monday before: S.A.R.A. hears he's coming
+		inspector_days = []
+		_inspect_say = [
+			"[surprised] Pilot! A message from the Merrow Line. Their Grand Inspector is coming. This Friday!",
+			"He stays the whole weekend and rates the hotel for their guide. If he accredits us, every traveller on the lanes will know our name.",
+			"He'll look at everything: the rooms, lunch, things to do. And how many guests we've looked after, and how they've rated us.",
+			"[happy] Make the rooms lovely. And lunch... if Jasper and Evarra ever taught you anything special, this is the weekend for it.",
+		]
+	if int(world.day) == inspection_day + 3 and weekday == 0:      # the Monday after: his verdict
+		_inspection_verdict()
+
+
+static func _friday_on_or_after(d: int) -> int:
+	while (d - 1) % 7 != 4:
+		d += 1
+	return d
+
+
+# His day: the guests' average score, and the soufflé's extra if it was lunch and there was enough for him.
+func _inspector_day() -> void:
+	var total := 0.0
+	for g in guests:
+		total += float(g.get("score", 0.0))
+	var day_score: float = total / maxf(1.0, float(guests.size()))
+	if lunch_dish == SOUFFLE and int(lunch_today.get("served", 0)) > 0:
+		day_score += SOUFFLE_INSPECTION
+	inspector_days.append(minf(5.0, day_score))
+
+
+# His mark out of 5: his stay (60%) and the rating (40%). A weekend with no guests counts as nothing.
+func inspection_mark() -> float:
+	var stay := 0.0
+	for d in inspector_days:
+		stay += float(d)
+	stay /= 3.0
+	return snappedf(0.6 * stay + 0.4 * rating, 0.01)
+
+
+func _inspection_verdict() -> void:
+	inspections += 1
+	var mark: float = inspection_mark()
+	var served_ok: bool = guests_served >= INSPECTION_GUESTS
+	if mark >= INSPECTION_PASS and served_ok:
+		accredited = true
+		world._money(ACCREDITED_PURSE, "The Grand Inspection")
+		world.story_flags["hotel_accredited"] = true
+		_inspect_say = [
+			"[happy] Pilot! His report came in. %.2f out of five!" % mark,
+			"We're Accredited! The Echo Landing Hotel, in the Merrow Line's guide, with a star by our name.",
+			"There was a letter of credit with it: %d scrip. And the guide says Accredited houses may charge more. So we shall." % ACCREDITED_PURSE,
+			"[bashful] I've wanted this since before anyone lived here. Thank you.",
+		]
+	else:
+		var why: String = "We hadn't looked after enough guests yet: %d of the %d he wants to see." % [guests_served, INSPECTION_GUESTS] \
+				if not served_ok else "He gave us %.2f out of five. He needed %.2f." % [mark, INSPECTION_PASS]
+		inspection_day = _friday_on_or_after(inspection_day + INSPECTION_AFTER)
+		_inspect_say = [
+			"[sad] Pilot... the Grand Inspector's report came in. Not accredited. Not yet.",
+			why,
+			"He was kind about it. He says he'll be back in a year. [happy] Then we'll be ready.",
+		]
+	inspector_days = []
+
+
+func inspection_text() -> String:
+	if accredited:
+		return "Accredited by the Merrow Line. Base pay +%d%%" % int(round((ACCREDITED_PAY - 1.0) * 100.0))
+	if inspection_day < 0 or stage < 1:
+		return "A year after the first guests, the Merrow Line's Grand Inspector comes"
+	if inspecting():
+		return "The Grand Inspector is staying this weekend"
+	return "The Grand Inspector comes on day %d. Guests so far: %d of %d" % [inspection_day, guests_served, INSPECTION_GUESTS]
 
 
 # ---------------------------------------------------------------- rooms
@@ -681,6 +800,8 @@ func desk_tabs() -> Array:
 		["ration" if lunch_dish == "" else lunch_dish, "Lunch: " + ("ration packs" if lunch_dish == "" else _item_name(lunch_dish).to_lower()),
 			"Pick it at a stove in the hotel kitchen, and stock the pantry", "", [], [lunch_score(lunch_dish), 2]],
 	]
+	about.append(["guest_bed", "The Grand Inspection", inspection_text(), "Accredited" if accredited else "",
+		[], [inspection_mark() if not inspector_days.is_empty() else 0.0, 5]])
 	about.insert(0, ["potted_plant", "Hotel rating",
 		"%.1f stars. Base pay %d a guest a night; about %d guests a week" % [rating, base_pay(), guests_for(rating)], "", [], [rating, 5]])
 	if not guests.is_empty():
@@ -801,6 +922,10 @@ func save(cfg: ConfigFile) -> void:
 	cfg.set_value("hotel", "plan", plan_list)
 	cfg.set_value("hotel", "lunch_dish", lunch_dish)
 	cfg.set_value("hotel", "lunch_today", lunch_today)
+	cfg.set_value("hotel", "inspection_day", inspection_day)
+	cfg.set_value("hotel", "inspector_days", inspector_days)
+	cfg.set_value("hotel", "accredited", accredited)
+	cfg.set_value("hotel", "inspections", inspections)
 
 
 func load_from(cfg: ConfigFile) -> void:
@@ -821,3 +946,8 @@ func load_from(cfg: ConfigFile) -> void:
 	lunch_dish = str(cfg.get_value("hotel", "lunch_dish", ""))
 	var saved_lunch = cfg.get_value("hotel", "lunch_today", {})
 	lunch_today = saved_lunch if saved_lunch is Dictionary else {}
+	inspection_day = int(cfg.get_value("hotel", "inspection_day", -1))
+	var saved_days = cfg.get_value("hotel", "inspector_days", [])
+	inspector_days = saved_days if saved_days is Array else []
+	accredited = bool(cfg.get_value("hotel", "accredited", false))
+	inspections = int(cfg.get_value("hotel", "inspections", 0))

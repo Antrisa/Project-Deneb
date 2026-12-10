@@ -417,6 +417,50 @@ const LETTERS := {
 		],
 		"sign": "Tar'Besh, curator",
 	},
+	# The aquarium wall (10 Dec): at 5, 10 and 15 kinds of fish in the museum's tanks, and all of them (main.gd _aquarium_thanks)
+	"tarbesh_aquarium_5": {
+		"from": "Tar'Besh",
+		"title": "Five fish",
+		"body": [
+			"Friend,",
+			"Five kinds of fish in the wall. I did not know a museum could breathe. Now it bubbles, faintly, all night.",
+			"I have put a little Scrip in your account for the trouble of carrying them up in a bucket. Moro says glow bait finds the shy ones. Here is some.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"glow_bait": 10},
+	},
+	"tarbesh_aquarium_10": {
+		"from": "Tar'Besh",
+		"title": "Ten fish",
+		"body": [
+			"Friend,",
+			"Ten. Pip has named every one of them, twice. Nub says the carp is his. I have not told the carp.",
+			"A tank of your own, for your rooms. A curator should not be the only one who gets to watch them sleep.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"fish_tank": 1},
+	},
+	"tarbesh_aquarium_15": {
+		"from": "Tar'Besh",
+		"title": "Fifteen fish",
+		"body": [
+			"Friend,",
+			"Fifteen. Visitors stand at the glass longer than they stand at my relics. I am trying not to be jealous of a perch.",
+			"More glow bait, for the deep ones. The coelacanth is still out there. I can feel it.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"glow_bait": 20},
+	},
+	"tarbesh_aquarium_all": {
+		"from": "Tar'Besh",
+		"title": "Every fish",
+		"body": [
+			"Friend,",
+			"Every fish the moon's waters hold, and Everlight's, in one wall. The Zaa'sh say water remembers every shape that swam in it. Ours remembers all of them now.",
+			"I sent the museum's thanks to your account. Come and sit by the glass some evening. The koi glow.",
+		],
+		"sign": "Tar'Besh, curator",
+	},
 	"tarbesh_letter": {
 		"from": "Tar'Besh",
 		"title": "A better letter",
@@ -970,6 +1014,42 @@ const LETTERS := {
 		],
 		"sign": "Merrow",
 		"gift": {"plankton_vat": 1},
+	},
+	# Jasper & Evarra's 6, Wildflower Honey (10 Dec): the siblings send two hives of the garden dome's bees
+	"siblings_hives": {
+		"from": "Jasper & Evarra",
+		"title": "Two hives",
+		"body": [
+			"{name},",
+			"The bees took to the dome so well they've split twice already. Evarra says they need more room. Jasper says they need more customers.",
+			"So here are two hives of your own. Set them down at home and leave them to it: there'll be honey every few days. The plans are on your datapad if you want more.",
+			"Save us a jar. Or two.",
+		],
+		"sign": "Jasper & Evarra",
+		"gift": {"bee_hive": 2},
+	},
+	# Owen and the lore codexes (10 Dec, scripts/codex_data.gd): halfway, and the whole set (main.gd _codex_found)
+	"owen_codex_half": {
+		"from": "Owen",
+		"title": "Half a story",
+		"body": [
+			"{name},",
+			"Six codexes! I've had them on my desk all week, cross-referenced and tied with string. Pip says the desk is now mostly string.",
+			"Read side by side, they start to argue with each other, which is how you know they're real. Somebody was here long before us, and somebody else came looking for them.",
+			"Keep bringing them home. I want to know how it ends.",
+		],
+		"sign": "Owen",
+	},
+	"owen_codex_all": {
+		"from": "Owen",
+		"title": "The Compendium, complete",
+		"body": [
+			"{name},",
+			"Twelve of twelve. I read them all again last night, in order, and then once more out of order, and then I sat in the dark for a while.",
+			"The Landing's story was never just ours. Thank you for finding the rest of it. The library has put a little purse aside for you: a finder's fee, and not nearly enough.",
+			"I've started a second volume. Blank, for now. I suspect you'll fill it.",
+		],
+		"sign": "Owen",
 	},
 }
 

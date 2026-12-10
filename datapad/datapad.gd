@@ -42,7 +42,7 @@ const APRICOT := "#deaa80"
 const DARK := "#363d36"
 const TEAL := "#69877d"
 const TABS := ["Inventory","Crafting","Skills","Crew","Map","Journal","System"]
-const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"page_liner","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner"}
+const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"page_liner","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner","Lore":"page_liner"}
 const TAB_NAMES := ["Inventory","Crafting","Skills","NPC relations","Map","Quests","Settings"]
 const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"]
 # Weapons and tools live on the quick slots (the hotbar), so the gear page has no slots for them (22 Nov).
@@ -62,6 +62,10 @@ var custodians: Array = []     # the Custodians you've found and their bundles (
 var relic_index := 0
 var fish_log: Array = []                 # the Fish page (30 Nov): [id, name, caught, where, when, fight, desc]
 var fish_index := 0
+var lore_log: Array = []                 # the Lore page (10 Dec): [id, title, found, where, text]
+var lore_index := 0
+var lore_open := false                   # Owen's 8, the Library Lore Compendium: the Lore side tab works
+var _lore_parent := "Inventory"
 var _fish_parent := "Inventory"
 var bundle_index := 0
 var _relic_parent := "Inventory"
@@ -252,7 +256,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and key!="Fish" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk","Controls"]:
+	if key != "HUD" and key!="Relics" and key!="Fish" and key!="Lore" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk","Controls"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -269,13 +273,13 @@ func show_page(key: String) -> void:
 	menu_changed.emit(page)
 
 func show_dialogue(speaker: String, message: String, portrait_key: String = "") -> void:
-	_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
+	_return_page = page if (page in TABS or page=="Relics" or page=="Fish" or page=="Lore") else "HUD"
 	dialogue = {"speaker":speaker,"lines":_dialogue_pages(message),"index":0,"portrait":portrait_key}
 	show_page("Dialogue")
 
 func show_shop(merchant: String, tabs: Array, keep_place := false) -> void:
 	if page!="Shop":
-		_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
+		_return_page = page if (page in TABS or page=="Relics" or page=="Fish" or page=="Lore") else "HUD"
 	shop_name = merchant
 	shop_tabs = tabs.duplicate(true)
 	if not keep_place:
@@ -294,7 +298,7 @@ func _shop_rows() -> Array:
 	return shop_tabs[shop_tab][1]
 
 func show_storage(title: String, chest_list: Array, bag_list: Array) -> void:
-	_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
+	_return_page = page if (page in TABS or page=="Relics" or page=="Fish" or page=="Lore") else "HUD"
 	storage_name = title
 	storage_page_bag = 0
 	storage_page_chest = 0
@@ -362,7 +366,7 @@ func show_recap(day_label: String, earned: int, spent: int) -> void:
 	recap_open=-1
 	for i in recap_cats.size():
 		if bool(recap_cats[i].get("hotel",false)): recap_open=i     # a hotel night: open the hotel's line
-	_return_page = page if (page in TABS or page=="Relics" or page=="Fish") else "HUD"
+	_return_page = page if (page in TABS or page=="Relics" or page=="Fish" or page=="Lore") else "HUD"
 	recap = {"day":day_label,"earned":earned,"spent":spent}
 	show_page("Recap")
 
@@ -413,6 +417,7 @@ func refresh() -> void:
 			"Inventory": _inventory()
 			"Skills": _skills_page()
 			"Fish": _fish_page()
+			"Lore": _lore_page()
 			"Crafting": _craft()
 			"Map": _map_page()
 			"Journal": _journal()
@@ -666,8 +671,9 @@ func _shell() -> void:
 	_btn("back",642,388,65,19,"Close")
 	_side_tab("relictab",142,"relic","Relics",page=="Relics")
 	_side_tab("fishtab",190,"fishing","Fish",page=="Fish")
+	_side_tab("loretab",238,"journal","Lore",page=="Lore",lore_open)     # Owen's Compendium (10 Dec)
 	if page=="Inventory":
-		_side_tab("trash",263,"trash","Trash",false,item_selection!="")
+		_side_tab("trash",290,"trash","Trash",false,item_selection!="")
 
 func _side_tab(id: String,y: int,icon: String,label: String,selected: bool,enabled: bool=true) -> void:
 	_img("case_sidetab",718,y,48,47)
@@ -1060,6 +1066,53 @@ func _fish_page() -> void:
 		_rect(420,312,277,1,RULE)
 		_wrap(420,320,277,str(sel[6]),"label",MUTED,14)
 
+func _toggle_lore() -> void:
+	if page=="Lore":
+		show_page(_lore_parent)
+	else:
+		_lore_parent=page if not page in ["Relics","Fish"] else "Inventory"
+		show_page("Lore")
+
+# Owen's Lore Compendium (10 Dec, scripts/codex_data.gd): every codex in a grid, dark until found; the one picked is
+# read on the right.
+func _lore_page() -> void:
+	_tab_titles("Lore compendium","Codex",420)
+	if lore_log.is_empty():
+		_txt(69,153,"No codexes known","body",MUTED)
+		return
+	lore_index=clampi(lore_index,0,lore_log.size()-1)
+	var found:=0
+	for c in lore_log:
+		if bool(c[2]):found+=1
+	_txt(69,137,"%d / %d FOUND" % [found,lore_log.size()],"micro",MUTED)
+	for i in lore_log.size():
+		var c:Array=lore_log[i]
+		var x:=69+(i%8)*40
+		var y:=152+floori(i/8.0)*44
+		var on:=i==lore_index
+		_rect(x,y,36,40,"#eddbc7" if on else "#eae9df")
+		_bevel(x,y,36,40,"#fffdf6","#c9c0ae")
+		if on:_rect(x,y+37,36,3,ORANGE)
+		_img("codex",x+3,y+4,30,30,"#ffffff" if bool(c[2]) else "#3b3833")
+		_hit("lore/"+str(i),x,y,36,40)
+	var sel:Array=lore_log[lore_index]
+	var known:=bool(sel[2])
+	_img("crew_photo",420,146,52,53)
+	_img("codex",424,150,44,44,"#ffffff" if known else "#3b3833")
+	for li in mini(2,_wrap_lines(str(sel[1]) if known else "???",210,"mid").size()):
+		_txt(484,148+li*18,str(_wrap_lines(str(sel[1]) if known else "???",210,"mid")[li]),"mid")
+	_txt(485,190,"FOUND" if known else "NOT FOUND YET","micro",TEAL if known else MUTED)
+	_rect(420,210,277,1,RULE)
+	_txt(420,218,"WHERE","micro",MUTED)
+	_wrap(420,232,277,str(sel[3]),"label",INK,14)
+	if known:
+		_rect(420,256,277,1,RULE)
+		_wrap(420,264,277,str(sel[4]),"label",INK,14)
+
+func set_lore_log(list: Array) -> void:
+	lore_log=list.duplicate(true)
+	if page=="Lore":refresh()
+
 func set_fish_log(list: Array) -> void:
 	fish_log=list.duplicate(true)
 	if page=="Fish":refresh()
@@ -1237,8 +1290,9 @@ func _sector_page() -> void:
 	_outline(mx-1,my-1,int(sector_size.x)+2,int(sector_size.y)+2,"#596055")
 	for fi in sector_forage.size():
 		var fa:Vector2=sector_forage[fi][0]
-		_rect(mx+int(fa.x)-2,my+int(fa.y)-2,4,4,"#2f5a2a")
-		_rect(mx+int(fa.x)-1,my+int(fa.y)-1,2,2,"#9fe07a")
+		var rare:bool=sector_forage[fi].size()>2   # the Junior Scouts' rare finds, in gold (10 Dec)
+		_rect(mx+int(fa.x)-2,my+int(fa.y)-2,4,4,"#6b4a1e" if rare else "#2f5a2a")
+		_rect(mx+int(fa.x)-1,my+int(fa.y)-1,2,2,"#f0c35a" if rare else "#9fe07a")
 		_hit("forage/"+str(fi),mx+int(fa.x)-3,my+int(fa.y)-3,7,7)
 	for person in sector_people:
 		var at:Vector2=person[0]
@@ -1891,6 +1945,7 @@ func _back() -> void:
 		"Relics": show_page(_relic_parent)
 		"Controls": show_page("System")
 		"Fish": show_page(_fish_parent)
+		"Lore": show_page(_lore_parent)
 		"HUD": show_page("Pause")
 		"System":show_page(_system_parent);_system_parent="HUD"
 		"Pause","Emotes":show_page("HUD")
@@ -2010,6 +2065,8 @@ func _activate(id: String) -> void:
 			return
 		"relictab": _toggle_relics();return
 		"fishtab": _toggle_fish();return
+		"loretab": _toggle_lore();return
+		"lore": lore_index=arg.to_int()
 		"fish": fish_index=arg.to_int()
 		"trash":
 			_held=-1

@@ -41,6 +41,18 @@ DEALERS = {
                      skin="#d8ccb0", skin_dk="#b0a488", eye="#d8aa3f", lamps=["#f0cc60", "#d8aa3f", "#f0cc60"], crown="hood", sky=("#161408", "#2e2a1a", "#3a4030")),
     "changeling": dict(hair="#f2f2f2", hair_dk="#1a1a1a", fringe="#f2f2f2", dress="#e6e6e6", dress_dk="#222222", dress_lt="#ffffff", collar="#8a8a8a", wing1="#e0e0e0", wing2="#606060",
                        skin="#f1dccb", skin_dk="#8a9cc0", eye="#7fd6b4", lamps=["#ffffff", "#8a9cc0", "#ffffff"], crown="split"),
+    # The final boss (10 Dec; Zachary: "the most powerful fae, she needs to be very pretty and happy, but as you steal
+    # her gold the facade cracks, golden cracks appear in her face and bits fall off; her final form a dark shadow
+    # queen, very angry"). The game draws the cracks over the Gilded Queen; below a quarter of her gold she becomes
+    # the Shadow Queen.
+    # (Zachary, later: not blonde and pale, "something that contrasts a little with the gold cracks"; the dark one
+    # "slightly more purple"; "for fun one blue one purple eye")
+    "queen": dict(hair="#3a2468", hair_dk="#221444", fringe="#5a3a92", dress="#f2ead6", dress_dk="#cdb88e", dress_lt="#fffaf0", collar="#f0cc60",
+                  wing1="#fff0b0", wing2="#ffd0f0", skin="#9a6250", skin_dk="#7a4838", eye="#8fd0ff", eye2="#c08aff", lamps=["#f0cc60", "#fff2c4", "#f0cc60"],
+                  felt="#3a2a5a", crown="gilded", smile=True, sky=("#1c1430", "#3e2c58", "#5a4636")),
+    "shadow_queen": dict(hair="#1e0c3a", hair_dk="#0e0620", fringe="#34185e", dress="#2a1448", dress_dk="#140a26", dress_lt="#4a2678", collar="#8a3ac0",
+                         wing1="#5a2a9a", wing2="#3a1468", skin="#5a3a82", skin_dk="#3e2662", eye="#8fd0ff", eye2="#d070ff", brow="#e070ff",
+                         lamps=["#b060ff", "#5a2a9a", "#8fd0ff"], felt="#20143a", crown="shadow", angry=True, sky=("#08040f", "#180a2e", "#2a0e3e")),
 }
 
 FACE = (CX - 16, 44, CX + 17, 64)
@@ -151,8 +163,11 @@ def build(P, seed=21, part="all", mood=""):
         if mood == "blink":
             d.line([(cx + ex, 50), (cx + ex + 4, 50)], fill=hexc("#2a1c47"))
         else:
-            d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else P["eye"]))
-        d.line([(cx + ex - 1, 46), (cx + ex + 5, 46)], fill=lerp(hexc(P["hair_dk"]), (0, 0, 0), 0.2))
+            d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else (P.get("eye2", P["eye"]) if i else P["eye"])))
+        if P.get("angry"):                        # brows down to the middle
+            d.line([(cx + ex - 1, 45 if ex < 0 else 47), (cx + ex + 5, 47 if ex < 0 else 45)], fill=hexc(P.get("brow", "#ff3048")))
+        else:
+            d.line([(cx + ex - 1, 46), (cx + ex + 5, 46)], fill=lerp(hexc(P["hair_dk"]), (0, 0, 0), 0.2))
     if mood in ("laugh", "gasp"):                 # paint the open eyes over, then draw the new ones
         for ex in (-8, 4):
             d.rectangle([cx + ex - 1, 47, cx + ex + 5, 52], fill=hexc(P["skin"] if ex < 0 or not split else P["skin_dk"]))
@@ -171,6 +186,10 @@ def build(P, seed=21, part="all", mood=""):
         d.line([(cx - 4, 57), (cx - 2, 60), (cx + 2, 60), (cx + 4, 57)], fill=hexc("#b0566a")); d.line([(cx - 2, 59), (cx + 2, 59)], fill=hexc("#fff6f0"))
     elif mood == "sad":
         d.line([(cx - 4, 61), (cx - 2, 59), (cx + 2, 59), (cx + 4, 61)], fill=hexc("#b0566a"))
+    elif P.get("smile"):                         # her resting face is a smile
+        d.line([(cx - 4, 57), (cx - 2, 59), (cx + 2, 59), (cx + 4, 57)], fill=hexc("#c0566a"))
+    elif P.get("angry"):                         # a snarl: down at the corners, teeth showing
+        d.line([(cx - 4, 60), (cx - 2, 58), (cx + 2, 58), (cx + 4, 60)], fill=hexc(P.get("brow", "#ff3048"))); d.line([(cx - 2, 59), (cx + 2, 59)], fill=hexc("#fff6f0"))
     else:
         d.line([(cx - 3, 59), (cx + 3, 59)], fill=hexc("#b0566a")); d.point((cx + 4, 58), fill=hexc("#b0566a")); d.point((cx - 4, 58), fill=hexc("#b0566a"))
     c = P["crown"]
@@ -187,6 +206,19 @@ def build(P, seed=21, part="all", mood=""):
             for pts in [[(8, 32), (14, 16), (12, 2)], [(14, 16), (24, 8)], [(13, 9), (4, 2)], [(14, 20), (26, 20), (32, 12)]]:
                 d.line([(cx + s * x, y) for x, y in pts], fill=hexc("#e6f2ff"), width=2)
         d.polygon([(cx - 10, 33), (cx - 6, 27), (cx, 31), (cx + 6, 27), (cx + 10, 33)], fill=hexc("#8fd0ff"))
+    elif c == "gilded":                          # a tall gold crown, five points, a gem in each
+        d.polygon([(cx - 14, 34), (cx - 15, 22), (cx - 10, 27), (cx - 6, 16), (cx - 2, 26), (cx, 12), (cx + 2, 26), (cx + 6, 16), (cx + 10, 27), (cx + 15, 22), (cx + 14, 34)], fill=hexc("#f0cc60"))
+        d.polygon([(cx + 2, 26), (cx, 12), (cx + 2, 26), (cx + 6, 16), (cx + 10, 27), (cx + 15, 22), (cx + 14, 34), (cx + 2, 34)], fill=hexc("#d8aa3f"))
+        d.rectangle([cx - 14, 31, cx + 14, 34], fill=hexc("#fff2c4"))
+        for gx, col in [(-6, "#8fd0ff"), (0, "#e889b8"), (6, "#7fd6b4")]:
+            d.polygon([(cx + gx, 28), (cx + gx + 2, 30), (cx + gx, 32), (cx + gx - 2, 30)], fill=hexc(col))
+        d.point((cx, 12), fill=hexc("#ffffff"))
+    elif c == "shadow":                          # the same crown broken into black spikes, red gems
+        for fx, top in [(-14, 14), (-9, 6), (-4, 16), (0, 2), (4, 16), (9, 6), (14, 14)]:
+            d.polygon([(cx + fx - 3, 34), (cx + fx, top), (cx + fx + 3, 34)], fill=hexc("#0a0612"))
+            d.line([(cx + fx - 3, 34), (cx + fx, top)], fill=hexc("#3a1e48"))
+        for gx in (-9, 0, 9):
+            d.polygon([(cx + gx, 28), (cx + gx + 2, 30), (cx + gx, 32), (cx + gx - 2, 30)], fill=hexc("#c060ff"))
     elif c == "mask":
         d.polygon([(cx - 15, 42), (cx - 9, 36), (cx + 1, 36), (cx + 1, 56), (cx - 10, 56), (cx - 15, 52)], fill=hexc("#fff6dc"))
         d.line([(cx + 1, 36), (cx + 1, 56)], fill=hexc("#d8aa3f")); d.rectangle([cx - 8, 48, cx - 4, 50], fill=hexc("#1a1430"))
@@ -315,7 +347,10 @@ def posed_arms(P, pose):
 
 
 out = sys.argv[1]
+only = sys.argv[2:]                              # (names: just these dealers, e.g. queen shadow_queen)
 for i, (name, over_) in enumerate(DEALERS.items()):
+    if only and name not in only:
+        continue
     P = dict(BASE); P.update(over_)
     build(P).save(os.path.join(out, "gloaming_%s.png" % name))
     for part in ("back", "wings", "dealer", "table"):

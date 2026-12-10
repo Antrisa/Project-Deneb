@@ -51,6 +51,8 @@ const BayWindow = preload("res://scripts/bay_window.gd")
 const LoungeSky = preload("res://scripts/lounge_sky.gd")
 const CalendarScript = preload("res://scripts/station_calendar.gd")
 const MuseumScript = preload("res://scripts/museum_donate.gd")
+const AquariumScript = preload("res://scripts/aquarium.gd")
+const AquariumView = preload("res://scripts/aquarium_donate.gd")
 const MailData = preload("res://scripts/mail_data.gd")
 const MailReader = preload("res://scripts/mail_reader.gd")
 const MailFlag = preload("res://scripts/mail_flag.gd")
@@ -235,7 +237,8 @@ const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", 
 	"gt_gasp_moth_queen", "gt_hmph_moth_queen", "gt_v_piper", "gt_laugh_piper", "gt_gasp_piper", "gt_hmph_piper",
 	"gt_v_spider", "gt_laugh_spider", "gt_gasp_spider", "gt_hmph_spider", "gt_v_coin_hag", "gt_laugh_coin_hag",
 	"gt_gasp_coin_hag", "gt_hmph_coin_hag", "gt_v_changeling", "gt_laugh_changeling", "gt_gasp_changeling",
-	"gt_hmph_changeling", "gt_sp_flip", "gt_sp_redraw", "gt_sp_peek", "gt_sp_echo", "gt_sp_nudge", "gt_sp_ward",
+	"gt_hmph_changeling", "gt_v_queen", "gt_laugh_queen", "gt_gasp_queen", "gt_hmph_queen",
+	"gt_v_shadow_queen", "gt_laugh_shadow_queen", "gt_gasp_shadow_queen", "gt_hmph_shadow_queen", "gt_crack", "gt_sp_flip", "gt_sp_redraw", "gt_sp_peek", "gt_sp_echo", "gt_sp_nudge", "gt_sp_ward",
 	"gt_sp_trim", "gt_sp_tithe", "gt_sp_glimpse", "gt_pt_magpie", "gt_pt_hare", "gt_pt_bee", "gt_pt_fox", "gt_pt_owl",
 	"gt_pt_moth", "gt_pt_firefly", "gt_pt_squirrel", "gt_pt_toad", "gt_pt_spider", "gt_pt_wren", "gt_pt_mouse",
 	"gt_pt_dragonfly", "gt_pt_thorn", "gt_pt_wisp", "gt_pt_banshee", "gt_pt_kelpie", "gt_pt_pixie", "gt_pt_redcap",
@@ -292,6 +295,7 @@ var said_run_hint := false         # S.A.R.A. has explained free flights
 var nest_done := false             # the Rabble's Nest has been raided (runs then have smaller strongholds)
 var relics_found: Array = []       # relic item ids you have ever held (so ships don't drop the same one twice)
 var museum_view                    # scripts/museum_donate.gd: choosing cases for relics
+var aquarium_view                  # scripts/aquarium_donate.gd: letting fish go into the museum's wall tanks
 var ship_upgrades                  # scripts/ship_upgrades.gd: the ship screen (upgrades, ships, crew)
 var mail_view                      # scripts/mail_reader.gd: reading your letters
 var repair_view                    # scripts/station_repair.gd: paying S.A.R.A. to repair a sealed dome
@@ -406,17 +410,26 @@ const CACHE_FINDS := {
 	"canyons": [["precursor_ore", 5, 2, 3], ["titanium_ore", 2, 2, 4], ["cobalt_60", 2, 1, 2], ["basalt_core", 2, 1, 2],
 		["thermal_quartz", 1, 1, 2]],
 	"anchor": [["precursor_ore", 6, 2, 4], ["cobalt_60", 2, 2, 3], ["basalt_core", 2, 2, 3]],
+	# the caverns' own (10 Dec), for the Junior Scouts' caches
+	"rock": [["copper_ore", 4, 4, 8], ["iron_ore", 4, 4, 8], ["aluminium_ore", 2, 3, 5], ["geode", 2, 1, 3]],
+	"lush": [["gold_ore", 3, 2, 4], ["titanium_ore", 3, 2, 4], ["rare_earths", 2, 1, 3], ["geode", 2, 2, 3]],
+	"steam": [["titanium_ore", 3, 3, 5], ["lithium_salts", 2, 2, 4], ["cobalt_60", 1, 1, 2], ["basalt_core", 2, 1, 2],
+		["precursor_ore", 1, 1, 2]],
 }
-const CACHE_ROLLS := {"flats": 2, "canyons": 2, "anchor": 3}
+const CACHE_ROLLS := {"flats": 2, "canyons": 2, "anchor": 3, "rock": 2, "lush": 2, "steam": 2}
+const SCOUT_CACHE_CHANCE := 0.25   # Junior Scout Reports: a cavern floor or Glare leg with one more cache
 # ...and a gem in every cache (a second one time in three), to sell to Job or give (10 Dec): [gem, weight]. Each band
 # has its own most of all: sunstone on the Flats, sun garnet in the Canyons, dawn opal in the Anchor.
 const CACHE_GEMS := {
 	"flats": [["sunstone", 5], ["sun_garnet", 2], ["fire_opal", 2], ["spinel", 2], ["crater_garnet", 1]],
 	"canyons": [["sun_garnet", 5], ["sunstone", 2], ["fire_opal", 2], ["spinel", 1], ["moon_opal", 1]],
 	"anchor": [["dawn_opal", 4], ["sun_garnet", 2], ["sunstone", 1], ["moon_opal", 1], ["void_sapphire", 1]],
+	"rock": [["lunar_agate", 4], ["anorthosite", 3], ["moon_olivine", 3], ["regolith_jasper", 3], ["quartz", 2]],
+	"lush": [["moon_opal", 3], ["ilmenite", 3], ["selenite_rose", 2], ["spinel", 2], ["crater_garnet", 1]],
+	"steam": [["fire_opal", 3], ["armalcolite", 2], ["tranquillityite", 2], ["void_sapphire", 1], ["basalt_glass", 3]],
 }
 const CACHE_SECOND_GEM := 0.35
-const CACHE_SHARD := {"flats": 0.08, "canyons": 0.15, "anchor": 0.25}
+const CACHE_SHARD := {"flats": 0.08, "canyons": 0.15, "anchor": 0.25, "rock": 0.0, "lush": 0.0, "steam": 0.03}
 const SUN_CACHE_HITS := 3          # a crystal cache takes three cuts, two sun-crystals a cut
 var sun_camp := 0                  # the deepest camp reached (every fifth leg), saved and shared
 var sun_deepest := 0
@@ -483,6 +496,7 @@ var seasonal_props: Array = []     # [sprite, prop name] for props with art/luna
 var prop_season := ""              # the season their pictures show now
 var portrait_season := ""          # the season the residents' portraits show now (summer and winter outfits)
 var museum_cases := {}             # "x:y" (tiles) -> the glass case sprite there, so exhibits can be put inside
+var aquarium_tanks := {}           # "west" / "east" -> the museum's wall tank sprite (its fish: scripts/aquarium.gd)
 var warps := {}                    # area name -> {Vector2i tile: [area, x, y]}
 var blocked := {}                  # area name -> {Vector2i tile: true} (tiles people stand on)
 var rusk_wall_signs := preload("res://scripts/rusk_wall_signs.gd").new()
@@ -1196,6 +1210,8 @@ func shared_value_set(what: String) -> void:
 			_sync_forage()
 		"museum_gifts":
 			_show_museum_gifts()
+		"aquarium_fish":
+			_show_aquarium()
 		"covered_stage":
 			_sync_covered(true)
 		"flat_works":
@@ -1471,6 +1487,9 @@ func _ready() -> void:
 	museum_view = MuseumScript.new()
 	museum_view.world = self
 	add_child(museum_view)
+	aquarium_view = AquariumView.new()
+	aquarium_view.world = self
+	add_child(aquarium_view)
 	ship_upgrades = UpgradesScript.new()
 	ship_upgrades.world = self
 	add_child(ship_upgrades)
@@ -1863,6 +1882,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if museum_view != null and museum_view.open:
 		if not dialogue.active:
 			museum_view.handle_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if aquarium_view != null and aquarium_view.open:
+		if not dialogue.active:
+			aquarium_view.handle_input(event)
 		get_viewport().set_input_as_handled()
 		return
 	if mail_view != null and mail_view.open:
@@ -2394,6 +2418,14 @@ func _spawn_things() -> void:
 		if str(hp[5]) == "Pantry shelves":
 			things.append({"kind": "look", "name": "Pantry shelves", "hint": "Look", "area": "hotel",
 				"pos": Vector2(int(hp[1]) * TILE + int(hp[3]) * 8, (int(hp[2]) + int(hp[4])) * TILE - 8), "radius": 26.0, "who": ""})
+
+	# The museum's aquarium wall (10 Dec): its two panels and the tanks themselves open the aquarium view.
+	for ap in MapData.AREA_PROPS.get("museum", []):
+		if str(ap[5]) in ["Aquarium panel", "Aquarium wall"]:
+			var spots: Array = [0.5] if str(ap[5]) == "Aquarium panel" else [0.2, 0.5, 0.8]
+			for f in spots:
+				things.append({"kind": "look", "name": str(ap[5]), "hint": "Look", "area": "museum",
+					"pos": Vector2(int(ap[1]) * TILE + int(ap[3]) * TILE * float(f), (int(ap[2]) + int(ap[4])) * TILE - 8), "radius": 26.0, "who": ""})
 
 	# Eshu's crew board in the Shuttle Bay's booth (23 Nov), with a board picture standing there (CREW_BOARD).
 	things.append({"kind": "look", "name": "Crew board", "hint": "Read the board", "area": "bay",
@@ -3579,6 +3611,8 @@ func _interact(t: Dictionary) -> void:
 		_offer_relic("Tar'Besh's desk")
 	elif current_area == "museum" and kind == "look" and _look_museum_case(t.pos):
 		pass
+	elif current_area == "museum" and kind == "look" and str(t["name"]) in ["Aquarium panel", "Aquarium wall"]:
+		_offer_fish(str(t["name"]))
 	elif current_area == "bay" and kind == "repair" and t.name == "Freya's workbench" and repair_stage >= REPAIRS.size():
 		ship_upgrades.open_at("bench")
 	elif current_area == "el_ilvessa" and t.name == "Village notice board":
@@ -4828,6 +4862,9 @@ func _after_run_fight(result: String, hull_left: int) -> void:
 		loot.append_array(_contract_done(str(stop.get("contract", "")), was_captured))
 		loot.append_array(_quest_fight_won(stop))
 		var got: Dictionary = apply_space_effects(loot)
+		var codex: String = _codex_chance("space", CODEX_SALVAGE, Vector2.ZERO)
+		if codex != "":
+			got["gains"].append(["Codex: " + str(CodexData.CODEXES[codex]["title"]), Color("e6c46a")])
 		# The salvage shows in the event window over the stop, like an event's outcome.
 		ship_event.show_backdrop(stop)
 		ship_event.show_result("Captured" if was_captured else "Salvage", words, got["gains"], Callable(self, "_after_salvage"))
@@ -7029,6 +7066,8 @@ func _mine(t: Dictionary) -> void:
 	_toast("+%d %s  (%d)" % [amount, _item_name(item), _count(item)])
 	if cache and int(node["hits"]) <= 0:
 		_cache_finds(vein_pos)            # the last cut of a sun-crystal cache: the rare things in it (9 Dec)
+	elif bool(node.get("cav", false)) and int(node["hits"]) <= 0:
+		_codex_chance("glare" if cav_floor > SUN_BASE else "cavern", CODEX_ROCK, vein_pos)
 	if energy < CUT_ENERGY:
 		_toast("You're worn out. Eat something, or call it a day.")
 
@@ -7045,6 +7084,8 @@ const BASE_PLACEABLE := {
 	# the hotel kitchen's machines (29 Nov): the vat grows glow plankton, the synthesizer makes it into synth protein
 	"plankton_vat": {"art": "plankton_vat", "w": 1, "h": 1, "name": "Plankton vat", "station": ""},
 	"protein_synthesizer": {"art": "protein_synthesizer", "w": 1, "h": 1, "name": "Protein synthesizer", "station": ""},
+	# the siblings' bees (Jasper & Evarra's 6, 10 Dec): honey every HIVE_DAYS days (_hive_use)
+	"bee_hive": {"art": "bee_hive", "w": 1, "h": 1, "name": "Bee hive", "station": ""},
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
 	"toy_rocket": {"art": "pip_toy_rocket", "detail_face": "pip_rocket_detail", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
 	"nub_drawing": {"art": "nub_drawing", "detail_face": "Framed", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
@@ -7075,7 +7116,8 @@ func _build(item: String) -> void:
 	if item == "nub_drawing" and current_area == flat_key(my_flat()):
 		_build_decor(item)
 		return
-	if not current_area in BUILD_AREAS and not own_rocket:
+	var hive_here: bool = item == "bee_hive" and current_area == "east"     # bees belong in the garden dome too
+	if not current_area in BUILD_AREAS and not own_rocket and not hive_here:
 		sfx("deny")
 		_toast("Set Pip’s rocket down in your quarters, the Agri complex or your rooms in the hotel." if item == "toy_rocket" else "Set it up at home: your Agri complex, or your rooms in the hotel")
 		return
@@ -7092,6 +7134,8 @@ func _build(item: String) -> void:
 	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
 	if item == "plankton_vat":
 		_vat_start(key, current_area, placed_nodes[key]["thing"]["pos"])
+	elif item == "bee_hive":
+		_hive_start(key, current_area, placed_nodes[key]["thing"]["pos"])
 
 
 # Why a piece can't be set down here with its top-left tile on t0 ("" if it can): its tiles run right and down from
@@ -7321,6 +7365,9 @@ func _use_placed(t: Dictionary) -> void:
 	if str(t["item"]) == "plankton_vat":
 		_vat_use(key, str(t["area"]), t["pos"])
 		return
+	if str(t["item"]) == "bee_hive":
+		_hive_use(key, str(t["area"]), t["pos"])
+		return
 	if str(t["item"]) == "protein_synthesizer":
 		if machines.has(key) or ItemData.SYNTHESIZER.has(str(slots[selected])):
 			_furnace_use(key, str(t["area"]), t["pos"], "synth")
@@ -7404,8 +7451,8 @@ func _pick_up(key: String) -> void:
 		return
 	if machines.has(key):
 		var m: Dictionary = machines[key]
-		if str(m.get("kind", "")) == "vat" and clock_now() < float(m["ready"]):
-			machines.erase(key)          # a vat's growing batch drains away with the water
+		if str(m.get("kind", "")) in ["vat", "hive"] and clock_now() < float(m["ready"]):
+			machines.erase(key)          # a vat's growing batch drains away with the water (a hive's bees start over)
 		else:
 			sfx("deny")
 			_toast("Take out what's inside first" if clock_now() >= float(m["ready"]) \
@@ -7951,6 +7998,47 @@ func _vat_use(key: String, area: String, at: Vector2) -> void:
 	_pop_item("bio_plankton", at + Vector2(0, -22))
 	_toast("+%d %s  (%d)" % [n, _item_name("bio_plankton"), _count("bio_plankton")])
 	_vat_start(key, area, at)
+
+
+# Bee hives (Jasper & Evarra's 6, Wildflower Honey; 10 Dec). Like the plankton vat: the honey is ready on the
+# morning HIVE_DAYS days on, taking it starts the next lot, and the white card shows when it's ready.
+const HIVE_DAYS := 3
+const HIVE_HONEY := 1
+
+func _hive_start(key: String, area: String, at: Vector2) -> void:
+	machines[key] = {"makes": "honey", "n": HIVE_HONEY, "ready": float(day + HIVE_DAYS) * 1440.0, "area": area,
+			"pos": at, "kind": "hive"}
+
+
+func _hive_use(key: String, area: String, at: Vector2) -> void:
+	if not machines.has(key):
+		_hive_start(key, area, at)
+	var m: Dictionary = machines[key]
+	if clock_now() < float(m["ready"]):
+		var days_left: int = maxi(1, int(ceil((float(m["ready"]) - clock_now()) / 1440.0)))
+		_say("Bee hive", ["A low, busy hum. The bees are out among the flowers; the honey will be ready %s." %
+				("in the morning" if days_left <= 1 else "in %d days" % days_left)],
+				Callable(self, "_pick_up").bind(key), "Pick it up")
+		return
+	var n: int = int(m.get("n", HIVE_HONEY))
+	_give("honey", n)
+	sfx("item_pickup")
+	_flash(at + Vector2(0, -6), Color(1.0, 0.82, 0.35), 1.2)
+	_pop_item("honey", at + Vector2(0, -22))
+	_toast("+%d %s  (%d)" % [n, _item_name("honey"), _count("honey")])
+	_hive_start(key, area, at)
+
+
+# What the heart-event perks teach that has to be kept up (10 Dec): the honey dishes' recipes, and the letter that
+# brings the hives. Run each morning and on load, so saves from before this pick them up too.
+const PERK_RECIPES := {"perk_honey_lavender_brioche": "honey_lavender_brioche", "perk_starlight_souffle": "starlight_souffle"}
+
+func _perk_unlocks() -> void:
+	for flag in PERK_RECIPES:
+		if _flag(flag) and not shops.known_recipes.has(PERK_RECIPES[flag]):
+			shops.known_recipes.append(PERK_RECIPES[flag])
+	if _flag("perk_wildflower_honey"):
+		send_mail("siblings_hives", 1)
 
 
 # A furnace you built shows lit and animated while it cooks, cold when idle.
@@ -9371,9 +9459,12 @@ func _swing_hits(kind: String) -> void:
 		if v.length() <= reach and absf(dir.angle_to(v)) <= half_angle:
 			# Tav'rin's 8, Hunter's Nerve: Nightfall's creatures take half again as much
 			var nerve: bool = _flag("perk_hunters_nerve") and str(en.kind) in HUNT_KINDS
+			# Vzz'ket & Rusk's 8, Chitin-Piercer Traps (10 Dec): Ix'ali's piercer heads go on your blade as well,
+			# so anything with a shell takes half again as much
+			nerve = nerve or (_flag("perk_chitin_piercer_traps") and _shelled(str(en.kind)))
 			var dmg: float = base * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
 			var whole: int = int(dmg) + (1 if randf() < dmg - int(dmg) else 0)     # Fighter, Brute: a quarter more
-			en.hurt(whole + (base / 2 if nerve else 0), dir)
+			en.hurt(whole + (maxi(1, base / 2) if nerve else 0), dir)     # (at least 1, for a 1-damage weapon)
 	# the Leviathan's stunned tentacles (2 Dec): a melee blow does it triple damage
 	if leviathan_boss != null and is_instance_valid(leviathan_boss) and leviathan_boss.area == current_area:
 		var bdmg: float = base * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
@@ -9484,7 +9575,7 @@ func _collapse() -> void:
 
 # Drinks gulp, the medpack hisses, everything else crunches.
 func _eat_sound(item: String) -> String:
-	if item == "medpack":
+	if item == "medpack" or item == "xeno_salve":
 		return "medpack"
 	return "drink" if bool(ItemData.ITEMS.get(item, {}).get("drink", false)) else "eat"
 
@@ -9509,7 +9600,7 @@ func _eat(item: String) -> void:
 	sfx(_eat_sound(item))
 	# Food is eaten with the Stardew-style animation (player.play_eating); the medpack is held up instead.
 	var animated := false
-	if gives_energy > 0 and creator != null:
+	if gives_energy > 0 and creator != null and item != "xeno_salve":     # the salve is held up, like a medpack
 		animated = player.play_eating(appearance if not appearance.is_empty() else maker.defaults(), _held_item_picture(item))
 		if animated:
 			player_did("eat", [item], 0)
@@ -9519,6 +9610,8 @@ func _eat(item: String) -> void:
 		shops.start_drink(item)
 	if item == "medpack":
 		_toast("The medpack hisses. Everything stops hurting at once.")
+	elif item == "xeno_salve":
+		_toast("The Xeno-Salve goes on cool and smells of cave mint. You feel brand new.")
 	elif item == "ration":
 		_toast("Ration pack six. It restores you, and that is all that can be said for it.")
 	else:
@@ -9785,10 +9878,10 @@ func _process(delta: float) -> void:
 		moogli_art.refresh(self)
 	if music_director != null:
 		music_director.update(delta)
-	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
+	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
-		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
+		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping or (fishing != null and fishing.active())   # (co-op: in bed, waiting for your partner; the line out)
 	if fishing != null:
 		fishing.update(delta, paused or travelling or garden_busy)
@@ -10314,6 +10407,7 @@ func _next_day() -> void:
 			ps.persons[who]["talks_today"] = 0
 	var mended: Array = _custodian_rewards()
 	_sync_forage()
+	_perk_unlocks()
 	var post: int = _deliver_mail()
 	var repaired: Array = _finish_repairs()
 	if repaired.has("ponds"):
@@ -10324,12 +10418,15 @@ func _next_day() -> void:
 	_snap_residents()
 	# You wake at home: check its heart events again, as if you'd just arrived.
 	_event_area = ""
+	var caught: String = _trap_catch()
 	_save_game()
 	_toast("Day %d  (saved)" % day + ("   You've got mail." if post > 0 else ""))
 	if post > 0:
 		sfx("mail_waiting")
 	_morning_news()
 	_sara_pings()
+	if caught != "":
+		_toast(caught)
 	for id in repaired:
 		if StationRepair.REPAIRS.has(id):          # (an old save may have the storage dome, the Sovereign's now)
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
@@ -11156,6 +11253,9 @@ func _save_game() -> void:
 	cfg.set_value("skills", "perks", skill_perks)
 	cfg.set_value("gifts", "known", gift_known)
 	cfg.set_value("museum", "thanked", museum_thanked)
+	cfg.set_value("lore", "codexes", codexes_found)
+	cfg.set_value("museum", "aquarium", aquarium_fish)
+	cfg.set_value("museum", "aquarium_thanked", aquarium_thanked)
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
 	cfg.set_value("ship", "weapons", ship_weapons)
@@ -11297,6 +11397,7 @@ func _load_game() -> void:
 	welcomed = bool(cfg.get_value("game", "welcomed", day > 1 or int(items.get("hoe", 0)) > 0))
 	var saved_recipes = cfg.get_value("shops", "known_recipes", [])
 	shops.known_recipes = saved_recipes if saved_recipes is Array else []
+	_perk_unlocks()
 	var saved_wearing = cfg.get_value("shops", "wearing", {})
 	shops.wearing = saved_wearing if saved_wearing is Dictionary else {}
 	if not bool(cfg.get_value("shops", "worn_apart", false)):
@@ -11371,7 +11472,14 @@ func _load_game() -> void:
 	_museum_dedupe()
 	var saved_thanks = cfg.get_value("museum", "thanked", [])
 	museum_thanked = saved_thanks if saved_thanks is Array else []
+	var saved_codexes = cfg.get_value("lore", "codexes", [])
+	codexes_found = saved_codexes if saved_codexes is Array else []
 	_show_museum_gifts()
+	var saved_tank = cfg.get_value("museum", "aquarium", [])
+	aquarium_fish = saved_tank if saved_tank is Array else []
+	var saved_tank_thanks = cfg.get_value("museum", "aquarium_thanked", [])
+	aquarium_thanked = saved_tank_thanks if saved_tank_thanks is Array else []
+	_show_aquarium()
 	missiles = int(cfg.get_value("ship", "missiles", 0))
 	drone_parts = int(cfg.get_value("ship", "drone_parts", 0))
 	var saved_weapons = cfg.get_value("ship", "weapons", ["burst_laser", ""])
@@ -11466,6 +11574,7 @@ func _spawn_concourse() -> void:
 		if slot.size() > 4 and str(slot[4]) != "":
 			show_exhibit(i, str(slot[4]))
 	_show_museum_gifts()
+	_show_aquarium()
 	for area_name in MapData.AREA_ROOF_PROPS:
 		for p in MapData.AREA_ROOF_PROPS[area_name]:
 			var roof_sprite := Sprite2D.new()
@@ -11569,6 +11678,12 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 		sprite.material = water
 	if area_name == "museum" and p[0] == "case_empty":
 		museum_cases["%d:%d" % [int(p[1]), int(p[2])]] = sprite
+	if area_name == "museum" and p[0] == "aquarium_tank":
+		var swim := AquariumScript.new()
+		swim.name = "Fish"
+		swim.world = self
+		sprite.add_child(swim)
+		aquarium_tanks["west" if int(p[1]) < 32 else "east"] = sprite
 	# Props drawn for each season (park trees: green, teal, orange, bare with snow) swap pictures as the year turns.
 	if ResourceLoader.exists("res://art/lunar/%s_winter.png" % p[0]):
 		seasonal_props.append([sprite, p[0]])
@@ -11786,6 +11901,7 @@ const MUSEUM_STEP := 5
 const MUSEUM_SCRIP := [250, 500]     # at 5 and 10 relics; after that, 50 a relic (15 relics: 750)
 const RELIC_APPRAISAL := 1.25
 var museum_thanked: Array = []     # the counts already thanked (5, 10...), saved
+var codexes_found: Array = []      # the lore codexes you've found (scripts/codex_data.gd), in the order found, saved
 
 
 func _museum_thanks() -> void:
@@ -11841,6 +11957,106 @@ func _mineral_thanks() -> void:
 		sfx("quest")
 		_toast("Tar'Besh: every mineral the moon has shown us, on show. +%d scrip" % MINERAL_ALL_SCRIP)
 		send_mail("tarbesh_minerals_all", 1)
+
+
+# ---------------------------------------------------------------- the aquarium wall (10 Dec)
+# Zachary, 10 Dec: "an aqaruim somwhere to donate fish and see em swimming like in a wall". He chose the museum's
+# north wall: two long tanks either side of the flower bed (tools/survey.py), the west one for the station's fish
+# (ponds and the underground lake), the east one for Everlight's (streams and the Upper Lake). Use a panel beside
+# them, or the glass, to let fish go in (scripts/aquarium_donate.gd); they swim there (scripts/aquarium.gd). One of
+# each kind, and a fish given stays given. Tar'Besh thanks you at 5, 10 and 15 kinds, and for every one of them.
+const AQUARIUM_STEPS := {5: 250, 10: 500, 15: 750}     # kinds in the tanks -> Scrip, with a letter
+const AQUARIUM_ALL_SCRIP := 2500
+var aquarium_fish: Array = []      # the fish in the tanks, one of each kind, in the order given (saved, shared in co-op)
+var aquarium_thanked: Array = []   # the counts already thanked ("5", "10", "15", "all"), saved
+
+
+# Every fish the tanks can hold: everything that bites somewhere (scripts/fishing.gd FISH), in the order the waters list them.
+func aquarium_kinds() -> Array:
+	var out: Array = []
+	for water in Fishing.FISH:
+		for f in Fishing.FISH[water]:
+			if not out.has(str(f[0])):
+				out.append(str(f[0]))
+	return out
+
+
+# "west" (the station's waters: ponds, the underground lake) or "east" (Everlight's: streams, the Upper Lake): the
+# first water the fish bites in.
+func aquarium_tank_of(id: String) -> String:
+	for water in Fishing.FISH:
+		for f in Fishing.FISH[water]:
+			if str(f[0]) == id:
+				return "west" if str(water) in ["pond", "lake"] else "east"
+	return "west"
+
+
+func _show_aquarium() -> void:
+	for tank in aquarium_tanks:
+		var sp: Sprite2D = aquarium_tanks[tank]
+		if not is_instance_valid(sp):
+			continue
+		var swim = sp.get_node_or_null("Fish")
+		if swim == null:
+			continue
+		var ids: Array = []
+		for id in aquarium_fish:
+			if aquarium_tank_of(str(id)) == tank:
+				ids.append(str(id))
+		swim.show_fish(ids)
+
+
+# Looking at a panel or the glass.
+func _offer_fish(what: String) -> void:
+	var have := false
+	for id in aquarium_kinds():
+		if _count(id) > 0 and not aquarium_fish.has(id):
+			have = true
+			break
+	var n: int = aquarium_fish.size()
+	var lines: Array
+	if what == "Aquarium panel":
+		lines = ["A panel by the glass. A card in Tar'Besh's hand: LIVING EXHIBITS. ONE OF EACH, PLEASE. THE EEL IS NOT FOR TAPPING.",
+			"%d of %d kinds in the tanks." % [n, aquarium_kinds().size()]]
+	elif n == 0:
+		lines = ["Two long tanks set into the wall. The water is lit, the weed sways, and nothing lives in it yet."]
+	else:
+		lines = ["%d kinds of fish in the tanks. They don't seem to mind being looked at." % n]
+	_say(what, lines, Callable(aquarium_view, "start"), "Add a fish" if have else "Look closer")
+
+
+# Called by the aquarium view: one fish from your bag into its tank.
+func aquarium_give(id: String) -> void:
+	if _count(id) <= 0 or aquarium_fish.has(id) or not aquarium_kinds().has(id):
+		sfx("deny")
+		return
+	_give(id, -1)
+	aquarium_fish.append(id)
+	_show_aquarium()
+	sfx("museum_place")
+	_toast("%s let go into the %s tank." % [str(ItemData.ITEMS[id]["name"]), "station" if aquarium_tank_of(id) == "west" else "Everlight"])
+	_aquarium_thanks()
+
+
+func _aquarium_thanks() -> void:
+	var n: int = aquarium_fish.size()
+	for at in AQUARIUM_STEPS:
+		if n >= int(at) and not aquarium_thanked.has(str(at)):
+			aquarium_thanked.append(str(at))
+			var scrip: int = int(AQUARIUM_STEPS[at])
+			_money(scrip, "The aquarium's thanks")
+			sfx("quest")
+			_toast("Tar'Besh: %d kinds of fish in the tanks. +%d scrip. He'll write." % [int(at), scrip])
+			match int(at):
+				5: send_mail("tarbesh_aquarium_5", 1)
+				10: send_mail("tarbesh_aquarium_10", 1)
+				15: send_mail("tarbesh_aquarium_15", 1)
+	if n >= aquarium_kinds().size() and not aquarium_thanked.has("all"):
+		aquarium_thanked.append("all")
+		_money(AQUARIUM_ALL_SCRIP, "The aquarium's thanks")
+		sfx("quest")
+		_toast("Tar'Besh: every fish the moon's waters hold, in the wall. +%d scrip" % AQUARIUM_ALL_SCRIP)
+		send_mail("tarbesh_aquarium_all", 1)
 
 
 func museum_take(slot: int) -> void:
@@ -12856,6 +13072,8 @@ func pending_perk_for(skill: String) -> Array:
 	return []
 
 
+const GREEN_THUMB_SHIP := 0.10
+
 # What the crate pays for one, with the shipping perks (Grower, Smith, Fisher...).
 func ship_each(item: String) -> int:
 	var base: int = ShopData.value(item)
@@ -12866,6 +13084,7 @@ func ship_each(item: String) -> int:
 	var cooked: bool = not ShopData.cooking_for(item).is_empty()
 	if cat == "Farming" and not item in ["nebula_wine", "flour"]:
 		bonus += (0.10 if has_perk("grower") else 0.0) + (0.15 if has_perk("merchant") else 0.0)
+		bonus += GREEN_THUMB_SHIP if _flag("perk_green_thumb") else 0.0    # Evarra's 8: her care shows
 	if has_perk("artisan") and (item in ["nebula_wine", "flour"] or cooked):
 		bonus += 0.40
 	if has_perk("smith") and item.ends_with("_bar"):
@@ -13115,6 +13334,71 @@ func bundle_state(cid: String, bid: String) -> String:
 
 
 # The Warden's Hunt (29 Nov) is a bundle of creatures beaten, not items given: "kills" is kind -> how many.
+# ---------------------------------------------------------------- lore codexes (10 Dec; scripts/codex_data.gd)
+# Zachary: "we need codexs for lore". A missing codex of the place's kind turns up now and then; Owen's 8, the Library
+# Lore Compendium, opens the datapad's Lore page to read them. Owen writes at CodexData.HALF and when you have them all.
+const CodexData = preload("res://scripts/codex_data.gd")
+const CODEX_ROCK := 0.006          # each cavern or Glare rock you break (about one floor in four, at 45 rocks a floor)
+const CODEX_CACHE := 0.3           # a cache
+const CODEX_FORAGE := 0.03         # a piece of Everlight's forage
+const CODEX_SALVAGE := 0.15        # a ship you beat
+const CODEX_FULL_PURSE := 2500
+# (fishing treasure: fishing.gd CODEX_TREASURE)
+
+func _codex_chance(from: String, chance: float, at: Vector2) -> String:
+	if randf() >= chance:
+		return ""
+	var missing: Array = []
+	for id in CodexData.ORDER:
+		if str(CodexData.CODEXES[id]["from"]) == from and not codexes_found.has(id):
+			missing.append(id)
+	if missing.is_empty():
+		return ""
+	var id: String = missing[randi() % missing.size()]
+	_codex_found(id, at)
+	return id
+
+
+func _codex_found(id: String, at: Vector2 = Vector2.ZERO) -> void:
+	if codexes_found.has(id) or not CodexData.CODEXES.has(id):
+		return
+	codexes_found.append(id)
+	sfx("quest")
+	if at != Vector2.ZERO:
+		_flash(at + Vector2(0, -6), Color(0.95, 0.85, 0.5), 1.0)
+	var title: String = str(CodexData.CODEXES[id]["title"])
+	if _flag("perk_library_lore_compendium"):
+		_toast("Codex found: %s. Read it on the datapad's Lore page (%d of %d)." % [title, codexes_found.size(), CodexData.ORDER.size()])
+	else:
+		_toast("Codex found: %s. Owen collects these: he'll want to see it." % title)
+	if codexes_found.size() >= CodexData.HALF:
+		send_mail("owen_codex_half", 1)
+	if codexes_found.size() >= CodexData.ORDER.size() and not _flag("codexes_complete"):
+		story_flags["codexes_complete"] = true
+		_money(CODEX_FULL_PURSE, "Owen's Compendium")
+		send_mail("owen_codex_all", 1)
+
+
+# Chitin-Piercer Traps (Vzz'ket & Rusk's 8, 10 Dec): the creatures with a shell, and each morning what Ix'ali's
+# traps at the cavern gate caught overnight goes in your pack (once the caverns are open).
+const SHELL_DROPS := ["chitin", "glass_carapace"]
+
+func _shelled(kind: String) -> bool:
+	return str(EnemyScript.KINDS.get(kind, {}).get("drop", "")) in SHELL_DROPS
+
+
+func _trap_catch() -> String:
+	if not _flag("perk_chitin_piercer_traps") or not caverns_open:
+		return ""
+	var shells: int = randi_range(1, 3)
+	_give("chitin", shells)
+	var got: Array = ["%d bug shell%s" % [shells, "" if shells == 1 else "s"]]
+	if randf() < 0.4:
+		_give("hide", 1)
+		got.append("a hide")
+	return "Ix'ali's traps at the cavern gate caught %s overnight. Vzz'ket dropped them round." % " and ".join(got)
+
+
 const HUNT_KINDS := ["shade_crawler", "hollow_stalker", "gloamhound"]
 var hunt_kills: Dictionary = {}      # creature kind -> how many you've beaten (saved)
 
@@ -13788,6 +14072,8 @@ func _forage(t: Dictionary) -> void:
 	_toast("+%d %s" % [n, str(ItemData.ITEMS[str(t["name"])]["name"])] if ItemData.ITEMS.has(str(t["name"])) else "Picked")
 	add_skill_xp("foraging", SkillData.XP["forage"])
 	_sync_forage()
+	if _in_everlight():
+		_codex_chance("everlight", CODEX_FORAGE, t["pos"])
 
 
 # Forage lies on the ground as its item's icon, gone once picked until the next day.
@@ -14034,6 +14320,11 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 	var glare: bool = n > SUN_BASE
 	var depth: int = n - SUN_BASE if glare else n        # (the Glare's veins go by leg)
 	var caches: int = mini(3, randi_range(1, 1 + depth / 8)) if glare else 0     # sun-crystal caches (9 Dec)
+	# Artie's 4, Junior Scout Reports (10 Dec, Zachary: "chance for treasure caches to spawn in caverns and
+	# dungeons"): the scouts have found one more, sometimes (rolled always, so the floor's other dice don't move)
+	var scout_roll: float = randf()
+	if _flag("perk_junior_scout_reports") and scout_roll < SCOUT_CACHE_CHANCE:
+		caches += 1
 	var hp_mult: float = 1.0 + 0.02 * float(depth - 1) if glare else 1.0         # the Glare's creatures toughen as you go
 	cav_rocks = randi_range(40, 55)
 	cav_rocks_left = cav_rocks
@@ -14081,7 +14372,7 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 			_add_node("sun_cache", key, tile, 1, true)          # a sun-crystal cache: three cuts (_cache_finds)
 			var cache: Dictionary = ore_nodes[ore_nodes.size() - 1]
 			cache["hits"] = SUN_CACHE_HITS
-			cache["give"] = "sun_crystal"
+			cache["give"] = "sun_crystal" if glare else "quartz"
 			cache["yield"] = 2
 		elif i < mobs + veins + caches + cav_rocks:
 			var looks: Array = CAV_STONES.get(band, ["stone"])
@@ -14513,6 +14804,7 @@ func _cache_finds(at: Vector2) -> void:
 		_pop_item(f, at + Vector2(randf_range(-6, 6), -14))
 		said.append("%d %s" % [int(finds[f]), _item_name(f).to_lower()])
 	_toast("Inside the cache: %s" % ", ".join(said))
+	_codex_chance("glare" if cav_floor > SUN_BASE else "cavern", CODEX_CACHE, at)
 	if finds.has("precursor_shard"):
 		sfx("quest")
 	else:

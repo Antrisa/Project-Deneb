@@ -76,6 +76,10 @@ const VALUE := {
 	"bead_ring": 170, "basalt_ring": 130, "selenite_ring": 175, "moon_opal_ring": 190, "spinel_ring": 225,
 	"garnet_ring": 225, "fire_opal_ring": 220, "tranquil_ring": 250, "void_sapphire_ring": 250, "armalcolite_ring": 225,
 	"pearl_ring": 860, "sunstone_ring": 1090, "sun_garnet_ring": 1160, "dawn_ring": 1360,
+	# the perks' things (10 Dec): Quill's salve, Ix'ali's Aegis, Jasper's bistro dishes
+	"xeno_salve": 90, "aegis_helm": 300, "aegis_plate": 600, "aegis_greaves": 300,
+	"honey": 45, "honey_lavender_brioche": 95, "starlight_souffle": 240, "bee_hive": 120,
+	"baguette": 38, "pain_au_chocolat": 55, "madeleines": 50, "salade_nicoise": 105, "vichyssoise": 115, "tarte_tatin": 150,
 }
 
 # Who pays full value for what. Bram is the general dealer: he buys anything in VALUE, at BRAM_RATE.
@@ -88,7 +92,9 @@ const BUYS := {
 	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "flour", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
-		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere"],
+		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere",
+		"baguette", "pain_au_chocolat", "madeleines", "salade_nicoise", "vichyssoise", "tarte_tatin", "honey",
+		"honey_lavender_brioche", "starlight_souffle"],
 	"Sesska": ["chitin", "hide", "glass_carapace", "cinder_hide", "sentinel_core"],
 	"Rusk": ["ice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
@@ -128,10 +134,17 @@ const STOCK := {
 		["recipe:croissant", 200, "hotel_kitchen"], ["recipe:french_onion_soup", 220, "hotel_kitchen"],
 		["recipe:quiche_aux_poireaux", 240, "hotel_kitchen"], ["recipe:ratatouille", 260, "hotel_kitchen"],
 		["recipe:creme_brulee", 300, "hotel_kitchen"], ["recipe:cassoulet", 320, "hotel_kitchen"],
-		["recipe:bouillabaisse", 380, "hotel_kitchen"], ["recipe:fish_meuniere", 340, "hotel_kitchen"], ["recipe:space_bourguignon", 600, "hotel_kitchen_8_hearts"]],
+		["recipe:bouillabaisse", 380, "hotel_kitchen"], ["recipe:fish_meuniere", 340, "hotel_kitchen"], ["recipe:space_bourguignon", 600, "hotel_kitchen_8_hearts"],
+		# Jasper's 6, the Parisian Bistro Menu (10 Dec): his bistro dishes, ready to eat
+		["baguette", 60, "perk:parisian_bistro_menu"], ["pain_au_chocolat", 85, "perk:parisian_bistro_menu"],
+		["madeleines", 80, "perk:parisian_bistro_menu"], ["salade_nicoise", 160, "perk:parisian_bistro_menu"],
+		["vichyssoise", 170, "perk:parisian_bistro_menu"], ["tarte_tatin", 225, "perk:parisian_bistro_menu"]],
 	"Sesska": [["knit_cap", 45, ""], ["woven_scarf", 45, ""], ["work_shirt", 65, ""], ["woven_shawl", 110, ""],
 		["station_coat", 140, ""], ["silk_coat", 280, "sesska_silk"]],
-	"Ix'ali": [["shed_scale", 250, "partner"], ["hard_hat", 70, ""], ["padded_vest", 110, ""], ["work_boots", 90, ""]],
+	"Ix'ali": [["shed_scale", 250, "partner"], ["hard_hat", 70, ""], ["padded_vest", 110, ""], ["work_boots", 90, ""],
+		# Ix'ali's 6 (10 Dec): she forges the Star-Knight Aegis for you
+		["aegis_helm", 900, "perk:star_knight_aegis"], ["aegis_plate", 1800, "perk:star_knight_aegis"],
+		["aegis_greaves", 900, "perk:star_knight_aegis"]],
 	"Maren": [["medpack", 40, ""]],
 	# Tobbin's furniture (Zachary, 24 Nov: "he will sell a bunch of furniture in his shop"): the hotel's furniture
 	# ready-made, at about two and a half times what it costs to craft; real-wood planks after his 4
@@ -297,6 +310,10 @@ const COOKING := [
 	{"makes": "crayfish_boil", "needs": {"thermal_crayfish": 2, "crater_potato": 1, "dust_carrot": 1}},
 	{"makes": "lantern_eel_sushi", "needs": {"lantern_eel": 1, "moon_wheat": 1}},
 	{"makes": "king_crab_feast", "needs": {"abyssal_king_crab": 1, "void_onion": 1, "milk_powder": 1}},
+	# the siblings' honey (10 Dec): Evarra's 6 teaches the brioche, Jasper & Evarra's 10 the soufflé (main.gd
+	# _perk_unlocks). The soufflé is the one lunch worth more than the bourguignon (hotel.gd lunch_score).
+	{"makes": "honey_lavender_brioche", "needs": {"honey": 1, "flour": 1, "milk_powder": 1}},
+	{"makes": "starlight_souffle", "needs": {"honey": 1, "milk_powder": 1, "flour": 1, "glow_moss": 1}},
 ]
 # The French dishes' names, for the recipe rows before you know them.
 const RECIPE_NAMES := {
@@ -307,6 +324,7 @@ const RECIPE_NAMES := {
 	"pike_pie": "Fish pie", "plank_salmon": "Plank-roast fish", "grilled_fish": "Grilled fish",
 	"fish_meuniere": "Fish meuniere", "crayfish_boil": "Crayfish boil", "lantern_eel_sushi": "Lantern-eel sushi",
 	"king_crab_feast": "King crab feast",
+	"honey_lavender_brioche": "Honey-lavender brioche", "starlight_souffle": "Starlight souffle",
 }
 
 # ---------------------------------------------------------------- wearables
@@ -315,6 +333,7 @@ const RECIPE_NAMES := {
 const WEAR := {
 	"hard_hat": ["head", 1], "padded_vest": ["armor", 2], "work_boots": ["boots", 1],
 	"survey_boots": ["boots", 1], "survey_armour": ["armor", 3], "leech_ring": ["ring", 0],     # the mine's caches
+	"aegis_helm": ["head", 2], "aegis_plate": ["armor", 4], "aegis_greaves": ["boots", 2],     # Ix'ali's Aegis (her 6)
 	"glare_visor": ["head", 2], "sunstride_boots": ["boots", 2], "sunfire_ring": ["ring", 0], "precursor_plate": ["armor", 5],  # the Glare's
 	# the crafted rings (10 Dec): defence where they give it, their other effects in RING_EFFECTS
 	"agate_ring": ["ring", 1], "olivine_ring": ["ring", 0], "jasper_ring": ["ring", 0], "anorthosite_ring": ["ring", 0],

@@ -31,7 +31,7 @@ const SHARED := ["farm", "chests", "shipping", "story_flags", "machines", "trees
 # player has their own hangar, SHIP_OWN below. Eshu's contracts and his hire board are the station's, so shared.)
 const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav_lift", "cav_deepest", "leviathan_slain",
 	"sun_camp", "sun_deepest",
-	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "custodians_found",
+	"repair_stage", "welcomed", "rusk_cask", "relics_found", "museum_gifts", "museum_thanked", "aquarium_fish", "aquarium_thanked", "custodians_found",
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
 	"door_locks", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
 	"nest_done", "shops.known_recipes", "contracts", "contracts_done", "board_hired",

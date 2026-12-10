@@ -44,6 +44,7 @@ const JUNK_CHANCE := 0.07
 const TREASURE := "treasure_chest"
 const TREASURE_CHANCE := 0.05
 const TREASURE_FIGHT := 3
+const CODEX_TREASURE := 0.35
 # [item, fewest, most, weight]: two different draws a chest
 const LOOT := [["bait", 5, 10, 30.0], ["copper_ore", 3, 6, 20.0], ["iron_ore", 3, 6, 18.0], ["quartz", 1, 3, 15.0],
 	["geode", 1, 2, 14.0], ["gold_ore", 2, 4, 8.0], ["moon_opal", 1, 1, 5.0], ["fire_opal", 1, 1, 3.0],
@@ -78,6 +79,10 @@ const STRANDS := 3                     # reds you can afford: the line has three
 const RODS := {"fishing_rod": [1.0, 1.0, 3], "duskwood_rod": [1.25, 0.92, 3], "crystal_rod": [1.5, 0.85, 4]}
 # The baits, best first: [item, wait x, rare fish weight x, junk chance x]. One is used a cast.
 const BAITS := [["glow_bait", 0.5, 2.0, 0.5], ["bait", 0.5, 1.0, 1.0]]
+# Zaas's 8, the Deep-Sea Sonar Lure (10 Dec): with the float out in deep water, bites come sooner and the deep
+# water's own fish (the lantern-eel, the king crab, the coelacanth) come up two and a half times as often.
+const SONAR_WAIT := 0.7
+const SONAR_DEEP := 2.5
 const PRESS_GAP := 0.22                # seconds after a press before the next one counts (no mashing)
 var hand := 0.0                        # degrees clockwise from twelve o'clock
 var hand_dir := 1.0
@@ -166,6 +171,8 @@ func cast() -> void:
 	state = CAST
 	t = 0.0
 	wait = randf_range(4.0, 13.0) * (float(bait_used[1]) if baited else 1.0)
+	if deep and main._flag("perk_deep_sea_sonar_lure"):
+		wait *= SONAR_WAIT              # Zaas's 8: the sonar lure calls the deep fish up
 	next_nibble = randf_range(1.2, maxf(1.3, wait - 0.8))
 	main.sfx("fish_cast", randf_range(0.95, 1.05))
 
@@ -292,6 +299,8 @@ func _pick_fish() -> String:
 		if not ItemData.ITEMS.has(f[0]):
 			continue
 		var wt: float = float(f[1]) * (rare_x if int(ItemData.ITEMS[f[0]].get("fish", 1)) >= 4 else 1.0)
+		if when == "deep" and main._flag("perk_deep_sea_sonar_lure"):
+			wt *= SONAR_DEEP
 		pool.append([f[0], wt, f[2]])
 		total += wt
 	var r := randf() * total
@@ -464,6 +473,7 @@ func _open_treasure() -> void:
 	main._money(scrip, "Fishing")
 	main._pop_item(TREASURE, main.player.position + Vector2(0, -30))
 	main._toast("Treasure! %s and %d scrip." % [" and ".join(got), scrip])
+	main._codex_chance("fishing", CODEX_TREASURE, main.player.position)     # a lore codex, sometimes (10 Dec)
 	end_text = "TREASURE!"
 
 

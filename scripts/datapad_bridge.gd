@@ -12,6 +12,7 @@ extends Node
 const PAD_SCENE := "res://datapad/datapad.tscn"
 const ItemData = preload("res://scripts/item_data.gd")
 const ShopData = preload("res://scripts/shop_data.gd")
+const CODEX_ICON := 414                  # art/items.png slot of the lore codex (no item uses it)
 const PerkData = preload("res://scripts/perk_data.gd")
 const MapDataRef = preload("res://scripts/map_data.gd")
 const SkillDataRef = preload("res://scripts/skill_data.gd")
@@ -112,6 +113,7 @@ func setup(game) -> bool:
 		var info: Dictionary = ItemData.ITEMS[id]
 		pad.catalog[id] = [str(info["name"]), _category(info), _kind(id, info), str(info.get("desc", ""))]
 		pad.extra_textures[id] = _icon(int(info["icon"]))
+	pad.extra_textures["codex"] = _icon(CODEX_ICON)      # the Lore page's codex (tools/dev/perk_item_icons.py)
 	# the Skills tab's icons: the datapad's own where it has one, else the skill's item as a plain shape
 	for sk in SkillDataRef.SKILLS:
 		var own: String = str(SkillDataRef.SKILLS[sk].get("pad_icon", ""))
@@ -762,7 +764,28 @@ func _sector_refresh() -> void:
 				var nm: String = str(t["name"])
 				var label: String = str(ItemData.ITEMS[nm]["name"]) if ItemData.ITEMS.has(nm) else nm
 				forage.append([(t["pos"] as Vector2) * _sector_tiles_to_map, label])
+	# Artie's 4, Junior Scout Reports (10 Dec): the scouts' reports mark the rare veins and caches still uncut where
+	# you are (the caverns, the Glare), as gold dots
+	if world._flag("perk_junior_scout_reports"):
+		for f in scout_finds(world, area):
+			forage.append([(f[0] as Vector2) * _sector_tiles_to_map, "Scouts' report: " + str(f[1]), "rare"])
 	pad.sector_forage = forage
+
+
+# What the Junior Scouts mark: [position, name] for each rare vein or cache not yet cut out in the area.
+const SCOUT_VALUE := 40           # a vein worth this much a piece is a rare find (gold ore and up), and so is a geode
+static func scout_finds(w, area: String) -> Array:
+	var out: Array = []
+	for t in w.things:
+		if str(t.get("kind", "")) != "ore" or str(t.get("area", "")) != area or not t.has("node"):
+			continue
+		var idx: int = int(t["node"])
+		if idx < 0 or idx >= w.ore_nodes.size() or int(w.ore_nodes[idx].get("hits", 0)) <= 0:
+			continue
+		var item: String = str(w.ore_nodes[idx]["item"])
+		if item in ["geode", "sun_cache"] or ShopData.value(item) >= SCOUT_VALUE:
+			out.append([t["pos"], str(t["name"])])
+	return out
 
 
 # The places on the map that are somebody's: the Map page's cards say who and whether they're in.
@@ -857,6 +880,16 @@ const WHEN_NAMES := {"": "Any time", "night": "At night (8 pm to 6 am)", "deep":
 	"warm": "Spring and summer", "cold": "Autumn and winter"}
 
 
+# Owen's Lore Compendium (10 Dec): [id, title, found, where, text] for every codex, in scripts/codex_data.gd order.
+func _lore_log() -> Array:
+	var CodexRef = load("res://scripts/codex_data.gd")
+	var out: Array = []
+	for id in CodexRef.ORDER:
+		var c: Dictionary = CodexRef.CODEXES[id]
+		out.append([id, str(c["title"]), world.codexes_found.has(id), str(c["where"]), str(c["text"])])
+	return out
+
+
 func _fish_log() -> Array:
 	var FishingRef = load("res://scripts/fishing.gd")
 	var order: Array = []
@@ -919,6 +952,11 @@ func _on_menu_changed(page_name: String) -> void:
 	if page_name in ["Journal", "Inventory", "Fish"]:
 		pad.jobs = _jobs()        # the Quests page counts what you carry now (30 Nov: it showed 0 of 3 ore you had)
 		if page_name == "Journal":
+			pad.refresh()
+	if page_name in ["Lore", "Inventory", "Fish"]:
+		pad.lore_open = world._flag("perk_library_lore_compendium")     # Owen's 8 (10 Dec)
+		pad.set_lore_log(_lore_log())
+		if page_name == "Lore":
 			pad.refresh()
 	if page_name in ["Fish", "Inventory"]:
 		pad.set_fish_log(_fish_log())
