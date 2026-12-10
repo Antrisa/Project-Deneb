@@ -161,7 +161,198 @@ def folk(d, rank, cx, cy, ink, shadow):
         R(-1, 2, 1, 2, skin_dk)
 
 
+# ---------------------------------------------------------------- double-ended courts (10 Dec)
+# Zachary, 10 Dec, of the Fae-and-Fool title card: "i think we should have a design simmler to that for all the face
+# cards at least. somthing different for each suit so its still obv which suit it is". Each knave, queen and king is
+# printed like a real court card: the figure twice, the second turned upside down, split on a gold slant, the rank
+# and mark in two corners on the card's own paper (the picture notched round them). Each court has its own sky,
+# hair, robe trim and headdress, and holds its mark up by its shoulder:
+#   Spring  pale green sky with blossom; chestnut hair; blossom trim; leaf sprig, leaf tiara, crown of leaves
+#   Summer  gold sky with sun rays; golden hair; gold trim; sun badge, sun tiara, crown of rays
+#   Autumn  rust sky with falling leaves; auburn hair; brown fur trim; turning leaf, garnet tiara, antler crown
+#   Winter  ice-blue sky with snow; silver hair; ermine trim; snowflake, ice tiara, crown of icicles
+COURT_LOOK = [
+    {"sky": ("#d9efc8", "#a8d69a"), "fleck": "#f3b8d0", "hair": "#7a4a2a", "trim": "#f3b8d0", "trim_dk": "#c27896", "gem": "#3f8a4a", "crown": "#4e9c56", "crown_lt": "#8fd08a"},
+    {"sky": ("#ffe8a0", "#f5b85a"), "fleck": "#fff6d0", "hair": "#e8c050", "trim": "#e0b546", "trim_dk": "#94691e", "gem": "#c7742a", "crown": "#e0b546", "crown_lt": "#fff0b0"},
+    {"sky": ("#f0b888", "#c8704a"), "fleck": "#8a3a22", "hair": "#a0402a", "trim": "#8a5a3a", "trim_dk": "#5a3622", "gem": "#a4472f", "crown": "#7a5236", "crown_lt": "#b08060"},
+    {"sky": ("#e0ecfa", "#9cbce4"), "fleck": "#ffffff", "hair": "#e8eef8", "trim": "#f8f8f4", "trim_dk": "#b8c0d0", "gem": "#3f6fa8", "crown": "#bfe0f8", "crown_lt": "#ffffff"},
+]
+INKD = (28, 18, 48, 255)
+
+
+def _outline(layer):
+    px = layer.load(); w, h = layer.size
+    edge = []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if 0 <= x + dx < w and 0 <= y + dy < h and px[x + dx, y + dy][3] > 0:
+                        edge.append((x, y)); break
+    for q in edge:
+        px[q] = INKD
+
+
+def _half(rank, suit, shadow):
+    """One end of a court card: 24 x 20, the figure from the chest up."""
+    L = COURT_LOOK[suit]
+    ink = INKS[suit]
+    hw, hh = 24, 20
+    bg = Image.new("RGBA", (hw, hh), (0, 0, 0, 255)); d = ImageDraw.Draw(bg)
+    for y in range(hh):
+        d.line([(0, y), (hw, y)], fill=mix(L["sky"][0], L["sky"][1], y / (hh - 1)) + (255,))
+    if suit == 1:                                        # sun rays from the top right
+        for k in range(4):
+            d.line([(hw, 0), (hw - 26, 4 + k * 6)], fill=mix(L["sky"][0], "#ffffff", 0.45) + (255,))
+    for i, (x, y) in enumerate([(2, 3), (20, 2), (4, 12), (21, 11), (1, 17), (22, 17), (6, 1)]):
+        if suit == 2:
+            d.point((x, y), fill=hexc(L["fleck"]) + (255,)); d.point((x + 1, y + 1), fill=hexc(L["fleck"]) + (255,))
+        elif suit == 0:
+            d.point((x, y), fill=hexc(L["fleck"]) + (255,)); d.point((x + 1, y), fill=hexc("#ffffff") + (255,))
+        else:
+            d.point((x, y), fill=hexc(L["fleck"]) + (255,))
+    fig = Image.new("RGBA", (hw, hh), (0, 0, 0, 0)); f = ImageDraw.Draw(fig)
+    def C(c): return (hexc(c) if isinstance(c, str) else tuple(c[:3])) + (255,)
+    robe, robe_lt, robe_dk = C(ink), C(mix(ink, "#ffffff", 0.3)), C(mix(ink, "#150f24", 0.35))
+    skin, skin_dk = C("#f4e0cc"), C("#d8b8a0")
+    hair, hair_dk = C(L["hair"]), C(mix(L["hair"], "#150f24", 0.3))
+    cx = 12
+    # hair behind (the queen's long; the others a little at the nape)
+    if rank == 12:
+        f.polygon([(cx - 6, 4), (cx + 5, 4), (cx + 6, 16), (cx - 7, 16)], fill=hair)
+    # robe and shoulders
+    f.polygon([(2, hh), (4, 15), (cx - 3, 13), (cx + 3, 13), (hw - 4, 15), (hw - 2, hh)], fill=robe)
+    f.polygon([(2, hh), (4, 15), (cx - 3, 13), (cx - 1, 13), (6, hh)], fill=robe_lt)
+    f.polygon([(cx + 5, 14), (hw - 4, 15), (hw - 2, hh), (cx + 7, hh)], fill=robe_dk)
+    # the trim: a collar across the shoulders (ermine dots for Winter)
+    f.polygon([(4, 15), (cx - 3, 13), (cx + 3, 13), (hw - 4, 15), (hw - 4, 16), (cx + 3, 15), (cx - 3, 15), (4, 16)], fill=C(L["trim"]))
+    if suit == 3:
+        for x in (6, 10, 14, 18):
+            f.point((x, 15), fill=INKD)
+    # neck, ears, face
+    f.rectangle([cx - 1, 11, cx + 1, 13], fill=skin_dk)
+    f.polygon([(cx - 4, 7), (cx - 7, 5), (cx - 4, 9)], fill=skin)
+    f.polygon([(cx + 4, 7), (cx + 7, 5), (cx + 4, 9)], fill=skin_dk)
+    f.polygon([(cx - 4, 4), (cx + 4, 4), (cx + 4, 9), (cx + 2, 11), (cx - 2, 11), (cx - 4, 9)], fill=skin)
+    f.polygon([(cx + 2, 5), (cx + 4, 5), (cx + 4, 9), (cx + 2, 11)], fill=skin_dk)
+    # fringe
+    f.polygon([(cx - 4, 4), (cx + 4, 4), (cx + 4, 6), (cx + 1, 5), (cx - 2, 6), (cx - 4, 6)], fill=hair)
+    # eyes, mouth, cheeks
+    f.point((cx - 2, 7), fill=INKD); f.point((cx + 2, 7), fill=INKD)
+    f.point((cx - 3, 9), fill=C("#e89a9a")); f.point((cx + 3, 9), fill=C("#e89a9a"))
+    if rank == 13:                                     # the king's beard
+        f.polygon([(cx - 4, 8), (cx + 4, 8), (cx + 3, 12), (cx, 14), (cx - 3, 12)], fill=hair)
+        f.polygon([(cx + 1, 8), (cx + 4, 8), (cx + 3, 12), (cx, 14)], fill=hair_dk)
+        f.line([(cx - 1, 10), (cx + 1, 10)], fill=C("#8e3a3a"))
+    else:
+        f.line([(cx - 1, 10), (cx + 1, 10)], fill=C("#a04a5a"))
+    gold, gold_lt = C(GOLD), C(GOLD_LT)
+    cr, cr_lt = C(L["crown"]), C(L["crown_lt"])
+    if rank == 11:                                     # a cap, and the court's badge on it
+        f.polygon([(cx - 5, 5), (cx - 4, 2), (cx + 4, 1), (cx + 6, 4), (cx + 5, 5)], fill=robe)
+        f.polygon([(cx - 5, 5), (cx - 4, 2), (cx, 1), (cx - 1, 5)], fill=robe_lt)
+        if suit == 0:
+            f.polygon([(cx + 4, 2), (cx + 8, -2), (cx + 7, 2)], fill=C("#8fd08a"))
+        elif suit == 1:
+            f.polygon([(cx + 4, 1), (cx + 6, 3), (cx + 4, 5), (cx + 2, 3)], fill=gold)
+        elif suit == 2:
+            f.polygon([(cx + 4, 2), (cx + 8, -1), (cx + 9, 3), (cx + 6, 4)], fill=C("#d0602a"))
+        else:
+            f.line([(cx + 5, 0), (cx + 5, 4)], fill=C("#ffffff")); f.line([(cx + 3, 2), (cx + 7, 2)], fill=C("#ffffff"))
+    elif rank == 12:                                   # a tiara with the court's stone
+        f.polygon([(cx - 4, 4), (cx - 4, 2), (cx - 2, 3), (cx, 0), (cx + 2, 3), (cx + 4, 2), (cx + 4, 4)], fill=gold)
+        f.point((cx, 2), fill=C(L["gem"])); f.point((cx - 1, 2), fill=C(L["gem"]))
+        f.point((cx - 2, 3), fill=gold_lt)
+    else:                                              # the king's crown, in the court's own make
+        f.rectangle([cx - 5, 2, cx + 5, 4], fill=gold)
+        f.line([(cx - 5, 2), (cx + 5, 2)], fill=gold_lt)
+        if suit == 0:                                  # leaves
+            for x in (cx - 5, cx - 1, cx + 3):
+                f.polygon([(x, 2), (x + 1, -2), (x + 2, 2)], fill=cr); f.point((x + 1, -1), fill=cr_lt)
+        elif suit == 1:                                # rays
+            for x in (cx - 5, cx - 2, cx + 1, cx + 4):
+                f.line([(x + 1, 1), (x + (0 if x < cx else 2), -2)], fill=gold)
+        elif suit == 2:                                # antlers
+            f.line([(cx - 4, 1), (cx - 7, -2)], fill=cr); f.line([(cx - 6, -1), (cx - 6, -3)], fill=cr)
+            f.line([(cx + 4, 1), (cx + 7, -2)], fill=cr); f.line([(cx + 6, -1), (cx + 6, -3)], fill=cr)
+        else:                                          # icicles
+            for x in (cx - 4, cx, cx + 4):
+                f.polygon([(x - 1, 2), (x, -3), (x + 1, 2)], fill=cr); f.point((x, -1), fill=cr_lt)
+        f.point((cx, 3), fill=C(L["gem"]))
+    _outline(fig)
+    bg.alpha_composite(fig)
+    # the court's mark, held up by the shoulder
+    md = ImageDraw.Draw(bg)
+    mark(md, suit, hw - 4, 5, 2, ink if isinstance(ink, str) else "#%02x%02x%02x" % ink, False)
+    if shadow:                                         # shadow courts: the same picture, dusk-dim and violet
+        px = bg.load()
+        for y in range(hh):
+            for x in range(hw):
+                r_, g_, b_, a_ = px[x, y]
+                px[x, y] = (int(r_ * 0.5 + 30), int(g_ * 0.42 + 20), int(b_ * 0.5 + 52), a_)
+    return bg
+
+
+def court(rank, suit, shadow):
+    """A knave, queen or king: double-ended, like the title's Fae-and-Fool."""
+    im = paper(shadow); d = ImageDraw.Draw(im)
+    ink = mix(INKS[suit], "#ffffff", 0.45) if shadow else hexc(INKS[suit])
+    ink_hex = "#%02x%02x%02x" % ink
+    paper_c = hexc("#2a2238") if shadow else hexc("#f2efe7")
+    gold_dk = hexc(GOLD_DK); gold = hexc(GOLD)
+    px0, py0, pw, ph = 3, 3, 24, 36
+    top = _half(rank, suit, shadow)
+    bot = top.rotate(180)
+    pic = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    for y in range(ph):
+        for x in range(pw):
+            yl = 16 + x * 4 // pw
+            if y < yl:
+                if y < 20:
+                    pic.putpixel((x, y), top.getpixel((x, y)))
+            elif y >= ph - 20:
+                pic.putpixel((x, y), bot.getpixel((x, y - (ph - 20))))
+    pd = ImageDraw.Draw(pic)
+    pd.line([(0, 15), (pw, 19)], fill=gold_dk)
+    pd.line([(0, 16), (pw, 20)], fill=gold)
+    pd.line([(0, 17), (pw, 21)], fill=gold_dk)
+    d.rectangle([px0 - 1, py0 - 1, px0 + pw, py0 + ph], fill=gold_dk)
+    im.alpha_composite(pic, (px0, py0))
+    # the notched corners: rank and mark on the card's paper, the frame stepping round them
+    tw, th = 5, 13
+    d.rectangle([0 + 1, 1, px0 + tw - 1, py0 + th - 1], fill=paper_c)
+    d.line([(px0 + tw, py0 - 1), (px0 + tw, py0 + th)], fill=gold_dk)
+    d.line([(px0 - 1, py0 + th), (px0 + tw, py0 + th)], fill=gold_dk)
+    bx, by = px0 + pw - tw, py0 + ph - th
+    d.rectangle([bx, by, CW - 2, CH - 2], fill=paper_c)
+    d.line([(bx - 1, by - 1), (bx - 1, py0 + ph)], fill=gold_dk)
+    d.line([(bx - 1, by - 1), (px0 + pw, by - 1)], fill=gold_dk)
+    label = ("-" if shadow else "") + RANKS[rank - 1]
+    text(d, 2, 2, label if not shadow else RANKS[rank - 1], ink)
+    if shadow:
+        d.line([(2, 10), (4, 10)], fill=ink)             # (the minus, under the letter: the corner is narrow)
+    mark(d, suit, 4, 12 if not shadow else 13, 2, ink_hex, shadow)
+    # the bottom corner, turned round
+    corner = Image.new("RGBA", (7, 15), (0, 0, 0, 0)); cd = ImageDraw.Draw(corner)
+    text(cd, 1, 1, RANKS[rank - 1], ink)
+    if shadow:
+        cd.line([(1, 9), (3, 9)], fill=ink)
+    mark(cd, suit, 3, 11 if not shadow else 12, 2, ink_hex, shadow)
+    corner = corner.rotate(180)
+    im.alpha_composite(corner, (CW - 8, CH - 16))
+    # the paper's own edge again (the corner panels were laid over it)
+    edge = paper(shadow)
+    ep = edge.load(); ip = im.load()
+    for y in range(CH):
+        for x in range(CW):
+            if x in (0, CW - 1) or y in (0, CH - 1) or ep[x, y][3] == 0:
+                ip[x, y] = ep[x, y]
+    return im
+
+
 def face(rank, suit, shadow):
+    if rank >= 11 and part("folk_%d_%d" % (rank, suit)) is None:
+        return court(rank, suit, shadow)                  # the double-ended courts (10 Dec)
     im = paper(shadow); d = ImageDraw.Draw(im)
     ink = mix(INKS[suit], "#ffffff", 0.45) if shadow else hexc(INKS[suit])
     ink_hex = "#%02x%02x%02x" % ink

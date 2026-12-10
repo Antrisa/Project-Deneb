@@ -226,9 +226,18 @@ def build():
     d.rectangle([fx, fy, fx + fw - 1, fy + fh - 1], outline=GOLD)
     for x, y in ((fx, fy), (fx + fw - 1, fy), (fx, fy + fh - 1), (fx + fw - 1, fy + fh - 1)):
         d.point((x, y), fill=GOLD_LT)
-    # the corners: a J, top left and (turned) bottom right, on ivory tabs
-    d.rectangle([fx + 1, fy + 1, fx + 7, fy + 15], fill=IVORY)
-    d.rectangle([fx + fw - 8, fy + fh - 16, fx + fw - 2, fy + fh - 2], fill=IVORY)
+    # the corners: the picture is notched, so the J sits on the card's own ivory, the gold frame stepping round it
+    # (Zachary, 10 Dec: the corner looked "not drawn in" as a tab floating on the picture)
+    tw, th = 9, 17
+    d.rectangle([fx - 1, fy - 1, fx + tw - 1, fy + th - 1], fill=IVORY)
+    d.line([(fx + tw, fy - 1), (fx + tw, fy + th)], fill=GOLD_DK)
+    d.line([(fx - 1, fy + th), (fx + tw, fy + th)], fill=GOLD_DK)
+    d.line([(fx + tw - 1, fy), (fx + tw - 1, fy + th - 1)], fill=IVORY_DK)
+    d.line([(fx, fy + th - 1), (fx + tw - 1, fy + th - 1)], fill=IVORY_DK)
+    bx, by = fx + fw - tw, fy + fh - th
+    d.rectangle([bx, by, fx + fw, fy + fh], fill=IVORY)
+    d.line([(bx - 1, by - 1), (bx - 1, fy + fh)], fill=GOLD_DK)
+    d.line([(bx - 1, by - 1), (fx + fw, by - 1)], fill=GOLD_DK)
     index(card, fx + 2, fy + 2, False)
     index(card, fx + fw - 7, fy + fh - 9, True)
     return card
