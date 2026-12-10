@@ -67,6 +67,9 @@ const PATRONS := {
 	"redcap": ["Redcap", "Doubled wins pay triple. Doubling costs 1 gold.", 5, true],
 	"crow": ["Crow", "Once a round, a lost wager is given back.", 5, false],
 	"hobgoblin": ["Hobgoblin", "Wagers pay double. Wagers cost double.", 5, true],
+	# 9 Dec, with the dearer rerolls (Zachary: "a few easy patreons for free re rolls or cheaper re rolls"). Claude's names.
+	"jay": ["Jay", "Your first reroll in each market is free.", 4, false],
+	"weasel": ["Weasel", "Rerolls cost half.", 5, false],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
 const DEALERS := {
@@ -233,7 +236,10 @@ var pick_cards: Array = []
 var swap_new := ""              # the spell waiting to replace one of your five
 var resume_to := "advance"      # where a reward, charm or pack leads when it's done: "advance", "shop" or "enter_shop"
 var shop_items: Array = []
-var reroll_cost := 2
+var rerolls := 0                # rerolls bought in this market
+# Beating every dealer once wins the run (Zachary, 9 Dec: "a win screen when you deafeat all dealers then goes into
+# free play until you lose"). Free play carries straight on: the dealers come round again, at higher stakes.
+var house_broken := false
 var sell_what := ""             # "seat/<n>" or "spell/<id>": picked to sell, in the market
 var sweep_gold := 0
 var pack_kind := ""
@@ -313,6 +319,7 @@ func _fresh_run() -> void:
 	round_no = 1
 	rounds_done = 0
 	new_best = false
+	house_broken = false
 	games_won = 0
 	games_played = 0
 	peak_gold = START_GOLD
@@ -1419,13 +1426,28 @@ func _enter_shop() -> void:
 	beaten.append(_name())
 	if has("squirrel"):
 		gold += mini(5, int(gold / 5.0))
-	reroll_cost = 2
+	rerolls = 0
 	sell_what = ""
 	mine.clear()
 	theirs.clear()
 	message = ""
 	_stock()
 	phase = "shop"
+	if rounds_done >= DEALERS.size() and not house_broken:
+		house_broken = true              # the last of the ten: the win screen, then the market and free play
+		phase = "won"
+		new_best = host.record(rounds_done)
+		host.sfx("fest_fanfare")
+
+
+# A reroll costs more with each dealer you've passed, and more again each time you reroll in the same market
+# (Zachary, 9 Dec: "the shop re rolls need to be scaled to be a little more per re roll i thought it was too easy").
+# Dealer 1: 3, 5, 7...  Dealer 5: 7, 13, 19...
+func _reroll_price() -> int:
+	if has("jay") and rerolls == 0:
+		return 0
+	var price: int = 2 + round_no + rerolls * (1 + round_no)
+	return ceili(price / 2.0) if has("weasel") else price
 
 
 func _unowned() -> Array:
@@ -1524,10 +1546,10 @@ func _pack_pick(i: int) -> void:
 
 
 func _reroll() -> void:
-	if phase != "shop" or gold < reroll_cost:
+	if phase != "shop" or gold < _reroll_price():
 		return
-	gold -= reroll_cost
-	reroll_cost += 1
+	gold -= _reroll_price()
+	rerolls += 1
 	_stock()
 
 
@@ -1593,6 +1615,8 @@ func _fx_tick(delta: float) -> void:
 	mood_t = maxf(0.0, mood_t - delta)
 	dip_t = maxf(0.0, dip_t - delta)
 	peak_gold = maxi(peak_gold, gold)
+	if phase == "won" and rng.randf() < delta * 14.0:     # gold falls over the win screen
+		_sparks(Vector2(rng.randf_range(felt_at.position.x + 20, felt_at.end.x - 20), felt_at.position.y + rng.randf_range(10, 60)), 3, Color("#f0cc60"), 50.0)
 	for f in fx.duplicate():
 		f["life"] = float(f["life"]) - delta
 		if str(f["kind"]) == "coin":
@@ -1755,6 +1779,9 @@ func press(id: String) -> void:
 		elif phase == "pickdark" and id.substr(5).to_int() < patrons.size():
 			_darken("patron/" + str(patrons[id.substr(5).to_int()]))
 	elif id == "again": _fresh_run()
+	elif id == "keep":
+		if phase == "won":
+			phase = "shop"               # on into free play, by way of the market
 	elif id == "leave": host.hide_game()
 
 
@@ -1786,6 +1813,7 @@ func key(code: int) -> void:
 		KEY_SPACE, KEY_ENTER:
 			if phase == "result": _after_game()
 			elif phase == "over": _fresh_run()
+			elif phase == "won": phase = "shop"
 	if code >= KEY_1 and code <= KEY_5:
 		var i := code - KEY_1
 		match phase:
@@ -1846,7 +1874,7 @@ func draw(area: Rect2) -> void:
 	var mid := felt.get_center().x
 	var trick := str(DEALERS[dealer][1])
 	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 27 if trick != "" else 15)), Color(0.04, 0.03, 0.09, 0.72))
-	var who := "DEALER %d   GAME %d OF %d   %s" % [round_no, game_no, GAMES, _name().to_upper()]
+	var who := "DEALER %d   GAME %d OF %d   %s%s" % [round_no, game_no, GAMES, _name().to_upper(), "   FREE PLAY" if house_broken else ""]
 	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if trick != "" else host.SCREEN_TEXT)
 	var stack := "HER GOLD %d" % roundi(stack_shown)
 	host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
@@ -1962,7 +1990,7 @@ func draw(area: Rect2) -> void:
 		"pickspell": _draw_choices(felt, str(CHARMS[pick_kind][0]).to_upper(), "WHICH SPELL?", _spell_list(), "seal", "Seal it", true, true)
 		"pick": _draw_pick(felt)
 		"shop": _draw_shop(felt)
-		"over": _draw_over(felt)
+		"over", "won": _draw_over(felt)
 	_draw_seats(felt)
 	if not dice_wait.is_empty():
 		_draw_dice(felt)
@@ -2503,7 +2531,7 @@ func _draw_shop(felt: Rect2) -> void:
 		_tile(r, i + 1, "%s/%s" % [item["kind"], item["id"]], "buy/%d" % i, "Buy  %d" % int(item["price"]), _can_buy(item), false)
 	var y := felt.position.y + 214
 	var x := felt.position.x + 12
-	host.button("reroll", Rect2(x, y, 80, 20), "Reroll  %d" % reroll_cost, false, gold >= reroll_cost)
+	host.button("reroll", Rect2(x, y, 80, 20), "Reroll  free" if _reroll_price() == 0 else "Reroll  %d" % _reroll_price(), false, gold >= _reroll_price())
 	if sell_what.begins_with("seat/") and sell_what.substr(5).to_int() < patrons.size():
 		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_what.substr(5).to_int()]][0], SELL_PATRON])
 	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
@@ -2518,10 +2546,15 @@ func _draw_over(felt: Rect2) -> void:
 	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.82))
 	var r := Rect2(felt.get_center().x - 150, felt.position.y + 34, 300, 226)
 	host.panel(r)
-	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 14)), Color(host.RED, 0.25))
-	host.txt_c(r.get_center().x, r.position.y + 3, "OUT OF FAIRY GOLD", "micro", host.RED)
-	host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted" % [rounds_done, "" if rounds_done == 1 else "s"], "strong", host.GOLD)
-	host.txt_c(r.get_center().x, r.position.y + 42, "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
+	var won: bool = phase == "won"
+	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 14)), Color(host.GOLD if won else host.RED, 0.25))
+	host.txt_c(r.get_center().x, r.position.y + 3, "YOU BROKE THE HOUSE" if won else "OUT OF FAIRY GOLD", "micro", host.GOLD if won else host.RED)
+	if won:
+		host.txt_c(r.get_center().x, r.position.y + 22, "All %d dealers outlasted!" % DEALERS.size(), "strong", host.GOLD)
+		host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
+	else:
+		host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted%s" % [rounds_done, "" if rounds_done == 1 else "s", " (free play)" if house_broken else ""], "strong", host.GOLD)
+		host.txt_c(r.get_center().x, r.position.y + 42, "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
 	host.txt_c(r.get_center().x, r.position.y + 56, "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
 	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
 	# the run in numbers
@@ -2550,5 +2583,8 @@ func _draw_over(felt: Rect2) -> void:
 		else:
 			cv.draw_rect(pic, Color("#17122a"))
 			host.txt_c(pic.get_center().x, pic.position.y + 8, _plate(id).substr(0, 4), "micro", host.GOLD)
-	host.button("again", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Play again", true)
+	if won:
+		host.button("keep", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Free play", true)
+	else:
+		host.button("again", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Play again", true)
 	host.button("leave", Rect2(r.end.x - 114, r.end.y - 30, 100, 20), "Leave")

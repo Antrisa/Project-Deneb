@@ -324,7 +324,27 @@ def hobgoblin(p):
     p.poly([(22, 19), (26, 19), (27, 22), (24, 25), (21, 22)], "#d8aa3f"); p.rect(23, 21, 24, 22, "#fff3c0")      # a purse
 
 
-PATRONS = [("magpie", magpie, 0), ("hare", hare, 0), ("bee", bee, 0), ("fox", fox, 0), ("owl", owl, 0), ("moth", moth, 0), ("firefly", firefly, 0),
+def jay(p):
+    bird(p, "#3f6fa8", "#e6cfa8", "#8fd0ff", "#2a2238")
+    p.poly([(8, 6), (12, 1), (13, 6)], "#3f6fa8"); p.poly([(8, 6), (12, 1), (10, 6)], "#8fd0ff")           # a crest
+    for x in (17, 19, 21):
+        p.rect(x, 14, x, 16, "#150f24")                                                         # barred wing
+    p.line([(6, 11), (9, 12)], "#150f24")                                                       # a moustache stripe
+
+
+def weasel(p):
+    base = "#b0703a"
+    p.poly([(9, 25), (10, 16), (20, 16), (21, 25)], base); p.poly([(12, 25), (13, 17), (18, 17), (19, 25)], "#fff6dc")      # a long neck, white bib
+    for x in (6, 19):                                                                           # small ears, eight-sided
+        p.poly([(x + 1, 3), (x + 4, 3), (x + 5, 4), (x + 5, 7), (x + 4, 8), (x + 1, 8), (x, 7), (x, 4)], dim(base, 0.2))
+    p.poly([(9, 5), (20, 5), (23, 10), (21, 16), (15, 20), (8, 16), (6, 10)], base)
+    p.poly([(9, 5), (14, 5), (9, 10), (6, 10)], lit(base, 0.25))
+    p.poly([(20, 10), (23, 10), (21, 16), (15, 20), (17, 15)], dim(base, 0.3))
+    p.poly([(11, 13), (18, 13), (20, 16), (15, 20), (9, 16)], "#fff6dc")
+    p.eyes(9); p.rect(14, 14, 15, 15, "#150f24")
+
+
+PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare", hare, 0), ("bee", bee, 0), ("fox", fox, 0), ("owl", owl, 0), ("moth", moth, 0), ("firefly", firefly, 0),
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
            ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1)]
@@ -346,7 +366,7 @@ if __name__ == "__main__":
                 pics.append(im)
     if len(sys.argv) > 2:
         k = 3
-        sheet = Image.new("RGBA", ((W * 2 + 8) * 7 * k, (H * 2 + 8) * 3 * k), (20, 16, 36, 255))
+        sheet = Image.new("RGBA", ((W * 2 + 8) * 7 * k, (H * 2 + 8) * 4 * k), (20, 16, 36, 255))
         for i, im in enumerate(pics):
             sheet.paste(im.resize((W * 2 * k, H * 2 * k), Image.NEAREST), ((i % 7) * (W * 2 + 8) * k + 4 * k, (i // 7) * (H * 2 + 8) * k + 4 * k))
         sheet.save(sys.argv[2])

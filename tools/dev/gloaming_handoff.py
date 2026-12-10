@@ -5,7 +5,7 @@ the finished art.
     python3 -I tools/dev/gloaming_handoff.py pack [out.zip]     # build the pack: README, PROMPTS, refs, palette
     python3 -I tools/dev/gloaming_handoff.py import returns/    # bring ChatGPT's pictures into the game
 
-79 pictures: 21 patron portraits, 17 card parts (4 court marks, 12 court figures, the card back), 31 tile
+81 pictures: 23 patron portraits, 17 card parts (4 court marks, 12 court figures, the card back), 31 tile
 pictures (9 spells, 14 charms, 3 packs, 4 wagers, the purse) and the 10 dealers (one still figure each; the
 animation frames are made from it afterwards). ChatGPT gets sizes wrong, so the import fixes them:
 it removes the magenta, crops, shrinks each picture to the size the game draws, snaps it to the palette, writes it
@@ -67,6 +67,8 @@ PATRONS = {
     "kelpie": "the head of a kelpie, a dark teal water-horse with a mane of green weed, a yellow eye (a Fae bargain: red ground)",
     "pixie": "the face of a grinning pixie thief in a green leaf cap and a black eye-mask, long ears (a Fae bargain: red ground)",
     "redcap": "the face of a redcap: a mean old goblin in a blood-red pointed cap, grey beard, red eyes (a Fae bargain: red ground)",
+    "jay": "a blue jay in profile with a small crest and a black-barred pale blue wing",
+    "weasel": "a weasel sitting up tall, facing you: tan fur, a white bib and chin, small ears, bright black eyes",
     "hobgoblin": "the face of a green hobgoblin with huge ears and small tusks, a purse of gold beside it (a Fae bargain: red ground)",
 }
 SPELLS = {

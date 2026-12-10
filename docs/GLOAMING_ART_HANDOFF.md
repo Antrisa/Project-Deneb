@@ -4,12 +4,12 @@ Zachary: "art needs some work" (the playing cards, the patron pictures, the spel
 
 The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. This pack is for redrawing it in ChatGPT, one picture at a time. ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures into the game.
 
-**79 pictures** in 7 batches. **Do batch A first** (8 pictures, one of each kind) and check it in the game before doing the rest.
+**81 pictures** in 7 batches. **Do batch A first** (8 pictures, one of each kind) and check it in the game before doing the rest.
 
 | Batch | Pictures |
 |---|---|
 | A (test set: check these in the game before the rest) | 8 |
-| B (patron portraits) | 19 |
+| B (patron portraits) | 21 |
 | C (card parts) | 14 |
 | D (spell pictures) | 8 |
 | E (charm pictures) | 14 |
