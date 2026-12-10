@@ -145,6 +145,10 @@ var dealer_bust := false
 var crow_used := false
 var scenes := {}                # dealer id -> Texture2D or null
 var art := {}                   # patron id -> Texture2D or null
+var art_big := {}               # patron id -> its 60 x 52 picture, for the tiles
+var sheet_tried := false
+var sheet: Texture2D            # art/arcade/cards.png: every card face (tools/dev/gloaming_card_art.py), or null
+var samples := {}               # charm id -> the card(s) its tile shows
 var deck: Array = []            # your deck: {"id", "rank", "suit", "neg", "star", "gilt"}
 var spells: Array = []          # the spell ids you know, in order
 var seals := {}                 # spell id -> "red" or "glass"
@@ -1751,6 +1755,12 @@ func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 	var r := Rect2(at, Vector2(30, 42))
 	cv.draw_colored_polygon(host.cut_rect(Rect2(at + Vector2(1, 2), r.size), 3), Color(0, 0, 0, 0.35))
 	cv.draw_colored_polygon(host.cut_rect(r.grow(1), 3), Color("#150f24"))
+	if not sheet_tried:
+		sheet_tried = true
+		sheet = _texture("res://art/arcade/cards.png")
+	if face_down and sheet != null:
+		cv.draw_texture_rect_region(sheet, r, Rect2(0, 8 * 42, 30, 42))
+		return
 	if face_down:
 		cv.draw_colored_polygon(host.cut_rect(r, 3), Color("#4a2f7a"))
 		cv.draw_rect(Rect2(at + Vector2(4, 4), Vector2(22, 34)), Color("#8f6fd0"), false, 1.0)
@@ -1758,12 +1768,23 @@ func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 		return
 	var neg: bool = bool(c["neg"])
 	var star: bool = bool(c["star"])
+	# an ordinary card comes whole from the sheet (rows: the four courts, then the four again as shadow cards);
+	# a die card, an Even Steven and an Odd Todd get the sheet's blank card and their words drawn on it
+	var special: bool = star or bool(c.get("die", false)) or c.has("opts")
+	if sheet != null and not special:
+		cv.draw_texture_rect_region(sheet, r, Rect2((int(c["rank"]) - 1) * 30, (int(c["suit"]) + (4 if neg else 0)) * 42, 30, 42))
+		if bool(c["gilt"]):
+			cv.draw_texture_rect_region(sheet, r, Rect2(3 * 30, 8 * 42, 30, 42))
+		return
 	var face := Color("#f2efe7")
 	if star:
 		face = Color("#f7ecc9")
 	elif neg:
 		face = Color("#2a2238")
-	cv.draw_colored_polygon(host.cut_rect(r, 3), face)
+	if sheet != null and not star:
+		cv.draw_texture_rect_region(sheet, r, Rect2((2 if neg else 1) * 30, 8 * 42, 30, 42))
+	else:
+		cv.draw_colored_polygon(host.cut_rect(r, 3), face)
 	if bool(c["gilt"]) or star:
 		var edge: PackedVector2Array = host.cut_rect(r.grow(-1), 3)
 		edge.append(edge[0])
@@ -1957,25 +1978,162 @@ func _draw_side(p: Rect2) -> void:
 	host.txt(Vector2(x, p.end.y - 18), "BEST  %d DEALERS" % int(host.best.get("cards", 0)), "micro", host.TEAL)
 
 
-# One of the choice tiles: what kind of thing, its name, what it does (unless brief), and a button.
+# The colour a thing goes by on its tile: a spell's own, gold for a patron (red for a bargain), and so on.
+func _kind_colour(o: String) -> Color:
+	if o.begins_with("spell/"):
+		return Color(str(SPELLS[o.substr(6)][2]))
+	if o.begins_with("patron/"):
+		return Color("#e0607a") if bool(PATRONS[o.substr(7)][3]) else Color("#f0cc60")
+	if o.begins_with("pack/"):
+		return Color(str({"charm": "#7fd6b4", "patron": "#f0cc60", "spell": "#b995e8"}[o.substr(5).trim_prefix("mega_")]))
+	if o.begins_with("charm/") or o.begins_with("wager/"):
+		return Color("#7fd6b4")
+	return Color("#f0cc60")
+
+
+# One of the choice tiles, laid out like a card (9 Dec, Zachary: "art needs some work"): a band in the thing's
+# colour with what kind it is, a picture, its name, what it does (unless brief), and a button. The picture takes
+# the room the words leave; a long description gets no picture.
 func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, brief: bool) -> void:
+	var cv: CanvasItem = host.canvas
 	var d: Array = _describe(o)
 	var lit: bool = host.hover == btn_id and can
+	var col := _kind_colour(o)
 	host.panel(r, lit)
-	if o.begins_with("spell/"):
-		var id := o.substr(6)
-		host.canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 3)), Color(str(SPELLS[id][2])))
-		_motif(id, Vector2(r.get_center().x, r.end.y - 58), minf(26.0, r.size.x * 0.3), 0.3)
-		if host.hover == btn_id:
-			tip = str(SPELLS[id][1])
+	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 12)), Color(col, 0.26))
+	cv.draw_rect(Rect2(r.position + Vector2(1, 13), Vector2(r.size.x - 2, 1)), Color(col, 0.85))
 	var kicker := str(d[0])
-	host.txt(Vector2(r.position.x + 7, r.position.y + 7), "%d  %s" % [n, kicker], "micro", host.RED if kicker == "BARGAIN" else (host.TEAL if kicker == "WAGER" else host.OCHRE))
-	var y: float = host.wrap(Vector2(r.position.x + 7, r.position.y + 19), r.size.x - 14, str(d[1]), "strong", host.INK, 15.0)
+	host.txt(Vector2(r.position.x + 6, r.position.y + 2), "%d  %s" % [n, kicker], "micro", host.RED if kicker == "BARGAIN" else (host.TEAL if kicker == "WAGER" else host.OCHRE))
+	var inner: float = r.size.x - 14
+	var words_h: float = 15.0 * host.lines(inner, str(d[1]), "strong") + (0.0 if brief else 12.0 * host.lines(inner, str(d[2]), "label") + 4.0)
+	var y: float = r.position.y + 18
+	var room: float = minf(58.0, r.end.y - 31 - y - words_h - 4)
+	if room >= 28.0:
+		_tile_art(o, Rect2(r.position.x + 7, y, inner, room))
+		y += room + 4
+	y = host.wrap(Vector2(r.position.x + 7, y), inner, str(d[1]), "strong", host.INK, 15.0)
 	if not brief:
-		host.wrap(Vector2(r.position.x + 7, y + 4), r.size.x - 14, str(d[2]), "label", host.MUTED, 12.0)
-	elif host.hover == btn_id:
+		host.wrap(Vector2(r.position.x + 7, y + 3), inner, str(d[2]), "label", host.MUTED, 12.0)
+	if host.hover == btn_id:
 		tip = str(d[2])
 	host.button(btn_id, Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20), btn, lit, can)
+
+
+func _sample(rank: int, suit: int, neg: bool = false, gilt: bool = false) -> Dictionary:
+	return {"id": -1, "rank": rank, "suit": suit, "neg": neg, "star": false, "gilt": gilt, "die": false}
+
+
+# The picture on a tile, in the window a: the spell's motif, the patron's portrait, the charm at work on a card,
+# the pack's cards in their band, the wager's chip, the purse's coins.
+func _tile_art(o: String, a: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	var col := _kind_colour(o)
+	var c := a.get_center()
+	cv.draw_rect(a, Color("#0d0a18"))
+	cv.draw_rect(a.grow(-1), Color("#17122a"))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(a.position.x + 2, c.y), Vector2(c.x, a.position.y + 1), Vector2(a.end.x - 2, c.y), Vector2(c.x, a.end.y - 1)]), Color(col, 0.1))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(c.x - a.size.x * 0.28, c.y), Vector2(c.x, a.position.y + 6), Vector2(c.x + a.size.x * 0.28, c.y), Vector2(c.x, a.end.y - 6)]), Color(col, 0.1))
+	if o.begins_with("spell/"):
+		_motif(o.substr(6), c, minf(a.size.y * 0.36, 20.0), 0.95)
+	elif o.begins_with("patron/"):
+		var id := o.substr(7)
+		if not art_big.has(id):
+			art_big[id] = _texture("res://art/arcade/patrons/%s_big.png" % id)
+		if not art.has(id):
+			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
+		if art_big[id] != null and a.size.x >= 62 and a.size.y >= 36:
+			# the big picture; where the window is short it shows the middle of it
+			var h: float = minf(52.0, floorf(a.size.y - 2))
+			cv.draw_texture_rect_region(art_big[id], Rect2(roundf(c.x - 30), roundf(c.y - h / 2.0), 60, h), Rect2(0, floorf((52.0 - h) / 2.0), 60, h))
+		elif art[id] != null:
+			cv.draw_texture_rect(art[id], Rect2(roundf(c.x - 15), roundf(c.y - 13), 30, 26), false)
+		else:
+			_suit(PATRONS.keys().find(id) % 4, c, 10.0, Color(col, 0.85))
+	elif o.begins_with("charm/"):
+		_charm_art(o.substr(6), a)
+	elif o.begins_with("pack/"):
+		var id := o.substr(5)
+		var count := 5 if id.begins_with("mega_") else 3
+		var gap := 12.0
+		var x0 := roundf(c.x - ((count - 1) * gap + 30) / 2.0)
+		var top := roundf(c.y - 21)
+		for i in count:
+			_draw_card({}, Vector2(x0 + i * gap, top + (2 if i % 2 == 1 else 0)), true)
+		var band := Rect2(x0 - 3, roundf(c.y - 5), (count - 1) * gap + 36, 11)
+		cv.draw_rect(band, Color("#150f24"))
+		cv.draw_rect(band.grow(-1), col)
+		host.txt_c(c.x, band.position.y + 1, str({"charm": "CHARMS", "patron": "PATRONS", "spell": "SPELLS"}[id.trim_prefix("mega_")]), "micro", Color("#150f24"))
+	elif o.begins_with("wager/"):
+		var k := minf(19.0, a.size.y * 0.42)
+		for ring in [[k, Color("#150f24")], [k - 1, col], [k - 4, Color("#17122a")], [k - 5, Color(col, 0.35)]]:
+			var q: float = float(ring[0])
+			var e := q * 0.42
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-e, -q), c + Vector2(e, -q), c + Vector2(q, -e), c + Vector2(q, e),
+				c + Vector2(e, q), c + Vector2(-e, q), c + Vector2(-q, e), c + Vector2(-q, -e)]), ring[1])
+		host.txt_c(c.x, c.y - 7, "x%d" % _wager_pays(o.substr(6)), "strong", host.IVORY)
+	else:
+		# a purse of fairy gold: three stacks of coins
+		for i in 3:
+			var coins: int = [3, 5, 4][i]
+			for j in coins:
+				var at := Vector2(c.x - 22 + i * 15, c.y + 12 - j * 4)
+				cv.draw_rect(Rect2(at.x, at.y, 14, 4), Color("#9a7424"))
+				cv.draw_rect(Rect2(at.x, at.y, 14, 3), Color("#f0cc60"))
+				cv.draw_rect(Rect2(at.x + 1, at.y, 5, 1), Color("#fff3c0"))
+
+
+# A charm's picture: a card with the charm on it (or the seal itself).
+func _charm_art(id: String, a: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	var c := a.get_center()
+	if id.begins_with("seal_"):
+		var k := minf(16.0, a.size.y * 0.38)
+		if id == "seal_shadow":
+			cv.draw_rect(Rect2(c.x - k * 0.7, c.y - k * 0.7, k * 1.4, k * 1.4), Color("#8f6fd0"))
+			cv.draw_rect(Rect2(c.x - k * 0.7 + 2, c.y - k * 0.7 + 2, k * 1.4 - 4, k * 1.4 - 4), Color("#0d0a18"))
+			cv.draw_rect(Rect2(c.x - k * 0.7 + 4, c.y - k * 0.7 + 4, 3, 3), Color("#4a3d6b"))
+			return
+		var glass: bool = id == "seal_glass"
+		cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k - 2), c + Vector2(k + 2, 0), c + Vector2(0, k + 2), c + Vector2(-k - 2, 0)]), Color("#150f24"))
+		cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k), c + Vector2(-k, 0)]), Color("#c8f0ff") if glass else Color("#e889b8"))
+		if glass:
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k)]), Color("#8fc4dc"))
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.5, -2), c + Vector2(-2, -k * 0.5), c + Vector2(0, -k * 0.5 + 2), c + Vector2(-k * 0.5 + 2, 0)]), Color("#ffffff"))
+		else:                            # the Rainbow Seal: three colours
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k)]), Color("#7fd6b4"))
+			cv.draw_rect(Rect2(c.x - 2, c.y - k + 4, 4, k * 2 - 8), Color("#f0cc60"))
+		return
+	if not samples.has(id):
+		var made: Array = []
+		match id:
+			"shadow": made = [_sample(7, 3, true)]
+			"even":
+				made = [_sample(2, 0)]
+				made[0]["opts"] = [2, 4, 6]
+			"odd":
+				made = [_sample(3, 2)]
+				made[0]["opts"] = [3, 5, 7]
+			"gilt": made = [_sample(13, 1, false, true)]
+			"mirror": made = [_sample(12, 0), _sample(12, 0)]
+			"banish": made = [_sample(4, 2)]
+			"die":
+				made = [_sample(1, 3)]
+				made[0]["die"] = true
+				made[0]["d1"] = 3
+				made[0]["d2"] = 5
+			_: made = [_sample(5, id.substr(3).to_int())]
+		samples[id] = made
+	var cards: Array = samples[id]
+	var small: float = 1.0 if a.size.y >= 46.0 else (a.size.y - 4.0) / 42.0      # (a short window: the card drawn smaller)
+	var w := 30.0 * small + (cards.size() - 1) * 14.0 * small
+	var at := Vector2(roundf(c.x - w / 2.0), roundf(c.y - 21.0 * small))
+	cv.draw_set_transform(at, 0.0, Vector2(small, small))
+	for i in cards.size():
+		_draw_card(cards[i], Vector2(i * 14.0, 0))
+	if id == "banish":                   # struck out
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(2, 4), Vector2(5, 4), Vector2(28, 36), Vector2(28, 39), Vector2(25, 39), Vector2(2, 7)]), Color("#e0607a"))
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(28, 4), Vector2(28, 7), Vector2(5, 39), Vector2(2, 39), Vector2(2, 36), Vector2(25, 4)]), Color("#e0607a"))
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _dim(felt: Rect2, title: String, sub: String) -> void:
@@ -1993,7 +2151,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	for i in list.size():
 		var o: String = list[i]
 		var can: bool = not (o.begins_with("patron/") and (patrons.size() >= seats or patrons.has(o.substr(7))))
-		_tile(Rect2(x0 + i * (w + 6), felt.position.y + 46, w, 160), i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
+		_tile(Rect2(x0 + i * (w + 6), felt.position.y + 45, w, 166), i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
 	if skip:
@@ -2019,7 +2177,7 @@ func _draw_shop(felt: Rect2) -> void:
 	var x0 := felt.get_center().x - (w * shop_items.size() + 6 * (shop_items.size() - 1)) / 2.0
 	for i in shop_items.size():
 		var item: Dictionary = shop_items[i]
-		var r := Rect2(x0 + i * (w + 6), felt.position.y + 46, w, 160)
+		var r := Rect2(x0 + i * (w + 6), felt.position.y + 45, w, 166)
 		if bool(item["sold"]):
 			host.canvas.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.6))
 			host.txt_c(r.get_center().x, r.get_center().y - 6, "SOLD", "micro", host.MUTED)

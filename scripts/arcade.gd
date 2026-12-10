@@ -257,6 +257,20 @@ func wrap(at: Vector2, w: float, s: String, font: String, col: Color, gap: float
 	return y
 
 
+# How many lines wrap() would take for s at width w.
+func lines(w: float, s: String, font: String) -> int:
+	var n := 0
+	var line := ""
+	for word in s.split(" ", false):
+		var t: String = word if line == "" else line + " " + word
+		if line != "" and width(t, font) > w:
+			n += 1
+			line = word
+		else:
+			line = t
+	return n + (1 if line != "" else 0)
+
+
 # A cream datapad panel with a lit top edge and a shaded bottom one.
 func panel(r: Rect2, hovered: bool = false) -> void:
 	var fill: Color = PANEL_HOVER if hovered else PANEL

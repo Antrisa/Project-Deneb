@@ -1,10 +1,11 @@
 """Stand-in pictures for The Gloaming Table's patron cards (9 Dec 2026; Zachary: "some more art and effects for
 blackjack"). One 30 x 26 picture per patron, art/arcade/patrons/<id>.png: the creature on a twilight ground (a red
 ground for a bargain). scripts/arcade_cards.gd draws them on the patron cards and falls back to an emblem when a
-file is missing. Straight edges only: no circles. Light comes from the top left.
+file is missing. Each also comes at twice the size (<id>_big.png, 60 x 52) for the market's and the packs' tiles.
+Every creature has a dark outline and a soft light behind it. Straight edges only: no circles. Lit from the top left.
 Run: python3 -I tools/dev/gloaming_patron_art.py art/arcade/patrons [sheet.png]"""
 import os, sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 W, H = 30, 26
 
 
@@ -22,40 +23,64 @@ def dim(c, t=0.3): return mix(c, "#0d0a18", t)
 
 
 class Pic:
-    def __init__(self, top, low, glints="#ffffff"):
-        self.im = Image.new("RGBA", (W, H)); self.d = ImageDraw.Draw(self.im)
-        for y in range(H):
-            self.d.line([(0, y), (W, y)], fill=mix(top, low, y / (H - 1)))
+    """One picture, drawn in 30 x 26 units at k pixels a unit (1: the patron's card; 2: the market's tiles).
+    The creature goes on its own layer, so it can be given a dark outline and laid over a lit ground."""
+    def __init__(self, top, low, k=1, glints="#ffffff"):
+        self.k = k
+        self.bg = Image.new("RGBA", (W * k, H * k)); d = ImageDraw.Draw(self.bg)
+        for y in range(H * k):
+            d.line([(0, y), (W * k, y)], fill=mix(top, low, y / (H * k - 1)))
+        self.fg = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0))
+        self.layer = self.bg
+        cx, cy = W * k / 2.0, H * k / 2.0 + k
+        for i, r in enumerate((15, 11, 7)):                                   # a soft light behind the creature
+            self.poly_px([(cx, cy - r * k), (cx + r * k * 1.1, cy), (cx, cy + r * k), (cx - r * k * 1.1, cy)], mix(top, "#ffffff", 0.5), 16 + 6 * i)
         for x, y in [(3, 4), (25, 3), (27, 12), (2, 17), (22, 22)]:
             self.px(x, y, mix(low, glints, 0.45))
-        # the ground's own frame: a darker edge, so the picture sits in its card
-        self.d.rectangle([0, 0, W - 1, H - 1], outline=mix(top, "#000000", 0.35))
+        self.layer = self.fg
 
-    def poly(self, pts, col, a=255):
+    def poly_px(self, pts, col, a=255):
         col = hexc(col) if isinstance(col, str) else col
         if a == 255:
-            self.d.polygon(pts, fill=col)
+            ImageDraw.Draw(self.layer).polygon(pts, fill=col + (255,))
         else:
-            o = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(o).polygon(pts, fill=col + (a,)); self.im.alpha_composite(o)
-            self.d = ImageDraw.Draw(self.im)
+            o = Image.new("RGBA", self.layer.size, (0, 0, 0, 0)); ImageDraw.Draw(o).polygon(pts, fill=col + (a,)); self.layer.alpha_composite(o)
+
+    def poly(self, pts, col, a=255):
+        k = self.k
+        self.poly_px([(x * k + (k - 1) / 2.0, y * k + (k - 1) / 2.0) for x, y in pts], col, a)
 
     def rect(self, x0, y0, x1, y1, col):
-        self.d.rectangle([x0, y0, x1, y1], fill=hexc(col) if isinstance(col, str) else col)
+        k = self.k
+        ImageDraw.Draw(self.layer).rectangle([x0 * k, y0 * k, x1 * k + k - 1, y1 * k + k - 1], fill=(hexc(col) if isinstance(col, str) else col) + (255,))
 
     def px(self, x, y, col):
-        self.d.point((x, y), fill=hexc(col) if isinstance(col, str) else col)
+        self.rect(x, y, x, y, col)
 
     def line(self, pts, col):
-        self.d.line(pts, fill=hexc(col) if isinstance(col, str) else col)
+        k = self.k
+        ImageDraw.Draw(self.layer).line([(x * k + (k - 1) / 2.0, y * k + (k - 1) / 2.0) for x, y in pts], fill=(hexc(col) if isinstance(col, str) else col) + (255,), width=k)
 
     def glow(self, cx, cy, r, col, a=70):
-        for k in range(3, 0, -1):
-            rr = r * k / 3
-            self.poly([(cx, cy - rr), (cx + rr, cy), (cx, cy + rr), (cx - rr, cy)], col, a // k)
+        keep, self.layer = self.layer, self.bg                               # light belongs to the ground, under the outline
+        for i in range(3, 0, -1):
+            rr = r * i / 3
+            self.poly([(cx, cy - rr), (cx + rr, cy), (cx, cy + rr), (cx - rr, cy)], col, a // i)
+        self.layer = keep
 
     def eyes(self, y, xl=11, xr=18, col="#150f24", shine="#ffffff"):
         for x in (xl, xr):
             self.rect(x, y, x + 1, y + 1, col); self.px(x, y, shine)
+
+    def done(self, edge):
+        """Ground, then the creature's dark outline (one pixel all round), then the creature, then the frame."""
+        alpha = self.fg.split()[3].point(lambda v: 255 if v > 110 else 0)
+        grown = alpha.filter(ImageFilter.MaxFilter(3))
+        ring = Image.new("RGBA", self.fg.size, hexc("#120e20") + (255,)); ring.putalpha(grown)
+        shade = Image.new("RGBA", self.fg.size, (0, 0, 0, 0)); shade.paste(Image.new("RGBA", self.fg.size, (8, 6, 16, 110)), (self.k, self.k * 2), grown)
+        out = self.bg.copy(); out.alpha_composite(shade); out.alpha_composite(ring); out.alpha_composite(self.fg)
+        ImageDraw.Draw(out).rectangle([0, 0, W * self.k - 1, H * self.k - 1], outline=edge + (255,))
+        return out
 
 
 TWILIGHT = ("#2a2156", "#16203a")
@@ -312,14 +337,17 @@ if __name__ == "__main__":
     pics = []
     for pid, fn, bargain in PATRONS:
         top, low = GROUNDS.get(pid, BARGAIN if bargain else TWILIGHT)
-        p = Pic(top, low)
-        fn(p)
-        p.im.save(os.path.join(out, pid + ".png"))
-        pics.append(p.im)
+        for k, name in ((1, pid), (2, pid + "_big")):
+            p = Pic(top, low, k)
+            fn(p)
+            im = p.done(mix(top, "#000000", 0.35))
+            im.save(os.path.join(out, name + ".png"))
+            if k == 2:
+                pics.append(im)
     if len(sys.argv) > 2:
-        k = 6
-        sheet = Image.new("RGBA", ((W + 4) * 7 * k, (H + 4) * 3 * k), (20, 16, 36, 255))
+        k = 3
+        sheet = Image.new("RGBA", ((W * 2 + 8) * 7 * k, (H * 2 + 8) * 3 * k), (20, 16, 36, 255))
         for i, im in enumerate(pics):
-            sheet.paste(im.resize((W * k, H * k), Image.NEAREST), ((i % 7) * (W + 4) * k + 2 * k, (i // 7) * (H + 4) * k + 2 * k))
+            sheet.paste(im.resize((W * 2 * k, H * 2 * k), Image.NEAREST), ((i % 7) * (W * 2 + 8) * k + 4 * k, (i // 7) * (H * 2 + 8) * k + 4 * k))
         sheet.save(sys.argv[2])
-    print(len(pics), "patron pictures in", out)
+    print(len(pics), "patron pictures (30 x 26 and 60 x 52) in", out)
