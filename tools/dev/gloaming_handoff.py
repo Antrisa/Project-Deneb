@@ -74,6 +74,8 @@ PATRONS = {
     "hobgoblin": "the face of a green hobgoblin with huge ears and small tusks, a purse of gold beside it (a Fae bargain: red ground)",
     "bowerbird": "a satin bowerbird, glossy blue-black, among the shiny trinkets it hoards: beads, a gold ring, glass chips",
     "moonhare": "a pale silver hare's face, long ears, under a faceted crescent moon, soft moonlight",
+    "echo": "a faceted silver-gold bell ringing, its sound drawn as nested pale-blue diamonds spreading out",
+    "horn": "a curled hunting horn bound with gold bands and a red cord, a cold moon behind it (a Fae bargain: red ground)",
     "fetch": "the Fetch, a fae double: a pale face and, beside it, the same face in purple shadow with glowing eyes (a Fae bargain: red ground)",
 }
 SPELLS = {

@@ -77,8 +77,11 @@ const PATRONS := {
 	# 10 Dec, for the charm slots (Zachary: "two patreons, one that adds a charm slot, a bargin one that like balatro
 	# creates a shadow copy of your right most charm every round, but also has a downside ... it costs money to use charms")
 	"bowerbird": ["Bowerbird", "+1 charm slot.", 5, false],
-	# (Zachary, 10 Dec, of the combo ideas: "Moon hare good")
-	"moonhare": ["Moon Hare", "Each win in a row adds x0.5 to your wins. A loss starts it over.", 7, false],
+	# (Zachary, 10 Dec: "take echo bell without the downside, remove moon hare for now. add hunt horn". The Moon Hare's
+	# code, art and sound are kept for later: put its line back to bring it in.)
+	#"moonhare": ["Moon Hare", "Each win in a row adds x0.5 to your wins. A loss starts it over.", 7, false],
+	"echo": ["Echo Bell", "Copies the patron to its right.", 8, false],
+	"horn": ["Hunt Horn", "Each dealer you've beaten adds x0.2 to your wins. Every dealer sits down with half again as much gold.", 6, true],
 	"fetch": ["The Fetch", "Each round, a shadow copy of your rightmost charm (it takes no slot). Every charm costs 2 gold to use.", 6, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
@@ -563,7 +566,22 @@ func _card(rank: int, suit: int, neg: bool = false, star: bool = false, gilt: bo
 
 
 func has(p: String) -> bool:
-	return patrons.has(p) and p != hag_took
+	return _n(p) > 0
+
+
+# How many of a patron are working for you: your own, and every Echo Bell copying it (the patron to a bell's right;
+# a bell beside a bell copies whatever that one copies). Effects that add up count each one.
+func _n(p: String) -> int:
+	var n := 1 if patrons.has(p) and p != hag_took else 0
+	for i in patrons.size():
+		if patrons[i] != "echo" or hag_took == "echo":
+			continue
+		var j := i + 1
+		while j < patrons.size() and patrons[j] == "echo":
+			j += 1
+		if j < patrons.size() and patrons[j] == p and p != "echo":
+			n += 1
+	return n
 
 
 func _rand(n: int) -> int:
@@ -666,13 +684,15 @@ func _my_total() -> int:
 func _uses(id: String) -> int:
 	if str(seals.get(id, "")) == "glass":
 		return 99
-	return 1 + (1 if str(seals.get(id, "")) == "red" else 0) + (1 if has("spider") else 0)
+	return 1 + (1 if str(seals.get(id, "")) == "red" else 0) + _n("spider")
 
 
 func _begin_round() -> void:
 	gold_round = false
 	if has("fetch") and not held.is_empty():
-		held.append({"id": str(held[held.size() - 1]["id"]), "dark": true})   # the Fetch: a shadow double
+		var last := str(held[held.size() - 1]["id"])
+		for k in _n("fetch"):
+			held.append({"id": last, "dark": true})   # the Fetch: a shadow double
 		_chimes(["fetch"], 1.0)
 	borrowed.clear()
 	crowned = false
@@ -715,6 +735,8 @@ func _begin_round() -> void:
 	dealer_stack = (QUEEN_PURSE if dealer == "queen" else (12 if crowned else 9)) * _bets()[0]
 	if deck_id == "hunt":
 		dealer_stack = int(dealer_stack * 1.5)
+	for k in _n("horn"):
+		dealer_stack = int(dealer_stack * 1.5)  # the Hunt Horn's price: every dealer's purse half again
 	queen_full = dealer_stack
 	bar_ghost = dealer_stack
 	stack_seen = dealer_stack
@@ -740,7 +762,7 @@ func _begin_round() -> void:
 	if _trick("spider") and not spells.is_empty():
 		tied = str(spells[_rand(spells.size())])
 	if has("pixie"):
-		gold += 3
+		gold += 3 * _n("pixie")
 		_chimes(["pixie"], 1.2)
 	host.sfx("gt_arrive", 1.0, -2.0)    # a new dealer sits down: a rush, a harp, a gong (10 Dec)
 	_to_bet()
@@ -1358,7 +1380,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 	if how == "win":
 		var base: int = stake
 		if natural:
-			base = stake * 2 if has("bee") else ceili(stake * 1.5)
+			base = ceili(stake * (1.5 + 0.5 * _n("bee")))
 		if why == MINUS_21:
 			base = stake * 3
 			flash = 0.3
@@ -1386,13 +1408,17 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if why == MINUS_21:
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": ""})
 		elif natural:
-			_tally_add({"wait": 0.5, "do": "mult", "text": "x2" if has("bee") else "x1.5", "sum": base, "patron": "bee" if has("bee") else ""})
-		if doubled and has("redcap"):
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(1.5 + 0.5 * _n("bee")), "sum": base, "patron": "bee" if has("bee") else ""})
+		for k in (_n("redcap") if doubled else 0):
 			base = ceili(base * 1.5)
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x1.5", "sum": base, "patron": "redcap"})
-		if has("thorn"):
+		for k in _n("thorn"):
 			base *= 2
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "thorn"})
+		if has("horn") and rounds_done > 0:
+			var hm := 1.0 + 0.2 * rounds_done * _n("horn")      # the Hunt Horn: every dealer you've run down
+			base = ceili(base * hm)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(hm, 0.1)), "sum": base, "patron": "horn"})
 
 		if has("moonhare") and moon_run > 0:
 			var m := 1.0 + 0.5 * moon_run
@@ -1412,10 +1438,10 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			if bool(c["gilt"]):
 				got += 2
 			if has("magpie") and bool(c["neg"]) and not bool(c["star"]):
-				got += 1
+				got += _n("magpie")
 				who = "magpie"
 			if has("hare") and int(c["suit"]) == 0 and not bool(c["star"]):
-				got += 1
+				got += _n("hare")
 				who = "hare" if who == "" else who
 			if int(c.get("bloom", 0)) > 0:   # a bloom pays, and grows
 				got += int(c["bloom"])
@@ -1425,11 +1451,11 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 				_tally_add({"wait": 0.32, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "+%d" % got,
 					"sum": base + bonus, "patron": who})
 		if has("dragonfly") and _my_total() == 21:
-			bonus += 3
-			_tally_add({"wait": 0.38, "do": "add", "patron": "dragonfly", "text": "+3", "sum": base + bonus})
+			bonus += 3 * _n("dragonfly")
+			_tally_add({"wait": 0.38, "do": "add", "patron": "dragonfly", "text": "+%d" % (3 * _n("dragonfly")), "sum": base + bonus})
 		if has("wisp"):
-			bonus += 2
-			_tally_add({"wait": 0.38, "do": "add", "patron": "wisp", "text": "+2", "sum": base + bonus})
+			bonus += 2 * _n("wisp")
+			_tally_add({"wait": 0.38, "do": "add", "patron": "wisp", "text": "+%d" % (2 * _n("wisp")), "sum": base + bonus})
 		for k in mine.size():
 			var c: Dictionary = mine[k]
 			if bool(c.get("clover", false)) and rng.randf() < 0.25:     # Four-Leaf: 1 in 4 for +6
@@ -1449,15 +1475,17 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 	elif how == "lose":
 		moon_run = 0
 		var cost: int = stake
-		if (bust and has("thorn")) or hag_took == "thorn":
+		if bust:
+			cost *= int(pow(2, _n("thorn")))
+		if hag_took == "thorn":
 			cost *= 2
 		if dealer == "queen" and queen_phase >= 3:
 			cost *= 2
 		if has("mouse"):
-			cost = maxi(1, cost - 1)
+			cost = maxi(1, cost - _n("mouse"))
 			_chimes(["mouse"], 0.2)
 		if has("pixie"):
-			cost += 1
+			cost += _n("pixie")
 		var silvered := false
 		for c in mine:
 			if bool(c.get("silver", false)):
@@ -2326,11 +2354,11 @@ func _pop(c: Dictionary) -> Vector2:
 
 # ---------------------------------------------------------------- wagers
 func _wager_cost() -> int:
-	return int(_bets()[0]) * (2 if has("hobgoblin") else 1)
+	return int(_bets()[0]) * int(pow(2, _n("hobgoblin")))
 
 
 func _wager_pays(id: String) -> int:
-	return int(WAGERS[id][2]) * (2 if has("hobgoblin") else 1)
+	return int(WAGERS[id][2]) * int(pow(2, _n("hobgoblin")))
 
 
 # Settle this game's wager: it hit or it didn't. Returns the line to show.
@@ -2506,7 +2534,7 @@ func _stand() -> void:
 
 func _can_double() -> bool:
 	return phase == "turn" and _my_total() <= _limit() and (mine.size() == 2 or has("wren")) and not doubled and (not _trick("winter_king") or actions > 0) \
-		and gold >= stake * 2 + _other_stake() + (1 if has("redcap") else 0)
+		and gold >= stake * 2 + _other_stake() + _n("redcap")
 
 
 # What the other hand of a split has riding on it.
@@ -2554,7 +2582,7 @@ func _double() -> void:
 		return
 	_act()
 	if has("redcap"):
-		gold -= 1
+		gold -= _n("redcap")
 	stake *= 2
 	doubled = true
 	host.sfx("gt_op_double", 1.0, -2.0)
@@ -2738,7 +2766,7 @@ func _swap(i: int) -> void:
 
 # A charm is used at once: on one of five cards from your deck, or (a seal) on one of your spells.
 func _charm_slots() -> int:
-	return CHARM_SLOTS + (1 if has("bowerbird") else 0)
+	return CHARM_SLOTS + _n("bowerbird")
 
 
 func _held_used() -> int:
@@ -3032,7 +3060,7 @@ func _enter_shop() -> void:
 	rounds_done += 1
 	beaten.append(_name())
 	if has("squirrel"):
-		gold += mini(5, int(gold / 5.0))
+		gold += mini(5, int(gold / 5.0)) * _n("squirrel")
 		_chimes(["squirrel"], 0.6)
 	rerolls = 0
 	sell_what = ""
@@ -4624,7 +4652,7 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()
