@@ -20,7 +20,7 @@ plays a random take): chime (bright and bell-like), reed (nasal, sing-song), hum
 (breath). The game strings a few together for each line, one syllable for every few letters.
 Run from the repo root: python3 -I tools/dev/gloaming_sounds.py   (needs numpy, scipy and ffmpeg)
 """
-import os, subprocess, wave
+import os, subprocess, sys, wave
 import numpy as np
 from scipy.signal import lfilter
 
@@ -168,6 +168,8 @@ DEALER_VOICES = {
     "spider":      ("whisper", (160, 190), 0.09, 0.00, 0.06, 0.00, "click"),     # dry clicks between words
     "coin_hag":    ("hum",     (150, 190), 0.10, 0.04, 0.15, 0.15, "cackle"),    # crackly, greedy
     "changeling":  ("reed",    (250, 520), 0.08, 0.01, 0.35, 0.05, "giggle"),    # never the same voice twice
+    "queen":       ("chime",   (540, 640), 0.10, 0.04, 0.10, 0.05, "giggle"),    # the final boss: sweet, bell-like, all smiles
+    "shadow_queen": ("hum",    (85, 110), 0.12, 0.06, 0.22, 0.35, "cackle"),    # ... and what's under it
 }
 
 
@@ -226,9 +228,11 @@ def save_take(name, x, peak=0.5):
     os.remove(tmp)
 
 
-def voices():
+def voices(only=None):
     made = []
     for who in DEALER_VOICES:
+        if only and who not in only:
+            continue
         takes = dealer_takes(who)
         for k, x in enumerate(takes["v"]):
             save_take("gt_v_%s_%d" % (who, k + 1), x, 0.45 if DEALER_VOICES[who][0] != "whisper" else 0.4)
@@ -532,7 +536,21 @@ def sounds():
     return out
 
 
-if __name__ == "__main__":
+# The Gilded Queen's face cracking (10 Dec): a ring of breaking gold leaf, a few clinks falling away, a low knock.
+def crack():
+    x = np.zeros(int(SR * 1.4))
+    place(x, highpass(noise(0.05), 0.5) * np.linspace(1, 0, int(SR * 0.05)) ** 2, 0.0, 0.9)
+    place(x, thud(70, 0.35), 0.0, 0.6)
+    for k, f in enumerate([2600, 3400, 2100, 3900, 2900]):
+        place(x, clink(f, 0.1), 0.04 + 0.11 * k + 0.02 * (k % 2), 0.55 - 0.07 * k)
+    place(x, shimmer(0.9, 1800, 5200, 10, 12), 0.08, 0.25)
+    return hall(x, 1.2, 0.3, 11)
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "queen":
+    save("crack", crack(), 0.6)
+    print("voice takes:", voices(["queen", "shadow_queen"]))
+elif __name__ == "__main__":
     made = [save(name, x, peak) for name, (x, peak) in sounds().items()]
     print(len(made), "sounds:", ", ".join("gt_" + m for m in made))
     takes = voices()
