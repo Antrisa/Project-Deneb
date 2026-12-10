@@ -2712,7 +2712,7 @@ func _try_gift(who: String) -> bool:
 		"hate": sfx("gift_dislike", 0.84)
 		_: sfx("gift")
 	_emote(who, {"love": &"love", "like": &"joy", "neutral": &"hello", "dislike": &"sad", "hate": &"frustrated"}[tier])
-	var line: String = (GiftData.LINES["birthday"] as Array).pick_random() if birthday and pts > 0 else (GiftData.LINES[tier] as Array).pick_random()
+	var line: String = (GiftData.BIRTHDAY.get(who, GiftData.LINES["birthday"]) as Array).pick_random() if birthday and pts > 0 else (GiftData.LINES[tier] as Array).pick_random()
 	_toast("%s  %s%d friendship (%d hearts)" % [who, "+" if pts >= 0 else "", pts, _hearts(who)])
 	_say(who, [line])
 	return true

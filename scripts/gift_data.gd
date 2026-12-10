@@ -134,6 +134,46 @@ const LINES := {
 	"birthday": ["[happy] For my birthday? You remembered!"],
 }
 
+# What each resident says to a gift on their birthday (10 Dec, Claude; main.gd give_gift). Anyone missing says
+# LINES["birthday"]. A disliked or hated gift gets the usual line even on a birthday.
+const BIRTHDAY := {
+	"Sara": ["[happy] My activation day. Four hundred years, and this is the first one anyone has wrapped. Thank you."],
+	"Freya": ["[happy] You remembered? Dad gave me a new wrench every birthday. This beats a wrench. Barely."],
+	"Tikka": ["[happy] A present! Sesska usually gives me a schematic. I love the schematics. I love this too."],
+	"Sesska": ["[happy] For me? How kind. You shall go in next year's tapestry. Small, in the corner. A place of honour."],
+	"Jasper": ["[love] For my birthday! It is Evarra's too, I know. Do not tell her I got mine first."],
+	"Evarra": ["[happy] Pod day! Jasper will have made a cake that's mostly ambition. This is lovely. Thank you."],
+	"Job": ["[happy] Well, I'll be. Somebody remembered. Thank you kindly, cher."],
+	"Zaas": ["[happy] A birthday gift! Scyldar birthdays are meant to be spent in the sea. This is the next best thing."],
+	"Tar'Besh": ["[surprised] A gift, on my hatching day? The Junta never troubled to remember it. I am... touched. Tell no one."],
+	"Vzz'ket": ["A hunter does not count his years. ...But he may keep a gift. Thank you."],
+	"Bram": ["[happy] A gift! And I didn't even have to haggle for it. Best birthday in years."],
+	"Maren": ["[happy] Birthday presents are terrible for my blood pressure. In the good way. Thank you."],
+	"Owen": ["[happy] How thoughtful. I shall file this under 'treasured', a section I keep very small."],
+	"Pip": ["[happy] You remembered! Grandma said you wouldn't know. I said you would. I win!"],
+	"Quill": ["[happy] For me? I'm putting this in my notes. Birthday: a good one."],
+	"Rusk": ["[happy] Usually I'm the one pouring for birthdays. Strange, being on this side of the bar. Good strange."],
+	"Tobbin": ["[happy] A present! I'll build a little shelf for it. Then a shelf for the shelf."],
+	"Merrow": ["[happy] For me? Nub forgot, Tobbin pretended to forget, and you remembered. Thank you."],
+	"Nub": ["[happy] It's my birthday! You know it's my birthday! Everybody knows!"],
+	"Garrick": ["Hm. A birthday gift. Saffi told you, didn't she. ...Thank you. Really."],
+	"Saffi": ["[happy] I'm usually the one throwing the party. This is a lovely change. Thank you."],
+	"Kit": ["[happy] For my birthday?! Uncle Rusk always gives the best present. Not this year!"],
+	"Ix'ali": ["[happy] A gift on my hatching day! Zaa'sh give blades, you know. This is good too. Almost as good."],
+	"Ooma": ["[happy] A present for old Ooma? This one I'll not sell. Probably."],
+	"Artie": ["[happy] You remembered? I stopped counting once the birthdays turned into centuries. Guess I start again."],
+	"Stu": ["[love] A birthday present! For me! Nobody's ever... Don't look. I'm fine. I'm crying, but I'm fine."],
+	"Eshu": ["[happy] A parcel, addressed to me? I only ever carry these. Thank you."],
+	"Ana": ["[surprised] For me? ...Nobody's done that since Ivan, and all he ever gave me was knives. Thank you."],
+	"Wren": ["[happy] For me? Huh. It's going in the map case. That's the highest honour I've got."],
+	"Tav'rin": ["[happy] A birthday gift! Moro gives me socks. Every year. This isn't socks! Thank you!"],
+	"Okko": ["Mm. A gift. Thank you. It'll go on the mantel, next to the spoon."],
+	"Moro": ["[happy] ...Hm. Thank you. Sit a while. Tea's on me today."],
+	"Garo": ["[happy] Seventy-odd of these, and you're the first off-worlder to remember. Hmph. Don't make a habit of it. ...Do."],
+	"Ilvessa": ["[happy] We stopped marking birthdays in the storm years. Too many empty chairs. Thank you for starting them again."],
+	"Corvin": ["[happy] A gift? For me? I'm usually the one wrapping them. You've done a lovely job. Truly."],
+}
+
 
 static func _in(item: String, entries: Array, items: Dictionary) -> bool:
 	for e in entries:

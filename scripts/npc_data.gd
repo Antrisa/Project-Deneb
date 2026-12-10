@@ -354,20 +354,22 @@ const PEOPLE = {
 			"[angry] Do not call it 'just a spear'. It has a balance point. It has a history. It has a name, which I will not tell you.",
 		],
 	},
-	# Wave 1 and 2 arrivals (21 Nov). Their lines are Claude placeholders for Zachary to replace.
+	# Wave 1 and 2 arrivals (21 Nov; polished 10 Dec with Zachary). Artie doesn't know what happened to him at first.
 	"Artie": {
 		"id": "artie",
 		"pitch": 1.0,
 		"first": [
-			"[surprised] Whoa. Okay. You're the one who towed me in? Arthur Vance. Artie. Thank you. I think.",
-			"Last thing I remember is the highway home from a troop campout in Minnesota. Then a light. Then nothing.",
-			"[sad] They tell me it's been centuries. Nobody's sure how many. That's a lot of missed birthdays.",
+			"[surprised] Whoa. Okay. Hi. You're the one who towed me in? Arthur Vance. Artie. Thank you. I think.",
+			"Last thing I remember, I was driving home from a troop campout in Minnesota. Then I woke up here. Nobody can tell me what happened in between.",
+			"[sad] Maren says it's been a long time. She won't say how long. I'm starting to think she doesn't know either.",
 		],
 		"repeat": [
-			"The stars are all in the wrong places. I keep looking for the Big Dipper anyway.",
-			"[happy] Maren says I can walk as far as the lounge now. Baby steps. Literally.",
-			"Do they still have canoes? Anywhere? Asking for me.",
-			"[sad] I keep waking up expecting snow.",
+			"I keep looking up for the Big Dipper. It's out there somewhere. It's just pointed at somebody else now.",
+			"[happy] Maren cleared me to walk as far as the lounge. Last week I was cargo. I'll take it.",
+			"Does anybody still make canoes? No reason. I'd just like to know one's out there.",
+			"[sad] Every morning I wake up expecting snow on the windshield. Then I remember I don't have a windshield.",
+			"My scouts would have loved this place. They'd have broken half of it, but they'd have loved it.",
+			"[surprised] I went to sleep in a truck and woke up in a pod. There's a story in between. I'd really like to read it.",
 		],
 	},
 	"Stu": {
@@ -375,28 +377,32 @@ const PEOPLE = {
 		"pitch": 1.5,
 		"first": [
 			"[surprised] Ah! Don't shoot! I'm not cargo! Well. I was cargo. Briefly. By choice.",
-			"Stu. Stowaway Stu, people call me, which is fair. I came in on the transport, in a hydroponics crate.",
-			"[happy] Is it true there's going to be a hotel here? Hotels need someone to carry the bags. I carry bags beautifully.",
+			"Stu. Stowaway Stu, they call me, which is fair. I came in on the visitor transport, curled up in a hydroponics crate.",
+			"[happy] Is it true there's going to be a hotel? Hotels need someone to carry the bags. I carry bags beautifully.",
 		],
 		"repeat": [
-			"[happy] I've counted the luggage carts. There's one. We're going to need more luggage carts.",
-			"Sara says I'm provisionally welcome. I'm going to frame that.",
-			"The crate smelled of lettuce. I still smell of lettuce. Nobody has said so. Thank you all.",
-			"[love] A lobby! With a desk! Do you know what I could do with a desk?",
+			"[happy] I've counted the luggage carts. There's one. We are going to need more luggage carts.",
+			"Sara says I'm 'provisionally welcome'. I'm going to have it framed.",
+			"The crate smelled of lettuce. I still smell of lettuce. Nobody has said so. Thank you, all of you.",
+			"[love] A lobby! With a desk! Do you know what I could do with a desk? Neither do I. I can't wait to find out.",
+			"Bram says a Moogli should be selling, not carrying. [happy] I am selling. I'm selling the joy of having your bags carried.",
+			"@work Always greet a guest by name. If you don't know their name, greet the bags. The bags never mind.",
 		],
 	},
 	"Eshu": {
 		"id": "tally",
 		"pitch": 1.6,
 		"first": [
-			"[happy] Eshu, of the Post and Privateer Dispatch. Mail, cargo, and the odd bounty. Four hands, no waiting.",
-			"The lanes are open again now the Chernobog have lost their head. Somebody has to carry the post.",
-			"I'll be posting contracts soon. Capture jobs, mostly: bring the ship back with the hull still on.",
+			"[happy] Eshu, of the Post and Privateer Dispatch. Letters, parcels, and now and then a bounty. Sign here. And here. And here, with your other hand.",
+			"With the Rabble gone the lanes are open again, and somebody has to carry the post. I volunteered before anyone could stop me.",
+			"I'll be posting contracts soon. Capture jobs, mostly: bring the ship back with the hull still on. The hull is where the money is.",
 		],
 		"repeat": [
 			"@work Two sacks of letters for one small station. Somebody out there misses you lot.",
-			"[angry] What's left of the Chernobog hit a mail skiff last week. Bad for business, worse for the post.",
-			"Courier's rule: never ask what's in the parcel. Bounty hunter's rule: always ask. I've done both jobs.",
+			"[angry] What's left of the Chernobog hit a mail skiff last week. Robbing a ship is business. Robbing the post is just rude.",
+			"Courier's rule: never ask what's in the parcel. Bounty hunter's rule: always ask. I've worked both sides of that.",
+			"I keep a contact in every empire and a kettle for each of them. They don't all take the same tea.",
+			"[happy] A Collective grandmother just sent her grandson forty-one socks. Forty-one. I didn't ask. I respect it.",
 		],
 	},
 	"Ana": {
@@ -404,30 +410,33 @@ const PEOPLE = {
 		"pitch": 1.15,
 		"first": [
 			"[angry] Don't look at me like that. I know whose sister I am.",
-			"Ana. I navigated for the Chernobog since I was fourteen. Ivan's crew turned my own guns on me. They always said I was soft.",
-			"[sad] You pulled me out anyway. I haven't decided what that makes you yet.",
+			"Ana. I navigated for the Chernobog from fourteen. Never fired on a transport, not once. My crew called that weak. Then they turned my own turrets on me.",
+			"[sad] You pulled me out anyway. I haven't worked out what that makes you yet.",
 		],
 		"repeat": [
-			"Garrick watches me like I'm about to steal the station. Fair enough.",
-			"[sad] Ivan was always going to go down with something. I just thought it would be later.",
+			"Garrick walks past my door twice a night. He thinks I don't count. I count.",
+			"[sad] Ivan was always going to go down with a ship. I only ever asked him to pick a slow one.",
 			"Your ship pulls left on a hard burn. Tell Freya. Or don't. I'm not your navigator.",
+			"Every chart I own has the old Chernobog safe routes marked in red. I keep meaning to rub them out.",
+			"[happy] Rusk put a glass in front of me last night before I'd asked for one. Don't make it a thing.",
 		],
 	},
-	# ---- Everlight Falls (29 Nov): the villagers of the twilight planet. Claude's placeholder lines from
-	# docs/echo-landing-everlight-cast, for Zachary to replace. They live on the planet, not the station.
+	# ---- Everlight Falls (29 Nov; polished 10 Dec): the villagers of the twilight planet, from
+	# docs/echo-landing-everlight-cast. They live on the planet, not the station.
 	"Wren": {
 		"id": "wren",
 		"pitch": 1.25,
 		"first": [
-			"You came down on the old pad? Huh. I'd drawn it as \"probably collapsed\". Guess I fix that.",
-			"Wren. I walk, I draw what I walk. Every path in the twilight band is in this case.",
+			"You came down on the old pad? Huh. I had it drawn as 'probably collapsed'. Guess I'm fixing that.",
+			"Wren. I walk, and I draw what I walk. Every path in the twilight band is in this case. Most of them twice.",
 			"[happy] If you can keep up, I'll show you the good ones. If you can't, I'll still wave.",
 		],
 		"repeat": [
-			"@tidelight The light never quite moves here. You learn to read the shadows instead of the clock.",
+			"@tidelight The light never really moves here. You learn to read the shadows instead of a clock.",
 			"Garo says my maps of Nightfall are wrong. Garo hasn't been past the split cedar in ten years.",
-			"[happy] Sun-lilies only open on Flower Hill. Something about the angle. I've tried three theories.",
-			"@tidelight East of here the map just stops. I keep a blank page for it.",
+			"[happy] Sun-lilies only open on Flower Hill. Something about the angle of the light. I'm on my fourth theory.",
+			"@tidelight East of here the map just stops. I keep a blank page for it. It's my favourite page.",
+			"Standing still makes me itchy. Not literally. Mostly not literally.",
 		],
 	},
 	"Tav'rin": {
@@ -435,14 +444,15 @@ const PEOPLE = {
 		"pitch": 0.95,
 		"first": [
 			"Halt, off-worlder! ...Sorry. I've been practising that. Tav'rin. Hunter. Mostly.",
-			"[happy] See this spear? Made it myself. From a ship strut. Very deadly. Don't touch the head.",
+			"[happy] See this spear? Made it myself, out of a ship strut. Extremely deadly. Don't touch the pointy end. It's loose.",
 			"Moro says I'm not allowed in Nightfall. Moro says a lot of things.",
 		],
 		"repeat": [
 			"I tracked a shade crawler for an hour this morning. It was a leaf. A very sneaky leaf.",
-			"Real Zaa'sh hunters can hear a stalker breathe. I'm working up to that.",
-			"[sad] Moro found me in a cargo pod. An egg in a box. Not much of a hunter's story, is it.",
+			"Real Zaa'sh hunters can hear a stalker breathing. I'm working up to it. I can hear Moro breathing. That's a start.",
+			"[sad] Moro found me in a cargo pod. An egg in a crate. Not much of a hunter's story, is it.",
 			"Garo got his scars in Nightfall. I want scars. Small ones. Tasteful.",
+			"Everyone knows machines can't think. That's what the Zaa'sh say, anyway. [surprised] ...Does yours talk back?",
 		],
 	},
 	"Okko": {
@@ -450,13 +460,14 @@ const PEOPLE = {
 		"pitch": 0.6,
 		"first": [
 			"Mm. A new face. Okko. I run the saw shed, east along the trail.",
-			"Axes, planks, duskwood. Bring me logs and I'll pay fair. Measure four times, cut once.",
+			"Axes, planks, duskwood. Bring me logs and I'll pay you fair. Measure four times. Cut once.",
 		],
 		"repeat": [
 			"Four arms, two axes. People ask why not four axes. Because I'm not showing off. Much.",
-			"Duskwood grows slow in the half-light. You cut one, you plant two.",
-			"@work [happy] Smell that? Fresh cedar. Best smell on this planet.",
+			"Duskwood grows slow in the half-light. You cut one, you plant two. That's the deal with the forest.",
+			"@work [happy] Smell that? Fresh cedar. Best smell on this planet. Second best is tea.",
 			"There's one tree by the ravine I won't cut. Don't ask me why yet.",
+			"Sawdust gets in everything. My bed. My tea. I've stopped minding. Call it seasoning.",
 		],
 	},
 	"Moro": {
@@ -464,27 +475,30 @@ const PEOPLE = {
 		"pitch": 0.7,
 		"first": [
 			"...Hm. Off-worlder. Moro. Fish, tea, bait. The bar by the water's mine.",
-			"If you see a young Zaa'sh with a big spear heading east, tell me. Please.",
+			"If you see a young Zaa'sh with a big spear heading east, tell me. ...Please.",
 		],
 		"repeat": [
-			"@work Stream's running slow today. Fish don't mind. I don't either.",
+			"@work Stream's running slow today. Fish don't mind. Neither do I.",
 			"@work Tea's hot. Sit if you want. Talk if you want. Either's fine.",
 			"[sad] Tav'rin thinks I don't know where he goes. I know.",
+			"Patience is most of fishing. The rest is bait. Mostly bait, if I'm honest.",
+			"[happy] Boy cast his line into a tree yesterday. Caught the tree, too. Proud of him.",
 		],
 	},
 	"Garo": {
 		"id": "garo",
 		"pitch": 0.75,
 		"first": [
-			"Stop. Stop right there. You've the look of someone who'll walk into Nightfall. Don't.",
-			"Garo. First one in, only one out, back when the storm was fresh. Ask me about the crystal some time.",
-			"[angry] Ha! You won't listen. They never do. Fine. Take a lamp.",
+			"Stop. Right there. You've the look of someone who'll walk into Nightfall. Don't.",
+			"Garo. First into that forest when the storm was fresh, and the only one who walked back out. Ask me about the crystal. Not today. Some day.",
+			"[angry] Ha! You'll go anyway. They always do. Fine. Take a lamp, and keep it lit.",
 		],
 		"repeat": [
-			"Crawlers come at the light's edge. Stalkers wait in the hollows. The hound... the hound just waits.",
-			"This eye? Clouded the night I heard it. The crystal. It listened back.",
-			"Wren's maps are pretty. They're also wrong. Nightfall moves.",
-			"[happy] Bring me shade silk and I'll teach you something worth knowing.",
+			"Crawlers come at the edge of the light. Stalkers wait in the hollows. And the hound... the hound just waits.",
+			"This eye went cloudy the night I heard the crystal. I listened to it, and it listened back.",
+			"Wren's maps are lovely. Every line's in the right place, for about a week. Nightfall moves.",
+			"[happy] Bring me shade silk and I'll teach you something worth knowing. Bring me tea and I'll talk about it for hours.",
+			"@tidelight Keep lamps along the paths. The dark keeps to the trees as long as we keep to the light.",
 		],
 	},
 	"Ilvessa": {
@@ -492,14 +506,15 @@ const PEOPLE = {
 		"pitch": 0.9,
 		"first": [
 			"You followed the beacon. Then it was worth every climb.",
-			"I am Ilvessa. I speak for the settlers of Everlight Falls, those of us who are left.",
+			"I am Ilvessa. I speak for the settlers of Everlight Falls, or for those of us who are left.",
 			"We kept out of sight through the storm years. That ends today. Be welcome here.",
 		],
 		"repeat": [
-			"I climbed that mast every week for nine years. My knees remember every rung.",
-			"If the village needs something, it goes on the board by my door. You may help, if you like.",
-			"[sad] There were more of us when we landed. I keep their names. Someday I'll tell you them.",
-			"The Collective will want a report. I have been writing it for nine years.",
+			"I climbed that mast every week for nine years. My knees remember every rung, and complain about each one.",
+			"If the village needs something, it goes on the board by my door. Help if you like. We will notice if you do.",
+			"[sad] There were more of us when we landed. I keep their names. Someday I will tell you them.",
+			"The Collective will want a report. I have been writing it for nine years. It is very thorough.",
+			"[happy] Corvin wants a sign for his stall that lights up. I have told him we are not that sort of village. Yet.",
 		],
 	},
 	"Corvin": {
@@ -507,43 +522,45 @@ const PEOPLE = {
 		"pitch": 1.1,
 		"first": [
 			"[happy] A customer! An off-world customer! Corvin, at your service. Everything here is made on Everlight.",
-			"Duskwood furniture, glow-moss lamps, pressed flowers. Nothing shipped in. That's the whole point.",
+			"Duskwood furniture, glow-moss lamps, pressed flowers. Nothing shipped in. That's rather the point.",
 		],
 		"repeat": [
-			"The stall's open every day but Sunday. Sunday I count. Then I count again.",
-			"[happy] I've a piece from Nightfall this week. Garo says it's cursed. Garo says that about everything.",
+			"The stall's open every day but Sunday. On Sunday I count. Then I count again.",
+			"[happy] I've a piece from Nightfall this week. Garo says it's cursed. Garo says that about everything, soup included.",
 			"Okko's timber, Wren's maps, Moro's tea. I just make them look good on a shelf.",
+			"Never sell what you wouldn't keep, that's my rule. [sad] It does make letting things go rather hard.",
+			"@tidelight A good shop is mostly listening. People will tell you what they want, if you let them talk long enough.",
 		],
 	},
 }
 
 # Things you can look at. Name must match the name in tools/build.py THINGS.
-# Goodbyes (21 Nov): what each resident says the first time you talk to them after the ship is finished and
-# before the first flight. Claude placeholders for Zachary to replace. Anyone not listed says FAREWELL_ANYONE.
+# Goodbyes (21 Nov; polished 10 Dec): what each resident says the first time you talk to them after the ship is
+# finished and before the first flight. Anyone not listed says FAREWELL_ANYONE.
 const FAREWELLS = {
-	"Sara": ["[sad] Tikka tells me your ship is whole. So this is goodbye, then.",
-		"I am glad it was here you woke up. Fly carefully, and write, if anyone out there still carries mail."],
+	"Sara": ["[sad] Tikka tells me your ship is whole. I had already guessed from the way she hums.",
+		"I am glad it was here you woke. Fly carefully, and write, if anyone out there still carries the post."],
 	"Tikka": ["Your drive is one drive again. I checked it twice. Then a third time, because I like you.",
-		"[sad] Launch control is in the bay booth. Don't make me fix her twice."],
+		"[sad] Launch control is in the bay booth. Don't make me put her back together twice."],
 	"Freya": ["[sad] So you're really going? Huh. She was good practice. You were... all right company.",
-		"[happy] Come to the bay when you're ready. I'll open the doors myself."],
-	"Jasper": ["[sad] You are leaving before I have butter? Tragic.",
+		"[happy] Come down to the bay when you're ready. I'll open the doors myself. Dad would have."],
+	"Jasper": ["[sad] You are leaving before I have found butter? Tragic. A tragedy in one act.",
 		"[happy] When you are somewhere with real butter, think of me. Then send some."],
 	"Evarra": ["Leaving already? The one corner of the dome that grows was just getting used to you.",
 		"Eat something green when you can. Safe travels."],
 	"Job": ["[sad] Headin' out, cher? Figured. Ain't many stay.",
-		"You ever come back this way, me and my drill'll still be diggin'."],
+		"You ever come back this way, me and my drill'll still be down there diggin'."],
 	"Maren": ["Medically, you're cleared to fly. Try to stay that way.",
-		"[sad] Stitches don't travel well. Neither do pilots."],
+		"[sad] Stitches don't travel well. Neither do pilots. Come back in one piece."],
 	"Quill": ["[sad] I hope wherever you're going has a proper medbay. Ours is... ours.",
-		"Take care of yourself out there."],
+		"Take care of yourself out there. I mean it. I'm writing it down so you can't say I didn't."],
 	"Bram": ["[happy] Leaving! The first-week feeling never wore off, I see.",
-		"If you find salvage out there with no owner, you know where I am."],
+		"If you find salvage out there with nobody attached to it, you know where I am."],
 	"Vzz'ket": ["You leave with the tunnels half cleared. The tunnels will wait.",
 		"Fly the way you fight. Straight at it."],
-	"Ix'ali": ["Your guard has improved. Keep it up, out there.", "Go well, {name}."],
+	"Ix'ali": ["Your guard has improved. Keep it up out there. Up. Like I showed you.", "Go well, {name}."],
 	"Garrick": ["Clear skies. If you see Chernobog markings out there, run first and be brave later."],
-	"Rusk": ["[happy] Off, are you? One for the road, on the house. Don't tell anyone, it'll ruin me."],
+	"Rusk": ["[happy] Off, are you? One for the road, on the house. Don't tell anyone. It'll ruin me."],
 	"Zaas": ["Out to the stars, then. I'd have liked to show you the sea, if we ever find it.", "Safe travels."],
 	"Sesska": ["Tikka has been humming at your drive for days. She will miss it. And you, I think.", "Safe travels."],
 }

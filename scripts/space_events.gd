@@ -69,278 +69,278 @@ const EVENTS := {
 				{"text": "They don't chase. They do take a few shots.", "effects": ["-2 hull"]}]},
 		],
 	},
-	# Placeholders for normal runs (Claude, 22 Nov), in the template's shape; Zachary's own events replace or join
+	# Normal-run events (Claude, 22 Nov; polished 10 Dec), in the template's shape; Zachary's own events replace or join
 	# them. Readable copy: claude/echo-landing-space-events.md in the Project.
 	"tumbling_cache": {
 		"kind": "beacon", "zones": ["any"], "rings": [1, 2],
 		"title": "Tumbling supply cache",
-		"text": "A supply crate tumbles end over end, its beacon still blinking. The seal is Terran; the scorch marks around the lock are not.",
+		"text": "A supply crate tumbles end over end, its beacon still blinking patiently. The seal is Terran Navy. The scorch marks around the lock are not.",
 		"choices": [
 			{"text": "Grab it with the docking clamp.", "outcomes": [
-				{"chance": 70, "text": "It comes aboard clean. Fuel cells and a missile, packed in foam.", "effects": ["+1 fuel", "+1 missiles"]},
-				{"chance": 30, "text": "Someone rigged the lock. It goes off against your hull.", "effects": ["-2 hull"]},
+				{"chance": 70, "text": "It comes aboard clean. Inside, packed in foam like eggs: fuel cells and a missile.", "effects": ["+1 fuel", "+1 missiles"]},
+				{"chance": 30, "text": "Someone rigged the lock before they gave up on it. It goes off against your hull.", "effects": ["-2 hull"]},
 			]},
 			{"text": "Send the drone to open it out there.", "needs": "drone", "outcomes": [
-				{"text": "The drone finds the tripwire, snips it, and brings the contents home.", "effects": ["+1 fuel", "+1 missiles", "+1 drone parts"]},
+				{"text": "The drone finds the tripwire, snips it with great care, and tows the contents home.", "effects": ["+1 fuel", "+1 missiles", "+1 drone parts"]},
 			]},
 			{"text": "Leave it spinning.", "outcomes": [
-				{"text": "Somebody else's problem.", "effects": ["nothing"]},
+				{"text": "It tumbles on, blinking. Somebody else's problem.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"looping_beacon": {
 		"kind": "beacon", "zones": ["any"], "rings": [1, 5],
 		"title": "Old navigation beacon",
-		"text": "A pre-war Terran beacon, still looping the same message: a docking schedule for a station that hasn't existed for forty years.",
+		"text": "A pre-war Terran nav beacon, its paint long gone, still reading out the docking schedule for a station that hasn't existed in forty years. Berth 6 is running late. Berth 6 has been running late for a very long time.",
 		"choices": [
 			{"text": "Pull its power cell.", "outcomes": [
-				{"chance": 75, "text": "The cell is old but full.", "effects": ["+1 fuel"]},
-				{"chance": 25, "text": "Pulling it trips a distress call on every channel. Something answers.", "effects": ["+1 fuel", "fight: rabble_cutter"]},
+				{"chance": 75, "text": "The cell is old, but it was built to outlast its station, and it has.", "effects": ["+1 fuel"]},
+				{"chance": 25, "text": "The beacon dies mid-sentence, and a dead-man's alarm goes out on every channel. A Chernobog cutter was closer than you thought.", "effects": ["+1 fuel", "fight: rabble_cutter"]},
 			]},
 			{"text": "Copy its archive before you go.", "outcomes": [
-				{"chance": 50, "text": "Mostly schedules. One file is a survey of a sector nobody charts any more.", "effects": ["reveal: old survey site"]},
-				{"chance": 50, "text": "Mostly schedules. Tar'Besh might like the old station crest on the casing.", "effects": ["relic: Station crest plate"]},
+				{"chance": 50, "text": "Schedules, mostly. Buried under them, a survey of a sector nobody charts any more.", "effects": ["reveal: old survey site"]},
+				{"chance": 50, "text": "Schedules, mostly. But the casing has the old station's crest stamped in it, and Tar'Besh will want that.", "effects": ["relic: Station crest plate"]},
 			]},
 			{"text": "Leave it singing.", "outcomes": [
-				{"text": "You let it keep its schedule.", "effects": ["nothing"]},
+				{"text": "Somebody, somewhere, might still be waiting on berth 6. You let it keep the schedule.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"escort_job": {
 		"kind": "beacon", "zones": ["Terran"], "rings": [1, 3],
 		"title": "A freighter wants an escort",
-		"text": "A Terran ore hauler hails you. \"Pirates have been picking off haulers on this lane. Ride with us to the next beacon and the company pays.\"",
+		"text": "A Terran ore hauler hails you, her captain chewing something. \"Pirates have been picking haulers off this lane. Ride with us to the next beacon and the company pays. Eventually.\"",
 		"choices": [
 			{"text": "Take the job.", "outcomes": [
-				{"chance": 60, "text": "A quiet run. The company pays on arrival, and the captain throws in a crate of plating.", "effects": ["+45 Scrip", "item: hull_plate x1"]},
-				{"chance": 40, "text": "Halfway there, a Chernobog cutter drops out of fold right on top of you.", "effects": ["+20 Scrip", "fight: rabble_cutter"]},
+				{"chance": 60, "text": "A quiet run. The company pays on arrival, to everyone's surprise, and the captain throws in a crate of plating.", "effects": ["+45 Scrip", "item: hull_plate x1"]},
+				{"chance": 40, "text": "Halfway there, a Chernobog cutter drops out of fold right on top of you. The hauler accelerates away with impressive speed.", "effects": ["+20 Scrip", "fight: rabble_cutter"]},
 			]},
 			{"text": "Ask for the pay up front.", "outcomes": [
-				{"text": "The captain laughs, then pays half. You fly the lane. Nothing happens.", "effects": ["+25 Scrip"]},
+				{"text": "The captain laughs, then pays half. You fly the lane. Nothing happens. You feel slightly cheated by that.", "effects": ["+25 Scrip"]},
 			]},
 			{"text": "Turn it down.", "outcomes": [
-				{"text": "They grumble and carry on alone.", "effects": ["nothing"]},
+				{"text": "They grumble something about kids these days and carry on alone.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"stolen_fighter": {
 		"kind": "beacon", "zones": ["Terran"], "rings": [2, 4],
 		"title": "A patrol with questions",
-		"text": "\"Pilot, your fighter matches one reported scrapped twenty years ago. Explain that.\" The Terran patrol's guns are already warm.",
+		"text": "\"Pilot, your ship matches one reported scrapped twenty years ago. Explain that.\" The Terran patrol's guns are already warm.",
 		"choices": [
 			{"text": "Send them the Landing's repair records.", "outcomes": [
-				{"chance": 70, "text": "S.A.R.A.'s paperwork is immaculate. They apologise, stiffly.", "effects": ["nothing"]},
-				{"chance": 30, "text": "The records only make them more suspicious.", "effects": ["fight: terran_patrol"]},
+				{"chance": 70, "text": "S.A.R.A.'s paperwork is immaculate, cross-referenced and very slightly smug. They apologise, stiffly.", "effects": ["nothing"]},
+				{"chance": 30, "text": "The records are too good. Nobody's paperwork is that good. They open fire.", "effects": ["fight: terran_patrol"]},
 			]},
 			{"text": "Pay the \"re-registration fee\".", "needs": "30 Scrip", "outcomes": [
-				{"text": "It is not a real fee. It works anyway.", "effects": ["-30 Scrip"]},
+				{"text": "It is not a real fee. It works anyway. It usually does.", "effects": ["-30 Scrip"]},
 			]},
 			{"text": "Run.", "outcomes": [
-				{"text": "They fire twice and don't follow.", "effects": ["-2 hull"]},
+				{"text": "They fire twice, mostly for the report, and don't follow.", "effects": ["-2 hull"]},
 			]},
 		],
 	},
 	"duel_challenge": {
 		"kind": "beacon", "zones": ["Zaa'sh"], "rings": [2, 4],
 		"title": "A duellist's challenge",
-		"text": "A Zaa'sh skiff turns broadside and rings its bell three times: a challenge. Its pilot bows on your screen, waiting.",
+		"text": "A Zaa'sh skiff turns broadside and rings its bell three times: a formal challenge. On your screen, its pilot bows and waits, perfectly still.",
 		"choices": [
 			{"text": "Accept the duel.", "outcomes": [
-				{"text": "The pilot bows again, lower, and opens fire.", "effects": ["fight: zaash_skiff"]},
+				{"text": "The pilot bows again, lower, and opens fire. It is the politest anyone has ever tried to kill you.", "effects": ["fight: zaash_skiff"]},
 			]},
 			{"text": "Bow and decline.", "outcomes": [
-				{"chance": 70, "text": "A long look. Then a nod. Declining honestly is allowed.", "effects": ["nothing"]},
-				{"chance": 30, "text": "They take it as an insult and demand a shrine tithe for the slight.", "effects": ["-15 Scrip"]},
+				{"chance": 70, "text": "A long look. Then a nod. An honest refusal is no shame among the Zaa'sh.", "effects": ["nothing"]},
+				{"chance": 30, "text": "They take it as an insult, and an insult has a price: a tithe for their shrine.", "effects": ["-15 Scrip"]},
 			]},
 			{"text": "Offer quartz as a gift instead.", "needs": "item: quartz", "outcomes": [
-				{"text": "The pilot accepts with both claws and gives you a bell from their mast.", "effects": ["item: quartz x-1", "relic: Duellist's bell"]},
+				{"text": "The pilot accepts it in both claws, then unhooks a bell from their own mast and sends it across.", "effects": ["item: quartz x-1", "relic: Duellist's bell"]},
 			]},
 		],
 	},
 	"prayer_buoy": {
 		"kind": "beacon", "zones": ["Zaa'sh"], "rings": [1, 3],
 		"title": "A prayer buoy",
-		"text": "A Zaa'sh prayer buoy hangs in the dark, hung with bells and small offerings: coins, bright wire, a carved tooth.",
+		"text": "A Zaa'sh prayer buoy hangs in the dark, strung with bells and small offerings: coins, bright wire, a carved tooth. The bells move, though there is nothing out here to move them.",
 		"choices": [
 			{"text": "Leave an offering.", "needs": "10 Scrip", "outcomes": [
-				{"text": "Nothing happens. You feel slightly better about the next fight.", "effects": ["-10 Scrip", "+2 hull"]},
+				{"text": "Nothing happens. Then your crew finds a hull breach they missed, and patches it. Coincidence, probably.", "effects": ["-10 Scrip", "+2 hull"]},
 			]},
 			{"text": "Take the coins.", "outcomes": [
-				{"chance": 50, "text": "Nobody sees.", "effects": ["+30 Scrip"]},
-				{"chance": 50, "text": "A pilgrim skiff was waiting behind the moon.", "effects": ["+30 Scrip", "fight: zaash_skiff"]},
+				{"chance": 50, "text": "Nobody sees. The bells keep ringing anyway.", "effects": ["+30 Scrip"]},
+				{"chance": 50, "text": "A pilgrim skiff was waiting behind the moon. The pilgrim is not in a forgiving mood.", "effects": ["+30 Scrip", "fight: zaash_skiff"]},
 			]},
 			{"text": "Ring the bell and go.", "outcomes": [
-				{"text": "It rings for a long time after you leave.", "effects": ["nothing"]},
+				{"text": "It rings for a long time after you leave. Longer than it should.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"refugee_convoy": {
 		"kind": "distress", "zones": ["Collective"], "rings": [1, 3],
 		"title": "Distress signal: refugee convoy",
-		"text": "Six mismatched Collective hulls, lashed together. \"Our air scrubbers are failing. Anything you can spare.\" Children's drawings are taped inside the viewports.",
+		"text": "Six mismatched Collective hulls, lashed together with cable. \"Our air scrubbers are failing. Anything you can spare.\" Children's drawings are taped inside the viewports, facing out.",
 		"choices": [
 			{"text": "Send the drone over to fix their scrubbers.", "needs": "drone", "outcomes": [
-				{"text": "The drone rebuilds two scrubbers from parts of a third. The convoy's engineer sends back what they can spare.", "effects": ["+2 drone parts", "+10 Scrip"]},
+				{"text": "The drone rebuilds two scrubbers out of a third. The convoy's engineer sends back what they can spare, which isn't much, and a drawing of your ship.", "effects": ["+2 drone parts", "+10 Scrip"]},
 			]},
 			{"text": "Give them a fuel cell.", "outcomes": [
-				{"text": "They'll make the next station now. An old woman sends a carved charm across.", "effects": ["-1 fuel", "relic: Convoy charm"]},
+				{"text": "They'll make the next station now. An old woman sends a carved charm across and won't take it back.", "effects": ["-1 fuel", "relic: Convoy charm"]},
 			]},
 			{"text": "Sell them a fuel cell.", "outcomes": [
 				{"text": "They pay. They don't look at you while they do it.", "effects": ["-1 fuel", "+35 Scrip"]},
 			]},
 			{"text": "Leave.", "outcomes": [
-				{"text": "You log their position for a Terran patrol.", "effects": ["nothing"]},
+				{"text": "You log their position for the next Terran patrol, and try not to look at the drawings.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"smugglers": {
 		"kind": "beacon", "zones": ["Collective"], "rings": [2, 4],
 		"title": "Smugglers' offer",
-		"text": "A Collective freighter with its transponder off. \"Missiles, cheap, no questions. Military surplus.\"",
+		"text": "A Collective freighter with its transponder off and its cargo doors open. \"Missiles, cheap, no questions. Military surplus. Very surplus.\"",
 		"choices": [
 			{"text": "Buy a rack of missiles.", "needs": "30 Scrip", "outcomes": [
-				{"chance": 80, "text": "Real missiles. Probably stolen.", "effects": ["-30 Scrip", "+3 missiles"]},
-				{"chance": 20, "text": "Painted pipes. They're already gone.", "effects": ["-30 Scrip"]},
+				{"chance": 80, "text": "Real missiles. Almost certainly stolen. Definitely real.", "effects": ["-30 Scrip", "+3 missiles"]},
+				{"chance": 20, "text": "Painted pipes, with fins glued on. By the time you check, they're already gone.", "effects": ["-30 Scrip"]},
 			]},
 			{"text": "Report them to the Terran patrol.", "outcomes": [
-				{"chance": 60, "text": "The patrol picks them up an hour later and sends you the bounty.", "effects": ["+25 Scrip"]},
-				{"chance": 40, "text": "They hear you make the call.", "effects": ["fight: collective_freighter"]},
+				{"chance": 60, "text": "The patrol picks them up an hour later and sends you the bounty, with a form to fill in.", "effects": ["+25 Scrip"]},
+				{"chance": 40, "text": "They were listening on the patrol band. They hear you make the call.", "effects": ["fight: collective_freighter"]},
 			]},
 			{"text": "Ignore them.", "outcomes": [
-				{"text": "Not your business.", "effects": ["nothing"]},
+				{"text": "Not your business. Not your missiles either.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"toll_gate": {
 		"kind": "beacon", "zones": ["Reach"], "rings": [2, 5],
 		"title": "Chernobog toll",
-		"text": "Two Chernobog cutters block the lane, guns out. \"Toll's forty. Or we take it off your hull.\"",
+		"text": "Two Chernobog cutters block the lane, guns out. \"Ivan's dead, but the toll isn't. Forty. Or we take it off your hull.\"",
 		"choices": [
 			{"text": "Pay the toll.", "needs": "40 Scrip", "outcomes": [
-				{"text": "They wave you through, laughing.", "effects": ["-40 Scrip"]},
+				{"text": "They wave you through, laughing, and argue over the split before you've jumped.", "effects": ["-40 Scrip"]},
 			]},
 			{"text": "Bluff: claim you're with the Nest.", "outcomes": [
-				{"chance": 50, "text": "They believe you, and even apologise.", "effects": ["nothing"]},
+				{"chance": 50, "text": "They believe you. One of them even apologises, then asks you not to tell anyone he apologised.", "effects": ["nothing"]},
 				{"chance": 50, "text": "\"The Nest doesn't fly Terran junk.\"", "effects": ["fight: rabble_cutter"]},
 			]},
 			{"text": "Refuse.", "outcomes": [
-				{"text": "They take it off your hull.", "effects": ["fight: zaash_skiff_rabble"]},
+				{"text": "They take it off your hull. Or try to.", "effects": ["fight: zaash_skiff_rabble"]},
 			]},
 		],
 	},
 	"captive_tow": {
 		"kind": "distress", "zones": ["Reach"], "rings": [3, 5],
 		"title": "A cargo pod on a tow line",
-		"text": "A Chernobog ship tows a sealed cargo pod. Something inside is knocking on the hull in a pattern: three short, three long, three short.",
+		"text": "A Chernobog ship tows a sealed cargo pod on a long line. Something inside is knocking on the hull in a pattern: three short, three long, three short.",
 		"choices": [
 			{"text": "Attack the Chernobog ship.", "outcomes": [
-				{"text": "They cut the pod loose and turn to fight.", "effects": ["fight: arachnay_weaver_rabble"]},
+				{"text": "They cut the pod loose and come about to fight.", "effects": ["fight: arachnay_weaver_rabble"]},
 			]},
 			{"text": "Have the drone cut the tow line quietly.", "needs": "drone", "outcomes": [
-				{"chance": 50, "text": "The pod drifts free and they never notice. The captives inside pay you with everything they have.", "effects": ["+40 Scrip", "+1 fuel"]},
-				{"chance": 50, "text": "The line sparks as it parts. They notice.", "effects": ["fight: arachnay_weaver_rabble"]},
+				{"chance": 50, "text": "The pod drifts free and they never notice. The people inside pay you with everything they have left, and won't hear otherwise.", "effects": ["+40 Scrip", "+1 fuel"]},
+				{"chance": 50, "text": "The line sparks as it parts. Bright, in the dark. They notice.", "effects": ["fight: arachnay_weaver_rabble"]},
 			]},
 			{"text": "Leave it.", "outcomes": [
-				{"text": "The knocking stops before you jump.", "effects": ["nothing"]},
+				{"text": "The knocking stops before you jump. You tell yourself it stopped because they gave up.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"pirate_market": {
 		"kind": "beacon", "zones": ["Reach"], "rings": [2, 5],
 		"title": "A pirate market",
-		"text": "A hollowed asteroid strung with lights. Chernobog pirates, Ervani couriers and a Moogli or two haggle under a sign that reads NO SHOOTING INSIDE.",
+		"text": "A hollowed asteroid strung with lights. Chernobog pirates, Ervani couriers and a Moogli or two haggle under a sign that reads NO SHOOTING INSIDE. It has been shot several times.",
 		"choices": [
 			{"text": "Buy hull plating.", "needs": "25 Scrip", "outcomes": [
-				{"text": "Stolen, but it's good plating.", "effects": ["-25 Scrip", "item: hull_plate x2"]},
+				{"text": "Stolen, but it's good plating. Someone has scratched the old owner's name off, mostly.", "effects": ["-25 Scrip", "item: hull_plate x2"]},
 			]},
 			{"text": "Sell a spare drone part.", "needs": "drone parts", "outcomes": [
-				{"text": "A Moogli tinkerer buys it for more than it's worth.", "effects": ["-1 drone parts", "+30 Scrip"]},
+				{"text": "A Moogli tinkerer buys it for more than it's worth, then tells you so, delighted.", "effects": ["-1 drone parts", "+30 Scrip"]},
 			]},
 			{"text": "Ask about the Nest.", "needs": "15 Scrip", "outcomes": [
-				{"text": "An Ervani courier, for a price, tells you where the Chernobog keep a stronghold.", "effects": ["-15 Scrip", "reveal: pirate stronghold"]},
+				{"text": "An Ervani courier takes the money, checks it twice, and tells you where the Chernobog keep a stronghold.", "effects": ["-15 Scrip", "reveal: pirate stronghold"]},
 			]},
 			{"text": "Leave before anyone remembers your face.", "outcomes": [
-				{"text": "Probably wise.", "effects": ["nothing"]},
+				{"text": "Probably wise. Someone at the back was already looking.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"moogli_spill": {
 		"kind": "distress", "zones": ["any"], "rings": [1, 3],
 		"title": "Distress signal: Moogli trader",
-		"text": "\"Help! Help, help! Our cargo racks came open and everything is floating away!\" A cloud of crates, fruit and very small hats drifts around a round Moogli ship.",
+		"text": "\"Help! Help, help! The cargo racks came open and everything is floating away!\" A cloud of crates, fruit and very small hats drifts around a round Moogli ship.",
 		"choices": [
 			{"text": "Send the drone to round it all up.", "needs": "drone", "outcomes": [
-				{"text": "The drone herds the crates back like a sheepdog. The Moogli insist on paying.", "effects": ["+40 Scrip"]},
+				{"text": "The drone herds the crates home like a sheepdog. The Moogli insist on paying, and on giving the drone a hat.", "effects": ["+40 Scrip"]},
 			]},
 			{"text": "Nudge crates back with your hull.", "outcomes": [
-				{"chance": 70, "text": "Slow work, but they're grateful.", "effects": ["+20 Scrip"]},
-				{"chance": 30, "text": "One crate held fireworks.", "effects": ["+20 Scrip", "-1 hull"]},
+				{"chance": 70, "text": "Slow, careful work, but they're grateful. Very grateful. They tell you so for some time.", "effects": ["+20 Scrip"]},
+				{"chance": 30, "text": "One crate held fireworks. It is a beautiful show. Your hull disagrees.", "effects": ["+20 Scrip", "-1 hull"]},
 			]},
 			{"text": "Leave them to it.", "outcomes": [
-				{"text": "They wave sadly. One waves a small hat.", "effects": ["nothing"]},
+				{"text": "They wave sadly as you go. One of them waves a small hat.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"garden_ship": {
 		"kind": "beacon", "zones": ["any"], "rings": [2, 4],
 		"title": "A Vuultam garden ship",
-		"text": "A Vuultam garden ship drifts by, its petals open to the starlight. Its gardener, all moss and long hair, invites you aboard for tea.",
+		"text": "A Vuultam garden ship drifts by, its petal-vanes open to the starlight. Its gardener, all moss and long hair, invites you aboard for tea.",
 		"choices": [
 			{"text": "Accept the tea.", "outcomes": [
-				{"text": "You leave rested, and the gardener's people have patched your hull while you sat.", "effects": ["+3 hull"]},
+				{"text": "The tea is green and very strong. While you drink it, the gardener's people quietly patch your hull.", "effects": ["+3 hull"]},
 			]},
 			{"text": "Trade a medpack for seeds.", "needs": "item: medpack", "outcomes": [
-				{"text": "Strange seeds, warm to the touch. Someone at the Landing will know what they are.", "effects": ["item: medpack x-1", "relic: Garden-ship seeds"]},
+				{"text": "A pouch of strange seeds, warm to the touch. Someone at the Landing will know what they are.", "effects": ["item: medpack x-1", "relic: Garden-ship seeds"]},
 			]},
 			{"text": "Ask the way.", "outcomes": [
-				{"text": "The gardener points you toward somewhere nobody else goes.", "effects": ["reveal: quiet sector"]},
+				{"text": "The gardener thinks for a long time, then points you toward somewhere nobody else goes.", "effects": ["reveal: quiet sector"]},
 			]},
 		],
 	},
 	"derelict": {
 		"kind": "beacon", "zones": ["any"], "rings": [3, 5],
 		"title": "A derelict on emergency power",
-		"text": "A Scyldar hull, dark except for a single blinking light. No answer on any channel.",
+		"text": "A Scyldar hull, dark except for a single blinking light. No answer on any channel. The airlock is open.",
 		"choices": [
 			{"text": "Send the drone inside.", "needs": "drone", "outcomes": [
-				{"chance": 60, "text": "Nobody aboard. The drone strips what it can carry.", "effects": ["+2 drone parts", "+1 fuel"]},
-				{"chance": 40, "text": "Somebody was aboard. Chernobog, waiting.", "effects": ["fight: scyldar_lantern_rabble"]},
+				{"chance": 60, "text": "Nobody aboard, and nobody for a long time. The drone strips what it can carry.", "effects": ["+2 drone parts", "+1 fuel"]},
+				{"chance": 40, "text": "Somebody was aboard. Chernobog, waiting in the dark for exactly this.", "effects": ["fight: scyldar_lantern_rabble"]},
 			]},
 			{"text": "Scan it from a distance.", "outcomes": [
-				{"text": "The blinking light is a beacon tag, worth something to its owners.", "effects": ["+20 Scrip"]},
+				{"text": "The blinking light is a salvage tag. Its owners will pay to know where their ship ended up.", "effects": ["+20 Scrip"]},
 			]},
 			{"text": "Leave it be.", "outcomes": [
-				{"text": "Some wrecks are better left alone.", "effects": ["nothing"]},
+				{"text": "Some wrecks are better left alone. You let this one keep blinking.", "effects": ["nothing"]},
 			]},
 		],
 	},
 	"solar_flare": {
 		"kind": "beacon", "zones": ["any"], "rings": [2, 5],
 		"title": "Solar flare",
-		"text": "The star here is restless. Your sensors scream a warning: a flare, seconds out.",
+		"text": "The star here is restless, mottled and boiling. Your sensors scream a warning: a flare, seconds out.",
 		"choices": [
 			{"text": "Burn hard for the edge of the system.", "outcomes": [
-				{"text": "You clear it, at the cost of fuel.", "effects": ["-1 fuel"]},
+				{"text": "You clear it with the engines howling, and a lot less fuel than you had.", "effects": ["-1 fuel"]},
 			]},
 			{"text": "Shelter behind the nearest moon.", "outcomes": [
-				{"chance": 50, "text": "The moon takes most of it.", "effects": ["nothing"]},
-				{"chance": 50, "text": "Not quite far enough behind it.", "effects": ["-2 hull"]},
+				{"chance": 50, "text": "The moon takes most of it. The moon has taken a lot of these.", "effects": ["nothing"]},
+				{"chance": 50, "text": "Not quite far enough behind it. Your hull feels it.", "effects": ["-2 hull"]},
 			]},
 			{"text": "Ride it out on shields.", "outcomes": [
-				{"text": "The shields hold, mostly.", "effects": ["-1 hull"]},
+				{"text": "The shields hold. Mostly. The lights flicker for an hour afterwards.", "effects": ["-1 hull"]},
 			]},
 		],
 	},
 	"burning_courier": {
 		"kind": "distress", "zones": ["any"], "rings": [2, 4],
 		"title": "Distress signal: Ervani courier",
-		"text": "An Ervani courier ship trails smoke. \"Fire in the hold! We can't vent, the airlock jammed!\"",
+		"text": "An Ervani courier ship trails smoke from every seam. \"Fire in the hold! We can't vent, the airlock's jammed!\"",
 		"choices": [
 			{"text": "Send the drone to force their airlock.", "needs": "drone", "outcomes": [
-				{"text": "The airlock pops, the air goes, the fire goes with it. They pay well.", "effects": ["+35 Scrip", "+1 fuel"]},
+				{"text": "The airlock pops, the air goes, and the fire goes with it. They pay well, through coughing.", "effects": ["+35 Scrip", "+1 fuel"]},
 			]},
 			{"text": "Take their package and deliver it for them.", "outcomes": [
-				{"text": "A small sealed box. The address is a pirate market. You're paid in advance.", "effects": ["+40 Scrip", "reveal: pirate market"]},
+				{"text": "A small sealed box, paid for in advance. The address is a pirate market. Of course it is.", "effects": ["+40 Scrip", "reveal: pirate market"]},
 			]},
 			{"text": "Leave.", "outcomes": [
 				{"text": "The smoke thins as you jump. You hope that's good news.", "effects": ["nothing"]},
