@@ -344,12 +344,77 @@ def weasel(p):
     p.eyes(9); p.rect(14, 14, 15, 15, "#150f24")
 
 
+# 10 Dec, the second batch: Irish and Scottish fae lore.
+def salmon(p):
+    """The Salmon of Knowledge, leaping, with a hazelnut of wisdom glinting by it."""
+    base = "#c8d0dc"
+    p.poly([(3, 15), (8, 10), (16, 8), (22, 10), (26, 15), (22, 19), (14, 20), (7, 19)], base)          # body
+    p.poly([(3, 15), (8, 10), (16, 8), (14, 12), (8, 14)], lit(base, 0.35))
+    p.poly([(7, 19), (14, 20), (22, 19), (26, 15), (18, 17)], "#e8907a")                              # a pink belly
+    for x in (10, 13, 16, 19):
+        p.px(x, 12, "#6a7a9a"); p.px(x + 1, 14, "#6a7a9a")                                          # speckles
+    p.poly([(25, 15), (29, 10), (29, 20)], dim(base, 0.25))                                            # tail
+    p.poly([(14, 8), (18, 4), (19, 8)], dim(base, 0.2))                                                # fin
+    p.rect(6, 13, 7, 14, "#150f24"); p.px(6, 13, "#ffffff")
+    p.poly([(9, 3), (11, 1), (13, 3), (11, 6)], "#a8703a"); p.px(10, 2, "#f0cc60"); p.px(11, 1, "#3f8a4a")   # the hazelnut
+    for x, y in [(4, 22), (9, 23), (21, 23), (26, 22)]:
+        p.px(x, y, "#8fd0ff")                                                                          # spray
+
+
+def badger(p):
+    face(p, "#d8d8dc", "#e8e8ee", "round", "#150f24", "#a8a8b0")
+    p.poly([(11, 9), (13, 9), (13, 20), (11, 18)], "#202028"); p.poly([(16, 9), (18, 9), (18, 18), (16, 20)], "#202028")   # the stripes
+    p.eyes(13)
+
+
+def nightingale(p):
+    bird(p, "#9a6a48", "#e8d8bc", "#7a4a30", "#c7742a", small=True)
+    for x, y in [(3, 3), (6, 1), (2, 6)]:                                                             # its song: little notes
+        p.rect(x, y, x + 1, y + 1, "#f0cc60"); p.line([(x + 1, y), (x + 1, y - 3)], "#f0cc60")
+    p.px(25, 3, "#e8d8ff"); p.px(27, 6, "#e8d8ff")                                                     # moonlit sparks
+
+
+def heron(p):
+    base = "#9aa8b8"
+    p.line([(16, 18), (16, 25)], "#d8aa3f"); p.line([(19, 18), (19, 25)], "#d8aa3f")                  # long legs
+    p.poly([(12, 11), (20, 9), (25, 12), (24, 18), (15, 19), (11, 15)], base)                          # body
+    p.poly([(20, 9), (25, 12), (24, 18), (21, 13)], dim(base, 0.3))
+    p.poly([(12, 11), (15, 4), (17, 4), (15, 11)], lit(base, 0.2))                                     # neck
+    p.poly([(13, 2), (18, 2), (18, 5), (14, 6)], "#e8eef4")                                            # head
+    p.line([(14, 2), (19, 0)], "#202028")                                                              # crest
+    p.poly([(13, 3), (3, 5), (13, 5)], "#d8aa3f")                                                      # the dagger beak
+    p.px(15, 3, "#150f24")
+    p.rect(0, 24, W - 1, 25, "#2a4d7a"); p.px(6, 24, "#8fd0ff"); p.px(24, 24, "#8fd0ff")               # the shallows
+
+
+def selkie(p):
+    base = "#6a7488"
+    p.poly([(5, 16), (10, 11), (20, 11), (26, 15), (24, 21), (8, 22)], dim(base, 0.15))               # the sealskin, laid down
+    for x in (10, 14, 18, 22):
+        p.px(x, 15, "#3a4256")
+    p.poly([(8, 8), (19, 8), (21, 12), (19, 18), (14, 20), (9, 18), (7, 12)], "#f0d8c4")               # her face, peeking up
+    p.poly([(19, 12), (21, 12), (19, 18), (14, 20), (17, 16)], "#d8b8a4")
+    p.poly([(7, 13), (6, 5), (13, 2), (20, 4), (22, 13), (20, 8), (9, 8)], "#2a2e3e")                 # sleek dark hair
+    p.eyes(12, 10, 16, "#150f24")
+    p.rect(0, 23, W - 1, 25, "#234a5f"); p.px(4, 23, "#d9f2ff"); p.px(27, 23, "#d9f2ff")              # the sea
+
+
+def leannan(p):
+    sprite(p, "#f2dcd0", "#3a1a3e", "#a8203a")
+    p.poly([(8, 9), (5, 22), (9, 22), (9, 12)], "#3a1a3e"); p.poly([(21, 9), (24, 22), (20, 22), (20, 12)], "#3a1a3e")   # long hair
+    p.rect(13, 18, 16, 18, "#c0203a")                                                                  # red lips
+    p.poly([(23, 2), (25, 0), (27, 2), (25, 5)], "#e0607a"); p.poly([(25, 0), (27, 2), (25, 5)], "#a8203a")   # a heart, all angles
+    p.poly([(1, 3), (3, 1), (5, 3), (3, 6)], "#e0607a")
+
+
 PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare", hare, 0), ("bee", bee, 0), ("fox", fox, 0), ("owl", owl, 0), ("moth", moth, 0), ("firefly", firefly, 0),
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
-           ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1)]
+           ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1),
+           ("salmon", salmon, 0), ("badger", badger, 0), ("nightingale", nightingale, 0), ("heron", heron, 0), ("selkie", selkie, 0), ("leannan", leannan, 1)]
 GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
-           "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422")}
+           "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422"),
+           "salmon": ("#234a5f", "#121a30"), "heron": ("#2a3a5a", "#121a30"), "selkie": ("#2a3a5a", "#121a24")}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "art/arcade/patrons"
@@ -366,7 +431,7 @@ if __name__ == "__main__":
                 pics.append(im)
     if len(sys.argv) > 2:
         k = 3
-        sheet = Image.new("RGBA", ((W * 2 + 8) * 7 * k, (H * 2 + 8) * 4 * k), (20, 16, 36, 255))
+        sheet = Image.new("RGBA", ((W * 2 + 8) * 7 * k, (H * 2 + 8) * 5 * k), (20, 16, 36, 255))
         for i, im in enumerate(pics):
             sheet.paste(im.resize((W * 2 * k, H * 2 * k), Image.NEAREST), ((i % 7) * (W * 2 + 8) * k + 4 * k, (i // 7) * (H * 2 + 8) * k + 4 * k))
         sheet.save(sys.argv[2])

@@ -26,7 +26,8 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 W, H, FRAMES = 132, 19, 24
 COL = {"flip": "#b995e8", "redraw": "#7fd6b4", "peek": "#8fd0ff", "echo": "#e889b8", "nudge": "#f0a050",
-       "ward": "#f0cc60", "trim": "#e0607a", "tithe": "#d8aa3f", "glimpse": "#c0ffb8"}
+       "ward": "#f0cc60", "trim": "#e0607a", "tithe": "#d8aa3f", "glimpse": "#c0ffb8",
+       "swap": "#5ad0d0", "hush": "#8a9cc0", "goldleaf": "#ffd75a"}
 BASE = (30, 24, 50)
 INK = (10, 6, 20)
 
@@ -246,6 +247,40 @@ def frame(sid, f):
         a.gem([(cx, cy - r), (cx + 2, cy - 2), (cx + r, cy), (cx + 2, cy + 2), (cx, cy + r), (cx - 2, cy + 2), (cx - r, cy), (cx - 2, cy - 2)], 0.95)
         a.d.point((cx - 1, cy - 1), fill=(255, 255, 255, 255))
         a.flush()
+    elif sid == "swap":
+        # two cards trading places: one rises over the other, round and round
+        a.glow(104, 9, 24, 0.35)
+        for k, sgn in ((0, 1), (1, -1)):
+            ang = ph + k * math.pi
+            x = 104 + 14 * math.cos(ang)
+            y = 9 + 3 * math.sin(ang) * sgn
+            front = math.sin(ang) > 0
+            a.gem([(x - 4, y - 6), (x + 4, y - 6), (x + 4, y + 6), (x - 4, y + 6)], 0.75 if front else 0.35)
+        a.line([(84, 4), (94, 4)], 0.45); a.line([(91, 2), (94, 4), (91, 6)], 0.45)
+        a.line([(124, 14), (114, 14)], 0.45); a.line([(117, 12), (114, 14), (117, 16)], 0.45)
+        a.flush()
+    elif sid == "hush":
+        # waves settling flat under a crescent moon
+        a.glow(112, 7, 18, 0.4)
+        for row, y0 in enumerate((6, 11, 16)):
+            amp = 2.5 * (0.5 + 0.5 * math.cos(ph)) * (1 - row * 0.25)
+            pts = [(x, y0 + amp * math.sin(x * 0.35 + ph + row)) for x in range(54, W, 3)]
+            a.line(pts, 0.3 + 0.1 * row)
+        a.flush(False)
+        a.gem([(110, 1), (116, 4), (118, 9), (116, 14), (110, 17), (113, 12), (114, 9), (113, 5)], 0.9)
+        a.flush()
+    elif sid == "goldleaf":
+        # gold leaves drifting down, glinting as they turn
+        a.glow(110, 9, 22, 0.4)
+        for k in range(8):
+            x0 = 58 + k * 9 + rnd.randint(-2, 2)
+            y = ((k * 5 + t * H * 2) % (H + 8)) - 4
+            w = max(1, round(3 * abs(math.cos(ph * 2 + k))))
+            bright = math.cos(ph * 2 + k) > 0.8
+            a.gem([(x0, y - 3), (x0 + w, y), (x0, y + 3), (x0 - w, y)], 0.95 if bright else 0.55)
+            if bright:
+                a.d.point((x0, y - 4), fill=(255, 255, 255, 200))
+        a.flush()
     motes(a, random.Random(sum(map(ord, sid)) + 1), t)
     shine(a, t if f > 0 else 0.0)
     bevel(a)
@@ -254,7 +289,8 @@ def frame(sid, f):
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(ROOT, "art", "arcade", "spells"), exist_ok=True)
-    for sid in COL:
+    import sys
+    for sid in (sys.argv[1:] or list(COL)):
         sheet = Image.new("RGB", (W, H * FRAMES))
         for f in range(FRAMES):
             sheet.paste(frame(sid, f), (0, f * H))
