@@ -551,6 +551,7 @@ def sounds():
     out.update(spell_sounds())
     out.update(patron_sounds())
     out.update(option_sounds())
+    out.update(spectacle_sounds())
     # the older magic ones, in the same hall
     for name in ["win", "twentyone", "lose", "spell", "ward", "shop", "house", "over", "minus21", "pack"]:
         snd, pk = out[name]
@@ -569,11 +570,32 @@ def crack():
     return hall(x, 1.2, 0.3, 11)
 
 
-NEW_ITEMS = ["pt_pool"]
+NEW_ITEMS = ["pack_shake", "pack_burst", "fx_gilt", "fx_clover", "fx_bloom", "fx_silver", "fx_charm"]
+
+
+# Packs bursting open and card effects going off (10 Dec; Zachary: "a spectacle like balatro with sounds to match",
+# "we need animations and sounds for card effects"). All in C minor.
+def spectacle_sounds():
+    o = {}
+    x = np.zeros(int(SR * 0.6))                                    # a pack rattling, faster and faster
+    at = 0.0
+    while at < 0.42:
+        place(x, lowpass(noise(0.02), 0.4) * np.exp(-120 * t_of(0.02)), at, 0.3 + 0.7 * at / 0.42)
+        at += 0.06 - 0.09 * at
+    place(x, glide_tone(hz(60), hz(72), 0.45, 2, 1.0) * 0.4, 0.0, 0.6)
+    o["pack_shake"] = x
+    o["pack_burst"] = mix(1.6, (thud(70, 0.3), 0.0, 0.9), (swish(0.4, 0.9, 0.1, 1.0), 0.0, 0.8), (shimmer(0.9, 96, 108, 16, 81), 0.02, 0.6),
+                          (bell(hz(84), 1.2, 3.0), 0.02, 0.5), (bell(hz(87), 1.2, 3.0), 0.03, 0.45), (bell(hz(91), 1.2, 3.0), 0.04, 0.4))
+    o["fx_gilt"] = mix(0.7, (clink(3800, 0.1), 0.0, 0.8), (bell(hz(96), 0.5, 6.0), 0.02, 0.6), (bell(hz(103), 0.5, 6.0), 0.07, 0.4))
+    o["fx_clover"] = mix(0.9, *[(bell(hz(m), 0.4, 7.0), 0.05 * k, 0.6) for k, m in enumerate([84, 87, 91, 96])], (clink(4200, 0.08), 0.2, 0.5))
+    o["fx_bloom"] = mix(0.8, (glide_tone(hz(79), hz(84), 0.3, 2, 3.0), 0.0, 0.6), (pluck(hz(91), 0.5), 0.1, 0.5), (shimmer(0.4, 91, 100, 6, 83), 0.1, 0.3))
+    o["fx_silver"] = mix(1.0, (bell(hz(91), 0.9, 3.0), 0.0, 0.6), (bell(hz(91) * 1.007, 0.9, 3.0), 0.0, 0.5), (clink(5000, 0.1), 0.0, 0.4))
+    o["fx_charm"] = mix(0.8, (swish(0.25, 0.1, 0.6, 0.7), 0.0, 1.0), (bell(hz(87), 0.5, 5.0), 0.12, 0.6), (bell(hz(94), 0.5, 5.0), 0.18, 0.5))
+    return {k: (hall(v, 1.0, 0.25), 0.5) for k, v in o.items()}
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "items":
     allsnd = {}
-    allsnd.update(spell_sounds()); allsnd.update(patron_sounds())
+    allsnd.update(spell_sounds()); allsnd.update(patron_sounds()); allsnd.update(spectacle_sounds())
     print("made:", [save(n, *allsnd[n]) for n in NEW_ITEMS])
 elif __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "queen":
     save("crack", crack(), 0.6)

@@ -356,7 +356,13 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 const CHARM_SLOTS := 2
 var moon_run := 0               # the Moon Hare: wins in a row
 var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
-var held: Array = []            # {"id": charm id, "dark": a shadow copy from the Fetch, which takes no slot}
+var held: Array = []
+# Packs and rewards as a spectacle (Zachary, 10 Dec: "opening packs from rewards or store should be a spectacle like
+# balatro with sounds to match"): the pack shakes, glows and bursts; the cards fly out and turn over one by one.
+const PACK_BURST := 0.6
+var pack_at := -10.0
+var pack_burst := true
+var offer_at := -10.0            # {"id": charm id, "dark": a shadow copy from the Fetch, which takes no slot}
 var armed := -1                 # the slot whose charm is waiting for you to pick a card in your hand
 var peeked := false
 var tithed := false
@@ -444,6 +450,7 @@ var climb_rate := 0.0           # gold a second while the counter climbs (or dra
 var climb_from := 0.0
 var climb_amt := 1.0
 var climb_span := 0.6           # how far the ticks rise over the climb (more for bigger wins)
+var card_turn: Dictionary = {}  # card id -> when a charm turned it over in your hand
 var card_pop: Dictionary = {}   # card id -> when it was called out
 var seat_pop: Dictionary = {}   # patron id -> when it was called out
 var heart_t := 0.0              # the dealer's turn: time to the next heartbeat
@@ -1253,7 +1260,7 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 			if bool(c.get("clover", false)) and rng.randf() < 0.1:
 				how = "push"             # Four-Leaf luck: the loss slips away
 				why = "Four-leaf luck! It's a push."
-				_sparks(_hand_at(), 24, Color("#7fd68a"), 100.0)
+				_card_fx("clover", _hand_at() + Vector2(0, -10))
 				break
 	phase = "result"
 	hidden = false
@@ -1454,7 +1461,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			if got > 0:
 				bonus += got
 				_tally_add({"wait": 0.32, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "+%d" % got,
-					"sum": base + bonus, "patron": who})
+					"sum": base + bonus, "patron": who, "fx": "bloom" if int(c.get("bloom", 0)) > 0 else ("gilt" if bool(c["gilt"]) else "")})
 		if has("dragonfly") and _my_total() == 21:
 			bonus += 3 * _n("dragonfly")
 			_tally_add({"wait": 0.38, "do": "add", "patron": "dragonfly", "text": "+%d" % (3 * _n("dragonfly")), "sum": base + bonus})
@@ -1465,7 +1472,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			var c: Dictionary = mine[k]
 			if bool(c.get("clover", false)) and rng.randf() < 0.25:     # Four-Leaf: 1 in 4 for +6
 				bonus += 6
-				_tally_add({"wait": 0.4, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "LUCKY +6", "sum": base + bonus})
+				_tally_add({"wait": 0.4, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "LUCKY +6", "sum": base + bonus, "fx": "clover"})
 		if tithed:
 			bonus += 3
 			tithed = false               # (once: a split pays two hands)
@@ -1498,6 +1505,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if silvered and cost > 1:
 			cost -= cost / 2             # Silver Thread: half your bet back
 			why += "  Silver saves half."
+			_card_fx("silver", _hand_at() + Vector2(0, -10))
 		if warded:
 			message = "%s  The ward holds: it costs nothing." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
@@ -2257,6 +2265,23 @@ func _seat_rect(i: int) -> Rect2:
 	return Rect2(roundf(x0 + i * step), felt.end.y - PATRON_H - 6, PATRON_W, PATRON_H)
 
 
+# A card effect going off (Zachary, 10 Dec: "we need animations and sounds for card effects"): its own sound, and a
+# burst in its own colour and shape off the card.
+const CARD_FX := {"gilt": "#ffd75a", "clover": "#5fd06a", "bloom": "#ff8ac8", "silver": "#d8e4f8", "charm": "#7fd6b4"}
+
+
+func _card_fx(kind: String, at: Vector2) -> void:
+	var col := Color(str(CARD_FX.get(kind, "#ffffff")))
+	host.sfx("gt_fx_" + kind, rng.randf_range(0.97, 1.05), -3.0)
+	for k in 10:
+		fx.append({"kind": "spark", "p": at + Vector2(rng.randf_range(-8, 8), rng.randf_range(0, 12)),
+			"v": Vector2(rng.randf_range(-40, 40), -rng.randf_range(40, 110)), "life": rng.randf_range(0.5, 0.9), "col": col})
+	if kind in ["clover", "bloom"]:
+		for k in 4:                      # a few leaves or petals, bigger, drifting up
+			fx.append({"kind": "leaf", "p": at + Vector2(rng.randf_range(-6, 6), 8), "v": Vector2(rng.randf_range(-30, 30), -rng.randf_range(30, 60)),
+				"life": 1.0, "col": col, "ph": rng.randf_range(0, TAU)})
+
+
 func _tally_step(st: Dictionary) -> void:
 	var note: float = minf(2.2, pow(2.0, float(PENTA[mini(tally_n, PENTA.size() - 1)]) / 12.0))   # (up to just past an octave)
 	var gold_col := Color("#f0cc60")
@@ -2270,6 +2295,8 @@ func _tally_step(st: Dictionary) -> void:
 		_sparks(_seat_rect(patrons.find(who)).get_center(), 8, gold_col, 60.0)
 	if st.has("card"):
 		card_pop[int(st["card"])] = clock
+	if str(st.get("fx", "")) != "":
+		_card_fx(str(st["fx"]), at)
 	match str(st["do"]):
 		"chime":
 			pass
@@ -2706,6 +2733,9 @@ func _offer_rewards() -> void:
 	offers.append("charm/" + str(CHARMS.keys()[_rand(CHARMS.size())]))
 	offers.append("gold")
 	phase = "reward"
+	offer_at = clock
+	for k in offers.size():
+		sounds_due.append([0.15 + 0.13 * k, "gt_flip", 1.0 + 0.07 * k, -5.0])
 
 
 func _reward_gold() -> int:
@@ -2877,8 +2907,9 @@ func _held_on_card(k: int) -> void:
 			_enchant(id, c)
 			if twin != null: _enchant(id, twin)
 	card_pop[int(c["id"])] = clock
+	card_turn[int(c["id"])] = clock
 	host.sfx("gt_glamour", 0.8 if id in ["shadow", "banish"] else 1.0, -3.0)
-	_sparks(_hand_at(), 18, Color("#7fd6b4"), 90.0)
+	_card_fx("charm", _hand_at() + Vector2(0, -10))
 	if message.ends_with("pick a card in your hand."):
 		message = ""
 	_bust_check()
@@ -3195,6 +3226,15 @@ func _open_pack(id: String) -> void:
 				pack_choices.append("spell/" + str(s))
 	phase = "pack"
 	host.sfx("gt_pack")
+	pack_at = clock
+	pack_burst = false
+	sounds_due.append([0.15, "gt_pack_shake", 1.0, -5.0])
+	sounds_due.append([PACK_BURST, "gt_pack_burst", 1.0, -2.0])
+	for k in pack_choices.size():
+		var o: String = pack_choices[k]
+		sounds_due.append([PACK_BURST + 0.1 + 0.13 * k, "gt_flip", 1.0 + 0.07 * k, -4.0])
+		if _rare(o):
+			sounds_due.append([PACK_BURST + 0.3 + 0.13 * k, "gt_sparkle", 1.15, -4.0])
 
 
 func _pack_pick(i: int) -> void:
@@ -3805,6 +3845,12 @@ func _draw_fx() -> void:
 				var p: Vector2 = f["p"]
 				var a := clampf(float(f["life"]) * 2.5, 0.0, 1.0)
 				host.dot(p, 1.5, Color(f["col"], a))
+			"leaf":
+				var p: Vector2 = Vector2(f["p"]).round()
+				var a := clampf(float(f["life"]) * 2.0, 0.0, 1.0)
+				var w := 2.0 if sin(clock * 7.0 + float(f["ph"])) > 0.0 else 1.0
+				for d in [Vector2(0, -w), Vector2(w, 0), Vector2(0, w), Vector2(-w, 0)]:
+					cv.draw_rect(Rect2(p + d - Vector2(1, 1), Vector2(2, 2)), Color(f["col"], a))
 			"coin":
 				if float(f["t"]) < 0.0:
 					continue
@@ -3859,6 +3905,14 @@ func update(delta: float) -> void:
 		_title_sounds()
 	_fx_tick(delta)
 	_tally_tick(delta)
+	if phase == "pack" and not pack_burst and clock - pack_at >= PACK_BURST:
+		pack_burst = true
+		var mid := Vector2(felt_at.get_center().x, felt_at.position.y + 128)
+		var tint := Color(str({"charm": "#7fd6b4", "patron": "#f0cc60", "spell": "#b995e8"}[pack_kind.trim_prefix("mega_")]))
+		_sparks(mid, 50, tint, 200.0)
+		_sparks(mid, 30, Color("#fff2c4"), 150.0)
+		flash = 0.25
+		flash_col = Color.WHITE
 	if phase == "dealer":
 		heart_t -= delta                 # a heartbeat under her turn, quicker as her total climbs
 		if heart_t <= 0.0:
@@ -3978,7 +4032,12 @@ func draggable(id: String) -> bool:
 
 
 func drop(id: String, at: Vector2) -> void:
-	if not trash_at.grow(4).has_point(at) or not draggable(id):
+	if not draggable(id):
+		return
+	if id.begins_with("seat/") and not trash_at.grow(4).has_point(at):
+		_reorder(id.substr(5).to_int(), at)
+		return
+	if not trash_at.grow(4).has_point(at):
 		return
 	var what := ""
 	if id.begins_with("seat/"):
@@ -4281,6 +4340,15 @@ func draw(area: Rect2) -> void:
 	var px := mid - (mine.size() * 34 - 4) / 2.0
 	for i in mine.size():
 		var card_at := _slide(mine[i], Vector2(px + i * 34, py)) + _hand_shift(i) + _pop(mine[i])
+		var turn_k := (clock - float(card_turn.get(int(mine[i]["id"]), -10.0))) / 0.4
+		if turn_k >= 0.0 and turn_k < 1.0:
+			# a charm turns it over: it narrows to its edge, back up, and opens out changed, with a glow
+			var wide := maxf(0.06, absf(cos(turn_k * PI)))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(card_at, Vector2(30, 42)).grow(3), 4), Color("#7fd6b4", 0.5 * (1.0 - turn_k)))
+			cv.draw_set_transform(card_at + Vector2(15.0 * (1.0 - wide), -6.0 * sin(turn_k * PI)), 0.0, Vector2(wide, 1.0))
+			_draw_card(mine[i], Vector2.ZERO, turn_k < 0.5)
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
 		_draw_card(mine[i], card_at, false)
 		if armed >= 0 and phase == "turn":
 			# a charm is waiting: every card in your hand lights up to be picked
@@ -4614,6 +4682,34 @@ func _motif(id: String, c: Vector2, k: float, a: float) -> void:
 
 # Your patrons on the rail, bottom right: five joker-sized cards with their picture and name. A bargain has a red
 # edge. In the market, click one to pick it for selling.
+# Patrons can be dragged along the rail to change their order (Zachary, 10 Dec; the Echo Bell copies whoever sits to
+# its right, so order matters). Where a carried patron would land: the seat nearest the pointer.
+var seat_xs: Array = []         # the left edge of every patron's seat, as last drawn
+var seat_row := Rect2()
+
+
+func _seat_target(at: Vector2) -> int:
+	if seat_xs.is_empty() or not seat_row.grow(24).has_point(at):
+		return -1
+	var best := 0
+	for k in seat_xs.size():
+		if absf(at.x - (float(seat_xs[k]) + PATRON_W / 2.0)) < absf(at.x - (float(seat_xs[best]) + PATRON_W / 2.0)):
+			best = k
+	return best
+
+
+func _reorder(from: int, at: Vector2) -> void:
+	var to := _seat_target(at)
+	if from < 0 or from >= patrons.size() or to < 0 or to == from:
+		return
+	var p: String = patrons[from]
+	patrons.remove_at(from)
+	patrons.insert(mini(to, patrons.size()), p)
+	sell_what = ""
+	seat_pop[p] = clock
+	host.sfx("gt_flip", 1.1, -4.0)
+
+
 func _draw_seats(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	var shown: int = patrons.size() + maxi(0, seats - _seats_used())     # every patron, then the empty seats
@@ -4623,6 +4719,10 @@ func _draw_seats(felt: Rect2) -> void:
 	var x0 := felt.end.x - 7 - PATRON_W - step * (shown - 1)
 	var y := felt.end.y - PATRON_H - 6
 	var top := -1
+	seat_xs.clear()
+	for i in patrons.size():
+		seat_xs.append(roundf(x0 + i * step))
+	seat_row = Rect2(x0, y, step * maxf(0.0, shown - 1.0) + PATRON_W, PATRON_H)
 	for i in shown:
 		var r := Rect2(roundf(x0 + i * step), y, PATRON_W, PATRON_H)
 		if i >= patrons.size():
@@ -4639,6 +4739,10 @@ func _draw_seats(felt: Rect2) -> void:
 		var r := Rect2(roundf(x0 + top * step), y, PATRON_W, PATRON_H)
 		if host.dragging and host.drag_id == "seat/%d" % top:
 			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.5))      # its empty place
+			var to := _seat_target(cv.get_local_mouse_position())
+			if to >= 0 and to != top:                           # where it would go: a gold bar at that seat
+				var tx: float = float(seat_xs[to]) + (PATRON_W + 1.0 if to > top else -2.0)
+				cv.draw_rect(Rect2(tx, y - 2, 2, PATRON_H + 4), Color("#f0cc60", 0.6 + 0.4 * sin(clock * 8.0)))
 		else:
 			_patron_card(top, r)
 
@@ -5008,19 +5112,82 @@ func _dim(felt: Rect2, title: String, sub: String) -> void:
 	host.txt_c(felt.get_center().x, felt.position.y + 31, sub, "micro", host.SCREEN_TEXT)
 
 
+# A bargain, the Reflecting Pool or anything from a mega pack: it gets a little extra shine as it turns over.
+func _rare(o: String) -> bool:
+	if o.begins_with("patron/"):
+		return bool(PATRONS[o.substr(7)][3]) or o == "patron/pool"
+	return o.begins_with("charm/seal")
+
+
 func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix: String, btn: String, skip: bool, brief: bool) -> void:
 	_dim(felt, title, sub)
+	var cv: CanvasItem = host.canvas
 	var n: int = maxi(1, list.size())
 	var w: float = minf(132.0, floorf((felt.size.x - 20.0 - 6.0 * (n - 1)) / n))
 	var x0 := felt.get_center().x - (w * n + 6 * (n - 1)) / 2.0
+	var mid := Vector2(felt.get_center().x, felt.position.y + 128)
+	var t := 99.0
+	var intro := 0.0
+	if prefix == "pack":
+		t = clock - pack_at
+		intro = PACK_BURST
+		if t < PACK_BURST + 0.25:
+			_draw_pack_burst(mid, t)
+	elif prefix == "offer":
+		t = clock - offer_at
+		intro = 0.05
 	for i in list.size():
 		var o: String = list[i]
 		var can: bool = not (o.begins_with("patron/") and (_seats_used() >= seats or patrons.has(o.substr(7))))
-		_tile(Rect2(x0 + i * (w + 6), felt.position.y + 45, w, 166), i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
+		var r := Rect2(x0 + i * (w + 6), felt.position.y + 45, w, 166)
+		var k := clampf((t - intro - 0.13 * i) / 0.34, 0.0, 1.0)
+		if k <= 0.0:
+			continue
+		if k < 1.0:
+			# flying out of the pack, turning over on the way: its back first, then its face
+			var e := 1.0 - pow(1.0 - k, 3.0)
+			var c := r.get_center()
+			var at: Vector2 = mid.lerp(c, e)
+			var sx := maxf(0.05, absf(cos(k * PI)))
+			var sy := 0.55 + 0.45 * e
+			if k < 0.5:
+				cv.draw_set_transform(at, (1.0 - e) * 0.4 * (1.0 if i % 2 == 0 else -1.0), Vector2(sx * sy, sy))
+				_draw_back(Rect2(-w / 2.0, -83, w, 166), Color(_kind_colour(o)).lerp(Color.WHITE, 0.3))
+				cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				continue
+			cv.draw_set_transform(at - c * Vector2(sx * sy, sy), 0.0, Vector2(sx * sy, sy))
+			_tile(r, i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
+		if _rare(o) and t - intro - 0.13 * i < 1.4:
+			var gl := 1.0 - (t - intro - 0.13 * i - 0.34) / 1.06
+			cv.draw_colored_polygon(host.cut_rect(r.grow(3), 5), Color(_kind_colour(o), 0.35 * gl))
+		_tile(r, i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
 	if skip:
 		host.button("skip", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
+
+
+# The pack itself before it bursts: it shakes harder and glows brighter, then a white burst.
+func _draw_pack_burst(mid: Vector2, t: float) -> void:
+	var cv: CanvasItem = host.canvas
+	var tint := Color(str({"charm": "#7fd6b4", "patron": "#f0cc60", "spell": "#b995e8"}[pack_kind.trim_prefix("mega_")]))
+	if t < PACK_BURST:
+		var q := t / PACK_BURST
+		var shake := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (1.0 + 4.0 * q * q)
+		var glow := 0.15 + 0.5 * q
+		cv.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -70 - 20 * q), mid + Vector2(60 + 20 * q, 0), mid + Vector2(0, 70 + 20 * q), mid + Vector2(-60 - 20 * q, 0)]), Color(tint, glow * 0.5))
+		var s := 1.6 + 0.2 * q
+		for k in (5 if pack_kind.begins_with("mega_") else 3):
+			_draw_back(Rect2(mid + shake + Vector2(-15 * s + (k - 1) * 3, -21 * s - (k - 1) * 2), Vector2(30, 42) * s), tint.lerp(Color.WHITE, q * 0.6))
+		# a band around the pack, its name
+		cv.draw_rect(Rect2(mid.x - 30 + shake.x, mid.y - 6 + shake.y, 60, 12), Color(0.04, 0.03, 0.09, 0.9))
+		host.txt_c(mid.x + shake.x, mid.y - 4 + shake.y, pack_kind.trim_prefix("mega_").to_upper(), "micro", tint)
+	else:
+		var b := 1.0 - (t - PACK_BURST) / 0.25
+		var r := 40.0 + 200.0 * (1.0 - b)
+		cv.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -r), mid + Vector2(r * 1.3, 0), mid + Vector2(0, r), mid + Vector2(-r * 1.3, 0)]), Color(1, 1, 1, 0.6 * b))
 
 
 # The deck screen: the five decks face down, the locked ones dark, the picked one lifted with its tale below.
