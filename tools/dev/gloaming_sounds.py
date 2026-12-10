@@ -326,6 +326,15 @@ def spell_sounds():
     # Glimpse: a reversed shimmer swelling up, then the card's face rings out
     sw = shimmer(0.4, 84, 100, 10, 23)[::-1][-int(SR * 0.45):]
     o["sp_glimpse"] = mix(1.0, (sw, 0.0, 0.6), (bell(hz(88), 0.7, 4.0), 0.42, 0.7), (bell(hz(95), 0.7, 4.0), 0.44, 0.4))
+    # Switch: two cards sliding past each other, a swap of bells high and low
+    o["sp_swap"] = mix(1.0, (swish(0.2, 0.1, 0.6, 0.8), 0.0, 1.0), (swish(0.2, 0.6, 0.1, 0.8), 0.1, 1.0),
+                       (bell(hz(84), 0.5, 6.0), 0.12, 0.6), (bell(hz(77), 0.5, 6.0), 0.22, 0.6))
+    # Hush: a long soft "shh" and a low, settling chime
+    shh = highpass(noise(0.7), 0.3) * np.sin(np.pi * t_of(0.7) / 0.7) ** 2 * 0.5
+    o["sp_hush"] = mix(1.3, (shh, 0.0, 0.8), (glide_tone(hz(67), hz(60), 0.9, 2, 2.0), 0.15, 0.6), (bell(hz(72), 0.9, 3.0), 0.3, 0.4))
+    # Goldleaf: leaf-light shimmer falling, gold pressed on with a bright ring
+    o["sp_goldleaf"] = mix(1.1, (shimmer(0.5, 100, 86, 12, 51), 0.0, 0.6), (clink(3600, 0.1), 0.35, 0.7), (bell(hz(91), 0.7, 4.0), 0.37, 0.6),
+                           (bell(hz(98), 0.7, 4.0), 0.4, 0.4))
     # a dark seal taking hold: a low fall into shadow
     o["dark"] = mix(1.2, (glide_tone(hz(62), hz(43), 0.8, 4, 2.0), 0.0, 0.8), (shimmer(0.5, 84, 66, 10, 25), 0.05, 0.4),
                     (swish(0.5, 0.2, 0.02, 0.6), 0.0, 1.0))
@@ -361,6 +370,15 @@ def patron_sounds():
     o["pt_hobgoblin"] = mix(0.6, (wood(160, 0.2), 0.0, 1.0), (wood(140, 0.2), 0.12, 0.9), (wood(190, 0.15), 0.24, 0.8))
     o["pt_jay"] = mix(0.5, (chirp(2200, 1600, 0.1), 0.0, 0.9), (chirp(2300, 1700, 0.1), 0.13, 0.8))
     o["pt_weasel"] = mix(0.5, *[(chirp(2800, 2400, 0.03), 0.04 * k, 0.6) for k in range(5)])
+    # the second batch (10 Dec)
+    splash = lambda: lowpass(highpass(noise(0.25), 0.2), 0.5) * np.exp(-14 * t_of(0.25))
+    o["pt_salmon"] = mix(0.8, (splash(), 0.0, 0.8), (bell(hz(88), 0.5, 5.0), 0.1, 0.6), (bell(hz(95), 0.5, 5.0), 0.18, 0.5))
+    o["pt_badger"] = mix(0.6, (wood(120, 0.15), 0.0, 1.0), (lowpass(noise(0.1), 0.15) * np.exp(-30 * t_of(0.1)), 0.08, 0.8), (wood(150, 0.15), 0.18, 0.9))
+    o["pt_nightingale"] = mix(0.7, *[(chirp(2600 + 500 * (k % 3), 3400 + 300 * (k % 2), 0.04), 0.05 * k, 0.7) for k in range(8)], (bell(hz(96), 0.3, 8.0), 0.42, 0.4))
+    o["pt_heron"] = mix(0.6, (buzz(170, 0.2, 40), 0.0, 0.7), (splash(), 0.2, 0.5))
+    o["pt_selkie"] = mix(0.9, (splash(), 0.0, 0.6), (glide_tone(hz(74), hz(81), 0.5, 2, 2.0) * np.sin(np.pi * t_of(0.5) / 0.5), 0.1, 0.6))
+    o["pt_leannan"] = mix(0.9, (glide_tone(hz(72), hz(79), 0.7, 2, 1.5) * np.sin(np.pi * t_of(0.7) / 0.7), 0.0, 0.5),
+                          (bell(hz(84), 0.6, 4.0), 0.25, 0.4), (bell(hz(88), 0.6, 4.0), 0.32, 0.35), (bell(hz(91), 0.6, 4.0), 0.4, 0.3))
     return {k: (hall(v, 0.9, 0.22), 0.5) for k, v in o.items()}
 
 
@@ -547,7 +565,13 @@ def crack():
     return hall(x, 1.2, 0.3, 11)
 
 
-if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "queen":
+NEW_ITEMS = ["sp_swap", "sp_hush", "sp_goldleaf", "pt_salmon", "pt_badger", "pt_nightingale", "pt_heron", "pt_selkie", "pt_leannan"]
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "items":
+    allsnd = {}
+    allsnd.update(spell_sounds()); allsnd.update(patron_sounds())
+    print("made:", [save(n, *allsnd[n]) for n in NEW_ITEMS])
+elif __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "queen":
     save("crack", crack(), 0.6)
     print("voice takes:", voices(["queen", "shadow_queen"]))
 elif __name__ == "__main__":

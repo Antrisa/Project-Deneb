@@ -242,7 +242,7 @@ const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", 
 	"gt_sp_trim", "gt_sp_tithe", "gt_sp_glimpse", "gt_pt_magpie", "gt_pt_hare", "gt_pt_bee", "gt_pt_fox", "gt_pt_owl",
 	"gt_pt_moth", "gt_pt_firefly", "gt_pt_squirrel", "gt_pt_toad", "gt_pt_spider", "gt_pt_wren", "gt_pt_mouse",
 	"gt_pt_dragonfly", "gt_pt_thorn", "gt_pt_wisp", "gt_pt_banshee", "gt_pt_kelpie", "gt_pt_pixie", "gt_pt_redcap",
-	"gt_pt_crow", "gt_pt_hobgoblin", "gt_pt_jay", "gt_pt_weasel", "gt_op_hit", "gt_op_stand", "gt_op_double",
+	"gt_pt_crow", "gt_pt_hobgoblin", "gt_pt_jay", "gt_pt_weasel", "gt_sp_swap", "gt_sp_hush", "gt_sp_goldleaf", "gt_pt_salmon", "gt_pt_badger", "gt_pt_nightingale", "gt_pt_heron", "gt_pt_selkie", "gt_pt_leannan", "gt_op_hit", "gt_op_stand", "gt_op_double",
 	"gt_op_split", "gt_op_insure", "gt_op_gem_on", "gt_op_gem_off", "gt_press", "gt_dark", "gt_trash",
 	"gt_score", "gt_mult", "gt_drain", "gt_tension", "gt_heart", "gt_roll", "gt_pay_1", "gt_pay_2", "gt_pay_3", "gt_pay_4", "gt_ding"]
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",

@@ -72,6 +72,12 @@ PATRONS = {
     "jay": "a blue jay in profile with a small crest and a black-barred pale blue wing",
     "weasel": "a weasel sitting up tall, facing you: tan fur, a white bib and chin, small ears, bright black eyes",
     "hobgoblin": "the face of a green hobgoblin with huge ears and small tusks, a purse of gold beside it (a Fae bargain: red ground)",
+    "salmon": "the Salmon of Knowledge leaping from dark water: a silver-pink salmon in profile, a glinting hazelnut above it",
+    "badger": "the face of a badger facing you: white face, two black stripes over the eyes, small rounded ears",
+    "nightingale": "a small brown nightingale in profile singing, little gold music notes rising from its beak, moonlight",
+    "heron": "a grey heron standing tall in moonlit shallows, long dagger beak, black crest feather",
+    "selkie": "a selkie: a dark-haired woman's face peeking up from the sea, her grey speckled sealskin laid beside her",
+    "leannan": "the Leannan Sidhe, a fae lover: a pale face with long dark hair, red lips, red eyes, little faceted hearts (a Fae bargain: red ground)",
 }
 SPELLS = {
     "flip": "one card turning over in mid-air, half ivory, half shadow-dark, violet sparks",
@@ -83,6 +89,9 @@ SPELLS = {
     "trim": "a pair of silver shears cutting a card in two, red sparks",
     "tithe": "three stacks of gold coins with one coin falling onto the tallest",
     "glimpse": "a beam of pale green light falling on a face-down purple card, lifting its corner",
+    "swap": "two cards trading places in mid-air, passing each other, teal light trailing behind them",
+    "hush": "a faceted crescent moon over still dark water, the waves smoothing flat, soft blue-grey light",
+    "goldleaf": "gold leaves drifting down onto an ivory playing card, gilding its edge, bright glints",
 }
 CHARMS = {
     "shadow": "a pot of black ink tipping over an ivory playing card, the card turning dark where the ink runs",
@@ -99,6 +108,9 @@ CHARMS = {
     "seal_red": "a wax seal shaped as a diamond, in three colours: pink, mint and gold",
     "seal_shadow": "a square wax seal of black wax with a violet edge",
     "seal_glass": "a diamond-shaped seal of clear pale-blue glass with a white glint and one hairline crack",
+    "ace": "a ring of small toadstools on green felt with an Ace card glowing in the middle",
+    "royal": "a drop of golden royal jelly falling onto a card, a tiny crown rising from it",
+    "seal_gold": "a diamond-shaped seal of solid gold with a little stack of coins pressed into it",
 }
 PACKS = {"charm": "mint green", "patron": "fairy gold", "spell": "violet"}
 DEALERS = {

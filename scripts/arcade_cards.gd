@@ -43,6 +43,10 @@ const SPELLS := {
 	"trim": ["Trim", "Throw away your last card.", "#e0607a"],
 	"tithe": ["Tithe", "If you win this game, 3 gold more.", "#d8aa3f"],
 	"glimpse": ["Glimpse", "Turn the dealer's hidden card face up.", "#c0ffb8"],
+	# 10 Dec, the second batch (Zachary: "a mix of all three"). Claude's picks.
+	"swap": ["Switch", "Trade your last card for the dealer's face-up card.", "#5ad0d0"],
+	"hush": ["Hush", "The dealer takes no more cards this game.", "#8a9cc0"],
+	"goldleaf": ["Goldleaf", "Gild your last card, in your hand and in your deck for good.", "#ffd75a"],
 }
 # id: [name, what it does, price, is it a bargain]
 const PATRONS := {
@@ -70,6 +74,13 @@ const PATRONS := {
 	# 9 Dec, with the dearer rerolls (Zachary: "a few easy patreons for free re rolls or cheaper re rolls"). Claude's names.
 	"jay": ["Jay", "Your first reroll in each market is free.", 4, false],
 	"weasel": ["Weasel", "Rerolls cost half.", 5, false],
+	# 10 Dec, the second batch (Zachary: "a mix of all three"). Claude's picks: Irish and Scottish fae lore.
+	"salmon": ["Salmon of Knowledge", "+1 gold for each face card (J, Q, K) in a winning hand.", 5, false],
+	"badger": ["Badger", "Win with four or more cards: +2 gold for each card past three.", 5, false],
+	"nightingale": ["Nightingale", "Each win in a row pays 1 gold more than the last.", 6, false],
+	"heron": ["Grey Heron", "Win while standing on 16 or less: +4 gold.", 5, false],
+	"selkie": ["Selkie", "Ties pay 3 gold.", 4, false],
+	"leannan": ["Leannan Sidhe", "Wins on 20 or 21 pay double. Wins on 17 or less pay half.", 6, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
 const DEALERS := {
@@ -206,6 +217,9 @@ const CHARMS := {
 	"seal_red": ["Rainbow Seal", "Seal a spell: it can be cast twice a round."],
 	"seal_shadow": ["Shadow Seal", "Turn a spell or a patron dark. Dark ones take up no slot, so there's room for one more."],
 	"seal_glass": ["Glass Seal", "Seal a spell: cast it as often as you like, but each cast has a 1 in 4 chance to shatter it."],
+	"ace": ["Fairy Ring", "Turn a card into an Ace."],
+	"royal": ["Royal Jelly", "Turn a card into a King."],
+	"seal_gold": ["Gold Seal", "Seal a spell: each cast pays 2 gold."],
 }
 const PACKS := {
 	"charm": ["Charm pack", "Keep one of three charms: change a card in your deck, or seal a spell.", 4],
@@ -215,7 +229,7 @@ const PACKS := {
 	"mega_patron": ["Mega patron pack", "Keep two of five patrons.", 10],
 	"mega_spell": ["Mega spell pack", "Keep two of five spells.", 8],
 }
-const SEAL_NAMES := {"red": "RAINBOW SEAL", "glass": "GLASS SEAL"}
+const SEAL_NAMES := {"red": "RAINBOW SEAL", "glass": "GLASS SEAL", "gold": "GOLD SEAL"}
 
 # Side bets (Zachary, 9 Dec: "what do u think about side bets" ... "i like that idea"). You buy a WAGER at the market
 # (two at most); from then on it's a button when you bet. One wager a game, at the price of the low bet; it pays that
@@ -226,6 +240,8 @@ const WAGERS := {
 	"court": ["Court Match", "Your first two cards share a court.", 3, 5],
 	"shadow": ["Shadow Bet", "Your hand ends with a shadow card in it.", 4, 4],
 	"bust": ["She Busts", "The dealer goes over.", 3, 5],
+	"royal": ["Two Crowns", "Your first two cards are both face cards.", 6, 5],
+	"long": ["Long Hand", "You end the game holding five or more cards.", 5, 4],
 }
 const MAX_WAGERS := 2
 
@@ -321,6 +337,8 @@ var split_first := {}           # the first hand once it's played: {"cards", "st
 var split_stake := 0            # the bet each hand started on
 var warded := false
 var nudged := false
+var hushed := false             # Hush: she takes no more cards this game
+var win_run := 0                # wins in a row (the Nightingale)
 var peeked := false
 var tithed := false
 var glimpsed := false
@@ -476,6 +494,7 @@ func _fresh_run() -> void:
 	new_best = false
 	house_broken = false
 	games_won = 0
+	win_run = 0
 	games_played = 0
 	peak_gold = START_GOLD
 	best_win = 0
@@ -563,6 +582,8 @@ func _dealer_limit() -> int:
 # Does the dealer take another card on t? Normally she draws to 17. Against the Kelpie she plays freely: she can
 # see your hand, and draws until she has it beaten.
 func _dealer_hits(t: int) -> bool:
+	if hushed:
+		return false
 	if has("kelpie"):
 		var target: int = mini(_to_beat(), _dealer_limit())
 		return t < target or (t == target and has("fox") and t < _dealer_limit())
@@ -806,6 +827,7 @@ func _deal() -> void:
 	split_first = {}
 	warded = false
 	nudged = false
+	hushed = false
 	peeked = false
 	tithed = false
 	glimpsed = false
@@ -1343,6 +1365,14 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if has("thorn"):
 			base *= 2
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "thorn"})
+		if has("leannan"):
+			var lt := _my_total()
+			if lt >= 20:
+				base *= 2
+				_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "leannan"})
+			elif lt <= 17:
+				base = maxi(1, base / 2)
+				_tally_add({"wait": 0.5, "do": "mult", "text": "x0.5", "sum": base, "patron": "leannan"})
 		for c in mine:
 			if bool(c.get("name", false)):
 				base *= 3                # won with your own name in your hand
@@ -1361,6 +1391,9 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			if has("hare") and int(c["suit"]) == 0 and not bool(c["star"]):
 				got += 1
 				who = "hare" if who == "" else who
+			if has("salmon") and int(c["rank"]) >= 11 and not bool(c["star"]):
+				got += 1
+				who = "salmon" if who == "" else who
 			if got > 0:
 				bonus += got
 				_tally_add({"wait": 0.32, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "+%d" % got,
@@ -1371,6 +1404,16 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if has("wisp"):
 			bonus += 2
 			_tally_add({"wait": 0.38, "do": "add", "patron": "wisp", "text": "+2", "sum": base + bonus})
+		if has("badger") and mine.size() >= 4:
+			bonus += 2 * (mine.size() - 3)
+			_tally_add({"wait": 0.38, "do": "add", "patron": "badger", "text": "+%d" % (2 * (mine.size() - 3)), "sum": base + bonus})
+		if has("heron") and _my_total() <= 16:
+			bonus += 4
+			_tally_add({"wait": 0.38, "do": "add", "patron": "heron", "text": "+4", "sum": base + bonus})
+		win_run += 1
+		if has("nightingale") and win_run > 1:
+			bonus += win_run - 1
+			_tally_add({"wait": 0.38, "do": "add", "patron": "nightingale", "text": "+%d" % (win_run - 1), "sum": base + bonus})
 		if tithed:
 			bonus += 3
 			tithed = false               # (once: a split pays two hands)
@@ -1383,6 +1426,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		dealer_stack = maxi(0, dealer_stack - base)
 		message = "%s  +%d gold" % [why, base + bonus]
 	elif how == "lose":
+		win_run = 0
 		var cost: int = stake
 		if (bust and has("thorn")) or hag_took == "thorn":
 			cost *= 2
@@ -1410,6 +1454,11 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 				dealer_stack = mini(queen_full, dealer_stack + cost)     # back into her purse
 			_tally_add({"wait": 0.6, "do": "drain", "amount": cost})
 			message = "%s  -%d gold" % [why, cost]
+	elif has("selkie"):
+		gold += 3                        # a tie: the Selkie pays
+		_chimes(["selkie"], 0.2)
+		_coins(_hand_at(), side_at.position + Vector2(16, 24), 3)
+		message = "%s  The Selkie pays 3." % why
 	else:
 		message = why
 
@@ -2283,12 +2332,14 @@ func _wager_settle(hit: bool) -> String:
 
 # The wagers on your first two cards, settled as soon as they're dealt.
 func _wager_deal() -> String:
-	if wager_paid <= 0 or not wager_on in ["pair", "court"] or mine.size() < 2:
+	if wager_paid <= 0 or not wager_on in ["pair", "court", "royal"] or mine.size() < 2:
 		return ""
 	var a: Dictionary = mine[0]
 	var b: Dictionary = mine[1]
 	if bool(a["star"]) or bool(b["star"]):
 		return _wager_settle(true)               # a wild card matches anything
+	if wager_on == "royal":
+		return _wager_settle(int(a["rank"]) >= 11 and int(b["rank"]) >= 11)
 	return _wager_settle(int(a["rank"]) == int(b["rank"]) if wager_on == "pair" else int(a["suit"]) == int(b["suit"]))
 
 
@@ -2298,6 +2349,8 @@ func _wager_end() -> String:
 		return ""
 	if wager_on == "bust":
 		return _wager_settle(dealer_bust)
+	if wager_on == "long":
+		return _wager_settle(mine.size() >= 5)
 	for c in mine:
 		if bool(c["neg"]) and not bool(c["star"]):
 			return _wager_settle(true)
@@ -2528,11 +2581,36 @@ func _cast(id: String) -> void:
 			if glimpsed or theirs.size() < 2:
 				return
 			glimpsed = true
+		"swap":
+			if theirs.is_empty() or not glam_extra.is_empty():
+				return
+			var mine_last: Dictionary = mine[mine.size() - 1]
+			mine[mine.size() - 1] = theirs[0]
+			theirs[0] = mine_last
+			card_pop[int(mine[mine.size() - 1]["id"])] = clock
+			card_pop[int(theirs[0]["id"])] = clock
+		"hush":
+			if hushed:
+				return
+			hushed = true
+		"goldleaf":
+			var g: Dictionary = mine[mine.size() - 1]
+			if bool(g["gilt"]) or bool(g["star"]):
+				return
+			g["gilt"] = true
+			for d in deck:
+				if int(d["id"]) == int(g["id"]):
+					d["gilt"] = true     # for good
+			card_pop[int(g["id"])] = clock
 	_act()
 	host.sfx("gt_sp_" + id, 1.0, -2.0)     # each spell its own sound (10 Dec)
 	cast_id = id
 	cast_t = 0.6
-	_sparks(_house_at() if id in ["nudge", "glimpse"] else _hand_at(), 16, Color(str(SPELLS[id][2])), 90.0)
+	_sparks(_house_at() if id in ["nudge", "glimpse", "hush"] else _hand_at(), 16, Color(str(SPELLS[id][2])), 90.0)
+	if str(seals.get(id, "")) == "gold":
+		gold += 2                        # the Gold Seal pays for every cast
+		_coins(_hand_at(), side_at.position + Vector2(16, 24), 2)
+		host.sfx("gt_coins", 1.3, -6.0)
 	if str(seals.get(id, "")) == "glass":
 		if rng.randf() < 0.25:
 			_forget(id)
@@ -2658,6 +2736,8 @@ func _use_charm(id: String) -> void:
 			"die", "even", "odd": ok = not bool(c["star"]) and not bool(c.get("die", false)) and not c.has("opts")
 			"banish": ok = deck.size() > 20
 			"dye0", "dye1", "dye2", "dye3": ok = int(c["suit"]) != id.substr(3).to_int() and not bool(c["star"])
+			"ace": ok = int(c["rank"]) != 1 and not bool(c["star"])
+			"royal": ok = int(c["rank"]) != 13 and not bool(c["star"])
 		if ok:
 			pool.append(c)
 	pick_cards = _some(pool, 5)
@@ -2678,6 +2758,8 @@ func _pick(i: int) -> void:
 		"die": c["die"] = true
 		"even": c["opts"] = [2, 4, 6]
 		"odd": c["opts"] = [3, 5, 7]
+		"ace": c["rank"] = 1
+		"royal": c["rank"] = 13
 		"mirror":
 			var twin: Dictionary = _card(int(c["rank"]), int(c["suit"]), bool(c["neg"]), bool(c["star"]), bool(c["gilt"]))
 			twin["die"] = bool(c.get("die", false))
@@ -2699,7 +2781,7 @@ func _seal(i: int) -> void:
 		return
 	var id: String = spells[i]
 	var spent: int = _uses(id) - int(charges.get(id, 0)) if str(seals.get(id, "")) != "glass" else 0
-	seals[id] = "red" if pick_kind == "seal_red" else "glass"
+	seals[id] = {"seal_red": "red", "seal_glass": "glass", "seal_gold": "gold"}.get(pick_kind, "glass")
 	charges[id] = maxi(0, _uses(id) - spent)
 	host.sfx("gt_glamour", 1.15, -3.0)
 	_resume()
@@ -4188,6 +4270,15 @@ func _motif(id: String, c: Vector2, k: float, a: float) -> void:
 		"tithe":                # a stack of coins
 			for j in 3:
 				cv.draw_rect(Rect2(c.x - k * 0.7, c.y + k * 0.5 - j * k * 0.55, k * 1.4, k * 0.4), Color(col, a * (0.6 + 0.2 * j)))
+		"swap":                 # two arrows passing each other
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k, -k * 0.35), c + Vector2(k * 0.4, -k * 0.35), c + Vector2(k * 0.4, -k * 0.75), c + Vector2(k, -k * 0.2), c + Vector2(k * 0.4, k * 0.35), c + Vector2(k * 0.4, -k * 0.05), c + Vector2(-k, -k * 0.05)]), col)
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(k, k * 0.35), c + Vector2(-k * 0.4, k * 0.35), c + Vector2(-k * 0.4, k * 0.75), c + Vector2(-k, k * 0.2), c + Vector2(-k * 0.4, -k * 0.35 + k * 0.4), c + Vector2(-k * 0.4, k * 0.05), c + Vector2(k, k * 0.05)]), dim)
+		"hush":                 # a crescent moon, all angles
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.2, -k), c + Vector2(k * 0.5, -k * 0.6), c + Vector2(k * 0.7, 0), c + Vector2(k * 0.5, k * 0.6),
+				c + Vector2(-k * 0.2, k), c + Vector2(k * 0.15, k * 0.4), c + Vector2(k * 0.25, 0), c + Vector2(k * 0.15, -k * 0.4)]), col)
+		"goldleaf":             # a leaf of gold, its vein lit
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k * 0.6, -k * 0.2), c + Vector2(0, k), c + Vector2(-k * 0.6, -k * 0.2)]), col)
+			cv.draw_line(c + Vector2(0, -k * 0.8), c + Vector2(0, k * 0.8), Color(1, 1, 1, a * 0.8), 1.0)
 		_:                      # glimpse: a beam of light
 			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-k, 0), c + Vector2(k, -k * 0.8), c + Vector2(k, k * 0.8)]), dim)
 			cv.draw_rect(Rect2(c.x - k, c.y - 1, k * 0.5, 2), col)
@@ -4276,7 +4367,7 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "salmon": "SALMON", "nightingale": "N.GALE", "leannan": "LEANAN"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()
@@ -4312,7 +4403,7 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 	host.txt(Vector2(r.end.x - 5 - host.width(left, "micro"), r.position.y + 3), left, "micro", host.RED if id == tied else (host.GOLD if can else host.MUTED))
 	if seal != "":
 		var s := Vector2(r.end.x - 34, r.get_center().y)
-		var sc := Color("#e889b8") if seal == "red" else Color("#c8f0ff")
+		var sc := Color("#e889b8") if seal == "red" else (Color("#ffd75a") if seal == "gold" else Color("#c8f0ff"))
 		cv.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -4), s + Vector2(4, 0), s + Vector2(0, 4), s + Vector2(-4, 0)]), sc)
 		if seal == "red":            # the Rainbow Seal: three colours
 			cv.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -4), s + Vector2(4, 0), s + Vector2(0, 4)]), Color("#7fd6b4"))
@@ -4321,7 +4412,7 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 		cv.draw_rect(Rect2(r.end.x - 46, r.get_center().y - 3, 6, 6), Color("#0d0a18"))
 		cv.draw_rect(Rect2(r.end.x - 46, r.get_center().y - 3, 6, 6), Color("#8f6fd0"), false, 1.0)
 	if host.hover == bid:
-		tip = str(SPELLS[id][1]) + (" Rainbow seal: twice a round." if seal == "red" else (" Glass seal: 1 in 4 to shatter." if seal == "glass" else ""))
+		tip = str(SPELLS[id][1]) + (" Rainbow seal: twice a round." if seal == "red" else (" Glass seal: 1 in 4 to shatter." if seal == "glass" else (" Gold seal: each cast pays 2 gold." if seal == "gold" else "")))
 
 
 func _draw_side(p: Rect2) -> void:
@@ -4516,6 +4607,13 @@ func _charm_art(id: String, a: Rect2) -> void:
 			cv.draw_rect(Rect2(c.x - k * 0.7 + 2, c.y - k * 0.7 + 2, k * 1.4 - 4, k * 1.4 - 4), Color("#0d0a18"))
 			cv.draw_rect(Rect2(c.x - k * 0.7 + 4, c.y - k * 0.7 + 4, 3, 3), Color("#4a3d6b"))
 			return
+		if id == "seal_gold":
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k - 2), c + Vector2(k + 2, 0), c + Vector2(0, k + 2), c + Vector2(-k - 2, 0)]), Color("#150f24"))
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k), c + Vector2(-k, 0)]), Color("#ffd75a"))
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k)]), Color("#c8902a"))
+			for j in 3:                  # a little stack of coins pressed into it
+				cv.draw_rect(Rect2(c.x - 4, c.y + 2 - j * 3, 8, 2), Color("#fff2c4") if j == 2 else Color("#f0cc60"))
+			return
 		var glass: bool = id == "seal_glass"
 		cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k - 2), c + Vector2(k + 2, 0), c + Vector2(0, k + 2), c + Vector2(-k - 2, 0)]), Color("#150f24"))
 		cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k, 0), c + Vector2(0, k), c + Vector2(-k, 0)]), Color("#c8f0ff") if glass else Color("#e889b8"))
@@ -4539,6 +4637,8 @@ func _charm_art(id: String, a: Rect2) -> void:
 			"gilt": made = [_sample(13, 1, false, true)]
 			"mirror": made = [_sample(12, 0), _sample(12, 0)]
 			"banish": made = [_sample(4, 2)]
+			"ace": made = [_sample(1, 1)]
+			"royal": made = [_sample(13, 2)]
 			"die":
 				made = [_sample(1, 3)]
 				made[0]["die"] = true
