@@ -139,7 +139,10 @@ func handle_input(event: InputEvent) -> void:
 	if game == null:
 		return
 	if event is InputEventMouseMotion:
+		var was := hover
 		hover = _hit_at(canvas.get_local_mouse_position())
+		if kind == "cards" and hover != "" and hover != was:
+			sfx("gt_hover", randf_range(0.94, 1.08), -12.0)     # a glass tick as the pointer finds a button (10 Dec)
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var id := _hit_at(canvas.get_local_mouse_position())

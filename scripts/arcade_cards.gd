@@ -282,6 +282,10 @@ var peak_gold := START_GOLD
 var best_win := 0
 var beaten: Array = []          # the dealers you outlasted, in order
 var said := ""                  # what the dealer is saying, in a bubble by their head
+var sounds_due: Array = []      # [seconds, sound, pitch, db]: sounds strung out over time (voices, patron chimes)
+var tick_gap := 0.0             # the gold counter's ticks: time to the next one allowed
+var tick_climb := 0             # ... and how many in this climb (each a little higher)
+var tick_last := START_GOLD
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
 # anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
@@ -467,6 +471,7 @@ func _begin_round() -> void:
 		tied = str(spells[_rand(spells.size())])
 	if has("pixie"):
 		gold += 3
+	host.sfx("gt_arrive", 1.0, -2.0)    # a new dealer sits down: a rush, a harp, a gong (10 Dec)
 	_to_bet()
 	_talk("sit")
 
@@ -516,6 +521,7 @@ func _bet(i: int) -> void:
 func _deal() -> void:
 	pile = deck.duplicate(true)
 	pile.shuffle()
+	host.sfx("gt_shuffle", rng.randf_range(0.95, 1.05), -5.0)
 	house.clear()
 	for suit in 4:
 		for rank in range(1, 14):
@@ -782,9 +788,38 @@ func _talk(what: String) -> void:
 		return
 	said = str(lines[_rand(lines.size())])
 	said_t = 4.0
-	# their voice: the same few syllables, pitched for each dealer
-	host.sfx("gt_talk", float({"sorrel": 1.25, "thorn_queen": 1.0, "winter_king": 0.68, "glamourer": 1.12, "puck": 1.45, "moth_queen": 0.95,
-		"piper": 0.82, "spider": 0.9, "coin_hag": 0.74, "changeling": 1.05}.get(dealer, 1.0)) * rng.randf_range(0.97, 1.03), -3.0)
+	_voice(said, 0.9 if what == "sit" else 0.0)
+
+
+# Each dealer's voice (10 Dec, Zachary: "more sounds ... for dealers talking"): a kind of fae babble and a pitch.
+# chime is bright and bell-like, reed nasal and sing-song, hum low and throaty, whisper all breath.
+const VOICES := {
+	"sorrel": ["chime", 1.0], "thorn_queen": ["reed", 1.05], "winter_king": ["hum", 0.85], "glamourer": ["chime", 0.88],
+	"puck": ["chime", 1.25], "moth_queen": ["whisper", 1.0], "piper": ["reed", 0.9], "spider": ["whisper", 0.82],
+	"coin_hag": ["hum", 1.08], "changeling": ["reed", 1.2],
+}
+const SYLLABLE := {"chime": 0.075, "reed": 0.085, "hum": 0.1, "whisper": 0.09}
+
+
+# A line said aloud: a syllable for every few letters, with a lilt, rising at a question and bright at a "!".
+func _voice(line: String, after: float = 0.0) -> void:
+	var v: Array = VOICES.get(dealer, ["chime", 1.0])
+	var kind := str(v[0])
+	var n := clampi(line.length() / 5, 3, 11)
+	var gap: float = float(SYLLABLE[kind])
+	var asks := line.strip_edges().ends_with("?")
+	var cries := line.find("!") != -1
+	var db := -5.0 if kind != "whisper" else -3.0
+	for k in n:
+		var lilt := 1.0 + 0.06 * sin(float(k) * 1.9) + rng.randf_range(-0.04, 0.04)
+		if asks and k >= n - 2:
+			lilt *= 1.12 + 0.08 * float(k - (n - 2))
+		elif k == n - 1:
+			lilt *= 0.92                 # a sentence falls at its end
+		if cries and k == 0:
+			lilt *= 1.1
+		var when := after + float(k) * gap * rng.randf_range(0.9, 1.25) + (0.06 if k > 0 and k % 4 == 0 else 0.0)
+		sounds_due.append([when, "gt_v_" + kind, float(v[1]) * lilt, db + (1.5 if cries and k == 0 else 0.0)])
 
 
 func _finish() -> void:
@@ -884,22 +919,39 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			host.sfx("gt_minus21")
 			said = "Minus twenty-one? In all my years..."
 			said_t = 5.0
+			_voice(said, 0.8)
 		if doubled and has("redcap"):
 			base = ceili(base * 1.5)
 		if has("thorn"):
 			base *= 2
 		var bonus := 0
+		var rang := 0                   # how many patrons paid in: a chime each, climbing (10 Dec)
+		if natural and has("bee"):
+			rang += 1
+		if doubled and has("redcap"):
+			rang += 1
+		if has("thorn"):
+			rang += 1
+		var magpie := false
+		var hare := false
 		for c in mine:
 			if bool(c["gilt"]):
 				bonus += 2
 			if has("magpie") and bool(c["neg"]) and not bool(c["star"]):
 				bonus += 1
+				magpie = true
 			if has("hare") and int(c["suit"]) == 0 and not bool(c["star"]):
 				bonus += 1
+				hare = true
+		rang += int(magpie) + int(hare)
 		if has("dragonfly") and _my_total() == 21:
 			bonus += 3
+			rang += 1
 		if has("wisp"):
 			bonus += 2
+			rang += 1
+		_chimes(rang, 0.35)
+		sounds_due.append([0.3, "gt_sparkle", rng.randf_range(0.95, 1.1), -6.0 if natural else -9.0])
 		if tithed:
 			bonus += 3
 			tithed = false               # (once: a split pays two hands)
@@ -919,6 +971,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			cost *= 2
 		if has("mouse"):
 			cost = maxi(1, cost - 1)
+			_chimes(1, 0.2, 0.85)
 		if has("pixie"):
 			cost += 1
 		if warded:
@@ -1381,7 +1434,7 @@ func _pick(i: int) -> void:
 					deck.remove_at(k)
 					break
 		_: c["suit"] = pick_kind.substr(3).to_int()
-	host.sfx("gt_spell", 0.85, -4.0)
+	host.sfx("gt_glamour", 0.8 if pick_kind == "shadow" or pick_kind == "banish" else 1.0, -3.0)
 	_resume()
 
 
@@ -1392,7 +1445,7 @@ func _seal(i: int) -> void:
 	var spent: int = _uses(id) - int(charges.get(id, 0)) if str(seals.get(id, "")) != "glass" else 0
 	seals[id] = "red" if pick_kind == "seal_red" else "glass"
 	charges[id] = maxi(0, _uses(id) - spent)
-	host.sfx("gt_spell", 0.85, -4.0)
+	host.sfx("gt_glamour", 1.15, -3.0)
 	_resume()
 
 
@@ -1562,6 +1615,7 @@ func _reroll() -> void:
 	gold -= _reroll_price()
 	rerolls += 1
 	_stock()
+	host.sfx("gt_reroll", 1.0 + 0.04 * mini(rerolls, 6), -3.0)
 
 
 func _sell() -> void:
@@ -1577,7 +1631,7 @@ func _sell() -> void:
 		_forget(sell_what.substr(6))
 		gold += SELL_SPELL
 	sell_what = ""
-	host.sfx("gt_coins", 0.9)
+	host.sfx("gt_sell", 1.0, -2.0)
 
 
 func _leave_shop() -> void:
@@ -1589,6 +1643,26 @@ func _leave_shop() -> void:
 
 # ---------------------------------------------------------------- each frame and input
 # ---------------------------------------------------------------- effects
+# Patrons paying in: a chime each, one after another, every one a step higher (10 Dec).
+func _chimes(n: int, after: float, pitch: float = 1.0) -> void:
+	for k in n:
+		sounds_due.append([after + 0.15 * k, "gt_patron", pitch * pow(1.122, k), -4.0])
+
+
+# What the music should be doing (scripts/music_director.gd turns its layers up and down with this, 10 Dec):
+# "market" in the market and on the reward and pack screens, "tense" when the stakes are high (from the sixth
+# dealer, in free play, or with your gold down to two bets), "over" on the end screen, else "table".
+func music_mood() -> String:
+	match phase:
+		"over":
+			return "over"
+		"shop", "pack", "reward", "pick", "pickspell", "pickdark", "swap", "sweep", "won":
+			return "market"
+	if house_broken or round_no >= 6 or gold <= 2 * int(_bets()[0]):
+		return "tense"
+	return "table"
+
+
 func _hand_at() -> Vector2:
 	return Vector2(felt_at.get_center().x, felt_at.position.y + 229)
 
@@ -1619,6 +1693,15 @@ func _word(at: Vector2, text: String, col: Color) -> void:
 
 func _fx_tick(delta: float) -> void:
 	gold_shown = move_toward(gold_shown, float(gold), maxf(10.0, absf(gold - gold_shown) * 5.0) * delta)
+	# the counter rolling up ticks, each tick a little higher, like a till filling (10 Dec)
+	tick_gap -= delta
+	if int(gold_shown) > tick_last and tick_gap <= 0.0:
+		tick_gap = 0.045
+		tick_climb += 1
+		host.sfx("gt_tick", minf(1.0 + 0.035 * tick_climb, 1.9), -9.0)
+	if int(gold_shown) == gold:
+		tick_climb = 0
+	tick_last = int(gold_shown)
 	stack_shown = move_toward(stack_shown, float(dealer_stack), maxf(10.0, absf(dealer_stack - stack_shown) * 5.0) * delta)
 	flash = maxf(0.0, flash - delta)
 	cast_t = maxf(0.0, cast_t - delta)
@@ -1721,6 +1804,11 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 func update(delta: float) -> void:
 	clock += delta
 	_fx_tick(delta)
+	for due in sounds_due.duplicate():
+		due[0] = float(due[0]) - delta
+		if float(due[0]) <= 0.0:
+			sounds_due.erase(due)
+			host.sfx(str(due[1]), float(due[2]), float(due[3]))
 	if not dice_wait.is_empty():
 		dice_t += delta                  # the dice tumble, then wait for your pick: nothing else moves
 		if dice_t >= DICE_ROLL and not dice_landed:

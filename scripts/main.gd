@@ -225,7 +225,9 @@ const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", 
 # The Gloaming Table's own sounds (9 Dec, tools/dev/gloaming_sounds.py; stand-ins): a few players each, so cards and
 # coins can overlap.
 const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", "gt_win", "gt_twentyone", "gt_lose", "gt_bust", "gt_push",
-	"gt_stamp", "gt_spell", "gt_ward", "gt_shatter", "gt_talk", "gt_shop", "gt_buy", "gt_pack", "gt_house", "gt_over", "gt_minus21"]
+	"gt_stamp", "gt_spell", "gt_ward", "gt_shatter", "gt_talk", "gt_shop", "gt_buy", "gt_pack", "gt_house", "gt_over", "gt_minus21",
+	"gt_hover", "gt_tick", "gt_patron", "gt_shuffle", "gt_arrive", "gt_glamour", "gt_reroll", "gt_sell", "gt_sparkle",
+	"gt_v_chime", "gt_v_reed", "gt_v_hum", "gt_v_whisper"]     # (10 Dec; the voices are six takes each)
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
 	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 

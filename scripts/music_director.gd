@@ -108,6 +108,23 @@ const SEASON_SONGS := {
 	"Winter": ["frost_on_the_glass", "winter_lights_in_the_station"],
 }
 const Bridge = preload("res://scripts/datapad_bridge.gd")
+# The Gloaming Table's song in layers (10 Dec, Zachary: "games like balatro and gambonaza have very mesmorizing sounds
+# and soundtracks"). Four stems of the same length (tools/dev/gloaming_music.py) play together, round and round, and
+# each is turned up or down with the game's music_mood() (scripts/arcade_cards.gd), so the one song shifts between the
+# table, the market and the high-stakes dealers without ever stopping. Without the stem files the cabinet's single
+# song above plays as before. A real stem saved as audio/music/<name>.mp3 replaces one.
+const STEMS := ["gt_stem_base", "gt_stem_table", "gt_stem_market", "gt_stem_tense"]
+const STEM_DB := [0.0, 0.5, 0.5, -1.5]
+const STEM_MIX := {
+	"table": [1.0, 1.0, 0.0, 0.0],
+	"market": [0.8, 0.0, 1.0, 0.0],
+	"tense": [1.0, 1.0, 0.0, 1.0],
+	"over": [0.5, 0.0, 0.0, 0.0],
+}
+const STEM_FADE := 0.8        # gain per second: about a second and a bit to cross between moods
+var _stem_players: Array = []
+var _stem_gain: Array = [0.0, 0.0, 0.0, 0.0]
+var _stem_ok := -1            # -1 not checked yet, 0 the files aren't there, 1 they are
 
 var world                      # main.gd
 var player: AudioStreamPlayer
@@ -154,6 +171,12 @@ func setup(main_world, music_player: AudioStreamPlayer) -> void:
 		sp.bus = player.bus
 		add_child(sp)
 		_sc_players.append(sp)
+	for i in STEMS.size():
+		var sp := AudioStreamPlayer.new()
+		sp.bus = player.bus
+		sp.volume_db = -80.0
+		add_child(sp)
+		_stem_players.append(sp)
 
 
 func update(delta: float) -> void:
@@ -168,6 +191,7 @@ func update(delta: float) -> void:
 	if world.title != null and world.title.open:
 		return                 # the title screen plays its own theme and pauses this player
 	if not world.music_on:
+		_stems_stop()
 		if _state != "idle":
 			player.stop()
 			_state = "idle"
@@ -177,6 +201,8 @@ func update(delta: float) -> void:
 	var scene_music: String = str(world.cutscene.music_mode) if world.cutscene != null and world.cutscene.running else ""
 	if scene_music != "":
 		_scene_music(scene_music, delta)
+		return
+	if _stems_update(delta):
 		return
 	var place := _place_now()
 	var day: int = int(world.day)
@@ -223,6 +249,95 @@ func _scene_music(mode: String, delta: float) -> void:
 		return
 	if _song != mode or not player.playing:
 		_start(mode)
+
+
+# ---------------------------------------------------------------- the Gloaming Table's stems (10 Dec)
+func _stems_wanted() -> bool:
+	if world.community_game == null or not world.community_game.open or str(world.community_game.kind) != "cards":
+		return false
+	if _stem_ok == -1:
+		_stem_ok = 1
+		for i in STEMS.size():
+			var stream = _stem_stream(str(STEMS[i]))
+			if stream == null:
+				_stem_ok = 0
+				break
+			var sp: AudioStreamPlayer = _stem_players[i]
+			sp.stream = stream
+	return _stem_ok == 1
+
+
+func _stem_stream(stem: String):
+	for ext in ["mp3", "ogg", "wav"]:
+		var path: String = MUSIC_DIR + stem + "." + ext
+		if ResourceLoader.exists(path):
+			var stream = load(path)
+			if stream is AudioStreamWAV:
+				(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+				(stream as AudioStreamWAV).loop_end = (stream as AudioStreamWAV).data.size() / 4
+			elif "loop" in stream:
+				stream.loop = true
+			return stream
+	return null
+
+
+# True while the stems have the music (the single-song player is faded out and resting).
+func _stems_update(delta: float) -> bool:
+	var want := _stems_wanted()
+	var first: AudioStreamPlayer = _stem_players[0] if not _stem_players.is_empty() else null
+	if not want:
+		if first != null and first.playing:            # leaving the table: the layers fade out together
+			var all_quiet := true
+			for i in _stem_players.size():
+				_stem_gain[i] = move_toward(float(_stem_gain[i]), 0.0, 1.5 * delta)
+				_stem_level(i)
+				if float(_stem_gain[i]) > 0.0:
+					all_quiet = false
+			if all_quiet:
+				_stems_stop()
+		return false
+	if player.playing:                                 # the station's song gives way
+		player.volume_db -= 40.0 * delta
+		if player.volume_db <= -45.0:
+			if _song != "":
+				_resume[_song] = [player.get_playback_position(), _clock]
+			player.stop()
+	_song = ""
+	_state = "resting"
+	_timer = 2.0                                       # back on the station, its songs return shortly after
+	_place = "arcade:cards"
+	if not first.playing:
+		for i in _stem_players.size():
+			_stem_gain[i] = 0.0
+			_stem_level(i)
+		for sp: AudioStreamPlayer in _stem_players:   # all at once, so the layers stay in step
+			sp.play(0.0)
+	else:
+		var at: float = first.get_playback_position()     # keep them locked together
+		for i in range(1, _stem_players.size()):
+			var sp: AudioStreamPlayer = _stem_players[i]
+			if absf(sp.get_playback_position() - at) > 0.05 and at > 0.5:
+				sp.seek(at)
+	var mood := "table"
+	var game = world.community_game.game
+	if game != null and game.has_method("music_mood"):
+		mood = str(game.music_mood())
+	var mix: Array = STEM_MIX.get(mood, STEM_MIX["table"])
+	for i in _stem_players.size():
+		_stem_gain[i] = move_toward(float(_stem_gain[i]), float(mix[i]), STEM_FADE * delta)
+		_stem_level(i)
+	return true
+
+
+func _stem_level(i: int) -> void:
+	var sp: AudioStreamPlayer = _stem_players[i]
+	sp.volume_db = BASE_DB + float(STEM_DB[i]) + linear_to_db(maxf(float(_stem_gain[i]), 0.0001))
+
+
+func _stems_stop() -> void:
+	for i in _stem_players.size():
+		(_stem_players[i] as AudioStreamPlayer).stop()
+		_stem_gain[i] = 0.0
 
 
 # ---------------------------------------------------------------- scene scores
@@ -424,6 +539,9 @@ func _ambient_now() -> String:
 	var place := _place_now()
 	if place == "creator":
 		return ""
+	# The Gloaming Table (10 Dec): the fae casino's room under its music, far-off voices, a hearth, glass chimes.
+	if world.community_game != null and world.community_game.open and str(world.community_game.kind) == "cards":
+		return "amb_gloaming"
 	# The Reliquary, the Custodians' screen: its own slow glow of glass tones while it's open (30 Nov, Zachary:
 	# "some magical ambiance for the relics"), in place of wherever you're standing.
 	if world.datapad != null and world.datapad.pad != null and str(world.datapad.pad.page) == "Relics":
