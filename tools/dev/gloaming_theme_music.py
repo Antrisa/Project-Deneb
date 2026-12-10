@@ -10,7 +10,11 @@ shuffling kit, tape wow over everything, and bells and harp for the Fae.
   pack   packs, rewards   no bass or drums: pad, harp and bells
   boss   the hard dealers heavier kit, a driving bass, the lead pushed hard
 Each is 24 bars (53.3 s, under a minute so it can be uploaded to Suno for a Cover) and loops without a seam.
-Run: python3 -I tools/dev/gloaming_theme_music.py <out folder>   (needs numpy, scipy and ffmpeg; writes .ogg and .mp3)
+A second dressing, "fae" (10 Dec, later: Zachary sent a fairy-forest orchestral piece as the other half of the feel he
+wants, "if we cna somehow mix that with like fairy theme music"): the same tune, chords and shuffle, with the lead on
+a breathy flute and celesta, harp running through every bar, a wordless choir behind, and a lighter bass. Nothing
+of that piece is used; only that it is light in the bass and carried by flute, harp, bells and voices.
+Run: python3 -I tools/dev/gloaming_theme_music.py <out folder> [fae]   (needs numpy, scipy and ffmpeg; writes .ogg and .mp3)
 """
 import os, subprocess, sys, wave
 import numpy as np
@@ -72,7 +76,21 @@ def saw_pad(fs, sec, vol=1.0):
     return v * e * vol / (len(fs) * 3)
 
 
-def lead_line(notes, start, hard=False):
+def choir(fs, sec, vol=1.0):
+    """Voices on "ah": each note's overtones weighed towards two vowel bands, slow in and slow out."""
+    t = t_of(sec)
+    v = np.zeros_like(t)
+    for f in fs:
+        for det in (0.996, 1.004):
+            for h in range(1, 14):
+                w = np.exp(-((f * h - 800) / 220.0) ** 2) + 0.7 * np.exp(-((f * h - 1150) / 260.0) ** 2) + 0.25 / h
+                v += w * np.sin(2 * np.pi * f * det * h * t + h * 1.7 * det)
+    v *= 1 + 0.06 * np.sin(2 * np.pi * 5.1 * t)
+    e = np.minimum(1.0, t / (sec * 0.35)) * np.minimum(1.0, (sec - t) / (sec * 0.35))
+    return v * e * vol / (len(fs) * 2)
+
+
+def lead_line(notes, start, hard=False, flute=False):
     """The tune as one unbroken voice: it glides from note to note, wavers once a note has settled, and never quite
     sits in tune (two voices a few cents apart). notes: [(midi or None, steps), ...]. Returns (samples, start)."""
     total = sum(l for _, l in notes) * STEP
@@ -83,7 +101,7 @@ def lead_line(notes, start, hard=False):
         i0, i1 = int(pos * SR), int((pos + l * STEP) * SR)
         if m is not None:
             pitch[i0:i1] = m
-            g = np.ones(i1 - i0); a = int(0.02 * SR); r = int(0.09 * SR)
+            g = np.ones(i1 - i0); a = int((0.06 if flute else 0.02) * SR); r = int(0.09 * SR)
             g[:a] = np.linspace(0, 1, a); g[-r:] *= np.linspace(1, 0, r)
             if last is not None:                                  # slide up or down into the new note
                 k = min(i1 - i0, int(0.07 * SR))
@@ -97,9 +115,14 @@ def lead_line(notes, start, hard=False):
             pitch[i0:i1] = last if last is not None else 60
         pos += l * STEP
     out = np.zeros(n)
-    for det in (-0.07, 0.07):
-        ph = 2 * np.pi * np.cumsum(hz(pitch + det)) / SR
-        out += np.sin(ph) + 0.45 * np.sin(2 * ph) * 0.6 + 0.22 * np.sin(3 * ph) + (0.12 * np.sin(5 * ph) if hard else 0)
+    if flute:                                                    # a flute: nearly a pure tone, and the player's breath
+        ph = 2 * np.pi * np.cumsum(hz(pitch)) / SR
+        air = rng.uniform(-1, 1, n); air = air - lfilter([0.15], [1, -0.85], air)
+        out = 1.6 * np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.1 * np.sin(3 * ph) + 0.16 * air
+    else:
+        for det in (-0.07, 0.07):
+            ph = 2 * np.pi * np.cumsum(hz(pitch + det)) / SR
+            out += np.sin(ph) + 0.45 * np.sin(2 * ph) * 0.6 + 0.22 * np.sin(3 * ph) + (0.12 * np.sin(5 * ph) if hard else 0)
     out *= gate
     if hard:
         out = np.tanh(out * 1.8)
@@ -127,7 +150,7 @@ def wrap_echo(x, taps):
     return out
 
 
-def build(mood):
+def build(mood, fae=False):
     n = int(BAR * BARS * SR)
     dry = np.zeros(n); wet = np.zeros(n); low = np.zeros(n); kit = np.zeros(n); lead = np.zeros(n)
     for s, (chords, tunes, colour) in enumerate(FORM):
@@ -137,6 +160,8 @@ def build(mood):
             root = notes[0] + (12 if notes[0] < midi("C2") else 0)
             # pad under everything
             put(dry, saw_pad([hz(m) for m in notes[1:]], BAR * 1.2, 0.5 if mood != "pack" else 0.8), at)
+            if fae:
+                put(wet, choir([hz(m + 12) for m in notes[1:4]], BAR * 1.25, 0.11 if mood != "boss" else 0.07), at)
             # bass
             if mood == "boss":
                 for q in range(12):
@@ -151,22 +176,25 @@ def build(mood):
                     for k, m in enumerate(notes[1:]):
                         put(wet, epiano(hz(m), STEP * l, 0.16 * v * (1.3 if mood == "shop" else 1.0)), at + q * STEP + k * 0.008)
             # harp up the chord in triplets (the packs all the way through; elsewhere only the last time round)
-            if mood == "pack" or (colour == 2 and mood != "boss"):
+            if mood == "pack" or (colour == 2 and mood != "boss") or fae:
                 for q in range(12):
                     m = notes[1 + q % (len(notes) - 1)] + 12 * (1 + (q // 6) % 2)
-                    put(wet, pluck(hz(m), STEP * 2.5, 0.07 if mood == "pack" else 0.04), at + q * STEP)
+                    put(wet, pluck(hz(m), STEP * 2.5, 0.07 if mood == "pack" else (0.055 if fae else 0.04)), at + q * STEP)
             # the tune
             line = tune(tunes[b])
             if mood in ("main", "boss"):
-                x, st = lead_line(line, at, mood == "boss")
-                put(lead, x * (0.2 if mood == "main" else 0.16), st)
+                x, st = lead_line(line, at, mood == "boss", fae and mood == "main")
+                put(lead, x * (0.2 if mood == "main" else 0.16) * (0.8 if fae and mood == "main" else 1.0), st)
+                if fae and mood == "boss":                         # a flute above the hard lead
+                    x2, _ = lead_line([(None if m is None else m + 12, l) for m, l in line], at, False, True)
+                    put(lead, x2 * 0.07, st)
             pos = 0
             for m, l in line:
                 if m is not None:
                     if mood in ("shop", "pack"):                   # the tune on bells
                         put(wet, bell(hz(m + (12 if mood == "pack" else 0)), max(1.0, STEP * l * 1.4), 0.2), at + pos * STEP)
-                    elif colour == 2:                              # the last time round: bells an octave up, faintly
-                        put(wet, bell(hz(m + 12), 1.0, 0.07), at + pos * STEP)
+                    elif colour == 2 or fae:                       # bells an octave up, faintly (fae: every time; else the last)
+                        put(wet, bell(hz(m + 12), 1.0, 0.09 if fae else 0.07), at + pos * STEP)
                 pos += l
             if b % 4 == 3:
                 put(wet, bell(hz(notes[-1] + 24), 2.0, 0.06), at + 9 * STEP)
@@ -184,10 +212,10 @@ def build(mood):
                     soft = 0.5 if mood == "shop" else 1.0
                     put(kit, hit(0.05, 0.95, 0.13 * soft), at + q * STEP)
                     put(kit, hit(0.04, 1.0, 0.08 * soft), at + (q + 2) * STEP)
-    mix = dry * 0.55 + low * 0.6 + kit * 0.7
+    mix = dry * 0.55 + low * (0.42 if fae else 0.6) + kit * (0.55 if fae else 0.7)
     mix += wrap_echo(wet, [(0.029, 0.3), (0.043, 0.25), (0.071, 0.2), (STEP * 2, 0.22), (STEP * 5, 0.1)])
     mix += wrap_echo(lead, [(STEP * 2, 0.3), (STEP * 5, 0.16), (0.037, 0.2)])
-    mix = mellow(mix, {"main": 0.34, "shop": 0.42, "pack": 0.24, "boss": 0.36}[mood])     # take the top off: it wants to be soft
+    mix = mellow(mix, {"main": 0.34, "shop": 0.42, "pack": 0.24, "boss": 0.36}[mood] + (0.1 if fae else 0.0))     # take the top off: it wants to be soft
     mix = wow(mix)
     return mix
 
@@ -208,5 +236,6 @@ def save(folder, name, x, peak=0.72):
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out, exist_ok=True)
+    fae = len(sys.argv) > 2 and sys.argv[2] == "fae"
     for mood in ("main", "shop", "pack", "boss"):
-        save(out, "gloaming_theme_" + mood, build(mood))
+        save(out, ("gloaming_fae_" if fae else "gloaming_theme_") + mood, build(mood, fae))
