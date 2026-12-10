@@ -51,6 +51,8 @@ const BayWindow = preload("res://scripts/bay_window.gd")
 const LoungeSky = preload("res://scripts/lounge_sky.gd")
 const CalendarScript = preload("res://scripts/station_calendar.gd")
 const MuseumScript = preload("res://scripts/museum_donate.gd")
+const AquariumScript = preload("res://scripts/aquarium.gd")
+const AquariumView = preload("res://scripts/aquarium_donate.gd")
 const MailData = preload("res://scripts/mail_data.gd")
 const MailReader = preload("res://scripts/mail_reader.gd")
 const MailFlag = preload("res://scripts/mail_flag.gd")
@@ -292,6 +294,7 @@ var said_run_hint := false         # S.A.R.A. has explained free flights
 var nest_done := false             # the Rabble's Nest has been raided (runs then have smaller strongholds)
 var relics_found: Array = []       # relic item ids you have ever held (so ships don't drop the same one twice)
 var museum_view                    # scripts/museum_donate.gd: choosing cases for relics
+var aquarium_view                  # scripts/aquarium_donate.gd: letting fish go into the museum's wall tanks
 var ship_upgrades                  # scripts/ship_upgrades.gd: the ship screen (upgrades, ships, crew)
 var mail_view                      # scripts/mail_reader.gd: reading your letters
 var repair_view                    # scripts/station_repair.gd: paying S.A.R.A. to repair a sealed dome
@@ -483,6 +486,7 @@ var seasonal_props: Array = []     # [sprite, prop name] for props with art/luna
 var prop_season := ""              # the season their pictures show now
 var portrait_season := ""          # the season the residents' portraits show now (summer and winter outfits)
 var museum_cases := {}             # "x:y" (tiles) -> the glass case sprite there, so exhibits can be put inside
+var aquarium_tanks := {}           # "west" / "east" -> the museum's wall tank sprite (its fish: scripts/aquarium.gd)
 var warps := {}                    # area name -> {Vector2i tile: [area, x, y]}
 var blocked := {}                  # area name -> {Vector2i tile: true} (tiles people stand on)
 var rusk_wall_signs := preload("res://scripts/rusk_wall_signs.gd").new()
@@ -1196,6 +1200,8 @@ func shared_value_set(what: String) -> void:
 			_sync_forage()
 		"museum_gifts":
 			_show_museum_gifts()
+		"aquarium_fish":
+			_show_aquarium()
 		"covered_stage":
 			_sync_covered(true)
 		"flat_works":
@@ -1471,6 +1477,9 @@ func _ready() -> void:
 	museum_view = MuseumScript.new()
 	museum_view.world = self
 	add_child(museum_view)
+	aquarium_view = AquariumView.new()
+	aquarium_view.world = self
+	add_child(aquarium_view)
 	ship_upgrades = UpgradesScript.new()
 	ship_upgrades.world = self
 	add_child(ship_upgrades)
@@ -1863,6 +1872,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if museum_view != null and museum_view.open:
 		if not dialogue.active:
 			museum_view.handle_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if aquarium_view != null and aquarium_view.open:
+		if not dialogue.active:
+			aquarium_view.handle_input(event)
 		get_viewport().set_input_as_handled()
 		return
 	if mail_view != null and mail_view.open:
@@ -2394,6 +2408,14 @@ func _spawn_things() -> void:
 		if str(hp[5]) == "Pantry shelves":
 			things.append({"kind": "look", "name": "Pantry shelves", "hint": "Look", "area": "hotel",
 				"pos": Vector2(int(hp[1]) * TILE + int(hp[3]) * 8, (int(hp[2]) + int(hp[4])) * TILE - 8), "radius": 26.0, "who": ""})
+
+	# The museum's aquarium wall (10 Dec): its two panels and the tanks themselves open the aquarium view.
+	for ap in MapData.AREA_PROPS.get("museum", []):
+		if str(ap[5]) in ["Aquarium panel", "Aquarium wall"]:
+			var spots: Array = [0.5] if str(ap[5]) == "Aquarium panel" else [0.2, 0.5, 0.8]
+			for f in spots:
+				things.append({"kind": "look", "name": str(ap[5]), "hint": "Look", "area": "museum",
+					"pos": Vector2(int(ap[1]) * TILE + int(ap[3]) * TILE * float(f), (int(ap[2]) + int(ap[4])) * TILE - 8), "radius": 26.0, "who": ""})
 
 	# Eshu's crew board in the Shuttle Bay's booth (23 Nov), with a board picture standing there (CREW_BOARD).
 	things.append({"kind": "look", "name": "Crew board", "hint": "Read the board", "area": "bay",
@@ -3552,6 +3574,8 @@ func _interact(t: Dictionary) -> void:
 		_offer_relic("Tar'Besh's desk")
 	elif current_area == "museum" and kind == "look" and _look_museum_case(t.pos):
 		pass
+	elif current_area == "museum" and kind == "look" and str(t["name"]) in ["Aquarium panel", "Aquarium wall"]:
+		_offer_fish(str(t["name"]))
 	elif current_area == "bay" and kind == "repair" and t.name == "Freya's workbench" and repair_stage >= REPAIRS.size():
 		ship_upgrades.open_at("bench")
 	elif current_area == "el_ilvessa" and t.name == "Village notice board":
@@ -9622,10 +9646,10 @@ func _process(delta: float) -> void:
 		moogli_art.refresh(self)
 	if music_director != null:
 		music_director.update(delta)
-	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
+	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
-		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
+		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping or (fishing != null and fishing.active())   # (co-op: in bed, waiting for your partner; the line out)
 	if fishing != null:
 		fishing.update(delta, paused or travelling or garden_busy)
@@ -10993,6 +11017,8 @@ func _save_game() -> void:
 	cfg.set_value("skills", "perks", skill_perks)
 	cfg.set_value("gifts", "known", gift_known)
 	cfg.set_value("museum", "thanked", museum_thanked)
+	cfg.set_value("museum", "aquarium", aquarium_fish)
+	cfg.set_value("museum", "aquarium_thanked", aquarium_thanked)
 	cfg.set_value("ship", "missiles", missiles)
 	cfg.set_value("ship", "drone_parts", drone_parts)
 	cfg.set_value("ship", "weapons", ship_weapons)
@@ -11209,6 +11235,11 @@ func _load_game() -> void:
 	var saved_thanks = cfg.get_value("museum", "thanked", [])
 	museum_thanked = saved_thanks if saved_thanks is Array else []
 	_show_museum_gifts()
+	var saved_tank = cfg.get_value("museum", "aquarium", [])
+	aquarium_fish = saved_tank if saved_tank is Array else []
+	var saved_tank_thanks = cfg.get_value("museum", "aquarium_thanked", [])
+	aquarium_thanked = saved_tank_thanks if saved_tank_thanks is Array else []
+	_show_aquarium()
 	missiles = int(cfg.get_value("ship", "missiles", 0))
 	drone_parts = int(cfg.get_value("ship", "drone_parts", 0))
 	var saved_weapons = cfg.get_value("ship", "weapons", ["burst_laser", ""])
@@ -11303,6 +11334,7 @@ func _spawn_concourse() -> void:
 		if slot.size() > 4 and str(slot[4]) != "":
 			show_exhibit(i, str(slot[4]))
 	_show_museum_gifts()
+	_show_aquarium()
 	for area_name in MapData.AREA_ROOF_PROPS:
 		for p in MapData.AREA_ROOF_PROPS[area_name]:
 			var roof_sprite := Sprite2D.new()
@@ -11406,6 +11438,12 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 		sprite.material = water
 	if area_name == "museum" and p[0] == "case_empty":
 		museum_cases["%d:%d" % [int(p[1]), int(p[2])]] = sprite
+	if area_name == "museum" and p[0] == "aquarium_tank":
+		var swim := AquariumScript.new()
+		swim.name = "Fish"
+		swim.world = self
+		sprite.add_child(swim)
+		aquarium_tanks["west" if int(p[1]) < 32 else "east"] = sprite
 	# Props drawn for each season (park trees: green, teal, orange, bare with snow) swap pictures as the year turns.
 	if ResourceLoader.exists("res://art/lunar/%s_winter.png" % p[0]):
 		seasonal_props.append([sprite, p[0]])
@@ -11678,6 +11716,106 @@ func _mineral_thanks() -> void:
 		sfx("quest")
 		_toast("Tar'Besh: every mineral the moon has shown us, on show. +%d scrip" % MINERAL_ALL_SCRIP)
 		send_mail("tarbesh_minerals_all", 1)
+
+
+# ---------------------------------------------------------------- the aquarium wall (10 Dec)
+# Zachary, 10 Dec: "an aqaruim somwhere to donate fish and see em swimming like in a wall". He chose the museum's
+# north wall: two long tanks either side of the flower bed (tools/survey.py), the west one for the station's fish
+# (ponds and the underground lake), the east one for Everlight's (streams and the Upper Lake). Use a panel beside
+# them, or the glass, to let fish go in (scripts/aquarium_donate.gd); they swim there (scripts/aquarium.gd). One of
+# each kind, and a fish given stays given. Tar'Besh thanks you at 5, 10 and 15 kinds, and for every one of them.
+const AQUARIUM_STEPS := {5: 250, 10: 500, 15: 750}     # kinds in the tanks -> Scrip, with a letter
+const AQUARIUM_ALL_SCRIP := 2500
+var aquarium_fish: Array = []      # the fish in the tanks, one of each kind, in the order given (saved, shared in co-op)
+var aquarium_thanked: Array = []   # the counts already thanked ("5", "10", "15", "all"), saved
+
+
+# Every fish the tanks can hold: everything that bites somewhere (scripts/fishing.gd FISH), in the order the waters list them.
+func aquarium_kinds() -> Array:
+	var out: Array = []
+	for water in Fishing.FISH:
+		for f in Fishing.FISH[water]:
+			if not out.has(str(f[0])):
+				out.append(str(f[0]))
+	return out
+
+
+# "west" (the station's waters: ponds, the underground lake) or "east" (Everlight's: streams, the Upper Lake): the
+# first water the fish bites in.
+func aquarium_tank_of(id: String) -> String:
+	for water in Fishing.FISH:
+		for f in Fishing.FISH[water]:
+			if str(f[0]) == id:
+				return "west" if str(water) in ["pond", "lake"] else "east"
+	return "west"
+
+
+func _show_aquarium() -> void:
+	for tank in aquarium_tanks:
+		var sp: Sprite2D = aquarium_tanks[tank]
+		if not is_instance_valid(sp):
+			continue
+		var swim = sp.get_node_or_null("Fish")
+		if swim == null:
+			continue
+		var ids: Array = []
+		for id in aquarium_fish:
+			if aquarium_tank_of(str(id)) == tank:
+				ids.append(str(id))
+		swim.show_fish(ids)
+
+
+# Looking at a panel or the glass.
+func _offer_fish(what: String) -> void:
+	var have := false
+	for id in aquarium_kinds():
+		if _count(id) > 0 and not aquarium_fish.has(id):
+			have = true
+			break
+	var n: int = aquarium_fish.size()
+	var lines: Array
+	if what == "Aquarium panel":
+		lines = ["A panel by the glass. A card in Tar'Besh's hand: LIVING EXHIBITS. ONE OF EACH, PLEASE. THE EEL IS NOT FOR TAPPING.",
+			"%d of %d kinds in the tanks." % [n, aquarium_kinds().size()]]
+	elif n == 0:
+		lines = ["Two long tanks set into the wall. The water is lit, the weed sways, and nothing lives in it yet."]
+	else:
+		lines = ["%d kinds of fish in the tanks. They don't seem to mind being looked at." % n]
+	_say(what, lines, Callable(aquarium_view, "start"), "Add a fish" if have else "Look closer")
+
+
+# Called by the aquarium view: one fish from your bag into its tank.
+func aquarium_give(id: String) -> void:
+	if _count(id) <= 0 or aquarium_fish.has(id) or not aquarium_kinds().has(id):
+		sfx("deny")
+		return
+	_give(id, -1)
+	aquarium_fish.append(id)
+	_show_aquarium()
+	sfx("museum_place")
+	_toast("%s let go into the %s tank." % [str(ItemData.ITEMS[id]["name"]), "station" if aquarium_tank_of(id) == "west" else "Everlight"])
+	_aquarium_thanks()
+
+
+func _aquarium_thanks() -> void:
+	var n: int = aquarium_fish.size()
+	for at in AQUARIUM_STEPS:
+		if n >= int(at) and not aquarium_thanked.has(str(at)):
+			aquarium_thanked.append(str(at))
+			var scrip: int = int(AQUARIUM_STEPS[at])
+			_money(scrip, "The aquarium's thanks")
+			sfx("quest")
+			_toast("Tar'Besh: %d kinds of fish in the tanks. +%d scrip. He'll write." % [int(at), scrip])
+			match int(at):
+				5: send_mail("tarbesh_aquarium_5", 1)
+				10: send_mail("tarbesh_aquarium_10", 1)
+				15: send_mail("tarbesh_aquarium_15", 1)
+	if n >= aquarium_kinds().size() and not aquarium_thanked.has("all"):
+		aquarium_thanked.append("all")
+		_money(AQUARIUM_ALL_SCRIP, "The aquarium's thanks")
+		sfx("quest")
+		_toast("Tar'Besh: every fish the moon's waters hold, in the wall. +%d scrip" % AQUARIUM_ALL_SCRIP)
+		send_mail("tarbesh_aquarium_all", 1)
 
 
 func museum_take(slot: int) -> void:

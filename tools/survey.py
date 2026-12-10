@@ -25,6 +25,7 @@ SIZES = {
     'cafe_table': (2, 2, 1), 'chair_e': (1, 2, 0), 'chair_w': (1, 2, 0), 'flowers': (4, 2, 2),
     'wardrobe': (2, 3, 1), 'telescope': (2, 3, 1), 'bench_n': (2, 2, 1), 'bench_e': (1, 3, 2), 'bench_w': (1, 3, 2),
     'plants': (3, 2, 1), 'books': (2, 2, 1), 'cargo': (2, 2, 1), 'terminal': (1, 2, 1),
+    'aquarium_tank': (18, 2, 2),
 }
 
 EXHIBITS = [  # the exhibit's picture (art/museum/<name>.png, shown inside a plain glass case), title, label
@@ -261,6 +262,12 @@ def build(g):
     for gx, gy in ((23.5, 8.5), (42.5, 8.5), (23.5, 34.5), (42.5, 34.5)):
         museum.near('terminal', gx, gy, 'Audio guide')
     museum.near('flowers', 33.0, 7.5, 'Museum flower bed', 'inspect', 'Inspect'); museum.near('flowers', 33.0, 36.0, 'Museum flower bed', 'inspect', 'Inspect')
+    # The aquarium wall (10 Dec, Zachary chose the museum's north wall): two long tanks set into the wall either side
+    # of the flower bed, with a panel at the inner end of each. The west tank holds the station's fish, the east one
+    # Everlight's (scripts/aquarium.gd). No look things here: main.gd adds its own along the glass. Mirrored by hand
+    # in map_data.gd (the map wasn't rebuilt).
+    museum.prop('aquarium_tank', 12, 4, 'Aquarium wall', None); museum.prop('aquarium_tank', 36, 4, 'Aquarium wall', None)
+    museum.prop('terminal', 30, 4, 'Aquarium panel', None); museum.prop('terminal', 35, 4, 'Aquarium panel', None)
     museum.near('curator_desk', 55.5, 26.5, "Tar'Besh's desk"); museum.near('books', 58.0, 26.5, 'Museum catalogue')
     museum.near('holy_banner', 5.0, 18.5, 'Sanctum banner'); museum.near('holy_banner', 5.0, 26.0, 'Sanctum banner')
     museum.prop('bed', 41, 41, 'Day bed', None); museum.prop('wardrobe', 48, 41, 'Curator\'s wardrobe', None)   # he sleeps at home now (Residences C)

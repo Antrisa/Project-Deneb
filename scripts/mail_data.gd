@@ -417,6 +417,50 @@ const LETTERS := {
 		],
 		"sign": "Tar'Besh, curator",
 	},
+	# The aquarium wall (10 Dec): at 5, 10 and 15 kinds of fish in the museum's tanks, and all of them (main.gd _aquarium_thanks)
+	"tarbesh_aquarium_5": {
+		"from": "Tar'Besh",
+		"title": "Five fish",
+		"body": [
+			"Friend,",
+			"Five kinds of fish in the wall. I did not know a museum could breathe. Now it bubbles, faintly, all night.",
+			"I have put a little Scrip in your account for the trouble of carrying them up in a bucket. Moro says glow bait finds the shy ones. Here is some.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"glow_bait": 10},
+	},
+	"tarbesh_aquarium_10": {
+		"from": "Tar'Besh",
+		"title": "Ten fish",
+		"body": [
+			"Friend,",
+			"Ten. Pip has named every one of them, twice. Nub says the carp is his. I have not told the carp.",
+			"A tank of your own, for your rooms. A curator should not be the only one who gets to watch them sleep.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"fish_tank": 1},
+	},
+	"tarbesh_aquarium_15": {
+		"from": "Tar'Besh",
+		"title": "Fifteen fish",
+		"body": [
+			"Friend,",
+			"Fifteen. Visitors stand at the glass longer than they stand at my relics. I am trying not to be jealous of a perch.",
+			"More glow bait, for the deep ones. The coelacanth is still out there. I can feel it.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"glow_bait": 20},
+	},
+	"tarbesh_aquarium_all": {
+		"from": "Tar'Besh",
+		"title": "Every fish",
+		"body": [
+			"Friend,",
+			"Every fish the moon's waters hold, and Everlight's, in one wall. The Zaa'sh say water remembers every shape that swam in it. Ours remembers all of them now.",
+			"I sent the museum's thanks to your account. Come and sit by the glass some evening. The koi glow.",
+		],
+		"sign": "Tar'Besh, curator",
+	},
 	"tarbesh_letter": {
 		"from": "Tar'Besh",
 		"title": "A better letter",
