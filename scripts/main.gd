@@ -6229,6 +6229,8 @@ func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0)
 # ---------------------------------------------------------------- items
 
 func _count(item: String) -> int:
+	if item == ShopData.ANY_FISH:
+		return ShopData.pool_count(items, item)
 	return int(items.get(item, 0))
 
 
@@ -6238,6 +6240,11 @@ func count_of(item: String) -> int:
 
 # Adds (or with a negative number, removes) items, and keeps the inventory slots in step.
 func _give(item: String, n: int) -> void:
+	if item == ShopData.ANY_FISH:       # a recipe's "any fish" (10 Dec): the commonest fish go first
+		if n < 0:
+			ShopData.pool_take(items, item, -n)
+			_sync_slots()
+		return
 	items[item] = maxi(0, _count(item) + n)
 	if n > 0 and ItemData.ITEMS.has(item) and ItemData.ITEMS[item].has("relic") and not relics_found.has(item):
 		relics_found.append(item)
@@ -13004,6 +13011,16 @@ func _custodian_rewards() -> Array:
 	bundles_due.clear()
 	if not fixed.is_empty():
 		send_mail("sara_mending", 0)     # the first time: S.A.R.A. notices her station mending itself
+	# A Custodian with every bundle done: Tar'Besh sends its statue (10 Dec). Checked every morning, so older saves
+	# get theirs too; send_mail never sends a letter twice.
+	for cid in CustodianData.ORDER:
+		var all_done := true
+		for b in CustodianData.CUSTODIANS[cid]["bundles"]:
+			if not bundles_done.has("%s/%s" % [cid, str(b["id"])]):
+				all_done = false
+				break
+		if all_done:
+			send_mail("statue_" + str(cid), 1)
 	return fixed
 
 

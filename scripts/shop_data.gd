@@ -10,6 +10,7 @@ extends RefCounted
 # Shop page (datapad/datapad.gd _shop), fed by scripts/shops.gd.
 
 const BRAM_RATE := 0.8
+const FishItems = preload("res://scripts/item_data.gd")     # for "any fish" (fish_order)
 
 # What each item is worth. Relics are not on the list: they are for Tar'Besh's museum.
 const VALUE := {
@@ -36,7 +37,8 @@ const VALUE := {
 	# the seasonal fish and Moro's fish dishes (30 Nov), and the fish tank
 	"lily_sunfish": 25, "frostfin_dace": 40, "glow_tetra": 45, "rime_sculpin": 80, "amber_darter": 40,
 	"dusk_salmon": 140, "sunscale_pike": 130, "rimefin_cisco": 75,
-	"smoked_trout": 110, "perch_chowder": 120, "carp_cakes": 90, "plank_salmon": 260, "pike_pie": 240, "fish_tank": 260, "oath_crest": 500, "shed_scale": 20, "derby_trophy": 400,
+	"smoked_trout": 140, "perch_chowder": 170, "carp_cakes": 130, "plank_salmon": 240, "pike_pie": 260,
+	"grilled_fish": 110, "fish_meuniere": 200, "crayfish_boil": 260, "lantern_eel_sushi": 380, "king_crab_feast": 620, "fish_tank": 260, "oath_crest": 500, "shed_scale": 20, "derby_trophy": 400,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
 	# them (nobody buys it at full value but the shipping crate: Bram's cousins on the trade lanes)
 	"ice": 6, "nebula_grape": 45, "nebula_wine": 350,
@@ -81,7 +83,7 @@ const BUYS := {
 	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "flour", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
-		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon"],
+		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere"],
 	"Sesska": ["chitin", "hide", "glass_carapace", "cinder_hide", "sentinel_core"],
 	"Rusk": ["ice"],
 	"Okko": ["hardwood", "resin", "duskwood_sapling"],
@@ -121,7 +123,7 @@ const STOCK := {
 		["recipe:croissant", 200, "hotel_kitchen"], ["recipe:french_onion_soup", 220, "hotel_kitchen"],
 		["recipe:quiche_aux_poireaux", 240, "hotel_kitchen"], ["recipe:ratatouille", 260, "hotel_kitchen"],
 		["recipe:creme_brulee", 300, "hotel_kitchen"], ["recipe:cassoulet", 320, "hotel_kitchen"],
-		["recipe:bouillabaisse", 380, "hotel_kitchen"], ["recipe:space_bourguignon", 600, "hotel_kitchen_8_hearts"]],
+		["recipe:bouillabaisse", 380, "hotel_kitchen"], ["recipe:fish_meuniere", 340, "hotel_kitchen"], ["recipe:space_bourguignon", 600, "hotel_kitchen_8_hearts"]],
 	"Sesska": [["knit_cap", 45, ""], ["woven_scarf", 45, ""], ["work_shirt", 65, ""], ["woven_shawl", 110, ""],
 		["station_coat", 140, ""], ["silk_coat", 280, "sesska_silk"]],
 	"Ix'ali": [["shed_scale", 250, "partner"], ["hard_hat", 70, ""], ["padded_vest", 110, ""], ["work_boots", 90, ""]],
@@ -158,9 +160,53 @@ const STOCK := {
 		["glow_bait", 15, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
 		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""],
 		# his fish recipes and a fish tank for the hotel (30 Nov)
-		["recipe:smoked_trout", 150, ""], ["recipe:carp_cakes", 150, ""], ["recipe:perch_chowder", 200, ""],
-		["recipe:pike_pie", 300, ""], ["recipe:plank_salmon", 350, ""], ["fish_tank", 650, ""]],
+		["recipe:grilled_fish", 100, ""], ["recipe:smoked_trout", 150, ""], ["recipe:carp_cakes", 150, ""],
+		["recipe:perch_chowder", 200, ""], ["recipe:crayfish_boil", 250, ""], ["recipe:pike_pie", 300, ""],
+		["recipe:plank_salmon", 350, ""], ["recipe:lantern_eel_sushi", 600, ""], ["recipe:king_crab_feast", 900, ""],
+		["fish_tank", 650, ""]],
 }
+
+# Decorations at Tobbin's (Zachary, 10 Dec: "work on decor sources should be simple to sell most at tobbins"). Every
+# piece of the decoration set (scripts/decor_data.gd) except the one-of-a-kind ones: the six Custodian statues come
+# by letter when a Custodian's bundles are all done (mail_data.gd "statue_<id>"), the Leviathan trophy plinth is
+# crafted from its scale (item_data.gd RECIPES), and the Landing Day banner comes with Saffi's photo letter.
+# Duskwood pieces wait for Okko's timber like the rest of Tobbin's duskwood line. Floors and fences are priced
+# per tile (Buy 5 and the quantity picker make laying a path quick).
+# Shop name -> [[tab, [[item, price, unlock], ...]], ...], shown after the shop's Buy tab (shops.gd open).
+const EXTRA_TABS := {
+	"Tobbin": [
+		["Floors", [["deck_plating", 6, ""], ["grated_deck", 6, ""], ["regolith_pavers", 5, ""], ["crater_cobbles", 6, ""],
+			["brick_path", 8, ""], ["basketweave_brick", 10, ""], ["checker_tile", 10, ""], ["diamond_tile", 12, ""],
+			["parquet", 12, ""], ["moss_tiles", 10, ""], ["gravel_bed", 4, ""], ["marble", 20, ""],
+			["glow_strip_path", 25, ""], ["duskwood_boards", 14, "timber"],
+			["guard_rail", 20, ""], ["steel_fence", 22, ""], ["glass_panel", 30, ""], ["hazard_barrier", 18, ""],
+			["low_planter_wall", 28, ""], ["hedge", 25, ""], ["steel_gate", 90, ""],
+			["duskwood_fence", 24, "timber"], ["duskwood_gate", 100, "timber"]]],
+		["Lights", [["desk_lamp", 80, ""], ["floor_lamp", 120, ""], ["wall_lamp", 90, ""], ["string_lights", 110, ""],
+			["glow_lantern", 140, ""], ["moogli_paper_lantern", 120, ""], ["refugee_night_lantern", 150, ""],
+			["lumen_post", 180, ""], ["glow_moss_sconce", 160, ""], ["hazard_beacon", 130, ""], ["neon_sign", 260, ""],
+			["quartz_crystal_lamp", 320, ""], ["everlight_firefly_jar", 200, "timber"]]],
+		["Seats", [["stool", 45, ""], ["crate_seat", 40, ""], ["floor_cushion", 60, ""], ["patio_chair", 80, ""],
+			["bistro_chair", 90, ""], ["park_bench", 160, ""], ["picnic_bench", 150, ""], ["deck_lounger", 220, ""],
+			["duskwood_bench", 190, "timber"],
+			["patio_table", 120, ""], ["bistro_table", 130, ""], ["coffee_table", 140, ""], ["picnic_table", 200, ""],
+			["work_table", 170, ""],
+			["crate_stack", 50, ""], ["barrel", 45, ""], ["recycling_bin", 60, ""], ["tool_rack", 110, ""],
+			["notice_board", 120, ""], ["rug", 150, ""], ["banner", 90, ""], ["poster", 40, ""]]],
+		["Pieces", [["potted_fern", 50, ""], ["potted_sunflower", 60, ""], ["moon_cactus_pot", 55, ""],
+			["glow_moss_pot", 90, ""], ["hanging_basket", 80, ""], ["flower_box", 70, ""], ["herb_trough", 110, ""],
+			["sun_lily_planter", 130, ""], ["ember_aster_planter", 130, ""], ["vine_trellis", 120, ""],
+			["hydro_tower", 260, ""], ["tree_in_tub", 240, ""], ["dwarf_star_apple_tub", 300, ""],
+			["duskwood_bonsai", 280, "timber"],
+			["meteorite_chunk", 350, ""], ["geode_cluster", 450, ""], ["crystal_spire", 600, ""], ["lumen_fungus", 500, ""],
+			["kelp_column", 650, ""], ["duskwood_tree", 800, "timber"],
+			["ship_model", 400, ""], ["relic_case", 350, ""], ["spear_rack", 250, ""], ["armour_stand", 300, ""],
+			["chime_mobile", 250, ""], ["glow_moss_terrarium", 500, ""], ["holo_projector", 900, ""],
+			["floor_aquarium", 1000, ""], ["fountain_kit", 1200, ""], ["jukebox", 1200, ""], ["water_wall", 1500, ""],
+			["arcade_cabinet", 2000, ""]]],
+	],
+}
+
 
 # The shops' names on the screen, and a line from the keeper when it opens.
 const TITLES := {
@@ -231,22 +277,31 @@ const COOKING := [
 	{"makes": "ratatouille", "needs": {"star_aubergine": 1, "ion_pepper": 1, "star_tomato": 1}},
 	{"makes": "creme_brulee", "needs": {"milk_powder": 1, "sun_fig": 1}},
 	{"makes": "cassoulet", "needs": {"sky_bean": 1, "synth_protein": 1, "void_onion": 1}},
-	{"makes": "bouillabaisse", "needs": {"cave_trout": 1, "thermal_crayfish": 1, "star_tomato": 1}},
+	{"makes": "bouillabaisse", "needs": {"any_fish": 3, "star_tomato": 1}},
 	{"makes": "space_bourguignon", "needs": {"synth_protein": 1, "dust_carrot": 1, "cooking_wine": 1}},
 	# Moro's fish dishes (30 Nov; he sells the recipes at the stream bar)
-	{"makes": "smoked_trout", "needs": {"dusk_trout": 1, "hardwood": 1}},
-	{"makes": "carp_cakes", "needs": {"moon_carp": 1, "flour": 1}},
-	{"makes": "perch_chowder", "needs": {"twilight_perch": 1, "crater_potato": 1, "milk_powder": 1}},
-	{"makes": "pike_pie", "needs": {"sunscale_pike": 1, "flour": 1, "milk_powder": 1}},
-	{"makes": "plank_salmon", "needs": {"dusk_salmon": 1, "hardwood": 1}},
+	{"makes": "smoked_trout", "needs": {"any_fish": 1, "hardwood": 1}},
+	{"makes": "carp_cakes", "needs": {"any_fish": 1, "flour": 1}},
+	{"makes": "perch_chowder", "needs": {"any_fish": 1, "crater_potato": 1, "milk_powder": 1}},
+	{"makes": "pike_pie", "needs": {"any_fish": 2, "flour": 1, "milk_powder": 1}},
+	{"makes": "plank_salmon", "needs": {"any_fish": 2, "hardwood": 1}},
+	# 10 Dec: more fish for the hotel. Grilled fish and the meuniere take any fish; the sushi, the crab feast and the
+	# crayfish boil want their own catch, which gives the rarer fish a use beyond selling.
+	{"makes": "grilled_fish", "needs": {"any_fish": 1}},
+	{"makes": "fish_meuniere", "needs": {"any_fish": 1, "flour": 1, "milk_powder": 1}},
+	{"makes": "crayfish_boil", "needs": {"thermal_crayfish": 2, "crater_potato": 1, "dust_carrot": 1}},
+	{"makes": "lantern_eel_sushi", "needs": {"lantern_eel": 1, "moon_wheat": 1}},
+	{"makes": "king_crab_feast", "needs": {"abyssal_king_crab": 1, "void_onion": 1, "milk_powder": 1}},
 ]
 # The French dishes' names, for the recipe rows before you know them.
 const RECIPE_NAMES := {
 	"croissant": "Croissants", "french_onion_soup": "French onion soup", "quiche_aux_poireaux": "Quiche aux poireaux",
 	"ratatouille": "Ratatouille", "creme_brulee": "Crème brûlée", "cassoulet": "Cassoulet",
 	"bouillabaisse": "Bouillabaisse", "space_bourguignon": "Boeuf bourguignon",
-	"smoked_trout": "Smoked dusk trout", "carp_cakes": "Carp cakes", "perch_chowder": "Perch chowder",
-	"pike_pie": "Pike pie", "plank_salmon": "Plank-roast salmon",
+	"smoked_trout": "Smoked fish", "carp_cakes": "Fish cakes", "perch_chowder": "Fish chowder",
+	"pike_pie": "Fish pie", "plank_salmon": "Plank-roast fish", "grilled_fish": "Grilled fish",
+	"fish_meuniere": "Fish meuniere", "crayfish_boil": "Crayfish boil", "lantern_eel_sushi": "Lantern-eel sushi",
+	"king_crab_feast": "King crab feast",
 }
 
 # ---------------------------------------------------------------- wearables
@@ -274,6 +329,54 @@ static func pays(shop: String, item: String) -> int:
 	if shop == "Bram":
 		return maxi(1, int(floor(value(item) * BRAM_RATE)))
 	return 0
+
+
+# "Any fish" in a recipe (10 Dec, Zachary: "change a lot of the fish centric recipes so you can use generic fish so it
+# would be easy to just stuff a bunch of different fish into the hotel and use them as hotel dishes"). Any item with a
+# "fish" grade in ItemData counts, crayfish and crab included. Cooking takes the plainest fish first (lowest grade,
+# then lowest worth), so a rare catch is only used when nothing else is left. pool_count and pool_take work on any
+# item -> count Dictionary: the pack (main.gd _count, _give) or the hotel pantry (hotel.gd).
+const ANY_FISH := "any_fish"
+
+
+static func fish_order() -> Array:
+	var out: Array = []
+	for id in FishItems.ITEMS:
+		if FishItems.ITEMS[id].has("fish"):
+			out.append(id)
+	out.sort_custom(func(a, b):
+		var ga: int = int(FishItems.ITEMS[a]["fish"])
+		var gb: int = int(FishItems.ITEMS[b]["fish"])
+		return ga < gb if ga != gb else value(str(a)) < value(str(b)))
+	return out
+
+
+static func pool_count(pool: Dictionary, item: String) -> int:
+	if item != ANY_FISH:
+		return int(pool.get(item, 0))
+	var n := 0
+	for id in fish_order():
+		n += int(pool.get(id, 0))
+	return n
+
+
+# Takes n of the item from the pool (any fish: the plainest first). Returns how many it took.
+static func pool_take(pool: Dictionary, item: String, n: int) -> int:
+	if n <= 0:
+		return 0
+	if item != ANY_FISH:
+		var t: int = mini(n, int(pool.get(item, 0)))
+		pool[item] = int(pool.get(item, 0)) - t
+		return t
+	var left := n
+	for id in fish_order():
+		if left <= 0:
+			break
+		var t: int = mini(left, int(pool.get(id, 0)))
+		if t > 0:
+			pool[id] = int(pool[id]) - t
+			left -= t
+	return n - left
 
 
 static func cooking_for(dish: String) -> Dictionary:

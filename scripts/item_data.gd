@@ -478,8 +478,8 @@ const ITEMS = {
 			"desc": "Crack the sugar. +80 energy, 3 hearts. Guests love it."},
 	"cassoulet": {"name": "Cassoulet", "icon": 115, "use": "eat", "energy": 140, "heal": 5,
 			"desc": "Beans and meat, baked all afternoon. +140 energy, 5 hearts."},
-	"bouillabaisse": {"name": "Bouillabaisse", "icon": 116, "use": "eat", "energy": 170, "heal": 6,
-			"desc": "Cave fish and crayfish in saffron broth. +170 energy, 6 hearts."},
+	"bouillabaisse": {"name": "Bouillabaisse", "icon": 116, "use": "eat", "energy": 200, "heal": 8,
+			"desc": "Three kinds of fish in saffron broth, or three of one kind. +200 energy, 8 hearts."},
 	"space_bourguignon": {"name": "Boeuf bourguignon", "icon": 117, "use": "eat", "energy": 220, "heal": 10,
 			"desc": "The best dish on the Landing. +220 energy, every heart."},
 	# The hotel (24 Nov; scripts/hotel.gd FURNITURE): walls, doors and furniture for guest rooms. Icons 123-135
@@ -794,17 +794,32 @@ const ITEMS = {
 			"desc": "A long green hunter with gold spots. The Upper Lake, spring and summer."},
 	"rimefin_cisco": {"name": "Rimefin cisco", "icon": 222, "use": "", "fish": 3,
 			"desc": "A silver lake fish with white-tipped fins. The Upper Lake, autumn and winter."},
-	# Moro's fish dishes (30 Nov): recipes from his stream bar, cooked at your kitchenette
-	"smoked_trout": {"name": "Smoked dusk trout", "icon": 223, "use": "eat", "energy": 90, "heal": 3,
-			"desc": "Smoked over duskwood the stream-bar way. +90 energy, 3 hearts."},
-	"perch_chowder": {"name": "Perch chowder", "icon": 224, "use": "eat", "energy": 110, "heal": 4,
-			"desc": "Creamy, with potato and flakes of twilight perch. +110 energy, 4 hearts."},
-	"carp_cakes": {"name": "Carp cakes", "icon": 225, "use": "eat", "energy": 80, "heal": 3,
-			"desc": "Golden fried patties of moon carp. +80 energy, 3 hearts."},
-	"plank_salmon": {"name": "Plank-roast salmon", "icon": 226, "use": "eat", "energy": 160, "heal": 6,
-			"desc": "Dusk salmon roasted on a duskwood plank. +160 energy, 6 hearts."},
-	"pike_pie": {"name": "Pike pie", "icon": 227, "use": "eat", "energy": 150, "heal": 5,
-			"desc": "Sunscale pike under a lattice crust. +150 energy, 5 hearts."},
+	# Moro's fish dishes (30 Nov), cooked at your kitchenette. Since 10 Dec most take "any fish" (shop_data.gd ANY_FISH):
+	# real fish rather than synth, so they rank near the top for the hotel's lunch (hotel.gd lunch_score). The ids
+	# keep their old names so saves and recipes already learned carry over.
+	"smoked_trout": {"name": "Smoked fish", "icon": 223, "use": "eat", "energy": 140, "heal": 5,
+			"desc": "Any fish, smoked over duskwood the stream-bar way. +140 energy, 5 hearts."},
+	"perch_chowder": {"name": "Fish chowder", "icon": 224, "use": "eat", "energy": 160, "heal": 6,
+			"desc": "Creamy, with potato and whatever the lines brought in. +160 energy, 6 hearts."},
+	"carp_cakes": {"name": "Fish cakes", "icon": 225, "use": "eat", "energy": 130, "heal": 5,
+			"desc": "Golden fried patties of flaked fish. +130 energy, 5 hearts."},
+	"plank_salmon": {"name": "Plank-roast fish", "icon": 226, "use": "eat", "energy": 180, "heal": 7,
+			"desc": "Two fish roasted on a duskwood plank. +180 energy, 7 hearts."},
+	"pike_pie": {"name": "Fish pie", "icon": 227, "use": "eat", "energy": 190, "heal": 8,
+			"desc": "Two fish under a lattice crust. A proper hotel dinner. +190 energy, 8 hearts."},
+	"grilled_fish": {"name": "Grilled fish", "icon": 376, "use": "eat", "energy": 110, "heal": 4,
+			"desc": "Any fish, straight onto the grill. Simple and good. +110 energy, 4 hearts."},
+	"fish_meuniere": {"name": "Fish meuniere", "icon": 377, "use": "eat", "energy": 170, "heal": 7,
+			"desc": "Floured, fried in butter, finished with lemon. Jasper's French way with fish. +170 energy, 7 hearts."},
+	"lantern_eel_sushi": {"name": "Lantern-eel sushi", "icon": 378, "use": "eat", "energy": 200, "heal": 9,
+			"desc": "Glowing slices of lantern-eel on pressed moon wheat. +200 energy, 9 hearts."},
+	"king_crab_feast": {"name": "King crab feast", "icon": 379, "use": "eat", "energy": 200, "heal": 9,
+			"desc": "A whole abyssal king crab, cracked and buttered for the table. +200 energy, 9 hearts."},
+	"crayfish_boil": {"name": "Crayfish boil", "icon": 380, "use": "eat", "energy": 150, "heal": 6,
+			"desc": "Thermal crayfish boiled with potato and carrot. +150 energy, 6 hearts."},
+	# A recipe ingredient, never an item you hold: any fish in your pack or the pantry counts (shop_data.gd ANY_FISH).
+	"any_fish": {"name": "Any fish", "icon": 185, "use": "",
+			"desc": "Any fish will do: carp, trout, perch, crayfish. The plainest catch is used first."},
 	# Fished up now and then (scripts/fishing.gd TREASURE): opened on the spot, so it never sits in your pack. Its
 	# icon is drawn on the fishing window and over your head when you land it.
 	"treasure_chest": {"name": "Treasure chest", "icon": 229, "use": "",
@@ -913,6 +928,8 @@ const RECIPES = [
 	{"makes": "gloak_herringbone", "n": 6, "needs": {"gloak_wood": 1, "resin": 1}, "learn": "plan_gloak_floors", "teacher": "Corvin"},
 	{"makes": "nightstone_pavers", "n": 6, "needs": {"stone": 3, "glow_moss": 1}, "learn": "plan_gloak_floors", "teacher": "Corvin"},
 	{"makes": "gloak_chip_path", "n": 10, "needs": {"gloak_wood": 1}, "learn": "plan_gloak_floors", "teacher": "Corvin"},
+	# the Leviathan's scale on a plinth (10 Dec): a one-of-a-kind decoration, and a use for the scale
+	{"makes": "trophy_plinth", "n": 1, "needs": {"leviathan_scale": 1, "stone": 20, "gold_bar": 1}},
 	{"makes": "arc_smelter", "n": 1, "needs": {"iron_ore": 10, "stone": 5}},
 	{"makes": "storage_chest", "n": 1, "needs": {"iron_bar": 2, "stone": 10}},
 	{"makes": "manufacturing_hub", "n": 1, "needs": {"iron_bar": 4, "copper_bar": 2, "brick": 4}},
