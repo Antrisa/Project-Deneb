@@ -169,6 +169,9 @@ var pack_left := 0              # how many more you may keep from the open pack
 # and you can click one or both then confrim"); wild cards were too strong, so Even Steven and Odd Todd replace them.
 const DICE_ROLL := 0.7          # seconds the dice tumble
 var dice_wait: Array = []       # the die card waiting for your pick (the game holds until you confirm)
+# Cards that need a pick but came on the deal: they wait until every card is out, so you choose knowing your other
+# card and the dealer's (Zachary, 9 Dec: "maybe we should wait for second card to decide what its worth").
+var pick_later: Array = []
 var dice_t := 0.0
 var dice_sel: Array = [false, false]
 var dice_landed := false
@@ -499,6 +502,7 @@ func _deal() -> void:
 	dealer_bust = false
 	glam_extra.clear()
 	dice_wait.clear()
+	pick_later.clear()
 	message = ""
 	hag_took = ""
 	if dealer == "coin_hag" and not patrons.is_empty():
@@ -525,17 +529,24 @@ func _draw_mine() -> void:
 func _take(c: Dictionary) -> void:
 	mine.append(c)
 	born[int(c["id"])] = clock
+	if bool(c.get("die", false)) or c.has("opts"):
+		c.erase("pick")
+		if phase == "deal":
+			pick_later.append(c)         # on the deal: asked once all the cards are out
+		else:
+			_ask_pick(c)
+
+
+# Open the pick for a die card (it rolls first) or an Even Steven / Odd Todd.
+func _ask_pick(c: Dictionary) -> void:
+	dice_wait = [c]
 	if bool(c.get("die", false)):
 		_roll(c)
-		c.erase("pick")
-		dice_wait = [c]
 		dice_t = 0.0
 		dice_sel = [false, false]
 		dice_landed = false
-	elif c.has("opts"):
-		c.erase("pick")                  # Even Steven or Odd Todd: no tumble, just your pick of the three
-		dice_wait = [c]
-		dice_t = DICE_ROLL
+	else:
+		dice_t = DICE_ROLL               # no tumble, just your pick of the three
 		dice_sel = [false, false, false]
 		dice_landed = true
 
@@ -589,12 +600,17 @@ func _run(action: String) -> void:
 			born[int(glam_extra[0]["id"])] = clock
 			host.sfx("page_turn", 0.9, -6.0)
 		"swap":
+			pick_later.erase(mine[0])
 			mine[0] = house.pop_back()
 			born[int(mine[0]["id"])] = clock
 			_sparks(_hand_at() + Vector2(-17, 0), 10, Color("#c9c2e8"))
 			message = "The Changeling swaps your first card."
 			host.sfx("page_turn", 0.7, -4.0)
 		"check":
+			if not pick_later.is_empty():
+				_ask_pick(pick_later.pop_front())            # the deal's picks first, one at a time, then back here
+				queue.push_front([0.1, "check"])
+				return
 			if not glam_extra.is_empty() and total([glam_extra[0], theirs[1]], _dealer_limit()) > total(theirs, _dealer_limit()):
 				var keep: Dictionary = glam_extra[0]         # the Glamourer uses whichever face-up card suits her
 				glam_extra[0] = theirs[0]
@@ -1008,14 +1024,24 @@ func _other_stake() -> int:
 	return int(split_first.get("stake", 0))
 
 
-# A split needs your first two cards to be a plain pair (same rank), and the gold to cover a second bet. Once a game.
+# A split needs your first two cards to be a pair (same rank, or a picked number that matches), and the gold to
+# cover a second bet. Once a game.
 func _can_split() -> bool:
 	if phase != "turn" or mine.size() != 2 or doubled or not split_wait.is_empty() or not split_first.is_empty():
 		return false
-	for c in mine:
-		if bool(c["star"]) or bool(c.get("die", false)) or c.has("opts"):
-			return false
-	return int(mine[0]["rank"]) == int(mine[1]["rank"]) and gold >= stake * 2 and (dealer != "winter_king" or actions > 0)
+	var a := _pair_value(mine[0])
+	return a > 0 and a == _pair_value(mine[1]) and gold >= stake * 2 and (dealer != "winter_king" or actions > 0)
+
+
+# What a card counts as when looking for a pair to split: its rank, or for a die card, an Even Steven or an Odd Todd
+# the number you picked (a 6 and an Even Steven set to 6 are a pair: Zachary, 9 Dec). 0: it can't pair.
+func _pair_value(c: Dictionary) -> int:
+	if bool(c["star"]):
+		return 0
+	if bool(c.get("die", false)) or c.has("opts"):
+		var picked := int(c.get("pick", 0))
+		return picked if picked >= 2 and picked <= 10 else 0         # (a die's 11 or 12 is no knave or queen)
+	return int(c["rank"])
 
 
 func _split() -> void:
