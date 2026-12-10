@@ -64,8 +64,8 @@ const PERKS := {
 	# Vzz'ket, and Vzz'ket & Rusk
 	"monster_radar": {"icon": 21, "name": "Cavern Monster Radar", "from": "Vzz'ket", "works": true,
 		"desc": "S.A.R.A. warns you what's waiting on the floor below."},
-	"chitin_piercer_traps": {"icon": 22, "name": "Chitin-Piercer Traps", "from": "Vzz'ket & Rusk", "works": false,
-		"desc": "Ix'ali's traps at the cavern gate."},
+	"chitin_piercer_traps": {"icon": 22, "name": "Chitin-Piercer Traps", "from": "Vzz'ket & Rusk", "works": true,
+		"desc": "Ix'ali's traps at the cavern gate catch bug shells and hides overnight, and her piercer heads on your blade hit shelled creatures half again as hard."},
 	# Bram
 	"moogli_trade_beacon": {"icon": 23, "name": "Moogli Trade Beacon", "from": "Bram", "works": true,
 		"desc": "On a free flight, spend 1 fuel to call the Ollo family trader to where you are."},

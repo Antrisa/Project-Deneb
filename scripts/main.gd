@@ -9257,9 +9257,12 @@ func _swing_hits(kind: String) -> void:
 		if v.length() <= reach and absf(dir.angle_to(v)) <= half_angle:
 			# Tav'rin's 8, Hunter's Nerve: Nightfall's creatures take half again as much
 			var nerve: bool = _flag("perk_hunters_nerve") and str(en.kind) in HUNT_KINDS
+			# Vzz'ket & Rusk's 8, Chitin-Piercer Traps (10 Dec): Ix'ali's piercer heads go on your blade as well,
+			# so anything with a shell takes half again as much
+			nerve = nerve or (_flag("perk_chitin_piercer_traps") and _shelled(str(en.kind)))
 			var dmg: float = base * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
 			var whole: int = int(dmg) + (1 if randf() < dmg - int(dmg) else 0)     # Fighter, Brute: a quarter more
-			en.hurt(whole + (base / 2 if nerve else 0), dir)
+			en.hurt(whole + (maxi(1, base / 2) if nerve else 0), dir)     # (at least 1, for a 1-damage weapon)
 	# the Leviathan's stunned tentacles (2 Dec): a melee blow does it triple damage
 	if leviathan_boss != null and is_instance_valid(leviathan_boss) and leviathan_boss.area == current_area:
 		var bdmg: float = base * (1.0 + (0.25 if has_perk("fighter") else 0.0) + (0.25 if has_perk("brute") else 0.0))
@@ -10213,12 +10216,15 @@ func _next_day() -> void:
 	_snap_residents()
 	# You wake at home: check its heart events again, as if you'd just arrived.
 	_event_area = ""
+	var caught: String = _trap_catch()
 	_save_game()
 	_toast("Day %d  (saved)" % day + ("   You've got mail." if post > 0 else ""))
 	if post > 0:
 		sfx("mail_waiting")
 	_morning_news()
 	_sara_pings()
+	if caught != "":
+		_toast(caught)
 	for id in repaired:
 		if StationRepair.REPAIRS.has(id):          # (an old save may have the storage dome, the Sovereign's now)
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
@@ -13012,6 +13018,26 @@ func bundle_state(cid: String, bid: String) -> String:
 
 
 # The Warden's Hunt (29 Nov) is a bundle of creatures beaten, not items given: "kills" is kind -> how many.
+# Chitin-Piercer Traps (Vzz'ket & Rusk's 8, 10 Dec): the creatures with a shell, and each morning what Ix'ali's
+# traps at the cavern gate caught overnight goes in your pack (once the caverns are open).
+const SHELL_DROPS := ["chitin", "glass_carapace"]
+
+func _shelled(kind: String) -> bool:
+	return str(EnemyScript.KINDS.get(kind, {}).get("drop", "")) in SHELL_DROPS
+
+
+func _trap_catch() -> String:
+	if not _flag("perk_chitin_piercer_traps") or not caverns_open:
+		return ""
+	var shells: int = randi_range(1, 3)
+	_give("chitin", shells)
+	var got: Array = ["%d bug shell%s" % [shells, "" if shells == 1 else "s"]]
+	if randf() < 0.4:
+		_give("hide", 1)
+		got.append("a hide")
+	return "Ix'ali's traps at the cavern gate caught %s overnight. Vzz'ket dropped them round." % " and ".join(got)
+
+
 const HUNT_KINDS := ["shade_crawler", "hollow_stalker", "gloamhound"]
 var hunt_kills: Dictionary = {}      # creature kind -> how many you've beaten (saved)
 

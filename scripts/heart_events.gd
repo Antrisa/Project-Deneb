@@ -3967,7 +3967,7 @@ const EVENTS := {
 					["say", "", ["Rusk pours three small glasses on top of the barricade and leaves the fourth beside Vzz'ket. He doesn't touch it."]],
 					["say", "Rusk", ["[sad] Next time, then. There's always a next time down here. That's rather the trouble."]],
 					["friendship", "Vzz'ket", -20]]}]],
-			["perk", "chitin_piercer_traps", "Perk: Chitin-Piercer Traps at the cavern gate"],
+			["perk", "chitin_piercer_traps", "Perk: Chitin-Piercer Traps (catches at the cavern gate, and shelled creatures take more)"],
 			["flag", "vzzket_sentinels"],
 		],
 	},

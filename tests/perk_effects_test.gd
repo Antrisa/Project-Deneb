@@ -52,7 +52,7 @@ func deep_share(s, n: int) -> float:
 func test() -> void:
 	file = "user://perk_effects_%d.cfg" % Time.get_ticks_usec()
 	for id in ["deep_sea_sonar_lure", "xeno_salve", "parisian_bistro_menu", "star_knight_aegis", "wildflower_honey",
-			"honey_lavender_brioche", "starlight_souffle", "green_thumb"]:
+			"honey_lavender_brioche", "starlight_souffle", "green_thumb", "chitin_piercer_traps"]:
 		check(bool(PerkData.PERKS[id]["works"]), "%s is marked working" % id)
 	for id in ["xeno_salve", "aegis_helm", "aegis_plate", "aegis_greaves", "baguette", "pain_au_chocolat", "madeleines",
 			"salade_nicoise", "vichyssoise", "tarte_tatin", "honey", "honey_lavender_brioche", "starlight_souffle", "bee_hive"]:
@@ -148,12 +148,20 @@ func test() -> void:
 	check(int(s.farm[tile]["age"]) == 3, "Green Thumb: later nights count once")
 	s.farm.erase(tile)
 	check(s.ship_each("star_tomato") > pay0, "Green Thumb: crops ship for more (%d -> %d)" % [pay0, s.ship_each("star_tomato")])
+	# Chitin-Piercer Traps: shelled creatures, and the morning catch once the caverns are open
+	check(s._shelled("bug") and not s._shelled("gloamhound"), "Bugs have shells; gloamhounds don't")
+	s.story_flags["perk_chitin_piercer_traps"] = true
+	s.caverns_open = false
+	check(s._trap_catch() == "", "No catch before the caverns open")
+	s.caverns_open = true
+	var shells0: int = s._count("chitin")
+	check(s._trap_catch() != "" and s._count("chitin") > shells0, "The traps catch bug shells overnight")
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb; ", failures.size(), " failures")
+	print("PERK EFFECTS QA: sonar lure, xeno-salve, bistro menu, aegis, bees, green thumb, traps; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)
