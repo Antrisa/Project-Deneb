@@ -3145,13 +3145,7 @@ func _draw_queen_names() -> void:
 	var jit := Vector2.ZERO
 	if shift and t < SHIFT_SWAP:
 		jit = Vector2(rng.randi_range(-1, 1), rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * t / SHIFT_SWAP)
-	var name_col := Color("#e8c8ff") if dark else Color("#ffe08a")
-	var top := "QUEEN AURELITH"
-	var w: float = host.width(top, "strong") * 2.0
-	cv.draw_set_transform(Vector2(mid - w / 2.0, y + 3) + jit, 0.0, Vector2(2, 2))
-	host.txt(Vector2(1, 1), top, "strong", Color(0, 0, 0, a * 0.6))
-	host.txt(Vector2.ZERO, top, "strong", Color(name_col, a))
-	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_queen_title(Vector2(mid, y + 3), t, shift, a, jit)
 	var sub_y := y + 34
 	if not dark:
 		var sub := "THE GILDED QUEEN"
@@ -3182,6 +3176,91 @@ func _draw_queen_names() -> void:
 			host.txt(Vector2(-sw / 2.0 + 1, -5), sub, "strong", Color(0, 0, 0, fade * land))
 			host.txt(Vector2(-sw / 2.0, -6), sub, "strong", Color(Color("#ff5a8a").lerp(Color("#d070ff"), 0.5 + 0.5 * sin(clock * 4.0)), fade * land))
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _hash01(n: float) -> float:
+	return fposmod(sin(n * 12.9898) * 43758.5453, 1.0)
+
+
+# QUEEN AURELITH in big letters, one letter at a time (Zachary, 10 Dec: "cracking the letters like her face"). She
+# arrives: the gold letters drop in one by one and a shine runs along them. She turns: cracks of light run through
+# the gold, flakes fall off, then the gold letters burst apart and spin away while purple ones fly in out of the
+# smoke and lock into place.
+func _draw_queen_title(at: Vector2, t: float, shift: bool, a: float, jit: Vector2) -> void:
+	var cv: CanvasItem = host.canvas
+	var top := "QUEEN AURELITH"
+	var sc := 2.0
+	var w: float = host.width(top, "strong") * sc
+	var hh := 11.0 * sc                          # (the strong font is about 11 high)
+	var x0 := at.x - w / 2.0
+	var since := t - SHIFT_SWAP if shift else -1.0
+	for i in top.length():
+		var ch := top.substr(i, 1)
+		if ch == " ":
+			continue
+		var cw: float = host.width(ch, "strong") * sc
+		var home := Vector2(x0 + host.width(top.substr(0, i), "strong") * sc + cw / 2.0, at.y + hh / 2.0)
+		var r1 := _hash01(i + 1.0)
+		var r2 := _hash01(i + 31.0)
+		var r3 := _hash01(i + 77.0)
+		if not shift:
+			# dropping in one by one, then a glint running along
+			var k := clampf((t - 0.3 - 0.06 * i) / 0.3, 0.0, 1.0)
+			if k <= 0.0:
+				continue
+			var e := 1.0 - (1.0 - k) * (1.0 - k)
+			var glint := maxf(0.0, 1.0 - absf((t - 1.4) * 260.0 - (home.x - x0)) / 30.0)
+			var col := Color("#ffe08a").lerp(Color.WHITE, glint)
+			_title_letter(ch, home + Vector2(0, -14.0 * (1.0 - e)), 0.0, sc, Color(col, a * k))
+			continue
+		if since < 0.0:
+			# shaking, each letter on its own, worse as the mask goes
+			var q := t / SHIFT_SWAP
+			var wob := Vector2(rng.randi_range(-1, 1), rng.randi_range(-1, 1)) * roundf(q * 2.0)
+			_title_letter(ch, home + jit + wob, (r1 - 0.5) * 0.12 * q, sc, Color("#ffe08a", a))
+			continue
+		# the gold letter bursts away ...
+		if since < 0.9:
+			var v := Vector2((r1 - 0.5) * 260.0 + (home.x - at.x) * 1.2, -60.0 - 120.0 * r2)
+			var p := home + v * since + Vector2(0, 300.0 * since * since)
+			_title_letter(ch, p, (r3 - 0.5) * 14.0 * since, sc, Color("#f0cc60", a * (1.0 - since / 0.9)))
+		# ... and the shadow letter flies in from the smoke and locks in place
+		var k := clampf((since - 0.2 - 0.03 * i) / 0.45, 0.0, 1.0)
+		if k > 0.0:
+			var e := k * k * (3.0 - 2.0 * k)
+			var from := home + Vector2((r2 - 0.5) * 220.0, (r1 - 0.5) * 120.0)
+			var lock := maxf(0.0, 1.0 - (since - 0.65 - 0.03 * i) / 0.25) if k >= 1.0 else 0.0
+			var col := Color("#e8c8ff").lerp(Color("#d070ff"), 0.4 + 0.4 * sin(clock * 3.0 + i * 0.6)).lerp(Color.WHITE, lock)
+			_title_letter(ch, from.lerp(home, e), (r3 - 0.5) * 3.0 * (1.0 - e), sc, Color(col, a * e))
+	# cracks of light running through the gold as she shakes, and flakes falling off
+	if shift and since < 0.0:
+		var q := clampf(t / (SHIFT_SWAP * 0.85), 0.0, 1.0)
+		for n in 6:
+			var cx := x0 + w * (0.08 + 0.84 * _hash01(n + 5.0))
+			var pts := PackedVector2Array([Vector2(cx, at.y - 1)])
+			var steps := 4
+			for st in steps:
+				var py := at.y - 1 + (hh + 2) * (st + 1) / float(steps)
+				pts.append(Vector2(cx + (_hash01(n * 7.0 + st) - 0.5) * 12.0, py))
+			var shown := int(ceilf(q * steps))
+			for st in shown:
+				var pa: Vector2 = pts[st] + jit
+				var pb: Vector2 = pts[st + 1] + jit
+				cv.draw_line(pa, pb, Color(1.0, 0.95, 0.7, 0.35 * a), 3.0)
+				cv.draw_line(pa, pb, Color("#2a1408", a), 1.0)
+				cv.draw_line(pa + Vector2(1, 0), pb + Vector2(1, 0), Color("#fff6e0", a), 1.0)
+		if rng.randf() < 0.5:
+			_sparks(Vector2(x0 + rng.randf_range(0, w), at.y + hh), 1, Color("#f0cc60"), 30.0)
+
+
+func _title_letter(ch: String, centre: Vector2, rot: float, sc: float, col: Color) -> void:
+	var cv: CanvasItem = host.canvas
+	var cw: float = host.width(ch, "strong")
+	cv.draw_set_transform(centre + Vector2(1, 1).rotated(rot) * sc * 0.5, rot, Vector2(sc, sc))
+	host.txt(Vector2(-cw / 2.0, -5.5), ch, "strong", Color(0, 0, 0, col.a * 0.6))
+	cv.draw_set_transform(centre, rot, Vector2(sc, sc))
+	host.txt(Vector2(-cw / 2.0, -5.5), ch, "strong", col)
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # The cracks that run all over her as she dies, white-gold light pouring out of them.
