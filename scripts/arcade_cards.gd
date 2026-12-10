@@ -1233,10 +1233,10 @@ func _title_dings() -> Array:
 	var at := func(b: float) -> float: return TITLE_ONE + b * TITLE_BEAT
 	for k in 8:                                          # the sigil, a line every two beats over the first four bars
 		out.append([at.call(2.0 * k), "gt_ding", k % 6, -17.0 + k * 0.5, true])
-	for i in 6:                                          # the cards fly in (the sixth: the double card)
+	for i in 5:                                          # the cards fly in (the fifth: the double card)
 		out.append([at.call(16.0 + 2.0 * i) - 0.12, "gt_card", 0, -6.0, false])
 		out.append([at.call(16.0 + 2.0 * i), "gt_ding", 2 + i, -11.0, false])
-	out.append([at.call(26.0), "gt_flip", 0, -4.0, false])
+	out.append([at.call(24.0), "gt_flip", 0, -4.0, false])
 	for k in 2:                                          # the last bar: on the beat, then the half beat
 		out.append([at.call(28.0 + k), "gt_ding", 5 + k, -10.0, false])
 	for k in 4:
@@ -1305,7 +1305,8 @@ func _draw_title(area: Rect2) -> void:
 	var beat_k := fposmod(t - TITLE_ONE, TITLE_BEAT) / TITLE_BEAT
 	var after := maxf(0.0, 1.0 - hit_age / 1.2) if landed else 0.0
 	if title_cards.is_empty():
-		title_cards = [_card(1, 0), _card(13, 1), _card(12, 2), _card(11, 3), _card(1, 2)]
+		# behind the double jack: 3, K, Q, 7, the fae numbers either side of the courts (Zachary, 10 Dec)
+		title_cards = [_card(3, 0), _card(13, 1), _card(12, 2), _card(7, 3)]
 	if title_card == null:
 		title_card = _texture("res://art/arcade/title_card.png")
 	if title_art.is_empty():
@@ -1415,7 +1416,7 @@ func _draw_title(area: Rect2) -> void:
 		cv.draw_polyline(PackedVector2Array([c + Vector2(0, -ir), c + Vector2(ir, 0), c + Vector2(0, ir), c + Vector2(-ir, 0), c + Vector2(0, -ir)]), Color(0.95, 0.82, 0.45, sig * 0.8), 1.0)
 	# the runes at the eight points: each lit by a card coming out of the gate (the last two in the last bar)
 	for k in 8:
-		var lit_at := TITLE_ARRIVE + k * TITLE_BEAT * 2.0 if k < 6 else TITLE_HIT - TITLE_BEAT * (4.0 - 2.0 * (k - 6))
+		var lit_at := TITLE_ARRIVE + k * TITLE_BEAT * 2.0
 		var lit := clampf((t - lit_at) / 0.4, 0.0, 1.0)
 		var on := sweep * (0.18 + 0.82 * lit)
 		if on <= 0.01:
@@ -1567,8 +1568,10 @@ func _draw_title(area: Rect2) -> void:
 					_sparks(pos, 3, Color("#f0cc60"), 70.0)
 		else:
 			var e := 1.0 - pow(1.0 - clampf(hit_age / 0.45, 0.0, 1.0), 3.0)
-			var fan := (float(i) - (n - 1) / 2.0) * 0.32
-			var home := c + Vector2(sin(fan) * 120.0, -cos(fan) * 50.0 + 4.0 + sin(t * 1.6 + i) * 2.0)
+			# spread wide enough that all four show either side of the double jack
+			var off := float(i) - (n - 1) / 2.0
+			var fan := off * 0.3
+			var home := c + Vector2(signf(off) * (absf(off) * 44.0 + 40.0), -50.0 + absf(off) * 10.0 + 4.0 + sin(t * 1.6 + i) * 2.0)
 			pos = c.lerp(home, e)
 			ang = lerpf(0.0, fan, e) + sin(t * 1.3 + i * 0.7) * 0.03
 			# a wave along the fan every four beats: each card in turn hops up and tips out
@@ -1592,7 +1595,7 @@ func _draw_title(area: Rect2) -> void:
 	# the Fae and the Fool: in last, small and spinning in the middle, growing; square on the hit; then every eight
 	# beats it turns end over end, so the Fool is up a while, then the Fae again (Zachary, 10 Dec: "a duel card like
 	# how they have a top and bottom on top a fae and on the bottom a fool")
-	var card_in := TITLE_ARRIVE + 5 * TITLE_BEAT * 2.0
+	var card_in := TITLE_ARRIVE + 4 * TITLE_BEAT * 2.0
 	if title_card != null and t > card_in:
 		var spin := 0.0
 		var k := clampf((t - card_in) / (TITLE_HIT - card_in), 0.0, 1.0)
@@ -1712,7 +1715,7 @@ func _draw_gate(c: Vector2, t: float, hit_age: float, landed: bool) -> void:
 	come = come * come * (3.0 - 2.0 * come)
 	var pulse := _swell(t) * 0.7
 	var open_ := 0.0
-	for i in 6:
+	for i in 5:
 		var dt := t - (TITLE_ARRIVE + i * TITLE_BEAT * 2.0)
 		if dt > -0.4 and dt < 0.8:
 			var w := 1.0 - absf(dt - 0.1) / 0.7
