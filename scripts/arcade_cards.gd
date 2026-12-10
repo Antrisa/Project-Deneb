@@ -83,6 +83,10 @@ const DEALERS := {
 }
 # What each dealer says (9 Dec, Zachary: "do ad dealer talk"): sitting down, when you win well, when you lose, and
 # when you clean them out. The lines are Claude's placeholders.
+# An easter egg (Zachary, 9 Dec: "if you somehow get -21 you get a reward or in the future steam rerlase an
+# acheivement"): end your turn on exactly minus twenty-one and the hand wins outright, at three times the bet. How
+# often it has happened is kept with the cabinet's best scores (best["minus21"]), ready for an achievement later.
+const MINUS_21 := "Minus twenty-one! The table turns inside out."
 const TALK := {
 	"sorrel": {"sit": ["First time at my table? Sit. I'll be gentle.", "Fairy gold spends like any other. For now."],
 		"lose": ["Oh, well played!", "You've done this before."], "win": ["The house thanks you.", "Better luck on the next."],
@@ -662,6 +666,8 @@ func _outcome() -> Array:
 	var them := total(theirs, dl)
 	if me > _limit():
 		return ["lose", "Bust at %d." % me, true]
+	if me == -21:
+		return ["win", MINUS_21, false]              # the easter egg: it wins whatever the dealer holds
 	if has("toad") and mine.size() >= 5:
 		return ["win", "Five cards: the Toad calls it.", false]
 	if hag_took == "toad" and theirs.size() >= 5 and them <= dl:
@@ -786,6 +792,16 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		var base: int = stake
 		if natural:
 			base = stake * 2 if has("bee") else ceili(stake * 1.5)
+		if why == MINUS_21:
+			base = stake * 3
+			flash = 0.3
+			flash_col = Color("#b995e8")
+			_sparks(_hand_at(), 40, Color("#b995e8"), 130.0)
+			_sparks(_hand_at(), 20, Color("#f0cc60"), 90.0)
+			host.best["minus21"] = int(host.best.get("minus21", 0)) + 1
+			host.sfx("fest_fanfare")
+			said = "Minus twenty-one? In all my years..."
+			said_t = 5.0
 		if doubled and has("redcap"):
 			base = ceili(base * 1.5)
 		if has("thorn"):
@@ -852,7 +868,7 @@ func _settle_end() -> void:
 		message += "  " + end_note
 	if dealer_stack <= 0:
 		_talk("out")
-	elif won_last and (_my_total() == 21 or rng.randf() < 0.4):
+	elif won_last and said_t < 4.5 and (_my_total() == 21 or rng.randf() < 0.4):       # (not over the minus twenty-one line)
 		_talk("lose")
 	elif not won_last and message.find("push") < 0 and rng.randf() < 0.4:
 		_talk("win")
@@ -1000,6 +1016,11 @@ func _stand() -> void:
 		message = "Now your second hand."
 		_draw_mine()
 		_bust_check()
+		return
+	if _my_total() == -21 and split_first.is_empty():
+		hidden = false                   # minus twenty-one: the dealer doesn't get to play
+		flip_at = clock
+		_finish()
 		return
 	if _my_total() > _limit():
 		if split_first.is_empty():
