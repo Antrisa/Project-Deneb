@@ -55,7 +55,7 @@ const THEMES := {
 		"COPPER_LIT": "#eaa673", "SCREEN": "#202924", "SCREEN_LINE": "#2c3731", "SCREEN_TEXT": "#bac9b0", "RED": "#c3554a",
 		"GOLD": "#d8aa3f", "BACK": "#2b302c", "EDGE": "#aa917c", "HILITE": "#fffdf7", "SHADE": "#d4ccbe",
 		"BTN_LIT_EDGE": "#864c35", "BTN_LIT_TOP": "#e6ac84", "BTN_LIT_BOT": "#985434", "BTN_OFF": "#dedbd2", "PANEL_HOVER": "#f7e6d6"},
-	"fae": {"CREAM": "#1d1830", "PANEL": "#2b2344", "IVORY": "#fff6dc", "INK": "#eee6fa", "MUTED": "#a89bc4", "RULE": "#4a3d6b",
+	"fae": {"CREAM": "#1d1830", "PANEL": "#2b2344", "IVORY": "#fff6dc", "INK": "#eee6fa", "MUTED": "#c6badf", "RULE": "#4a3d6b",
 		"OCHRE": "#e0b84e", "ORANGE": "#7a4fb0", "TEAL": "#7fd6b4", "COPPER": "#5b3f8f", "COPPER_DARK": "#2a1c47",
 		"COPPER_LIT": "#b995e8", "SCREEN": "#16201c", "SCREEN_LINE": "#1f2c26", "SCREEN_TEXT": "#d9f2e2", "RED": "#e0607a",
 		"GOLD": "#f0cc60", "BACK": "#120e20", "EDGE": "#6a55a0", "HILITE": "#4a3d6b", "SHADE": "#1a1430",
@@ -139,12 +139,16 @@ func handle_input(event: InputEvent) -> void:
 	if game == null:
 		return
 	if event is InputEventMouseMotion:
+		var was := hover
 		hover = _hit_at(canvas.get_local_mouse_position())
+		if kind == "cards" and hover != "" and hover != was:
+			sfx("gt_hover", randf_range(0.94, 1.08), -12.0)     # a glass tick as the pointer finds a button (10 Dec)
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var id := _hit_at(canvas.get_local_mouse_position())
 		if id != "":
-			sfx("click")
+			# the Gloaming Table's buttons make their own sounds (hit, double, a spell...); the rest a soft tock (10 Dec)
+			sfx(str(game.press_sound(id)) if game.has_method("press_sound") else "click")
 			game.press(id)
 		else:
 			game.click()
@@ -212,6 +216,17 @@ const CRISP := {
 }
 
 
+# The label sheet is redrawn by hand for the arcade (10 Dec, Zachary: "alot of the text is also still hard to read";
+# tools/dev/gloaming_font.py): a 5 x 7 pixel font with real descenders, so it has its own advances.
+const LABEL_ADVANCE := [4,2,4,6,6,6,6,2,3,3,6,6,3,5,2,6,6,4,6,6,6,6,6,6,6,6,2,3,5,5,5,6,6,6,6,6,6,6,6,6,6,4,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,3,6,3,6,6,3,6,6,5,6,6,5,6,6,2,4,5,4,6,6,6,6,6,5,5,5,6,6,6,6,6,6,4,2,4,6]
+
+
+func _advance(font: String, idx: int) -> int:
+	if font == "label":
+		return int(LABEL_ADVANCE[idx])
+	return int(Pad.FONTS[font].advance[idx])
+
+
 # Text in one of the datapad's bitmap fonts: micro, label, body or strong.
 func txt(at: Vector2, s: String, font: String, col: Color) -> void:
 	var f: Dictionary = Pad.FONTS[font]
@@ -222,14 +237,13 @@ func txt(at: Vector2, s: String, font: String, col: Color) -> void:
 		if idx != 0:
 			var area := Rect2((idx % 16) * int(f.cw), floori(idx / 16.0) * int(f.ch), int(f.cw), int(f.ch))
 			canvas.draw_texture_rect_region(atlas, Rect2(roundf(x), roundf(at.y), int(f.cw), int(f.ch)), area, col)
-		x += int(f.advance[idx])
+		x += _advance(font, idx)
 
 
 func width(s: String, font: String) -> float:
-	var f: Dictionary = Pad.FONTS[font]
 	var w := 0.0
 	for i in s.length():
-		w += int(f.advance[clampi(s.unicode_at(i) - 32, 0, 94)])
+		w += _advance(font, clampi(s.unicode_at(i) - 32, 0, 94))
 	return w
 
 

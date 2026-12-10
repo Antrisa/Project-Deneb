@@ -66,7 +66,9 @@ func open(who: String) -> void:
 		tabs.append(["Crack", _crack_rows()])
 		tabs.append(["Sell", _sell_rows(who)])
 	else:
-		tabs.append(["Buy", _buy_rows(who)])
+		tabs.append(["Furniture" if who == "Tobbin" else "Buy", _buy_rows(who)])
+		for extra in ShopData.EXTRA_TABS.get(who, []):      # Tobbin's decorations (10 Dec)
+			tabs.append([str(extra[0]), _stock_rows(extra[1])])
 		if who == "Bram" or ShopData.BUYS.has(who):
 			tabs.append(["Sell", _sell_rows(who)])
 		if who == "Tikka":
@@ -126,10 +128,6 @@ func unlocked(rule: String) -> bool:
 			return world._flag("gloak_found")
 		"hunt":                       # the Warden's Hunt bundle is done
 			return world.bundles_done.has("warden/hunt")
-	if rule.begins_with("seen:"):     # a story scene you've seen (Refugee Night's lantern, 10 Dec)
-		return world.events_seen.has(rule.trim_prefix("seen:"))
-	if rule.begins_with("fest_"):     # a festival you've been to once: Bram stocks its piece (10 Dec)
-		return world._flag(rule)
 	if rule.begins_with("week:"):     # Corvin's rare piece: one of four, turn and turn about, a new one each week
 		return ((int(world.day) - 1) / 7) % 4 == int(rule.trim_prefix("week:"))
 	return false                   # "later": its system isn't in the game yet
@@ -148,9 +146,14 @@ func _hearts(who: String) -> int:
 # ---------------------------------------------------------------- rows
 
 func _buy_rows(who: String) -> Array:
+	return _stock_rows(ShopData.STOCK.get(who, []))
+
+
+# Rows for a list of [item, price, unlock] entries (a shop's STOCK, or one of its EXTRA_TABS).
+func _stock_rows(stock: Array) -> Array:
 	var rows: Array = []
 	var cash: int = int(world.credits)
-	for entry in ShopData.STOCK.get(who, []):
+	for entry in stock:
 		if not unlocked(str(entry[2])):
 			continue
 		var id: String = str(entry[0])
@@ -257,7 +260,7 @@ func _cook_rows() -> Array:
 		var ok: bool = world._has_all(r["needs"])
 		rows.append([dish, _name(dish), _needs_text(dish), "",
 			[["cook1/" + dish, "Cook", ok], ["cook5/" + dish, "Cook 5", ok and _can_make(r["needs"], 5)]],
-			null, {"needs": r["needs"]}])     # the ingredients show as ticks and crosses (datapad _shop_row)
+			null, {"needs": r["needs"], "have": _have_for(r["needs"])}])     # ticks and crosses (datapad _shop_row)
 	if rows.is_empty():
 		rows.append(["", "No recipes yet", "Jasper sells them at the mess hall", "", []])
 	return rows
@@ -305,7 +308,10 @@ func on_action(action: String) -> void:
 
 
 func _price(id: String) -> int:
-	for entry in ShopData.STOCK.get(shop, []):
+	var stock: Array = ShopData.STOCK.get(shop, []).duplicate()
+	for extra in ShopData.EXTRA_TABS.get(shop, []):
+		stock.append_array(extra[1])
+	for entry in stock:
 		if str(entry[0]) == id and unlocked(str(entry[2])):
 			return int(entry[1])
 	return -1
@@ -575,6 +581,14 @@ func _needs_text(dish: String) -> String:
 	for item in needs:
 		parts.append("%d %s" % [int(needs[item]), _name(str(item)).to_lower()])
 	return "Needs " + ", ".join(parts)
+
+
+# What you hold of each ingredient (main.gd _count, so "any fish" is every fish in your pack).
+func _have_for(needs: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for item in needs:
+		out[str(item)] = world._count(str(item))
+	return out
 
 
 func _can_make(needs: Dictionary, n: int) -> bool:

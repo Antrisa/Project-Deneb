@@ -2,14 +2,13 @@ extends SceneTree
 # The crafting and obtainability pass (10 Dec, Zachary: "recipes not in game - non obtainable furnature - gems usage
 # in musem and in ring crafting"). Checks that every decoration can be got without the debug kit, that every recipe
 # names real items, that a crafted ring works when worn, that gems and minerals go in the museum's Mineralogy cases
-# and Tar'Besh thanks you for them, that a finished Custodian leaves its statue, and the new shop unlock rules.
+# and Tar'Besh thanks you for them.
 #   godot --headless --script res://tests/crafting_gaps_test.gd
 
 const ItemData = preload("res://scripts/item_data.gd")
 const ShopData = preload("res://scripts/shop_data.gd")
 const MailData = preload("res://scripts/mail_data.gd")
 const MapData = preload("res://scripts/map_data.gd")
-const CustodianData = preload("res://scripts/custodian_data.gd")
 
 var failures: Array[String] = []
 var file := ""
@@ -56,11 +55,13 @@ func sources() -> Dictionary:
 	for who in ShopData.STOCK:
 		for entry in ShopData.STOCK[who]:
 			out[str(entry[0])] = "shop"
+	for who in ShopData.EXTRA_TABS:
+		for tab in ShopData.EXTRA_TABS[who]:
+			for entry in tab[1]:
+				out[str(entry[0])] = "shop"
 	for id in MailData.LETTERS:
 		for item in MailData.LETTERS[id].get("gift", {}):
 			out[str(item)] = "letter"
-	for cid in CustodianData.ORDER:
-		out["custodian_" + str(cid)] = "custodian"
 	return out
 
 
@@ -140,22 +141,6 @@ func test() -> void:
 	var case_sprite = s.museum_cases.get("%d:%d" % [int(at[0]), int(at[1])])
 	check(case_sprite != null and case_sprite.get_node_or_null("Exhibit") != null, "The mineral shows in its case.")
 	check(not s.museum_thanked.has(5), "Minerals don't count toward the relic thanks.")
-	# a Custodian finished: its statue
-	for b in CustodianData.CUSTODIANS["sovereign"]["bundles"]:
-		var key: String = s.bundle_key("sovereign", str(b["id"]))
-		if not s.bundles_done.has(key):
-			s.bundles_done.append(key)
-	var given: Array = s._custodian_statues()
-	check(given.has("sovereign") and s._count("custodian_sovereign") == 1, "The Sovereign leaves its statue.")
-	check(s._custodian_statues().is_empty(), "Only once.")
-	# shop unlocks
-	check(not s.shops.unlocked("fest_landing_day"), "The moon banner waits for Landing Day.")
-	s.story_flags["fest_landing_day"] = true
-	check(s.shops.unlocked("fest_landing_day"), "After Landing Day, Bram sells the moon banner.")
-	s.events_seen.erase("refugee_night")
-	check(not s.shops.unlocked("seen:refugee_night"), "The lantern waits for Refugee Night.")
-	s.events_seen.append("refugee_night")
-	check(s.shops.unlocked("seen:refugee_night"), "After Refugee Night, Bram sells the lantern.")
 	# saved and loaded: the minerals stay in their cases
 	s._save_game()
 	await finish_game(s)
@@ -163,7 +148,7 @@ func test() -> void:
 	check(again.museum_has(str(five[0])), "Minerals in the cases survive a save and reload.")
 	await finish_game(again)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("CRAFTING GAPS QA: decor sources, recipes, rings, Mineralogy cases, statues, shop unlocks, reload; ", failures.size(), " failures")
+	print("CRAFTING GAPS QA: decor sources, recipes, rings, Mineralogy cases, reload; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

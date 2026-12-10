@@ -225,7 +225,22 @@ const SHIP_SOUNDS := ["sh_laser", "sh_missile", "sh_beam", "sh_ion", "sh_flak", 
 # The Gloaming Table's own sounds (9 Dec, tools/dev/gloaming_sounds.py; stand-ins): a few players each, so cards and
 # coins can overlap.
 const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", "gt_win", "gt_twentyone", "gt_lose", "gt_bust", "gt_push",
-	"gt_stamp", "gt_spell", "gt_ward", "gt_shatter", "gt_talk", "gt_shop", "gt_buy", "gt_pack", "gt_house", "gt_over", "gt_minus21"]
+	"gt_stamp", "gt_spell", "gt_ward", "gt_shatter", "gt_talk", "gt_shop", "gt_buy", "gt_pack", "gt_house", "gt_over", "gt_minus21",
+	"gt_hover", "gt_tick", "gt_patron", "gt_shuffle", "gt_arrive", "gt_glamour", "gt_reroll", "gt_sell", "gt_sparkle",
+	# (10 Dec, later) each dealer's voice (six takes), laugh, gasp and hmph; each spell, patron and table move its own
+	"gt_v_sorrel", "gt_laugh_sorrel", "gt_gasp_sorrel", "gt_hmph_sorrel", "gt_v_thorn_queen", "gt_laugh_thorn_queen",
+	"gt_gasp_thorn_queen", "gt_hmph_thorn_queen", "gt_v_winter_king", "gt_laugh_winter_king", "gt_gasp_winter_king",
+	"gt_hmph_winter_king", "gt_v_glamourer", "gt_laugh_glamourer", "gt_gasp_glamourer", "gt_hmph_glamourer",
+	"gt_v_puck", "gt_laugh_puck", "gt_gasp_puck", "gt_hmph_puck", "gt_v_moth_queen", "gt_laugh_moth_queen",
+	"gt_gasp_moth_queen", "gt_hmph_moth_queen", "gt_v_piper", "gt_laugh_piper", "gt_gasp_piper", "gt_hmph_piper",
+	"gt_v_spider", "gt_laugh_spider", "gt_gasp_spider", "gt_hmph_spider", "gt_v_coin_hag", "gt_laugh_coin_hag",
+	"gt_gasp_coin_hag", "gt_hmph_coin_hag", "gt_v_changeling", "gt_laugh_changeling", "gt_gasp_changeling",
+	"gt_hmph_changeling", "gt_sp_flip", "gt_sp_redraw", "gt_sp_peek", "gt_sp_echo", "gt_sp_nudge", "gt_sp_ward",
+	"gt_sp_trim", "gt_sp_tithe", "gt_sp_glimpse", "gt_pt_magpie", "gt_pt_hare", "gt_pt_bee", "gt_pt_fox", "gt_pt_owl",
+	"gt_pt_moth", "gt_pt_firefly", "gt_pt_squirrel", "gt_pt_toad", "gt_pt_spider", "gt_pt_wren", "gt_pt_mouse",
+	"gt_pt_dragonfly", "gt_pt_thorn", "gt_pt_wisp", "gt_pt_banshee", "gt_pt_kelpie", "gt_pt_pixie", "gt_pt_redcap",
+	"gt_pt_crow", "gt_pt_hobgoblin", "gt_pt_jay", "gt_pt_weasel", "gt_op_hit", "gt_op_stand", "gt_op_double",
+	"gt_op_split", "gt_op_insure", "gt_op_gem_on", "gt_op_gem_off", "gt_press", "gt_dark"]
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
 	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 
@@ -6231,6 +6246,8 @@ func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0)
 # ---------------------------------------------------------------- items
 
 func _count(item: String) -> int:
+	if item == ShopData.ANY_FISH:
+		return ShopData.pool_count(items, item)
 	return int(items.get(item, 0))
 
 
@@ -6240,6 +6257,11 @@ func count_of(item: String) -> int:
 
 # Adds (or with a negative number, removes) items, and keeps the inventory slots in step.
 func _give(item: String, n: int) -> void:
+	if item == ShopData.ANY_FISH:       # a recipe's "any fish" (10 Dec): the commonest fish go first
+		if n < 0:
+			ShopData.pool_take(items, item, -n)
+			_sync_slots()
+		return
 	items[item] = maxi(0, _count(item) + n)
 	if n > 0 and ItemData.ITEMS.has(item) and ItemData.ITEMS[item].has("relic") and not relics_found.has(item):
 		relics_found.append(item)
@@ -10127,7 +10149,6 @@ func _next_day() -> void:
 			ps.persons[who]["talked_today"] = false
 			ps.persons[who]["talks_today"] = 0
 	var mended: Array = _custodian_rewards()
-	var statues: Array = _custodian_statues()
 	_sync_forage()
 	var post: int = _deliver_mail()
 	var repaired: Array = _finish_repairs()
@@ -10150,8 +10171,6 @@ func _next_day() -> void:
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
 	for b in mended:
 		_toast("Overnight, the Custodians mended it: %s" % str(b["reward"]))
-	for cid in statues:
-		_toast("By your bed, a crystal statue of %s. A thank-you. (A decoration: set it down anywhere.)" % str(CustodianData.CUSTODIANS[cid]["name"]))
 	if built.has(my_flat()):
 		_toast("Your quarters are finished: %s. Tobbin left a note on the bed." % ("the master bedroom" if flat_level(my_flat()) == 1 else "the child's room"))
 	if spouse_deed == "water":
@@ -13065,6 +13084,16 @@ func _custodian_rewards() -> Array:
 	bundles_due.clear()
 	if not fixed.is_empty():
 		send_mail("sara_mending", 0)     # the first time: S.A.R.A. notices her station mending itself
+	# A Custodian with every bundle done: Tar'Besh sends its statue (10 Dec). Checked every morning, so older saves
+	# get theirs too; send_mail never sends a letter twice.
+	for cid in CustodianData.ORDER:
+		var all_done := true
+		for b in CustodianData.CUSTODIANS[cid]["bundles"]:
+			if not bundles_done.has("%s/%s" % [cid, str(b["id"])]):
+				all_done = false
+				break
+		if all_done:
+			send_mail("statue_" + str(cid), 1)
 	return fixed
 
 
@@ -13114,20 +13143,6 @@ func _custodian_fix(what: String) -> void:
 			# sprinklers, orchard, kiosks, gates, storm_plating, braced, primed, blast,
 			# storm_ends: what reads each flag is in docs/story/CUSTODIANS.md
 			story_flags[what] = true
-
-
-# A Custodian whose three bundles are all done leaves you its statue (10 Dec: the decorations' Custodian statues had
-# no way to get them). One each, once: the flag stays even if the statue is sold or broken (it can't be: it's
-# one-of-a-kind, so residents knock it over instead). Older saves get theirs the next morning. Returns who gave one.
-func _custodian_statues() -> Array:
-	var out: Array = []
-	for cid in CustodianData.ORDER:
-		var flag: String = "statue_" + str(cid)
-		if not _flag(flag) and custodian_complete(str(cid)) and ItemData.ITEMS.has("custodian_" + str(cid)):
-			story_flags[flag] = true
-			_give("custodian_" + str(cid), 1)
-			out.append(cid)
-	return out
 
 
 # For the datapad's Relics page: every Custodian you've found, its bundles, what each needs and has had.

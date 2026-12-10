@@ -135,7 +135,7 @@ const CHARMS := {
 	"dye3": ["Winter Dye", "Turn a card to the Winter court."],
 	"die": ["Die Dye", "Turn a card into a die card: when it's dealt it rolls two dice, and you pick one or both."],
 	"seal_red": ["Rainbow Seal", "Seal a spell: it can be cast twice a round."],
-	"seal_shadow": ["Shadow Seal", "Turn a spell or a patron dark. A dark spell gives a patron seat and costs a spell slot; a dark patron the other way round."],
+	"seal_shadow": ["Shadow Seal", "Turn a spell or a patron dark. Dark ones take up no slot, so there's room for one more."],
 	"seal_glass": ["Glass Seal", "Seal a spell: cast it as often as you like, but each cast has a 1 in 4 chance to shatter it."],
 }
 const PACKS := {
@@ -165,7 +165,7 @@ var rng := RandomNumberGenerator.new()
 # Zachary's sheet edits, 9 Dec (the balance Sheet): the Kelpie's price is a dealer who plays freely; the Thorn Queen
 # raises the bet; the Winter King allows three actions; the Glamourer keeps the better of two hidden cards; the Hag
 # takes a patron each game and uses it; Die Dye; the Rainbow Seal (was Red); the Shadow Seal; mega packs.
-var seats := START_SEATS        # patron seats (a Shadow Seal trades them against spell slots)
+var seats := START_SEATS        # patron seats (a dark patron doesn't take one)
 var max_spells := START_SPELLS
 var dark: Array = []            # what a Shadow Seal has turned dark: "spell/<id>" or "patron/<id>"
 var actions := 3                # the Winter King: actions left this game
@@ -268,6 +268,12 @@ var stack_shown := 0.0
 # the wings beat slowly. Your cards hop on a win, shake on a bust and sink on a loss, and a word stamps the result.
 var layers := {}                # dealer id -> {"back", "wings", "dealer", "table", "blink", "happy", "sad"} (or {} if not all there)
 var mood := ""                  # happy or sad, while mood_t runs
+var pose := ""                  # laugh, cover or shrug, while pose_t runs: the arms and face swapped (10 Dec)
+var pose_t := 0.0
+var pose_len := 1.0
+var pose_face := ""
+var habit_t := 6.0              # seconds to the dealer's next idle habit
+var twitch_t := 0.0
 var mood_t := 0.0
 var dip_t := 0.0                # the figure leans in as a card leaves their hand
 var hand_fx := ""               # win, lose, bust or push: how your cards react
@@ -282,6 +288,10 @@ var peak_gold := START_GOLD
 var best_win := 0
 var beaten: Array = []          # the dealers you outlasted, in order
 var said := ""                  # what the dealer is saying, in a bubble by their head
+var sounds_due: Array = []      # [seconds, sound, pitch, db]: sounds strung out over time (voices, patron chimes)
+var tick_gap := 0.0             # the gold counter's ticks: time to the next one allowed
+var tick_climb := 0             # ... and how many in this climb (each a little higher)
+var tick_last := START_GOLD
 var said_t := 0.0
 # Insurance (9 Dec, Zachary: "add insurence"): when the dealer shows an ace you may put up half your bet before
 # anything else happens. If their hidden card makes twenty-one it pays double (and you get it back); if not, it's lost.
@@ -467,6 +477,8 @@ func _begin_round() -> void:
 		tied = str(spells[_rand(spells.size())])
 	if has("pixie"):
 		gold += 3
+		_chimes(["pixie"], 1.2)
+	host.sfx("gt_arrive", 1.0, -2.0)    # a new dealer sits down: a rush, a harp, a gong (10 Dec)
 	_to_bet()
 	_talk("sit")
 
@@ -509,13 +521,15 @@ func _bet(i: int) -> void:
 			return
 		b = gold                         # all you have
 	stake = b
-	host.sfx("gt_chip")
+	for k in 2 + 2 * i:                  # chips set down: a few for the low bet, a stack for the high one
+		sounds_due.append([0.05 * k, "gt_chip", 0.9 + 0.05 * k + rng.randf_range(-0.03, 0.03), -5.0 - (0.0 if k == 0 else 3.0)])
 	_deal()
 
 
 func _deal() -> void:
 	pile = deck.duplicate(true)
 	pile.shuffle()
+	host.sfx("gt_shuffle", rng.randf_range(0.95, 1.05), -5.0)
 	house.clear()
 	for suit in 4:
 		for rank in range(1, 14):
@@ -742,7 +756,7 @@ func _insure(yes: bool) -> void:
 	if yes:
 		insured = _insure_cost()
 		gold -= insured
-		host.sfx("click")
+		host.sfx("gt_op_insure", 1.0, -3.0)
 	_naturals(held_note)
 
 
@@ -782,9 +796,35 @@ func _talk(what: String) -> void:
 		return
 	said = str(lines[_rand(lines.size())])
 	said_t = 4.0
-	# their voice: the same few syllables, pitched for each dealer
-	host.sfx("gt_talk", float({"sorrel": 1.25, "thorn_queen": 1.0, "winter_king": 0.68, "glamourer": 1.12, "puck": 1.45, "moth_queen": 0.95,
-		"piper": 0.82, "spider": 0.9, "coin_hag": 0.74, "changeling": 1.05}.get(dealer, 1.0)) * rng.randf_range(0.97, 1.03), -3.0)
+	_voice(said, 0.9 if what == "sit" else 0.0)
+
+
+# Each dealer's own voice (10 Dec; Zachary, later the same night: "each dealer should have a slightly different
+# voice"): their own six syllables (audio/gt_v_<dealer>_1..6.ogg, tools/dev/gloaming_sounds.py), and how quickly
+# they talk. Their laugh, gasp and "hmph" are gt_laugh_<dealer>, gt_gasp_<dealer> and gt_hmph_<dealer>.
+const SYLLABLE := {"sorrel": 0.075, "thorn_queen": 0.095, "winter_king": 0.125, "glamourer": 0.095, "puck": 0.06,
+	"moth_queen": 0.1, "piper": 0.08, "spider": 0.085, "coin_hag": 0.09, "changeling": 0.075}
+
+
+# A line said aloud: a syllable for every few letters, with a lilt, rising at a question and bright at a "!".
+func _voice(line: String, after: float = 0.0) -> void:
+	var n := clampi(line.length() / 5, 3, 11)
+	var gap: float = float(SYLLABLE.get(dealer, 0.08))
+	var asks := line.strip_edges().ends_with("?")
+	var cries := line.find("!") != -1
+	var db := -3.0 if dealer in ["moth_queen", "spider"] else -5.0
+	for k in n:
+		var lilt := 1.0 + 0.06 * sin(float(k) * 1.9) + rng.randf_range(-0.04, 0.04)
+		if asks and k >= n - 2:
+			lilt *= 1.12 + 0.08 * float(k - (n - 2))
+		elif k == n - 1:
+			lilt *= 0.92                 # a sentence falls at its end
+		if cries and k == 0:
+			lilt *= 1.1
+		var when := after + float(k) * gap * rng.randf_range(0.9, 1.25) + (0.06 if k > 0 and k % 4 == 0 else 0.0)
+		if dealer == "changeling":
+			lilt *= 1.35 if rng.randf() < 0.3 else 1.0     # her voice slips between two people
+		sounds_due.append([when, "gt_v_" + dealer, lilt, db + (1.5 if cries and k == 0 else 0.0)])
 
 
 func _finish() -> void:
@@ -845,6 +885,79 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 	_settle_end()
 
 
+# How each dealer takes a result (10 Dec; Zachary: "little laughing or giggling when you bust so stuff like some might
+# move their hand over their face, shrug their shoulders i just want the dealers to feel alive and each one a little
+# unique"). event: bust (you went over), lose, win, big (they bust, or you won on twenty-one or a double), push.
+# Each is [pose, face, sound]: pose laugh (a hand to the mouth), cover (a hand over the eyes) or shrug (palms up);
+# face laugh, gasp, happy or sad; sound laugh, gasp or hmph (their own: gt_<sound>_<dealer>). "" for none.
+const REACT_DEFAULT := {
+	"bust": ["laugh", "laugh", "laugh"],
+	"lose": ["", "happy", ""],
+	"win": ["", "sad", "hmph"],
+	"big": ["cover", "gasp", "gasp"],
+	"push": ["shrug", "", "hmph"],
+}
+const REACT := {
+	"sorrel": {},
+	"thorn_queen": {"win": ["cover", "sad", "hmph"]},                                  # a little dramatic
+	"winter_king": {"big": ["shrug", "sad", "hmph"], "push": ["", "", "hmph"]},       # nothing much moves him
+	"glamourer": {"win": ["shrug", "happy", "hmph"]},                                 # all charm, even losing
+	"puck": {"lose": ["laugh", "laugh", "laugh"], "win": ["shrug", "laugh", "laugh"]},  # it's all a joke to him
+	"moth_queen": {"bust": ["laugh", "laugh", "laugh"], "big": ["cover", "sad", "gasp"]},
+	"piper": {"win": ["shrug", "", "hmph"]},
+	"spider": {"lose": ["", "happy", "laugh"]},
+	"coin_hag": {"lose": ["laugh", "laugh", "laugh"], "big": ["cover", "gasp", "gasp"]},  # cackles at every coin
+	"changeling": {"lose": ["laugh", "laugh", "laugh"], "win": ["", "laugh", "hmph"]},   # never quite the face you expect
+}
+# How each dealer sits (10 Dec): breaths a second (as a rate), how far they bob, how far they sway, a habit now and
+# then while you play, and how often (seconds).
+const MOTION := {
+	"sorrel": [1.7, 1.0, 0.0, "laugh", 13.0],
+	"thorn_queen": [1.1, 1.0, 0.0, "", 0.0],
+	"winter_king": [0.7, 1.0, 0.0, "", 0.0],
+	"glamourer": [1.3, 1.0, 1.0, "laugh", 15.0],
+	"puck": [2.6, 2.0, 2.0, "shrug", 8.0],
+	"moth_queen": [0.9, 2.0, 0.0, "", 0.0],        # floats: a slow rise and fall
+	"piper": [2.2, 1.0, 1.0, "shrug", 11.0],
+	"spider": [1.3, 1.0, 0.0, "twitch", 5.0],
+	"coin_hag": [1.5, 1.0, 1.0, "laugh", 12.0],
+	"changeling": [1.6, 1.0, 0.0, "glitch", 7.0],
+}
+
+
+func _reaction(event: String) -> void:
+	var r: Array = REACT.get(dealer, {}).get(event, REACT_DEFAULT.get(event, ["", "", ""]))
+	_gesture(str(r[0]), str(r[1]), 1.6 if r[0] == "laugh" else 1.3)
+	if str(r[2]) != "":
+		sounds_due.append([0.3, "gt_%s_%s" % [str(r[2]), dealer], rng.randf_range(0.97, 1.03), -3.0])
+
+
+func _gesture(p: String, face: String, sec: float) -> void:
+	pose = p
+	pose_face = face
+	pose_len = sec
+	pose_t = sec
+
+
+# Idle habits while you play: Puck and the Piper shrug, Sorrel and the Hag giggle to themselves, the Weaver twitches,
+# the Changeling's face slips.
+func _habits(delta: float) -> void:
+	if not phase in ["bet", "turn"] or pose_t > 0.0:
+		return
+	var m: Array = MOTION.get(dealer, [1.7, 1.0, 0.0, "", 0.0])
+	if str(m[3]) == "" or float(m[4]) <= 0.0:
+		return
+	habit_t -= delta
+	if habit_t > 0.0:
+		return
+	habit_t = float(m[4]) * rng.randf_range(0.7, 1.4)
+	match str(m[3]):
+		"twitch": twitch_t = 0.18
+		"glitch": _gesture("", ["laugh", "sad", "gasp"][_rand(3)], 0.22)
+		"laugh": _gesture("laugh", "laugh", 0.9)
+		_: _gesture(str(m[3]), "", 1.0)
+
+
 # How the table takes a result: your cards move, a word is stamped, and the dealer's face changes.
 func _react(how: String, word: String, col: Color) -> void:
 	hand_fx = how
@@ -864,6 +977,10 @@ func _react(how: String, word: String, col: Color) -> void:
 	elif how != "push":
 		mood = "happy"
 		mood_t = 2.2
+	var event := how
+	if how == "win" and (dealer_bust or word != "WIN" or doubled):
+		event = "big"
+	_reaction(event)
 	if dealer_bust:
 		house_bust_at = clock
 
@@ -884,22 +1001,46 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			host.sfx("gt_minus21")
 			said = "Minus twenty-one? In all my years..."
 			said_t = 5.0
+			_voice(said, 0.8)
 		if doubled and has("redcap"):
 			base = ceili(base * 1.5)
 		if has("thorn"):
 			base *= 2
 		var bonus := 0
+		var rang: Array = []            # the patrons that paid in: each plays its own sound, one after another (10 Dec)
+		if natural and has("bee"):
+			rang.append("bee")
+		if doubled and has("redcap"):
+			rang.append("redcap")
+		if has("thorn"):
+			rang.append("thorn")
+		var magpie := false
+		var hare := false
 		for c in mine:
 			if bool(c["gilt"]):
 				bonus += 2
 			if has("magpie") and bool(c["neg"]) and not bool(c["star"]):
 				bonus += 1
+				magpie = true
 			if has("hare") and int(c["suit"]) == 0 and not bool(c["star"]):
 				bonus += 1
+				hare = true
+		if magpie:
+			rang.append("magpie")
+		if hare:
+			rang.append("hare")
 		if has("dragonfly") and _my_total() == 21:
 			bonus += 3
+			rang.append("dragonfly")
 		if has("wisp"):
 			bonus += 2
+			rang.append("wisp")
+		if why.ends_with("The Fox takes ties."):
+			rang.append("fox")
+		if why.begins_with("Five cards: the Toad"):
+			rang.append("toad")
+		_chimes(rang, 0.35)
+		sounds_due.append([0.3, "gt_sparkle", rng.randf_range(0.95, 1.1), -6.0 if natural else -9.0])
 		if tithed:
 			bonus += 3
 			tithed = false               # (once: a split pays two hands)
@@ -919,6 +1060,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			cost *= 2
 		if has("mouse"):
 			cost = maxi(1, cost - 1)
+			_chimes(["mouse"], 0.2)
 		if has("pixie"):
 			cost += 1
 		if warded:
@@ -929,7 +1071,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			owl_used = true
 			message = "%s  The Owl covers it." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
-			host.sfx("gt_ward", 1.1, -4.0)
+			host.sfx("gt_pt_owl", 1.0, -3.0)
 		else:
 			cost = mini(cost, gold)
 			gold -= cost
@@ -985,6 +1127,7 @@ func _wager_settle(hit: bool) -> String:
 	if has("crow") and not crow_used:
 		crow_used = true
 		gold += paid
+		_chimes(["crow"], 0.1)
 		return "%s misses. The Crow brings it back." % called
 	return "%s misses." % called
 
@@ -1067,6 +1210,7 @@ func _hit() -> void:
 		return                           # no more cards after a double, or while you're over
 	if not _act():
 		return
+	host.sfx("gt_op_hit", rng.randf_range(0.95, 1.05), -4.0)
 	_draw_mine()
 	peeked = false
 	_bust_check()
@@ -1087,6 +1231,7 @@ func _act() -> bool:
 func _stand() -> void:
 	if phase != "turn":
 		return
+	host.sfx("gt_op_stand", 1.0, -3.0)
 	if not split_wait.is_empty():
 		# the first hand is done (over or not): put it aside and play the second
 		split_first = {"cards": mine, "stake": stake, "doubled": doubled}
@@ -1155,7 +1300,7 @@ func _split() -> void:
 	split_wait = [mine.pop_back()]
 	peeked = false
 	message = "Split: two hands, %d on each. This is the first." % stake
-	host.sfx("gt_card", 1.2, -2.0)
+	host.sfx("gt_op_split", 1.0, -2.0)
 	_draw_mine()
 	_bust_check()
 
@@ -1168,7 +1313,7 @@ func _double() -> void:
 		gold -= 1
 	stake *= 2
 	doubled = true
-	host.sfx("gt_chip", 1.1)
+	host.sfx("gt_op_double", 1.0, -2.0)
 	_sparks(_hand_at() + Vector2(-60, 0), 8, Color("#f0cc60"))
 	_draw_mine()
 	_bust_check()                        # (a double no longer ends your turn: you may still cast, then end it)
@@ -1220,7 +1365,7 @@ func _cast(id: String) -> void:
 				return
 			glimpsed = true
 	_act()
-	host.sfx("gt_spell", 1.0, -2.0)
+	host.sfx("gt_sp_" + id, 1.0, -2.0)     # each spell its own sound (10 Dec)
 	cast_id = id
 	cast_t = 0.6
 	_sparks(_house_at() if id in ["nudge", "glimpse"] else _hand_at(), 16, Color(str(SPELLS[id][2])), 90.0)
@@ -1305,7 +1450,7 @@ func _take_reward(i: int) -> void:
 
 # A new spell: straight in if you know fewer than five, otherwise you choose one to replace (or keep yours).
 func _gain_spell(id: String) -> void:
-	if spells.size() < max_spells:
+	if _spells_used() < max_spells:
 		spells.append(id)
 		charges[id] = _uses(id)
 		_resume()
@@ -1381,7 +1526,7 @@ func _pick(i: int) -> void:
 					deck.remove_at(k)
 					break
 		_: c["suit"] = pick_kind.substr(3).to_int()
-	host.sfx("gt_spell", 0.85, -4.0)
+	host.sfx("gt_glamour", 0.8 if pick_kind == "shadow" or pick_kind == "banish" else 1.0, -3.0)
 	_resume()
 
 
@@ -1392,42 +1537,40 @@ func _seal(i: int) -> void:
 	var spent: int = _uses(id) - int(charges.get(id, 0)) if str(seals.get(id, "")) != "glass" else 0
 	seals[id] = "red" if pick_kind == "seal_red" else "glass"
 	charges[id] = maxi(0, _uses(id) - spent)
-	host.sfx("gt_spell", 0.85, -4.0)
+	host.sfx("gt_glamour", 1.15, -3.0)
 	_resume()
 
 
-# A Shadow Seal: a dark spell gives a patron seat and costs a spell slot; a dark patron the other way round. The
-# trade is undone if the dark thing is sold, replaced or shattered.
+# A Shadow Seal (reworked 10 Dec; Zachary: the old trade "works backwards ... switch it to a dark spell or patron is a
+# negative slot count"): like a Negative joker, a dark spell or patron simply takes up no slot. Nothing to undo when it
+# goes: it was never counted.
 func _darken(what: String) -> void:
 	if phase != "pickdark" or dark.has(what):
 		return
-	if what.begins_with("spell/"):
-		if seats >= MOST_SEATS or max_spells <= 1:
-			host.sfx("deny")
-			return
-		seats += 1
-		max_spells -= 1
-	else:
-		if seats <= 1:
-			host.sfx("deny")
-			return
-		seats -= 1
-		max_spells += 1
 	dark.append(what)
-	host.sfx("gt_spell", 0.7, -4.0)
+	host.sfx("gt_dark", 1.0, -3.0)
 	_resume()
 
 
 func _undark(what: String) -> void:
-	if not dark.has(what):
-		return
 	dark.erase(what)
-	if what.begins_with("spell/"):
-		seats -= 1
-		max_spells += 1
-	else:
-		seats += 1
-		max_spells -= 1
+
+
+# The slots in use: everything that isn't dark.
+func _spells_used() -> int:
+	var n := 0
+	for id in spells:
+		if not dark.has("spell/" + str(id)):
+			n += 1
+	return n
+
+
+func _seats_used() -> int:
+	var n := 0
+	for id in patrons:
+		if not dark.has("patron/" + str(id)):
+			n += 1
+	return n
 
 
 # ---------------------------------------------------------------- the Moonlit Market
@@ -1436,6 +1579,7 @@ func _enter_shop() -> void:
 	beaten.append(_name())
 	if has("squirrel"):
 		gold += mini(5, int(gold / 5.0))
+		_chimes(["squirrel"], 0.6)
 	rerolls = 0
 	sell_what = ""
 	mine.clear()
@@ -1495,7 +1639,7 @@ func _can_buy(item: Dictionary) -> bool:
 	if str(item["kind"]) == "wager":
 		return wagers.size() < MAX_WAGERS and not wagers.has(str(item["id"]))
 	# (never a second of a patron you own: one bought from a pack could still be on a stall)
-	return str(item["kind"]) != "patron" or (patrons.size() < seats and not patrons.has(str(item["id"])))
+	return str(item["kind"]) != "patron" or (_seats_used() < seats and not patrons.has(str(item["id"])))
 
 
 func _buy(i: int) -> void:
@@ -1507,6 +1651,7 @@ func _buy(i: int) -> void:
 	host.sfx("gt_buy")
 	if str(item["kind"]) == "patron":
 		patrons.append(str(item["id"]))
+		_chimes([str(item["id"])], 0.18)          # it says hello
 	elif str(item["kind"]) == "wager":
 		wagers.append(str(item["id"]))
 		if wager_on == "":
@@ -1540,7 +1685,7 @@ func _pack_pick(i: int) -> void:
 	if phase != "pack" or i < 0 or i >= pack_choices.size():
 		return
 	var o: String = pack_choices[i]
-	if o.begins_with("patron/") and (patrons.size() >= seats or patrons.has(o.substr(7))):
+	if o.begins_with("patron/") and (_seats_used() >= seats or patrons.has(o.substr(7))):
 		return
 	pack_choices.remove_at(i)
 	pack_left -= 1
@@ -1562,6 +1707,7 @@ func _reroll() -> void:
 	gold -= _reroll_price()
 	rerolls += 1
 	_stock()
+	host.sfx("gt_reroll", 1.0 + 0.04 * mini(rerolls, 6), -3.0)
 
 
 func _sell() -> void:
@@ -1577,7 +1723,7 @@ func _sell() -> void:
 		_forget(sell_what.substr(6))
 		gold += SELL_SPELL
 	sell_what = ""
-	host.sfx("gt_coins", 0.9)
+	host.sfx("gt_sell", 1.0, -2.0)
 
 
 func _leave_shop() -> void:
@@ -1589,6 +1735,26 @@ func _leave_shop() -> void:
 
 # ---------------------------------------------------------------- each frame and input
 # ---------------------------------------------------------------- effects
+# Patrons paying in: each its own sound, one after another, every one a little higher, like jokers going off (10 Dec).
+func _chimes(ids: Array, after: float) -> void:
+	for k in ids.size():
+		sounds_due.append([after + 0.22 * k, "gt_pt_" + str(ids[k]), pow(1.06, k), -3.0])
+
+
+# What the music should be doing (scripts/music_director.gd turns its layers up and down with this, 10 Dec):
+# "market" in the market and on the reward and pack screens, "tense" when the stakes are high (from the sixth
+# dealer, in free play, or with your gold down to two bets), "over" on the end screen, else "table".
+func music_mood() -> String:
+	match phase:
+		"over":
+			return "over"
+		"shop", "pack", "reward", "pick", "pickspell", "pickdark", "swap", "sweep", "won":
+			return "market"
+	if house_broken or round_no >= 6 or gold <= 2 * int(_bets()[0]):
+		return "tense"
+	return "table"
+
+
 func _hand_at() -> Vector2:
 	return Vector2(felt_at.get_center().x, felt_at.position.y + 229)
 
@@ -1619,11 +1785,23 @@ func _word(at: Vector2, text: String, col: Color) -> void:
 
 func _fx_tick(delta: float) -> void:
 	gold_shown = move_toward(gold_shown, float(gold), maxf(10.0, absf(gold - gold_shown) * 5.0) * delta)
+	# the counter rolling up ticks, each tick a little higher, like a till filling (10 Dec)
+	tick_gap -= delta
+	if int(gold_shown) > tick_last and tick_gap <= 0.0:
+		tick_gap = 0.045
+		tick_climb += 1
+		host.sfx("gt_tick", minf(1.0 + 0.035 * tick_climb, 1.9), -9.0)
+	if int(gold_shown) == gold:
+		tick_climb = 0
+	tick_last = int(gold_shown)
 	stack_shown = move_toward(stack_shown, float(dealer_stack), maxf(10.0, absf(dealer_stack - stack_shown) * 5.0) * delta)
 	flash = maxf(0.0, flash - delta)
 	cast_t = maxf(0.0, cast_t - delta)
 	said_t = maxf(0.0, said_t - delta)
 	mood_t = maxf(0.0, mood_t - delta)
+	pose_t = maxf(0.0, pose_t - delta)
+	twitch_t = maxf(0.0, twitch_t - delta)
+	_habits(delta)
 	dip_t = maxf(0.0, dip_t - delta)
 	peak_gold = maxi(peak_gold, gold)
 	if phase == "won" and rng.randf() < delta * 14.0:     # gold falls over the win screen
@@ -1721,6 +1899,11 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 func update(delta: float) -> void:
 	clock += delta
 	_fx_tick(delta)
+	for due in sounds_due.duplicate():
+		due[0] = float(due[0]) - delta
+		if float(due[0]) <= 0.0:
+			sounds_due.erase(due)
+			host.sfx(str(due[1]), float(due[2]), float(due[3]))
 	if not dice_wait.is_empty():
 		dice_t += delta                  # the dice tumble, then wait for your pick: nothing else moves
 		if dice_t >= DICE_ROLL and not dice_landed:
@@ -1759,6 +1942,7 @@ func press(id: String) -> void:
 	elif id.begins_with("wager/"):
 		if phase == "bet":
 			wager_on = "" if wager_on == id.substr(6) else id.substr(6)
+			host.sfx("gt_op_gem_on" if wager_on != "" else "gt_op_gem_off", 1.0, -4.0)
 	elif id.begins_with("cast/"):
 		if phase == "shop":
 			sell_what = "" if sell_what == "spell/" + id.substr(5) else "spell/" + id.substr(5)
@@ -1794,6 +1978,14 @@ func press(id: String) -> void:
 		if phase == "won":
 			phase = "shop"               # on into free play, by way of the market
 	elif id == "leave": host.hide_game()
+
+
+# The sound a button makes as it's pressed: "" where the move plays its own (10 Dec).
+func press_sound(id: String) -> String:
+	for own in ["hit", "stand", "double", "split", "insure/1", "bet/", "wager/", "cast/", "buy/", "reroll", "sell", "pick/", "seal/", "seat/"]:
+		if id.begins_with(own):
+			return ""
+	return "gt_press"
 
 
 func click() -> void:
@@ -1850,7 +2042,7 @@ func draw(area: Rect2) -> void:
 	var scene: Texture2D = scenes.get(dealer)
 	if not layers.has(dealer):
 		var got := {}
-		for part in ["back", "wings", "dealer", "table", "blink", "happy", "sad"]:
+		for part in ["back", "wings", "dealer", "table", "blink", "happy", "sad", "laugh", "gasp", "arms", "arms_laugh", "arms_cover", "arms_shrug"]:
 			got[part] = _texture("res://art/arcade/gloaming_%s_%s.png" % [dealer, part])
 		layers[dealer] = got if got["back"] != null and got["dealer"] != null and got["table"] != null else {}
 	var parts: Dictionary = layers[dealer]
@@ -1859,9 +2051,19 @@ func draw(area: Rect2) -> void:
 		cv.draw_rect(felt.grow(1), host.EDGE)
 		cv.draw_texture_rect(parts["back"], felt, false)
 		# the figure: a slow breath, a lean as a card is dealt, a shudder when they bust
-		var off := Vector2(0, (1.0 if sin(clock * 1.7) > 0.25 else 0.0) + (2.0 if dip_t > 0.0 else 0.0))
-		if clock - house_bust_at < 0.5:
-			off.x = float(rng.randi_range(-2, 2))
+		# each dealer's own way of sitting (MOTION), then the pose's own movement
+		var m: Array = MOTION.get(dealer, [1.7, 1.0, 0.0, "", 0.0])
+		var bob := float(m[1])
+		var breath := roundf(bob * sin(clock * float(m[0]))) if bob > 1.0 else (1.0 if sin(clock * float(m[0])) > 0.25 else 0.0)
+		var off := Vector2(roundf(float(m[2]) * sin(clock * float(m[0]) * 0.5)), breath + (2.0 if dip_t > 0.0 else 0.0))
+		if pose_t > 0.0:
+			var into := pose_len - pose_t
+			match pose:
+				"laugh": off.y += 1.0 if fmod(into * 9.0, 1.0) < 0.5 else 0.0      # shaking with it
+				"shrug": off.y -= 2.0 if into < pose_len * 0.6 else 0.0          # shoulders up
+				"cover": off.y += 1.0
+		if clock - house_bust_at < 0.5 or twitch_t > 0.0:
+			off.x = float(rng.randi_range(-2, 2) if twitch_t <= 0.0 else rng.randi_range(-1, 1))
 		if parts["wings"] != null:
 			var beat := 1.0 + 0.03 * sin(clock * 4.5)        # the wings open and close a little, about the middle
 			var mid_x := felt.get_center().x
@@ -1870,10 +2072,17 @@ func draw(area: Rect2) -> void:
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		cv.draw_texture_rect(parts["dealer"], Rect2(felt.position + off, felt.size), false)
 		var look := mood if mood_t > 0.0 else ("blink" if fposmod(clock + round_no * 1.3, 4.3) < 0.13 else "")
+		if pose_t > 0.0 and pose_face != "":
+			look = pose_face
 		if look != "" and parts.get(look) != null:
 			var kx := felt.size.x / 466.0                   # (the picture is 466 wide; the face piece sits at 217, 44 in it)
 			cv.draw_texture_rect(parts[look], Rect2(felt.position.x + 217.0 * kx + off.x, felt.position.y + 44 + off.y, 33.0 * kx, 20), false)
 		cv.draw_texture_rect(parts["table"], felt, false)
+		var arms = parts.get("arms_" + pose) if pose_t > 0.0 and pose != "" else null
+		if arms == null:
+			arms = parts.get("arms")
+		if arms != null:
+			cv.draw_texture_rect(arms, Rect2(felt.position + off, felt.size), false)
 		_fireflies(felt)
 	elif scene != null:
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
@@ -1992,8 +2201,8 @@ func draw(area: Rect2) -> void:
 		"pack": _draw_choices(felt, str(PACKS[pack_kind][0]).to_upper(), "KEEP %d" % pack_left, pack_choices, "pack", "Keep it", true, pack_choices.size() > 3)
 		"pickdark":
 			_dim(felt, "SHADOW SEAL", "CLICK ONE OF YOUR SPELLS OR PATRONS TO TURN IT DARK")
-			host.txt_c(felt.get_center().x, felt.position.y + 90, "A dark spell: one more patron seat, one less spell slot.", "label", host.SCREEN_TEXT)
-			host.txt_c(felt.get_center().x, felt.position.y + 106, "A dark patron: one more spell slot, one less patron seat.", "label", host.SCREEN_TEXT)
+			host.txt_c(felt.get_center().x, felt.position.y + 90, "A dark spell or patron takes up no slot.", "label", host.SCREEN_TEXT)
+			host.txt_c(felt.get_center().x, felt.position.y + 106, "That leaves room for one more.", "label", host.SCREEN_TEXT)
 			host.button("skip", Rect2(felt.get_center().x - 40, felt.position.y + 214, 80, 20), "Skip")
 		"sweep": _draw_choices(felt, "%s IS OUT OF GOLD!" % _name().to_upper(), "+%d GOLD, AND A FREE PACK. A STRONGER DEALER IS ON THE WAY." % sweep_gold,
 			["pack/charm", "pack/patron", "pack/spell"], "sweep", "Open it", false, false)
@@ -2219,7 +2428,7 @@ func _motif(id: String, c: Vector2, k: float, a: float) -> void:
 # edge. In the market, click one to pick it for selling.
 func _draw_seats(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
-	var shown: int = maxi(seats, patrons.size())
+	var shown: int = patrons.size() + maxi(0, seats - _seats_used())     # every patron, then the empty seats
 	var x0 := felt.end.x - 7 - shown * 37 + 3
 	var y := felt.end.y - 52
 	for i in shown:
@@ -2315,7 +2524,7 @@ func _draw_side(p: Rect2) -> void:
 	y += 24
 	host.canvas.draw_rect(Rect2(x, y, p.size.x - 18, 1), host.RULE)
 	y += 6
-	host.txt(Vector2(x, y), "SPELLS %d/%d  ONCE A ROUND" % [spells.size(), max_spells], "micro", host.MUTED)
+	host.txt(Vector2(x, y), "SPELLS %d/%d  ONCE A ROUND" % [_spells_used(), max_spells], "micro", host.MUTED)
 	y += 11
 	for i in spells.size():
 		_spell_button(str(spells[i]), Rect2(x, y, p.size.x - 18, 19), i + 1)
@@ -2507,7 +2716,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	var x0 := felt.get_center().x - (w * n + 6 * (n - 1)) / 2.0
 	for i in list.size():
 		var o: String = list[i]
-		var can: bool = not (o.begins_with("patron/") and (patrons.size() >= seats or patrons.has(o.substr(7))))
+		var can: bool = not (o.begins_with("patron/") and (_seats_used() >= seats or patrons.has(o.substr(7))))
 		_tile(Rect2(x0 + i * (w + 6), felt.position.y + 45, w, 166), i + 1, o, "%s/%d" % [prefix, i], btn, can, brief)
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)

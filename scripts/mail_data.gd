@@ -871,10 +871,78 @@ const LETTERS := {
 		"body": [
 			"{name},",
 			"S.A.R.A. printed the photo, and it's up on the board at the fountain with all the others. You blinked. Everyone blinks. Kit says it's tradition.",
-			"Thank you for coming. Jasper made too many croissants again, so here are two of them.",
+			"Thank you for coming. Jasper made too many croissants again, so here are two of them, and one of the moon banners off the poles. Hang it somewhere it can be seen.",
 		],
 		"sign": "Saffi",
-		"gift": {"croissant": 2},
+		"gift": {"croissant": 2, "landing_day_moon_banner": 1},
+	},
+	# The Custodian statues (10 Dec): the morning after the last of a Custodian's bundles, Tar'Besh sends its likeness,
+	# a one-of-a-kind decoration (main.gd _custodian_rewards). Claude's drafts.
+	"statue_sovereign": {
+		"from": "Tar'Besh",
+		"title": "A likeness: the Sovereign",
+		"body": [
+			"Friend,",
+			"The Sovereign asked me, very politely, for a likeness of itself to stand among growing things. I have carved one. It approved of the moss.",
+			"It is yours to set down wherever green life can see it.",
+		],
+		"sign": "Tar'Besh",
+		"gift": {"custodian_sovereign": 1},
+	},
+	"statue_chancellor": {
+		"from": "Tar'Besh",
+		"title": "A likeness: the Chancellor",
+		"body": [
+			"Friend,",
+			"The Chancellor wished to be remembered somewhere people gather. It inspected my carving for dust before it would let me send it.",
+			"Put it by a hearth. It will be pleased, and it will say so.",
+		],
+		"sign": "Tar'Besh",
+		"gift": {"custodian_chancellor": 1},
+	},
+	"statue_forgemaster": {
+		"from": "Tar'Besh",
+		"title": "A likeness: the Forgemaster",
+		"body": [
+			"Friend,",
+			"The Forgemaster corrected the angle of my chisel eleven times. The likeness is better for it, and so, I think, am I.",
+			"It belongs near engines. Or near you. It did not see the difference.",
+		],
+		"sign": "Tar'Besh",
+		"gift": {"custodian_forgemaster": 1},
+	},
+	"statue_harbinger": {
+		"from": "Tar'Besh",
+		"title": "A likeness: the Harbinger",
+		"body": [
+			"Friend,",
+			"I carved the Harbinger from a stone that came up warm out of the deep caverns. It has not cooled since.",
+			"Do not set it on anything that burns.",
+		],
+		"sign": "Tar'Besh",
+		"gift": {"custodian_harbinger": 1},
+	},
+	"statue_shepherd": {
+		"from": "Tar'Besh",
+		"title": "A likeness: the Shepherd",
+		"body": [
+			"Friend,",
+			"The Shepherd hummed while I worked. The stone hums a little now too. S.A.R.A. says that is impossible, and has stopped saying it.",
+			"Set it where it can see the sky.",
+		],
+		"sign": "Tar'Besh",
+		"gift": {"custodian_shepherd": 1},
+	},
+	"statue_warden": {
+		"from": "Tar'Besh",
+		"title": "A likeness: the Warden",
+		"body": [
+			"Friend,",
+			"Okko sent the wood, Garo told me how the Warden stands, and the Warden itself said nothing at all, which I took for approval.",
+			"Its paths are lit. Let it keep watch over yours.",
+		],
+		"sign": "Tar'Besh",
+		"gift": {"custodian_warden": 1},
 	},
 	# The hotel kitchen (29 Nov): Jasper the morning after S.A.R.A.'s hotel call (scripts/hotel.gd new_day), when
 	# his French recipes go on sale; Merrow the morning after S.A.R.A. repairs the hot springs (main.gd _next_day),

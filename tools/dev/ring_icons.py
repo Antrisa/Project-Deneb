@@ -6,7 +6,7 @@ Until the art handoff's ring pictures come back."""
 import colorsys, re, sys
 from PIL import Image
 
-START = 376
+START = 381
 root = sys.argv[1] if len(sys.argv) > 1 else "."
 src = open(root + "/scripts/item_data.gd").read()
 icons = dict((k, int(v)) for k, v in re.findall(r'^\t"([a-z0-9_]+)": \{"name": "[^"]+", "icon": (\d+)', src, re.M))

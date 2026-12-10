@@ -478,8 +478,8 @@ const ITEMS = {
 			"desc": "Crack the sugar. +80 energy, 3 hearts. Guests love it."},
 	"cassoulet": {"name": "Cassoulet", "icon": 115, "use": "eat", "energy": 140, "heal": 5,
 			"desc": "Beans and meat, baked all afternoon. +140 energy, 5 hearts."},
-	"bouillabaisse": {"name": "Bouillabaisse", "icon": 116, "use": "eat", "energy": 170, "heal": 6,
-			"desc": "Cave fish and crayfish in saffron broth. +170 energy, 6 hearts."},
+	"bouillabaisse": {"name": "Bouillabaisse", "icon": 116, "use": "eat", "energy": 200, "heal": 8,
+			"desc": "Three kinds of fish in saffron broth, or three of one kind. +200 energy, 8 hearts."},
 	"space_bourguignon": {"name": "Boeuf bourguignon", "icon": 117, "use": "eat", "energy": 220, "heal": 10,
 			"desc": "The best dish on the Landing. +220 energy, every heart."},
 	# The hotel (24 Nov; scripts/hotel.gd FURNITURE): walls, doors and furniture for guest rooms. Icons 123-135
@@ -794,17 +794,32 @@ const ITEMS = {
 			"desc": "A long green hunter with gold spots. The Upper Lake, spring and summer."},
 	"rimefin_cisco": {"name": "Rimefin cisco", "icon": 222, "use": "", "fish": 3,
 			"desc": "A silver lake fish with white-tipped fins. The Upper Lake, autumn and winter."},
-	# Moro's fish dishes (30 Nov): recipes from his stream bar, cooked at your kitchenette
-	"smoked_trout": {"name": "Smoked dusk trout", "icon": 223, "use": "eat", "energy": 90, "heal": 3,
-			"desc": "Smoked over duskwood the stream-bar way. +90 energy, 3 hearts."},
-	"perch_chowder": {"name": "Perch chowder", "icon": 224, "use": "eat", "energy": 110, "heal": 4,
-			"desc": "Creamy, with potato and flakes of twilight perch. +110 energy, 4 hearts."},
-	"carp_cakes": {"name": "Carp cakes", "icon": 225, "use": "eat", "energy": 80, "heal": 3,
-			"desc": "Golden fried patties of moon carp. +80 energy, 3 hearts."},
-	"plank_salmon": {"name": "Plank-roast salmon", "icon": 226, "use": "eat", "energy": 160, "heal": 6,
-			"desc": "Dusk salmon roasted on a duskwood plank. +160 energy, 6 hearts."},
-	"pike_pie": {"name": "Pike pie", "icon": 227, "use": "eat", "energy": 150, "heal": 5,
-			"desc": "Sunscale pike under a lattice crust. +150 energy, 5 hearts."},
+	# Moro's fish dishes (30 Nov), cooked at your kitchenette. Since 10 Dec most take "any fish" (shop_data.gd ANY_FISH):
+	# real fish rather than synth, so they rank near the top for the hotel's lunch (hotel.gd lunch_score). The ids
+	# keep their old names so saves and recipes already learned carry over.
+	"smoked_trout": {"name": "Smoked fish", "icon": 223, "use": "eat", "energy": 140, "heal": 5,
+			"desc": "Any fish, smoked over duskwood the stream-bar way. +140 energy, 5 hearts."},
+	"perch_chowder": {"name": "Fish chowder", "icon": 224, "use": "eat", "energy": 160, "heal": 6,
+			"desc": "Creamy, with potato and whatever the lines brought in. +160 energy, 6 hearts."},
+	"carp_cakes": {"name": "Fish cakes", "icon": 225, "use": "eat", "energy": 130, "heal": 5,
+			"desc": "Golden fried patties of flaked fish. +130 energy, 5 hearts."},
+	"plank_salmon": {"name": "Plank-roast fish", "icon": 226, "use": "eat", "energy": 180, "heal": 7,
+			"desc": "Two fish roasted on a duskwood plank. +180 energy, 7 hearts."},
+	"pike_pie": {"name": "Fish pie", "icon": 227, "use": "eat", "energy": 190, "heal": 8,
+			"desc": "Two fish under a lattice crust. A proper hotel dinner. +190 energy, 8 hearts."},
+	"grilled_fish": {"name": "Grilled fish", "icon": 376, "use": "eat", "energy": 110, "heal": 4,
+			"desc": "Any fish, straight onto the grill. Simple and good. +110 energy, 4 hearts."},
+	"fish_meuniere": {"name": "Fish meuniere", "icon": 377, "use": "eat", "energy": 170, "heal": 7,
+			"desc": "Floured, fried in butter, finished with lemon. Jasper's French way with fish. +170 energy, 7 hearts."},
+	"lantern_eel_sushi": {"name": "Lantern-eel sushi", "icon": 378, "use": "eat", "energy": 200, "heal": 9,
+			"desc": "Glowing slices of lantern-eel on pressed moon wheat. +200 energy, 9 hearts."},
+	"king_crab_feast": {"name": "King crab feast", "icon": 379, "use": "eat", "energy": 200, "heal": 9,
+			"desc": "A whole abyssal king crab, cracked and buttered for the table. +200 energy, 9 hearts."},
+	"crayfish_boil": {"name": "Crayfish boil", "icon": 380, "use": "eat", "energy": 150, "heal": 6,
+			"desc": "Thermal crayfish boiled with potato and carrot. +150 energy, 6 hearts."},
+	# A recipe ingredient, never an item you hold: any fish in your pack or the pantry counts (shop_data.gd ANY_FISH).
+	"any_fish": {"name": "Any fish", "icon": 185, "use": "",
+			"desc": "Any fish will do: carp, trout, perch, crayfish. The plainest catch is used first."},
 	# Fished up now and then (scripts/fishing.gd TREASURE): opened on the spot, so it never sits in your pack. Its
 	# icon is drawn on the fishing window and over your head when you land it.
 	"treasure_chest": {"name": "Treasure chest", "icon": 229, "use": "",
@@ -822,43 +837,43 @@ const ITEMS = {
 	# Rings (10 Dec, Zachary: "gems usage ... in ring crafting"): a gem on a bar, made at a Manufacturing Hub and worn in
 	# the gear page's two Ring slots. What each does is ShopData.RING_EFFECTS (and WEAR for defence). Placeholder icons
 	# from tools/dev/ring_icons.py (a band and its gem's colour) until the art handoff comes back.
-	"agate_ring": {"name": "Agate ring", "icon": 376, "use": "", "wear": "ring",
+	"agate_ring": {"name": "Agate ring", "icon": 381, "use": "", "wear": "ring",
 			"desc": "A copper band set with banded moon agate. (Ring: +1 defence.)"},
-	"olivine_ring": {"name": "Olivine ring", "icon": 377, "use": "", "wear": "ring",
+	"olivine_ring": {"name": "Olivine ring", "icon": 382, "use": "", "wear": "ring",
 			"desc": "Green olivine on copper. Things grow for you. (Ring: crops have a tenth more chance of an extra one at harvest.)"},
-	"jasper_ring": {"name": "Jasper ring", "icon": 378, "use": "", "wear": "ring",
+	"jasper_ring": {"name": "Jasper ring", "icon": 383, "use": "", "wear": "ring",
 			"desc": "Red regolith jasper on copper, a forager's stone. (Ring: a tenth more chance of an extra piece when foraging.)"},
-	"anorthosite_ring": {"name": "Anorthosite ring", "icon": 379, "use": "", "wear": "ring",
+	"anorthosite_ring": {"name": "Anorthosite ring", "icon": 384, "use": "", "wear": "ring",
 			"desc": "Pale highland crystal on iron. The laser feels lighter. (Ring: cutting rock costs a tenth less energy.)"},
-	"ilmenite_ring": {"name": "Ilmenite ring", "icon": 380, "use": "", "wear": "ring",
+	"ilmenite_ring": {"name": "Ilmenite ring", "icon": 385, "use": "", "wear": "ring",
 			"desc": "Black ilmenite on iron. Job swears it can smell a geode. (Ring: geodes turn up half again as often.)"},
-	"bead_ring": {"name": "Bead ring", "icon": 381, "use": "", "wear": "ring",
+	"bead_ring": {"name": "Bead ring", "icon": 386, "use": "", "wear": "ring",
 			"desc": "Orange glass beads strung on copper wire. Lucky, the anglers say. (Ring: treasure on the line twice as often.)"},
-	"basalt_ring": {"name": "Basalt ring", "icon": 382, "use": "", "wear": "ring",
+	"basalt_ring": {"name": "Basalt ring", "icon": 387, "use": "", "wear": "ring",
 			"desc": "A heavy steel band with a slab of basalt glass. (Ring: +2 defence.)"},
-	"selenite_ring": {"name": "Selenite ring", "icon": 383, "use": "", "wear": "ring",
+	"selenite_ring": {"name": "Selenite ring", "icon": 388, "use": "", "wear": "ring",
 			"desc": "A selenite rose set in gold. It makes you want to keep practising. (Ring: every skill learns a tenth faster.)"},
-	"moon_opal_ring": {"name": "Moon opal ring", "icon": 384, "use": "", "wear": "ring",
+	"moon_opal_ring": {"name": "Moon opal ring", "icon": 389, "use": "", "wear": "ring",
 			"desc": "A moon opal set in gold, with water-light inside it. (Ring: the fishing dial's zones are a tenth wider.)"},
-	"spinel_ring": {"name": "Spinel ring", "icon": 385, "use": "", "wear": "ring",
+	"spinel_ring": {"name": "Spinel ring", "icon": 390, "use": "", "wear": "ring",
 			"desc": "Two red spinels on a thin gold band. (Ring: you move a little faster.)"},
-	"garnet_ring": {"name": "Garnet ring", "icon": 386, "use": "", "wear": "ring",
+	"garnet_ring": {"name": "Garnet ring", "icon": 391, "use": "", "wear": "ring",
 			"desc": "A deep crater garnet set in gold, warm as a heartbeat. (Ring: +1 heart of health.)"},
-	"fire_opal_ring": {"name": "Fire opal ring", "icon": 387, "use": "", "wear": "ring",
+	"fire_opal_ring": {"name": "Fire opal ring", "icon": 392, "use": "", "wear": "ring",
 			"desc": "A fire opal set in gold. It flashes when you swing. (Ring: your blade hits a point harder.)"},
-	"tranquil_ring": {"name": "Tranquillity ring", "icon": 388, "use": "", "wear": "ring",
+	"tranquil_ring": {"name": "Tranquillity ring", "icon": 393, "use": "", "wear": "ring",
 			"desc": "Tranquillityite, rarest of the moon's own minerals, set in gold. (Ring: your energy bar is 30 longer.)"},
-	"void_sapphire_ring": {"name": "Void sapphire ring", "icon": 389, "use": "", "wear": "ring",
+	"void_sapphire_ring": {"name": "Void sapphire ring", "icon": 394, "use": "", "wear": "ring",
 			"desc": "A void sapphire in titanium. Rock seems to give a little more. (Ring: 15% more chance of an extra piece when mining.)"},
-	"armalcolite_ring": {"name": "Armalcolite ring", "icon": 390, "use": "", "wear": "ring",
+	"armalcolite_ring": {"name": "Armalcolite ring", "icon": 395, "use": "", "wear": "ring",
 			"desc": "Armalcolite on titanium. Job says buyers can't resist it. (Ring: gems and minerals ship for a fifth more.)"},
-	"pearl_ring": {"name": "Gloam pearl ring", "icon": 391, "use": "", "wear": "ring",
+	"pearl_ring": {"name": "Gloam pearl ring", "icon": 396, "use": "", "wear": "ring",
 			"desc": "A gloam pearl in gold, softly glowing. People notice it. (Ring: gifts mean a fifth more to residents.)"},
-	"sunstone_ring": {"name": "Sunstone ring", "icon": 392, "use": "", "wear": "ring",
+	"sunstone_ring": {"name": "Sunstone ring", "icon": 397, "use": "", "wear": "ring",
 			"desc": "A sunstone set in Precursor alloy. The laser barely tires you. (Ring: cutting rock costs a quarter less energy.)"},
-	"sun_garnet_ring": {"name": "Sun garnet ring", "icon": 393, "use": "", "wear": "ring",
+	"sun_garnet_ring": {"name": "Sun garnet ring", "icon": 398, "use": "", "wear": "ring",
 			"desc": "A sun garnet in Precursor alloy, hot to the touch. (Ring: +2 hearts of health.)"},
-	"dawn_ring": {"name": "Dawn ring", "icon": 394, "use": "", "wear": "ring",
+	"dawn_ring": {"name": "Dawn ring", "icon": 399, "use": "", "wear": "ring",
 			"desc": "A dawn opal ringed with sun-crystal on Precursor alloy: the best ring on the moon. (Ring: +1 heart, +1 defence, a little faster, and skills learn a tenth faster.)"},
 	"fish_tank": {"name": "Fish tank", "icon": 228, "use": "build",
 			"desc": "A glass tank on a duskwood stand, with three little fish. Guests could watch it for hours. Set it down in the hotel."},
@@ -978,6 +993,8 @@ const RECIPES = [
 	{"makes": "gloak_herringbone", "n": 6, "needs": {"gloak_wood": 1, "resin": 1}, "learn": "plan_gloak_floors", "teacher": "Corvin"},
 	{"makes": "nightstone_pavers", "n": 6, "needs": {"stone": 3, "glow_moss": 1}, "learn": "plan_gloak_floors", "teacher": "Corvin"},
 	{"makes": "gloak_chip_path", "n": 10, "needs": {"gloak_wood": 1}, "learn": "plan_gloak_floors", "teacher": "Corvin"},
+	# the Leviathan's scale on a plinth (10 Dec): a one-of-a-kind decoration, and a use for the scale
+	{"makes": "trophy_plinth", "n": 1, "needs": {"leviathan_scale": 1, "stone": 20, "gold_bar": 1}},
 	{"makes": "arc_smelter", "n": 1, "needs": {"iron_ore": 10, "stone": 5}},
 	{"makes": "storage_chest", "n": 1, "needs": {"iron_bar": 2, "stone": 10}},
 	{"makes": "manufacturing_hub", "n": 1, "needs": {"iron_bar": 4, "copper_bar": 2, "brick": 4}},
@@ -1034,12 +1051,12 @@ const RECIPES = [
 	{"makes": "sunstone_ring", "n": 1, "needs": {"sunstone": 1, "precursor_alloy": 1}, "station": "Manufacturing Hub"},
 	{"makes": "sun_garnet_ring", "n": 1, "needs": {"sun_garnet": 1, "precursor_alloy": 1}, "station": "Manufacturing Hub"},
 	{"makes": "dawn_ring", "n": 1, "needs": {"dawn_opal": 1, "precursor_alloy": 1, "sun_crystal": 2}, "station": "Manufacturing Hub"},
-	# Decorations (10 Dec, Zachary: "non obtainable furnature"). The cheap basics are crafted anywhere, as the decorations
-	# doc planned (floors, fences, simple lamps and seats, potted plants); bigger and electric pieces at a Manufacturing Hub.
-	# Everything else is sold: Tobbin (wooden furniture), Sesska (soft things), Bram (station bits), Ix'ali (racks),
-	# Corvin and Okko (Everlight pieces), Rusk (the jukebox), Tikka (the tool rack); see shop_data.gd STOCK. The rare
-	# pieces are rewards: the Custodian statues for finishing a Custodian, the geode cluster, crystal spire and meteorite
-	# chunk from Tar'Besh's mineral collection (main.gd _museum_thanks), the festival pieces from Bram after the festival.
+	# Decorations you can make yourself (10 Dec, Zachary: "recipes not in game"). Tobbin sells nearly all of them
+	# (shop_data.gd EXTRA_TABS); these are the do-it-yourself way, cheaper and a use for what you dig, grow and catch:
+	# the basics anywhere (floors, fences, simple lamps and seats, potted plants), bigger and electric pieces at a
+	# Manufacturing Hub (a motor runs the pumps, helium-3 lights the neon, ember dust the glow strip, cinder hide covers
+	# the lounger, and the aquarium and kelp column want fish). Tar'Besh's mineral letters also give a geode cluster,
+	# a crystal spire and a meteorite chunk (main.gd _mineral_thanks).
 	# floors and paths (a craft makes several, like the gloak floors)
 	{"makes": "deck_plating", "n": 5, "needs": {"iron_bar": 1}},
 	{"makes": "grated_deck", "n": 5, "needs": {"iron_bar": 1, "scrap": 2}},
@@ -1103,5 +1120,4 @@ const RECIPES = [
 	{"makes": "arcade_cabinet", "n": 1, "needs": {"circuit_board": 2, "glass_pane": 1, "hardwood": 4}, "station": "Manufacturing Hub"},
 	{"makes": "ship_model", "n": 1, "needs": {"hull_plate": 1, "copper_bar": 2, "coil_wire": 1}, "station": "Manufacturing Hub"},
 	{"makes": "relic_case", "n": 1, "needs": {"glass_pane": 3, "gold_bar": 1, "hardwood": 2}, "station": "Manufacturing Hub"},
-	{"makes": "trophy_plinth", "n": 1, "needs": {"leviathan_scale": 1, "stone": 10, "gold_bar": 1}, "station": "Manufacturing Hub"},
 ]

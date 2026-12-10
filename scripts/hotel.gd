@@ -279,7 +279,7 @@ static func lunches_in(pantry: Dictionary, dish: String) -> int:
 	var needs: Dictionary = recipe_needs(dish)
 	var can: int = 1 << 30
 	for item in needs:
-		can = mini(can, int(pantry.get(item, 0)) / maxi(1, int(needs[item])))
+		can = mini(can, ShopData.pool_count(pantry, str(item)) / maxi(1, int(needs[item])))
 	if needs.is_empty():
 		can = 0
 	return int(pantry.get(dish, 0)) + can
@@ -296,7 +296,7 @@ func _cook_lunch(n: int) -> Dictionary:
 	var cook: int = mini(n - ready, lunches_in(pantry, lunch_dish) - int(pantry.get(lunch_dish, 0)))
 	var needs: Dictionary = recipe_needs(lunch_dish)
 	for item in needs:
-		pantry[item] = int(pantry.get(item, 0)) - int(needs[item]) * cook
+		ShopData.pool_take(pantry, str(item), int(needs[item]) * cook)
 	for item in pantry.keys():
 		if int(pantry[item]) <= 0:
 			pantry.erase(item)
@@ -345,6 +345,8 @@ func kitchen_tabs() -> Array:
 	var plan: Array = lunch_plan()
 	var lunches: int = int(plan[0]) * int(plan[1])
 	var pantry: Dictionary = world.chest_items(PANTRY)
+	var stocked: Dictionary = pantry.duplicate()       # what the ticks count from: "any fish" is every fish (10 Dec)
+	stocked[ShopData.ANY_FISH] = ShopData.pool_count(pantry, ShopData.ANY_FISH)
 	var rows: Array = [["guest_bed", "%d lunch%s to cook" % [lunches, "" if lunches == 1 else "es"], str(plan[2]), "", []]]
 	for dish in known_dishes():
 		# what that many lunches take; the pantry's count is on the Pantry tab
@@ -364,7 +366,7 @@ func kitchen_tabs() -> Array:
 		var line: String = "Needs " + ", ".join(parts) if to_cook > 0 else "%d ready-made in the pantry" % int(pantry.get(dish, 0))
 		rows.append([dish, _item_name(dish), line, right,
 			[["lunch/" + dish, "Serving" if serving else "Serve", not serving]], [lunch_score(dish), 2],
-			{"needs": need_all, "have": pantry, "have_label": "In the pantry / to cook %d" % to_cook}])
+			{"needs": need_all, "have": stocked, "have_label": "In the pantry / to cook %d" % to_cook}])
 	if known_dishes().is_empty():
 		rows.append(["ration", "No recipes yet", "Jasper sells recipes at the mess hall. Until then, guests eat ration packs", "", []])
 	rows.append(["ration", "No lunch", "Ration packs: no lunch stars, and the guests notice", "Serving" if lunch_dish == "" else "",
@@ -377,11 +379,13 @@ func kitchen_tabs() -> Array:
 		if int(pantry[id]) <= 0:
 			continue
 		var note: String = "Lunch needs %d" % (int(needs[id]) * lunches) if needs.has(id) else ""
+		if note == "" and needs.has(ShopData.ANY_FISH) and ItemData.ITEMS.get(id, {}).has("fish"):
+			note = "Counts as any fish"
 		if str(id) == lunch_dish:
 			note = "Ready to serve"
 		stock.append([str(id), _item_name(str(id)), note, "x%d" % int(pantry[id]), []])
 	for id in needs:                     # what the chosen dish needs that the pantry has none of
-		if int(pantry.get(id, 0)) <= 0:
+		if int(stocked.get(id, 0)) <= 0:
 			stock.append([str(id), _item_name(str(id)), "Lunch needs %d" % (int(needs[id]) * lunches), "x0", []])
 	if stock.is_empty():
 		stock.append(["ration", "The pantry is empty", "Fill it at the pantry shelves or the cold store, by the stoves", "", []])

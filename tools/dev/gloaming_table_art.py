@@ -5,6 +5,11 @@ The same picture is also saved in layers, so the game can move the dealer (9 Dec
 animated"): gloaming_<id>_back.png (the hall), _wings.png, _dealer.png (the figure), _table.png (the table, with
 the dealer's hands on it), and three small faces to lay over the figure's own: _blink.png, _happy.png, _sad.png
 (33 x 20, from 217, 44 in the picture).
+10 Dec (Zachary: "more animations, little laughing or giggling when you bust ... some might move their hand over their
+face, shrug their shoulders"): the hands come off the table into their own layers, one per pose, so the game can
+swap them: _arms.png (resting on the felt), _arms_laugh.png (a hand to the mouth), _arms_cover.png (a hand over the
+eyes), _arms_shrug.png (both palms up); and two more faces, _laugh.png (eyes squeezed shut, mouth open) and _gasp.png
+(eyes wide, mouth round). _table.png is now the table without the hands.
 Run: python3 -I tools/dev/gloaming_table_art.py art/arcade"""
 import os, random, sys
 from PIL import Image, ImageDraw
@@ -148,7 +153,21 @@ def build(P, seed=21, part="all", mood=""):
         else:
             d.rectangle([cx + ex, 48, cx + ex + 4, 51], fill=hexc("#2a1c47")); d.rectangle([cx + ex + 1, 48, cx + ex + 2, 49], fill=hexc("#e0607a" if split and i else P["eye"]))
         d.line([(cx + ex - 1, 46), (cx + ex + 5, 46)], fill=lerp(hexc(P["hair_dk"]), (0, 0, 0), 0.2))
-    if mood == "happy":
+    if mood in ("laugh", "gasp"):                 # paint the open eyes over, then draw the new ones
+        for ex in (-8, 4):
+            d.rectangle([cx + ex - 1, 47, cx + ex + 5, 52], fill=hexc(P["skin"] if ex < 0 or not split else P["skin_dk"]))
+            if mood == "laugh":
+                d.line([(cx + ex, 51), (cx + ex + 2, 48), (cx + ex + 4, 51)], fill=hexc("#2a1c47"))
+            else:
+                d.rectangle([cx + ex, 47, cx + ex + 4, 52], fill=hexc("#fff6f0")); d.rectangle([cx + ex + 1, 48, cx + ex + 3, 51], fill=hexc("#2a1c47"))
+                d.point((cx + ex + 1, 48), fill=hexc(P["eye"]))
+            d.line([(cx + ex - 1, 45), (cx + ex + 5, 44 if mood == "gasp" else 46)], fill=lerp(hexc(P["hair_dk"]), (0, 0, 0), 0.2))
+    if mood == "laugh":
+        d.polygon([(cx - 5, 57), (cx + 5, 57), (cx + 3, 62), (cx - 3, 62)], fill=hexc("#6a2a3a")); d.line([(cx - 4, 57), (cx + 4, 57)], fill=hexc("#fff6f0"))
+        d.line([(cx - 2, 61), (cx + 2, 61)], fill=hexc("#e0607a"))
+    elif mood == "gasp":
+        d.rectangle([cx - 2, 57, cx + 2, 62], fill=hexc("#6a2a3a")); d.line([(cx - 1, 57), (cx + 1, 57)], fill=hexc("#b0566a"))
+    elif mood == "happy":
         d.line([(cx - 4, 57), (cx - 2, 60), (cx + 2, 60), (cx + 4, 57)], fill=hexc("#b0566a")); d.line([(cx - 2, 59), (cx + 2, 59)], fill=hexc("#fff6f0"))
     elif mood == "sad":
         d.line([(cx - 4, 61), (cx - 2, 59), (cx + 2, 59), (cx + 4, 61)], fill=hexc("#b0566a"))
@@ -230,10 +249,8 @@ def build(P, seed=21, part="all", mood=""):
     if c == "thorns":                            # briars along the rim
         for x in range(80, 388, 14):
             d.line([(x, 130), (x + 7, 126), (x + 14, 130)], fill=hexc("#1c2a1c")); d.polygon([(x + 7, 126), (x + 9, 121), (x + 10, 127)], fill=hexc("#3f6a3a"))
-    for s in (-1, 1):                            # the hands on the felt
-        sleeve = P["dress"] if s < 0 else P["dress_dk"]
-        d.polygon([(cx + s * 30, 104), (cx + s * 44, 128), (cx + s * 40, 142), (cx + s * 30, 142), (cx + s * 24, 124)], fill=hexc(sleeve))
-        d.polygon([(cx + s * 30, 140), (cx + s * 41, 140), (cx + s * 43, 146), (cx + s * 36, 149), (cx + s * 29, 146)], fill=hexc(P["skin"] if s < 0 else P["skin_dk"]))
+    if part != "table":                          # the hands on the felt (in their own layer when the table is cut out)
+        rest_arm(d, P, -1); rest_arm(d, P, 1)
     d.polygon([(338, 140), (372, 140), (378, 152), (344, 152)], fill=hexc("#6a4a8f")); d.polygon([(344, 152), (378, 152), (378, 160), (344, 160)], fill=hexc("#48306a"))
     d.polygon([(338, 140), (344, 152), (344, 160), (338, 148)], fill=hexc("#7d5aa6")); d.rectangle([348, 153, 374, 157], fill=hexc("#f2efe7"))
     stacks = [(92, 5), (104, 7), (116, 4)]
@@ -244,11 +261,66 @@ def build(P, seed=21, part="all", mood=""):
     d.rectangle([0, H - 6, W, H], fill=hexc("#3a2416")); d.line([(0, H - 6), (W, H - 6)], fill=hexc("#8a5d38"))
     return im
 
+def rest_arm(d, P, s):
+    sleeve = P["dress"] if s < 0 else P["dress_dk"]
+    d.polygon([(CX + s * 30, 104), (CX + s * 44, 128), (CX + s * 40, 142), (CX + s * 30, 142), (CX + s * 24, 124)], fill=hexc(sleeve))
+    d.polygon([(CX + s * 30, 140), (CX + s * 41, 140), (CX + s * 43, 146), (CX + s * 36, 149), (CX + s * 29, 146)], fill=hexc(P["skin"] if s < 0 else P["skin_dk"]))
+
+
+def limb(d, a, b, w0, w1, col):
+    """A straight sleeve from a to b, w0 wide at a and w1 at b (a four-sided polygon: no curves)."""
+    ax, ay = a; bx, by = b
+    dx, dy = bx - ax, by - ay
+    n = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+    px, py = -dy / n, dx / n
+    d.polygon([(ax + px * w0 / 2, ay + py * w0 / 2), (bx + px * w1 / 2, by + py * w1 / 2), (bx - px * w1 / 2, by - py * w1 / 2), (ax - px * w0 / 2, ay - py * w0 / 2)],
+              fill=col, outline=lerp(col, (10, 6, 20), 0.45))      # (an edge, so a sleeve reads against the dress)
+
+
+def hand(d, at, col, wide=False, flat=False):
+    x, y = at
+    edge = lerp(col, (60, 20, 30), 0.5)
+    if flat:     # a palm turned up
+        d.polygon([(x - 7, y), (x + 7, y), (x + 8, y + 3), (x - 8, y + 3)], fill=col, outline=edge)
+        for k in (-6, -3, 0, 3):
+            d.point((x + k, y - 1), fill=col)
+    elif wide:   # spread over the eyes
+        for k in (-7, -3, 1, 5):
+            d.line([(x + k, y - 2), (x + k + 1, y - 7)], fill=edge, width=3); d.line([(x + k, y - 2), (x + k + 1, y - 6)], fill=col, width=1)
+        d.polygon([(x - 9, y - 3), (x + 9, y - 4), (x + 10, y + 2), (x + 4, y + 5), (x - 8, y + 4)], fill=col, outline=edge)
+    else:
+        d.polygon([(x - 5, y - 4), (x + 5, y - 4), (x + 6, y + 2), (x, y + 5), (x - 6, y + 2)], fill=col, outline=edge)
+        d.line([(x - 3, y - 1), (x + 3, y - 1)], fill=edge)                        # the fingers' line
+
+
+def posed_arms(P, pose):
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    skin = {-1: hexc(P["skin"]), 1: hexc(P["skin_dk"])}
+    sleeve = {-1: hexc(P["dress"]), 1: hexc(P["dress_dk"])}
+    if pose == "rest":
+        rest_arm(d, P, -1); rest_arm(d, P, 1)
+    elif pose == "laugh":                    # their right hand (your left) to the mouth, the other on the felt
+        rest_arm(d, P, 1)
+        limb(d, (CX - 28, 94), (CX - 42, 120), 14, 12, sleeve[-1]); limb(d, (CX - 42, 120), (CX - 8, 66), 12, 9, sleeve[-1])
+        hand(d, (CX - 2, 60), skin[-1])
+    elif pose == "cover":                    # the other hand over the eyes
+        rest_arm(d, P, -1)
+        limb(d, (CX + 28, 94), (CX + 44, 118), 14, 12, sleeve[1]); limb(d, (CX + 44, 118), (CX + 10, 58), 12, 9, sleeve[1])
+        hand(d, (CX + 1, 50), skin[1], wide=True)
+    elif pose == "shrug":                    # both palms up, elbows out
+        for s in (-1, 1):
+            limb(d, (CX + s * 28, 88), (CX + s * 52, 112), 14, 12, sleeve[s]); limb(d, (CX + s * 52, 112), (CX + s * 64, 98), 12, 10, sleeve[s])
+            hand(d, (CX + s * 66, 96), skin[s], flat=True)
+    return im
+
+
 out = sys.argv[1]
 for i, (name, over_) in enumerate(DEALERS.items()):
     P = dict(BASE); P.update(over_)
     build(P).save(os.path.join(out, "gloaming_%s.png" % name))
     for part in ("back", "wings", "dealer", "table"):
         build(P, part=part).save(os.path.join(out, "gloaming_%s_%s.png" % (name, part)))
-    for mood in ("blink", "happy", "sad"):
+    for pose in ("rest", "laugh", "cover", "shrug"):
+        posed_arms(P, pose).save(os.path.join(out, "gloaming_%s_arms%s.png" % (name, "" if pose == "rest" else "_" + pose)))
+    for mood in ("blink", "happy", "sad", "laugh", "gasp"):
         build(P, part="dealer", mood=mood).crop(FACE).save(os.path.join(out, "gloaming_%s_%s.png" % (name, mood)))
