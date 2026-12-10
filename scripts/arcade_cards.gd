@@ -1024,8 +1024,8 @@ func _other_stake() -> int:
 	return int(split_first.get("stake", 0))
 
 
-# A split needs your first two cards to be a pair (same rank, or a picked number that matches), and the gold to
-# cover a second bet. Once a game.
+# A split needs your first two cards to be a pair (the same value: two 7s, any two of 10 / J / Q / K, or a picked
+# number that matches), and the gold to cover a second bet. Once a game.
 func _can_split() -> bool:
 	if phase != "turn" or mine.size() != 2 or doubled or not split_wait.is_empty() or not split_first.is_empty():
 		return false
@@ -1040,8 +1040,8 @@ func _pair_value(c: Dictionary) -> int:
 		return 0
 	if bool(c.get("die", false)) or c.has("opts"):
 		var picked := int(c.get("pick", 0))
-		return picked if picked >= 2 and picked <= 10 else 0         # (a die's 11 or 12 is no knave or queen)
-	return int(c["rank"])
+		return picked if picked >= 2 and picked <= 10 else 0
+	return mini(int(c["rank"]), 10)      # any two tens pair: a 10, knave, queen or king with any other (Zachary, 9 Dec)
 
 
 func _split() -> void:
