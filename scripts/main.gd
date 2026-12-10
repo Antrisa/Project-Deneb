@@ -3242,7 +3242,10 @@ func next_area(from_area: String, to_area: String) -> String:
 		head += 1
 		if cur == to_area:
 			break
-		var links: Dictionary = area_links[cur]
+		var links: Array = (area_links[cur] as Dictionary).keys()
+		var lamp: Array = _lamp_link(cur)
+		if not lamp.is_empty():
+			links.push_front(str(lamp[1][0]))      # the lamp first: it's the short way (one step, not four sectors)
 		for nxt in links:
 			if not prev.has(nxt):
 				prev[nxt] = cur
@@ -3256,9 +3259,33 @@ func next_area(from_area: String, to_area: String) -> String:
 
 
 func pads_to(from_area: String, to_area: String) -> Array:
+	var lamp: Array = _lamp_link(from_area)
+	if not lamp.is_empty() and str(lamp[1][0]) == to_area:
+		return [lamp[0]]
 	var links: Dictionary = area_links[from_area]
 	var pads: Array = links.get(to_area, [])
 	return pads
+
+
+# 10 Dec: once the ward lamps are lit, villagers follow them as you can (main.gd _ward_lamp), so Tav'rin and Garo's
+# evening watch at the Warden's Hollow no longer means the long way through the three deep sectors and back.
+# [the tile in front of this area's lamp, [the other area, x, y]], or [] where there's no lit lamp.
+const WARD_LAMP_STEPS := {"nightfall": [Vector2i(4, 27), ["warden", 23, 27]], "warden": [Vector2i(23, 27), ["nightfall", 4, 27]]}
+
+
+func _lamp_link(area_name: String) -> Array:
+	if not WARD_LAMP_STEPS.has(area_name) or not _flag("ward_lamps"):
+		return []
+	return WARD_LAMP_STEPS[area_name]
+
+
+# A villager who has just stepped in front of a lit ward lamp on their way through it: where they come out ([] if not).
+func lamp_hop(area_name: String, t: Vector2i, going_to: String) -> Array:
+	var lamp: Array = _lamp_link(area_name)
+	if lamp.is_empty() or lamp[0] != t or area_name == going_to:
+		return []
+	var out: Array = lamp[1]
+	return out if next_area(area_name, going_to) == str(out[0]) else []
 
 
 # True when the player is standing on (or partly on) a tile of the area they are in.
@@ -6353,6 +6380,24 @@ func _selected_use() -> String:
 	return use
 
 
+# The nearest tree, log or thicket in reach for an axe (laser false), or boulder pile for a laser (laser true).
+func _nearest_tree(laser: bool):
+	var best = null
+	var best_d := 99999.0
+	var from: Vector2 = player.position + Vector2(0, -4)
+	for t in things:
+		if t["kind"] != "tree" or t["area"] != current_area:
+			continue
+		var e: Dictionary = tree_list[int(t["tree"])]
+		if (e["kind"] == "boulders") != laser or trees_felled.has(_tree_key(e)):
+			continue
+		var d: float = from.distance_to(_target_point(t, from))
+		if d <= float(t["radius"]) and d < best_d:
+			best = t
+			best_d = d
+	return best
+
+
 func _nearest_of_kind(kind: String):
 	var best = null
 	var best_d := 99999.0
@@ -6388,7 +6433,10 @@ func _use_tool() -> void:
 				_laser_pick_up(set_down, item)
 				return
 			vein = _nearest_of_kind("ore")
-		if vein != null:
+		var pile = _nearest_tree(true) if vein == null else null
+		if pile != null:
+			_laser_roadblock(pile, item)
+		elif vein != null:
 			_start_cut(vein)
 		elif swing_cd <= 0.0:
 			# Nothing in reach: the laser still fires, like a pickaxe swung at the ground (and costs the same).
@@ -6443,6 +6491,7 @@ func _item_icon(item: String) -> int:
 # The stump stays; a new tree has grown there TREE_REGROW days later. Felled trees are saved.
 const FallingTree = preload("res://scripts/falling_tree.gd")
 const FallenLog = preload("res://scripts/fallen_log.gd")
+const Roadblock = preload("res://scripts/roadblock.gd")
 var log_tiles := {}  # area -> tile -> persistent clearance key
 var _chop_target := -1
 var _chop_tier := 1
@@ -6460,7 +6509,12 @@ var trees_felled: Dictionary = {}       # "area:x:y" -> the day it was felled
 
 func _tree_key(e: Dictionary) -> String:
 	var key := "%s:%d:%d" % [str(e["area"]), int(e["tile"].x), int(e["tile"].y)]
-	return "log:" + key if e["kind"] == "fallen_log" else key
+	return "log:" + key if _is_roadblock(e) else key
+
+
+# The fallen logs, thorn thickets and boulder piles: they block the way until cleared, and stay cleared ("log:" keys).
+func _is_roadblock(e: Dictionary) -> bool:
+	return str(e["kind"]) in ["fallen_log", "bramble", "boulders"]
 
 
 func _spawn_trees() -> void:
@@ -6503,6 +6557,30 @@ func _spawn_trees() -> void:
 				"who": "", "tree": tree_list.size()}
 			var entry := {"kind": "fallen_log", "area": area, "tile": footprint.position,
 				"sprite": log_sprite, "thing": target, "hits": 0}
+			var key := _tree_key(entry)
+			for y in range(footprint.position.y, footprint.end.y):
+				for x in range(footprint.position.x, footprint.end.x):
+					log_tiles[area][Vector2i(x, y)] = key
+			things.append(target)
+			tree_list.append(entry)
+	# 10 Dec: the thorn thickets (axe) and boulder piles (steel laser) in the same deep sectors, after the logs
+	for area: String in Roadblock.ROADBLOCKS:
+		if not log_tiles.has(area):
+			log_tiles[area] = {}
+		for row: Array in Roadblock.ROADBLOCKS[area]:
+			var what: String = row[0]
+			var footprint: Rect2i = row[1]
+			var block := Roadblock.new()
+			block.setup_roadblock(what, area, footprint, TILE, ART)
+			block.visible = area == current_area
+			actors.add_child(block)
+			area_sprites.append([block, area])
+			var bounds := Rect2(Vector2(footprint.position) * TILE, Vector2(footprint.size) * TILE)
+			var target := {"kind": "tree", "name": str(Roadblock.NAMES[what]), "hint": str(Roadblock.HINTS[what]),
+				"area": area, "pos": bounds.get_center(), "bounds": bounds, "radius": 17.0,
+				"who": "", "tree": tree_list.size()}
+			var entry := {"kind": what, "area": area, "tile": footprint.position,
+				"sprite": block, "thing": target, "hits": 0}
 			var key := _tree_key(entry)
 			for y in range(footprint.position.y, footprint.end.y):
 				for x in range(footprint.position.x, footprint.end.x):
@@ -6552,6 +6630,36 @@ func trees_changed() -> void:
 	_show_trees(false)
 
 
+# What clearing a roadblock gives the one who cleared it: a fallen log 2 hardwood; a thicket thorn wood and night moss;
+# a boulder pile stone, as a cavern boulder does, and now and then a crystal from the warden stone round it.
+func _roadblock_cleared(e: Dictionary) -> void:
+	var at: Vector2 = e["thing"]["pos"]
+	var got: Array = []
+	match str(e["kind"]):
+		"bramble":
+			_give("hardwood", 1)
+			_give("glow_moss", 2)
+			got = ["+1 %s" % _item_name("hardwood"), "+2 %s" % _item_name("glow_moss")]
+			add_skill_xp("foraging", SkillData.XP["tree"])
+			_pop_item("glow_moss", at)
+		"boulders":
+			var n := BOULDER_STONE + (1 if _skill_extra("mining") else 0)
+			_give("stone", n)
+			got = ["+%d %s" % [n, _item_name("stone")]]
+			if randf() < 0.3:
+				_give("quartz", 1)
+				got.append("+1 %s" % _item_name("quartz"))
+				sfx("ore_find", 1.0, -3.0)
+			add_skill_xp("mining", SkillData.XP["mine"])
+			_pop_item("stone", at)
+		_:
+			_give("hardwood", 2)
+			got = ["+2 %s" % _item_name("hardwood")]
+			add_skill_xp("foraging", SkillData.XP["tree"])
+			_pop_item("hardwood", at)
+	_toast("  ".join(got))
+
+
 func _stop_tree_shake(sprite: Sprite2D) -> void:
 	if sprite.has_meta("chop_shake"):
 		(sprite.get_meta("chop_shake") as Tween).kill()
@@ -6579,6 +6687,12 @@ func _tree_look(t: Dictionary) -> void:
 	var e: Dictionary = tree_list[int(t["tree"])]
 	if e["kind"] == "fallen_log":
 		_say("Fallen log", ["The bark has split along the grain. An axe could finish the job."])
+	elif e["kind"] == "bramble":
+		_say("Thorn thicket", ["Night thorn, grown thick across the way, its blossoms faintly lit. An axe would cut it back."
+				if _axe_tier() == 0 else "Night thorn, grown thick across the way. Select your axe and cut it back."])
+	elif e["kind"] == "boulders":
+		_say("Boulder pile", ["Boulders, tumbled down and wedged together. A steel mining laser or better could break them up."
+				if _best_laser_tier() < 2 else "Boulders, wedged together. Select your mining laser and break them up."])
 	elif trees_felled.has(_tree_key(e)):
 		_say("Stump", ["A clean stump, the rings still pale. A new shoot is already pushing up beside it."])
 	elif _axe_tier() == 0:
@@ -6586,6 +6700,15 @@ func _tree_look(t: Dictionary) -> void:
 		_say(str(t["name"]), [about + " You'd need an axe. Okko sells them at his saw shed."])
 	else:
 		_toast("Select your axe and swing (Space or the left button)")
+
+
+# The best mining laser you carry (0: none), whatever is in your hand.
+func _best_laser_tier() -> int:
+	var best := 0
+	for l in ["laser", "steel_laser", "titanium_laser", "precursor_laser"]:
+		if _count(l) > 0:
+			best = maxi(best, int(ItemData.ITEMS[l].get("tier", 1)))
+	return best
 
 
 func _axe_tier() -> int:
@@ -6605,9 +6728,10 @@ func _chop(item: String) -> void:
 	var target = _thing_under_mouse()
 	var can_chop: bool = target != null and target["kind"] == "tree" and _in_reach(target)
 	if can_chop:
-		can_chop = not trees_felled.has(_tree_key(tree_list[int(target["tree"])]))
+		var aimed: Dictionary = tree_list[int(target["tree"])]
+		can_chop = not trees_felled.has(_tree_key(aimed)) and aimed["kind"] != "boulders"
 	if not can_chop:
-		target = _nearest_of_kind("tree")
+		target = _nearest_tree(false)
 	_chop_target = -1
 	if target != null:
 		_chop_target = int(target["tree"])
@@ -6618,6 +6742,36 @@ func _chop(item: String) -> void:
 		if not base.is_equal_approx(player.position):
 			player.face(base)
 	player.tool_action(item, "chop")
+
+
+# 10 Dec: a boulder pile in Nightfall's deep sectors takes a few laser blasts (Roadblock.CLEAR_HITS), each one a hit on
+# the shared clearing count, like an axe on a fallen log. The basic laser can't break it, as with the caverns' boulders.
+func _laser_roadblock(t: Dictionary, item: String) -> void:
+	if swing_cd > 0.0:
+		return
+	var tier := int(ItemData.ITEMS[item].get("tier", 1))
+	if Roadblock.hits_needed("boulders", tier) <= 0:
+		sfx("deny")
+		_toast("Too hard for the basic laser. Steel would break it: see the Crafting page.")
+		swing_cd = 0.4
+		return
+	if energy < CUT_ENERGY:
+		sfx("deny")
+		_toast("Too tired to hold the laser steady. Eat something, or sleep.")
+		return
+	swing_cd = 0.55
+	var index := int(t["tree"])
+	var aim := _target_point(t, player.position)
+	if not aim.is_equal_approx(player.position):
+		player.face(aim)
+	player.fire_laser(aim, _item_icon(item), _tool_art(item))
+	sfx("zap", randf_range(0.85, 1.0), -5.0)
+	energy = maxi(0, energy - _mining_energy())
+	var away: Vector2 = (aim - player.position).normalized() if not aim.is_equal_approx(player.position) else Vector2.DOWN
+	if link != null and link.together() and link.is_guest():
+		link.request_tree_hit(index, tier, away, day)
+	else:
+		resolve_tree_hit(index, tier, away, multiplayer.get_unique_id(), day)
 
 
 # The actor's feet and the stable trunk base are in the same world coordinates. Capture the
@@ -6640,16 +6794,27 @@ func _axe_contact() -> void:
 
 # The host orders contacts on a shared tree. Only the accepted final hitter receives its wood.
 func resolve_tree_hit(index: int, tier: int, away: Vector2, hitter: int, hit_day: int) -> void:
-	if index < 0 or index >= tree_list.size() or not TREE_HITS.has(tier) or hit_day != day:
+	if index < 0 or index >= tree_list.size() or hit_day != day:
 		return
 	var e: Dictionary = tree_list[index]
 	if trees_felled.has(_tree_key(e)) or not away.is_finite() or away.is_zero_approx():
 		return
+	var need: int = _hits_to_clear(str(e["kind"]), tier)
+	if need <= 0:
+		return
 	var hits := int(e["hits"]) + 1
-	var need: int = FallenLog.HITS[tier] if e["kind"] == "fallen_log" else TREE_HITS[tier]
 	if link != null and link.together():
 		link.send_tree_hit(index, hits, need, away, hitter, hit_day)
 	apply_tree_hit(index, hits, need, away, hitter, hit_day)
+
+
+# Blows to bring one down, by the tool's tier (0: that tool can't).
+func _hits_to_clear(kind: String, tier: int) -> int:
+	if kind in ["bramble", "boulders"]:
+		return Roadblock.hits_needed(kind, tier)
+	if kind == "fallen_log":
+		return int(FallenLog.HITS.get(tier, 0))
+	return int(TREE_HITS.get(tier, 0))
 
 
 func apply_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int, hit_day: int) -> void:
@@ -6663,14 +6828,15 @@ func apply_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int
 		return
 	if hits >= need and int(e.get("last_fall_day", -1)) == hit_day:
 		return
-	_tree_sound(hitter, "axe_chop", randf_range(0.92, 1.08))
+	var rock: bool = e["kind"] == "boulders"
+	_tree_sound(hitter, "rock_crack" if rock else "axe_chop", randf_range(0.92, 1.08))
 	if hits < need:
 		e["hits"] = hits
 		if s is FallenLog:
 			s.set_notch(hits, need)
 		elif s.visible:
 			_shake_tree(s)
-		if hits == need - 1:
+		if hits == need - 1 and not rock:
 			_tree_sound(hitter, "tree_crack", 1.0, -2.0)
 		return
 	e["last_fall_day"] = hit_day
@@ -6681,12 +6847,9 @@ func apply_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int
 			s.split()
 		else:
 			s.restore(true, true)
-		_tree_sound(hitter, "log_split", randf_range(0.95, 1.05))
+		_tree_sound(hitter, "rock_break" if rock else "log_split", randf_range(0.95, 1.05))
 		if mine:
-			_give("hardwood", 2)
-			add_skill_xp("foraging", SkillData.XP["tree"])
-			_pop_item("hardwood", e["thing"]["pos"])
-			_toast("+2 %s" % _item_name("hardwood"))
+			_roadblock_cleared(e)
 		return
 	_stop_tree_shake(s)
 	_show_trees(false)

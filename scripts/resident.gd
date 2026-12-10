@@ -196,8 +196,9 @@ func _move(delta: float) -> void:
 		_path.remove_at(0)
 		# Stepped onto a lift, airlock or ramp pad: carry on in the next area.
 		var pads: Dictionary = world.warps[area]
-		if pads.has(tile):
-			var d: Array = pads[tile]
+		var lamp: Array = world.lamp_hop(area, tile, _target_area) if world.has_method("lamp_hop") else []
+		if pads.has(tile) or not lamp.is_empty():
+			var d: Array = pads[tile] if lamp.is_empty() else lamp
 			area = d[0]
 			tile = Vector2i(int(d[1]), int(d[2]))
 			position = _spot(tile)

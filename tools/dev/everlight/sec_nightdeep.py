@@ -97,18 +97,31 @@ def roadblocks(L, key, rr, lights):
             os.makedirs(out, exist_ok=True)
             sheet.save(os.path.join(out, 'log_%s_%d_%d.png' % (key, x0, y0)), optimize=True)
             continue
-        if k == 'boulders':
+        if k in ('boulders', 'bramble'):
+            # 10 Dec: Godot owns these too (scripts/roadblock.gd), so a pile broken up with a steel laser or a
+            # thicket cut back with an axe reveals the ground under it. Drawn on their own picture, one tile out on
+            # each side and two above (art/roadblocks/<kind>_<key>_<x0>_<y0>.png), with the same random draws as
+            # before, so the rest of the sector paints exactly as it did.
+            own = R.Layer()
+            ox, oy = (x0 - 1) * T, (y0 - 2) * T
             for ty in range(y0, y1):
                 for tx in range(x0, x1):
-                    w = rr.randint(20, 30); h = rr.randint(14, 22)
-                    L.add(S.rock(w, h, NROCK, rr.random()), (tx + 0.5) * T + rr.randint(-4, 4), (ty + 1) * T - rr.randint(0, 4))
-        elif k == 'bramble':
-            for ty in range(y0, y1):
-                for tx in range(x0, x1):
+                    if k == 'boulders':
+                        w = rr.randint(20, 30); h = rr.randint(14, 22)
+                        own.add(S.rock(w, h, NROCK, rr.random()), (tx + 0.5) * T + rr.randint(-4, 4) - ox,
+                                (ty + 1) * T - rr.randint(0, 4) - oy)
+                        continue
                     for _ in range(2):
-                        L.add(LF.bush(rr.randint(24, 34), rr.randint(20, 28), LF.NIGHT, rr.randrange(999),
-                                      rr.choice(('blossom', None)), THORN),
-                              (tx + rr.random()) * T, (ty + 1) * T - rr.randint(0, 6))
+                        own.add(LF.bush(rr.randint(24, 34), rr.randint(20, 28), LF.NIGHT, rr.randrange(999),
+                                        rr.choice(('blossom', None)), THORN),
+                                (tx + rr.random()) * T - ox, (ty + 1) * T - rr.randint(0, 6) - oy)
+            pic = _I.new('RGBA', ((x1 - x0 + 2) * T, (y1 - y0 + 2) * T + 8), (0, 0, 0, 0))
+            own.draw(pic)
+            root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+            out = os.path.join(root, 'art', 'roadblocks')
+            os.makedirs(out, exist_ok=True)
+            pic.save(os.path.join(out, '%s_%s_%d_%d.png' % (k, key, x0, y0)), optimize=True)
+            continue
         elif k == 'stone':
             L.add(S.rock(42, 70, NROCK, rr.random()), (x0 + 1) * T, y1 * T - 2)
             L.add(S.crystal(16, seed=rr.random()), (x0 + 1) * T, y1 * T - 68)
@@ -118,6 +131,33 @@ def roadblocks(L, key, rr, lights):
                 MS.BLOCKS.add((tx, ty))
 
 
+def under_roadblocks(canvas, cls, key):
+    """10 Dec: the ground left when a boulder pile or a thicket is cleared. keep_clear kept the sector's own ground
+    marks off these boxes, so give each its own, with a seed of its own, so nothing else on the map moves."""
+    for n, (k, x0, y0, x1, y1) in enumerate(boxes(key)):
+        if k not in ('boulders', 'bramble'):
+            continue
+        box = np.zeros(cls.shape, bool)
+        box[y0 * T:y1 * T, x0 * T:x1 * T] = True
+        a = np.array(canvas.convert('RGB')).astype(np.int16)
+        rnd = np.random.default_rng(900 + n * 31 + x0 * 7 + y0)
+        ground = box & np.isin(cls, (11, 12))
+        ys, xs = np.nonzero(ground & (rnd.random(cls.shape) < 0.010))
+        for dy, dx, col in ((0, 0, (24, 52, 58)), (0, 2, (24, 52, 58)), (1, 1, (24, 52, 58)), (-1, 0, (44, 92, 86))):
+            yy, xx = np.clip(ys + dy, 0, cls.shape[0] - 1), np.clip(xs + dx, 0, cls.shape[1] - 1)
+            a[yy, xx] = col                                   # moss marks
+        ys, xs = np.nonzero(ground & (rnd.random(cls.shape) < 0.0012))
+        a[ys, xs] = np.where(rnd.random(len(ys))[:, None] < 0.5, (110, 230, 210), (196, 156, 255))   # glow specks
+        if k == 'bramble':                                    # a few fallen thorn leaves
+            ys, xs = np.nonzero(ground & (rnd.random(cls.shape) < 0.004))
+            a[ys, xs] = (76, 60, 120)
+        else:                                                 # grit where the boulders sat
+            ys, xs = np.nonzero(ground & (rnd.random(cls.shape) < 0.006))
+            a[ys, xs] = (88, 90, 110)
+        canvas.paste(Image.fromarray(a.astype(np.uint8)).convert('RGBA'), (0, 0))
+        R.decals(canvas, cls, [11, 12], 1 / 220, [S.tuft((96, 104, 128), (44, 48, 64))], 700 + n, ~box)
+
+
 def paint(key):
     out, seed, stone_crystals, loose = SECTORS[key]
     clear = [(x0, y0, x1, y1) for (_, x0, y0, x1, y1) in boxes(key)]
@@ -125,6 +165,7 @@ def paint(key):
                                   stair_boxes=PL.STAIRS.get(key, ()), bridge_boxes=PL.BRIDGES.get(key, ()))
     canvas = NA.vary_ground(canvas, cls, seed, night=True, clear=clearm)
     ground_detail(canvas, cls, seed, night=True, clear=clearm)
+    under_roadblocks(canvas, cls, key)
     L = R.Layer()
     R.forest(L, cls, seed, night=True)
     props(L, cls, seed, night=True, clear=clearm)

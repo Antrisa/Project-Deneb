@@ -176,16 +176,20 @@ def build(g):
         rooms[key] = T
     # Keep original spawn positions and tree IDs when building a world with removable logs.
     # The underlying floor is restored for export once the fixed scenery and creatures are placed.
+    # 10 Dec: the boulder piles and thorn thickets can be cleared too (scripts/roadblock.gd), so their tiles are
+    # held the same way.
     under_logs = []
     for key, obstacles in OBSTACLES.items():
         for kind, x, y, *size in obstacles:
+            cells = []
             if kind in ('log', 'vlog'):
-                for step in range(size[0]):
-                    tx = x + (step if kind == 'log' else 0)
-                    ty = y + (step if kind == 'vlog' else 0)
-                    room = rooms[key]
-                    under_logs.append((room, tx, ty, room.F[ty][tx]))
-                    room.F[ty][tx] = '#'
+                cells = [(x + (step if kind == 'log' else 0), y + (step if kind == 'vlog' else 0)) for step in range(size[0])]
+            elif kind in ('boulders', 'bramble'):
+                cells = [(tx, ty) for ty in range(y, size[1]) for tx in range(x, size[0])]
+            for tx, ty in cells:
+                room = rooms[key]
+                under_logs.append((room, tx, ty, room.F[ty][tx]))
+                room.F[ty][tx] = '#'
     E, U, TR, N, WH = rooms['tidelight'], rooms['upperlake'], rooms['timber'], rooms['nightfall'], rooms['warden']
 
     # ---- Everlight Falls: the bridge over the stream, the two stairs up the terraces, the shuttle apron
@@ -451,25 +455,31 @@ def build(g):
     seat = {who: out(*t) for who, t in {'Corvin': (67, 69), "Tav'rin": (69, 69), 'Wren': (66, 71), 'Garo': (66, 72),
                                         'Okko': (70, 71), 'Ilvessa': (70, 72), 'Moro': (68, 73)}.items()}
     SAW, STALL, BAR = out(111, 59), front('corvin'), front('bar')
+    # 10 Dec: the village's new buildings and gardens get used. Moro sees to the smokehouse fire before the bar
+    # opens; Ilvessa keeps the village's records on the meeting hall's porch; Garo keeps an eye on the village garden
+    # in the afternoons; Okko splits firewood by the community gardens after work; Wren sketches the allotments in
+    # the evening; Corvin checks the storehouse after closing, and on Sundays.
+    HALL, STORE, SMOKE = front('hall'), front('store'), front('smoke')
+    VILLAGE_GARDEN, ALLOTMENTS_N, WOODPILE_E = out(79, 78), out(82, 41), out(106, 58)
     week = {
         # who: [(time, (area, (x, y)), face, act)]; before the first stop they are where they slept (in bed)
         "Wren": [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(35, 42), "l", "work"),
                  ("12:30", out(62, 73), "d", "eat"), ("13:30", out(60, 40), "u", "work"),      # lunch on the green (4 Dec)
-                 ("18:00", seat['Wren'], "r", "eat"), ("19:30", out(58, 74), "u", "idle"), ("21:30", inside('Wren'), "u", "idle")],
+                 ("18:00", seat['Wren'], "r", "eat"), ("19:30", ALLOTMENTS_N, "u", "work"), ("21:30", inside('Wren'), "u", "idle")],
         "Okko": [("07:00", inside('Okko', 'table'), "u", "eat"), ("08:00", SAW, "u", "work"),
                  ("12:00", seat['Okko'], "l", "eat"), ("13:00", SAW, "u", "work"),
-                 ("18:00", seat['Okko'], "l", "eat"), ("19:30", out(45, 69), "u", "idle"), ("21:00", inside('Okko'), "u", "idle")],
-        "Moro": [("06:00", out(42, 58), "u", "idle"), ("08:00", BAR, "d", "work"),       # the bar opens at 8 (3 Dec)
+                 ("18:00", seat['Okko'], "l", "eat"), ("19:30", WOODPILE_E, "l", "work"), ("21:00", inside('Okko'), "u", "idle")],
+        "Moro": [("06:00", SMOKE, "u", "idle"), ("08:00", BAR, "d", "work"),       # the bar opens at 8 (3 Dec)
                  ("18:00", seat['Moro'], "u", "eat"), ("19:00", BAR, "d", "work"), ("22:00", inside('Moro'), "u", "idle")],
         "Garo": [("08:00", inside('Garo', 'table'), "d", "eat"), ("10:00", out(160, 40), "r", "work"),
-                 ("13:00", inside('Garo', 'table'), "d", "eat"), ("15:30", seat['Garo'], "u", "idle"),
+                 ("13:00", inside('Garo', 'table'), "d", "eat"), ("15:30", VILLAGE_GARDEN, "u", "work"),
                  ("18:00", seat['Garo'], "u", "eat"), ("20:30", inside('Garo'), "u", "idle")],
-        "Ilvessa": [("07:00", front('mast'), "u", "work"), ("10:00", out(62, 64), "r", "idle"),
+        "Ilvessa": [("07:00", front('mast'), "u", "work"), ("10:00", HALL, "u", "work"),
                     ("12:00", inside('Ilvessa', 'table'), "d", "eat"), ("14:00", front('mast'), "u", "work"),
                     ("18:00", seat['Ilvessa'], "u", "eat"), ("20:00", inside('Ilvessa'), "u", "idle")],
         "Corvin": [("08:00", inside('Corvin', 'table'), "u", "eat"), ("08:45", STALL, "d", "work"),
                    ("12:30", out(64, 77), "u", "eat"), ("13:15", STALL, "d", "work"), ("18:00", seat['Corvin'], "d", "eat"),
-                   ("19:30", out(60, 78), "u", "idle"), ("21:30", inside('Corvin'), "u", "idle")],
+                   ("19:30", STORE, "u", "work"), ("21:30", inside('Corvin'), "u", "idle")],
         "Tav'rin": [("07:00", out(58, 59), "r", "work"), ("11:00", out(172, 48), "r", "idle"),
                     ("13:00", inside("Tav'rin", 'table'), "d", "eat"), ("14:00", out(58, 59), "r", "work"),
                     ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(64, 74), "r", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],
@@ -490,7 +500,8 @@ def build(g):
                                                   ("14:00", out(58, 59), "r", "work"), ("18:00", seat["Tav'rin"], "d", "eat"),
                                                   ("19:00", out(64, 74), "r", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
         # Sunday Corvin counts the week's takings in his loft, then sees what Moro's selling
-        "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("13:00", out(65, 77), "u", "eat"),
+        "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("11:00", STORE, "u", "work"),
+                                           ("13:00", out(65, 77), "u", "eat"),
                                            ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]),
                    ({"days": [5]}, "23:00", None)],
         "Garo": [({"days": [5]}, "23:00", None)],
@@ -535,16 +546,18 @@ def build(g):
          ("13:30", ('lounge!', (30, 10)), "u", "work"), ("16:30", ('west!', (24, 31)), "l", "idle"),
          ("17:00", out(24, 65), "d", "idle"), ("18:00", seat['Wren'], "r", "eat"), ("21:30", inside('Wren'), "u", "idle")]))
     # The ward lamps lit along Nightfall's paths: on weekday evenings Tav'rin drills and old Garo keeps watch by the
-    # Warden's crystal (in its Hollow since 3 Dec), after supper at the fire
+    # Warden's crystal (in its Hollow since 3 Dec), after supper at the fire. 10 Dec: they go by the ward lamp at the
+    # root gate, as you can (main.gd lamp_hop), not the long way through the three deep sectors, which took them the
+    # whole evening there and back. It's still a walk of about 50 minutes each way, so they leave the fire at 18:45.
     CLEAR = WARDEN
     days["Tav'rin"].append((
         {"days": [0, 1, 2, 3, 4], "flags": ["ward_lamps"]}, None,
-        [st for st in week["Tav'rin"] if st[0] < "19:00"] +
-        [("19:00", ('warden', (CLEAR[0] - 4, CLEAR[1] + 4)), "r", "work"), ("21:30", inside("Tav'rin"), "u", "idle")]))
+        [st for st in week["Tav'rin"] if st[0] < "18:45"] +
+        [("18:45", ('warden', (CLEAR[0] - 4, CLEAR[1] + 4)), "r", "work"), ("21:00", inside("Tav'rin"), "u", "idle")]))
     days["Garo"].append((
         {"days": [0, 1, 2, 3, 4, 6], "flags": ["ward_lamps"]}, None,
-        [st for st in week['Garo'] if st[0] < "19:00"] +
-        [("19:00", ('warden', (CLEAR[0] + 3, CLEAR[1] + 4)), "l", "work"), ("21:15", inside('Garo'), "u", "idle")]))
+        [st for st in week['Garo'] if st[0] < "18:45"] +
+        [("18:45", ('warden', (CLEAR[0] + 3, CLEAR[1] + 4)), "l", "work"), ("20:30", inside('Garo'), "u", "idle")]))
 
     def resolve(who, stops):
         rows = []
