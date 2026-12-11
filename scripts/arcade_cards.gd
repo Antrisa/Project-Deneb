@@ -527,6 +527,7 @@ func hint() -> String:
 
 func _fresh_run() -> void:
 	_tally_skip()
+	over_why = ""
 	_build_deck()
 	spells = ["flip", "peek"]
 	seals.clear()
@@ -810,8 +811,6 @@ func _begin_round() -> void:
 		dealer_stack = int(dealer_stack * 1.5)
 	for k in _n("horn"):
 		dealer_stack = int(dealer_stack * 1.5)  # the Hunt Horn's price: every dealer's purse half again
-	if house_broken and fp_depth > 0:
-		dealer_stack = int(dealer_stack * pow(1.6, fp_depth))
 	queen_full = dealer_stack
 	bar_ghost = dealer_stack
 	stack_seen = dealer_stack
@@ -892,8 +891,15 @@ func _bets() -> Array:
 	if dealer == "queen":
 		u = (round_no + queen_games) * (2 if _trick("piper") else 1)   # the stakes rise every game at the final table
 	if house_broken and fp_depth > 0:
-		u = ceili(u * pow(1.4, fp_depth))  # free play: the stakes climb every dealer (Zachary: "exponentially harder")
+		# free play: the stakes climb x1.6 every dealer, and her purse with them (it's counted in low bets), so the
+		# bets never fall behind her gold, and the high bet is four times the low (Zachary, 10 Dec: "betting needs
+		# to scale ... so you are forced to play big")
+		u = ceili(u * pow(1.6, fp_depth))
+		return [u, u * 2, u * 4]
 	return [u, u * 2, u * 3]
+
+
+var over_why := ""              # how the run ended, when it wasn't simply running out of gold
 
 
 func _to_bet() -> void:
@@ -906,6 +912,13 @@ func _to_bet() -> void:
 	hag_took = ""
 	message = ""
 	phase = "bet"
+	# free play: if you can't cover her lowest bet, you're out (Zachary, 10 Dec: "if you can't cover the bet then
+	# it's another game over")
+	if house_broken and gold < int(_bets()[0]):
+		phase = "over"
+		over_why = "You couldn't cover her lowest bet (%d)." % int(_bets()[0])
+		new_best = host.record(rounds_done)
+		host.sfx("gt_over")
 
 
 func _bet(i: int) -> void:
@@ -4542,6 +4555,14 @@ func draw(area: Rect2) -> void:
 				trick += "  Left: %d" % actions
 			host.txt(Vector2(felt.position.x + 8, felt.position.y + 12), trick, "label", host.COPPER_LIT)
 		if also != "":
+			if host.width(also, "micro") > felt.size.x - 16:
+				# too many to spell out (free play): just their names, and the whole list on hover
+				var names: PackedStringArray = []
+				for b in borrowed:
+					names.append(str(TRICK_SHORT[b]).split(" (")[0])
+				if Rect2(felt.position + Vector2(0, 24), Vector2(felt.size.x, 11)).has_point(cv.get_local_mouse_position()):
+					tip = also
+				also = "BORROWED: " + ",  ".join(names)
 			host.txt(Vector2(felt.position.x + 8, felt.position.y + 25), also.strip_edges(), "micro", Color("#e889b8"))
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
@@ -5956,7 +5977,7 @@ func _draw_over(felt: Rect2) -> void:
 			host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
 	else:
 		host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted%s" % [rounds_done, "" if rounds_done == 1 else "s", " (free play)" if house_broken else ""], "strong", host.GOLD)
-		host.txt_c(r.get_center().x, r.position.y + 42, "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
+		host.txt_c(r.get_center().x, r.position.y + 42, over_why if over_why != "" else "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
 	host.txt_c(r.get_center().x, r.position.y + (61 if won and flirt_line != "" else 56), "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
 	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
 	# the run in numbers
