@@ -85,7 +85,7 @@ const PATRONS := {
 	# duplicate another patron", like Balatro's Invisible Joker)
 	"pool": ["Reflecting Pool", "Rare. Once you've beaten the next dealer, sell it or bin it to copy one of your other patrons at random.", 6, false],
 	"horn": ["Hunt Horn", "Each dealer you've beaten adds x0.2 to your wins. Every dealer sits down with half again as much gold.", 6, true],
-	"fetch": ["The Fetch", "Each round, a shadow copy of your rightmost charm (it takes no slot). Every charm costs 2 gold to use.", 6, true],
+	"fetch": ["The Fetch", "Every round, creates a shadow copy of your rightmost charm (it takes no slot). Using any charm costs 2 gold.", 6, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
 const DEALERS := {
@@ -4572,7 +4572,16 @@ func draw(area: Rect2) -> void:
 	if not dice_wait.is_empty():
 		_draw_dice(felt)
 	if tip != "":
-		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 86), side - 50, tip, "label", host.INK, 12.0)
+		# the tip sits above the BEST line; a long one grows upward on its own plate (over the charm slots if it must),
+		# so it never runs past the bottom (Zachary, 10 Dec: "charm text going past bottom")
+		var tw: float = side - 50
+		var th: float = 12.0 * host.lines(tw, tip, "label")
+		var ty: float = maxf(panel.position.y + 4, minf(panel.end.y - 86, panel.end.y - 24 - th))
+		if ty < panel.end.y - 86 and str(host.hover).begins_with("held/"):
+			ty = maxf(panel.position.y + 4, panel.position.y + 83 + 5 * 22 + 2 - 16 - th)   # (above the charm you're pointing at, not over it)
+		if ty < panel.end.y - 86:
+			host.canvas.draw_colored_polygon(host.cut_rect(Rect2(panel.position.x + 5, ty - 4, tw + 8, th + 6), 3), Color(0.1, 0.07, 0.18, 0.97))
+		host.wrap(Vector2(panel.position.x + 9, ty), tw, tip, "label", host.INK, 12.0)
 	_draw_fx()
 	if deck_view:
 		_draw_deck_view(felt)
