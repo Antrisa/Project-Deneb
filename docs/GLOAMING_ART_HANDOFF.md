@@ -1,20 +1,48 @@
-# The Gloaming Table: ChatGPT art handoff (9 Dec 2026)
+# Glimmerjack: ChatGPT art handoff (9 Dec 2026; title and two-faced courts 10 Dec; the Queen, new items and the rules 11 Dec)
 
-Zachary: "art needs some work" (the playing cards, the patron pictures, the spell and shop tiles).
+Zachary: "art needs some work" (the playing cards, the patron pictures, the spell and shop tiles), and on 10 Dec: "make a handoff for intro and rest of game art".
+
+## The rules (for every picture)
+
+These are Zachary's rules for the whole game. Check every picture against them before saving it.
+
+1. **No circles, no curves.** Every round thing is faceted with straight and 45-degree edges: coins are diamonds or short stacks, chips are eight-sided, eyes are small squares, moons are faceted crescents.
+2. **Stardew-style shading, not flat.** Three or four tones for each colour, lit from the top left, a dark outline round the subject. Round things (toadstools, heads, bells) must read as 3D.
+3. **Only the palette's colours** (`palette/gloaming_palette.png`). The import snaps colours to it, but a picture drawn in the palette survives that far better.
+4. **No text** of any kind, no letters, numbers, signature or frame. The one exception is the GLIMMERJACK logo. Fae runes as decoration are welcome, and they should be real Ogham (the old Irish tree letters), like the title's sigil, never made-up letters.
+5. **Readable when tiny.** A patron portrait shows 30 pixels wide and a court end about 24 x 20. One bold subject, nothing important in fine detail.
+6. **The setting:** a Fae casino in a twilight forest, with deep purples, fairy gold and lantern light. Spring, Summer, Autumn and Winter are the four courts (the suits). 3 and 7 are fae numbers, a nice touch where a number of things shows (three stars, seven petals).
+7. **Faces of the Fair Folk:** long pointed ears on every Fae. A dealer's look matches their trick (the Thorn Queen's thorns, the Moth Queen's moth wings, the Piper's pipes).
+8. **Courts are two-faced:** a Fae at the top end, and at the bottom a Fool (knaves), a Witch (queens) or a Goblin (kings).
+9. **Same pose across a pair.** Queen Aurelith and the Shadow Queen must match in pose, size and head position, because the game swaps one for the other in place.
+10. **One picture per chat batch, a new chat per batch,** so the style doesn't drift. If a picture breaks a rule, say which one in a line and ask again.
+
+New on 11 Dec:
+- **The final boss:** `dealer_queen` (Queen Aurelith, the Gilded Queen) and `dealer_shadow_queen` (the Shadow Queen), in batch G. The game draws her cracks, the burst between them, her petals and her smoke.
+- **New patrons:** Bowerbird, Echo Bell, Hunt Horn, Reflecting Pool and the Fetch. **New spells:** Switch, Hush and Goldleaf. **New charms:** Fairy Ring, Royal Jelly, Gold Seal, Four-Leaf, Silver Thread and Bloom. **New wagers:** Two Crowns and Long Hand.
+- The game draws the chip mountain, the shoe counter, the Grimoire's pages and the card effects (clover, silver edge, bloom) itself, so they aren't in this pack.
+
+New on 10 Dec:
+- **Batch H, the title screen:** the two ends of the Fae-and-Fool title card, the GLIMMERJACK logo, and the scene in layers (sky, the hollow hill, far trees, near trees). The game animates them: the camera pushes in, the cards fly out of the hill's door, the logo drops in on the beat.
+- **Batch I, two-faced courts:** every knave, queen and king is double-ended, a Fae at one end and a Fool, Witch or Goblin at the other. Each end is one picture; the card script turns the second upside down and adds the slant, the frame and the corners.
+- **Batch J, spell strips:** the background behind each spell's name. The game adds the shine sweep and the drifting motes.
 
 The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. This pack is for redrawing it in ChatGPT, one picture at a time. ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures into the game.
 
-**81 pictures** in 7 batches. **Do batch A first** (8 pictures, one of each kind) and check it in the game before doing the rest.
+**130 pictures** in 10 batches. **Do batch A first** (12 pictures, one of each kind) and check it in the game before doing the rest.
 
 | Batch | Pictures |
 |---|---|
-| A (test set: check these in the game before the rest) | 8 |
-| B (patron portraits) | 21 |
-| C (card parts) | 14 |
-| D (spell pictures) | 8 |
-| E (charm pictures) | 14 |
-| F (packs, wagers, the purse) | 7 |
-| G (the dealers) | 9 |
+| A (test set: check these in the game before the rest) | 12 |
+| B (patron portraits) | 26 |
+| C (card parts) | 3 |
+| D (spell pictures) | 11 |
+| E (charm pictures) | 20 |
+| F (packs, wagers, the purse) | 9 |
+| G (the dealers) | 11 |
+| H (the title screen) | 5 |
+| I (two-faced courts) | 22 |
+| J (spell strips) | 11 |
 
 ## What's in the pack
 
@@ -42,12 +70,14 @@ The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. Th
 - **It has depth:** three or four tones for each colour, lit from the top left, a dark outline round the subject.
 - **Readable when tiny.** A patron's portrait is shown 30 pixels wide on its card; a court figure is about 17 pixels wide on a playing card. One bold subject, no fine detail that matters.
 - **No text,** letters, numbers, signature or frame.
-- **Card parts are on flat magenta** with nothing else. Patron portraits and tile pictures fill the picture edge to edge on a dark ground.
+- **Card parts, the hill, the trees and the logo are on flat magenta** with nothing else. Patron portraits, tile pictures, court ends, the title card's ends, the sky and the spell strips fill the picture edge to edge.
+- **Tree strips join at the sides** (the game repeats them across the screen).
 - **Size doesn't matter.** The import shrinks every picture to fit.
 
 ## What ChatGPT doesn't draw
 
-- The ranks (A, 2 to 10, J, Q, K), the paper of the cards, the shadow-card versions and the gilt frame: the card script makes those, and lays the marks and figures into all 104 faces.
+- The ranks (A, 2 to 10, J, Q, K), the paper of the cards, the shadow-card versions and the gilt frame: the card script makes those, and lays the marks and court ends into all 104 faces.
+- The title's animation, glow, door light, sigil, lanterns, fireflies, mist and petals: the game draws those over the painted layers.
 - The hall behind each dealer and the table in front of them: those stay the game's own layers, so the dealer can move between them.
 - **Animation frames.** ChatGPT can't keep frames consistent, so it draws each dealer once, standing still. Claude then cuts that picture into the game's layers and redraws the moving pieces from it (see Animations below).
 - The game's effects (sparks, coins, glows, the result stamp).
@@ -86,7 +116,11 @@ For each picture it removes the magenta, crops to the subject, shrinks it to the
 | Picture | Goes to | Size |
 |---|---|---|
 | `patron_<id>.png` | `art/arcade/patrons/<id>_big.png` and `<id>.png` | 60 x 52 and 30 x 26 |
-| `mark_<court>.png`, `folk_<who>_<court>.png`, `card_back.png` | `art/arcade/card_parts/`, then the card sheet `art/arcade/cards.png` is rebuilt | marks up to 17 x 19, figures 17 x 25, the back 30 x 42 |
+| `mark_<court>.png`, `card_back.png` | `art/arcade/card_parts/`, then the card sheet `art/arcade/cards.png` is rebuilt | marks up to 17 x 19, the back 30 x 42 |
+| `court_top_<who>_<court>.png`, `court_bottom_<who>_<court>.png` | `art/arcade/card_parts/court_<end>_<rank>_<court>.png`, then the card sheet is rebuilt | 24 x 20 each end |
+| `title_fae.png`, `title_fool.png` | `art/arcade/title_parts/`, then `art/arcade/title_card.png` is rebuilt | 48 x 36 each end |
+| `title_sky.png`, `title_hill.png`, `title_trees_back.png`, `title_trees_front.png`, `title_logo.png` | `art/arcade/title/` | the sky 636 x 336, the hill 300 wide, trees 636 wide, the logo up to 280 x 70 |
+| `spell_<id>.png` | `art/arcade/spell_parts/`, then the 24-frame spell sheets are rebuilt | 132 x 19 |
 | `tile_<kind>_<id>.png` | `art/arcade/tiles/<kind>_<id>.png` | 118 x 58 |
 | `dealer_<id>.png` | `art/arcade/gloaming_<id>_dealer.png` (fitted where the stand-in figure and its wings stand) | within the 466 x 319 scene |
 
