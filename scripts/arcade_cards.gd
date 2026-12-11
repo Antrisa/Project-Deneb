@@ -4694,7 +4694,7 @@ func draw(area: Rect2) -> void:
 	_draw_side(panel)
 	match phase:
 		"reward": _draw_choices(felt, "YOU WON THE GAME", "TAKE ONE, OR SKIP", offers, "offer", "Take it", true, false)
-		"pack": _draw_choices(felt, str(PACKS[pack_kind][0]).to_upper(), "KEEP %d" % pack_left, pack_choices, "pack", "Keep it", true, pack_choices.size() > 3)
+		"pack": _draw_choices(felt, str(PACKS[pack_kind][0]).to_upper(), "KEEP %d" % pack_left, pack_choices, "pack", "Keep it", true, false)
 		"pickdark":
 			_dim(felt, "SHADOW SEAL", "CLICK ONE OF YOUR SPELLS OR PATRONS TO TURN IT DARK")
 			host.txt_c(felt.get_center().x, felt.position.y + 90, "A dark spell or patron takes up no slot.", "label", host.SCREEN_TEXT)
@@ -5276,17 +5276,32 @@ func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, 
 	var kicker := str(d[0])
 	host.txt(Vector2(r.position.x + 6, r.position.y + 2), "%d  %s" % [n, kicker], "micro", host.RED if kicker == "BARGAIN" else (host.TEAL if kicker == "WAGER" else host.OCHRE))
 	var inner: float = r.size.x - 14
-	var words_h: float = 15.0 * host.lines(inner, str(d[1]), "strong") + (0.0 if brief else 12.0 * host.lines(inner, str(d[2]), "label") + 4.0)
+	var tf := "strong"                   # (a name with a word too long for a narrow tile drops to the smaller face)
+	var tgap := 15.0
+	for word in str(d[1]).split(" "):
+		if host.width(word, "strong") > inner:
+			tf = "label"
+			tgap = 12.0
+	var words_h: float = tgap * host.lines(inner, str(d[1]), tf) + (0.0 if brief else 12.0 * host.lines(inner, str(d[2]), "label") + 4.0)
 	var y: float = r.position.y + 18
 	var room: float = minf(58.0, r.end.y - 31 - y - words_h - 4)
 	if room >= 28.0:
 		_tile_art(o, Rect2(r.position.x + 7, y, inner, room))
 		y += room + 4
-	y = host.wrap(Vector2(r.position.x + 7, y), inner, str(d[1]), "strong", host.INK, 15.0)
+	y = host.wrap(Vector2(r.position.x + 7, y), inner, str(d[1]), tf, host.INK if tf == "strong" else host.GOLD, tgap)
 	if not brief:
-		host.wrap(Vector2(r.position.x + 7, y + 3), inner, str(d[2]), "label", host.MUTED, 12.0)
-	if host.hover == btn_id:
-		tip = str(d[2])
+		# as many lines as fit above the button; a longer one ends in "..." (the whole of it is in the tip on hover)
+		var room_lines := int(floorf((r.end.y - 31 - (y + 3)) / 12.0))
+		var desc := str(d[2])
+		if room_lines >= 1 and host.lines(inner, desc, "label") > room_lines:
+			var words := desc.split(" ")
+			while words.size() > 1 and host.lines(inner, " ".join(words) + "...", "label") > room_lines:
+				words.remove_at(words.size() - 1)
+			desc = " ".join(words) + "..."
+		if room_lines >= 1:
+			host.wrap(Vector2(r.position.x + 7, y + 3), inner, desc, "label", host.MUTED, 12.0)
+	if host.hover == btn_id or r.has_point(cv.get_local_mouse_position()):
+		tip = "%s: %s" % [d[1], d[2]]     # (anywhere on the tile, not just its button)
 	host.button(btn_id, Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20), btn, lit, can)
 
 
@@ -5562,6 +5577,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	var w: float = minf(132.0, floorf((felt.size.x - 20.0 - 6.0 * (n - 1)) / n))
 	var x0 := felt.get_center().x - (w * n + 6 * (n - 1)) / 2.0
 	var mid := Vector2(felt.get_center().x, felt.position.y + 128)
+	var th := 166.0 if n <= 4 else 186.0      # (five across are narrow: taller, so the words fit)
 	var t := 99.0
 	var intro := 0.0
 	if prefix == "pack":
@@ -5575,7 +5591,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	for i in list.size():
 		var o: String = list[i]
 		var can: bool = not (o.begins_with("patron/") and (_seats_used() >= seats or patrons.has(o.substr(7))))
-		var r := Rect2(x0 + i * (w + 6), felt.position.y + 45, w, 166)
+		var r := Rect2(x0 + i * (w + 6), felt.position.y + 45, w, th)
 		var k := clampf((t - intro - 0.13 * i) / 0.34, 0.0, 1.0)
 		if k <= 0.0:
 			continue
@@ -5588,7 +5604,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 			var sy := 0.55 + 0.45 * e
 			if k < 0.5:
 				cv.draw_set_transform(at, (1.0 - e) * 0.4 * (1.0 if i % 2 == 0 else -1.0), Vector2(sx * sy, sy))
-				_draw_back(Rect2(-w / 2.0, -83, w, 166), Color(_kind_colour(o)).lerp(Color.WHITE, 0.3))
+				_draw_back(Rect2(-w / 2.0, -th / 2.0, w, th), Color(_kind_colour(o)).lerp(Color.WHITE, 0.3))
 				cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				continue
 			cv.draw_set_transform(at - c * Vector2(sx * sy, sy), 0.0, Vector2(sx * sy, sy))
@@ -5602,7 +5618,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
 	if skip:
-		host.button("skip", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
+		host.button("skip", Rect2(felt.get_center().x - 50, felt.position.y + 45 + th + 3, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
 
 
 # The pack itself before it bursts: it shakes harder and glows brighter, then a white burst.
