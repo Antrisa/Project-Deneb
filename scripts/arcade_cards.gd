@@ -58,7 +58,7 @@ const PATRONS := {
 	"moth": ["Moth", "You bust over 22, not 21.", 8, false],
 	"firefly": ["Firefly", "The dealer's hidden card is face up.", 8, false],
 	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 5).", 6, false],
-	"toad": ["Toad", "Five cards (not counting shadows) without busting wins, unless she has 21.", 6, false],
+	"toad": ["Toad", "Five cards (not counting shadows) without busting: your hand counts as 20.", 6, false],
 	"spider": ["Spider", "Every spell has one more cast each round.", 7, false],
 	"wren": ["Wren", "You can double on any number of cards.", 5, false],
 	"mouse": ["Mouse", "Lost games cost 1 gold less.", 5, false],
@@ -1183,23 +1183,25 @@ func _outcome() -> Array:
 		return ["lose", "Bust at %d." % me, true]
 	if me == -21:
 		return ["win", MINUS_21, false]              # the easter egg: it wins whatever the dealer holds
-	# the Toad (Zachary, 10 Dec: "toad is OP with a lot of negative cards"): shadow cards don't count toward its
-	# five, and a dealer 21 still beats it
-	if has("toad") and them != dl and mine.filter(func(c): return not bool(c["neg"])).size() >= 5:
-		return ["win", "Five cards: the Toad calls it.", false]
-	if hag_took == "toad" and theirs.size() >= 5 and them <= dl:
-		return ["lose", "Five cards for the Hag: your Toad calls it for her.", false]
+	# the Toad (Zachary, 10 Dec: "toad is OP with a lot of negative cards ... auto win is too OP, even auto 21, so
+	# 20"): five cards that aren't shadows, without busting, and your hand counts as 20. Then it's played out as usual.
+	var toad := ""
+	if has("toad") and me < 20 and mine.filter(func(c): return not bool(c["neg"])).size() >= 5:
+		me = 20
+		toad = "Five cards: the Toad makes it 20.  "
+	if hag_took == "toad" and theirs.size() >= 5 and them <= dl and them < 20:
+		them = 20                                    # the Hag has your Toad: her five cards count as 20
 	if them > dl:
-		return ["win", "%s busts with %d." % [_name(), them], false]
+		return ["win", toad + "%s busts with %d." % [_name(), them], false]
 	if me > them:
-		return ["win", "%d beats %d." % [me, them], false]
+		return ["win", toad + "%d beats %d." % [me, them], false]
 	if me < them:
-		return ["lose", "%d loses to %d." % [me, them], false]
+		return ["lose", toad + "%d loses to %d." % [me, them], false]
 	if has("fox"):
-		return ["win", "%d all. The Fox takes ties." % me, false]
+		return ["win", toad + "%d all. The Fox takes ties." % me, false]
 	if hag_took == "fox":
-		return ["lose", "%d all. The Hag has your Fox: ties are hers." % me, false]
-	return ["push", "%d all: a push." % me, false]
+		return ["lose", toad + "%d all. The Hag has your Fox: ties are hers." % me, false]
+	return ["push", toad + "%d all: a push." % me, false]
 
 
 # Insurance is offered when an ace is face up on the dealer's side, you don't hold twenty-one yourself, and you can
@@ -1536,7 +1538,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if why.ends_with("The Fox takes ties."):
 			_tally_add({"wait": start, "do": "chime", "patron": "fox"})
 			start = 0.35
-		if why.begins_with("Five cards: the Toad"):
+		if why.begins_with("Five cards: the Toad") and how == "win":
 			_tally_add({"wait": start, "do": "chime", "patron": "toad"})
 			start = 0.35
 		# (10 Dec, Zachary: "the dealers cards need more of the tension then the player cards since we know our score":
