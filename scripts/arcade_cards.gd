@@ -479,6 +479,7 @@ var climb_span := 0.6           # how far the ticks rise over the climb (more fo
 var card_turn: Dictionary = {}  # card id -> when a charm turned it over in your hand
 var card_pop: Dictionary = {}   # card id -> when it was called out
 var seat_pop: Dictionary = {}   # patron id -> when it was called out
+var seat_pop_i: Dictionary = {} # seat -> when it was called out (an Echo Bell playing its copy)
 var heart_t := 0.0              # the dealer's turn: time to the next heartbeat
 var title_open := 0.0           # the title screen: seconds since it opened (a stand-in clock if there's no music)
 var title_skip := false         # clicked before the title landed: show it now
@@ -624,6 +625,31 @@ func _n(p: String) -> int:
 		if j < patrons.size() and patrons[j] == p and p != "echo":
 			n += 1
 	return n
+
+
+# The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
+# Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
+const ECHO_OK := ["magpie", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
+	"hobgoblin", "bowerbird", "horn", "fetch"]
+
+
+# What the Echo Bell at seat i copies ("" if nothing: it's the last seat, or only bells to its right).
+func _echo_target(i: int) -> String:
+	var j := i + 1
+	while j < patrons.size() and patrons[j] == "echo":
+		j += 1
+	return str(patrons[j]) if j < patrons.size() else ""
+
+
+# The seats that work for patron p: its own, and every Echo Bell copying it (each shows its own part in the count).
+func _seats_for(p: String) -> Array:
+	var out: Array = []
+	for i in patrons.size():
+		if patrons[i] == p and p != hag_took:
+			out.append(i)
+		elif patrons[i] == "echo" and hag_took != "echo" and _echo_target(i) == p and p != "echo":
+			out.append(i)
+	return out
 
 
 func _rand(n: int) -> int:
@@ -1548,12 +1574,14 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": ""})
 		elif natural:
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(1.5 + 0.5 * _n("bee")), "sum": base, "patron": "bee" if has("bee") else ""})
+		var reds := _seats_for("redcap")
 		for k in (_n("redcap") if doubled else 0):
 			base = ceili(base * 1.5)
-			_tally_add({"wait": 0.5, "do": "mult", "text": "x1.5", "sum": base, "patron": "redcap"})
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x1.5", "sum": base, "patron": "redcap", "seat": reds[mini(k, reds.size() - 1)]})
+		var thorns := _seats_for("thorn")
 		for k in _n("thorn"):
 			base *= 2
-			_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "thorn"})
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x2", "sum": base, "patron": "thorn", "seat": thorns[mini(k, thorns.size() - 1)]})
 		if has("horn") and rounds_done > 0:
 			var hm := 1.0 + 0.2 * rounds_done * _n("horn")      # the Hunt Horn: every dealer you've run down
 			base = ceili(base * hm)
@@ -2419,11 +2447,16 @@ func _tally_step(st: Dictionary) -> void:
 	var who: String = str(st.get("patron", ""))
 	var at: Vector2 = st.get("at", _hand_at() + Vector2(0, -40))
 	if who != "" and patrons.has(who):
-		seat_pop[who] = clock
-		host.sfx("gt_pt_" + who, 1.0, -4.0)
+		# the seat that plays this step: a given one (each copy in turn), or the patron and every bell copying it
+		var seats: Array = [int(st["seat"])] if st.has("seat") else _seats_for(who)
+		if seats.is_empty():
+			seats = [patrons.find(who)]
+		for i in seats:
+			seat_pop_i[i] = clock
+			_sparks(_seat_rect(i).get_center(), 8, gold_col, 60.0)
+		host.sfx("gt_pt_" + who, 1.0 if patrons[seats[0]] != "echo" else 1.12, -4.0)
 		if not st.has("at"):
-			at = _seat_rect(patrons.find(who)).position + Vector2(PATRON_W / 2.0, -10)
-		_sparks(_seat_rect(patrons.find(who)).get_center(), 8, gold_col, 60.0)
+			at = _seat_rect(seats[0]).position + Vector2(PATRON_W / 2.0, -10)
 	if st.has("card"):
 		card_pop[int(st["card"])] = clock
 	if str(st.get("fx", "")) != "":
@@ -5001,10 +5034,20 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	var hot: bool = carried or host.hover == seat_id
 	if hot:
 		r = Rect2(r.position + Vector2(-2, -6), r.size + Vector2(4, 4))
-	var called := maxf(0.0, 1.0 - (clock - float(seat_pop.get(id, -10.0))) / 0.35)    # called out in the count
+	# called out in the count (Zachary, 10 Dec: "the patrons should move a little or do something when they activate"):
+	# it jumps, swells and wiggles side to side, Balatro-style, with a gold glow, then settles
+	var since := clock - maxf(float(seat_pop.get(id, -10.0)), float(seat_pop_i.get(i, -10.0)))
+	var called := maxf(0.0, 1.0 - since / 0.5)
+	var tilt := 0.0
 	if called > 0.0:
-		r.position.y -= roundf(8.0 * called)
-		host.canvas.draw_colored_polygon(host.cut_rect(r.grow(3), 6), Color("#f0cc60", 0.55 * called))
+		var k := 1.0 - called
+		r.position.y -= roundf(10.0 * sin(minf(1.0, k * 2.2) * PI) * (1.0 if k < 0.45 else 0.5))
+		var swell := 1.0 + 0.14 * called * called
+		r = Rect2(r.get_center() - r.size * swell / 2.0, r.size * swell)
+		tilt = 0.12 * sin(k * TAU * 2.0) * called                         # the wiggle
+		cv.draw_set_transform(r.get_center(), tilt, Vector2.ONE)
+		r.position -= r.get_center()
+		cv.draw_colored_polygon(host.cut_rect(r.grow(3), 6), Color("#f0cc60", 0.6 * called))
 	var bargain: bool = bool(PATRONS[id][3])
 	var lit: bool = hot or sell_what == seat_id
 	var edge: Color = host.RED if bargain else host.GOLD
@@ -5036,9 +5079,27 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	if id == "pool":
 		var ready := _pool_ready()
 		host.txt_c(r.get_center().x, r.position.y + 12, "READY" if ready else "WAIT", "micro", Color("#c8f0ff", 0.6 + 0.4 * sin(clock * 4.0)) if ready else host.MUTED)
+	if id == "echo":
+		# whether it has something to copy, like Balatro's Blueprint: a green or red tag over its picture
+		var tgt := _echo_target(i)
+		var ok: bool = tgt != "" and ECHO_OK.has(tgt)
+		var tag := Rect2(r.position.x + 3, r.position.y + 24, r.size.x - 6, 9)
+		cv.draw_rect(tag, Color("#1f5a34") if ok else Color("#5a1f2a"))
+		host.txt_c(tag.get_center().x, tag.position.y + 1, "COPY" if ok else "NONE", "micro", Color("#9af0b0") if ok else Color("#ff9aa8"))
+	if tilt != 0.0 or called > 0.0:
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if host.hover == seat_id:
-		tip = "%s: %s%s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else "",
-			("  READY: sell it or bin it now." if _pool_ready() else "  Not yet: beat the next dealer first.") if id == "pool" else ""]
+		var echo_note := ""
+		if id == "echo":
+			var tgt2 := _echo_target(i)
+			if tgt2 == "":
+				echo_note = "  Incompatible: nothing to its right."
+			elif ECHO_OK.has(tgt2):
+				echo_note = "  Compatible: copying %s." % PATRONS[tgt2][0]
+			else:
+				echo_note = "  Incompatible: %s doesn't stack, so a copy does nothing." % PATRONS[tgt2][0]
+		tip = "%s: %s%s%s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else "",
+			("  READY: sell it or bin it now." if _pool_ready() else "  Not yet: beat the next dealer first.") if id == "pool" else "", echo_note]
 
 
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
@@ -5890,7 +5951,7 @@ func _draw_over(felt: Rect2) -> void:
 	if won:
 		host.txt_c(r.get_center().x, r.position.y + 22, "The Queen has fallen!", "strong", host.GOLD)
 		if flirt_line != "":
-			host.wrap(Vector2(r.position.x + 16, r.position.y + 39), r.size.x - 32, "\"%s\"  - Sorrel" % flirt_line, "label", Color("#2f8a6a"), 10.0)   # your first dealer, back again
+			host.wrap(Vector2(r.position.x + 16, r.position.y + 39), r.size.x - 32, "\"%s\"  - Sorrel" % flirt_line, "label", Color("#8fe8c4"), 11.0)   # your first dealer, back again
 		else:
 			host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
 	else:
@@ -5918,7 +5979,9 @@ func _draw_over(felt: Rect2) -> void:
 		var id: String = patrons[i]
 		if not art.has(id):
 			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
-		var pic := Rect2(r.position.x + 18 + i * 34, r.position.y + 161, 30, 26)
+		# (they share the left column with the numbers, so a long row shrinks to fit: Zachary, 10 Dec)
+		var pw: float = minf(30.0, floorf((132.0 - 4.0 * (patrons.size() - 1)) / patrons.size()))
+		var pic := Rect2(r.position.x + 18 + i * (pw + 4), r.position.y + 161, pw, roundf(pw * 26.0 / 30.0))
 		if art[id] != null:
 			cv.draw_texture_rect(art[id], pic, false)
 		else:
