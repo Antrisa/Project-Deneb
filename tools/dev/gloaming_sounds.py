@@ -380,6 +380,8 @@ def patron_sounds():
     t = t_of(0.9)
     o["pt_horn"] = sum(np.sin(2 * np.pi * hz(48) * k * t * (1 + 0.004 * np.sin(2 * np.pi * 5 * t))) / k ** 1.2 for k in range(1, 7)) * np.minimum(1, t / 0.08) * np.exp(-2.2 * t) * 0.5
     drip = lambda f: glide_tone(f, f * 1.6, 0.08, 1, 30.0)
+    # the Leprechaun (11 Dec): coins dropped into his pot, a lid's tock, and a bright two-note C minor wink
+    o["pt_leprechaun"] = mix(0.8, *[(clink(2800 + 300 * k, 0.1), 0.04 * k, 0.6) for k in range(4)], (wood(300, 0.1), 0.2, 0.7), (bell(hz(84), 0.4, 6.0), 0.26, 0.5), (bell(hz(91), 0.4, 6.0), 0.34, 0.5))
     o["pt_pool"] = mix(1.4, (drip(900), 0.0, 0.7), (drip(1200), 0.2, 0.5), (shimmer(0.8, 84, 96, 12, 71), 0.1, 0.4),
                        (bell(hz(84), 1.0, 3.0), 0.25, 0.4), (bell(hz(84) * 1.005, 1.0, 3.0), 0.45, 0.3))
     o["pt_fetch"] = mix(1.0, (glide_tone(hz(76), hz(72), 0.4, 3, 3.0), 0.0, 0.6), (glide_tone(hz(64), hz(60), 0.5, 3, 2.5), 0.22, 0.6), (shimmer(0.4, 80, 64, 8, 61), 0.2, 0.3))

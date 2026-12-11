@@ -395,6 +395,22 @@ def pool(p):
         p.px(x, y, "#8a8498")
 
 
+def leprechaun(p):
+    """The Leprechaun, the fae banker: his green hat with its gold buckle tipped on a faceted pot brimming with gold."""
+    p.poly([(6, 14), (24, 14), (26, 17), (24, 23), (20, 25), (10, 25), (6, 23), (4, 17)], "#2a2a34")        # the pot
+    p.poly([(6, 14), (24, 14), (25, 16), (5, 16)], "#4a4a58")                                               # its rim
+    p.poly([(7, 17), (10, 17), (9, 23), (8, 23)], "#4a4a58")                                                # a glint
+    p.poly([(7, 14), (10, 10), (14, 9), (19, 10), (23, 14)], "#d8aa3f")                                     # the gold heap
+    p.poly([(9, 13), (11, 11), (15, 10), (13, 13)], "#fff2c4")
+    for x, y in ((12, 11), (17, 11), (20, 13), (9, 13)):
+        p.rect(x, y, x + 1, y, "#a45736")                                                                     # coin edges
+    p.poly([(14, 9), (13, 3), (22, 2), (22, 8)], "#2f7a3a")                                                 # the hat, tipped
+    p.poly([(11, 9), (25, 7), (25, 9), (12, 11)], "#1f5a2a")                                                 # its brim
+    p.poly([(14, 7), (22, 6), (22, 7), (14, 8)], "#1a1a1a")                                                  # band
+    p.rect(17, 6, 18, 7, "#f0cc60")                                                                          # buckle
+    p.px(27, 12, "#fff2c4"); p.px(3, 11, "#ffe08a"); p.px(26, 4, "#ffe08a")                                  # sparkles
+
+
 def fetch(p):
     """The Fetch: your double. A pale face, and beside it the same face in shadow, its eyes alight."""
     for ox, skin, hair, eye in ((-5, "#e8dcc8", "#5a4a3a", "#150f24"), (6, "#3a2a5a", "#1a1030", "#d070ff")):
@@ -408,7 +424,7 @@ PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
            ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1),
-           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1), ("pool", pool, 0)]
+           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1), ("pool", pool, 0), ("leprechaun", leprechaun, 0)]
 GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
            "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422"),}
 
