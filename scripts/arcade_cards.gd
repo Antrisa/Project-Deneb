@@ -639,7 +639,7 @@ func _n(p: String) -> int:
 # The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
 # Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
 const ECHO_OK := ["magpie", "moth", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
-	"hobgoblin", "bowerbird", "horn", "fetch", "leprechaun"]
+	"hobgoblin", "bowerbird", "horn", "fetch"]
 
 
 # What the Echo Bell at seat i copies ("" if nothing: it's the last seat, or only bells to its right).
@@ -1674,7 +1674,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			_tally_add({"wait": 0.38, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "TITHE +3", "sum": base + bonus})
 		gold += base + bonus
 		if has("leprechaun"):
-			var dep: int = maxi(1, ceili((base + bonus) * 0.1)) * _n("leprechaun")
+			var dep: int = maxi(1, ceili((base + bonus) * 0.1))    # (no Echo: Zachary, 11 Dec)
 			lep_pot += dep
 			_tally_add({"wait": 0.4, "do": "chime", "patron": "leprechaun"})
 		var low: int = maxi(1, int(_bets()[0]))
@@ -3352,8 +3352,7 @@ func _enter_shop() -> void:
 	rounds_done += 1
 	beaten.append(_name())
 	if has("leprechaun"):
-		for k in _n("leprechaun"):
-			lep_pot = ceili(lep_pot * 1.1)     # the pot earns its interest
+		lep_pot = ceili(lep_pot * 1.1)         # the pot earns its interest
 		_chimes(["leprechaun"], 0.9)
 	if has("squirrel"):
 		gold += mini(100, int(gold / 5.0)) * _n("squirrel")
