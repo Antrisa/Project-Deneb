@@ -53,7 +53,7 @@ const PATRONS := {
 	"magpie": ["Magpie", "Each shadow card in a winning hand pays the low bet again.", 6, false],
 	"hare": ["Spring Hare", "Each Spring card in a winning hand adds x0.5 to the win.", 6, false],
 	"bee": ["Summer Bee", "Each Summer card in a winning hand adds x0.1 to all your wins for the rest of the run.", 6, false],
-	"fox": ["Autumn Fox", "Bust on an Autumn card and end your turn: the Fox snatches that card away and saves the hand.", 6, false],
+	"fox": ["Autumn Fox", "End your turn bust and the Fox snatches an Autumn card from your hand to save it. 1 in 4 he runs off after.", 6, false],
 	"owl": ["Winter Owl", "Once a game, if the dealer would beat you holding a Winter card, the Owl snatches it and she draws again. 1 in 2 the Owl flies off after.", 6, false],
 	# (Zachary, 11 Dec: "move autumn fox and winter owl and summer bee to a different new patron, and like spring hare
 	# make them do something special with their card suit". Their old powers went to these three; names are Claude's.)
@@ -2829,14 +2829,32 @@ func _stand() -> void:
 	if phase != "turn":
 		return
 	host.sfx("gt_op_stand", 1.0, -3.0)
-	# the Autumn Fox (Zachary, 11 Dec): over on an Autumn card, he snatches it when you end your turn
+	# the Autumn Fox (Zachary, 11 Dec): end your turn over, and he snatches an Autumn card from the hand (the one that
+	# leaves you best off) to save it; then, 1 in 4, he's gone
 	if has("fox") and mine.size() > 2 and _my_total() > _limit():
-		var last: Dictionary = mine[mine.size() - 1]
-		if int(last["suit"]) == 2 and not bool(last["star"]):
-			mine.pop_back()
-			message = "The Fox snatches your %s: %d." % [_card_name(last), _my_total()]
+		var pick := -1
+		var best_t := -999
+		for k in mine.size():
+			var c: Dictionary = mine[k]
+			if int(c["suit"]) != 2 or bool(c["star"]):
+				continue
+			var rest: Array = mine.duplicate()
+			rest.remove_at(k)
+			var t := total(rest, _limit(rest))
+			if t <= _limit(rest) and t > best_t:
+				best_t = t
+				pick = k
+		if pick >= 0:
+			var gone: Dictionary = mine[pick]
+			mine.remove_at(pick)
 			_chimes(["fox"], 0.0)
 			_sparks(_hand_at(), 16, Color("#e07a3a"), 90.0)
+			if rng.randf() < 0.25:
+				patrons.erase("fox")
+				message = "The Fox snatches your %s (%d) ... and runs off with it for good." % [_card_name(gone), _my_total()]
+				host.sfx("gt_shatter", 1.2, -6.0)
+			else:
+				message = "The Fox snatches your %s: %d." % [_card_name(gone), _my_total()]
 	if not split_wait.is_empty():
 		# this hand is done (over or not): put it aside and play the next
 		split_done.append({"cards": mine, "stake": stake, "doubled": doubled})
