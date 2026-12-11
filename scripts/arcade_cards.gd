@@ -53,8 +53,8 @@ const PATRONS := {
 	"magpie": ["Magpie", "Each shadow card in a winning hand pays the low bet again.", 6, false],
 	"hare": ["Spring Hare", "Each Spring card in a winning hand adds x0.5 to the win.", 6, false],
 	"bee": ["Summer Bee", "Each Summer card in a winning hand adds x0.1 to all your wins for the rest of the run.", 6, false],
-	"fox": ["Autumn Fox", "Each Autumn card in a losing hand gives back a quarter of the bet.", 6, false],
-	"owl": ["Winter Owl", "You bust one higher for each Winter card in your hand.", 6, false],
+	"fox": ["Autumn Fox", "Bust on an Autumn card and end your turn: the Fox snatches that card away and saves the hand.", 6, false],
+	"owl": ["Winter Owl", "Once a game, if the dealer would beat you holding a Winter card, the Owl snatches it and she draws again. 1 in 2 the Owl flies off after.", 6, false],
 	# (Zachary, 11 Dec: "move autumn fox and winter owl and summer bee to a different new patron, and like spring hare
 	# make them do something special with their card suit". Their old powers went to these three; names are Claude's.)
 	"cat": ["Cat Sith", "Ties count as wins.", 7, false],
@@ -379,6 +379,7 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
 var lep_pot := 0                # the Leprechaun's pot: what it sells for
+var owl_snatched := false       # the Winter Owl has snatched a card this game
 var harp_stacks := 0            # the Harper: twenty-ones on the deal so far this run
 var bee_stacks := 0             # the Summer Bee: twenty-ones on the deal so far this run
 var moon_run := 0               # the Moon Hare: wins in a row
@@ -645,7 +646,7 @@ func _n(p: String) -> int:
 
 # The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
 # Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
-const ECHO_OK := ["magpie", "moth", "hare", "bee", "fox", "owl", "harper", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
+const ECHO_OK := ["magpie", "moth", "hare", "bee", "harper", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
 	"hobgoblin", "bowerbird", "horn", "fetch"]
 
 
@@ -688,12 +689,7 @@ func _texture(path: String) -> Texture2D:
 
 # ---------------------------------------------------------------- counting
 func _limit(h: Array = []) -> int:
-	var lim := 21 + _n("moth") + (2 if has("kelpie") else 0)
-	if has("owl"):
-		for c in (h if not h.is_empty() else mine):
-			if int(c["suit"]) == 3 and not bool(c["star"]):
-				lim += _n("owl")         # the Winter Owl: each Winter card freezes a point
-	return lim
+	return 21 + _n("moth") + (2 if has("kelpie") else 0)
 
 
 func _dealer_limit() -> int:
@@ -987,6 +983,7 @@ func _deal() -> void:
 	tithed = false
 	glimpsed = false
 	puck_used = false
+	owl_snatched = false
 	won_last = false
 	dealer_bust = false
 	glam_extra.clear()
@@ -1223,6 +1220,8 @@ func _run(action: String) -> void:
 				_tension()
 				message = "Nudge: one more card for the house."
 				queue.append([_suspense(t), "draw"])
+			elif _owl_snatch():
+				queue.append([0.9, "draw"])
 			else:
 				queue.append([0.3, "roll"])
 		"roll":
@@ -1231,6 +1230,33 @@ func _run(action: String) -> void:
 			queue.append([0.95, "end"])
 		"end":
 			_finish()
+
+
+# "the 7 of Autumn", for a line of text.
+func _card_name(c: Dictionary) -> String:
+	return "%s of %s" % [RANKS[int(c["rank"])], COURTS[int(c["suit"])]]
+
+
+# The Winter Owl (Zachary, 11 Dec): once a game, when the dealer stands on a hand that beats yours and a Winter card is
+# in it, the Owl snatches that card and she draws again; then, 1 in 2, the Owl flies off for good.
+func _owl_snatch() -> bool:
+	if not has("owl") or owl_snatched or hag_took == "owl" or str(_outcome()[0]) != "lose" or _my_total() > _limit():
+		return false
+	for k in range(theirs.size() - 1, 0, -1):            # (never her first card, the one face up from the start)
+		var c: Dictionary = theirs[k]
+		if int(c["suit"]) == 3 and not bool(c["star"]):
+			owl_snatched = true
+			theirs.remove_at(k)
+			_chimes(["owl"], 0.0)
+			_sparks(_house_at(), 18, Color("#bfe6ff"), 100.0)
+			if rng.randf() < 0.5:
+				patrons.erase("owl")
+				message = "The Owl snatches her %s ... and flies off with it." % _card_name(c)
+				host.sfx("gt_shatter", 1.2, -6.0)
+			else:
+				message = "The Owl snatches her %s. She draws again." % _card_name(c)
+			return true
+	return false
 
 
 # How the hand in `mine` comes out against the dealer: [win / lose / push, why, did you bust].
@@ -1727,17 +1753,6 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			cost -= cost / 2             # Silver Thread: half your bet back
 			why += "  Silver saves half."
 			_card_fx("silver", _hand_at() + Vector2(0, -10))
-		if has("fox") and cost > 1:
-			var au := 0
-			for c in mine:
-				if int(c["suit"]) == 2 and not bool(c["star"]):
-					au += 1
-			if au > 0:
-				var back: int = mini(cost - 1, int(cost * minf(1.0, 0.25 * au * _n("fox"))))
-				if back > 0:
-					cost -= back             # the Autumn Fox: a quarter back for each Autumn card
-					why += "  The Fox saves %d." % back
-					_chimes(["fox"], 0.2)
 		if warded:
 			message = "%s  The ward holds: it costs nothing." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
@@ -2814,6 +2829,14 @@ func _stand() -> void:
 	if phase != "turn":
 		return
 	host.sfx("gt_op_stand", 1.0, -3.0)
+	# the Autumn Fox (Zachary, 11 Dec): over on an Autumn card, he snatches it when you end your turn
+	if has("fox") and mine.size() > 2 and _my_total() > _limit():
+		var last: Dictionary = mine[mine.size() - 1]
+		if int(last["suit"]) == 2 and not bool(last["star"]):
+			mine.pop_back()
+			message = "The Fox snatches your %s: %d." % [_card_name(last), _my_total()]
+			_chimes(["fox"], 0.0)
+			_sparks(_hand_at(), 16, Color("#e07a3a"), 90.0)
 	if not split_wait.is_empty():
 		# this hand is done (over or not): put it aside and play the next
 		split_done.append({"cards": mine, "stake": stake, "doubled": doubled})
