@@ -85,6 +85,9 @@ const PATRONS := {
 	# duplicate another patron", like Balatro's Invisible Joker)
 	"pool": ["Reflecting Pool", "Rare. Once you've beaten the next dealer, sell it or bin it to copy one of your other patrons at random.", 6, false],
 	"horn": ["Hunt Horn", "Wins pay 20% more for each dealer you have beaten (5 beaten: wins pay x2). Downside: every dealer starts with 50% more gold to empty.", 6, true],
+	# (Zachary, 11 Dec: "a safety patron, the banker or some fairy version ... adds 10% of game winnings to this
+	# card's sell value, also increases its sell value every round end by 10%")
+	"leprechaun": ["Leprechaun", "Banks 10% of every win in its pot, and the pot grows 10% at each round's end. Sell it to take the pot.", 6, false],
 	"fetch": ["The Fetch", "Every round, creates a shadow copy of your rightmost charm (it takes no slot). Using any charm costs 2 gold.", 6, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
@@ -370,6 +373,7 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # a free slot; click it in the market or between games to use it on your deck as before, or during your turn, then a
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
+var lep_pot := 0                # the Leprechaun's pot: what it sells for
 var bee_stacks := 0             # the Summer Bee: twenty-ones on the deal so far this run
 var moon_run := 0               # the Moon Hare: wins in a row
 var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
@@ -558,6 +562,7 @@ func _fresh_run() -> void:
 	house.clear()
 	moon_run = 0
 	bee_stacks = 0
+	lep_pot = 0
 	pool_at = -1
 	games_played = 0
 	peak_gold = START_GOLD
@@ -634,7 +639,7 @@ func _n(p: String) -> int:
 # The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
 # Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
 const ECHO_OK := ["magpie", "moth", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
-	"hobgoblin", "bowerbird", "horn", "fetch"]
+	"hobgoblin", "bowerbird", "horn", "fetch", "leprechaun"]
 
 
 # What the Echo Bell at seat i copies ("" if nothing: it's the last seat, or only bells to its right).
@@ -1668,6 +1673,10 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			tithed = false               # (once: a split pays two hands)
 			_tally_add({"wait": 0.38, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "TITHE +3", "sum": base + bonus})
 		gold += base + bonus
+		if has("leprechaun"):
+			var dep: int = maxi(1, ceili((base + bonus) * 0.1)) * _n("leprechaun")
+			lep_pot += dep
+			_tally_add({"wait": 0.4, "do": "chime", "patron": "leprechaun"})
 		var low: int = maxi(1, int(_bets()[0]))
 		var ratio := float(base + bonus) / low
 		var tier: int = 1 if ratio < 2.0 else (2 if ratio < 4.0 else (3 if ratio < 8.0 else 4))
@@ -3342,6 +3351,10 @@ func _seats_used() -> int:
 func _enter_shop() -> void:
 	rounds_done += 1
 	beaten.append(_name())
+	if has("leprechaun"):
+		for k in _n("leprechaun"):
+			lep_pot = ceili(lep_pot * 1.1)     # the pot earns its interest
+		_chimes(["leprechaun"], 0.9)
 	if has("squirrel"):
 		gold += mini(100, int(gold / 5.0)) * _n("squirrel")
 		_chimes(["squirrel"], 0.6)
@@ -3365,6 +3378,11 @@ func _reroll_price() -> int:
 		return 0
 	var price: int = 2 + round_no + rerolls * (1 + round_no)
 	return ceili(price / 2.0) if has("weasel") else price
+
+
+# What a patron sells for: the flat price, or the Leprechaun's pot.
+func _sell_price(id: String) -> int:
+	return maxi(SELL_PATRON, lep_pot) if id == "leprechaun" else SELL_PATRON
 
 
 func _seat_patron(id: String) -> void:
@@ -3522,7 +3540,9 @@ func _sell() -> void:
 			_undark("patron/" + str(patrons[k]))
 			var gone := str(patrons[k])
 			patrons.remove_at(k)
-			gold += SELL_PATRON
+			gold += _sell_price(gone)
+			if gone == "leprechaun":
+				lep_pot = 0                  # (one pot: a second Leprechaun starts a new one)
 			if gone == "pool":
 				_pool_reflects()
 	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
@@ -5160,6 +5180,11 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	if id == "pool":
 		var ready := _pool_ready()
 		host.txt_c(r.get_center().x, r.position.y + 12, "READY" if ready else "WAIT", "micro", Color("#c8f0ff", 0.6 + 0.4 * sin(clock * 4.0)) if ready else host.MUTED)
+	if id == "leprechaun":
+		# the pot, on a gold tag over its picture
+		var pt := Rect2(r.position.x + 3, r.position.y + 24, r.size.x - 6, 9)
+		cv.draw_rect(pt, Color("#5a4510"))
+		host.txt_c(pt.get_center().x, pt.position.y + 1, str(_sell_price("leprechaun")), "micro", Color("#ffe08a"))
 	if id == "echo":
 		# whether it has something to copy, like Balatro's Blueprint: a green or red tag over its picture
 		var tgt := _echo_target(i)
@@ -5180,13 +5205,14 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 			else:
 				echo_note = "  Incompatible: %s doesn't stack, so a copy does nothing." % PATRONS[tgt2][0]
 		tip = "%s: %s%s%s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else "",
-			("  READY: sell it or bin it now." if _pool_ready() else "  Not yet: beat the next dealer first.") if id == "pool" else "", echo_note]
+			("  READY: sell it or bin it now." if _pool_ready() else "  Not yet: beat the next dealer first.") if id == "pool" else "",
+			echo_note + ("  Pot: %d gold." % _sell_price(id) if id == "leprechaun" else "")]
 
 
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL", "leprechaun": "LEPRE"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()
@@ -6068,7 +6094,7 @@ func _draw_shop(felt: Rect2) -> void:
 	var x := felt.position.x + 12
 	host.button("reroll", Rect2(x, y, 80, 20), "Reroll  free" if _reroll_price() == 0 else "Reroll  %d" % _reroll_price(), false, gold >= _reroll_price())
 	if sell_what.begins_with("seat/") and sell_what.substr(5).to_int() < patrons.size():
-		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_what.substr(5).to_int()]][0], SELL_PATRON])
+		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_what.substr(5).to_int()]][0], _sell_price(str(patrons[sell_what.substr(5).to_int()]))])
 	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
 		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [SPELLS[sell_what.substr(6)][0], SELL_SPELL])
 	else:

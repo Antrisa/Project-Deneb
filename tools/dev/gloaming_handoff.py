@@ -77,6 +77,7 @@ PATRONS = {
     "echo": "a faceted silver-gold bell ringing, its sound drawn as nested pale-blue diamonds spreading out",
     "horn": "a curled hunting horn bound with gold bands and a red cord, a cold moon behind it (a Fae bargain: red ground)",
     "pool": "a still faceted pool in a ring of grey stones, a gold fae star above it and its pale reflection in the water",
+    "leprechaun": "the Leprechaun, the fae banker: a faceted iron pot brimming with gold coins, his green hat with a gold buckle tipped on top",
     "fetch": "the Fetch, a fae double: a pale face and, beside it, the same face in purple shadow with glowing eyes (a Fae bargain: red ground)",
 }
 SPELLS = {
