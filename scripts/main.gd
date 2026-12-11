@@ -1170,6 +1170,8 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 			if maker != null:
 				var look: Dictionary = ps.appearance if not ps.appearance.is_empty() else maker.defaults()
 				fig.play_eating(look, _held_item_picture(str(args[0])))
+		"aim_blaster":
+			fig.aim_blaster(args[0], int(args[1]))
 		"pickup":
 			fig.show_pickup(_held_item_picture(str(args[0])))
 		"set_overhead":
@@ -9749,7 +9751,7 @@ func _eat(item: String) -> void:
 # Holding the selected item up over your head, as in Stardew (30 Nov): everything but tools, weapons and
 # things you place (furniture, decor, hotel pieces, chests, machines). Seeds and food are held up too. Put
 # away while carrying a crate, sitting, asleep, fishing, eating or in a cutscene.
-const NOT_OVERHEAD := ["mine", "weapon", "chop", "fish", "hoe", "water", "build", "place", "paper"]
+const NOT_OVERHEAD := ["mine", "weapon", "chop", "fish", "hoe", "water", "build", "place", "paper", "blaster"]   # (blaster: 11 Dec, it was held up over your head)
 
 func _update_overhead() -> void:
 	if player == null:
@@ -12594,16 +12596,15 @@ func _fire_blaster(item: String) -> void:
 	var aim: Vector2 = get_global_mouse_position() - from
 	if aim.length() < 4.0:
 		aim = player.facing()
-	player.face(from + aim)
+	var muzzle: Vector2 = player.aim_blaster(aim, _item_icon(item))    # the pistol in your hand, and its barrel end
 	var b = BoltScript.new()
-	b.setup(self, current_area, from + aim.normalized() * 8.0, aim, int(ItemData.ITEMS[item].get("damage", 1)))
+	b.setup(self, current_area, muzzle, aim, int(ItemData.ITEMS[item].get("damage", 1)))
 	actors.add_child(b)
 	bolts.append(b)
 	if link != null:
-		link.send_bolt(current_area, int(me.cav_floor), from + aim.normalized() * 8.0, aim)     # (your partner sees it)
+		link.send_bolt(current_area, int(me.cav_floor), muzzle, aim)     # (your partner sees it)
 	blaster_shots -= 1
 	blaster_cd = BLASTER_EVERY
-	player.show_tool(_item_icon(item))
 	sfx("sh_blaster", randf_range(1.35, 1.5), -8.0)
 
 
@@ -14455,8 +14456,22 @@ func _enter_cavern(n: int) -> void:
 			_toast("The water is still. Somewhere far out, something is not breathing.")
 
 
+# The open spots a floor can put things on, less those tucked under a wall's top. Walls are drawn a tile taller than
+# their tiles, so the floor tile just north of a wall is hidden under it: rock, ore and the shaft down put there
+# looked as if they were in the wall (Z, 11 Dec, in the Glare: "ores spawn below wall, and the first ladder portal
+# thing also spawned in the wall"). Every such tile has wall ('#' or its face 'W') right below it.
+func _open_spots(key: String, info: Dictionary) -> Array:
+	var rows: Array = MapData.AREAS[key]["floor"]
+	return info["spots"].filter(func(sp):
+		var x := int(sp[0])
+		var y := int(sp[1]) + 1
+		if y >= rows.size() or x >= str(rows[y]).length():
+			return false
+		return not "#W".contains(str(rows[y])[x]))
+
+
 func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clear: Dictionary = {}) -> void:
-	var spots: Array = info["spots"].filter(func(sp): return not keep_clear.has(Vector2i(int(sp[0]), int(sp[1]))))
+	var spots: Array = _open_spots(key, info).filter(func(sp): return not keep_clear.has(Vector2i(int(sp[0]), int(sp[1]))))
 	spots.shuffle()
 	var mob_kinds: Array = _cav_mob_kinds(n, int(_floor_rec()["seed"]))
 	var mobs: int = mob_kinds.size()
@@ -14550,7 +14565,7 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 # shaft down already open further on. The cache opens once a save (story_flags "treasure_<n>").
 func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
 	var up := Vector2i(int(info["up"][0]), int(info["up"][1]))
-	var spots: Array = info["spots"].duplicate()
+	var spots: Array = _open_spots(key, info)
 	spots.sort_custom(func(a, b): return Vector2i(int(a[0]), int(a[1])).distance_to(up) < Vector2i(int(b[0]), int(b[1])).distance_to(up))
 	var chest := Vector2i(-1, -1)
 	var shaft := Vector2i(-1, -1)

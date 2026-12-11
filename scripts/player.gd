@@ -231,6 +231,8 @@ func show_tool(icon: int) -> void:
 	_tell("show_tool", [icon])
 	var spots: Array = [Vector2(6, -9), Vector2(6, -13), Vector2(-9, -12), Vector2(9, -12)]
 	_tool.region_rect = _icon_rect(icon)
+	_tool.scale = Vector2.ONE * (16.0 / _tool.texture.get_height())
+	_tool.offset = Vector2.ZERO
 	_tool.position = spots[_dir]
 	_tool.rotation = 0.0
 	_tool.flip_v = false
@@ -238,6 +240,47 @@ func show_tool(icon: int) -> void:
 	_behind(_tool, _dir == 1)
 	_tool.visible = true
 	_tool_time = 0.3
+
+
+# The blaster held out in the hand, pointed where it fired (11 Dec; Z: "the blaster pistol is very glitched").
+# It used to go through show_tool: the full 16-pixel icon, half your height, pinned at a fixed spot by your
+# chest whatever the pose. Now the arm is held out (the BRACE pose), the pistol sits in that hand at a pistol's
+# size, turned to the shot, and behind you when you face away. Returns the muzzle in the world, where the bolt
+# leaves from.
+const BLASTER_SCALE := 0.45                    # world pixels per icon pixel: about 10 wide
+const BLASTER_GRIP := Vector2(8, 15)           # in the icon (24 × 24, pointing right): the hand on the grip
+const BLASTER_MUZZLE := Vector2(23, 9)         # and the end of the barrel
+const AIM_HOLD := 0.3
+var _aim_time := 0.0
+
+func aim_blaster(aim: Vector2, icon: int) -> Vector2:
+	_tell("aim_blaster", [aim, icon])
+	if aim.length() < 0.01:
+		aim = facing()
+	face(position + aim)
+	var hand: Vector2 = Poses.world_grip(Poses.BRACE, _dir) if _action_body.texture != null else HAND
+	var angle := aim.angle()
+	var left := absf(angle) > PI / 2.0
+	_tool.region_rect = _icon_rect(icon)
+	_tool.scale = Vector2.ONE * BLASTER_SCALE
+	var cell: float = _tool.texture.get_height()
+	var grip := BLASTER_GRIP - Vector2(cell, cell) * 0.5
+	if left:
+		grip.y = -grip.y
+	_tool.offset = -grip                        # the grip turns about the hand
+	_tool.position = hand
+	_tool.rotation = angle
+	_tool.flip_h = false
+	_tool.flip_v = left
+	_behind(_tool, _dir == 1)
+	_tool.visible = true
+	_tool_time = AIM_HOLD
+	_aim_time = AIM_HOLD
+	_refresh_body_pose()
+	var muzzle := BLASTER_MUZZLE - BLASTER_GRIP
+	if left:
+		muzzle.y = -muzzle.y
+	return position + hand + (muzzle * BLASTER_SCALE).rotated(angle)
 
 
 # Pushed back by a hit (stops at walls).
@@ -282,6 +325,8 @@ func _fire_laser(target: Vector2, icon: int, tool_id: String) -> void:
 	var hand: Vector2 = HAND + facing() * 5.0
 	var aim: Vector2 = (target - position) - hand
 	_tool.region_rect = _icon_rect(icon)
+	_tool.scale = Vector2.ONE * (16.0 / _tool.texture.get_height())
+	_tool.offset = Vector2.ZERO
 	_tool.position = hand
 	_tool.rotation = aim.angle()
 	_tool.flip_h = false
@@ -624,6 +669,10 @@ func _process(delta: float) -> void:
 		_tool_time -= delta
 		if _tool_time <= 0.0:
 			_tool.visible = false
+	if _aim_time > 0.0:
+		_aim_time -= delta
+		if _aim_time <= 0.0:
+			_refresh_body_pose()
 	if _held_time > 0.0:
 		var before := _held_time
 		_held_time -= delta
@@ -731,6 +780,8 @@ func _refresh_body_pose() -> void:
 			dir = 0
 	elif can_pose and _attack_time > 0.0 and _action_body.vframes >= Poses.PREVIOUS_COUNT:
 		row = _attack_row()
+	elif can_pose and _aim_time > 0.0 and _action_body.vframes >= Poses.PREVIOUS_COUNT:
+		row = Poses.BRACE                   # the blaster held out (aim_blaster)
 	elif can_pose and carrying:
 		row = _sprite.frame_coords.y
 	elif can_pose and _held_time > 0.0:

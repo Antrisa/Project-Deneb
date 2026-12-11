@@ -73,7 +73,7 @@ const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons
 # What a guest whose kept hangar is older than these starts with, rather than a copy of the host's.
 const SHIP_FRESH := {"weapon_stock": [], "space_quests": {}, "space_quests_done": [], "ship_power": {}, "drone_stock": [], "ship_drones": {}}
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
-	"splash", "set_overhead"]
+	"splash", "set_overhead", "aim_blaster"]
 
 signal status(text: String)
 

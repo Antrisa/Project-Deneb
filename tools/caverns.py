@@ -143,7 +143,8 @@ def finish(g, room, band, arrive, decor_seed, decor_n=6, walls=None):
             room.prop(name, x, y - h + 1, title, None)
             placed.append((x, y))
     seen = reachable(room, arrive)
-    spots = sorted([p for p in seen if room.F[p[1]][p[0]] == 'm' and math.hypot(p[0] - ax, p[1] - ay) > 3.5 and (p[0], p[1]) not in room.clear])
+    spots = sorted([p for p in seen if room.F[p[1]][p[0]] == 'm' and math.hypot(p[0] - ax, p[1] - ay) > 3.5 and (p[0], p[1]) not in room.clear
+             and room.F[p[1] + 1][p[0]] != '#'])   # not under a wall's top (11 Dec, main.gd _open_spots)
     assert len(spots) >= 80, ('too few open spots', room.key, len(spots))
     import bake_floor
     bake_floor.AREA_FLOORS[room.key] = {'m': b['floor'], 'p': (3, ('5a4030', .3)), 'O': b['hole']}
