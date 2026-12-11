@@ -113,7 +113,7 @@ func run() -> void:
 		assert(s.story_flags.get(f, false), f)
 	# F12 makes you the partner for each 10, so the last one's resident is your partner at the end (and the 8s
 	# after the first 10 play their friendship endings)
-	assert(s.partner == "Ana")
+	assert(s.partner == "Tav'rin")    # Tav'rin's 10 is the last in HeartEvents.ORDER since Wren and Tav'rin joined
 	assert(s._count("toy_rocket") >= 1, "Pip's 8 gave you his toy rocket")
 	assert(s._count("heirloom_chair") >= 1, "Tobbin's 8 gave you his first real-wood chair")
 	assert(s._count("nub_drawing") >= 1, "Nub's 8 gave you his drawing")
@@ -121,13 +121,13 @@ func run() -> void:
 	# Perks now in play (scripts/perk_data.gd "works"): a few of their effects, checked directly
 	assert(s._max_hp() == s.MAX_HP + s.GUARDIAN_HP, "Quill's 8: two more hearts")
 	assert(s._cooked("mess_hall_stew") and not s._cooked("ration"), "Family Table knows a cooked meal")
-	assert(s.concierge_rows().size() == 4, "S.A.R.A.'s 8: all four of her pads to travel to")
+	assert(s.concierge_rows().size() == 3, "S.A.R.A.'s 8: all three of her pads to travel to (none in your apartment since 9cd5984c)")
 	assert(s.ship_upgrades._discount() < 1.0, "Freya's 8: Master Mechanic")
 	var pay: int = s.hotel.base_pay()
 	assert(pay == int(round(s.hotel.BASE_PAY_AT_3 * s.hotel.rating / 3.0 * s.hotel.FIVE_STAR_PERK)), "Stu's 8: a fifth more a night")
-	var kinds: Array = s._cav_mob_kinds(7)
-	s.cav_next = {"floor": 7, "kinds": kinds}
-	assert(s._cav_mob_kinds(7) == kinds, "the radar's floor below is the floor you get")
+	var kinds: Array = s._cav_mob_kinds(7, 4242)       # creatures come from the floor's seed (co-op)
+	s.cav_next = {"floor": 7, "seed": 4242, "kinds": kinds}
+	assert(s._cav_mob_kinds(7, s.cav_next["seed"]) == kinds, "the radar's floor below is the floor you get")
 	# The museum's thanks at five relics (main.gd _museum_thanks), with Tar'Besh's Relic Appraisal, and only once
 	var cash: int = s.credits
 	s.museum_gifts = {"0": "relic_pilgrim_bell", "1": "relic_station_crest", "2": "relic_duellist_bell",
@@ -139,8 +139,10 @@ func run() -> void:
 	s.museum_gifts = {}
 	# Letters (scripts/mail_data.gd): the events sent theirs (the first choice always sends, even in Job's 4 and
 	# Tar'Besh's 4), and they come with the next morning's post. A letter's gift goes in your pack once.
+	# Only the letters a heart event sends: the story, the museum, Everlight, the derby and quests send the rest.
+	var events_source := FileAccess.get_file_as_string("res://scripts/heart_events.gd")
 	for id in MailData.LETTERS:
-		if not id in ["welcome", "vzzket_caverns", "tarbesh_museum_5", "tarbesh_museum_10"]:      # sent by the story, the museum
+		if events_source.contains('["mail", "%s"' % id):
 			assert(s.mail_due.has(id), id + " was sent by its heart event")
 	var morning: int = s.day
 	for id in s.mail_due:
