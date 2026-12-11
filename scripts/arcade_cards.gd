@@ -1248,6 +1248,8 @@ func _owl_snatch() -> bool:
 			owl_snatched = true
 			theirs.remove_at(k)
 			_chimes(["owl"], 0.0)
+			_critter("owl", Vector2.ZERO, _house_at() + Vector2(-34 + 34 * k, 0))
+			fx[fx.size() - 1]["card"] = 3
 			_sparks(_house_at(), 18, Color("#bfe6ff"), 100.0)
 			if rng.randf() < 0.5:
 				patrons.erase("owl")
@@ -2584,6 +2586,8 @@ func _tally_step(st: Dictionary) -> void:
 			seat_pop_i[i] = clock
 			_sparks(_seat_rect(i).get_center(), 8, gold_col, 60.0)
 		host.sfx("gt_pt_" + who, 1.0 if patrons[seats[0]] != "echo" else 1.12, -4.0)
+		if SEASON_RUN.has(who):
+			_critter(who, _seat_rect(seats[0]).get_center(), _hand_at())
 		if not st.has("at"):
 			at = _seat_rect(seats[0]).position + Vector2(PATRON_W / 2.0, -10)
 	if st.has("card"):
@@ -2848,6 +2852,8 @@ func _stand() -> void:
 			var gone: Dictionary = mine[pick]
 			mine.remove_at(pick)
 			_chimes(["fox"], 0.0)
+			_critter("fox", _seat_rect(maxi(0, patrons.find("fox"))).get_center(), _hand_at() + Vector2(-34 + 34 * pick, 0))
+			fx[fx.size() - 1]["card"] = 2
 			_sparks(_hand_at(), 16, Color("#e07a3a"), 90.0)
 			if rng.randf() < 0.25:
 				patrons.erase("fox")
@@ -4118,6 +4124,108 @@ func _sparks(at: Vector2, n: int, col: Color, speed: float = 70.0) -> void:
 			"v": Vector2.RIGHT.rotated(rng.randf_range(0, TAU)) * rng.randf_range(0.3, 1.0) * speed, "life": rng.randf_range(0.35, 0.8), "col": col})
 
 
+# The season patrons run out onto the felt when they go off (Zachary, 11 Dec: "they should have fun animations when
+# they trigger"): the Hare hops to your hand and away, the Bee loops round it, the Fox dashes in for the card and
+# off with it, the Owl swoops down on the dealer's card and carries it off. Each leaves its season behind it:
+# petals, pollen, falling leaves, snow.
+const SEASON_RUN := {"hare": ["hop", 1.5, ["#ff9ac8", "#9fe07a", "#fff2c4"]], "bee": ["loop", 1.6, ["#ffd75a", "#fff2c4", "#f0a050"]],
+	"fox": ["dash", 1.3, ["#e07a3a", "#c0403a", "#f0a050"]], "owl": ["swoop", 1.6, ["#ffffff", "#d8e4f8", "#bfe6ff"]]}
+
+
+func _critter(id: String, from: Vector2, to: Vector2) -> void:
+	var run: Array = SEASON_RUN[id]
+	fx.append({"kind": "critter", "id": id, "a": from, "b": to, "t": 0.0, "dur": float(run[1]), "life": float(run[1]), "path": str(run[0])})
+
+
+# Where a critter is at time k (0 to 1), and which way it faces.
+func _critter_at(f: Dictionary, k: float) -> Array:
+	var a: Vector2 = f["a"]
+	var b: Vector2 = f["b"]
+	var away := Vector2(felt_at.position.x - 30 if b.x < a.x else felt_at.end.x + 30, b.y - 30)
+	match str(f["path"]):
+		"hop":
+			# hops to the hand in three bounds, then three more off the far side
+			var leg := k * 2.0
+			var from_: Vector2 = a if leg < 1.0 else b
+			var dest: Vector2 = b if leg < 1.0 else Vector2(away.x, b.y + 10)
+			var u := fmod(leg, 1.0)
+			var bounce := -absf(sin(u * PI * 3.0)) * 18.0
+			return [from_.lerp(dest, u) + Vector2(0, bounce), dest.x > from_.x]
+		"loop":
+			# flies to the hand, two figure-eights round it, then up and away
+			if k < 0.25:
+				var u := k / 0.25
+				return [a.lerp(b + Vector2(0, -20), u * u * (3.0 - 2.0 * u)) + Vector2(0, -sin(u * PI) * 20.0), b.x > a.x]
+			if k < 0.8:
+				var u := (k - 0.25) / 0.55 * TAU * 2.0
+				return [b + Vector2(0, -20) + Vector2(sin(u) * 40.0, sin(u * 2.0) * 12.0), cos(u) > 0.0]
+			var u2 := (k - 0.8) / 0.2
+			return [(b + Vector2(0, -20)).lerp(Vector2(b.x + 60, felt_at.position.y - 20), u2 * u2), true]
+		"dash":
+			# a low dash in, a stop at the card, and off the other way with it
+			if k < 0.4:
+				var u := k / 0.4
+				return [a.lerp(b, 1.0 - pow(1.0 - u, 3.0)), b.x > a.x]
+			if k < 0.55:
+				return [b + Vector2(0, -absf(sin((k - 0.4) / 0.15 * PI)) * 6.0), b.x > a.x]
+			var u := (k - 0.55) / 0.45
+			var off := Vector2(felt_at.position.x - 40, b.y + 6)
+			return [b.lerp(off, u * u), false]
+		_:
+			# the swoop: down from the top of the felt onto the card, and up and away
+			var top := Vector2(felt_at.end.x - 60, felt_at.position.y - 10)
+			if k < 0.45:
+				var u := k / 0.45
+				return [top.lerp(b, u * u * (3.0 - 2.0 * u)) + Vector2(0, -sin(u * PI) * 10.0), b.x > top.x]
+			if k < 0.6:
+				return [b + Vector2(0, -2), false]
+			var u := (k - 0.6) / 0.4
+			return [b.lerp(Vector2(felt_at.position.x + 40, felt_at.position.y - 30), u * u), false]
+
+
+func _critter_trail(f: Dictionary) -> void:
+	var k := clampf(float(f["t"]) / float(f["dur"]), 0.0, 1.0)
+	var p: Vector2 = _critter_at(f, k)[0]
+	var cols: Array = SEASON_RUN[str(f["id"])][2]
+	var col := Color(str(cols[rng.randi_range(0, cols.size() - 1)]))
+	match str(f["id"]):
+		"bee":
+			fx.append({"kind": "spark", "p": p + Vector2(rng.randf_range(-3, 3), 2), "v": Vector2(rng.randf_range(-8, 8), rng.randf_range(-12, 4)), "life": 0.6, "col": col})
+		"owl":
+			fx.append({"kind": "leaf", "p": p + Vector2(rng.randf_range(-10, 10), 0), "v": Vector2(rng.randf_range(-6, 6), 18), "life": 1.0, "col": col, "ph": rng.randf() * TAU})
+		_:
+			fx.append({"kind": "leaf", "p": p + Vector2(rng.randf_range(-6, 6), 4), "v": Vector2(rng.randf_range(-14, 14), rng.randf_range(10, 26)), "life": 0.9, "col": col, "ph": rng.randf() * TAU})
+
+
+func _draw_critter(f: Dictionary) -> void:
+	var id := str(f["id"])
+	if not art.has(id):
+		art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
+	if not art.has("run_" + id):
+		art["run_" + id] = _texture("res://art/arcade/critters/%s.png" % id)   # (from the art handoff's batch K)
+	var run_pic: Texture2D = art["run_" + id]
+	var k := clampf(float(f["t"]) / float(f["dur"]), 0.0, 1.0)
+	var at: Array = _critter_at(f, k)
+	var p: Vector2 = Vector2(at[0]).round()
+	var right: bool = at[1]
+	var cv: CanvasItem = host.canvas
+	var fade := clampf(minf(k, 1.0 - k) * 10.0, 0.0, 1.0)
+	var wob := sin(float(f["t"]) * 18.0) * 0.12 if str(f["path"]) in ["loop", "swoop"] else 0.0
+	cv.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 13), p + Vector2(9, 13), p + Vector2(6, 15), p + Vector2(-6, 15)]), Color(0, 0, 0, 0.25 * fade))
+	cv.draw_set_transform(p, wob, Vector2(1.0 if right else -1.0, 1.0))
+	if run_pic != null:
+		cv.draw_texture_rect(run_pic, Rect2(-run_pic.get_width() / 2.0, -run_pic.get_height() / 2.0, run_pic.get_width(), run_pic.get_height()), false, Color(1, 1, 1, fade))
+	elif art[id] != null:
+		cv.draw_texture_rect(art[id], Rect2(-12, -11, 24, 21), false, Color(1, 1, 1, fade))
+	else:
+		_suit(0, Vector2.ZERO, 8.0, Color(1, 1, 1, fade))
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the snatched card, carried off by the Fox or the Owl
+	if id in ["fox", "owl"] and f.has("card") and k > (0.55 if id == "fox" else 0.6):
+		cv.draw_colored_polygon(host.cut_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 16)), 2), Color(0.96, 0.93, 0.85, fade))
+		_suit(int(f["card"]), p + Vector2(0, 14), 3.5, Color(COURT_INK[int(f["card"])], fade))
+
+
 func _coins(from: Vector2, to: Vector2, n: int) -> void:
 	for k in n:
 		fx.append({"kind": "coin", "a": from + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), "b": to + Vector2(rng.randf_range(-4, 4), 0),
@@ -4172,6 +4280,10 @@ func _fx_tick(delta: float) -> void:
 			f["t"] = float(f["t"]) + delta
 			if float(f["t"]) >= float(f["dur"]):
 				f["life"] = 0.0
+		elif str(f["kind"]) == "critter":
+			f["t"] = float(f["t"]) + delta
+			if rng.randf() < delta * 40.0:
+				_critter_trail(f)
 		else:
 			f["p"] = Vector2(f["p"]) + Vector2(f["v"]) * delta
 			if str(f["kind"]) == "spark":
@@ -4238,6 +4350,8 @@ func _draw_fx() -> void:
 				var w := 2.0 if sin(clock * 7.0 + float(f["ph"])) > 0.0 else 1.0
 				for d in [Vector2(0, -w), Vector2(w, 0), Vector2(0, w), Vector2(-w, 0)]:
 					cv.draw_rect(Rect2(p + d - Vector2(1, 1), Vector2(2, 2)), Color(f["col"], a))
+			"critter":
+				_draw_critter(f)
 			"coin":
 				if float(f["t"]) < 0.0:
 					continue
