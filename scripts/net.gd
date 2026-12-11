@@ -402,7 +402,7 @@ func take_guest_seat() -> void:
 func guest_ready() -> void:
 	_seated = true
 	_watch()
-	_ready_now.rpc_id(1, world.me.appearance)
+	_ready_now.rpc_id(1, world.worn_look())      # (11 Dec: with your outfit on)
 	world.guest_morning()                # the post: a guest's game brings its own (the host's did, overnight)
 
 
@@ -422,7 +422,7 @@ func _ready_now(look: Dictionary) -> void:
 func send_look() -> void:
 	if together():
 		for id in _others():
-			_look.rpc_id(id, world.me.appearance)
+			_look.rpc_id(id, world.worn_look())
 
 
 @rpc("any_peer", "reliable")
@@ -608,6 +608,8 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 		world.flats_from_partner(changed, removed)    # (a marriage or a parting changes a flat: home expansion)
 	if what == "story_flags" and world.wing_sealed and changed.has("hotel_wing"):
 		world._sync_hotel_wing()             # your partner's bundle unsealed the hotel's east wing (30 Nov)
+	if what == "story_flags" and changed.has("kiosks"):
+		world._sync_kiosks()                 # your partner's bundle lit the Spaceport kiosks (11 Dec)
 	if what == "machines":                   # a furnace you built at home lights or goes out with what's in it
 		for k in changed:
 			world._furnace_look(str(k))

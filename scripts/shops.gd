@@ -62,6 +62,9 @@ func open(who: String) -> void:
 		tabs = world.hotel.desk_tabs()      # the management desk (scripts/hotel.gd)
 	elif who == "Kitchen":
 		tabs = world.hotel.kitchen_tabs()   # the hotel kitchen's stoves: the guests' lunch (scripts/hotel.gd)
+	elif who == "Kiosk":
+		tabs.append(["Travel", _stock_rows(ShopData.KIOSK_TRAVEL)])     # the Spaceport kiosks (11 Dec)
+		tabs.append(["Today's crate", _stock_rows(kiosk_crate(int(world.day)))])
 	elif who == "Job":
 		tabs.append(["Crack", _crack_rows()])
 		tabs.append(["Sell", _sell_rows(who)])
@@ -76,8 +79,8 @@ func open(who: String) -> void:
 	var title: String = {"Cook": "Your kitchenette", "Hotel": "Hotel management", "Concierge": "S.A.R.A.'s pads",
 			"Kitchen": "Hotel kitchen"}.get(who,
 			str(ShopData.TITLES.get(who, who)))
-	var keeper: String = "Sara" if who in ["Hotel", "Concierge", "Kitchen"] else who
-	world.datapad.pad.shop_portrait = world.datapad.portrait_key(keeper) if who != "Cook" else ""
+	var keeper: String = "Sara" if who in ["Hotel", "Concierge", "Kitchen"] else ("" if who == "Kiosk" else who)
+	world.datapad.pad.shop_portrait = world.datapad.portrait_key(keeper) if keeper != "" and who != "Cook" else ""
 	var hello: String = str(world.SHOP_HELLO.get(who, ""))
 	if who == "Hotel":
 		hello = "Every guest needs a bed, four walls and a door. Make it lovely and they'll pay for it."
@@ -128,11 +131,30 @@ func unlocked(rule: String) -> bool:
 			return world._flag("gloak_found")
 		"hunt":                       # the Warden's Hunt bundle is done
 			return world.bundles_done.has("warden/hunt")
+		"garden_dome":                # the Harbinger's blast brings the sea, and the herbs, back to the garden dome
+			return world._flag("east_dome")
+		"everlight":                  # you've been to Everlight Falls
+			return world.events_seen.has("tidelight_arrival")
 	if rule.begins_with("perk:"):     # a heart-event perk unlocks it (Jasper's bistro menu, Ix'ali's Aegis)
 		return world._flag("perk_" + rule.trim_prefix("perk:"))
 	if rule.begins_with("week:"):     # Corvin's rare piece: one of four, turn and turn about, a new one each week
 		return ((int(world.day) - 1) / 7) % 4 == int(rule.trim_prefix("week:"))
 	return false                   # "later": its system isn't in the game yet
+
+
+# Today's crate at the Spaceport kiosks: KIOSK_DAILY of the goods you could get there, picked by the day, so it's
+# the same all day (and on both games in co-op) and different tomorrow.
+func kiosk_crate(on_day: int) -> Array:
+	var pool: Array = []
+	for entry in ShopData.KIOSK_CRATE:
+		if unlocked(str(entry[2])):
+			pool.append(entry)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("kiosk_crate_%d" % on_day)
+	var out: Array = []
+	while out.size() < ShopData.KIOSK_DAILY and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out
 
 
 func _hotel_kitchen() -> bool:
@@ -311,6 +333,8 @@ func on_action(action: String) -> void:
 
 func _price(id: String) -> int:
 	var stock: Array = ShopData.STOCK.get(shop, []).duplicate()
+	if shop == "Kiosk":                  # the Spaceport kiosks (11 Dec): the travel goods and today's crate
+		stock = ShopData.KIOSK_TRAVEL + kiosk_crate(int(world.day))
 	for extra in ShopData.EXTRA_TABS.get(shop, []):
 		stock.append_array(extra[1])
 	for entry in stock:

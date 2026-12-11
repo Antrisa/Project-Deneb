@@ -449,17 +449,17 @@ static var ITEMS: Dictionary = {
 			"desc": "Toast, potato and a mug of milk. +80 energy, 2 hearts."},
 	# Wearables (ShopData.WEAR): armour in the Head, Armour and Boots slots, clothes in the Hat and Outfit slots.
 	"knit_cap": {"name": "Knit cap", "icon": 101, "use": "", "wear": "hat",
-			"desc": "Soft and warm, from Sesska. Wear it in the Hat slot on the gear page."},
+			"desc": "Soft and warm, from Sesska. Wear it in the Hat slot on the gear page. (Your energy bar is 15 longer.)"},
 	"woven_scarf": {"name": "Woven scarf", "icon": 102, "use": "", "wear": "hat",
-			"desc": "Bug-silk thread in station colours. Wear it in the Hat slot."},
+			"desc": "Bug-silk thread in station colours. Wear it in the Hat slot. (Gifts mean a tenth more to residents.)"},
 	"work_shirt": {"name": "Work shirt", "icon": 103, "use": "", "wear": "outfit",
-			"desc": "A sturdy shirt with deep pockets. Wear it in the Outfit slot."},
+			"desc": "A sturdy shirt with deep pockets. Wear it in the Outfit slot. (A little more chance of an extra crop or forage.)"},
 	"woven_shawl": {"name": "Woven shawl", "icon": 104, "use": "", "wear": "outfit",
-			"desc": "Sesska's own pattern. Wear it in the Outfit slot."},
+			"desc": "Sesska's own pattern. Wear it in the Outfit slot. (Skills learn 5% faster.)"},
 	"station_coat": {"name": "Station coat", "icon": 105, "use": "", "wear": "outfit",
-			"desc": "A long coat for cold corridors. Wear it in the Outfit slot."},
+			"desc": "A long coat for cold corridors. Wear it in the Outfit slot. (Your energy bar is 25 longer.)"},
 	"silk_coat": {"name": "Cavern-silk coat", "icon": 106, "use": "", "wear": "outfit",
-			"desc": "Glow-spider silk that shimmers as you move. Wear it in the Outfit slot."},
+			"desc": "Glow-spider silk that shimmers as you move. Wear it in the Outfit slot. (You move a little faster; energy bar 15 longer.)"},
 	"hard_hat": {"name": "Miner's hard hat", "icon": 107, "use": "", "wear": "head",
 			"desc": "From Ix'ali. Head armour: +1 defence."},
 	"padded_vest": {"name": "Padded vest", "icon": 108, "use": "", "wear": "armor",
@@ -959,6 +959,18 @@ static var ITEMS: Dictionary = {
 			"desc": "Hold fruit and use it: wine in five days. Vegetables make juice in three, moon wheat makes ale overnight."},
 	"preserve_jars": {"name": "Preserve jars", "icon": 416, "use": "build",
 			"desc": "A shelf of jars. Hold fruit for jelly or a vegetable for pickles: ready in two days."},
+	# The dehydrator (11 Dec, art/lunar/dehydrator.png): five fruit or ion peppers dried overnight, as in Stardew
+	# (worth 7.5x one + 25). Icons 426-430 (tools/dev/dehydrator_icons.py).
+	"dehydrator": {"name": "Dehydrator", "icon": 426, "use": "build",
+			"desc": "Warm air and mesh trays. Hold five of a fruit or five ion peppers and use it: dried by the next morning."},
+	"dried_moon_peach": {"name": "Dried moon-peach", "icon": 427, "use": "eat", "energy": 120, "heal": 3,
+			"desc": "Five moon-peaches dried down to chewy amber slices. Keeps for a voyage. +120 energy, 3 hearts."},
+	"dried_star_apple": {"name": "Dried star-apple", "icon": 428, "use": "eat", "energy": 130, "heal": 3,
+			"desc": "Five star-apples dried into crisp rings. Keeps for a voyage. +130 energy, 3 hearts."},
+	"dried_sun_fig": {"name": "Dried sun-fig", "icon": 429, "use": "eat", "energy": 150, "heal": 4,
+			"desc": "Five sun-figs dried soft and sticky-sweet. Keeps for a voyage. +150 energy, 4 hearts."},
+	"dried_ion_pepper": {"name": "Ion pepper flakes", "icon": 430, "use": "",
+			"desc": "Five ion peppers dried and crushed. They still crackle on the tongue. Jasper buys every jar."},
 	"honey": {"name": "Wildflower honey", "icon": 410, "use": "eat", "energy": 25, "heal": 1,
 			"desc": "Honey from the garden dome's bees, tasting of every flower under the glass. +25 energy, 1 heart."},
 	"honey_lavender_brioche": {"name": "Honey-lavender brioche", "icon": 411, "use": "eat", "energy": 95, "heal": 3,
@@ -1120,9 +1132,20 @@ const PRESERVER = {
 	"star_tomato": {"n": 1, "makes": "pickled_star_tomato", "mins": 2 * 1440},
 }
 
-# A product of the barrel or the jars (end-of-day summary: Farming; the artisan skill perk counts them).
+const DEHYDRATOR = {
+	"moon_peach": {"n": 5, "makes": "dried_moon_peach", "mins": 1440},
+	"star_apple": {"n": 5, "makes": "dried_star_apple", "mins": 1440},
+	"sun_fig": {"n": 5, "makes": "dried_sun_fig", "mins": 1440},
+	"ion_pepper": {"n": 5, "makes": "dried_ion_pepper", "mins": 1440},
+}
+
+# What each artisan machine makes from what (main.gd _furnace_use kinds "keg", "jar" and "dry").
+static func artisan_table(kind: String) -> Dictionary:
+	return {"keg": FERMENTER, "jar": PRESERVER, "dry": DEHYDRATOR}.get(kind, {})
+
+# A product of the barrel, the jars or the dehydrator (end-of-day summary: Farming; the artisan skill perk counts them).
 static func artisan_good(id: String) -> bool:
-	for table in [FERMENTER, PRESERVER]:
+	for table in [FERMENTER, PRESERVER, DEHYDRATOR]:
 		for k in table:
 			if str(table[k]["makes"]) == id:
 				return true
@@ -1140,6 +1163,7 @@ const RECIPES = [
 	{"makes": "hull_plate", "n": 1, "needs": {"iron_bar": 3}},
 	{"makes": "fermenting_barrel", "n": 1, "needs": {"hardwood": 6, "iron_bar": 2, "resin": 1}, "station": "Manufacturing Hub"},   # 10 Dec
 	{"makes": "preserve_jars", "n": 1, "needs": {"glass_pane": 4, "iron_bar": 2, "copper_bar": 1}, "station": "Manufacturing Hub"},
+	{"makes": "dehydrator", "n": 1, "needs": {"iron_bar": 3, "coil_wire": 1, "glass_pane": 2}, "station": "Manufacturing Hub"},   # 11 Dec
 	{"makes": "coil_wire", "n": 1, "needs": {"copper_bar": 2}},
 	{"makes": "hydro_bed", "n": 1, "needs": {"steel_bar": 2, "coil_wire": 1, "circuit_board": 1}},   # Zachary, 23 Nov: they were too cheap
 	# the Sovereign of Hydro-Flora's first bundle teaches it (24 Nov)

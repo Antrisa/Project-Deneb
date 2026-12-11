@@ -163,6 +163,6 @@ Zachary: "relic quest start cutscene needs some work, and the map here needs red
 
 - **Tidelight's settlers:** the village is there but nobody is out yet ("keeping out of sight, for now"). Next: three or four villagers, the market and the beach bar as shops, and residents visiting on their days off, like Ginger Island.
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
-- **The rewards that only set a flag:** the kiosks (waiting on what they sell), the Tidelight market and beacon.
+- **The rewards that only set a flag:** the Tidelight market and beacon. (The Spaceport kiosks work since 11 Dec: one unattended shop, `shops.gd` "Kiosk", travel goods plus a daily crate of museum stones, seeds and, once you've been, Everlight's goods; `ShopData.KIOSK_*`. They add 0.05 to the hotel's things to do.)
 - **The dry dock's own art** in the Shuttle Bay (a gantry over the old cradle): for now it shows only at Freya's bench.
 - **The Summit's envoys:** the artist's sprites, and portraits if wanted (on the Art Fix List).

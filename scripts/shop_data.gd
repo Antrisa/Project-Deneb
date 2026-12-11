@@ -31,6 +31,8 @@ const VALUE := {
 	"moon_peach": 55, "star_apple": 60, "sun_fig": 75,
 	# the fermenting barrel and the preserve jars (10 Dec): Rusk buys the drinks, Jasper the jellies and pickles
 	"moon_peach_wine": 165, "moon_peach_jelly": 125, "star_apple_cider": 180, "star_apple_jelly": 135, "sun_fig_wine": 225, "sun_fig_jelly": 165, "crater_potato_juice": 54, "pickled_crater_potato": 63, "dust_carrot_juice": 45, "pickled_dust_carrot": 55, "void_onion_juice": 63, "pickled_void_onion": 71, "moon_leek_juice": 90, "pickled_moon_leek": 95, "sky_bean_juice": 63, "pickled_sky_bean": 71, "star_aubergine_juice": 124, "pickled_star_aubergine": 125, "ion_pepper_juice": 86, "pickled_ion_pepper": 91, "star_tomato_juice": 79, "pickled_star_tomato": 85, "moon_ale": 60,
+	# the dehydrator (11 Dec): five in, one out, worth 7.5x one + 25 as in Stardew
+	"dried_moon_peach": 437, "dried_star_apple": 475, "dried_sun_fig": 587, "dried_ion_pepper": 310,
 	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 105, "station_breakfast": 90,
 	# the hotel kitchen (29 Nov): the new vegetables, synth protein from the protein synthesizer, and the French dishes
 	"void_onion": 28, "moon_leek": 40, "dust_carrot": 20, "sky_bean": 28, "star_aubergine": 55, "ion_pepper": 38,   # spread out, 10 Dec: dearer seeds and longer growth pay more
@@ -93,7 +95,7 @@ const BUYS := {
 		"titanium_bar", "hull_plate", "coil_wire", "glass_pane", "refined_silicon", "brick", "magnet", "motor",
 		"precision_lens", "high_density_core", "scrap", "circuit_board", "lithium_cell", "rare_earths", "helium_3", "cobalt_60",
 		"precursor_ore", "precursor_alloy"],
-	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "moon_peach", "star_apple", "sun_fig", "flour", "moon_peach_jelly", "star_apple_jelly", "sun_fig_jelly", "pickled_crater_potato", "pickled_dust_carrot", "pickled_void_onion", "pickled_moon_leek", "pickled_sky_bean", "pickled_star_aubergine", "pickled_ion_pepper", "pickled_star_tomato", "moon_wheat_bread", "crater_potato_mash",
+	"Jasper": ["crater_potato", "moon_wheat", "star_tomato", "nebula_grape", "moon_peach", "star_apple", "sun_fig", "flour", "moon_peach_jelly", "star_apple_jelly", "sun_fig_jelly", "pickled_crater_potato", "pickled_dust_carrot", "pickled_void_onion", "pickled_moon_leek", "pickled_sky_bean", "pickled_star_aubergine", "pickled_ion_pepper", "pickled_star_tomato", "dried_moon_peach", "dried_star_apple", "dried_sun_fig", "dried_ion_pepper", "moon_wheat_bread", "crater_potato_mash",
 		"star_tomato_soup", "mess_hall_stew", "station_breakfast", "void_onion", "moon_leek", "dust_carrot", "sky_bean",
 		"star_aubergine", "ion_pepper", "synth_protein", "croissant", "french_onion_soup", "quiche_aux_poireaux", "ratatouille",
 		"creme_brulee", "cassoulet", "bouillabaisse", "space_bourguignon", "fish_meuniere",
@@ -129,7 +131,9 @@ const STOCK := {
 		["blaster_pack", 60, "blaster"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
 		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
-		["garden_cordial", 50, "later"], ["comet_float", 60, "later"]],
+		# (11 Dec: they waited on "later" for good) the cordial once the garden dome's herbs grow again, the float once
+		# the hotel kitchen's freezer makes ice cream
+		["garden_cordial", 50, "garden_dome"], ["comet_float", 60, "hotel_kitchen"]],
 	"Jasper": [["ration", 12, ""], ["moon_wheat_bread", 48, ""], ["crater_potato_mash", 69, ""],
 		["star_tomato_soup", 100, ""], ["station_breakfast", 135, ""], ["mess_hall_stew", 155, ""],
 		["flour", 25, ""], ["milk_powder", 8, ""],
@@ -189,6 +193,24 @@ const STOCK := {
 		["fish_tank", 650, ""]],
 }
 
+# The Spaceport kiosks (11 Dec). The Chancellor of Hearths' Hearth & Lighting bundle promised them "lit and stocked
+# again", and until now that did nothing. Nobody keeps them: you pay at the till. Travel snacks every day, and a
+# crate of goods from further off that changes each morning (KIOSK_DAILY of KIOSK_CRATE, picked by the day): museum
+# stones at about three times their worth, seeds for when Bram is shut, and once you've been to Everlight, the
+# village's goods at Corvin's and Okko's prices, so you needn't take the shuttle for a jar of resin.
+const KIOSK_TRAVEL := [["ration", 18, ""], ["house_tea", 18, ""], ["spacer_fizz", 40, ""], ["bait", 8, "fishing"],
+	["medpack", 55, ""]]
+const KIOSK_CRATE := [
+	["lunar_agate", 60, ""], ["anorthosite", 55, ""], ["moon_olivine", 75, ""], ["regolith_jasper", 65, ""],
+	["ilmenite", 135, ""], ["spinel", 135, ""], ["moon_opal", 180, ""], ["crater_garnet", 270, ""], ["fire_opal", 255, ""],
+	["geode", 30, ""],
+	["star_tomato_seeds", 80, ""], ["sky_bean_seeds", 55, ""], ["ion_pepper_seeds", 75, ""], ["star_aubergine_seeds", 90, ""],
+	["hardwood", 30, "everlight"], ["resin", 35, "everlight"], ["glow_moss", 25, "everlight"],
+	["sun_lily_seeds", 30, "everlight"], ["ember_aster_seeds", 40, "everlight"], ["duskwood_sapling", 80, "everlight"],
+	["glow_bait", 15, "everlight"], ["firefly_jar", 120, "everlight"],
+]
+const KIOSK_DAILY := 5
+
 # Decorations at Tobbin's (Zachary, 10 Dec: "work on decor sources should be simple to sell most at tobbins"). Every
 # piece of the decoration set (scripts/decor_data.gd) except the one-of-a-kind ones: the six Custodian statues come
 # by letter when a Custodian's bundles are all done (mail_data.gd "statue_<id>"), the Leviathan trophy plinth is
@@ -237,6 +259,7 @@ const TITLES := {
 	"Sesska": "Sesska's weaving", "Ix'ali": "The armoury", "Maren": "The medbay", "Job": "Job's geode bench",
 	"Tobbin": "Tobbin's furniture",
 	"Okko": "Okko's saw shed", "Corvin": "Corvin's stall", "Moro": "Moro's stream bar",
+	"Kiosk": "Spaceport kiosks",
 }
 
 # ---------------------------------------------------------------- tool upgrades (Tikka, Engineering)
@@ -375,6 +398,23 @@ const RING_EFFECTS := {
 	"sunstone_ring": {"mine_energy": 0.25},
 	"sun_garnet_ring": {"hp": 2},
 	"dawn_ring": {"hp": 1, "speed": 0.08, "xp": 0.1},
+	# Sesska's clothes (11 Dec): they did nothing. Each now gives a small bonus through the same keys (main.gd
+	# ring_bonus reads every worn slot), and the Outfit slot's piece shows on you (OUTFIT_LOOK).
+	"knit_cap": {"energy": 15},
+	"woven_scarf": {"gift": 0.1},
+	"work_shirt": {"farm": 0.05, "forage": 0.05},
+	"woven_shawl": {"xp": 0.05},
+	"station_coat": {"energy": 25},
+	"silk_coat": {"speed": 0.05, "energy": 15},
+}
+
+# What the Outfit slot's piece looks like on you (11 Dec): a top from the character screen's art (player_maker.gd
+# NAMES "tops") and its colour, drawn instead of the top you chose while you wear it. [top index, colour]
+const OUTFIT_LOOK := {
+	"work_shirt": [8, "#578d99"],       # Workshirt, teal
+	"woven_shawl": [4, "#7a3f8f"],      # Striped sweater, Sesska's violet
+	"station_coat": [6, "#3f6fb3"],     # Expedition coat, station blue
+	"silk_coat": [6, "#d9d9df"],        # Expedition coat, pale glow-silk
 }
 
 static func value(item: String) -> int:

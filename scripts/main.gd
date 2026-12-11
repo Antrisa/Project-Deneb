@@ -1168,7 +1168,7 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 	match what:
 		"eat":
 			if maker != null:
-				var look: Dictionary = ps.appearance if not ps.appearance.is_empty() else maker.defaults()
+				var look: Dictionary = shown_look(ps.appearance) if not ps.appearance.is_empty() else maker.defaults()
 				fig.play_eating(look, _held_item_picture(str(args[0])))
 		"aim_blaster":
 			fig.aim_blaster(args[0], int(args[1]))
@@ -1319,7 +1319,7 @@ func _make_avatar(ps) -> void:
 	fig.remote = true
 	actors.add_child(fig)
 	if maker != null:
-		var look: Dictionary = ps.appearance if not ps.appearance.is_empty() else maker.defaults()
+		var look: Dictionary = shown_look(ps.appearance) if not ps.appearance.is_empty() else maker.defaults()
 		fig.set_sheet(maker.sheet(look), maker.action_sheet(look))
 	ps.avatar = fig
 
@@ -1529,6 +1529,7 @@ func _ready() -> void:
 	_sync_cradles()
 	_sync_forage()
 	_sync_hotel_wing()
+	_sync_kiosks()
 	_deliver_mail()
 	wreck_sprite.frame = repair_stage
 	_refresh_flats()                 # your quarters as they stand (home expansion, 3 Dec)
@@ -1541,7 +1542,7 @@ func _ready() -> void:
 		if appearance.is_empty():
 			creator.show_for(maker.defaults(), true)
 		else:
-			player.set_sheet(maker.sheet(appearance), maker.action_sheet(appearance))
+			refresh_worn_look()      # your look, with the Outfit slot's piece on (11 Dec)
 	if NetScript.farewell != "":
 		_toast(NetScript.farewell)
 		NetScript.farewell = ""
@@ -3787,6 +3788,8 @@ func _interact(t: Dictionary) -> void:
 	elif kind == "look" and str(t["name"]) == "Gate 2 (sealed)" and _flag("gates") and _flag("storm_ends"):
 		_say("Gate 2", ["The Chancellor's gate is open, and a shuttle waits on the other side: TIDELIGHT, it says on the board. Twenty minutes."],
 			Callable(self, "_shuttle_to").bind("tidelight"), "Board")
+	elif kind == "look" and str(t["name"]) == KIOSK_OPEN:
+		shops.open("Kiosk")         # the Spaceport kiosks, lit by the Chancellor's Hearth & Lighting bundle (11 Dec)
 	elif kind == "look" and str(t["name"]) == "Ward lamp" and _in_everlight():
 		_ward_lamp()
 	elif kind == "look" and str(t["name"]) in ["Precursor crystal", "Empty crystal cradle"] and _custodian_here() != "":
@@ -4014,6 +4017,7 @@ const SHOP_HELLO := {
 	"Okko": "Axes, planks, saplings. Bring me logs and I'll pay fair. Measure four times, cut once.",
 	"Corvin": "[happy] Everything here was made or grown on Everlight. Plans for the furniture, lamps, seeds. And this week's piece from Nightfall, if you're quick.",
 	"Moro": "Tea's hot. Rods, bait. I'll take any fish you bring. Sit if you like.",
+	"Kiosk": "A card by the till: PAY WHAT'S MARKED. THE CRATE CHANGES EVERY MORNING. THANK YOU, TRAVELLER.",
 }
 
 
@@ -7148,6 +7152,7 @@ const BASE_PLACEABLE := {
 	# artisan goods (10 Dec): hold fruit, vegetables or wheat and use them (_furnace_use kinds "keg" and "jar")
 	"fermenting_barrel": {"art": "fermenter", "w": 1, "h": 1, "name": "Fermenting barrel", "station": ""},
 	"preserve_jars": {"art": "preserver", "w": 1, "h": 1, "name": "Preserve jars", "station": ""},
+	"dehydrator": {"art": "dehydrator", "w": 1, "h": 1, "name": "Dehydrator", "station": ""},     # 11 Dec (kind "dry")
 	# furniture to look at (Pip's 8, Nub's 8, Kit's 8): no station, no storage
 	"toy_rocket": {"art": "pip_toy_rocket", "detail_face": "pip_rocket_detail", "w": 1, "h": 1, "name": "Pip's toy rocket", "station": "", "decor": true},
 	"nub_drawing": {"art": "nub_drawing", "detail_face": "Framed", "w": 1, "h": 1, "name": "Nub's drawing", "station": "", "decor": true},   # Nub's 8
@@ -7430,15 +7435,18 @@ func _use_placed(t: Dictionary) -> void:
 	if str(t["item"]) == "bee_hive":
 		_hive_use(key, str(t["area"]), t["pos"])
 		return
-	if str(t["item"]) in ["fermenting_barrel", "preserve_jars"]:
-		var keg: bool = str(t["item"]) == "fermenting_barrel"
-		if machines.has(key) or (ItemData.FERMENTER if keg else ItemData.PRESERVER).has(str(slots[selected])):
-			_furnace_use(key, str(t["area"]), t["pos"], "keg" if keg else "jar")
-		elif keg and str(slots[selected]) == "nebula_grape":
+	if str(t["item"]) in ["fermenting_barrel", "preserve_jars", "dehydrator"]:
+		var kind: String = {"fermenting_barrel": "keg", "preserve_jars": "jar"}.get(str(t["item"]), "dry")
+		# (11 Dec) silver and gold crops go in too: the table is by the plain crop
+		var held_base: String = ItemData.base_of(str(slots[selected]))
+		if machines.has(key) or ItemData.artisan_table(kind).has(held_base):
+			_furnace_use(key, str(t["area"]), t["pos"], kind)
+		elif kind == "keg" and held_base == "nebula_grape":
 			_say("Fermenting barrel", ["Nebula grapes want Rusk's cask, and Rusk's patience. Take them to him."])
 		else:
-			_say(str(spec["name"]), ["Empty. Hold fruit and use it for wine, a vegetable for juice, or moon wheat for ale." if keg
-					else "Empty jars. Hold fruit and use them for jelly, or a vegetable for pickles."],
+			_say(str(spec["name"]), [{"keg": "Empty. Hold fruit and use it for wine, a vegetable for juice, or moon wheat for ale.",
+					"jar": "Empty jars. Hold fruit and use them for jelly, or a vegetable for pickles.",
+					"dry": "Empty trays. Hold five of a fruit, or five ion peppers, and use it: they're dried by morning."}[kind]],
 					Callable(self, "_pick_up").bind(key), "Pick it up")
 		return
 	if str(t["item"]) == "protein_synthesizer":
@@ -7995,7 +8003,7 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 		if left > 0.0:
 			sfx("deny")
 			var mins := int(ceil(left))
-			_toast("%s %s: %s left" % ["Making" if synth or kind in ["keg", "jar"] else "Cooking", _item_name(str(m["makes"])).to_lower(),
+			_toast("%s %s: %s left" % ["Making" if synth or kind in ["keg", "jar", "dry"] else "Cooking", _item_name(str(m["makes"])).to_lower(),
 					("%d min" % mins) if mins < 60 else (("%dh %02dm" % [mins / 60, mins % 60]) if mins < 1440 \
 					else ("%d days %dh" % [mins / 1440, (mins % 1440) / 60]))])
 			return
@@ -8012,15 +8020,16 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 			sfx("quest")
 		_furnace_look(key)
 		return
-	var artisan: bool = kind in ["keg", "jar"]
+	var artisan: bool = kind in ["keg", "jar", "dry"]
 	var table: Dictionary = ItemData.SYNTHESIZER if synth else ItemData.FURNACE
-	if artisan:
-		table = ItemData.FERMENTER if kind == "keg" else ItemData.PRESERVER
 	var in_hand: String = slots[selected]
+	if artisan:
+		table = ItemData.artisan_table(kind)
+		in_hand = ItemData.base_of(in_hand)   # silver and gold crops count as the crop (plainest go in first)
 	if not table.has(in_hand):
 		sfx("deny")
-		_toast("Hold glow plankton to load the synthesizer" if synth else ("Hold fruit or vegetables to fill it" if artisan \
-				else "Hold ore, stone, sand or salts to load the furnace"))
+		_toast("Hold glow plankton to load the synthesizer" if synth else (("Hold five of a fruit, or five ion peppers" if kind == "dry"
+				else "Hold fruit or vegetables to fill it") if artisan else "Hold ore, stone, sand or salts to load the furnace"))
 		return
 	var r: Dictionary = table[in_hand]
 	var needs := {in_hand: int(r["n"])}
@@ -8931,6 +8940,20 @@ func _sync_station() -> void:
 		wreck_props.remove_at(i)
 
 
+# The Spaceport kiosks (11 Dec): empty until the Chancellor's Hearth & Lighting bundle sets "kiosks", then each one
+# is a till for the same shop (shops.gd "Kiosk", ShopData.KIOSK_TRAVEL and KIOSK_CRATE).
+const KIOSK_SHUT := "Empty kiosk"
+const KIOSK_OPEN := "Spaceport kiosk"
+
+
+func _sync_kiosks() -> void:
+	var lit: bool = _flag("kiosks")
+	for t in things:
+		if str(t.get("name", "")) in [KIOSK_SHUT, KIOSK_OPEN]:
+			t["name"] = KIOSK_OPEN if lit else KIOSK_SHUT
+			t["hint"] = "Shop" if lit else "Look"
+
+
 # The hotel's east guest wing (30 Nov, Zachary: "Seal the east wing until then"): crates and a warning sign across
 # its doorway, its doorway solid, and nothing built in it, until the Chancellor of Hearths' Structural Framing
 # bundle sets the story flag hotel_wing. Its rooms don't count as guest rooms until then (hotel.gd _in_wings).
@@ -9780,7 +9803,7 @@ func _eat(item: String) -> void:
 	# Food is eaten with the Stardew-style animation (player.play_eating); the medpack is held up instead.
 	var animated := false
 	if gives_energy > 0 and creator != null and item != "xeno_salve":     # the salve is held up, like a medpack
-		animated = player.play_eating(appearance if not appearance.is_empty() else maker.defaults(), _held_item_picture(item))
+		animated = player.play_eating(shown_look(worn_look()) if not appearance.is_empty() else maker.defaults(), _held_item_picture(item))
 		if animated:
 			player_did("eat", [item], 0)
 	if not animated:
@@ -10010,8 +10033,44 @@ func _open_wardrobe() -> void:
 # Called by the character screen when the player is happy with their look.
 func set_appearance(look: Dictionary) -> void:
 	appearance = maker.tidy(look)
-	player.set_sheet(maker.sheet(appearance), maker.action_sheet(appearance))
 	_save_game()
+	refresh_worn_look()
+
+
+# What you look like now (11 Dec): the look you chose, with the Outfit slot's piece (ShopData.OUTFIT_LOOK) drawn
+# instead of your own top while you wear it. Your chosen look stays as it is underneath.
+# The outfit rides along as "worn_tops"/"worn_topColor", so a co-op partner's game can draw it (shown_look) without
+# it ever replacing the top saved as your choice.
+func worn_look() -> Dictionary:
+	if appearance.is_empty():
+		return appearance
+	var look: Dictionary = appearance.duplicate()
+	var outfit: String = str(shops.wearing.get("outfit", "")) if shops != null else ""
+	var fit: Array = ShopData.OUTFIT_LOOK.get(outfit, [])
+	if not fit.is_empty():
+		look["worn_tops"] = int(fit[0])
+		look["worn_topColor"] = str(fit[1])
+	return look
+
+
+# A look as it's drawn: the worn outfit, if any, in place of the chosen top.
+static func shown_look(look: Dictionary) -> Dictionary:
+	if not look.has("worn_tops"):
+		return look
+	var out: Dictionary = look.duplicate()
+	out["tops"] = int(out["worn_tops"])
+	out["topColor"] = str(out.get("worn_topColor", out.get("topColor", "")))
+	out.erase("worn_tops")
+	out.erase("worn_topColor")
+	return out
+
+
+# Draws you as worn_look() says, and shows a co-op partner the same.
+func refresh_worn_look() -> void:
+	if maker == null or appearance.is_empty():
+		return
+	var look: Dictionary = shown_look(worn_look())
+	player.set_sheet(maker.sheet(look), maker.action_sheet(look))
 	if link != null:
 		link.send_look()
 	# A new game: the prologue plays once you have a face (scripts/story_scenes.gd "prologue", 24 Nov).
@@ -13770,6 +13829,9 @@ func _custodian_fix(what: String) -> void:
 			story_flags["storm_ends"] = true
 			send_mail("sara_tidelight", 0)
 			_sync_cradles()
+		"kiosks":
+			story_flags["kiosks"] = true          # the Spaceport's kiosks open (11 Dec: the flag did nothing before)
+			_sync_kiosks()
 		"hotel_wing":
 			story_flags["hotel_wing"] = true      # the hotel's east guest wing opens (30 Nov)
 			_sync_hotel_wing()

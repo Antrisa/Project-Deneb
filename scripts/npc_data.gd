@@ -753,6 +753,7 @@ const LOOKS = {
 	"Broken agri dome": ["Cracked panels, dry soil, dead machines. It was built to feed a garrison.", "With glass and water this could feed the whole Landing."],
 	"Old bunks": ["Rows of bunks for soldiers who never came. Clear out the rubble and these would be guest rooms."],
 	"Library shelves": ["Field manuals, mostly. Someone has added cookbooks, a few novels and a children's atlas of Earth."],
+	"Empty kiosk": ["Shutters down, no power. A faded sign above the till: TRAVEL GOODS. Someone has left a pen on the counter."],
 	"Landing pad": ["Through the airlock window: painted lines on bare rock, for a spaceport that was never finished.", "One day ships will set down there."],
 	# Your apartment (tools/residences.py aptPlayer) and the hotel's manager's suite, 23 Nov. Claude's placeholder lines.
 	"Writing desk": ["A plain desk with a cup of pens that all still work.", "Someone scratched a row of tally marks into the corner, a long time ago, and then stopped."],

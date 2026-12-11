@@ -19,7 +19,8 @@ extends Node
 #     moods move the hotel's star rating (MOOD_RATING). The pay goes in the day's account as "Hotel guests", and the
 #     day summary shows the moods and the rating (datapad recap).
 #   - Things to do (stage 4, 30 Nov) is activity_stars(): the lounge's furniture (up to 0.4) and the station's places a
-#     guest can enjoy (up to 0.6: Rusk's bar, the hot springs, the museum, the garden dome, Everlight Falls).
+#     guest can enjoy (up to 0.65: Rusk's bar, the hot springs, the museum, the garden dome, the Spaceport kiosks,
+#     Everlight Falls; the whole is capped at 1).
 # Stage 3 (29 Nov): lunch. Zachary: "you select a recipe in the kitchen and it will tell you how many guests are
 # coming and how many ingredients you need."
 #   - The stoves in the hotel kitchen open the Kitchen page (kitchen_tabs): every dish you know how to cook
@@ -458,7 +459,7 @@ func lounge_stars() -> float:
 	return minf(LOUNGE_MAX, lounge_points() / LOUNGE_FULL * LOUNGE_MAX)
 
 
-# The places on the station a guest can enjoy: [name, stars, open, how it opens or what's there]. Up to 0.6 in all.
+# The places on the station a guest can enjoy: [name, stars, open, how it opens or what's there]. Up to 0.65 in all.
 # Rusk's bar is there from the start; the rest open as the story and the station's repairs go on.
 func station_fun() -> Array:
 	var relics: int = world.museum_gifts.size() + world.aquarium_fish.size()     # the aquarium wall's fish count too (10 Dec)
@@ -470,6 +471,8 @@ func station_fun() -> Array:
 			"%d piece%s and fish on show (0.01 each, up to 15)" % [relics, "" if relics == 1 else "s"]],
 		["The garden dome", 0.1, world._flag("east_dome"),
 			"Open" if world._flag("east_dome") else "The Harbinger's blast brings the sea to it"],
+		["The Spaceport kiosks", 0.05, world._flag("kiosks"),         # (11 Dec) lit by the Chancellor's Hearth bundle
+			"Open" if world._flag("kiosks") else "The Chancellor of Hearths can light them"],
 		["Everlight Falls", 0.1, world._flag("gates") and world._flag("storm_ends"),
 			"By shuttle from Gate 2" if world._flag("gates") and world._flag("storm_ends") else "The shuttle at Gate 2 opens later in the story"],
 	]
@@ -794,7 +797,7 @@ func desk_tabs() -> Array:
 			_arrival_text(), "", []],
 		["hotel_wall", "How rooms are graded (2.5 stars)", "Size up to 0.5, comfort up to 1, decoration up to 1", "", []],
 		["potted_plant", "A guest's day (5 stars)", "Room 2.5, lunch 1.5, things to do 1", "", []],
-		["guest_armchair", "Things to do", "Lounge %.2f of %.1f, the station %.2f of 0.6" % [lounge_stars(), LOUNGE_MAX,
+		["guest_armchair", "Things to do", "Lounge %.2f of %.1f, the station %.2f of 0.65" % [lounge_stars(), LOUNGE_MAX,
 			activity_stars() - lounge_stars()], "", [], [activity_stars(), 1]],
 		["ration" if lunch_dish == "" else lunch_dish, "Lunch: " + ("ration packs" if lunch_dish == "" else _item_name(lunch_dish).to_lower()),
 			"Pick it at a stove in the hotel kitchen, and stock the pantry", "", [], [lunch_score(lunch_dish), 2]],
