@@ -1530,7 +1530,7 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 # Each is [pose, face, sound]: pose laugh (a hand to the mouth), cover (a hand over the eyes) or shrug (palms up);
 # face laugh, gasp, happy or sad; sound laugh, gasp or hmph (their own: gt_<sound>_<dealer>). "" for none.
 # Animated dealers (11 Dec, Zachary's Sorrel pack: "i dont want them changed at all"): a sheet of 128 x 128 cells,
-# one row per clip, placed at (169, 21) in the 466-wide scene, drawn over the table. These replace the old layered
+# one row per clip, centred at x 233 (128 wide at 169, 21; 192 wide at 137, 21) in the 466-wide scene, drawn over the table. These replace the old layered
 # dealer (wings, face pieces, arms) whenever art/arcade/dealers/<id>/table.png exists.
 const SHEET_CLIPS := {   # name: [row, loops, seconds per frame] (from the pack timing.json)
 	"idle": [0, true, [0.65, 0.27, 0.31, 0.23, 0.26, 0.1, 0.09, 0.09, 0.1, 0.76, 0.06, 0.1, 0.06, 0.43]],
@@ -4885,8 +4885,9 @@ func draw(area: Rect2) -> void:
 			var so := Vector2(off.x if (clock - house_bust_at < 0.5 or twitch_t > 0.0) else 0.0, (2.0 if dip_t > 0.0 else 0.0) + roundf(12.0 * (1.0 - fade) * (1.0 - fade)))
 			cv.draw_texture_rect(parts["table"], felt, false)
 			var cell := _sheet_cell()
-			cv.draw_texture_rect_region(sheet, Rect2(felt.position + Vector2(169, 21) * kx + so, Vector2(128, 128) * kx),
-				Rect2(cell.x * 128, cell.y * 128, 128, 128), tint)
+			var cw := float(sheet.get_width() / 16)        # 128 wide, or 192 for the wide-winged (Puck, the Moth Queen)
+			cv.draw_texture_rect_region(sheet, Rect2(felt.position + Vector2(233.0 - cw / 2.0, 21) * kx + so, Vector2(cw, 128) * kx),
+				Rect2(cell.x * cw, cell.y * 128, cw, 128), tint)
 			_draw_qfx(false)
 			_fireflies(felt)
 		else:
