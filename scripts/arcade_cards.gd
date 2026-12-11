@@ -4596,7 +4596,7 @@ func draw(area: Rect2) -> void:
 			var id := str(powers[i])
 			var lent: bool = i > 0 or trick == ""
 			var short := str(TRICK_SHORT.get(id, DEALERS[id][0])).split(" (")[0]
-			_trick_tile(Rect2(felt.position.x + 6 + i * 28, felt.position.y + 15, 25, 25), id,
+			_trick_tile(Rect2(felt.position + Vector2(6, 15) + _tile_step(i), Vector2(25, 25)), id,
 				short + ("  (borrowed from %s)" % DEALERS[id][0] if lent else ""), str(DEALERS[id][1]), Color("#e889b8") if lent else host.GOLD)
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
@@ -5530,6 +5530,11 @@ func _book_found() -> int:
 	return n
 
 
+# Where the nth power tile goes: five to a row, so they never reach the dealer's picture (Zachary, 11 Dec).
+func _tile_step(n: int) -> Vector2:
+	return Vector2((n % 5) * 28, (n / 5) * 28)
+
+
 # One of the dealer's powers as a little framed portrait of the dealer it comes from: gold for her own trick, rose
 # for a borrowed one. Hover it for the whole rule.
 func _trick_tile(r: Rect2, id: String, title: String, body: String, edge: Color) -> void:
@@ -5988,7 +5993,7 @@ func _draw_queen_bar(felt: Rect2) -> void:
 	for k in range(1, queen_phase + 1):
 		var pic := str(QUEEN_TRICKS.get(k, "shadow_queen" if k == SHADOW_AT else "queen"))
 		var gilded := k < SHADOW_AT
-		_trick_tile(Rect2(felt.position.x + 6 + n * 28, felt.position.y + 23, 25, 25), pic, str(QUEEN_TAGS[k]).capitalize(),
+		_trick_tile(Rect2(felt.position + Vector2(6, 23) + _tile_step(n), Vector2(25, 25)), pic, str(QUEEN_TAGS[k]).capitalize(),
 			str(QUEEN_POWERS[k]), host.GOLD if gilded else Color("#d070ff"))
 		n += 1
 
