@@ -50,25 +50,25 @@ const SPELLS := {
 }
 # id: [name, what it does, price, is it a bargain]
 const PATRONS := {
-	"magpie": ["Magpie", "+1 gold for each shadow card in a winning hand.", 6, false],
-	"hare": ["Spring Hare", "+1 gold for each Spring card in a winning hand.", 5, false],
-	"bee": ["Summer Bee", "A twenty-one on the deal pays double.", 5, false],
+	"magpie": ["Magpie", "Each shadow card in a winning hand pays the low bet again.", 6, false],
+	"hare": ["Spring Hare", "Each Spring card in a winning hand adds x0.5 to the win.", 6, false],
+	"bee": ["Summer Bee", "Every twenty-one on the deal adds x0.5 to all your wins for the rest of the run.", 6, false],
 	"fox": ["Autumn Fox", "Ties count as wins.", 7, false],
 	"owl": ["Winter Owl", "Your first lost game each round costs nothing.", 6, false],
-	"moth": ["Moth", "You bust over 22, not 21.", 8, false],
+	"moth": ["Moth", "You bust one higher: over 22, not 21.", 8, false],
 	"firefly": ["Firefly", "The dealer's hidden card is face up.", 8, false],
-	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 5).", 6, false],
+	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 100).", 6, false],
 	"toad": ["Toad", "Five cards (not counting shadows) without busting: your hand counts as 20.", 6, false],
 	"spider": ["Spider", "Every spell has one more cast each round.", 7, false],
 	"wren": ["Wren", "You can double on any number of cards.", 5, false],
-	"mouse": ["Mouse", "Lost games cost 1 gold less.", 5, false],
-	"dragonfly": ["Dragonfly", "Winning on exactly 21 pays 3 gold more.", 6, false],
+	"mouse": ["Mouse", "Lost games cost 10% less.", 5, false],
+	"dragonfly": ["Dragonfly", "Winning on exactly 21 pays x3.", 7, false],
 	"thorn": ["Thorn Sprite", "Wins pay double. Busts cost double.", 6, true],
-	"wisp": ["Will-o'-Wisp", "Wins pay 2 gold more. All the dealer's cards are face down.", 5, true],
+	"wisp": ["Will-o'-Wisp", "Wins pay x3. All the dealer's cards are face down.", 7, true],
 	"banshee": ["Banshee", "Shadow cards count double their minus.", 4, true],
-	"kelpie": ["Kelpie", "You bust over 23. The dealer isn't held to 17: she plays freely.", 6, true],
+	"kelpie": ["Kelpie", "You bust two higher: over 23, not 21. The dealer isn't held to 17: she plays freely.", 6, true],
 	"pixie": ["Pixie Thief", "+3 gold at the start of each round. Lost games cost 1 more.", 5, true],
-	"redcap": ["Redcap", "Doubled wins pay triple. Doubling costs 1 gold.", 5, true],
+	"redcap": ["Redcap", "Doubled wins pay triple. Doubling costs 10% more.", 5, true],
 	"crow": ["Crow", "Once a round, a lost wager is given back.", 5, false],
 	"hobgoblin": ["Hobgoblin", "Wagers pay double. Wagers cost double.", 5, true],
 	# 9 Dec, with the dearer rerolls (Zachary: "a few easy patreons for free re rolls or cheaper re rolls"). Claude's names.
@@ -370,6 +370,7 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # a free slot; click it in the market or between games to use it on your deck as before, or during your turn, then a
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
+var bee_stacks := 0             # the Summer Bee: twenty-ones on the deal so far this run
 var moon_run := 0               # the Moon Hare: wins in a row
 var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
 var held: Array = []
@@ -556,6 +557,7 @@ func _fresh_run() -> void:
 	pile.clear()
 	house.clear()
 	moon_run = 0
+	bee_stacks = 0
 	pool_at = -1
 	games_played = 0
 	peak_gold = START_GOLD
@@ -1559,7 +1561,9 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 	if how == "win":
 		var base: int = stake
 		if natural:
-			base = ceili(stake * (1.5 + 0.5 * _n("bee")))
+			base = ceili(stake * 1.5)
+			if has("bee"):
+				bee_stacks += _n("bee")      # the Summer Bee grows (Zachary, 11 Dec sheet)
 		if why == MINUS_21:
 			base = stake * 3
 			flash = 0.3
@@ -1587,7 +1591,36 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if why == MINUS_21:
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": ""})
 		elif natural:
-			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(1.5 + 0.5 * _n("bee")), "sum": base, "patron": "bee" if has("bee") else ""})
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x1.5", "sum": base, "patron": ""})
+		# Zachary's balance sheet (11 Dec): the flat-gold patrons became multipliers, so they keep up late in the run
+		var sp := 0
+		var sh := 0
+		for c in mine:
+			if not bool(c["star"]):
+				if int(c["suit"]) == 0:
+					sp += 1
+				if bool(c["neg"]):
+					sh += 1
+		if has("hare") and sp > 0:
+			var hm2 := 1.0 + 0.5 * sp * _n("hare")
+			base = ceili(base * hm2)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(hm2, 0.1)), "sum": base, "patron": "hare"})
+		if has("bee") and bee_stacks > 0:
+			var bm := 1.0 + 0.5 * bee_stacks
+			base = ceili(base * bm)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(bm, 0.1)), "sum": base, "patron": "bee"})
+		if has("dragonfly") and _my_total() == 21:
+			for k in _n("dragonfly"):
+				base *= 3
+				_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": "dragonfly", "seat": _seats_for("dragonfly")[mini(k, _seats_for("dragonfly").size() - 1)]})
+		if has("wisp"):
+			for k in _n("wisp"):
+				base *= 3
+				_tally_add({"wait": 0.5, "do": "mult", "text": "x3", "sum": base, "patron": "wisp", "seat": _seats_for("wisp")[mini(k, _seats_for("wisp").size() - 1)]})
+		if has("magpie") and sh > 0:
+			var mg: int = sh * _n("magpie") * maxi(1, int(_bets()[0]))
+			base += mg
+			_tally_add({"wait": 0.5, "do": "add", "text": "+%d" % mg, "sum": base, "patron": "magpie"})
 		var reds := _seats_for("redcap")
 		for k in (_n("redcap") if doubled else 0):
 			base = ceili(base * 1.5)
@@ -1618,12 +1651,6 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			var who := ""
 			if bool(c["gilt"]):
 				got += 2
-			if has("magpie") and bool(c["neg"]) and not bool(c["star"]):
-				got += _n("magpie")
-				who = "magpie"
-			if has("hare") and int(c["suit"]) == 0 and not bool(c["star"]):
-				got += _n("hare")
-				who = "hare" if who == "" else who
 			if int(c.get("bloom", 0)) > 0:   # a bloom pays, and grows
 				got += int(c["bloom"])
 				_grow_bloom(c)
@@ -1631,12 +1658,6 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 				bonus += got
 				_tally_add({"wait": 0.32, "do": "add", "card": int(c["id"]), "at": spots[k], "text": "+%d" % got,
 					"sum": base + bonus, "patron": who, "fx": "bloom" if int(c.get("bloom", 0)) > 0 else ("gilt" if bool(c["gilt"]) else "")})
-		if has("dragonfly") and _my_total() == 21:
-			bonus += 3 * _n("dragonfly")
-			_tally_add({"wait": 0.38, "do": "add", "patron": "dragonfly", "text": "+%d" % (3 * _n("dragonfly")), "sum": base + bonus})
-		if has("wisp"):
-			bonus += 2 * _n("wisp")
-			_tally_add({"wait": 0.38, "do": "add", "patron": "wisp", "text": "+%d" % (2 * _n("wisp")), "sum": base + bonus})
 		for k in mine.size():
 			var c: Dictionary = mine[k]
 			if bool(c.get("clover", false)) and rng.randf() < 0.25:     # Four-Leaf: 1 in 4 for +6
@@ -1663,7 +1684,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		if _shadow():
 			cost *= 2
 		if has("mouse"):
-			cost = maxi(1, cost - _n("mouse"))
+			cost = maxi(1, ceili(cost * pow(0.9, _n("mouse"))))
 			_chimes(["mouse"], 0.2)
 		if has("pixie"):
 			cost += _n("pixie")
@@ -2782,9 +2803,14 @@ func _stand() -> void:
 	queue.append([0.6, "reveal"])         # a breath before her card turns
 
 
+# The Redcap's fee for doubling: a tenth of the bet, at least 1 (each copy).
+func _redcap_fee() -> int:
+	return maxi(1, ceili(stake * 0.1)) * _n("redcap") if has("redcap") else 0
+
+
 func _can_double() -> bool:
 	return phase == "turn" and _my_total() <= _limit() and (mine.size() == 2 or has("wren")) and not doubled and (not _trick("winter_king") or actions > 0) \
-		and gold >= stake * 2 + _other_stake() + _n("redcap")
+		and gold >= stake * 2 + _other_stake() + _redcap_fee()
 
 
 # What the other hands of a split have riding on them.
@@ -2834,7 +2860,7 @@ func _double() -> void:
 		return
 	_act()
 	if has("redcap"):
-		gold -= _n("redcap")
+		gold -= _redcap_fee()
 	stake *= 2
 	doubled = true
 	host.sfx("gt_op_double", 1.0, -2.0)
@@ -3317,7 +3343,7 @@ func _enter_shop() -> void:
 	rounds_done += 1
 	beaten.append(_name())
 	if has("squirrel"):
-		gold += mini(5, int(gold / 5.0)) * _n("squirrel")
+		gold += mini(100, int(gold / 5.0)) * _n("squirrel")
 		_chimes(["squirrel"], 0.6)
 	rerolls = 0
 	sell_what = ""
