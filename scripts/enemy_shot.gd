@@ -13,7 +13,7 @@ const KINDS := {
 var world                        # main.gd
 var area := ""
 var kind := "glob"
-var damage := 2
+var damage := 20       # health points (11 Dec)
 var dir := Vector2.RIGHT
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO

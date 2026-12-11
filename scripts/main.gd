@@ -77,7 +77,8 @@ const EnemyShotScript = preload("res://scripts/enemy_shot.gd")      # the Glare'
 # that have enchantments", and "the tresure room before the boss you get the first blaster pistol"; then "no
 # scripted loot, boots, chest, ring, blaster"): an empty floor with a Navy survey cache and the shaft already open.
 const TREASURE := {10: "survey_boots", 20: "survey_armour", 30: "leech_ring", 40: "blaster"}
-const LEECH_EVERY := 5             # the Leech ring mends a heart every fifth creature you beat
+const LEECH_EVERY := 5             # the Leech ring mends LEECH_HEAL health every fifth creature you beat
+const LEECH_HEAL := 10
 const BLASTER_EVERY := 0.28        # seconds between shots
 # Floor 45's tide pools, where the Leviathan's tentacles come up (top-left tiles of 2 x 2), and where it surfaces.
 const TIDE_POOLS := [Vector2i(9, 12), Vector2i(18, 6), Vector2i(19, 19), Vector2i(12, 27)]
@@ -135,7 +136,7 @@ const REPAIRS := [
 const SLOT_COUNT := 24             # inventory slots; the first 8 are the hotbar
 
 # What things sell for, who buys them and what the shops stock: scripts/shop_data.gd (23 Nov).
-const MAX_HP := 10
+const MAX_HP := 100                # health points (11 Dec, Z: "change health from 10 to somthing like 100"; was 10 hearts)
 const WEAPON_DAMAGE := 2
 const TUNNEL_GOAL := 6             # creatures Job asks you to clear out of the north tunnels
 const MAX_ENERGY := 270            # Stardew-style energy: cuts cost it, food tops it up, sleep refills it
@@ -390,8 +391,8 @@ const CAV_MOBS := {"rock": ["bug", "lizard", "echo_bat"], "lush": ["spore_crawle
 	# the Glare's three bands (9 Dec; scripts/enemy.gd has what each one does)
 	"flats": ["glass_beetle", "glass_beetle", "sun_skimmer", "mirage"], "canyons": ["cinder_hound", "slag_spitter", "slag_spitter", "ember_swarm"],
 	"anchor": ["sentinel", "lens_drone", "lens_drone", "shard_mite", "shard_mite"]}
-const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 1, 1.3], "steam": [3.5, 2, 1.6],   # creature health x, extra bite, size
-	"flats": [1.25, 1, 1.0], "canyons": [1.5, 1, 1.0], "anchor": [1.75, 2, 1.0]}   # (the Glare's: and a fiftieth more health a leg)
+const CAV_POWER := {"rock": [1.0, 0, 1.0], "lush": [2.0, 10, 1.3], "steam": [3.5, 20, 1.6],   # creature health x, extra bite (health points), size
+	"flats": [1.25, 10, 1.0], "canyons": [1.5, 10, 1.0], "anchor": [1.75, 20, 1.0]}   # (the Glare's: and a fiftieth more health a leg)
 # The Glare (9 Dec; tools/sunward.py; docs: echo-landing-sunward-dungeon): Tidelight's day side, through the sunward
 # waystone at Everlight's west edge. Its legs are cavern floors SUN_BASE + leg (legs 1-24, and 25, the heart), so
 # the caverns' floor code serves both: a random map from the band's pack, rocks and veins and creatures scattered
@@ -4808,6 +4809,8 @@ func _arrive_run(i: int) -> void:
 
 func _run_event(kind: String, zone: String, ring: int) -> void:
 	var skip: Array = space_quests.keys() + space_quests_done      # no lead for a chain under way or done
+	if _flag("lexicon_src_space"):
+		skip.append("lexicon_derelict")       # the Precursor derelict (11 Dec) comes up once you have its shard
 	var id: String = ShipRuns.pick_event(kind, zone, ring, run_used, run_rng, skip)
 	if id == "" and kind == "distress":
 		id = ShipRuns.pick_event("beacon", zone, ring, run_used, run_rng, skip)
@@ -5890,6 +5893,10 @@ func apply_space_effects(effects: Array) -> Dictionary:
 				gains.append(["Relic: %s (for Tar'Besh's museum)" % item_name, note])
 			else:
 				gains.append(["%s%d %s" % ["+" if n >= 0 else "", n, item_name], good if n >= 0 else bad])
+		elif t.begins_with("lexicon: "):
+			# a Lexicon shard from a space event, once (11 Dec: the Precursor derelict)
+			if lexicon_grant(t.trim_prefix("lexicon: ").strip_edges()):
+				gains.append(["+1 Lexicon shard", note])
 		elif t.begins_with("fight: "):
 			fight = t.trim_prefix("fight: ").strip_edges()
 			gains.append(["They attack!", bad])
@@ -8692,7 +8699,106 @@ const WELL_FED_ENERGY := 30
 
 
 func _max_energy() -> int:
-	return MAX_ENERGY + (WELL_FED_ENERGY if _flag("perk_well_fed") else 0) + int(ring_bonus("energy"))
+	return MAX_ENERGY + (WELL_FED_ENERGY if _flag("perk_well_fed") else 0) + int(ring_bonus("energy")) \
+			+ lexicon_count() * LEXICON_ENERGY + bundle_energy()      # Lexicon shards and Custodian bundles (11 Dec)
+
+
+# ---------------------------------------------------------------- growing your health and energy (11 Dec)
+# Z, 11 Dec: "ways to increase max health and energy via perks, and instead of like stardews stardrops i think we
+# need somthing precursor themed to enchance your power, and everytime you complete a precursor bundle mayhaps you
+# also increase health and energy". On top of the perks, rings and Combat levels above:
+#   - Lexicon shards (ItemData "lexicon_shard"): seven, one from each of LEXICON_SOURCES. Using one wakes more of the
+#     Precursor Lexicon the Mother-Drone left in your head: LEXICON_ENERGY more max energy, for good, and a full bar.
+#     Each player's own (story flags "lexicon_used_N" and "lexicon_src_<source>", OWN_FLAGS).
+#   - Every finished Custodian bundle: BUNDLE_ENERGY more max energy. Every Custodian with all three done: CUSTODIAN_HP
+#     more max health.
+# Energy goes 270 -> ~535 with everything (Stardew: 270 -> 508), health 100 -> 160 before perks. The HUD bars grow
+# with it (datapad.gd _hud, Z picked "grow both bars").
+const LEXICON_ENERGY := 25
+const LEXICON_SOURCES := ["leviathan", "museum", "derby", "gloaming", "spouse", "custodians", "space"]
+const BUNDLE_ENERGY := 5
+const CUSTODIAN_HP := 10
+const SPOUSE_LEXICON_DAYS := 7        # your spouse gives theirs once you've been married a week
+# What the Lexicon says as each shard wakes it (Claude's lines; the Mother-Drone's words were "Tend the small worlds").
+const LEXICON_LINES := [
+	"The shard dissolves into light. Something old unfolds behind your eyes: \"Tend the small worlds.\" You feel steadier.",
+	"A second voice joins the first, too deep to hear. You understand one word of it: \"Endure.\"",
+	"Patterns flicker past: orbits, roots, the slow turning of moons. Your breath comes easier.",
+	"The Lexicon hums like a struck bell. For a moment you can feel every heartbeat on the station.",
+	"A memory that isn't yours: a sky full of weavers, mending the dark between stars.",
+	"The light settles into your bones. You could walk for days.",
+	"The last of it wakes. It doesn't speak. It simply stays, warm, like a hand on your shoulder.",
+]
+
+
+func lexicon_count() -> int:
+	var n := 0
+	for i in LEXICON_SOURCES.size():
+		if _flag("lexicon_used_%d" % (i + 1)):
+			n += 1
+	return n
+
+
+func bundle_energy() -> int:
+	var n := 0
+	for key in bundles_done:
+		if not _bundle(str(key)).is_empty():
+			n += 1
+	return n * BUNDLE_ENERGY
+
+
+func custodian_hearts() -> int:
+	var n := 0
+	for cid in CustodianData.ORDER:
+		if custodian_complete(str(cid)):
+			n += 1
+	return n * CUSTODIAN_HP
+
+
+# A source hands over its shard, once (per player). False if this source already gave one.
+func lexicon_grant(source: String) -> bool:
+	if _flag("lexicon_src_" + source):
+		return false
+	story_flags["lexicon_src_" + source] = true
+	_give("lexicon_shard", 1)
+	return true
+
+
+# A letter that brings a source's shard (the museum, the Sanctum, the Gloaming Table), once.
+func _lexicon_mail(source: String, letter: String) -> void:
+	if _flag("lexicon_src_" + source):
+		return
+	story_flags["lexicon_src_" + source] = true
+	send_mail(letter, 1)
+
+
+# Each morning: the sources that write to you.
+func _lexicon_morning() -> void:
+	var all_done := true
+	for cid in CustodianData.ORDER:
+		if not custodian_complete(str(cid)):
+			all_done = false
+	if all_done:
+		_lexicon_mail("custodians", "lexicon_sanctum")
+	if int((community_game.best if community_game != null else arcade_best).get("cards_wins", 0)) > 0:
+		_lexicon_mail("gloaming", "lexicon_gloaming")
+
+
+func _absorb_lexicon() -> void:
+	var n: int = lexicon_count()
+	if n >= LEXICON_SOURCES.size():
+		_toast("The Lexicon is as awake as it can be.")
+		return
+	_give("lexicon_shard", -1)
+	story_flags["lexicon_used_%d" % (n + 1)] = true
+	max_energy = _max_energy()
+	energy = max_energy
+	sfx("quest")
+	player.show_tool(_item_icon("lexicon_shard"))
+	_flash(player.global_position + Vector2(0, -12), Color(0.72, 0.5, 1.0, 0.9), 28.0)
+	_toast("Max energy +%d (%d)" % [LEXICON_ENERGY, max_energy])
+	_say("The Lexicon", [str(LEXICON_LINES[mini(n, LEXICON_LINES.size() - 1)]),
+		"(Max energy +%d. Lexicon shards: %d of %d.)" % [LEXICON_ENERGY, n + 1, LEXICON_SOURCES.size()]])
 
 
 # The crafted rings' effects (10 Dec, ShopData.RING_EFFECTS): the sum of `key` over the two Ring slots.
@@ -8704,14 +8810,15 @@ func ring_bonus(key: String) -> float:
 	return total
 
 
-# Quill's 8, Guardian Medic: two more hearts of health (and collapsing costs nothing, in _collapse).
-const GUARDIAN_HP := 2
+# Quill's 8, Guardian Medic: 20 more health (and collapsing costs nothing, in _collapse).
+const GUARDIAN_HP := 20
 
 
 func _max_hp() -> int:
-	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0) + skill_level("combat") / 2 \
-			+ (2 if has_perk("tough") else 0) + (3 if has_perk("survivor") else 0) \
-			+ int(ring_bonus("hp"))   # a heart every second Combat level; the garnet rings (10 Dec)
+	return MAX_HP + (GUARDIAN_HP if _flag("perk_guardian_medic") else 0) + skill_level("combat") / 2 * 10 \
+			+ (20 if has_perk("tough") else 0) + (30 if has_perk("survivor") else 0) \
+			+ int(ring_bonus("hp")) \
+			+ custodian_hearts()      # a heart every second Combat level; the garnet rings (10 Dec); Custodians (11 Dec)
 
 
 # Job's 8, Bedrock Strength: mining costs a fifth less energy. Energy is whole points, so the fifth saved on each
@@ -9733,9 +9840,9 @@ func enemy_died(en) -> void:
 	if shops.wearing.values().has("leech_ring"):        # the floor-30 cache's ring (2 Dec)
 		leech_kills += 1
 		if leech_kills % LEECH_EVERY == 0 and hp < _max_hp():
-			hp = mini(_max_hp(), hp + 1)
+			hp = mini(_max_hp(), hp + LEECH_HEAL)
 			sfx("eat", 1.4, -6.0)
-			_toast("The Leech ring hums. (+1 heart)")
+			_toast("The Leech ring hums. (+%d health)" % LEECH_HEAL)
 	if en.kind == "leviathan":
 		_leviathan_slain()
 	if HUNT_KINDS.has(en.kind):
@@ -9820,13 +9927,16 @@ func _eat_sound(item: String) -> String:
 
 
 func _eat(item: String) -> void:
+	if item == "lexicon_shard":
+		_absorb_lexicon()
+		return
 	var info: Dictionary = ItemData.ITEMS[item]
 	var gives_energy: int = int(info.get("energy", 0))
 	if hp >= _max_hp() and (gives_energy == 0 or energy >= _max_energy()) and not ShopData.DRINK_EFFECTS.has(item):
 		_toast("You're not hurt" if gives_energy == 0 else "You're not hungry")
 		return
 	_give(item, -1)
-	var heal: int = int(info.get("heal", 5))
+	var heal: int = int(info.get("heal", 50))
 	if item == "medpack" and _flag("perk_advanced_med_stims"):
 		heal *= 2                    # Maren's 8: she tops up your medpacks the old ship's way
 	if _flag("perk_family_table") and _cooked(item):
@@ -10681,6 +10791,17 @@ func _next_day() -> void:
 			ps.persons[who]["talked_today"] = false
 			ps.persons[who]["talks_today"] = 0
 	var mended: Array = _custodian_rewards()
+	_lexicon_morning()
+	if not mended.is_empty():           # a bundle done overnight grows your bars (11 Dec): wake to the new size
+		hp = _max_hp()
+		max_energy = _max_energy()
+		energy = max_energy
+		for id in players:
+			if players[id] != me:
+				as_player(players[id], func():
+					self.hp = _max_hp()
+					self.energy = _max_energy()
+				)
 	_sync_forage()
 	_perk_unlocks()
 	var post: int = _deliver_mail()
@@ -10707,6 +10828,12 @@ func _next_day() -> void:
 			_toast("S.A.R.A.: repairs finished overnight. %s: open." % str(StationRepair.REPAIRS[id]["name"]))
 	for b in mended:
 		_toast("Overnight, the Custodians mended it: %s" % str(b["reward"]))
+	if not mended.is_empty():
+		_toast("The Custodians' work steadies you: max energy +%d" % (BUNDLE_ENERGY * mended.size()))
+	for b in mended:
+		var cid: String = str(b.get("_cid", ""))
+		if cid != "" and custodian_complete(cid):
+			_toast("%s is whole again: max health +%d" % [str(CustodianData.CUSTODIANS[cid]["name"]), CUSTODIAN_HP])
 	if built.has(my_flat()):
 		_toast("Your quarters are finished: %s. Tobbin left a note on the bed." % ("the master bedroom" if flat_level(my_flat()) == 1 else "the child's room"))
 	if spouse_deed == "water":
@@ -11259,6 +11386,9 @@ func _derby_end() -> void:
 			"[happy] Second. Not bad at all. Here, the good bait.",
 			"Third. A respectable basket. Here, for next year."][place])
 		lines.append("(+%d scrip, +%d %s)" % [int(prize[0]), int(prize[2]), _item_name(str(prize[1]))])
+		if place == 0 and lexicon_grant("derby"):          # the first time you win it (11 Dec)
+			lines.append("[happy] And this. Pulled it up in my net years back, glowing like a lure. Never knew what it was. Feels like it's yours.")
+			lines.append("(+1 Lexicon shard)")
 	else:
 		lines.append("Not your year. There's always next summer.")
 	for who in FestivalData.FESTIVALS["fishing_derby"]["spots"]:
@@ -11327,7 +11457,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := ["perk_", "keepsake_", "treasure_"]     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := ["perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -12202,6 +12332,13 @@ func _museum_thanks() -> void:
 			elif m == 10:
 				send_mail("tarbesh_museum_10", 1)
 		m += MUSEUM_STEP
+	# Every relic there is, on show (11 Dec): Tar'Besh writes with a Lexicon shard from his own collection.
+	var relic_total := 0
+	for id in ItemData.ITEMS:
+		if ItemData.ITEMS[id].has("relic"):
+			relic_total += 1
+	if relic_total > 0 and relic_count >= relic_total:
+		_lexicon_mail("museum", "lexicon_museum")
 
 
 # The Mineralogy cases' thanks (10 Dec): at 5, 10 and 15 gems and minerals on show Tar'Besh writes with one of the
@@ -13134,6 +13271,10 @@ func _spouse_talk(who: String) -> bool:
 			sfx("heart_up")
 		elif spouse_heard > 0 and day - spouse_heard >= SpouseData.MISSED_DAYS:
 			lines.append(_spouse_pick(who, "missed"))
+		# A week after the wedding (11 Dec): your spouse's Lexicon shard, like Stardew's stardrop from your spouse.
+		if married_day > 0 and day - married_day >= SPOUSE_LEXICON_DAYS and lexicon_grant("spouse"):
+			lines.append("[love] I found this tucked away where I keep my old things. It hums whenever you walk in. I think it was always meant for you.")
+			_toast("%s gives you a Lexicon shard" % who)
 		match spouse_deed:
 			"water":
 				lines.append(_spouse_pick(who, "water"))
@@ -13288,7 +13429,7 @@ func add_skill_xp(skill: String, amount: int) -> void:
 func _skill_perk_line(skill: String, lvl: int) -> String:
 	match skill:
 		"fishing": return "The dial's zones are %d%% wider." % roundi(lvl * SkillData.FISH_WIDTH_PER_LEVEL * 100.0)
-		"combat": return "+1 heart of health." if lvl % 2 == 0 else "Another level to the next heart."
+		"combat": return "+10 health." if lvl % 2 == 0 else "Another level to the next +10 health."
 	return "%d%% chance of an extra piece." % roundi(lvl * SkillData.CHANCE_PER_LEVEL * 100.0)
 
 
@@ -13818,7 +13959,7 @@ func _custodian_rewards() -> Array:
 		if b.is_empty():
 			continue
 		_custodian_fix(str(b["fixes"]))
-		fixed.append(b)
+		fixed.append(b.merged({"_cid": str(key).get_slice("/", 0)}))     # (whose, for the morning's heart toast)
 	bundles_due.clear()
 	if not fixed.is_empty():
 		send_mail("sara_mending", 0)     # the first time: S.A.R.A. notices her station mending itself
@@ -14779,7 +14920,7 @@ func _open_treasure(t: Dictionary) -> void:
 			lines.append("Inside, a braced vest of survey armour. (Body armour: +3 defence, and bites hardly knock you back.)")
 		"leech_ring":
 			lines.append("Inside, on a scrap of velvet: a steel ring set with a chip of violet crystal. It hums in your hand.")
-			lines.append("(Leech ring: every fifth creature you beat, it mends a heart. Wear it in a Ring slot on the gear page.)")
+			lines.append("(Leech ring: every fifth creature you beat, it mends 10 health. Wear it in a Ring slot on the gear page.)")
 		"blaster":
 			blaster_shots = int(ItemData.ITEMS["blaster"]["shots"])
 			_give("blaster_pack", 1)
@@ -15351,7 +15492,9 @@ func _leviathan_slain(paid: bool = true) -> void:
 	_say("Underground ocean", ["The Leviathan sinks back into the dark water, and does not rise again.",
 		"For the first time, the ocean is quiet. Zaas is going to want to see this.",
 		"You pull a scale the size of a dinner plate from the shingle. (+500 credits)",
-		"Somewhere above, water drains away. The old flooded stair under the copper bay will be open now: there is a lake down there, and fish."])
+		"Somewhere above, water drains away. The old flooded stair under the copper bay will be open now: there is a lake down there, and fish."]
+		+ (["Where it sank, something violet glints on the shingle: a shard of Precursor crystal, humming. (Lexicon shard)"]
+			if lexicon_grant("leviathan") else []))
 
 
 # Doors between rooms: open for whoever is near, shut again behind them. A bedroom with an owner stays

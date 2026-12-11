@@ -28,15 +28,15 @@ A gem on a bar. Effects are `ShopData.RING_EFFECTS` (read by `main.gd ring_bonus
 | Selenite | selenite rose, gold bar | skills learn 10% faster |
 | Moon opal | moon opal, gold bar | fishing dial zones 10% wider |
 | Spinel | 2 spinel, gold bar | walk 8% faster |
-| Garnet | crater garnet, gold bar | +1 heart |
+| Garnet | crater garnet, gold bar | +10 health |
 | Fire opal | fire opal, gold bar | blade +1 damage |
 | Tranquillity | tranquillityite, gold bar | +30 energy |
 | Void sapphire | void sapphire, titanium bar | mining +15% extra-piece chance |
 | Armalcolite | armalcolite, titanium bar | gems and minerals ship for 20% more |
 | Gloam pearl | gloam pearl, gold bar | gifts give 20% more friendship |
 | Sunstone | sunstone, Precursor alloy | cutting rock costs 25% less energy |
-| Sun garnet | sun garnet, Precursor alloy | +2 hearts |
-| Dawn | dawn opal, Precursor alloy, 2 sun-crystal | +1 heart, +1 defence, 8% faster, skills 10% faster |
+| Sun garnet | sun garnet, Precursor alloy | +20 health |
+| Dawn | dawn opal, Precursor alloy, 2 sun-crystal | +10 health, +1 defence, 8% faster, skills 10% faster |
 
 ## Gems in the museum
 - **Mineralogy:** eight more cases down the middle of the hall, four north and four south of the atrium (`tools/survey.py`, mirrored by hand in `map_data.gd`: the map wasn't rebuilt). 32 free cases now hold the 11 relics and the 21 gems and minerals (`ItemData.MINERALS`), one of each.

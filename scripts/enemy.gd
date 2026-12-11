@@ -2,37 +2,38 @@ extends Sprite2D
 # A cave creature. It wanders near where it started, chases the player when they come close,
 # and bites on contact. Where they start is set in tools/build.py (ENEMIES).
 
+# (11 Dec: health is 100 points now, so "damage" is in points: 10 is the old heart.)
 const KINDS := {
-	"bug": {"art": "res://art/enemy_bug.png", "w": 16.0, "hp": 2, "speed": 34.0, "damage": 1, "drop": "chitin", "sight": 70.0},
-	"lizard": {"art": "res://art/enemy_lizard.png", "w": 16.0, "hp": 4, "speed": 24.0, "damage": 2, "drop": "hide", "sight": 90.0},
-	"spore_crawler": {"art": "res://art/enemy_spore_crawler.png", "w": 16.0, "hp": 3, "speed": 30.0, "damage": 1, "drop": "chitin", "sight": 80.0},
-	"vent_crab": {"art": "res://art/enemy_vent_crab.png", "w": 16.0, "hp": 5, "speed": 26.0, "damage": 2, "drop": "hide", "sight": 85.0},
+	"bug": {"art": "res://art/enemy_bug.png", "w": 16.0, "hp": 2, "speed": 34.0, "damage": 10, "drop": "chitin", "sight": 70.0},
+	"lizard": {"art": "res://art/enemy_lizard.png", "w": 16.0, "hp": 4, "speed": 24.0, "damage": 20, "drop": "hide", "sight": 90.0},
+	"spore_crawler": {"art": "res://art/enemy_spore_crawler.png", "w": 16.0, "hp": 3, "speed": 30.0, "damage": 10, "drop": "chitin", "sight": 80.0},
+	"vent_crab": {"art": "res://art/enemy_vent_crab.png", "w": 16.0, "hp": 5, "speed": 26.0, "damage": 20, "drop": "hide", "sight": 85.0},
 	# A flier (23 Nov), like Stardew's bats: flies straight through walls, rocks and props (only the map's edge stops
 	# it), and once it has seen you it never gives up, flitting at you on a jittery zigzag that overshoots and loops back.
-	"echo_bat": {"art": "res://art/enemy_echo_bat.png", "w": 16.0, "hp": 3, "speed": 46.0, "damage": 1, "drop": "hide", "sight": 110.0, "fly": true},
-	"leviathan": {"art": "res://art/enemy_leviathan.png", "w": 16.0, "hp": 40, "speed": 22.0, "damage": 3, "drop": "leviathan_scale", "sight": 420.0},
+	"echo_bat": {"art": "res://art/enemy_echo_bat.png", "w": 16.0, "hp": 3, "speed": 46.0, "damage": 10, "drop": "hide", "sight": 110.0, "fly": true},
+	"leviathan": {"art": "res://art/enemy_leviathan.png", "w": 16.0, "hp": 40, "speed": 22.0, "damage": 30, "drop": "leviathan_scale", "sight": 420.0},
 	# Nightfall Forest (29 Nov), for the Warden's Hunt: shade crawlers on the night ground, hollow stalkers out of the
 	# ravines, and the gloamhound by the split cedar, drawn two tiles wide (its sheet's frames are 48 pixels, not 24).
-	"shade_crawler": {"art": "res://art/enemy_shade_crawler.png", "w": 16.0, "hp": 3, "speed": 32.0, "damage": 1, "drop": "shade_silk", "sight": 80.0},
-	"hollow_stalker": {"art": "res://art/enemy_hollow_stalker.png", "w": 16.0, "hp": 6, "speed": 28.0, "damage": 2, "drop": "chitin", "sight": 100.0},
-	"gloamhound": {"art": "res://art/enemy_gloamhound.png", "w": 32.0, "hp": 24, "speed": 30.0, "damage": 3, "drop": "moon_opal", "sight": 140.0},
+	"shade_crawler": {"art": "res://art/enemy_shade_crawler.png", "w": 16.0, "hp": 3, "speed": 32.0, "damage": 10, "drop": "shade_silk", "sight": 80.0},
+	"hollow_stalker": {"art": "res://art/enemy_hollow_stalker.png", "w": 16.0, "hp": 6, "speed": 28.0, "damage": 20, "drop": "chitin", "sight": 100.0},
+	"gloamhound": {"art": "res://art/enemy_gloamhound.png", "w": 32.0, "hp": 24, "speed": 30.0, "damage": 30, "drop": "moon_opal", "sight": 140.0},
 	# The Glare (9 Dec; docs: echo-landing-sunward-dungeon): Tidelight's day side, the game's hardest fights, and the
 	# Kindler's failed attempts at life. Each band's three are hard in different ways (main.gd CAV_MOBS):
 	# the Glass Flats: the glass beetle's amber brow-shield turns blaster bolts that hit it from the front ("armour");
 	# the sun-skimmer dives like an echo bat, faster; the mirage is all but invisible until it's close ("fade").
-	"glass_beetle": {"art": "res://art/enemy_glass_beetle.png", "w": 18.0, "hp": 12, "speed": 22.0, "damage": 2, "drop": "glass_carapace", "sight": 90.0, "armour": "front"},
-	"sun_skimmer": {"art": "res://art/enemy_sun_skimmer.png", "w": 18.0, "hp": 6, "speed": 58.0, "damage": 2, "drop": "ember_dust", "sight": 150.0, "fly": true},
-	"mirage": {"art": "res://art/enemy_mirage.png", "w": 16.0, "hp": 8, "speed": 34.0, "damage": 3, "drop": "ember_dust", "sight": 100.0, "fade": true},
+	"glass_beetle": {"art": "res://art/enemy_glass_beetle.png", "w": 18.0, "hp": 12, "speed": 22.0, "damage": 20, "drop": "glass_carapace", "sight": 90.0, "armour": "front"},
+	"sun_skimmer": {"art": "res://art/enemy_sun_skimmer.png", "w": 18.0, "hp": 6, "speed": 58.0, "damage": 20, "drop": "ember_dust", "sight": 150.0, "fly": true},
+	"mirage": {"art": "res://art/enemy_mirage.png", "w": 16.0, "hp": 8, "speed": 34.0, "damage": 30, "drop": "ember_dust", "sight": 100.0, "fade": true},
 	# the Sunscar Canyons: the cinder hound crouches, then charges in a straight line ("charge"); the slag spitter keeps
 	# its distance and spits globs that splash where they land ("shoot"); embers come in swarms of three or four
-	"cinder_hound": {"art": "res://art/enemy_cinder_hound.png", "w": 30.0, "hp": 18, "speed": 34.0, "damage": 3, "drop": "cinder_hide", "sight": 130.0, "charge": true},
-	"slag_spitter": {"art": "res://art/enemy_slag_spitter.png", "w": 18.0, "hp": 12, "speed": 16.0, "damage": 3, "drop": "ember_dust", "sight": 150.0, "shoot": "glob", "keep": 72.0, "reload": 2.4},
-	"ember_swarm": {"art": "res://art/enemy_ember_swarm.png", "w": 10.0, "hp": 3, "speed": 52.0, "damage": 1, "drop": "ember_dust", "sight": 130.0, "fly": true},
+	"cinder_hound": {"art": "res://art/enemy_cinder_hound.png", "w": 30.0, "hp": 18, "speed": 34.0, "damage": 30, "drop": "cinder_hide", "sight": 130.0, "charge": true},
+	"slag_spitter": {"art": "res://art/enemy_slag_spitter.png", "w": 18.0, "hp": 12, "speed": 16.0, "damage": 30, "drop": "ember_dust", "sight": 150.0, "shoot": "glob", "keep": 72.0, "reload": 2.4},
+	"ember_swarm": {"art": "res://art/enemy_ember_swarm.png", "w": 10.0, "hp": 3, "speed": 52.0, "damage": 10, "drop": "ember_dust", "sight": 130.0, "fly": true},
 	# the Anchor: the Precursor sentinel is slow and hits very hard; the lens drone hangs back and fires a beam; the
 	# shard mite splits into two smaller mites the first time it's hit and lives ("split")
-	"sentinel": {"art": "res://art/enemy_sentinel.png", "w": 30.0, "hp": 24, "speed": 14.0, "damage": 5, "drop": "sentinel_core", "sight": 110.0},
-	"lens_drone": {"art": "res://art/enemy_lens_drone.png", "w": 18.0, "hp": 10, "speed": 26.0, "damage": 3, "drop": "sun_crystal", "sight": 170.0, "shoot": "beam", "keep": 96.0, "reload": 1.8},
-	"shard_mite": {"art": "res://art/enemy_shard_mite.png", "w": 14.0, "hp": 8, "speed": 36.0, "damage": 2, "drop": "sun_crystal", "sight": 100.0, "split": true},
+	"sentinel": {"art": "res://art/enemy_sentinel.png", "w": 30.0, "hp": 24, "speed": 14.0, "damage": 50, "drop": "sentinel_core", "sight": 110.0},
+	"lens_drone": {"art": "res://art/enemy_lens_drone.png", "w": 18.0, "hp": 10, "speed": 26.0, "damage": 30, "drop": "sun_crystal", "sight": 170.0, "shoot": "beam", "keep": 96.0, "reload": 1.8},
+	"shard_mite": {"art": "res://art/enemy_shard_mite.png", "w": 14.0, "hp": 8, "speed": 36.0, "damage": 20, "drop": "sun_crystal", "sight": 100.0, "split": true},
 }
 
 # Nightfall's creatures have voices of their own (29 Nov, tools/el_sounds.py group everlight; main.gd CREATURE_SOUNDS):
@@ -147,7 +148,7 @@ func make_child() -> void:
 	_info = _info.duplicate()
 	_info["split"] = false
 	_info["hp"] = maxi(1, int(_info["hp"]) / 3)
-	_info["damage"] = maxi(1, int(_info["damage"]) - 1)
+	_info["damage"] = maxi(10, int(_info["damage"]) - 10)
 	scale *= 0.7
 	reset()
 

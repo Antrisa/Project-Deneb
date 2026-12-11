@@ -55,6 +55,25 @@ const EVENTS := {
 				{"text": "You log their position for the next ship along.", "effects": ["nothing"]}]},
 		],
 	},
+	# The Precursor derelict (11 Dec): where the space Lexicon shard is. Comes up until you take it (main.gd
+	# _run_event skips it then, as it skips a quest's lead). Effect "lexicon: <source>" gives the shard once.
+	"lexicon_derelict": {
+		"kind": "beacon", "zones": ["any"], "rings": [3, 5], "lead": "lexicon_derelict",
+		"title": "A drone that isn't yours",
+		"text": "Drifting in the dark, a Precursor drone: crystal and something like bone, older than any star chart. It is dead, but a violet light still pulses in its core, and the Lexicon in your head pulses with it.",
+		"choices": [
+			{"text": "Send the drone to cut the core free.", "needs": "drone", "outcomes": [
+				{"text": "The drone works slowly, almost reverently. The core comes away as a single humming shard.",
+					"effects": ["lexicon: space", "+1 drone parts"]}]},
+			{"text": "Suit up and reach in yourself.", "outcomes": [
+				{"chance": 70, "text": "The crystal is warm through your glove. It lets go of the drone as if it had been waiting for you.",
+					"effects": ["lexicon: space"]},
+				{"chance": 30, "text": "The old drone twitches as you near it. A pulse of light throws you back against your hull, but the shard comes with you.",
+					"effects": ["lexicon: space", "-2 hull"]}]},
+			{"text": "Leave it be.", "outcomes": [
+				{"text": "You mark the place and jump away. It will keep.", "effects": ["nothing"]}]},
+		],
+	},
 	"customs_stop": {
 		"kind": "beacon", "zones": ["Terran"], "rings": [1, 3],
 		"title": "Terran patrol",

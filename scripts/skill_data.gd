@@ -7,7 +7,7 @@ extends RefCounted
 #   Mining    every hit that breaks off ore or stone  each level: 4% chance of an extra piece
 #   Foraging  picking forage, felling a tree          each level: 4% chance of an extra piece of forage or wood
 #   Fishing   landing anything                        each level: the dial's green and yellow 3% wider
-#   Combat    beating a creature                      every second level: one more heart of health
+#   Combat    beating a creature                      every second level: 10 more health
 #
 # "icon" is the item whose shape stands for it; "pad_icon" the datapad's own icon, when it has one.
 # Experience for each level, as Stardew's: level 1 at 100, level 10 at 15000.
@@ -27,7 +27,7 @@ const SKILLS := {
 	"fishing": {"name": "Fishing", "icon": "moon_carp", "pad_icon": "i_fishing",
 		"desc": "Landing a catch. Each level makes the dial's green and yellow zones 3% wider."},
 	"combat": {"name": "Combat", "icon": "spear", "pad_icon": "i_melee",
-		"desc": "Beating creatures. Every second level adds a heart of health."},
+		"desc": "Beating creatures. Every second level adds 10 health."},
 }
 # Experience for each thing you do
 const XP := {"harvest": 12, "mine": 5, "forage": 8, "tree": 12, "junk": 3, "treasure": 20, "kill": 8, "boss": 200}
@@ -83,10 +83,10 @@ const PERK := {
 	"patient": ["Patient", "The dial's zones are another 10% wider."],
 	"netter": ["Netter", "A quarter of fish come up in twos."],
 	"fighter": ["Fighter", "Your weapon does a quarter more damage."],
-	"tough": ["Tough", "Two more hearts of health."],
+	"tough": ["Tough", "20 more health."],
 	"brute": ["Brute", "Another quarter more damage (half again in all)."],
 	"defender": ["Defender", "Take a fifth less damage."],
-	"survivor": ["Survivor", "Three more hearts of health."],
+	"survivor": ["Survivor", "30 more health."],
 	"medic": ["Medic", "Food and medpacks heal half again as much."],
 }
 

@@ -40,7 +40,7 @@ const TIP = preload("res://art/boss/tentacle_tip.png")
 const ROCK = preload("res://art/boss/boss_rock.png")
 
 const HP_SOLO := 80
-const HIT_DAMAGE := 2            # a rock, a falling rock or a tentacle's slam
+const HIT_DAMAGE := 20           # a rock, a falling rock or a tentacle's slam
 const MELEE_MULT := 3            # on a stunned tentacle
 const TENTACLE_BLOWS := 3        # a stunned tentacle pulls back after this many melee blows
 const ROCKS_FOR := 9.0           # seconds of throwing before it dives

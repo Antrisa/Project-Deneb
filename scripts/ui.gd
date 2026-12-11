@@ -301,12 +301,18 @@ func _draw_hotbar() -> void:
 	for i in COLS:
 		var item: String = world.slots[i]
 		_draw_slot(origin + Vector2(i * SLOT, 0), item, 1 if i == world.selected else 0)
-	# Health: ten hearts above the hotbar (twelve with Quill's 8).
-	for h in world._max_hp():
-		draw_texture_rect_region(_hearts_tex, Rect2(316 - 80 + h * 8, origin.y - 9, 7, 6), Rect2(0.0 if h < world.hp else _hearts_tex.get_width() / 2.0, 0, _hearts_tex.get_width() / 2.0, _hearts_tex.get_height()))
-	# Energy: a bar above the hearts (Stardew-style). It turns red when you are nearly worn out.
+	# Health and energy: two bars above the hotbar (Stardew-style). Health was ten hearts until 11 Dec; it is 100 points
+	# now. Each bar grows leftward with its max, up to twice its starting length (Z, 11 Dec: "grow both bars").
+	var h_frac: float = clampf(float(world.hp) / float(maxi(1, world._max_hp())), 0.0, 1.0)
+	var h_len: float = 79.0 * clampf(float(world._max_hp()) / float(world.MAX_HP), 1.0, 2.0)
+	var hbar := Rect2(315 - h_len, origin.y - 9, h_len, 4)
+	draw_rect(hbar.grow(1), Color(0.05, 0.05, 0.08, 0.8))
+	draw_rect(Rect2(hbar.position, Vector2(hbar.size.x * h_frac, hbar.size.y)), Color(0.85, 0.3, 0.35))
+	_txt(Vector2(hbar.position.x - 9, hbar.position.y + 4), "H", DIM, 6)
+	# It turns red when you are nearly worn out.
 	var e_frac: float = clampf(float(world.energy) / float(world.max_energy), 0.0, 1.0)
-	var bar := Rect2(316 - 80, origin.y - 16, 79, 4)
+	var e_len: float = 79.0 * clampf(float(world.max_energy) / float(world.MAX_ENERGY), 1.0, 2.0)
+	var bar := Rect2(315 - e_len, origin.y - 16, e_len, 4)
 	draw_rect(bar.grow(1), Color(0.05, 0.05, 0.08, 0.8))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * e_frac, bar.size.y)), Color(0.9, 0.3, 0.25) if e_frac < 0.2 else Color(0.55, 0.9, 0.4))
 	_txt(Vector2(bar.position.x - 9, bar.position.y + 4), "E", DIM, 6)

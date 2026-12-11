@@ -389,15 +389,15 @@ const RING_EFFECTS := {
 	"selenite_ring": {"xp": 0.1},
 	"moon_opal_ring": {"fish": 0.1},
 	"spinel_ring": {"speed": 0.08},
-	"garnet_ring": {"hp": 1},
+	"garnet_ring": {"hp": 10},
 	"fire_opal_ring": {"blade": 1},
 	"tranquil_ring": {"energy": 30},
 	"void_sapphire_ring": {"mine_extra": 0.15},
 	"armalcolite_ring": {"gem_ship": 0.2},
 	"pearl_ring": {"gift": 0.2},
 	"sunstone_ring": {"mine_energy": 0.25},
-	"sun_garnet_ring": {"hp": 2},
-	"dawn_ring": {"hp": 1, "speed": 0.08, "xp": 0.1},
+	"sun_garnet_ring": {"hp": 20},
+	"dawn_ring": {"hp": 10, "speed": 0.08, "xp": 0.1},
 	# Sesska's clothes (11 Dec): they did nothing. Each now gives a small bonus through the same keys (main.gd
 	# ring_bonus reads every worn slot), and the Outfit slot's piece shows on you (OUTFIT_LOOK).
 	"knit_cap": {"energy": 15},

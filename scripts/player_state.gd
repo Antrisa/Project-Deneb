@@ -16,7 +16,7 @@ var items := {}                # item id -> how many they carry
 var slots: Array = []          # which item sits in each bag slot ("" = empty); the first 8 are the hotbar
 var selected := 0              # the selected hotbar slot
 var weapon := ""               # "", "spear" or "sword"
-var hp := 10
+var hp := 100
 var energy := 270
 var appearance := {}           # the look chosen on the character screen (empty until chosen)
 var partner := ""              # who they're dating ("" for no one)
@@ -61,7 +61,7 @@ func to_dict() -> Dictionary:
 			"gift_day": st.get("gift_day", -1), "gift_week": st.get("gift_week", -1),
 			"gifts_this_week": st.get("gifts_this_week", 0), "sulk_until": st.get("sulk_until", 0)}
 	return {"items": items.duplicate(true), "slots": slots.duplicate(), "selected": selected, "weapon": weapon,
-		"hp": hp, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
+		"hp": hp, "hp_points": true, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
 		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate(), "worn_apart": worn_apart,
 		"ship": ship.duplicate(true), "own": own.duplicate(true)}
 
@@ -76,6 +76,8 @@ func from_dict(d: Dictionary) -> void:
 	selected = int(d.get("selected", 0))
 	weapon = str(d.get("weapon", ""))
 	hp = int(d.get("hp", hp))
+	if d.has("hp") and not d.has("hp_points"):
+		hp *= 10              # kept before 11 Dec, in hearts: health is 100 points now
 	energy = int(d.get("energy", energy))
 	appearance = (d.get("appearance", {}) as Dictionary).duplicate(true)
 	partner = str(d.get("partner", ""))

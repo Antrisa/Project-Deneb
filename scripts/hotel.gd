@@ -274,10 +274,11 @@ static func mood_for(score: float) -> String:
 
 # ---------------------------------------------------------------- lunch
 
-# How filling and healing a dish is: its energy, and 10 for every heart it heals (scripts/item_data.gd).
+# How filling and healing a dish is: its energy and the health it mends (scripts/item_data.gd; health was hearts until
+# 11 Dec, worth 10 each here, and is 100 points now).
 static func dish_points(dish: String) -> float:
 	var info: Dictionary = ItemData.ITEMS.get(dish, {})
-	return float(info.get("energy", 0)) + 10.0 * float(info.get("heal", 0))
+	return float(info.get("energy", 0)) + float(info.get("heal", 0))
 
 
 # A dish's lunch stars, up to 1.5: on a curve, so any proper lunch is a long way up from a ration pack and the last

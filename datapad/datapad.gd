@@ -84,7 +84,9 @@ var item_bars: Dictionary = {}     # item id -> 0..1: how much is left in it (th
 var hotbar: Array = ["","","","","","","",""]
 var active_slot := 0
 var health := 10
-var max_health := 10
+var max_health := 100
+var base_health := 100      # the starting max (main.gd MAX_HP, MAX_ENERGY): the HUD bars grow past these (11 Dec)
+var base_energy := 270
 var energy := 100
 var max_energy := 100
 var station_scrip := 0:
@@ -569,14 +571,17 @@ func _energy_color() -> String:
 	if energy * 2 <= max_energy: return "#d2a138"
 	return "#528666"
 
-func _vital_bar(x: int, y: int, label: String, reading: String, current: int, maximum: int, fill: String) -> void:
+const VITAL_W := 119        # a vital bar's inner length at the starting max; it grows to twice that (11 Dec)
+func _vital_width(maximum: int, base: int) -> int:
+	return clampi(roundi(float(VITAL_W) * maximum / maxi(1,base)),VITAL_W,VITAL_W*2)
+func _vital_bar(x: int, y: int, label: String, reading: String, current: int, maximum: int, fill: String, inner: int = VITAL_W) -> void:
 	_txt(x+24,y-1,label,"label",INK)
-	_right(x+145,y-1,reading,"label",INK)
-	_rect(x+24,y+12,121,7,"#827f74")
-	_rect(x+25,y+13,119,5,"#dfded4")
-	var length := roundi(119.0 * current / maximum)
+	_right(x+26+inner,y-1,reading,"label",INK)
+	_rect(x+24,y+12,inner+2,7,"#827f74")
+	_rect(x+25,y+13,inner,5,"#dfded4")
+	var length := roundi(float(inner) * current / maximum)
 	if current > 0 and current < maximum:
-		length = clampi(length,1,118)
+		length = clampi(length,1,inner-1)
 	_rect(x+25,y+13,length,5,fill)
 
 func _stack_count(right: int, y: int, count: int) -> void:
@@ -613,10 +618,13 @@ func _hud() -> void:
 	var top := _bounds.position.y
 	var right := _bounds.end.x - 768
 	var bottom := _bounds.end.y - 432
-	_img("case_vitalsplate",left+13,top+12,144,60)
-	_vital_bar(left,top+18,"HEALTH","%d/%d" % [health,max_health],health,max_health,"#ac6359")
-	var percent := ceili(100.0 * energy / max_energy)
-	_vital_bar(left,top+41,"ENERGY","%d%%" % percent,energy,max_energy,_energy_color())
+	# (11 Dec, Z picked "grow both bars, Stardew-style") each bar is as long as its max against the starting one, up to
+	# double; the plate stretches to the longer of the two. Energy shows its number, not a percent (Z, 11 Dec).
+	var hp_w := _vital_width(max_health,base_health)
+	var en_w := _vital_width(max_energy,base_energy)
+	_nine("case_vitalsplate",left+13,top+12,144+maxi(hp_w,en_w)-VITAL_W,60,8)
+	_vital_bar(left,top+18,"HEALTH","%d/%d" % [health,max_health],health,max_health,"#ac6359",hp_w)
+	_vital_bar(left,top+41,"ENERGY","%d/%d" % [energy,max_energy],energy,max_energy,_energy_color(),en_w)
 
 	if drink_id!="": _drink_timer(left+13,top+75)
 	_img("case_clockplate",right+601,top+12,154,63)
@@ -775,7 +783,7 @@ func _inventory() -> void:
 	var sy := detail_y+32
 	_rect(66,sy,325,40,"#efece4")
 	_bevel(66,sy,325,40,"#fffdf5","#d8d1c3")
-	var stats:=[["i_heart","HEARTS",str(player_stats.get("hearts",max_health))],["i_bolt","ENERGY",str(player_stats.get("energy",max_energy))],
+	var stats:=[["i_heart","HEALTH",str(player_stats.get("hearts",max_health))],["i_bolt","ENERGY",str(player_stats.get("energy",max_energy))],
 		["i_armor","DEFENCE",str(player_stats.get("defence",0))],["i_skills","SKILL LEVELS",str(player_stats.get("skills",0))]]
 	for si in stats.size():
 		var x := 74+si*80
