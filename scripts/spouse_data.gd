@@ -439,7 +439,7 @@ const DATES := {
 	},
 	"falls": {
 		"title": "A picnic at Everlight Falls", "menu": "A picnic at Everlight Falls", "area": "tidelight",
-		"player": [66, 73, "u"], "spouse": [66, 71, "d"], "cost": 0, "minutes": 180, "seen": "tidelight_arrival", "home": true,
+		"player": [51, 23, "l"], "spouse": [51, 21, "d"], "cost": 0, "minutes": 180, "seen": "tidelight_arrival", "home": true,
 		"item": ["sun_lily", 2], "energy": 30,
 		"intro": "Everlight Falls. The shuttle drops you by the water, and the light, as ever, doesn't set.",
 		"say": [["Skim a stone across the pool.", "[happy] Four! Four skips! [love] I'm telling everyone. I'm telling Moro."],

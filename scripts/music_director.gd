@@ -593,7 +593,7 @@ func _ambient_now() -> String:
 	# Everlight Falls (29 Nov, tools/el_sounds.py group everlight). The falls and the stream are heard on top of the
 	# village's bed as you get near them (main.gd _place_loops_tick). Nightfall is the uneasy deep bed until the
 	# Warden's ward lamps are lit, then the calmer night.
-	if area == "tidelight" or area == "timber":
+	if area == "tidelight" or area == "timber" or area == "sunward":
 		return "amb_everlight"
 	if area == "upperlake":
 		return "amb_upper_lake"
@@ -753,6 +753,6 @@ func _stream(song: String) -> AudioStream:
 # ---------------------------------------------------------------- Everlight Falls (29 Nov)
 # The twilight planet's sectors and the villagers' houses (keys starting "el_"): no clock, one long dusk.
 static func _everlight(area: String) -> bool:
-	return area in ["tidelight", "upperlake", "timber", "warden"] or area.begins_with("nightfall") or area.begins_with("el_")
+	return area in ["tidelight", "sunward", "upperlake", "timber", "warden"] or area.begins_with("nightfall") or area.begins_with("el_")
 
 

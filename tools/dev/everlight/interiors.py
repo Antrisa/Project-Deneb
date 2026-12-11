@@ -646,8 +646,10 @@ def door_spots():
         row = int((top + ys.mean()) // T)
         tiles = list(range(int(x0 + .25), int(x1 - .25) + 1))
         out[name] = dict(tiles=tiles, row=row)
-    # Corvin's loft: up the ladder on the right of his stall (sec_everlight.py draws the ladder there)
-    out['corvin'] = dict(tiles=[70], row=61)
+    # Corvin's loft: up the ladder on the right of his stall (sec_village_b.py draws the ladder 3.5 tiles right of
+    # the stall's middle, its foot on the stall's foot row)
+    c = placed['corvin']
+    out['corvin'] = dict(tiles=[int(c['foot'][0] / T + 3.5)], row=int(c['foot'][1] / T) - 1)
     return out
 
 

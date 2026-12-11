@@ -77,7 +77,7 @@ func _idle(delta: float) -> void:
 		action = "sleep"
 	elif _act_row == -1 and _act in ["idle", "eat"]:
 		action = _act
-	if action == "write" and _act == "work" and area == "tidelight" and tile == Vector2i(25, 69):
+	if action == "write" and _act == "work" and area == "tidelight" and tile == Vector2i(61, 64):
 		_idle_time += delta
 		_beacon_shift(_idle_time)
 		return

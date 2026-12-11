@@ -587,12 +587,12 @@ const SCENES := {
 	# 29 Nov: the planet is Everlight Falls now, so the walk and the words follow the new map (tools/everlight.py).
 	"tidelight_arrival": {
 		"who": "Tar'Besh", "hearts": 0, "title": "Everlight Falls",
-		"area": "tidelight", "player": [19, 69, "d"],
+		"area": "tidelight", "player": [71, 66, "d"],
 		"steps": [
 			["wait", 0.8],
 			["emote", "player", "surprise"],
 			["say", "", ["The sun sits on the horizon, huge and orange, and doesn't move. It never will. Here it's always the end of the day."]],
-			["walk", "player", 19, 71],
+			["walk", "player", 71, 68],
 			["say", "", ["A stream runs down the valley past a village of old Collective homes, lamps lit. Up the valley, a waterfall.",
 				"On its mast, the old beacon is still calling. The doors are shut. Whoever lives here is keeping out of sight, for now."]],
 			["face", "player", "r"],
@@ -931,7 +931,7 @@ const SCENES := {
 	# the bell when you talk to him (main.gd _derby_start). fest_fishing_derby is set once you've fished it.
 	"derby_arrive": {
 		"who": "Moro", "hearts": 0, "title": "The Fishing Derby",
-		"area": "tidelight", "player": [46, 61, "u"], "music": "sun_under_the_dome",
+		"area": "tidelight", "player": [57, 46, "d"], "music": "sun_under_the_dome",
 		"cast": [],
 		"steps": [
 			["wait", 0.4],
@@ -940,7 +940,7 @@ const SCENES := {
 			["pose", "Tav'rin", "derby_wave"],
 			["say", "Tav'rin", ["[happy] You came! Good. I need someone to beat who isn't Moro."]],
 			["pose", "Tav'rin", ""],
-			["pose", "Wren", ""], ["walk", "Moro", 45, 60],
+			["pose", "Wren", ""], ["walk", "Moro", 54, 50],
 			["face", "Moro", "player"],
 			["face", "player", "Moro"],
 			["if", {"flag": "fest_fishing_derby"}, [
@@ -953,8 +953,8 @@ const SCENES := {
 				["emote", "player", "joy"],
 				["emote", "Moro", "joy"],
 			]],
-			["walk", "Moro", 45, 59],
-			["face", "Moro", "l"],
+			["walk", "Moro", 53, 50],
+			["face", "Moro", "d"],
 		],
 	},
 	"landing_day_arrive": {

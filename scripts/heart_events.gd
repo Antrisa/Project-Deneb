@@ -189,22 +189,22 @@ const EVENTS := {
 	},
 	"wren_10": {
 		"who": "Wren", "hearts": 10, "title": "Sunward",
-		# the east trail, first thing in the morning
+		# where the Sunward Road leaves the village, first thing in the morning (11 Dec redo: the sun is west now)
 		"area": "tidelight", "windows": [[null, "07:00", "10:30"]],
 		"partner": true, "seen": ["wren_8"],
-		"player": [170, 50, "r"],
-		"cast": [["Wren", 172, 48, "l", "pack_for_two l"]],
+		"player": [6, 56, "l"],
+		"cast": [["Wren", 4, 54, "r", "pack_for_two r"]],
 		"steps": [
 			["wait", 0.5],
 			["face", "Wren", "player"], ["pose", "Wren", "wave"], ["emote", "Wren", "hello"],
 			["pose", "Wren", "pack_for_two"], ["say", "Wren", ["[happy] There you are. Packs, water, two of everything. Today we fill in the page."]],
 			["pose", "Wren", ""],
 			["fade", 1.0, 1.2],
-			["say", "", ["You walk east together for hours. The trees thin. The shadows shorten. The air warms until your jacket comes off."]],
+			["say", "", ["You walk west together for hours, out along the Sunward Road. The trees thin. The shadows shorten. The air warms until your jacket comes off."]],
 			["say", "", ["And then, over the last ridge: the sun. Not sinking, not rising. Just there, golden and still, over a land no one has ever named."]],
 			["clock", 240],
 			["fade", 0.0, 1.2],
-			["pose", "Wren", "hold_pack"], ["walk", "Wren", 173, 48], ["face", "Wren", "r"], ["emote", "Wren", "surprise"], ["emote", "player", "love"],
+			["pose", "Wren", "hold_pack"], ["walk", "Wren", 3, 54], ["face", "Wren", "l"], ["emote", "Wren", "surprise"], ["emote", "player", "love"],
 			["pose", "Wren", "sight_sun"], ["say", "Wren", ["[surprised] Oh. Oh, look at it.", "[sad] I always thought I'd feel finished, when I got here."]],
 			["face", "Wren", "player"], ["pose", "Wren", "talk"],
 			["say", "Wren", ["[love] I don't. I feel like I just started. With you."]],
@@ -219,8 +219,8 @@ const EVENTS := {
 		"who": "Tav'rin", "hearts": 2, "title": "The Spear",
 		# round the fire after supper
 		"area": "tidelight", "windows": [[[0, 1, 2, 3, 4], "19:00", "21:30"]],
-		"player": [66, 73, "u"],
-		"cast": [["Tav'rin", 66, 71, "d", "hold_spear d"]],
+		"player": [73, 31, "u"],
+		"cast": [["Tav'rin", 73, 29, "d", "hold_spear d"]],
 		"steps": [
 			["wait", 0.6],
 			["face", "Tav'rin", "player"], ["emote", "Tav'rin", "hello"],
@@ -228,14 +228,14 @@ const EVENTS := {
 			["say", "Tav'rin", ["[happy] Off-worlder! Good, an audience. Behold the finest spear on Everlight!",
 				"Ship strut. Nightfall stone. Bound with my own two hands. A real hunter's weapon."]],
 			["pose", "Tav'rin", "hold_spear"],
-			["walk", "Tav'rin", 66, 72], ["face", "Tav'rin", "player"], ["pose", "Tav'rin", "drill d"], ["wait", 0.9], ["sfx", "hit"],
+			["walk", "Tav'rin", 73, 30], ["face", "Tav'rin", "player"], ["pose", "Tav'rin", "drill d"], ["wait", 0.9], ["sfx", "hit"],
 			["pose", "Tav'rin", "loose_head"],
 			["say", "", ["He spins it with a flourish. The head flies off and lands in the fire with a hiss."]],
 			["pose", "Tav'rin", "hold_shaft"], ["emote", "Tav'rin", "surprise"],
 			["say", "Tav'rin", ["[shocked] ...That was a test. Of the fire."]],
 			["choose", [
 				{"text": "Help him fish it out and bind it properly.", "friendship": 60, "steps": [
-					["walk", "player", 67, 73], ["face", "player", "u"],
+					["walk", "player", 74, 31], ["face", "player", "u"],
 					["pose", "Tav'rin", "help_repair"],
 					["say", "", ["You hook the head out with a stick. Together you bind it with wet cord, tight, the way it shrinks and holds."]],
 					["face", "Tav'rin", "player"], ["emote", "Tav'rin", "joy"],

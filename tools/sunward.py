@@ -187,4 +187,4 @@ def build(g):
     room.t.zones.append(['The heart of the Anchor', 1, 1, W - 2, H - 2])
     maps['sun_heart'] = finish(g, room, 'anchor', (ux, uy), 251, decor_n=0)
     g['SUNWARD'] = {'maps': maps, 'bands': bands, 'legs': LEGS, 'last': LAST, 'heart': 'sun_heart',
-                    'kindler': [kx + 1, ky + 3], 'gate': g['SUNWARD_GATE']}
+                    'kindler': [kx + 1, ky + 3], 'gate': g['SUNWARD_GATE'], 'gate_area': g.get('SUNWARD_GATE_AREA', 'tidelight')}

@@ -7,16 +7,16 @@ from plan_kit import Plan
 def build():
     p = Plan(150, 100)
     # ---- the land
-    p.poly('forest', [(0, 0), (150, 0), (150, 26), (142, 26), (134, 18), (126, 10), (62, 10), (58, 6), (24, 6), (14, 16), (14, 30), (6, 38), (0, 38)])
+    p.poly('forest', [(0, 0), (150, 0), (150, 26), (142, 26), (128, 12), (124, 8), (60, 8), (58, 6), (24, 6), (14, 16), (14, 30), (6, 38), (0, 38)])
     p.poly('cliff', [(20, 6), (56, 6), (60, 10), (60, 14), (24, 14), (20, 10)])
+    p.poly('upland', [(20, 6), (56, 6), (59, 9), (59, 11), (22, 11), (20, 9)])       # rock above the cliff face
     p.poly('forest', [(150, 46), (150, 100), (120, 100), (126, 94), (132, 94), (138, 88), (138, 62), (144, 56), (144, 46)])
     p.poly('forest', [(0, 78), (10, 78), (18, 86), (30, 86), (38, 94), (38, 100), (0, 100)])
     p.poly('forest', [(72, 100), (76, 96), (90, 96), (94, 100)])
     p.poly('forest', [(124, 66), (132, 66), (132, 76), (128, 80), (124, 76)])
-    p.poly('knoll', [(110, 16), (120, 16), (126, 22), (126, 26), (114, 26), (110, 22)])     # Cedar Rise
-    p.poly('knoll', [(36, 62), (44, 62), (48, 66), (48, 70), (36, 70)])
+    p.poly('knoll', [(36, 62), (44, 62), (48, 66), (48, 70), (36, 70)])        # Cedar Rise, by the river
     p.poly('flowers', [(40, 76), (60, 76), (68, 84), (68, 90), (48, 90), (40, 82)])
-    p.poly('flowers', [(98, 64), (114, 64), (118, 68), (102, 68)])
+    p.poly('flowers', [(110, 62), (120, 62), (124, 66), (114, 66)])
     # the sunward edge
     p.poly('scorched', [(0, 38), (6, 38), (12, 44), (12, 72), (6, 78), (0, 78)])
     p.poly('scorched', [(12, 46), (18, 52), (18, 64), (12, 70)])
@@ -38,41 +38,42 @@ def build():
     p.line('path', [(62, 26), (52, 16), (52, 14)], 3)                              # up beside the falls
     p.rect('stairs', 51, 6, 54, 14)
     p.line('path', [(52, 6), (52, 0)], 2, only=('forest',))
-    p.line('path', [(22, 33), (18, 29), (18, 16), (10, 8), (10, 0)], 2)           # to the Falls farm, round the cliff
-    p.line('path', [(88, 33), (100, 33), (106, 39)], 2)                            # to the storehouse
+    p.line('path', [(28, 31), (19, 22), (19, 16), (11, 8), (11, 0)], 2)           # to the Falls farm, round the cliff
+    p.line('path', [(77, 41), (124, 41), (130, 47), (138, 47)], 2)                # the north bank: Corvin, storehouse, Okko, saw shed
+    p.line('path', [(64, 35), (60, 39), (57, 42), (57, 49)], 3)                                        # the square down to the bar's deck
+    p.line('path', [(19, 47), (24, 47)], 2)                                        # Moro & Tav'rin's step
     p.line('path', [(75, 66), (75, 70), (79, 74), (110, 74)], 3)
     p.line('path', [(80, 74), (72, 82), (52, 82), (46, 76), (34, 76)], 2)   # over the river to the meadows
     p.rect('bridge', 60, 81, 69, 84)
-    p.line('path', [(104, 74), (104, 80)], 2)                   # south lane: settlers' row
-    p.line('path', [(76, 56), (88, 56)], 2)                                        # to the allotments
-    p.line('path', [(26, 46), (34, 46)], 2)
+    p.line('path', [(105, 74), (105, 81)], 2)                   # south lane: settlers' row
+    p.line('path', [(76, 50), (94, 50)], 2)                                        # to the allotments
     p.poly('plaza', [(66, 22), (84, 22), (88, 26), (88, 32), (84, 36), (66, 36), (62, 32), (62, 26)])   # the square
     p.rect('plaza', 66, 60, 76, 67)                                                # shuttle apron
-    p.poly('plaza', [(56, 40), (64, 40), (64, 44), (56, 44)])                      # the hangout deck
+    p.rect('plaza', 49, 49, 57, 53)                                                # the bar's deck, where the streams meet
     # ---- buildings
     p.building(70, 15, 10, 5, '1 Meeting hall')
-    p.building(52, 36, 6, 4, '2 Stream bar')
-    p.building(90, 32, 4, 3, '3 Corvin')
-    p.building(94, 16, 7, 5, '4 Ilvessa')
-    p.building(116, 9, 7, 5, '5 Garo')
-    p.building(102, 22, 7, 5, '6 Wren')
-    p.building(118, 37, 7, 5, '7 Okko')
-    p.building(132, 41, 7, 4, '8 Saw shed')
-    p.building(24, 34, 9, 6, "9 Moro & Tav'rin")
+    p.building(49, 45, 6, 4, '2 Stream bar')
+    p.building(89, 35, 6, 5, '3 Corvin')
+    p.building(92, 22, 9, 5, '4 Ilvessa')
+    p.building(114, 22, 8, 5, '5 Garo')
+    p.building(103, 22, 8, 5, '6 Wren')
+    p.building(116, 35, 10, 5, '7 Okko')
+    p.building(132, 42, 8, 4, '8 Saw shed')
+    p.building(14, 41, 10, 5, "9 Moro & Tav'rin")
     p.building(68, 85, 6, 5, '10 Smokehouse')
-    p.building(102, 38, 7, 5, '11 Storehouse')
-    p.building(110, 41, 4, 2, '12 Hens')
+    p.building(102, 35, 7, 5, '11 Storehouse')
+    p.building(110, 38, 4, 2, '12 Hens')
     p.building(80, 66, 7, 5, 'E1')
     p.building(90, 66, 7, 5, 'E2')
     p.building(100, 66, 7, 5, 'E3')
     p.building(84, 52, 4, 2, '13 Shed')
     p.rect('soil', 88, 52, 100, 58)                                                # community gardens
-    p.rect('soil', 100, 80, 110, 86)                                               # village garden
+    p.rect('soil', 100, 81, 110, 87)                                               # village garden
     # ---- spots
     p.spot(74, 28, 'Campfire', 3, 3)
     p.spot(82, 30, 'Well')
     p.spot(62, 60, 'Beacon', 2, 3)
-    p.spot(58, 41, 'Hangout', 2, 2)
+    p.spot(52, 50, 'Deck', 2, 2)
     p.spot(44, 34, 'Fishing')
     p.spot(30, 22, 'Pool')
     p.spot(18, 55, 'Signpost', 1, 1)
@@ -80,9 +81,9 @@ def build():
     p.exit([(149, 36), (149, 37), (149, 38)], 'Timber Reach')
     p.exit([(0, 55), (0, 56), (0, 57)], '')
     p.note(9, 52, 'Sunward Road')
-    p.exit([(9, 0), (10, 0)], 'Falls farm')
+    p.exit([(10, 0), (11, 0)], 'Falls farm')
     p.note(71, 69, 'Apron')
-    p.note(118, 19.5, 'Cedar Rise')
+    p.note(42, 66, 'Cedar Rise')
     p.note(94, 61, 'Allotments')
     p.note(105, 88.5, 'Village garden')
     p.note(96, 77.5, "Settlers' Row")

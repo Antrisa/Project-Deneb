@@ -21,10 +21,13 @@ LUNAR = os.path.join(ROOT, 'art', 'lunar')
 DATA = os.path.join(ROOT, 'tools', 'everlight_data')
 AREAS = {'tidelight': 'everlight_falls', 'upperlake': 'upper_lake', 'timber': 'timber_reach', 'nightfall': 'nightfall_forest',
          'warden': 'warden_hollow', 'nightfall2': 'nightfall_ravines', 'nightfall3': 'nightfall_seams',
-         'nightfall4': 'nightfall_approach'}
+         'nightfall4': 'nightfall_approach', 'sunward': 'sunward_road'}
 
 os.makedirs(DATA, exist_ok=True)
 for key, name in AREAS.items():
+    if not os.path.exists(os.path.join(OUT, name + '.png')):       # not painted this time: leave the game's copy
+        print('skipped', key)
+        continue
     floor = Image.open(os.path.join(OUT, name + '.png')).convert('RGBA')
     floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
     Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
@@ -34,6 +37,7 @@ for key, name in AREAS.items():
     print('installed', key, floor.size)
 shutil.copy(os.path.join(OUT, 'everlight_falls_placed.json'), os.path.join(DATA, 'tidelight_placed.json'))
 shutil.copy(os.path.join(OUT, 'everlight_falls_solid.json'), os.path.join(DATA, 'tidelight_solid.json'))   # 4 Dec: village.py
+shutil.copy(os.path.join(OUT, 'sunward_road_solid.json'), os.path.join(DATA, 'sunward_solid.json'))      # 11 Dec: sec_sunward.py
 
 # The houses' insides (interiors.py): art/lunar/floor_el_<owner>.png and its walls, their tile grids and int_rooms.json.
 rooms_json = os.path.join(OUT, 'int_rooms.json')

@@ -1,0 +1,36 @@
+[
+ {
+  "name": "bench",
+  "tiles": [
+   [
+    32,
+    27
+   ]
+  ],
+  "look": "A bench in the shade"
+ },
+ {
+  "name": "stores",
+  "tiles": [
+   [
+    34,
+    27
+   ],
+   [
+    35,
+    27
+   ]
+  ],
+  "look": "Water barrels"
+ },
+ {
+  "name": "sign",
+  "tiles": [
+   [
+    78,
+    34
+   ]
+  ],
+  "look": "Signpost"
+ }
+]

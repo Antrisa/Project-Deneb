@@ -102,7 +102,7 @@ func _ready() -> void:
 func scene_place(place: String, spot: Vector2i, facing: int) -> void:
 	_dress_for_day()
 	super.scene_place(place, spot, facing)
-	_at_derby = place == "tidelight" and spot == Vector2i(39,59) and "fest_state" in world and world.fest_state == "on"
+	_at_derby = place == "tidelight" and spot == Vector2i(49,52) and "fest_state" in world and world.fest_state == "on"
 	_derby_playing = false
 	_derby_time = 0.0
 	set_process(_at_derby)

@@ -50,7 +50,7 @@ static func _gradient(top: Color, mid: Color, bottom: Color) -> GradientTexture2
 func _mode_for(area: String) -> String:
 	if area.begins_with("nightfall") or area == "warden":
 		return "night"
-	if area in ["tidelight", "upperlake", "timber"]:
+	if area in ["tidelight", "sunward", "upperlake", "timber"]:
 		return "dusk"
 	if area.begins_with("el_"):
 		return "inside"

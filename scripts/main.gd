@@ -2386,6 +2386,8 @@ func _light_color() -> Color:
 		c = Color(0.56, 0.56, 0.72)         # the crash site (the prologue): a dark cave, lit by its own lights
 	elif current_area == "tidelight" or current_area == "upperlake":
 		c = Color(1.0, 0.82, 0.68)          # Everlight Falls: tidally locked, so always the same low golden sunset
+	elif current_area == "sunward":
+		c = Color(1.0, 0.9, 0.76)           # the Sunward Road (11 Dec): nearer the sun, brighter and whiter
 	elif current_area == "timber":
 		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
 	elif _night_side(current_area):
@@ -8390,9 +8392,10 @@ func _furnace_fire_tick(now: float) -> void:
 # per sound, easing in and out. Until the ward lamps are lit, something creaks, whispers, calls or knocks in
 # Nightfall every so often.
 const PLACE_LOOPS := [
-	["tidelight", Vector2(616, 504), "amb_falls", 60.0, 380.0, -4.0],
-	["tidelight", Vector2(680, 904), "amb_stream", 40.0, 220.0, -6.0],
-	["tidelight", Vector2(744, 1048), "amb_stream", 40.0, 220.0, -6.0],
+	["tidelight", Vector2(616, 232), "amb_falls", 60.0, 380.0, -4.0],     # 11 Dec redo: the falls in the north-west
+	["tidelight", Vector2(872, 824), "amb_stream", 40.0, 220.0, -6.0],    # where the streams meet
+	["tidelight", Vector2(1520, 744), "amb_stream", 40.0, 220.0, -6.0],   # the east stream by the north bank
+	["tidelight", Vector2(1032, 1360), "amb_stream", 40.0, 220.0, -6.0],  # the river at the meadow bridge
 ]
 const SPOOKY := ["spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock"]
 var _place_players := {}       # sound -> its looping AudioStreamPlayer
@@ -9777,7 +9780,7 @@ func _collapse() -> void:
 	player.set_carrying(false)
 	if in_glare:
 		var gate: Array = MapData.SUNWARD["gate"]
-		_go_to("tidelight", Vector2i(int(gate[0]), int(gate[1])), false)
+		_go_to(str(MapData.SUNWARD.get("gate_area", "tidelight")), Vector2i(int(gate[0]), int(gate[1])), false)
 		_snap_residents()
 		_reset_enemies()
 		var woke: Array = [
@@ -14280,8 +14283,8 @@ func _to_fishing_bank() -> void:
 	var best := Vector2i(-1, -1)
 	var water := Vector2i(-1, -1)
 	var best_d := 1 << 30
-	for dy in range(-12, 13):
-		for dx in range(-12, 13):
+	for dy in range(-16, 17):          # 11 Dec redo: the river is about 13 tiles west of the landing
+		for dx in range(-16, 17):
 			var t := from + Vector2i(dx, dy)
 			if is_water.call(t) or solid_at(Vector2(t) * TILE + Vector2(TILE, TILE) / 2.0):
 				continue
@@ -14310,7 +14313,7 @@ func _in_everlight() -> bool:
 # wall, which is how a room's south wall works on the station; out here it turned the bottom row of every bridge
 # and every bank with water below it into a wall, so you couldn't cross the bridges or reach the northwest islet
 # (Zachary, 3 Dec). Out here there are no wall faces.
-const EVERLIGHT_OUTDOORS := ["tidelight", "upperlake", "timber", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
+const EVERLIGHT_OUTDOORS := ["tidelight", "sunward", "upperlake", "timber", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
 
 
 # The ward lamps (4 Dec; tools/everlight.py WARD_LAMPS). Zachary chose a fixed chain of night sectors to fight
@@ -15007,10 +15010,10 @@ func _leave_glare() -> void:
 	_clear_cavern()
 	var gate: Array = MapData.SUNWARD["gate"]
 	arrive_sound = "warp"
-	_go_to("tidelight", Vector2i(int(gate[0]), int(gate[1])))
+	_go_to(str(MapData.SUNWARD.get("gate_area", "tidelight")), Vector2i(int(gate[0]), int(gate[1])))
 
 
-# The sunward waystone, at Everlight's west edge (tools/everlight.py SUN_GATE). It wakes once the Warden has all
+# The sunward waystone, at the end of the Sunward Road west of the village (tools/everlight.py SUN_GATE, 11 Dec). It wakes once the Warden has all
 # three bundles; the first time, Garo comes to warn you off (and then tells you what he knows). After that it takes
 # you to leg 1, or to the deepest camp you've reached.
 func _sun_gate() -> void:

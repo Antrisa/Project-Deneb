@@ -19,17 +19,32 @@ CODE = {n: i for i, n in enumerate(NAMES)}
 RGB = np.array([tuple(int(LEGEND[n][i:i + 2], 16) for i in (1, 3, 5)) for n in NAMES], np.uint8)
 
 
+def _hull(pts):
+    pts = sorted(set(pts))
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(p)
+        return h
+    lo, up = half(pts), half(pts[::-1])
+    return lo[:-1] + up[:-1]
+
+
 class Plan:
     def __init__(self, w, h, ground='meadow'):
         self.w, self.h = w, h
         self.g = np.full((h, w), CODE[ground], np.uint8)
         self.labels = []          # (x, y, text)
+        self.ops = []             # the ground drawing, replayed at full size by hires()
 
     def poly(self, kind, pts):
         """Fill a polygon given in tile corners; keep its edges straight or 45 degrees."""
         for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
             dx, dy = abs(x1 - x0), abs(y1 - y0)
             assert dx == 0 or dy == 0 or dx == dy, ('not 0/45 degrees', (x0, y0), (x1, y1))
+        self.ops.append(('poly', kind, list(pts)))
         im = Image.new('L', (self.w, self.h), 0)
         ImageDraw.Draw(im).polygon([(x - 0.5, y - 0.5) for x, y in pts], fill=1)
         m = np.array(im) > 0
@@ -38,10 +53,13 @@ class Plan:
 
     def rect(self, kind, x0, y0, x1, y1):
         """Tiles x0..x1-1, y0..y1-1."""
+        if kind not in ('building', 'door', 'spot'):
+            self.ops.append(('rect', kind, (x0, y0, x1, y1)))
         self.g[max(0, y0):y1, max(0, x0):x1] = CODE[kind]
 
     def line(self, kind, pts, width=3, only=None):
         """A path or stream through the points (each leg straight or 45 degrees), width tiles wide."""
+        self.ops.append(('line', kind, (list(pts), width, only)))
         for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
             dx, dy = x1 - x0, y1 - y0
             assert dx == 0 or dy == 0 or abs(dx) == abs(dy), ('not 0/45 degrees', (x0, y0), (x1, y1))
@@ -74,6 +92,34 @@ class Plan:
 
     def note(self, x, y, text):
         self.labels.append((x, y, text))
+
+    def hires(self, S=10):
+        """The plan with true 45-degree edges, S px a tile (for the map painter: tools/dev/everlight/grid.py reads it
+        pixel by pixel). Buildings, doors and spots are left out: the ground under them shows."""
+        im = Image.new('RGB', (self.w * S, self.h * S), tuple(int(v) for v in RGB[CODE['meadow']]))
+        d = ImageDraw.Draw(im)
+        code = np.full((self.h * S, self.w * S), CODE['meadow'], np.uint8)
+        for op, kind, a in self.ops:
+            col = CODE[kind]
+            m = Image.new('L', im.size, 0); md = ImageDraw.Draw(m)
+            if op == 'poly':
+                md.polygon([(x * S, y * S) for x, y in a], fill=1)
+            elif op == 'rect':
+                x0, y0, x1, y1 = a
+                md.rectangle([x0 * S, y0 * S, x1 * S - 1, y1 * S - 1], fill=1)
+            else:
+                pts, width, only = a
+                for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                    h = width // 2
+                    sq = lambda x, y: [((x - h) * S, (y - h) * S), ((x - h + width) * S, (y - h) * S),
+                                       ((x - h + width) * S, (y - h + width) * S), ((x - h) * S, (y - h + width) * S)]
+                    hull = _hull(sq(x0, y0) + sq(x1, y1))
+                    md.polygon(hull, fill=1)
+            mm = np.array(m) > 0
+            if op == 'line' and a[2] is not None:
+                mm &= np.isin(code, [CODE[k] for k in a[2]])
+            code[mm] = col
+        return Image.fromarray(RGB[code]), code
 
     def save(self, out, name, title, key_lines):
         img = Image.fromarray(RGB[self.g])

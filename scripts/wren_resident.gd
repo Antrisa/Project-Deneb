@@ -124,7 +124,7 @@ func _ready() -> void:
 func scene_place(place: String, spot: Vector2i, facing: int) -> void:
 	_dress_for_day()
 	super.scene_place(place, spot, facing)
-	_at_derby = place == "tidelight" and spot == Vector2i(39,62) and "fest_state" in world and world.fest_state == "on"
+	_at_derby = place == "tidelight" and spot == Vector2i(51,52) and "fest_state" in world and world.fest_state == "on"
 	_derby_playing = false
 	_derby_time = 0.0
 	set_process(_at_derby)
@@ -210,7 +210,7 @@ func scheduled_pose(action: String) -> String:
 	if action == "sketch":
 		match area:
 			"tidelight":
-				return "village_survey" if tile == Vector2i(34,46) else "draw_falls"
+				return "village_survey" if tile == Vector2i(42,64) else "draw_falls"
 			"upperlake": return "flower_survey"
 			"timber": return "trail_notes"
 			"main":

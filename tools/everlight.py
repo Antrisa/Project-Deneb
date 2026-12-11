@@ -2,8 +2,11 @@
 It replaces the first Tidelight map. The first sector keeps the area key "tidelight", so the shuttle, the jump-map
 stop, the arrival scene and saved games all carry on working; its title is now "Everlight Falls".
 
-    tidelight   Everlight Falls, the terraced valley: the village, the falls and the stream, the shuttle apron, a
-                logging loop and the Deepwood ravine (192 x 120)
+    tidelight   Everlight Falls, the village (11 Dec redo, option B "Where the Waters Meet"): the falls come down a
+                cliff into a pool in the north-west, their stream meets the east stream below the square and the two
+                run south as one river; the shuttle apron, the homes, the gardens (150 x 100)
+    sunward     The Sunward Road (11 Dec): west of the village, drying to scrub, scorched ground, a sun-rock gap and
+                the glass flats, to the Glare's waystone (110 x 60)
     upperlake   Upper Lake: the lake, the northwest islet and Flower Hill (88 x 64)
     timber      Timber Reach: the logging loop and the spring hollow (96 x 56)
     nightfall   Nightfall Forest: the dark side, with the ravines and the Warden's clearing (96 x 56)
@@ -16,12 +19,12 @@ on (read from the same plans, tools/everlight_data/<key>_tiles.txt), the houses'
 sectors, the shuttle, things to look at, forage and zones. These areas are not in bake_floor.AREA_FLOORS, so the
 build never rebakes their pictures.
 
-Exits (trailheads where a path ends at the forest; 3 Dec: at the trails' painted ends, and the trees no longer
-grow over a trail, so you can see where it goes):
-    Everlight, the north-west trail, where it goes into the forest (33-34, 43)  <->  Upper Lake, the village stair
-        at the south edge (24-25, 63). (4 Dec: shortened, with the forest over the rest of it, so it reads as a path
-        off to the lake; the spur east of the falls that also led up, 3 Dec, is grassed over.)
-    Everlight, east trail out of the Deepwood clearing to the east edge (191, 48-49)  <->  Timber Reach, west edge (0, 27-28)
+Exits (11 Dec redo; trailheads where a path ends at the forest or the map edge):
+    Everlight, the stair beside the falls and on up through the trees (51-52, 0)  <->  Upper Lake, the village stair
+        at the south edge (24-25, 63)
+    Everlight, the road east along the stream (149, 36-38)  <->  Timber Reach, west edge (0, 27-28)
+    Everlight, the Sunward Road out west (0, 55-57)  <->  the Sunward Road, east edge (109, 29-31)
+    (the trail north-west round the falls' cliff, 10-11, 0, is for the Falls farm, not built yet)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
     Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Hollow Ravines, south edge (12-13, 39)
     the Hollow Ravines, east edge (79, 9-10)  <->  the Crystal Seams, west edge (0, 49-50)
@@ -52,19 +55,22 @@ CHAR = {'F': '#', 'k': '#', 'r': '#', 'd': '#', 'w': 'Y', '~': 'Y',
         's': 'k', 'n': 'k', 'm': 'u'}
 
 # The campfire's seats (30 Nov): [prop, x, y, title]. Logs are three tiles wide; the sitters' tiles are below.
-FIRE_PROPS = [('log_seat_s', 67, 69, 'Log bench [N]'), ('log_seat_n', 67, 73, 'Log bench [S]'),
-              ('stump_e', 66, 71, 'Stump [W]'), ('stump_e', 66, 72, 'Stump [W]'),
-              ('stump_w', 70, 71, 'Stump [E]'), ('stump_w', 70, 72, 'Stump [E]')]
-FIRE_SEATS = {(67, 69), (68, 69), (69, 69), (67, 73), (68, 73), (69, 73), (66, 71), (66, 72), (70, 71), (70, 72)}
+# 11 Dec: the village redo (option B) moved the fire to the middle of the square (tools/dev/everlight/sec_village_b.py FIRE).
+FIRE_PROPS = [('log_seat_s', 74, 27, 'Log bench [N]'), ('log_seat_n', 74, 31, 'Log bench [S]'),
+              ('stump_e', 73, 29, 'Stump [W]'), ('stump_e', 73, 30, 'Stump [W]'),
+              ('stump_w', 77, 29, 'Stump [E]'), ('stump_w', 77, 30, 'Stump [E]')]
+FIRE_SEATS = {(74, 27), (75, 27), (76, 27), (74, 31), (75, 31), (76, 31), (73, 29), (73, 30), (77, 29), (77, 30)}
 SIZES.update({'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1, 0), 'stump_w': (1, 1, 0)})
-LANDING = (19, 69)                                # the foot of the shuttle apron, where the shuttle sets you down
-SUN_GATE = (10, 64)                               # the sunward waystone (the Glare's gate), top-left tile
+LANDING = (71, 66)                                # the foot of the shuttle apron, where the shuttle sets you down
+PAD = (66, 60)                                    # the apron's top-left tile (10 x 7)
+SUN_GATE = (9, 26)                                # the sunward waystone (the Glare's gate), top-left tile, on the Sunward Road
+SUN_GATE_AREA = 'sunward'
 SIZES.setdefault('sun_waystone', (1, 2, 1))
 WARDEN_AREA = 'warden'
 WARDEN = (22, 11)                                 # the Warden's crystal, on its dais in the Warden's Hollow (3 Dec)
-SIZE = {'tidelight': (192, 120), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32),
+SIZE = {'tidelight': (150, 100), 'sunward': (110, 60), 'upperlake': (88, 64), 'timber': (96, 56), 'nightfall': (96, 56), 'warden': (44, 32),
         'nightfall2': (80, 40), 'nightfall3': (56, 60), 'nightfall4': (48, 64)}
-TITLE = {'tidelight': 'Everlight Falls', 'upperlake': 'Upper Lake', 'timber': 'Timber Reach', 'nightfall': 'Nightfall Forest',
+TITLE = {'tidelight': 'Everlight Falls', 'sunward': 'The Sunward Road', 'upperlake': 'Upper Lake', 'timber': 'Timber Reach', 'nightfall': 'Nightfall Forest',
          'warden': "The Warden's Hollow", 'nightfall2': 'Nightfall: the Hollow Ravines',
          'nightfall3': 'Nightfall: the Crystal Seams', 'nightfall4': "Nightfall: the Warden's Approach"}
 # 4 Dec, Zachary: "kind of like the caverns we should do like different map sectors you have to fight through to get
@@ -169,7 +175,7 @@ def build(g):
     survey.WALKABLE = WALK
     rnd = random.Random(29)
     rooms = {}
-    for key in ('tidelight', 'upperlake', 'timber', 'nightfall', 'warden') + DEEP:
+    for key in ('tidelight', 'sunward', 'upperlake', 'timber', 'nightfall', 'warden') + DEEP:
         W, H = SIZE[key]
         T = Room(g, key, TITLE[key], W, H)
         lay(T, key)
@@ -192,11 +198,10 @@ def build(g):
                 room.F[ty][tx] = '#'
     E, U, TR, N, WH = rooms['tidelight'], rooms['upperlake'], rooms['timber'], rooms['nightfall'], rooms['warden']
 
-    # ---- Everlight Falls: the bridge over the stream, the two stairs up the terraces, the shuttle apron
-    fill(E, 40, 55, 43, 56, 'p')
-    fill(E, 57, 48, 58, 50, 'u')
-    fill(E, 92, 38, 93, 40, 'u')
-    fill(E, 14, 63, 23, 69, 'f')
+    SW = rooms['sunward']
+    # ---- Everlight Falls: the shuttle apron (11 Dec redo: the bridges and the stair beside the falls are walkable
+    # in the painted tile grid itself)
+    fill(E, PAD[0], PAD[1], PAD[0] + 9, PAD[1] + 6, 'f')
     # the houses' solid footprints (the walls and porches: the roofs behind them are drawn in front of you instead)
     placed = json.load(open(os.path.join(DATA, 'tidelight_placed.json')))
     HOUSE_SPOTS = []
@@ -234,15 +239,20 @@ def build(g):
             for y in range(d['row'], y1 + 1):
                 E.F[y][x] = 'u'
     fill(U, 24, 60, 26, 63, 'u')                  # Upper Lake: the village stair at the south edge, down to Everlight
-    E.prop('tarp_fighter', 15, 62, 'The shuttle', 'shuttle', 'Fly home')
+    E.prop('tarp_fighter', PAD[0] + 1, PAD[1] - 1, 'The shuttle', 'shuttle', 'Fly home')
+    # the Sunward Road's bench, water barrels and signpost (tools/dev/everlight/sec_sunward.py)
+    for piece in json.load(open(os.path.join(DATA, 'sunward_solid.json'))):
+        for x, y in piece['tiles']:
+            SW.F[y][x] = '#'
     fill(WH, WARDEN[0] - 1, WARDEN[1], WARDEN[0] + 1, WARDEN[1] + 1, '#')    # the Warden crystal's pedestal is solid
     # The campfire (30 Nov): log benches north and south of the stone ring and two stumps each side, so the village
     # sits down to supper (main.gd SEATS; art by tools/dev/everlight/fire_seats.py). The ring itself is solid.
     for name, x, y, title in FIRE_PROPS:
         E.prop(name, x, y, title, 'seat', 'Sit', door=True)
-    fill(E, 67, 71, 69, 72, '#')
+    fill(E, 74, 29, 76, 30, '#')
     REACH['tidelight'] = rE = reach(E, LANDING)
     REACH['upperlake'] = rU = reach(U, (25, 60))
+    REACH['sunward'] = rS = reach(SW, (106, 30))
     REACH['timber'] = rT = reach(TR, (2, 27))
     REACH['nightfall'] = rN = reach(N, (2, 27))
     N2, N3, N4 = rooms['nightfall2'], rooms['nightfall3'], rooms['nightfall4']
@@ -257,14 +267,21 @@ def build(g):
         look(E, rE, HOUSES[name][0], hx, hy, 34)
     for title, lx, ly in VILLAGE_LOOKS:
         look(E, rE, title, lx, ly, 30)
-    E.thing('look', 'Campfire', 'Look', 68, 71.5, 30)
-    look(E, rE, 'Fishing spot: the stream', 41.5, 57, 40)
-    look(E, rE, 'The stream, down from Upper Lake', 43.5, 30, 60)
-    E.t.zones += [['The village green', 56, 68, 76, 81], ['The meeting hall', 45, 66, 57, 81],
-                  ["Okko's saw shed", 105, 54, 118, 63], ["Corvin's stall", 60, 57, 73, 66], ["Moro's stream bar", 42, 62, 52, 70],
-                  ['The shuttle apron', 13, 61, 25, 70], ['Lower Landing', 0, 56, 30, 119],
-                  ['Bridge Commons', 30, 52, 75, 90], ['Cedar Rise', 55, 12, 112, 52], ['The upper stream', 15, 0, 55, 33],
-                  ['Timber Reach', 108, 25, 150, 90], ['Deepwood ravine', 150, 20, 191, 90], ['Everlight Falls', 0, 0, 191, 119]]
+    E.thing('look', 'Campfire', 'Look', 75, 29.5, 30)
+    look(E, rE, 'Fishing spot: the stream', 41.5, 34, 40)
+    look(E, rE, 'The falls', 38.5, 27, 60)
+    look(E, rE, 'Where the streams meet', 53, 53, 50)
+    E.t.zones += [['The square', 62, 22, 88, 36], ['The meeting hall', 68, 10, 82, 21],
+                  ["Okko's saw shed", 130, 40, 142, 49], ["Corvin's stall", 88, 33, 97, 42], ["Moro's stream bar", 46, 42, 58, 54],
+                  ['The shuttle apron', 60, 57, 78, 68], ['The falls', 18, 0, 60, 27], ['Cedar Rise', 34, 60, 50, 72],
+                  ["Settlers' Row", 76, 62, 112, 80], ['The north bank', 76, 37, 130, 43], ['The meadows', 28, 72, 100, 99],
+                  ['The sunward edge', 0, 30, 24, 80], ['Everlight Falls', 0, 0, 149, 99]]
+    # ---- the Sunward Road (11 Dec; tools/dev/everlight/sec_sunward.py): west of the village, to the Glare's waystone
+    look(SW, rS, 'The sun-rock gap', 60, 28, 60)
+    look(SW, rS, 'The glass flats', 30, 40, 60)
+    look(SW, rS, 'Lookout', 89, 19, 40)
+    SW.t.zones += [['The glass flats', 0, 0, 46, 59], ['The sun-rock gap', 48, 0, 70, 59], ['The last trees', 84, 0, 109, 59],
+                   ['The Sunward Road', 0, 0, 109, 59]]
 
     # ---- Upper Lake
     look(U, rU, 'Fishing spot: Upper Lake', 44, 30, 40)
@@ -302,14 +319,16 @@ def build(g):
     N4.t.zones += [['The ring of stones', 6, 20, 42, 40], ["The Warden's Approach", 0, 0, 47, 63]]
 
     # ---- the ways between the sectors
-    link(g, 'tidelight', [(33, 43), (34, 43)], (33, 46), 'upperlake', [(24, 63), (25, 63)], (25, 60))
-    link(g, 'tidelight', [(191, 48), (191, 49)], (189, 48), 'timber', [(0, 27), (0, 28)], (2, 27))
+    link(g, 'tidelight', [(51, 0), (52, 0)], (52, 3), 'upperlake', [(24, 63), (25, 63)], (25, 60))
+    link(g, 'tidelight', [(149, 36), (149, 37), (149, 38)], (147, 37), 'timber', [(0, 27), (0, 28)], (2, 27))
+    link(g, 'tidelight', [(0, 55), (0, 56), (0, 57)], (2, 56), 'sunward', [(109, 29), (109, 30), (109, 31)], (107, 30))
     link(g, 'timber', [(95, 27), (95, 28)], (93, 27), 'nightfall', [(0, 27), (0, 28)], (2, 27))
     link(g, 'nightfall', [(85, 3), (86, 3)], (85, 6), 'nightfall2', [(12, 39), (13, 39)], (12, 37))
     link(g, 'nightfall2', [(79, 9), (79, 10)], (77, 9), 'nightfall3', [(0, 49), (0, 50)], (2, 49))
     link(g, 'nightfall3', [(20, 0), (21, 0)], (20, 2), 'nightfall4', [(22, 63), (23, 63)], (22, 61))
     link(g, 'nightfall4', [(23, 0), (24, 0)], (23, 2), 'warden', [(21, 31), (22, 31)], (21, 28))
-    for (T, x, y) in ((E, 33, 43), (E, 34, 43), (E, 191, 48), (E, 191, 49), (U, 24, 63), (U, 25, 63),
+    for (T, x, y) in ((E, 51, 0), (E, 52, 0), (E, 149, 36), (E, 149, 37), (E, 149, 38), (E, 0, 55), (E, 0, 56), (E, 0, 57),
+                      (SW, 109, 29), (SW, 109, 30), (SW, 109, 31), (U, 24, 63), (U, 25, 63),
                       (TR, 0, 27), (TR, 0, 28), (TR, 95, 27), (TR, 95, 28), (N, 0, 27), (N, 0, 28),
                       (N, 85, 3), (N, 86, 3), (WH, 21, 31), (WH, 22, 31), (N2, 12, 39), (N2, 13, 39),
                       (N2, 79, 9), (N2, 79, 10), (N3, 0, 49), (N3, 0, 50), (N3, 20, 0), (N3, 21, 0),
@@ -384,8 +403,8 @@ def build(g):
             trees.append([kind, T.key, x, y])
         return picks
     trng = random.Random(77)
-    plant(E, 'duskwood', 6, (28, 74, 100, 112), 'e', trng)          # the meadows south of the village
-    plant(E, 'duskwood', 5, (100, 60, 150, 90), 'e', trng)          # out toward Timber Reach
+    plant(E, 'duskwood', 6, (28, 74, 100, 96), 'e', trng)           # the meadows south of the village
+    plant(E, 'duskwood', 5, (108, 48, 140, 94), 'e', trng)          # out toward Timber Reach
     plant(TR, 'duskwood', 12, (4, 4, 92, 52), 'e', trng)
     plant(U, 'duskwood', 4, (50, 34, 86, 62), 'e', trng)
     plant(N, 'nightwood', 6, (8, 4, 76, 52), 'k', trng, gap=6)
@@ -452,37 +471,40 @@ def build(g):
         return 'tidelight', (x, y)
 
     # each villager's own seat at the fire (FIRE_SEATS): the north log faces the camera, the south log its back
-    seat = {who: out(*t) for who, t in {'Corvin': (67, 69), "Tav'rin": (69, 69), 'Wren': (66, 71), 'Garo': (66, 72),
-                                        'Okko': (70, 71), 'Ilvessa': (70, 72), 'Moro': (68, 73)}.items()}
-    SAW, STALL, BAR = out(111, 59), front('corvin'), front('bar')
+    seat = {who: out(*t) for who, t in {'Corvin': (74, 27), "Tav'rin": (76, 27), 'Wren': (73, 29), 'Garo': (73, 30),
+                                        'Okko': (77, 29), 'Ilvessa': (77, 30), 'Moro': (75, 31)}.items()}
+    SAW, STALL, BAR = out(136, 48), front('corvin'), front('bar')
     # 10 Dec: the village's new buildings and gardens get used. Moro sees to the smokehouse fire before the bar
     # opens; Ilvessa keeps the village's records on the meeting hall's porch; Garo keeps an eye on the village garden
     # in the afternoons; Okko splits firewood by the community gardens after work; Wren sketches the allotments in
     # the evening; Corvin checks the storehouse after closing, and on Sundays.
     HALL, STORE, SMOKE = front('hall'), front('store'), front('smoke')
-    VILLAGE_GARDEN, ALLOTMENTS_N, WOODPILE_E = out(79, 78), out(82, 41), out(106, 58)
+    VILLAGE_GARDEN, ALLOTMENTS_N, WOODPILE_E = out(111, 83), out(91, 51), out(128, 42)
+    # 11 Dec redo: Wren sketches the village from Cedar Rise and the falls from the pool's east bank; Tav'rin drills
+    # on the dry ground by his house and in the late morning looks out along the Sunward Road
+    SKETCH_VILLAGE, SKETCH_FALLS, DRILL, SUNWARD_LOOK = out(42, 64), out(50, 20), out(12, 49), out(5, 53)
     week = {
         # who: [(time, (area, (x, y)), face, act)]; before the first stop they are where they slept (in bed)
-        "Wren": [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(35, 42), "l", "work"),
-                 ("12:30", out(62, 73), "d", "eat"), ("13:30", out(60, 40), "u", "work"),      # lunch on the green (4 Dec)
+        "Wren": [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", SKETCH_VILLAGE, "u", "work"),
+                 ("12:30", out(70, 33), "d", "eat"), ("13:30", SKETCH_FALLS, "l", "work"),     # lunch on the square (4 Dec)
                  ("18:00", seat['Wren'], "r", "eat"), ("19:30", ALLOTMENTS_N, "u", "work"), ("21:30", inside('Wren'), "u", "idle")],
         "Okko": [("07:00", inside('Okko', 'table'), "u", "eat"), ("08:00", SAW, "u", "work"),
                  ("12:00", seat['Okko'], "l", "eat"), ("13:00", SAW, "u", "work"),
                  ("18:00", seat['Okko'], "l", "eat"), ("19:30", WOODPILE_E, "l", "work"), ("21:00", inside('Okko'), "u", "idle")],
         "Moro": [("06:00", SMOKE, "u", "idle"), ("08:00", BAR, "d", "work"),       # the bar opens at 8 (3 Dec)
                  ("18:00", seat['Moro'], "u", "eat"), ("19:00", BAR, "d", "work"), ("22:00", inside('Moro'), "u", "idle")],
-        "Garo": [("08:00", inside('Garo', 'table'), "d", "eat"), ("10:00", out(160, 40), "r", "work"),
+        "Garo": [("08:00", inside('Garo', 'table'), "d", "eat"), ("10:00", out(146, 35), "r", "work"),
                  ("13:00", inside('Garo', 'table'), "d", "eat"), ("15:30", VILLAGE_GARDEN, "u", "work"),
                  ("18:00", seat['Garo'], "u", "eat"), ("20:30", inside('Garo'), "u", "idle")],
         "Ilvessa": [("07:00", front('mast'), "u", "work"), ("10:00", HALL, "u", "work"),
                     ("12:00", inside('Ilvessa', 'table'), "d", "eat"), ("14:00", front('mast'), "u", "work"),
                     ("18:00", seat['Ilvessa'], "u", "eat"), ("20:00", inside('Ilvessa'), "u", "idle")],
         "Corvin": [("08:00", inside('Corvin', 'table'), "u", "eat"), ("08:45", STALL, "d", "work"),
-                   ("12:30", out(64, 77), "u", "eat"), ("13:15", STALL, "d", "work"), ("18:00", seat['Corvin'], "d", "eat"),
+                   ("12:30", out(80, 33), "u", "eat"), ("13:15", STALL, "d", "work"), ("18:00", seat['Corvin'], "d", "eat"),
                    ("19:30", STORE, "u", "work"), ("21:30", inside('Corvin'), "u", "idle")],
-        "Tav'rin": [("07:00", out(58, 59), "r", "work"), ("11:00", out(172, 48), "r", "idle"),
-                    ("13:00", inside("Tav'rin", 'table'), "d", "eat"), ("14:00", out(58, 59), "r", "work"),
-                    ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(64, 74), "r", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],
+        "Tav'rin": [("07:00", DRILL, "r", "work"), ("11:00", SUNWARD_LOOK, "l", "idle"),
+                    ("13:00", inside("Tav'rin", 'table'), "d", "eat"), ("14:00", DRILL, "r", "work"),
+                    ("18:00", seat["Tav'rin"], "d", "eat"), ("19:00", out(60, 66), "l", "idle"), ("21:30", inside("Tav'rin"), "u", "idle")],
     }
     days = {
         # Wren goes walking at weekends: Flower Hill, the northwest islet, Timber Reach; home late
@@ -491,17 +513,17 @@ def build(g):
                                               ("22:00", inside('Wren'), "u", "idle")])],
         # Sunday the saw shed is shut: a lie-in, the fire, the bar
         "Okko": [({"days": [6]}, None, [("09:00", inside('Okko', 'table'), "u", "eat"), ("11:00", seat['Okko'], "l", "idle"),
-                                         ("14:00", out(45, 69), "u", "eat"), ("18:00", seat['Okko'], "l", "eat"), ("21:00", inside('Okko'), "u", "idle")]),
+                                         ("14:00", out(55, 51), "d", "eat"), ("18:00", seat['Okko'], "l", "eat"), ("21:00", inside('Okko'), "u", "idle")]),
                  ({"days": [5]}, "23:00", None)],
         # weekends: Moro takes Tav'rin fishing on the stream, then the bar
-        "Moro": [({"days": [5, 6]}, "23:00", [("07:00", out(43, 61), "u", "idle"), ("12:00", BAR, "d", "work"),
+        "Moro": [({"days": [5, 6]}, "23:00", [("07:00", out(41, 33), "l", "idle"), ("12:00", BAR, "d", "work"),
                                                ("18:00", seat['Moro'], "u", "eat"), ("22:00", inside('Moro'), "u", "idle")])],
-        "Tav'rin": [({"days": [5, 6]}, "23:00", [("07:00", out(39, 60), "u", "work"), ("12:30", inside("Tav'rin", 'table'), "d", "eat"),
-                                                  ("14:00", out(58, 59), "r", "work"), ("18:00", seat["Tav'rin"], "d", "eat"),
-                                                  ("19:00", out(64, 74), "r", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
+        "Tav'rin": [({"days": [5, 6]}, "23:00", [("07:00", out(41, 37), "l", "work"), ("12:30", inside("Tav'rin", 'table'), "d", "eat"),
+                                                  ("14:00", DRILL, "r", "work"), ("18:00", seat["Tav'rin"], "d", "eat"),
+                                                  ("19:00", out(60, 66), "l", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
         # Sunday Corvin counts the week's takings in his loft, then sees what Moro's selling
         "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("11:00", STORE, "u", "work"),
-                                           ("13:00", out(65, 77), "u", "eat"),
+                                           ("13:00", out(69, 25), "u", "eat"),
                                            ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]),
                    ({"days": [5]}, "23:00", None)],
         "Garo": [({"days": [5]}, "23:00", None)],
@@ -533,18 +555,18 @@ def build(g):
     # there: main.gd SHOP_AT), and Wren spends Thursdays mapping the station
     days['Corvin'].append((
         {"days": [2], "flags": ["warden_home"]}, None,
-        [("07:30", inside('Corvin', 'table'), "u", "eat"), ("08:15", out(24, 68), "u", "idle"),
+        [("07:30", inside('Corvin', 'table'), "u", "eat"), ("08:15", out(LANDING[0] + 5, LANDING[1] - 1), "u", "idle"),
          ("08:30", ('west!', (26, 30)), "r", "idle"), ("09:00", ('main!', (120, 80)), "d", "work"),
          ("12:30", ('mess!', (12, 12)), "u", "eat"), ("13:15", ('main!', (120, 80)), "d", "work"),
-         ("17:00", ('west!', (26, 30)), "l", "idle"), ("17:30", out(24, 68), "d", "idle"),
+         ("17:00", ('west!', (26, 30)), "l", "idle"), ("17:30", out(LANDING[0] + 5, LANDING[1] - 1), "d", "idle"),
          ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]))
     days['Wren'].append((
         {"days": [3], "flags": ["warden_home"]}, None,
-        [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(24, 65), "u", "idle"),
+        [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", out(LANDING[0] + 5, LANDING[1] - 4), "u", "idle"),
          ("08:30", ('west!', (24, 31)), "r", "idle"), ("09:00", ('main!', (101, 70)), "u", "work"),
          ("11:00", ('main!', (140, 60)), "u", "work"), ("12:30", ('mess!', (18, 12)), "u", "eat"),
          ("13:30", ('lounge!', (30, 10)), "u", "work"), ("16:30", ('west!', (24, 31)), "l", "idle"),
-         ("17:00", out(24, 65), "d", "idle"), ("18:00", seat['Wren'], "r", "eat"), ("21:30", inside('Wren'), "u", "idle")]))
+         ("17:00", out(LANDING[0] + 5, LANDING[1] - 4), "d", "idle"), ("18:00", seat['Wren'], "r", "eat"), ("21:30", inside('Wren'), "u", "idle")]))
     # The ward lamps lit along Nightfall's paths: on weekday evenings Tav'rin drills and old Garo keeps watch by the
     # Warden's crystal (in its Hollow since 3 Dec), after supper at the fire. 10 Dec: they go by the ward lamp at the
     # root gate, as you can (main.gd lamp_hop), not the long way through the three deep sectors, which took them the
@@ -569,7 +591,7 @@ def build(g):
     # what they do at each stop: a row of their action sheet (tools/dev/everlight/villager_actions.py)
     JOB = {'Okko': 'chop', 'Moro': 'pour', 'Wren': 'sketch', "Tav'rin": 'drill', 'Garo': 'watch', 'Ilvessa': 'write',
            'Corvin': 'arrange'}
-    STREAM = {(43, 61), (42, 58), (39, 60)}       # fishing spots on the stream
+    STREAM = {(41, 33), (41, 37)}                 # fishing spots on the falls' stream (11 Dec redo)
 
     def action(who, stop):
         when, (area, (x, y)), face, act = stop
@@ -595,17 +617,17 @@ def build(g):
     # after theirs, so a visitor never takes a villager's spot). The apron is where they wait for the shuttle; "fire"
     # is the campfire's spare seats (FIRE_SEATS that no villager sits on; Artie has the north one on Fridays).
     VISIT_SPOTS = {
-        'apron': ('tidelight', [(23, 67), (24, 66), (24, 68), (25, 67)], 'u'),
-        'stream_bar': ('tidelight', [(49, 66), (44, 66), (50, 64), (43, 64)], 'l'),
-        'stream_bank': ('tidelight', [(37, 66), (38, 64), (44, 57), (45, 59)], 'l'),
-        'green': ('tidelight', [(59, 70), (74, 70), (60, 78), (73, 78)], 'd'),
-        'fire': ('tidelight', [(67, 73), (69, 73)], 'u'),
-        'stall': ('tidelight', [(63, 64), (71, 64), (62, 66)], 'u'),
-        'saw_shed': ('tidelight', [(108, 61), (114, 61)], 'u'),
-        'allotments': ('tidelight', [(78, 42), (87, 42), (84, 66)], 'u'),
-        'cedar_rise': ('tidelight', [(57, 46), (66, 44), (70, 47)], 'u'),
-        'beacon': ('tidelight', [(27, 62), (29, 64)], 'u'),
-        'meadow': ('tidelight', [(34, 84), (74, 86), (82, 84), (92, 84)], 'd'),
+        'apron': ('tidelight', [(75, 64), (76, 63), (76, 65), (77, 64)], 'u'),
+        'stream_bar': ('tidelight', [(50, 51), (53, 52), (56, 50), (55, 47)], 'l'),
+        'stream_bank': ('tidelight', [(41, 35), (42, 39), (41, 31), (46, 47)], 'l'),
+        'green': ('tidelight', [(64, 28), (86, 28), (65, 34), (85, 34)], 'd'),
+        'fire': ('tidelight', [(74, 31), (76, 31)], 'u'),
+        'stall': ('tidelight', [(89, 42), (95, 42), (88, 43)], 'u'),
+        'saw_shed': ('tidelight', [(134, 48), (139, 48)], 'u'),
+        'allotments': ('tidelight', [(90, 59), (97, 59), (85, 57)], 'u'),
+        'cedar_rise': ('tidelight', [(40, 64), (44, 66), (38, 68)], 'u'),
+        'beacon': ('tidelight', [(61, 64), (64, 65)], 'u'),
+        'meadow': ('tidelight', [(44, 84), (58, 88), (76, 93), (86, 90)], 'd'),
         'lake_shore': ('upperlake', [(48, 33), (52, 35), (47, 36)], 'l'),
         'flower_hill': ('upperlake', [(64, 44), (68, 44), (66, 48)], 'd'),
     }
@@ -627,6 +649,7 @@ def build(g):
     forage = []
     forage += [('ember_aster', E, p) for p in scatter(E, 3, 'e', (30, 52, 75, 88), rnd, avoid)]
     forage += [('sun_lily', E, p) for p in scatter(E, 2, 'e', (20, 30, 60, 52), rnd, avoid)]
+    forage += [('sun_lily', SW, p) for p in scatter(SW, 2, 'e', (76, 10, 104, 50), rnd, avoid)]
     forage += [('sun_lily', U, p) for p in scatter(U, 3, 'e', (54, 36, 84, 60), rnd, avoid)]
     # (3 Dec: glow plankton grows in water, not on the grass; Zachary found it "sitting on the ground")
     forage += [('ember_aster', U, p) for p in scatter(U, 2, 'e', (8, 24, 50, 58), rnd, avoid)]
@@ -681,10 +704,11 @@ def build(g):
     for room, x, y, floor in under_logs:
         room.F[y][x] = floor
 
-    # The Glare (9 Dec; tools/sunward.py): a waystone at the village's sunward (west) edge, by the inlet, where the
-    # road to the day side will start in the redesign. You come back in front of it.
-    E.prop('sun_waystone', SUN_GATE[0], SUN_GATE[1], 'The sunward waystone', 'sun_gate', 'Look')
+    # The Glare (9 Dec; tools/sunward.py): its waystone. 11 Dec redo: at the end of the Sunward Road, in the last
+    # shade under the west cliff, the natural way to the day side. You come back in front of it.
+    SW.prop('sun_waystone', SUN_GATE[0], SUN_GATE[1], 'The sunward waystone', 'sun_gate', 'Look')
     g['SUNWARD_GATE'] = [SUN_GATE[0], SUN_GATE[1] + 2]
+    g['SUNWARD_GATE_AREA'] = SUN_GATE_AREA
     for key, T in rooms.items():
         g.setdefault('AREA_PROPS', {})[key] = T.props
         g.setdefault('AREA_ROOF_PROPS', {})[key] = []

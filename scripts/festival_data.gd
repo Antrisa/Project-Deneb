@@ -115,14 +115,14 @@ const FESTIVALS := {
 		"music": "sun_under_the_dome", "mail": "derby_after",
 		"news": "The Fishing Derby at Everlight Falls today, by Moro's stream bar, from 9:00 am.",
 		"props": [
-			["festival_bell", 45, 57, 1, 2, "The derby bell"],
-			["banner_pole", 36, 60, 1, 2, "Derby banner"],
-			["banner_pole", 49, 61, 1, 2, "Derby banner"],
+			["festival_bell", 55, 47, 1, 2, "The derby bell"],
+			["banner_pole", 46, 45, 1, 2, "Derby banner"],
+			["banner_pole", 62, 42, 1, 2, "Derby banner"],
 		],
 		"use": {"The derby bell": "bell"},
 		"spots": {
-			"Moro": [45, 59, "l"], "Tav'rin": [39, 59, "r"], "Wren": [39, 62, "r"], "Okko": [44, 61, "l"],
-			"Garo": [46, 60, "l"], "Ilvessa": [47, 57, "d"], "Corvin": [48, 57, "d"],
+			"Moro": [53, 50, "d"], "Tav'rin": [49, 52, "l"], "Wren": [51, 52, "d"], "Okko": [55, 52, "d"],
+			"Garo": [54, 51, "d"], "Ilvessa": [49, 50, "r"], "Corvin": [56, 49, "l"],
 		},
 		"lines": {
 			"Moro": ["Derby day. Once a year the whole village stands on my bank and tells me how to fish."],
