@@ -283,6 +283,8 @@ These are Zachary's rules for the whole game. Check every picture against them b
 New on 11 Dec:
 - **The final boss:** `dealer_queen` (Queen Aurelith, the Gilded Queen) and `dealer_shadow_queen` (the Shadow Queen), in batch G. The game draws her cracks, the burst between them, her petals and her smoke.
 - **New patrons:** Bowerbird, Echo Bell, Hunt Horn, Reflecting Pool and the Fetch. **New spells:** Switch, Hush and Goldleaf. **New charms:** Fairy Ring, Royal Jelly, Gold Seal, Four-Leaf, Silver Thread and Bloom. **New wagers:** Two Crowns and Long Hand.
+- **The logo has wings now:** `title_logo` asks for faceted fae wings either side of GLIMMERJACK (two lilac panes a side, thin gold edges). Until it comes back the game draws stand-in wings, and FAE CASINO under it in the same gold letters (the game writes the subtitle itself, so leave it out of the logo).
+- **Dealer powers are portrait tiles:** each power shows as a small square cut from the face of the dealer it comes from (the 58 x 58 square at 204, 26 of the 466-wide dealer picture). **Keep every dealer's face inside that square** when redrawing them, or the tiles will show a chin or a hat.
 - The game draws the chip mountain, the shoe counter, the Grimoire's pages and the card effects (clover, silver edge, bloom) itself, so they aren't in this pack.
 
 New on 10 Dec:
