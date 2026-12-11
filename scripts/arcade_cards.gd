@@ -2223,15 +2223,52 @@ func _draw_title(area: Rect2) -> void:
 	var spelled := TITLE_LETTERS + TITLE_WORD.length() * TITLE_BEAT * 0.25
 	if hit_age > spelled:
 		var fade := clampf((hit_age - spelled) / 0.6, 0.0, 1.0)
-		var sw: float = host.width("FAE CASINO", "micro") + 12.0
-		cv.draw_rect(Rect2(c.x - sw / 2.0, top + 18, sw, 11), Color(0.03, 0.02, 0.07, 0.85 * fade))
-		host.txt_c(c.x, top + 20, "FAE CASINO", "micro", Color("#c6badf", fade))
+		if logo == null:
+			_title_wings(Vector2(c.x, top) + shake, w + 8.0, t, fade)
+		# the subtitle in the name's own gold letters, letter-spaced, with a dark edge (no box)
+		var sub := "FAE CASINO"
+		var gap := 2.0
+		var sw: float = host.width(sub, "strong") + gap * (sub.length() - 1)
+		var sx := roundf(c.x - sw / 2.0)
+		for i in sub.length():
+			var ch := sub.substr(i, 1)
+			var p := Vector2(sx, top + 17)
+			for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1), Vector2(0, 2), Vector2(1, 2)]:
+				host.txt(p + o, ch, "strong", Color("#2a1c47", fade))
+			host.txt(p, ch, "strong", Color(Color("#d9a83e").lerp(Color("#fff2c4"), 0.35 + 0.35 * sin(t * 2.0 - i * 0.6)), fade))
+			sx += host.width(ch, "strong") + gap
 		var blink := 0.75 + 0.25 * sin(t * 4.0)
 		host.txt_c(c.x, top + 48, "Click to play", "label", Color(host.IVORY, fade * blink))
 		var best: int = int(host.best.get("cards", 0))
 		if best > 0:
 			host.txt_c(c.x, area.end.y - 12, "Best: %d dealer%s outlasted" % [best, "" if best == 1 else "s"], "label", Color("#c6badf", fade * 0.8))
 	_draw_fx()
+
+
+# Fae wings either side of the name (stand-in until the painted logo): faceted, straight and 45-degree
+# edges only, two panes a side that beat slowly.
+func _title_wings(c: Vector2, half: float, t: float, fade: float) -> void:
+	var cv: CanvasItem = host.canvas
+	var flap := 0.82 + 0.18 * sin(t * 2.2)
+	for side in [-1.0, 1.0]:
+		var root := c + Vector2(side * half, 2)
+		var up := PackedVector2Array([Vector2(0, 0), Vector2(10, -14), Vector2(26, -22), Vector2(40, -22), Vector2(36, -12), Vector2(22, -2)])
+		var low := PackedVector2Array([Vector2(0, 2), Vector2(18, 4), Vector2(28, 12), Vector2(24, 20), Vector2(12, 18)])
+		for pane in [[up, 1.0], [low, 0.92]]:
+			var pts := PackedVector2Array()
+			for q in pane[0]:
+				pts.append(root + Vector2(side * q.x * flap * pane[1], q.y))
+			cv.draw_colored_polygon(pts, Color(0.72, 0.58, 0.91, 0.32 * fade))
+			var edge := pts.duplicate()
+			edge.append(pts[0])
+			cv.draw_polyline(edge, Color(0.94, 0.8, 0.38, 0.85 * fade), 1.0)
+			# veins from the root to every other point
+			for k in range(2, pts.size(), 2):
+				cv.draw_line(pts[0], pts[k], Color(0.94, 0.8, 0.38, 0.35 * fade), 1.0)
+		# a glint running out along the top edge
+		var g := fmod(t * 0.5 + (0.5 if side > 0 else 0.0), 1.0)
+		var gp := root + Vector2(side * lerpf(10.0, 38.0, g) * flap, lerpf(-14.0, -22.0, minf(1.0, g * 1.6)))
+		cv.draw_rect(Rect2(gp - Vector2(1, 1), Vector2(2, 2)), Color(1, 0.95, 0.75, fade * (1.0 - g)))
 
 
 # The hollow hill, drawn (until a painted one comes back from the handoff).
