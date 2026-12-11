@@ -161,7 +161,9 @@ func play_choice(s, pick: int) -> void:
 				goodbye=true
 				if lamps != null:
 					var starts: Array = lamps.lights.map(func(n): return n.position)
-					for f in 60:
+					# by time, not frame count: headless frames run fast and the light flickers at 3 fps
+					var t0 := Time.get_ticks_msec()
+					while Time.get_ticks_msec() - t0 < 1500 or flicker.size() < 4 and Time.get_ticks_msec() - t0 < 3000:
 						await process_frame
 						flicker[lamps.lights[0].frame]=true
 						for i in 3:

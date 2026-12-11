@@ -6,6 +6,7 @@ var failures: Array[String] = []
 
 
 class QuietWorld:
+	var link = null
 	func sfx(_id: String, _pitch: float, _volume: float) -> void:
 		pass
 
@@ -43,7 +44,9 @@ func check_body(maker, body: int) -> void:
 						check(occupied(img, x + 8, x + 16, y + wy), "Waist gap in " + description)
 					for ny in range(18, 23):
 						check(occupied(img, x + 7, x + 18, y + ny), "Neck gap in " + description)
-					check(not occupied(img, x, x + 24, y + 46) and not occupied(img, x, x + 24, y + 47), "Foot margin in " + description)
+					# the walk's contact steps facing down or up plant a foot a pixel lower (25 Nov, tools/player_walk_swing.py)
+					var planted := dir < 2 and (pose == 1 or pose == 2)
+					check((planted or not occupied(img, x, x + 24, y + 46)) and not occupied(img, x, x + 24, y + 47), "Foot margin in " + description)
 	for style in 10:
 		for k in ["tops", "bottoms"]:
 			look[k] = style
@@ -64,7 +67,17 @@ func check_body(maker, body: int) -> void:
 		check(maker.sheet(custom).get_image().get_data() != baseline.get_data(), "Colour control " + str(key))
 
 
+func without_name(look: Dictionary) -> Dictionary:
+	var out := look.duplicate()
+	out.erase("name")
+	return out
+
+
 func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
 	var maker = Maker.new()
 	if not maker.load_layers():
 		push_error("Could not load player layers")
@@ -77,26 +90,37 @@ func _initialize() -> void:
 	old.erase("body")
 	check(maker.tidy(old).body == 0, "Older saved look")
 	check(maker.tidy({"hair": 100}).hair == 9, "Choice clamping")
+	# The character screen (creator.gd): since 24 Nov its lines start with Name, and Gender sets the pronouns
+	# only, but switching it still offers that gender's starter hair and clothes.
 	var creator = preload("res://scripts/creator.gd").new()
 	creator.maker = maker
 	creator.world = QuietWorld.new()
+	root.add_child(creator)
+	var gender: int = creator.ROWS.find(["body", "Gender"])
+	check(creator.ROWS[0] == ["name", "Name"] and gender >= 0, "The screen opens with Name, then Gender")
 	creator.show_for(maker.defaults(), true)
-	creator._change(0, 1)
-	check(creator.look == maker.defaults(1), "Second starter has the tunic and ponytail from the reference")
-	creator._change(0, -1)
-	check(creator.look == maker.defaults(0), "First starter restores its jacket and crop")
+	check(creator._typing, "A new crew member starts by typing their name")
+	creator.look.name = "Vega"
+	creator._change(gender, 1)
+	check(without_name(creator.look) == maker.defaults(1) and creator.look.name == "Vega", "Second starter has the tunic and ponytail from the reference, and keeps the name")
+	creator._change(gender, -1)
+	check(without_name(creator.look) == maker.defaults(0), "First starter restores its jacket and crop")
 	creator.look.hairColor = "#37988b"
-	creator._change(0, 1)
-	check(creator.look.hairColor == "#37988b" and creator.look.tops == 2, "Custom hair and outfit survive a body switch")
-	creator.show_for(maker.defaults(), false)
-	creator._change(0, 1)
-	check(creator.look.tops == 2 and creator.look.hair == 0, "Locker keeps the saved wardrobe")
+	creator._change(gender, 1)
+	check(creator.look.hairColor == "#37988b" and creator.look.tops == maker.defaults(1).tops, "Custom hair colour survives a gender switch")
+	var saved: Dictionary = maker.defaults()
+	saved.tops = 7
+	saved.topColor = "#d0a030"
+	creator.show_for(saved, false)
+	check(not creator._typing and creator.look.tops == 7, "Locker opens on the saved wardrobe")
+	creator._change(gender, 1)
+	check(creator.look.tops == maker.defaults(1).tops and creator.look.topColor == "#d0a030", "Locker gender switch offers the starter clothes but keeps your colours")
 	creator._use_starter()
-	check(creator.look == maker.defaults(1), "Locker can apply the matching starter look to an existing save")
+	check(without_name(creator.look) == maker.defaults(1), "Locker can apply the matching starter look to an existing save")
 	var legacy := {"body": 1, "topColor": "#578d99", "hair": 7, "tops": 8}
 	check(maker.tidy(legacy).topColor == legacy.topColor and maker.tidy(legacy).tops == 8 and maker.tidy(legacy).hair == 7, "Explicit saved choices survive new presets")
 	creator.show_for(maker.defaults(), false)
-	creator.row = creator._rows.find(["hairColor", "Hair colour"])
+	creator.row = creator.ROWS.find(["hairColor", "Hair colour"])
 	creator._set_color_axis(0, 0.65)
 	creator._set_color_axis(1, 0.8)
 	creator._set_color_axis(2, 0.9)
@@ -104,10 +128,15 @@ func _initialize() -> void:
 	check(absf(colour.h - 0.65) < 0.01 and absf(colour.s - 0.8) < 0.01 and absf(colour.v - 0.9) < 0.01, "Creator HSV sliders")
 	check(maker.tidy(creator.look).hairColor == creator.look.hairColor, "Saving a custom colour")
 	creator.free()
+	var kinds := {}
+	for message in failures:
+		kinds[message.get_slice(" in ", 0)] = int(kinds.get(message.get_slice(" in ", 0), 0)) + 1
+	if not kinds.is_empty():
+		print(kinds)
 	for message in failures.slice(0, 15):
 		push_error(message)
 	if failures.is_empty():
-		print("PASS: 200 clothing combinations across two bodies, four directions and five rows, limb articulation, colours and save compatibility.")
+		print("PASS: 100 clothing combinations on the one body, four directions and five rows, limb articulation, colours and save compatibility.")
 	else:
 		print("Failures: ", failures.size())
 	quit(0 if failures.is_empty() else 1)

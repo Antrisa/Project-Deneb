@@ -71,7 +71,10 @@ func play_anniversary(s, hotel: bool, help: int, toast: int) -> void:
 					view_ok(s, setting, area + " dinner setting")
 					check(box.get_index() > setting.get_index(), "The music box is drawn on top of the cloth.")
 					var candle_frames := {}
-					for i in 65:
+					# wait by time, not frame count: headless frames come faster than 60 a second,
+					# and the 3 fps candles need over a second to show all four frames
+					var t0 := Time.get_ticks_msec()
+					while Time.get_ticks_msec() - t0 < 3000 and (candle_frames.size() < 4 or frames.size() < 4):
 						frames[box.frame] = true
 						candle_frames[setting.frame] = true
 						await process_frame

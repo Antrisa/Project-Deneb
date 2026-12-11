@@ -2,7 +2,6 @@ extends SceneTree
 const Maker = preload("res://scripts/player_maker.gd")
 const Poses = preload("res://scripts/player_poses.gd")
 const Player = preload("res://scripts/player.gd")
-const Eating = preload("res://player_eating/eating.gd")
 var failures: Array[String] = []
 var bites := 0
 
@@ -175,17 +174,6 @@ func run() -> void:
 					check(connected(walking.get_region(cell)), "Disconnected walk pixels, body %d style %d direction %d row %d" % [body,style,d,row])
 				var lower_legs := Rect2i(0, row*48+38, 96, 8)
 				check(same_visible(walking.get_region(lower_legs), working.get_region(lower_legs)), "Carry feet %d %d %d" % [body,style,row])
-			# Check each outfit and its mask as the eating scene returns to idle.
-			var folder := "res://art/player/"
-			for i in 4:
-				for m in 2:
-					var suffix := "_mask" if m == 1 else ""
-					var regular: Image = load(folder + str(Eating.LAYERS[i]) + suffix + ".png").get_image()
-					var eat: Image = Eating.ATLAS[body][i][m].get_image()
-					for dir in 4:
-						var standing := regular.get_region(Rect2i(dir*24,style*240,24,48))
-						var final_eat := eat.get_region(Rect2i(dir*48+12,(style*4+3)*68+17,24,48))
-						check(same_visible(standing, final_eat), "Eating registration %d %d %s %d" % [body,style,Eating.LAYERS[i],dir])
 			if style != 4:
 				continue
 			player.set_sheet(walk, actions)
@@ -226,16 +214,17 @@ func run() -> void:
 				player._process(0.35)
 				check(player._sprite.visible and not player._held.visible, "Harvest returns to walking")
 				check(player.play_eating(look), "Eating starts")
-				var eat_anim = player._eat_anim
-				if not eat_anim.bite.is_connected(_count_bite):
-					eat_anim.bite.connect(_count_bite)
-				check(eat_anim.body_type == body+1 and not player._action_body.visible and not player._sprite.visible, "Eating body and layer visibility")
-				check(eat_anim._layers[4].frame_coords == Vector2i(dir,style*4), "Raised sleeve follows shirt style")
-				eat_anim._process(0.35)
-				check(not eat_anim.food.visible and eat_anim._frame == 2, "Bite hides the item")
-				eat_anim._process(0.3)
-				check(player._sprite.visible and not player._action_body.visible and not player.eating, "Returns to walking model")
-	check(bites == 8, "One bite per facing and body")
+				# Stardew-style eating (749633d7): turn to the screen, hold the food up, drop it in the open mouth, gulp
+				check(player.eating and player._dir == 0 and player._eat_food.visible and not player._eat_mouth.visible, "Eating faces the screen with the food held up")
+				player._process(player.EAT_HOLD + 0.05)
+				check(player._eat_mouth.visible, "The mouth opens as the food drops")
+				player._process(player.EAT_DROP + player.EAT_CHEW)
+				if not player._eat_food.visible and not player._eat_mouth.visible:
+					bites += 1
+				player._process(player.EAT_GULP + 0.05)
+				check(player._sprite.visible and not player.eating and player._sprite.position == Vector2(-8, -30), "Returns to walking model")
+	check(bites == 4, "One bite from every facing")
+
 	player.set_sitting(true, 0)
 	check(not player._sprite.visible and not player._action_body.visible, "Seated body drawn only once")
 	player.set_sitting(false)
@@ -255,7 +244,3 @@ func run() -> void:
 	if failures.is_empty():
 		print("PASS: both models, ten outfits, five carry rows, all four directions, hoe, forward pouring with a level head and connected profile arms, scythe, hand harvest, laser recoil, eating and legacy poses.")
 	quit(0 if failures.is_empty() else 1)
-
-
-func _count_bite() -> void:
-	bites += 1
