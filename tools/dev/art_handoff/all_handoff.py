@@ -1,4 +1,4 @@
-"""Builds the ChatGPT handoff for all remaining art (5 Dec 2026; round 2, 8 Dec 2026).
+"""Builds the ChatGPT handoff for all remaining art (5 Dec 2026; round 2, 8 Dec; updated 11 Dec).
 
     python3 tools/dev/art_handoff/all_handoff.py [out.zip]
 
@@ -6,6 +6,9 @@ The pack: README.md (docs/ALL_ART_HANDOFF.md), PROMPTS.md (one prompt per pictur
 picture left, by batch), DONE.md (what's already redrawn, so ChatGPT leaves it alone), refs/ (each picture as it is
 now, enlarged on magenta), the master palette, and returns/. What comes back goes through all_import.py.
 
+11 Dec: rebuilt with everything added since (the Glare, the Sunward Road, Precursor ore, new items and museum
+minerals); floors, walls and roofs are asked for as a 3 x 3 grid of the repeat (all_import.py takes the middle one);
+style/ holds finished round-1 pictures for tools that take a style reference (Ludo.ai, Gemini).
 Round 2 (8 Dec): Zachary lost the ChatGPT chat after batches 01-18. Pictures listed in done.txt are left out, and
 the batches carry on from 19 in tens, like ChatGPT's own, grouped by kind (floors, map tiles, props...).
 """
@@ -14,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from all_art import ROOT, ART, PAL, targets, reference
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Echo_Landing_All_Art_ChatGPT_Handoff.zip")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Echo_Landing_Art_Redo_Handoff_11Dec.zip")
 
 COMMON = [
     "Pixel art game asset for Echo Landing, a cozy sci-fi life sim on a moon station (original design; Stardew Valley-like charm, do not copy it).",
@@ -38,12 +41,16 @@ def prompt(t):
     k, w, h, name = t["kind"], t["w"], t["h"], t["name"]
     ref = "refs/" + t["file"]
     if k == "tile":
+        # 8 Dec lesson (Gemini's agri wall): image AIs can't draw one small seamless tile, they draw a scene. Asked for a 3 x 3
+        # grid of the same repeat at the game's pixel scale, they keep the look, and the import takes the middle repeat at its
+        # own pixel size, so nothing is blurred away. The 3 x 3 also shows at a glance whether it tiles.
         return "\n".join(COMMON + [
-            "A seamless square texture seen straight from above (a floor, a wall face or a roof): it must tile seamlessly on all four sides.",
-            "Calm and warm: 3-4 colours; each plank, stone, tile or panel shaded on its own (lit top-left edge, darker bottom-right); joints one shade darker, never black. Texture from small hand-placed clusters: no noise, no blur, no gradients.",
-            PALETTE_LINE,
-            "Canvas: %d x %d pixels, output enlarged 8x (%d x %d), every art pixel an 8 x 8 square. It fills the whole image (no magenta)." % (w, h, w * 8, h * 8),
-            "Texture: %s." % name,
+            "Draw %s as a 3 x 3 GRID OF THE SAME TILE REPEATED, filling the square image edge to edge with no gaps, no lines between the repeats." % name,
+            "Each repeat is %d x %d chunky pixels, so the whole image is %d x %d chunky pixels; output it enlarged so every chunky pixel is an 8 x 8 square (%d x %d)." % (w, h, w * 3, h * 3, w * 24, h * 24),
+            "The repeats must join their neighbours seamlessly into one continuous surface: whatever leaves one edge comes back in on the opposite edge.",
+            "Seen straight from above (floors, roofs, ground) or face-on (wall faces). Just the material: no border, no frame, no rim, no scenery, no objects, no plants unless the reference has them.",
+            "Calm and warm, 3-4 main colours; each plank, stone, tile or panel shaded on its own (lit top-left edge, darker bottom-right); joints one shade darker, never black. Texture from small hand-placed clusters: no noise, no blur, no gradients.",
+            PALETTE_LINE + " PNG, not JPEG.",
             "Match the material, colours and pattern scale of the attached reference (%s), but make it look finished and hand-made." % ref])
     if k == "scene":
         return "\n".join([
@@ -99,6 +106,11 @@ def refpic(t):
     src = reference(t)
     if t["kind"] in ("scene",):
         return src.convert("RGB")
+    if t["kind"] == "tile":                                    # shown as the 3 x 3 grid the prompt asks for
+        g = Image.new("RGBA", (src.width * 3, src.height * 3))
+        for r in range(3):
+            for c in range(3): g.paste(src, (c * src.width, r * src.height))
+        return g.convert("RGB").resize((g.width * 4, g.height * 4), Image.NEAREST)
     scale = 8 if max(src.size) <= 120 else 4 if max(src.size) <= 400 else 2
     bg = Image.new("RGBA", src.size, (255, 0, 255, 255)); bg.alpha_composite(src)
     if t["kind"] == "sheet":                                   # show the grid
@@ -111,6 +123,9 @@ def refpic(t):
     return out
 
 
+STYLE_REFS = ["lunar/carpentry_bench.png", "lunar/kitchen_stove.png", "lunar/dusk_bed.png", "lunar/park_tree.png",
+              "lunar/fermenter.png", "farm/crops/star_tomato.png", "farm/tilled.png"]
+STYLE_ICONS = ["croissant", "hoe", "crater_potato"]
 FIRST_BATCH = 19                                               # ChatGPT's round 1 was batches 01-18
 PER_BATCH = 10
 GROUP = {"B": "Floors, walls and roofs", "C": "Map tiles and set dressing", "D1": "Station props a-l", "D2": "Station props m-z",
@@ -149,7 +164,7 @@ with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("DONE.md", "# Already redrawn: leave these alone (%d pictures)\n\nRedrawn in round 1 (ChatGPT's batches 01-18), the story art pack "
                "and the space art pack. They're not in PROMPTS.md. If one of these comes back anyway, it still imports.\n\n" % len(DONE) +
                "\n".join("- `%s`" % t["file"] for t in sorted(DONE, key=lambda t: t["file"])) + "\n")
-    md = ["# Echo Landing: one prompt per picture (all remaining art, round 2)\n",
+    md = ["# Echo Landing: one prompt per picture (all remaining art, updated 11 Dec)\n",
           "Attach to every prompt: `palette/echo_landing_palette.png` and that picture's reference from `refs/` (skies and the title: the reference only). "
           "Save what ChatGPT gives you as `returns/<file name>` (the name in each heading). **(artist's own art)** marks pictures the artist painted by hand: "
           "redo those only if you want to. Batches 01-18 are done (see DONE.md); these carry on from batch 19. See README.md.\n"]
@@ -165,6 +180,17 @@ with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
         md.append("### `%s`%s\n\n%s, %d x %d. Goes to `%s`. Reference: `refs/%s`\n\n```\n%s\n```\n" % (
             t["file"], "  (artist's own art)" if t["hand"] else "", t["kind"], t["w"], t["h"], where, t["file"], prompt(t)))
     z.writestr("PROMPTS.md", "\n".join(md))
+    # Finished round-1 pictures, for tools that take a style reference (Ludo.ai, Gemini): transparent, enlarged 6x.
+    for rel in STYLE_REFS:
+        im = Image.open(os.path.join(ART, rel)).convert("RGBA")
+        if rel.startswith("farm/crops/"):                     # the ripe stage only
+            fw = 24 if im.height == 48 else 48; im = im.crop((im.width - fw, 0, im.width, im.height))
+        b = io.BytesIO(); im.resize((im.width * 6, im.height * 6), Image.NEAREST).save(b, "PNG")
+        z.writestr("style/" + rel.replace("/", "__"), b.getvalue())
+    for iid in STYLE_ICONS:
+        slot = next(t["slot"] for t in ALL if t.get("key") == "icon:items:" + iid)
+        b = io.BytesIO(); Image.open(os.path.join(ART, "items.png")).convert("RGBA").crop((slot * 24, 0, slot * 24 + 24, 24)).resize((144, 144), Image.NEAREST).save(b, "PNG")
+        z.writestr("style/icon__" + iid + ".png", b.getvalue())
     z.writestr("returns/PUT_CHATGPT_PICTURES_HERE.txt",
                "Save each picture here with the file name from PROMPTS.md (e.g. lunar__bench.png, icon__iron_ore.png, tile__010.png).\n")
 print("%s: %d pictures left in %d batches (%d-%d); %d already done" % (OUT, len(T), len(counts), FIRST_BATCH, n - 1, len(DONE)))

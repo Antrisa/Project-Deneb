@@ -1,35 +1,43 @@
-# Echo Landing: ChatGPT handoff for the remaining art, round 2 (8 Dec 2026)
+# Echo Landing: art redo handoff, updated 11 Dec 2026
 
-Zachary: "back to art redo batch one i lost the chat working on this so can you make a new handoff and let chatgpt which art files still need to be redone".
+Zachary (11 Dec): "weve changed alot so we need a new handoff from where we left off last time for chatgpt". Before that (8 Dec): "back to art redo batch one i lost the chat working on this so can you make a new handoff and let chatgpt which art files still need to be redone".
 
-**Round 1 is done.** ChatGPT redrew 180 pictures in batches 01–18, and they're in the game (commit 0df1223): crops, farm and kitchen props, workshop, garden, furniture, woodland, and 61 item icons. The story art pack and the space art pack redrew 53 more. All 233 are listed in `DONE.md`: **leave them alone**. They're not in `PROMPTS.md`.
+**Round 1 is done.** ChatGPT redrew 180 pictures in batches 01-18, and they're in the game (commit 0df1223): crops, farm and kitchen props, workshop, garden, furniture, woodland, and 61 item icons. The story art pack and the space art pack redrew 53 more. All 233 are listed in `DONE.md`: **leave them alone**. They're not in `PROMPTS.md`.
 
-**982 pictures are left, in batches 19–123,** ten to a batch like round 1, grouped by kind. The pipeline is proven, so there's no test batch this time. Carry on from **batch 19**.
+**Nothing from batch 19 on has come back yet,** so this pack replaces the 8 Dec one and still starts at **batch 19**. Throw the 8 Dec pack away: its batch numbers no longer match.
 
-The first handoff (5 Dec) covered every picture in the game that no other handoff covers. What's left of that:
+**1,121 pictures are left, in batches 19-137,** ten to a batch, grouped by kind. That's the 982 from 8 Dec plus **139 added to the game since**:
+- the Glare and the Sunward Road: 9 creatures, the Kindler, sun lamps, the waystone, glass spires, dead trees, the Precursor cache, the Anchor's pillar, new cavern rocks and boulders, sun-glass and sun-sand ground, the Anchor's and the sun-rock's walls and roofs, two new effects;
+- Precursor ore, and the Precursor sword and spear in the hand;
+- 21 museum minerals;
+- the aquarium tank;
+- 73 new item icons: gem rings, Glare loot, armour, the fermenting barrel and preserve jars and what they make, the dehydrator and dried fruit, Jasper's bistro dishes, honey and the bee hive, fish dishes.
+
+What the pack covers, as before:
 - the station's floors, walls and roofs;
 - the map tiles and set dressing;
 - the props in every room and area;
 - the store fronts and the museum;
-- most of the inventory icons, and every perk icon;
+- the inventory icons and every perk icon;
 - tools and weapons;
 - rocks, ores and effects;
 - the cave creatures and story figures;
 - the UI pieces;
-- the skies, the title picture and the cutscene boards (the young Starborn's two boards are new);
+- the skies, the title picture and the cutscene boards;
 - the animated machines.
 
 ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures in the game.
 
 **Not in this pack (they have their own handoffs):**
 - the 98 decorations (`DECOR_ART_HANDOFF.md`);
+- Glimmerjack, the Fae card table (its own handoff in the project files);
 - ships, guns, crew and everything in space (the ship art handoff);
 - the Leviathan;
 - portraits, seasonal ones included;
 - character and player sprites (the sprite rules handoff).
 
 **Not in this pack because the build makes them:**
-- the baked floor, wall and water maps of each area: they're re-baked from the floor, wall and roof textures in batches 19–28;
+- the baked floor, wall and water maps of each area: they're re-baked from the floor, wall and roof textures in batches 19-29;
 - the `_a`/`_b` texture variants: the import remakes them;
 - glows;
 - the copies of the set dressing and store-front pieces inside `tiles.png`.
@@ -44,7 +52,8 @@ The prologue's effect strips stay as they are.
 | `PROMPTS.md` | One prompt per picture, ready to paste, in batches 19–123. Each heading is the file name to save it as, what kind of picture it is, its size and where it goes. |
 | `INDEX.csv` | Every picture left, one row each: batch, name, kind, size, where it goes, the file name to return, and whether it's the artist's own art. The same layout as round 1's `Art_Index.csv`. |
 | `DONE.md` | The 233 pictures already redrawn. Leave them alone. |
-| `refs/` | Each picture as it is in the game now, enlarged on magenta. For sheets, cyan lines show the grid of frames. |
+| `style/` | Ten finished round-1 pictures (props, a crop, soil, icons) on transparent backgrounds: attach one or two as a **style reference** in tools that take one (Ludo.ai, Gemini). |
+| `refs/` | Each picture as it is in the game now, enlarged on magenta. For sheets, cyan lines show the grid of frames. Floors, walls and roofs are shown as the 3 x 3 grid the prompt asks for. |
 | `palette/` | The master palette: `echo_landing_palette.png` (swatches with hex codes, attach to ChatGPT), `.hex` and `.gpl` (for a pixel editor). |
 | `returns/` | Put ChatGPT's pictures here. |
 
@@ -61,7 +70,7 @@ The prologue's effect strips stay as they are.
 5. **Download it** and save it in `returns/` with the exact file name from the heading, for example `lunar__bench.png`, `icon__iron_ore.png`, `tile__010.png`.
 6. **When a batch is done,** zip `returns/` and send it to Claude, or run the import yourself (below).
 
-**(artist's own art)** in a heading marks a picture the artist painted by hand (303 of the 982). Most sit in their own batches at the end of each group, marked "artist's own art: optional". Redo those only if you want to; skipping them leaves the artist's version in the game.
+**(artist's own art)** in a heading marks a picture the artist painted by hand (320 of the 1,121). Most sit in their own batches at the end of each group, marked "artist's own art: optional". Redo those only if you want to; skipping them leaves the artist's version in the game.
 
 ## What to check before saving
 
@@ -78,12 +87,33 @@ The prologue's effect strips stay as they are.
 - **The same layout as the reference:** the same facing, proportions and position.
 - **Size doesn't matter.** ChatGPT never gets the size right: the script fits each picture where the old one sits.
 
+## Floors, walls and roofs (batches 19-29)
+
+Image AIs can't draw one small seamless tile: asked for one, they draw a whole scene (that's what happened with Gemini on 8 Dec). So the prompt asks for **the same tile three times across and three times down**, at the game's pixel size. The import keeps the middle one, so the style survives and nothing is blurred.
+
+- If it draws a scene, a border round the edge or different squares, say: "The nine squares must be the same tile, joined with no seams, no border, no scenery. Just the material."
+- Ask for **PNG**, never JPEG.
+- One texture per message, the whole prompt pasted, with its reference attached. "Do the next one" or "re-read the instructions" lets it drift.
+
+## Using Gemini or Ludo.ai instead of ChatGPT
+
+The prompts work in any image AI, and the import doesn't care who drew a picture, only its file name.
+
+- **Gemini:** same as ChatGPT. Attach the palette and the reference, paste the whole prompt, one picture per message.
+- **Ludo.ai** (pixel-art sprite generator):
+  - pick the **16-Bit** pixel style and keep **Use Pixel Grid** on;
+  - attach one or two pictures from `style/` as the style reference, plus the picture's reference from `refs/`;
+  - paste the prompt, but leave out the "Canvas:" line (Ludo sets its own size; the import fits it anyway);
+  - Ludo gives transparent backgrounds instead of magenta: that's fine.
+  - It has no palette upload, so colours drift a little. The import snaps them to the palette.
+  - Its animation tool could do the creatures' walk sheets (batches 122-125) later, but try still pictures first.
+
 ## The kinds of picture
 
 | Kind | What ChatGPT draws | What the import does |
 |---|---|---|
 | **prop** | One object or piece, like the reference. | Fits it where the old one sits. |
-| **tile** | A **seamless** square texture that fills the picture (no magenta): a floor, wall face, roof or soil. Check it by putting four copies side by side. | Shrinks it to the square; remakes the `_a`/`_b` variants (mirrored, shifted half a tile) so they still tile. The area maps are re-baked from it by the build. |
+| **tile** | A floor, wall face, roof or soil as a **3 x 3 grid of the same repeat**, filling the picture (no magenta). The nine squares must match and join with no seams. | Takes the middle repeat at its own pixel size (nothing gets blurred away); remakes the `_a`/`_b` variants (mirrored, shifted half a tile) so they still tile. The area maps are re-baked from it by the build. |
 | **sheet** | A grid of frames, the same layout as the reference's cyan grid: crop growth stages, a mined rock whole then cracked, an effect's loop, a creature's walk, a row of set dressing. Every frame the same thing, same size and place. | Cuts the grid evenly and fits each frame where the old frame sat. |
 | **icon** | A 24 × 24 inventory or perk icon. | Writes it into its slot of `items.png` (and `art/items/<id>.png`) or `perks.png`. |
 | **atlas** | A map tile, 24 × 48: the tile in the lower half, a tall object reaching into the upper half. | Writes it into its slot of `tiles.png`. |
@@ -96,22 +126,22 @@ Batches 01–18 were round 1 (done). The rest:
 
 | Batches | Pictures | Artist's own | What |
 |---|---|---|---|
-| 19–28 | 96 | 45 | Floors, walls and roofs (textures) |
-| 29–41 | 124 | 11 | Map tiles (`tiles.png`), the set dressing row, the store-front porch pieces |
-| 42–53 | 118 | 76 | Station props, a–l |
-| 54–63 | 94 | 60 | Station props, m–z |
-| 64–67 | 40 | 0 | Props in the areas (agri dome, arrivals, east complex, homes, hotel, residential, promenade, lake, Tidelight...) |
-| 68–72 | 45 | 24 | Store fronts, the mess hall, museum relics |
-| 73–93 | 194 | 48 | Item icons |
-| 94–98 | 48 | 0 | Perk icons |
-| 99–104 | 55 | 3 | Tools in the hand (each in four directions), weapons, the slash, the blaster bolt |
-| 105–108 | 34 | 13 | Mine rocks and ores, boulders, effects |
-| 109–111 | 23 | 7 | Cave creatures (walk sheets), story figures (envoys, refugees, the marching bugs, crystals) |
-| 112 | 9 | 6 | UI: panels, slots, tabs, the portrait frame, hearts, the station map |
-| 113–114 | 14 | 0 | Skies outside the windows, the title picture, the prologue's approach, the young Starborn's two cutscene boards |
-| 115–123 | 88 | 10 | Animated machines and fixtures, and the Custodian crystals: stills for Claude to animate |
+| 19-29 | 103 | 45 | Floors, walls and roofs (textures, as 3 x 3 grids) |
+| 30-42 | 124 | 11 | Map tiles (`tiles.png`), the set dressing row, the store-front porch pieces |
+| 43-55 | 125 | 76 | Station props, a-l (now with the Glare's and the Sunward Road's props) |
+| 56-65 | 98 | 60 | Station props, m-z |
+| 66-69 | 40 | 0 | Props in the areas (agri dome, arrivals, east complex, homes, hotel, residential, promenade, lake, Tidelight...) |
+| 70-76 | 66 | 24 | Store fronts, the mess hall, museum relics and the 21 minerals |
+| 77-105 | 267 | 65 | Item icons |
+| 106-110 | 48 | 0 | Perk icons |
+| 111-116 | 59 | 3 | Tools in the hand (each in four directions), weapons, the slash, the blaster bolt, the Glare's effects |
+| 117-121 | 48 | 13 | Mine rocks and ores (Precursor ore, the Glare's rocks), boulders, effects |
+| 122-125 | 32 | 7 | Cave creatures (walk sheets, the Glare's 9 included), story figures |
+| 126 | 9 | 6 | UI: panels, slots, tabs, the portrait frame, hearts, the station map |
+| 127-128 | 14 | 0 | Skies outside the windows, the title picture, the prologue's approach, the young Starborn's two cutscene boards |
+| 129-137 | 88 | 10 | Animated machines and fixtures, and the Custodian crystals: stills for Claude to animate |
 
-Crops are all done. A good order: floors and walls first (19–28), because they change how every room looks, then the props.
+Crops are all done. A good order: floors and walls first (19-29), because they change how every room looks, then the props.
 
 ## Bringing the pictures in
 
