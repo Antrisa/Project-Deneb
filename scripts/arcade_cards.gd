@@ -341,9 +341,12 @@ var stake := 0
 var doubled := false
 # Split (Zachary, 9 Dec, holding 7 and 7: "no split option?"): a pair becomes two hands, each for the bet. You play
 # the first, end your turn, play the second, end your turn; then the dealer plays once against both.
-var split_wait: Array = []      # the second hand, waiting while you play the first
-var split_first := {}           # the first hand once it's played: {"cards", "stake", "doubled"}
-var split_stake := 0            # the bet each hand started on
+# Splits (Zachary, 10 Dec: "splitting more than once, 3 max splits"): a pair can be split again, up to three times,
+# so four hands at most. They're played left to right against the one dealer hand.
+const MAX_SPLITS := 3
+var split_wait: Array = []      # hands waiting their turn (each an array of cards)
+var split_done: Array = []      # hands already played: {"cards", "stake", "doubled"}
+var split_stake := 0            # the bet each split hand starts on
 var warded := false
 var nudged := false
 var hushed := false             # Hush: she takes one more card at most this game
@@ -695,7 +698,10 @@ func total(hand: Array, lim: int = 21) -> int:
 # The best total you're standing on (after a split: the better of the two hands that isn't over).
 func _to_beat() -> int:
 	var best := 0
-	for h in [mine, split_first.get("cards", [])]:
+	var hands: Array = [mine]
+	for h in split_done:
+		hands.append(h["cards"])
+	for h in hands:
 		var t := total(h, _limit())
 		if t <= _limit():
 			best = maxi(best, t)
@@ -853,7 +859,7 @@ func _to_bet() -> void:
 	queue.clear()
 	glam_extra.clear()
 	split_wait = []
-	split_first = {}
+	split_done = []
 	hag_took = ""
 	message = ""
 	phase = "bet"
@@ -896,7 +902,7 @@ func _deal() -> void:
 	insured = 0
 	doubled = false
 	split_wait = []
-	split_first = {}
+	split_done = []
 	warded = false
 	nudged = false
 	hushed = false
@@ -1318,11 +1324,11 @@ func _voice(line: String, after: float = 0.0) -> void:
 func _finish() -> void:
 	var dl := _dealer_limit()
 	dealer_bust = total(theirs, dl) > dl
-	if split_first.is_empty():
+	if split_done.is_empty():
 		var o: Array = _outcome()
 		_settle(str(o[0]), str(o[1]), false, bool(o[2]))
 		return
-	# two hands against the one dealer hand: each is paid on its own, and the line shows both
+	# split hands against the one dealer hand: each is paid on its own, and the line shows them all
 	phase = "result"
 	hidden = false
 	queue.clear()
@@ -1331,7 +1337,7 @@ func _finish() -> void:
 	var before := gold
 	var won := false
 	var words: Array = []
-	for h in [split_first, second]:
+	for h in split_done + [second]:
 		mine = h["cards"]
 		stake = int(h["stake"])
 		doubled = bool(h["doubled"])
@@ -1340,7 +1346,10 @@ func _finish() -> void:
 		won = won or str(o[0]) == "win"
 		words.append({"win": "wins", "lose": "loses", "push": "pushes"}[str(o[0])])
 	won_last = won
-	message = "First hand %s, second %s.  %s%d gold" % [words[0], words[1], "+" if gold >= before else "", gold - before]
+	if words.size() == 2:
+		message = "First hand %s, second %s.  %s%d gold" % [words[0], words[1], "+" if gold >= before else "", gold - before]
+	else:
+		message = "Hands: %s.  %s%d gold" % [", ".join(PackedStringArray(words)), "+" if gold >= before else "", gold - before]
 	if gold > before:
 		_react("win", "WIN", Color("#f0cc60"))
 	elif gold < before:
@@ -2638,28 +2647,31 @@ func _stand() -> void:
 		return
 	host.sfx("gt_op_stand", 1.0, -3.0)
 	if not split_wait.is_empty():
-		# the first hand is done (over or not): put it aside and play the second
-		split_first = {"cards": mine, "stake": stake, "doubled": doubled}
-		mine = split_wait
-		split_wait = []
+		# this hand is done (over or not): put it aside and play the next
+		split_done.append({"cards": mine, "stake": stake, "doubled": doubled})
+		mine = split_wait.pop_front()
 		stake = split_stake
 		doubled = false
 		peeked = false
-		message = "Now your second hand."
+		message = "Now your second hand." if split_done.size() == 1 and split_wait.is_empty() else "Now hand %d of %d." % [split_done.size() + 1, split_done.size() + 1 + split_wait.size()]
 		_draw_mine()
 		_bust_check()
 		return
-	if _my_total() == -21 and split_first.is_empty():
+	if _my_total() == -21 and split_done.is_empty():
 		hidden = false                   # minus twenty-one: the dealer doesn't get to play
 		flip_at = clock
 		_finish()
 		return
 	if _my_total() > _limit():
-		if split_first.is_empty():
+		if split_done.is_empty():
 			_settle("lose", "Bust at %d." % _my_total(), false, true)
 			return
-		if total(split_first["cards"], _limit()) > _limit():
-			_finish()                    # both hands over: nothing for the dealer to play
+		var all_over := true
+		for h in split_done:
+			if total(h["cards"], _limit()) <= _limit():
+				all_over = false
+		if all_over:
+			_finish()                    # every hand over: nothing for the dealer to play
 			return
 	phase = "dealer"
 	queue.append([0.6, "reveal"])         # a breath before her card turns
@@ -2670,20 +2682,21 @@ func _can_double() -> bool:
 		and gold >= stake * 2 + _other_stake() + _n("redcap")
 
 
-# What the other hand of a split has riding on it.
+# What the other hands of a split have riding on them.
 func _other_stake() -> int:
-	if not split_wait.is_empty():
-		return split_stake
-	return int(split_first.get("stake", 0))
+	var n: int = split_stake * split_wait.size()
+	for h in split_done:
+		n += int(h["stake"])
+	return n
 
 
 # A split needs your first two cards to be a pair (the same value: two 7s, any two of 10 / J / Q / K, or a picked
-# number that matches), and the gold to cover a second bet. Once a game.
+# number that matches), and the gold to cover one more bet. Up to three splits a game.
 func _can_split() -> bool:
-	if phase != "turn" or mine.size() != 2 or doubled or not split_wait.is_empty() or not split_first.is_empty():
+	if phase != "turn" or mine.size() != 2 or doubled or split_wait.size() + split_done.size() >= MAX_SPLITS:
 		return false
 	var a := _pair_value(mine[0])
-	return a > 0 and a == _pair_value(mine[1]) and gold >= stake * 2 and (not _trick("winter_king") or actions > 0)
+	return a > 0 and a == _pair_value(mine[1]) and gold >= stake * 2 + _other_stake() and (not _trick("winter_king") or actions > 0)
 
 
 # What a card counts as when looking for a pair to split: its rank, or for a die card, an Even Steven or an Odd Todd
@@ -2702,9 +2715,10 @@ func _split() -> void:
 		return
 	_act()
 	split_stake = stake
-	split_wait = [mine.pop_back()]
+	split_wait.push_front([mine.pop_back()])
 	peeked = false
-	message = "Split: two hands, %d on each. This is the first." % stake
+	var hands := split_wait.size() + split_done.size() + 1
+	message = ("Split: two hands, %d on each. This is the first." % stake) if hands == 2 else "Split again: %d hands, %d on each." % [hands, stake]
 	host.sfx("gt_op_split", 1.0, -2.0)
 	_draw_mine()
 	_bust_check()
@@ -3429,6 +3443,7 @@ func _queen_falls() -> void:
 	mine.clear()
 	theirs.clear()
 	split_wait.clear()
+	split_done.clear()
 	message = ""
 	stamp = ""
 	die_rays.clear()
@@ -4501,14 +4516,30 @@ func draw(area: Rect2) -> void:
 		var bet := "BET %d%s%s%s" % [stake, "  WARD" if warded else "", "  TITHE" if tithed else "",
 			("  +" + str(WAGERS[wager_on][0]).to_upper()) if wager_paid > 0 else ""]
 		_tag(Vector2(px - 12 - host.width(bet, "micro"), py + 14), bet, host.SCREEN_TEXT)
-	# the other hand of a split, off to the right: waiting its turn, or already played
-	var other: Array = split_wait if not split_wait.is_empty() else split_first.get("cards", [])
-	if not other.is_empty() and other != mine:
-		var ox := px + mine.size() * 34 + 44
-		for i in other.size():
-			_draw_card(other[i], Vector2(ox + i * 20, py) + _pop(other[i]), false)
-		var ot := total(other, _limit())
-		_tag(Vector2(ox, py - 13), ("NEXT HAND" if not split_wait.is_empty() else "FIRST HAND %d" % ot), host.RED if ot > _limit() else host.SCREEN_TEXT)
+	# the other hands of a split, off to the right: those already played, then those waiting their turn (smaller
+	# when there are several, so four hands still fit)
+	var others: Array = []
+	for i in split_done.size():
+		var ct: int = total(split_done[i]["cards"], _limit())
+		others.append([split_done[i]["cards"], ("FIRST HAND %d" % ct) if split_done.size() + split_wait.size() == 1 else str(ct), ct > _limit()])
+	for h in split_wait:
+		others.append([h, "NEXT", false])
+	var ox := px + mine.size() * 34 + 44
+	var sc := 1.0 if others.size() <= 1 else 0.7
+	for o in others:
+		var cards: Array = o[0]
+		if cards == mine:
+			continue
+		for i in cards.size():
+			var at := Vector2(ox + i * 20 * sc, py + (42.0 * (1.0 - sc)))
+			if sc < 1.0:
+				host.canvas.draw_set_transform(at, 0.0, Vector2(sc, sc))
+				_draw_card(cards[i], Vector2.ZERO, false)
+				host.canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				_draw_card(cards[i], at + _pop(cards[i]), false)
+		_tag(Vector2(ox, py - 13 + (42.0 * (1.0 - sc))), str(o[1]), host.RED if bool(o[2]) else host.SCREEN_TEXT)
+		ox += maxf((30.0 + 20.0 * (cards.size() - 1)) * sc, host.width(str(o[1]), "micro") + 8.0) + 8.0
 	var by := felt.end.y - 30
 	var bx := felt.position.x + 8
 	if phase == "turn":
