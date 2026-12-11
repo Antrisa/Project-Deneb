@@ -1,5 +1,5 @@
 extends SceneTree
-# Silver and gold crops (10 Dec; crops only, not dishes or fish): crops and fruit come in three qualities, worth and restoring more,
+# Silver and gold crops (10-11 Dec; not dishes): crops, fruit and fish come in three qualities, worth and restoring more,
 # and anything that wants the plain item takes any quality, plainest first.
 #   godot --headless --script res://tests/quality_test.gd
 
@@ -23,11 +23,11 @@ func check(ok: bool, detail: String) -> void:
 
 
 func test() -> void:
-	for id in ["cave_trout", "mess_hall_stew"]:
-		check(not ItemData.ITEMS.has(id + "_gold"), "%s stays plain" % id)
-	for id in ["star_tomato", "sun_fig"]:
+	check(not ItemData.ITEMS.has("mess_hall_stew_gold"), "Dishes stay plain")
+	for id in ["star_tomato", "sun_fig", "cave_trout"]:
 		check(ItemData.ITEMS.has(id + "_silver") and ItemData.ITEMS.has(id + "_gold"), "%s comes in silver and gold" % id)
 		check(ShopData.value(id + "_gold") > ShopData.value(id + "_silver") and ShopData.value(id + "_silver") > ShopData.value(id), "Gold %s is worth most" % id)
+	check(ItemData.quality(str(ShopData.fish_order()[0])) == 0, "Recipes take plain fish first")
 	check(ShopData.value("star_tomato_gold") == int(round(ShopData.value("star_tomato") * 1.5)), "Gold is worth half as much again")
 	check(int(ItemData.ITEMS["star_tomato_gold"]["energy"]) > int(ItemData.ITEMS["star_tomato"]["energy"]), "Gold gives more energy")
 	check(not ItemData.ITEMS.has("iron_ore_gold"), "Ore doesn't come in qualities")
@@ -85,7 +85,7 @@ func test() -> void:
 	for i in 6:
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	print("QUALITY QA: crops only, values, energy, pooling, cooking, rolls, pantry, gifts; ", failures.size(), " failures")
+	print("QUALITY QA: crops and fish, values, energy, pooling, cooking, rolls, pantry, gifts; ", failures.size(), " failures")
 	for f in failures:
 		print("  FAIL: ", f)
 	quit(0 if failures.is_empty() else 1)

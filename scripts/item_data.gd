@@ -968,7 +968,7 @@ static var ITEMS: Dictionary = {
 }
 
 # Quality (10 Dec, Zachary: "the more quality the more health and energy it gives and the more it is worth"):
-# crops and fruit come in normal, silver and gold, as in Stardew (Zachary, 10 Dec: crops only, not dishes or fish). Silver and gold are items of
+# crops, fruit and fish come in normal, silver and gold, as in Stardew (Zachary: not dishes, so the hotel rates none by quality). Silver and gold are items of
 # their own ("star_tomato_silver"), made here from the plain one, so they stack apart and show a star; anything that
 # asks for the plain item (recipes, bundles, requests, the pantry) takes any quality, plainest first (main.gd _count,
 # _give; ShopData.pool_*). Worth and energy scale by QUALITY_VALUE and QUALITY_ENERGY.
@@ -981,7 +981,7 @@ const QUALITY_FOODS := ["crater_potato", "dust_carrot", "ember_aster", "ion_pepp
 static func _static_init() -> void:
 	var bases: Array = []
 	for id in ITEMS:
-		if QUALITY_FOODS.has(id):
+		if QUALITY_FOODS.has(id) or ITEMS[id].has("fish"):
 			bases.append(id)
 	for id in bases:
 		var info: Dictionary = ITEMS[id]

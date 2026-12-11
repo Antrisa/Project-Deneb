@@ -434,6 +434,8 @@ func _caught() -> void:
 	var first: bool = int(main.fish_caught.get(fish, 0)) == 0 and ItemData.ITEMS[fish].has("fish")
 	main.fish_caught[fish] = int(main.fish_caught.get(fish, 0)) + 1
 	var got: String = fish
+	if ItemData.ITEMS[fish].has("fish"):    # silver and gold fish: fishing skill raises the odds
+		got = ItemData.with_quality(fish, main.roll_quality(main.skill_level("fishing")))
 	main._give(got, 1)
 	if main.has_perk("netter") and ItemData.ITEMS[fish].has("fish") and randf() < 0.25:
 		main._give(got, 1)                  # the Fishing perk Netter: two on the line
