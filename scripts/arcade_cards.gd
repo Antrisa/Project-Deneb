@@ -463,6 +463,9 @@ var pose_t := 0.0
 var pose_len := 1.0
 var pose_face := ""
 var habit_t := 6.0              # seconds to the dealer's next idle habit
+var sheet_clip := "idle"        # the clip an animated dealer (a pack sheet, art/arcade/dealers/<id>/) is playing
+var sheet_at := 0.0             # when it started (clock)
+var sheets := {}                # dealer id -> table.png sheet, or null
 var twitch_t := 0.0
 var mood_t := 0.0
 var dip_t := 0.0                # the figure leans in as a card leaves their hand
@@ -1526,6 +1529,22 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 # unique"). event: bust (you went over), lose, win, big (they bust, or you won on twenty-one or a double), push.
 # Each is [pose, face, sound]: pose laugh (a hand to the mouth), cover (a hand over the eyes) or shrug (palms up);
 # face laugh, gasp, happy or sad; sound laugh, gasp or hmph (their own: gt_<sound>_<dealer>). "" for none.
+# Animated dealers (11 Dec, Zachary's Sorrel pack: "i dont want them changed at all"): a sheet of 128 x 128 cells,
+# one row per clip, placed at (169, 21) in the 466-wide scene, drawn over the table. These replace the old layered
+# dealer (wings, face pieces, arms) whenever art/arcade/dealers/<id>/table.png exists.
+const SHEET_CLIPS := {   # name: [row, loops, seconds per frame] (from the pack timing.json)
+	"idle": [0, true, [0.65, 0.27, 0.31, 0.23, 0.26, 0.1, 0.09, 0.09, 0.1, 0.76, 0.06, 0.1, 0.06, 0.43]],
+	"happy": [1, false, [0.08, 0.09, 0.1, 0.17, 0.1, 0.1, 0.12, 0.12, 0.26, 0.12, 0.31, 0.13]],
+	"sad": [2, false, [0.1, 0.16, 0.18, 0.13, 0.15, 0.32, 0.2, 0.23, 0.17, 0.45, 0.17, 0.17, 0.12]],
+	"angry": [3, false, [0.1, 0.1, 0.09, 0.08, 0.08, 0.09, 0.16, 0.09, 0.1, 0.16, 0.12, 0.1, 0.08, 0.12, 0.28, 0.17]],
+	"laughing": [4, false, [0.07, 0.09, 0.08, 0.08, 0.1, 0.1, 0.11, 0.1, 0.13, 0.11, 0.09, 0.14, 0.12, 0.1, 0.1, 0.22]],
+	"fidget": [5, false, [0.13, 0.23, 0.12, 0.11, 0.1, 0.11, 0.16, 0.11, 0.14, 0.11, 0.11, 0.15, 0.11, 0.1, 0.15, 0.16]],
+	"talking": [6, true, [0.1, 0.08, 0.13, 0.08, 0.1, 0.11, 0.09, 0.1, 0.11, 0.1, 0.09, 0.13, 0.11, 0.15]],
+	"victory": [7, false, [0.08, 0.1, 0.07, 0.07, 0.07, 0.08, 0.21, 0.12, 0.11, 0.1, 0.21, 0.08, 0.08, 0.08, 0.09, 0.3]],
+}
+const SHEET_EVENT := {"bust": "laughing", "lose": "happy", "win": "sad", "big": "angry", "push": "fidget"}
+
+
 const REACT_DEFAULT := {
 	"bust": ["laugh", "laugh", "laugh"],
 	"lose": ["", "happy", ""],
@@ -1566,10 +1585,52 @@ const MOTION := {
 
 
 func _reaction(event: String) -> void:
+	var clip := str(SHEET_EVENT.get(event, ""))
+	if event == "lose" and total(house) == 21:
+		clip = "victory"           # she beat you on twenty-one
+	if clip != "":
+		_sheet_play(clip)
 	var r: Array = REACT.get(_art_id(), {}).get(event, REACT_DEFAULT.get(event, ["", "", ""]))
 	_gesture(str(r[0]), str(r[1]), 1.6 if r[0] == "laugh" else 1.3)
 	if str(r[2]) != "":
 		sounds_due.append([0.3, "gt_%s_%s" % [str(r[2]), _art_id()], rng.randf_range(0.97, 1.03), -3.0])
+
+
+func _sheet(id: String) -> Texture2D:
+	if not sheets.has(id):
+		sheets[id] = _texture("res://art/arcade/dealers/%s/table.png" % id)
+	return sheets[id]
+
+
+func _sheet_play(clip: String) -> void:
+	sheet_clip = clip
+	sheet_at = clock
+
+
+# The cell to draw now: a one-off clip plays once and goes back to idle (or talking, while she's speaking).
+func _sheet_cell() -> Vector2i:
+	var c: Array = SHEET_CLIPS.get(sheet_clip, SHEET_CLIPS["idle"])
+	var times: Array = c[2]
+	var length := 0.0
+	for t in times:
+		length += float(t)
+	var t := clock - sheet_at
+	if not bool(c[1]) and t >= length:
+		_sheet_play("talking" if said_t > 0.0 else "idle")
+		return _sheet_cell()
+	if bool(c[1]):
+		if sheet_clip == "talking" and said_t <= 0.0:
+			_sheet_play("idle")
+			return _sheet_cell()
+		if sheet_clip == "idle" and said_t > 0.0:
+			_sheet_play("talking")
+			return _sheet_cell()
+		t = fmod(t, length)
+	var i := 0
+	while i < times.size() - 1 and t >= float(times[i]):
+		t -= float(times[i])
+		i += 1
+	return Vector2i(i, int(c[0]))
 
 
 func _gesture(p: String, face: String, sec: float) -> void:
@@ -1591,6 +1652,9 @@ func _habits(delta: float) -> void:
 	if habit_t > 0.0:
 		return
 	habit_t = float(m[4]) * rng.randf_range(0.7, 1.4)
+	if _sheet(_art_id()) != null:
+		_sheet_play("fidget")
+		return
 	match str(m[3]):
 		"twitch": twitch_t = 0.18
 		"glitch": _gesture("", ["laugh", "sad", "gasp"][_rand(3)], 0.22)
@@ -4811,40 +4875,52 @@ func draw(area: Rect2) -> void:
 			off.y += float(rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * dk)
 		var tint := Color(1, 1, 1, fade)
 		_draw_qfx(true)
-		if parts["wings"] != null and fade > 0.0:
-			var beat := 1.0 + 0.03 * sin(clock * 4.5)        # the wings open and close a little, about the middle
-			var mid_x := felt.get_center().x
-			cv.draw_set_transform(Vector2(mid_x - mid_x * beat + off.x, off.y), 0.0, Vector2(beat, 1.0))
-			cv.draw_texture_rect(parts["wings"], felt, false, tint)
-			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if fade > 0.0:
-			cv.draw_texture_rect(parts["dealer"], Rect2(felt.position + off, felt.size), false, tint)
-		var look := mood if mood_t > 0.0 else ("blink" if fposmod(clock + round_no * 1.3, 4.3) < 0.13 else "")
-		if pose_t > 0.0 and pose_face != "":
-			look = pose_face
-		if look != "" and parts.get(look) != null and fade > 0.0:
-			var kx := felt.size.x / 466.0                   # (the picture is 466 wide; the face piece sits at 217, 44 in it)
-			cv.draw_texture_rect(parts[look], Rect2(felt.position.x + 217.0 * kx + off.x, felt.position.y + 44 + off.y, 33.0 * kx, 20), false, tint)
-		if dealer == "queen" and look_id == "queen" and queen_phase >= 1:
-			_draw_cracks(felt, off)
-		if look_id == "shadow_queen" and fade > 0.0 and not look in ["blink", "laugh"]:
-			# her eyes burn, one blue and one purple
+		var sheet := _sheet(look_id)
+		if sheet != null:
+			# a pack dealer: the sheet already breathes, blinks and gestures, so only the lean and the shudder move it
 			var kx := felt.size.x / 466.0
-			var glow := 0.55 + 0.45 * sin(clock * 5.0)
-			for e in [[-7.0, Color("#8fd0ff")], [5.0, Color("#d070ff")]]:
-				var ep := Vector2(felt.position.x + (233.0 + float(e[0])) * kx + off.x, felt.position.y + 48 + off.y)
-				cv.draw_rect(Rect2(ep - Vector2(2, 1), Vector2(6, 4)), Color(e[1], 0.35 * glow))
-				cv.draw_rect(Rect2(ep, Vector2(2, 2)), Color(Color(e[1]).lightened(0.5), 0.6 + 0.4 * glow))
-		if phase == "dying" and dealer == "queen":
-			_draw_death_cracks(felt, off)
-		cv.draw_texture_rect(parts["table"], felt, false)
-		var arms = parts.get("arms_" + pose) if pose_t > 0.0 and pose != "" else null
-		if arms == null:
-			arms = parts.get("arms")
-		if arms != null and fade > 0.0:
-			cv.draw_texture_rect(arms, Rect2(felt.position + off, felt.size), false, tint)
-		_draw_qfx(false)
-		_fireflies(felt)
+			var so := Vector2(off.x if (clock - house_bust_at < 0.5 or twitch_t > 0.0) else 0.0, (2.0 if dip_t > 0.0 else 0.0) + roundf(12.0 * (1.0 - fade) * (1.0 - fade)))
+			cv.draw_texture_rect(parts["table"], felt, false)
+			var cell := _sheet_cell()
+			cv.draw_texture_rect_region(sheet, Rect2(felt.position + Vector2(169, 21) * kx + so, Vector2(128, 128) * kx),
+				Rect2(cell.x * 128, cell.y * 128, 128, 128), tint)
+			_draw_qfx(false)
+			_fireflies(felt)
+		else:
+			if parts["wings"] != null and fade > 0.0:
+				var beat := 1.0 + 0.03 * sin(clock * 4.5)        # the wings open and close a little, about the middle
+				var mid_x := felt.get_center().x
+				cv.draw_set_transform(Vector2(mid_x - mid_x * beat + off.x, off.y), 0.0, Vector2(beat, 1.0))
+				cv.draw_texture_rect(parts["wings"], felt, false, tint)
+				cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if fade > 0.0:
+				cv.draw_texture_rect(parts["dealer"], Rect2(felt.position + off, felt.size), false, tint)
+			var look := mood if mood_t > 0.0 else ("blink" if fposmod(clock + round_no * 1.3, 4.3) < 0.13 else "")
+			if pose_t > 0.0 and pose_face != "":
+				look = pose_face
+			if look != "" and parts.get(look) != null and fade > 0.0:
+				var kx := felt.size.x / 466.0                   # (the picture is 466 wide; the face piece sits at 217, 44 in it)
+				cv.draw_texture_rect(parts[look], Rect2(felt.position.x + 217.0 * kx + off.x, felt.position.y + 44 + off.y, 33.0 * kx, 20), false, tint)
+			if dealer == "queen" and look_id == "queen" and queen_phase >= 1:
+				_draw_cracks(felt, off)
+			if look_id == "shadow_queen" and fade > 0.0 and not look in ["blink", "laugh"]:
+				# her eyes burn, one blue and one purple
+				var kx := felt.size.x / 466.0
+				var glow := 0.55 + 0.45 * sin(clock * 5.0)
+				for e in [[-7.0, Color("#8fd0ff")], [5.0, Color("#d070ff")]]:
+					var ep := Vector2(felt.position.x + (233.0 + float(e[0])) * kx + off.x, felt.position.y + 48 + off.y)
+					cv.draw_rect(Rect2(ep - Vector2(2, 1), Vector2(6, 4)), Color(e[1], 0.35 * glow))
+					cv.draw_rect(Rect2(ep, Vector2(2, 2)), Color(Color(e[1]).lightened(0.5), 0.6 + 0.4 * glow))
+			if phase == "dying" and dealer == "queen":
+				_draw_death_cracks(felt, off)
+			cv.draw_texture_rect(parts["table"], felt, false)
+			var arms = parts.get("arms_" + pose) if pose_t > 0.0 and pose != "" else null
+			if arms == null:
+				arms = parts.get("arms")
+			if arms != null and fade > 0.0:
+				cv.draw_texture_rect(arms, Rect2(felt.position + off, felt.size), false, tint)
+			_draw_qfx(false)
+			_fireflies(felt)
 	elif scene != null:
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
 		cv.draw_rect(felt.grow(1), host.EDGE)
@@ -5832,14 +5908,21 @@ func _trick_tile(r: Rect2, id: String, title: String, body: String, edge: Color)
 	cv.draw_colored_polygon(host.cut_rect(r, 3), edge.darkened(0.55))
 	var inner := r.grow(-2)
 	if not trick_faces.has(id):
+		var tile: Texture2D = _texture("res://art/arcade/dealers/%s/power_tile.png" % id)
+		if tile != null:
+			trick_faces[id] = tile
+	if not trick_faces.has(id):
 		var got: Texture2D = _texture("res://art/arcade/gloaming_%s_dealer.png" % id)
 		if got == null:
 			got = _texture("res://art/arcade/gloaming_%s.png" % id)
 		trick_faces[id] = got
 	var pic: Texture2D = trick_faces[id]
 	if pic != null:
-		var k := pic.get_width() / 466.0
-		cv.draw_texture_rect_region(pic, inner, Rect2(Vector2(204, 26) * k, Vector2(58, 58) * k))
+		if pic.get_width() == 58:
+			cv.draw_texture_rect(pic, inner, false)
+		else:
+			var k := pic.get_width() / 466.0
+			cv.draw_texture_rect_region(pic, inner, Rect2(Vector2(204, 26) * k, Vector2(58, 58) * k))
 	else:
 		cv.draw_rect(inner, Color(0.12, 0.09, 0.2))
 		host.txt_c(inner.get_center().x, inner.position.y + 5, title.replace("The ", "").substr(0, 1), "strong", edge)
