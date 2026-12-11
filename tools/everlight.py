@@ -60,9 +60,10 @@ FIRE_PROPS = [('log_seat_s', 74, 27, 'Log bench [N]'), ('log_seat_n', 74, 31, 'L
               ('stump_e', 73, 29, 'Stump [W]'), ('stump_e', 73, 30, 'Stump [W]'),
               ('stump_w', 77, 29, 'Stump [E]'), ('stump_w', 77, 30, 'Stump [E]')]
 FIRE_SEATS = {(74, 27), (75, 27), (76, 27), (74, 31), (75, 31), (76, 31), (73, 29), (73, 30), (77, 29), (77, 30)}
-SIZES.update({'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1, 0), 'stump_w': (1, 1, 0)})
+SIZES.update({'tiki_counter': (7, 1, 1), 'log_seat_s': (3, 1, 0), 'log_seat_n': (3, 1, 0), 'stump_e': (1, 1, 0), 'stump_w': (1, 1, 0)})
 LANDING = (71, 66)                                # the foot of the shuttle apron, where the shuttle sets you down
 PAD = (66, 60)                                    # the apron's top-left tile (10 x 7)
+TIKI = (49, 46)                                   # the tiki bar's back row, left tile (7 wide): sec_village_b.py
 SUN_GATE = (9, 26)                                # the sunward waystone (the Glare's gate), top-left tile, on the Sunward Road
 SUN_GATE_AREA = 'sunward'
 SIZES.setdefault('sun_waystone', (1, 2, 1))
@@ -250,6 +251,10 @@ def build(g):
     for name, x, y, title in FIRE_PROPS:
         E.prop(name, x, y, title, 'seat', 'Sit', door=True)
     fill(E, 74, 29, 76, 30, '#')
+    # Moro's stream bar (11 Dec, Zachary: a tiki bar "he can actually stand behind"): the back shelf is painted on
+    # row 46 (solid, tidelight_solid.json), Moro stands on row 47, and the counter is this prop on row 48, drawn in
+    # depth order so it hides his legs (tools/dev/everlight/tiki_bar.py)
+    E.prop('tiki_counter', TIKI[0], TIKI[1] + 2, "Moro's stream bar", 'look', 'Look')
     REACH['tidelight'] = rE = reach(E, LANDING)
     REACH['upperlake'] = rU = reach(U, (25, 60))
     REACH['sunward'] = rS = reach(SW, (106, 30))
@@ -445,7 +450,7 @@ def build(g):
     def stand(area, x, y, who):
         if area.endswith('!'):                               # a spot on the station, in today's coordinates (build.py moved)
             return x, y
-        if area == 'tidelight' and (x, y) in FIRE_SEATS:      # a seat at the campfire: theirs, exactly
+        if area == 'tidelight' and ((x, y) in FIRE_SEATS or (x, y) == (TIKI[0] + 3, TIKI[1] + 1)):   # a fire seat, or behind the bar: exactly
             assert taken.get((area, x, y), who) == who, ('two on one fire seat', who, x, y)
             taken[(area, x, y)] = who
             return x, y
@@ -473,7 +478,7 @@ def build(g):
     # each villager's own seat at the fire (FIRE_SEATS): the north log faces the camera, the south log its back
     seat = {who: out(*t) for who, t in {'Corvin': (74, 27), "Tav'rin": (76, 27), 'Wren': (73, 29), 'Garo': (73, 30),
                                         'Okko': (77, 29), 'Ilvessa': (77, 30), 'Moro': (75, 31)}.items()}
-    SAW, STALL, BAR = out(136, 48), front('corvin'), front('bar')
+    SAW, STALL, BAR = out(136, 48), front('corvin'), out(TIKI[0] + 3, TIKI[1] + 1)     # Moro behind his counter
     # 10 Dec: the village's new buildings and gardens get used. Moro sees to the smokehouse fire before the bar
     # opens; Ilvessa keeps the village's records on the meeting hall's porch; Garo keeps an eye on the village garden
     # in the afternoons; Okko splits firewood by the community gardens after work; Wren sketches the allotments in
@@ -618,7 +623,7 @@ def build(g):
     # is the campfire's spare seats (FIRE_SEATS that no villager sits on; Artie has the north one on Fridays).
     VISIT_SPOTS = {
         'apron': ('tidelight', [(75, 64), (76, 63), (76, 65), (77, 64)], 'u'),
-        'stream_bar': ('tidelight', [(50, 51), (53, 52), (56, 50), (55, 47)], 'l'),
+        'stream_bar': ('tidelight', [(50, 51), (53, 52), (56, 50), (57, 48)], 'u'),
         'stream_bank': ('tidelight', [(41, 35), (42, 39), (41, 31), (46, 47)], 'l'),
         'green': ('tidelight', [(64, 28), (86, 28), (65, 34), (85, 34)], 'd'),
         'fire': ('tidelight', [(74, 31), (76, 31)], 'u'),

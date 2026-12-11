@@ -45,11 +45,10 @@ SCORCH = np.kron(_sc[5::10, 5::10], np.ones((T, T), bool))
 
 # ---------------------------------------------------------------- where everything goes (tiles)
 STAIRS = [(51, 6, 54, 14)]
-BRIDGE = [(73, 43, 78, 50), (35, 27, 42, 32), (60, 81, 69, 84)]
+BRIDGE = [(74, 43, 77, 49), (35, 28, 41, 31), (61, 81, 68, 83)]
 # name, sprite, centre x, foot row (the door's walk tile), foot offset px
 HOMES = [
     ('bow', B2.bow_house, 19.0, 46, 6),          # Moro & Tav'rin, on the sunward edge by the road
-    ('bar', B2.stream_bar, 52.0, 49, 6),         # Moro's bar, its deck over the meeting of the streams
     ('corvin', B2.corvin_stall, 92.0, 40, 0),
     ('ilvessa', B2.ilvessa_hull, 96.5, 27, 8),
     ('garo', lambda: B2.garo_house()[0], 118.0, 27, -22),
@@ -67,6 +66,7 @@ VILLAGE = [
     ('cott_l', V.cottage_lane, 103.5, 71, 0),
     ('shed', V.garden_shed, 86.0, 54, 0),
 ]
+TIKI, TIKI_W = (49, 46), 7                         # the tiki bar's back row, left tile; Moro stands a row below, the counter below him
 PAD = (66, 60)                                     # the shuttle apron's top-left tile (10 x 7)
 MAST = (63.0, 63)
 FIRE = (75.5, 30.3)                                # the campfire's foot (tiles): the seats are round it
@@ -120,6 +120,7 @@ def _boxes():
     for e in solid_tiles():
         xs = [t[0] for t in e['tiles']]; ys = [t[1] for t in e['tiles']]
         out.append((min(xs) - 1, min(ys) - 2, max(xs) + 2, max(ys) + 2))
+    out += [(TIKI[0] - 1, TIKI[1] - 4, TIKI[0] + TIKI_W + 1, TIKI[1] + 3)]
     out += [(PAD[0] - 1, PAD[1] - 1, PAD[0] + 11, PAD[1] + 8), (61, 56, 66, 64), (70, 26, 81, 33)]
     out += [(a - 1, b - 1, c + 1, d + 1) for a, b, c, d in STAIRS + BRIDGE]
     return out
@@ -149,7 +150,7 @@ def beds():
 
 
 def solid_tiles():
-    out = []
+    out = [dict(name='bar_shelf', tiles=[(TIKI[0] + i, TIKI[1]) for i in range(TIKI_W)], look=None)]
     for (x0, x1, y) in beds():
         out.append(dict(name='flowerbed', tiles=[(x, y) for x in range(x0, x1 + 1)], look=None))
     for kind, x, y, args, title in PIECES:
@@ -173,7 +174,7 @@ CLEAR = _boxes()
 
 def _edit(g, cls):
     # the village's streets: corners filled and cut at 45 degrees, as in the old village
-    V.tidy_streets(g, cls, box=(30, 14, 140, 92), keep_out=STAIRS + BRIDGE)
+    V.tidy_streets(g, cls, box=(30, 14, 140, 92), fill=12, keep_out=STAIRS + BRIDGE)
     cm = np.zeros(cls.shape, bool)
     for (x0, y0, x1, y1) in CLEAR:
         cm[max(0, int(y0 * T)):int(y1 * T), max(0, int(x0 * T)):int(x1 * T)] = True
@@ -313,7 +314,7 @@ def shrubs():
                           sx * T, hy * T)
 
 
-def deck(canvas, box=(49, 49, 57, 53)):
+def deck(canvas, box=(49, 46, 58, 53)):
     """The bar's deck where the streams meet: boards running across, a dark joint every few, edged in darker wood."""
     x0, y0, x1, y1 = (v * T for v in box)
     a = np.array(canvas.convert('RGB')).astype(np.int16)
@@ -373,7 +374,12 @@ L.add(__import__('sec_everlight_parts').ladder(), (92.0 + 3.5) * T, 40 * T - 2)
 fp = __import__('sec_everlight_parts').campfire()
 L.add(fp, FIRE[0] * T, FIRE[1] * T)
 lights.append((int(FIRE[0] * T), int((FIRE[1] - 1.1) * T), 72, (255, 150, 60), 0.5))
-lights.append((int(52 * T), int(47 * T), 30, (255, 200, 110), 0.3))      # the bar's lantern
+# Moro's stream bar (11 Dec, Zachary): an open tiki bar he stands behind (tiki_bar.py). The back shelf and the
+# thatch are painted here, their foot on the back row; the counter in front is a game prop (tools/everlight.py).
+import tiki_bar
+L.add(tiki_bar.back(), (TIKI[0] + TIKI_W / 2) * T, (TIKI[1] + 1) * T)
+for lx in (TIKI[0] + 0.2, TIKI[0] + TIKI_W - 0.2):
+    lights.append((int(lx * T), int((TIKI[1] - 0.6) * T), 32, (255, 190, 100), 0.35))
 
 
 def gardens():

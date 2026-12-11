@@ -24,7 +24,7 @@ def build():
     p.poly('sunrock', [(0, 0), (10, 0), (10, 14), (6, 18), (6, 40), (10, 44), (10, 60), (0, 60)])   # the west cliff
     p.poly('scorched', [(6, 20), (12, 20), (14, 22), (14, 34), (6, 34)])             # the last shade
     # the road: in from the village, through the gap, across the flats to the waystone
-    p.line('path', [(109, 30), (96, 30), (88, 38), (76, 38), (66, 28), (58, 28), (50, 28), (46, 32), (28, 32), (24, 28), (14, 28)], 3)
+    p.line('path', [(109, 30), (96, 30), (88, 38), (76, 38), (66, 28), (58, 28), (50, 28), (46, 32), (28, 32), (24, 28), (11, 28)], 3)
     p.exit([(109, 29), (109, 30), (109, 31)], '')
     p.note(102, 34, 'To the village')
     p.spot(9, 26, 'Waystone', 2, 3)

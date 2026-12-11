@@ -115,7 +115,7 @@ const FESTIVALS := {
 		"music": "sun_under_the_dome", "mail": "derby_after",
 		"news": "The Fishing Derby at Everlight Falls today, by Moro's stream bar, from 9:00 am.",
 		"props": [
-			["festival_bell", 55, 47, 1, 2, "The derby bell"],
+			["festival_bell", 56, 51, 1, 2, "The derby bell"],
 			["banner_pole", 46, 45, 1, 2, "Derby banner"],
 			["banner_pole", 62, 42, 1, 2, "Derby banner"],
 		],

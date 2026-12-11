@@ -31,25 +31,26 @@ def build():
     # ---- paths
     p.line('path', [(88, 29), (126, 29), (134, 37), (149, 37)], 3)                 # east, to Timber Reach
     p.line('path', [(75, 36), (75, 60)], 3)                              # the square to the apron
-    p.rect('bridge', 73, 43, 78, 50)                                               # over the east stream
+    p.rect('bridge', 74, 43, 77, 49)                                               # over the east stream
     p.line('path', [(62, 29), (46, 29), (34, 29), (26, 37), (26, 46), (16, 56), (0, 56)], 3)   # west: the Sunward Road
-    p.rect('bridge', 35, 27, 42, 32)                                               # over the falls' stream
+    p.rect('bridge', 35, 28, 41, 31)                                               # over the falls' stream
     p.line('path', [(75, 22), (75, 20)], 3)
     p.line('path', [(62, 26), (52, 16), (52, 14)], 3)                              # up beside the falls
     p.rect('stairs', 51, 6, 54, 14)
     p.line('path', [(52, 6), (52, 0)], 2, only=('forest',))
-    p.line('path', [(28, 31), (19, 22), (19, 16), (11, 8), (11, 0)], 2)           # to the Falls farm, round the cliff
+    p.line('path', [(32, 29), (20, 17), (20, 16), (12, 8), (12, 0)], 2)           # to the Falls farm, round the cliff
     p.line('path', [(77, 41), (124, 41), (130, 47), (138, 47)], 2)                # the north bank: Corvin, storehouse, Okko, saw shed
-    p.line('path', [(64, 35), (60, 39), (57, 42), (57, 49)], 3)                                        # the square down to the bar's deck
+    p.line('path', [(64, 35), (60, 39), (57, 42)], 3)
+    p.line('path', [(57, 42), (57, 48)], 2)                                        # the square down to the bar's deck
     p.line('path', [(19, 47), (24, 47)], 2)                                        # Moro & Tav'rin's step
     p.line('path', [(75, 66), (75, 70), (79, 74), (110, 74)], 3)
     p.line('path', [(80, 74), (72, 82), (52, 82), (46, 76), (34, 76)], 2)   # over the river to the meadows
-    p.rect('bridge', 60, 81, 69, 84)
+    p.rect('bridge', 61, 81, 68, 83)
     p.line('path', [(105, 74), (105, 81)], 2)                   # south lane: settlers' row
     p.line('path', [(76, 50), (94, 50)], 2)                                        # to the allotments
     p.poly('plaza', [(66, 22), (84, 22), (88, 26), (88, 32), (84, 36), (66, 36), (62, 32), (62, 26)])   # the square
     p.rect('plaza', 66, 60, 76, 67)                                                # shuttle apron
-    p.rect('plaza', 49, 49, 57, 53)                                                # the bar's deck, where the streams meet
+    p.rect('plaza', 49, 46, 58, 53)                                                # the bar's deck, where the streams meet
     # ---- buildings
     p.building(70, 15, 10, 5, '1 Meeting hall')
     p.building(49, 45, 6, 4, '2 Stream bar')
@@ -81,7 +82,7 @@ def build():
     p.exit([(149, 36), (149, 37), (149, 38)], 'Timber Reach')
     p.exit([(0, 55), (0, 56), (0, 57)], '')
     p.note(9, 52, 'Sunward Road')
-    p.exit([(10, 0), (11, 0)], 'Falls farm')
+    p.exit([(11, 0), (12, 0)], 'Falls farm')
     p.note(71, 69, 'Apron')
     p.note(42, 66, 'Cedar Rise')
     p.note(94, 61, 'Allotments')
