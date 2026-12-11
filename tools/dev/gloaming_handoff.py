@@ -422,6 +422,7 @@ def pack(out_path):
     T = targets()
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("README.md", readme(T))
+        z.write(os.path.join(ROOT, "docs", "GLIMMERJACK_HARD_RULES.md"), "00_PASTE_FIRST_HARD_RULES.md")
         z.writestr("PROMPTS.md", prompts(T))
         b = io.BytesIO(); swatch().save(b, "PNG"); z.writestr("palette/gloaming_palette.png", b.getvalue())
         z.writestr("palette/gloaming_palette.hex", "\n".join(h for r in PAL.values() for h in r) + "\n")
