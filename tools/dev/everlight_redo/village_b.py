@@ -1,7 +1,7 @@
 """Everlight Falls redo, option B: "Where the Waters Meet" (11 Dec mock-up).
 Two streams meet in the village: one down from the falls in the north-west, one out of the forest to the east
-(the way to Timber Reach and the night). Together they run west as one river, toward the sun, and the Sunward
-Road follows the river out of the village. The square sits on the tongue of land between the two streams."""
+(the way to Timber Reach and the night). Together they run south as one river (11 Dec, Z: not west, where the sun would burn it up), and the
+Sunward Road leaves west over dry ground. The square sits on the tongue of land between the two streams."""
 from plan_kit import Plan
 
 def build():
@@ -11,10 +11,10 @@ def build():
     p.poly('cliff', [(20, 6), (56, 6), (60, 10), (60, 14), (24, 14), (20, 10)])
     p.poly('forest', [(150, 46), (150, 100), (120, 100), (126, 94), (132, 94), (138, 88), (138, 62), (144, 56), (144, 46)])
     p.poly('forest', [(0, 78), (10, 78), (18, 86), (30, 86), (38, 94), (38, 100), (0, 100)])
-    p.poly('forest', [(64, 100), (70, 94), (90, 94), (96, 100)])
+    p.poly('forest', [(72, 100), (76, 96), (90, 96), (94, 100)])
     p.poly('forest', [(124, 66), (132, 66), (132, 76), (128, 80), (124, 76)])
     p.poly('knoll', [(110, 16), (120, 16), (126, 22), (126, 26), (114, 26), (110, 22)])     # Cedar Rise
-    p.poly('knoll', [(46, 66), (54, 66), (58, 70), (58, 74), (46, 74)])
+    p.poly('knoll', [(36, 62), (44, 62), (48, 66), (48, 70), (36, 70)])
     p.poly('flowers', [(40, 76), (60, 76), (68, 84), (68, 90), (48, 90), (40, 82)])
     p.poly('flowers', [(98, 64), (114, 64), (118, 68), (102, 68)])
     # the sunward edge
@@ -25,12 +25,12 @@ def build():
     # ---- the water
     p.rect('falls', 36, 6, 41, 14)
     p.poly('water', [(32, 14), (45, 14), (49, 18), (49, 22), (45, 26), (32, 26), (28, 22), (28, 18)])
-    p.line('water', [(38, 26), (38, 44), (48, 54)], width=4)                       # the falls' stream
+    p.line('water', [(38, 26), (38, 44), (48, 54), (56, 54)], width=4)             # the falls' stream
     p.line('water', [(149, 62), (130, 62), (114, 46), (64, 46), (56, 54)], width=4)  # the east stream, out of the forest
-    p.line('water', [(56, 54), (40, 54), (28, 66), (12, 66), (0, 66)], width=5)     # one river, west toward the sun
+    p.line('water', [(56, 54), (56, 70), (64, 78), (64, 100)], width=5)             # one river, south, away from the sun
     # ---- paths
     p.line('path', [(88, 29), (126, 29), (134, 37), (149, 37)], 3)                 # east, to Timber Reach
-    p.line('path', [(75, 36), (75, 56), (70, 61)], 3)                              # the square to the apron
+    p.line('path', [(75, 36), (75, 60)], 3)                              # the square to the apron
     p.rect('bridge', 73, 43, 78, 50)                                               # over the east stream
     p.line('path', [(62, 29), (46, 29), (34, 29), (26, 37), (26, 46), (16, 56), (0, 56)], 3)   # west: the Sunward Road
     p.rect('bridge', 35, 27, 42, 32)                                               # over the falls' stream
@@ -40,12 +40,14 @@ def build():
     p.line('path', [(52, 6), (52, 0)], 2, only=('forest',))
     p.line('path', [(22, 33), (18, 29), (18, 16), (10, 8), (10, 0)], 2)           # to the Falls farm, round the cliff
     p.line('path', [(88, 33), (100, 33), (106, 39)], 2)                            # to the storehouse
-    p.line('path', [(70, 61), (70, 66), (78, 74), (110, 74)], 3)
+    p.line('path', [(75, 66), (75, 70), (79, 74), (110, 74)], 3)
+    p.line('path', [(80, 74), (72, 82), (52, 82), (46, 76), (34, 76)], 2)   # over the river to the meadows
+    p.rect('bridge', 60, 81, 69, 84)
     p.line('path', [(104, 74), (104, 80)], 2)                   # south lane: settlers' row
     p.line('path', [(76, 56), (88, 56)], 2)                                        # to the allotments
     p.line('path', [(26, 46), (34, 46)], 2)
     p.poly('plaza', [(66, 22), (84, 22), (88, 26), (88, 32), (84, 36), (66, 36), (62, 32), (62, 26)])   # the square
-    p.rect('plaza', 60, 60, 70, 67)                                                # shuttle apron
+    p.rect('plaza', 66, 60, 76, 67)                                                # shuttle apron
     p.poly('plaza', [(56, 40), (64, 40), (64, 44), (56, 44)])                      # the hangout deck
     # ---- buildings
     p.building(70, 15, 10, 5, '1 Meeting hall')
@@ -57,7 +59,7 @@ def build():
     p.building(118, 37, 7, 5, '7 Okko')
     p.building(132, 41, 7, 4, '8 Saw shed')
     p.building(24, 34, 9, 6, "9 Moro & Tav'rin")
-    p.building(30, 47, 6, 5, '10 Smokehouse')
+    p.building(68, 85, 6, 5, '10 Smokehouse')
     p.building(102, 38, 7, 5, '11 Storehouse')
     p.building(110, 41, 4, 2, '12 Hens')
     p.building(80, 66, 7, 5, 'E1')
@@ -69,7 +71,7 @@ def build():
     # ---- spots
     p.spot(74, 28, 'Campfire', 3, 3)
     p.spot(82, 30, 'Well')
-    p.spot(57, 61, 'Beacon', 2, 3)
+    p.spot(62, 60, 'Beacon', 2, 3)
     p.spot(58, 41, 'Hangout', 2, 2)
     p.spot(44, 34, 'Fishing')
     p.spot(30, 22, 'Pool')
@@ -79,13 +81,13 @@ def build():
     p.exit([(0, 55), (0, 56), (0, 57)], '')
     p.note(9, 52, 'Sunward Road')
     p.exit([(9, 0), (10, 0)], 'Falls farm')
-    p.note(65, 70, 'Apron')
+    p.note(71, 69, 'Apron')
     p.note(118, 19.5, 'Cedar Rise')
     p.note(94, 61, 'Allotments')
     p.note(105, 88.5, 'Village garden')
     p.note(96, 77.5, "Settlers' Row")
-    p.note(54, 82, 'Meadows')
-    p.note(66, 49, 'Green (south bank)')
+    p.note(46, 90, 'Meadows')
+    p.note(86, 49.5, 'Green (south bank)')
     p.note(40, 4, "The falls' cliff")
     return p
 
@@ -95,8 +97,8 @@ KEY = ["150 x 100 tiles (now 192 x 120)", "",
        "7 Okko's chimney cottage", "8 Okko's saw shed", "9 Moro & Tav'rin's ship-bow house", "10 Moro's smokehouse",
        "11 Storehouse  12 Hen house", "13 Garden shed", "E1-E3 the three empty cottages", "",
        "The falls' stream and the east stream", "(out of the dark forest) meet below",
-       "the square and run west as one river,", "toward the sun.", "",
-       "The Sunward Road follows the river", "west out of the village; the grass",
+       "the square and run south as one river,", "away from the sun.", "",
+       "The Sunward Road leaves west over", "dry ground; the grass",
        "turns scorched toward the map edge.", "Stairs beside the falls: Upper Lake.",
        "Round the cliff, north-west: the farm.", "East, along the stream: Timber Reach."]
 
