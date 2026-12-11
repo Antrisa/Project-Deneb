@@ -111,9 +111,18 @@ const RUN_LEN := 10             # dealers in a run before the Queen
 # Gilded Queen sits down with a purse of 30 low bets. There are no rounds: you play until she's bankrupt or you are.
 # Whatever you lose goes back into her purse. Your name is a card in both decks (wild for whoever draws it; a win
 # with it in your hand pays triple), the stakes rise by 1 every game, and your spells come back every 3 games.
-# As her purse falls past each quarter her face cracks and she plays harder:
-const QUEEN_POWERS := ["", "She stands only on 18 or more.", "She busts only over 22.", "Losses cost double, and her hidden card stays dark."]
-const QUEEN_TAGS := ["", "STANDS ON 18", "BUSTS OVER 22", "DOUBLE LOSSES, DARK CARD"]
+# As her purse falls past each quarter her face cracks and she plays harder. Two phases (Zachary, 10 Dec: "the queen
+# did not shed her skin ... maybe instead of a last section it's a second phase, cause it was pretty easy to defeat
+# her ... more powers after she hits half health, then a second phase (shadow phase) where she gets more powerups
+# every quarter"): empty the Gilded Queen's purse and she sheds her skin and sits back down as the Shadow Queen with
+# a fresh purse; bankrupt that one and she dies. Each step she borrows another dealer's trick, and keeps them all.
+const SHADOW_AT := 4            # queen_phase 0-3 the Gilded Queen (cracking at each quarter), 4-7 the Shadow Queen
+const QUEEN_POWERS := ["", "She stands only on 18 or more.", "She busts only over 22, and plays with Glamour: two cards, and she picks.",
+	"Puck's luck: once a game, if she busts, she swaps her last card.", "Losses cost double, and her hidden card stays dark.",
+	"Hag's grasp: each game she takes one of your patrons.", "Thorns: each face card she draws raises the bet.",
+	"The Piper's tune: every bet is doubled."]
+const QUEEN_TAGS := ["", "STANDS ON 18", "BUSTS OVER 22, GLAMOUR", "PUCK'S LUCK", "DOUBLE LOSSES, DARK CARD", "HAG'S GRASP", "THORNS", "BETS DOUBLED"]
+const QUEEN_TRICKS := {2: "glamourer", 3: "puck", 5: "coin_hag", 6: "thorn_queen", 7: "piper"}
 const QUEEN_PURSE := 30
 # What each dealer says (9 Dec, Zachary: "do ad dealer talk"): sitting down, when you win well, when you lose, and
 # when you clean them out. The lines are Claude's placeholders.
@@ -196,9 +205,13 @@ const TALK := {
 		"crack1": ["Oh! A little scratch. It's nothing.", "Hm? Something on my face?", "That's... nothing. A trick of the light."],
 		"crack2": ["Stop it. Stop that at once.", "You're spoiling my lovely face.", "My face. MY FACE.",
 			"Do you know how long I wore this smile?"],
+		"crack3": ["Fine. FINE. You want to play rough?", "Look what you've done to me.", "Hold still while I smile at you."],
 		},
 	"shadow_queen": {"sit": ["Enough smiling."],
 		"crack3": ["ENOUGH. No more pretty faces.", "You want your name? COME AND TAKE IT.", "You wanted to see me? HERE I AM."],
+		"rage5": ["Give me your little friends.", "Mine. Your patrons are MINE now."],
+		"rage6": ["Every crown I draw cuts you.", "Bleed for it."],
+		"rage7": ["Double or nothing, mortal. FOREVER.", "Let's see how brave you are now."],
 		"lose": ["No. NO.", "You'll pay for every coin.", "Every coin you take, I take back twice.", "Insolent little mortal."],
 		"win": ["Mine. All of it is MINE.", "Crawl back to your little life.", "Kneel.", "Your name will rot in my ledger."],
 		"out": ["My gold... my name... take it, then. TAKE IT.", "No... I had it... I had your NAME..."],
@@ -826,14 +839,18 @@ func _regulars() -> Array:
 	return out
 
 
+func _shadow() -> bool:
+	return dealer == "queen" and queen_phase >= SHADOW_AT
+
+
 # Whose face, voice and manner are at the table: the Queen turns into the Shadow Queen.
 func _art_id() -> String:
-	return "shadow_queen" if dealer == "queen" and queen_phase >= 3 else dealer
+	return "shadow_queen" if _shadow() else dealer
 
 
 # What's drawn: the Shadow Queen only once the gold mask has finished breaking.
 func _look_id() -> String:
-	if dealer == "queen" and queen_phase >= 3 and clock - shift_at < SHIFT_SWAP:
+	if _shadow() and clock - shift_at < SHIFT_SWAP:
 		return "queen"
 	return _art_id()
 
@@ -847,7 +864,7 @@ func _trick(id: String) -> bool:
 func _bets() -> Array:
 	var u: int = round_no * (2 if _trick("piper") else 1)
 	if dealer == "queen":
-		u = round_no + queen_games       # the stakes rise every game at the final table
+		u = (round_no + queen_games) * (2 if _trick("piper") else 1)   # the stakes rise every game at the final table
 	if house_broken and fp_depth > 0:
 		u = ceili(u * pow(1.4, fp_depth))  # free play: the stakes climb every dealer (Zachary: "exponentially harder")
 	return [u, u * 2, u * 3]
@@ -1068,7 +1085,7 @@ func _face_down(i: int) -> bool:
 	if not hidden:
 		return false
 	if i == 1:
-		if dealer == "queen" and queen_phase >= 3:
+		if _shadow():
 			return true                  # the Shadow Queen's hidden card stays dark
 		return not (has("firefly") or glimpsed)
 	return i == 0 and has("wisp")
@@ -1597,7 +1614,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			cost *= int(pow(2, _n("thorn")))
 		if hag_took == "thorn":
 			cost *= 2
-		if dealer == "queen" and queen_phase >= 3:
+		if _shadow():
 			cost *= 2
 		if has("mouse"):
 			cost = maxi(1, cost - _n("mouse"))
@@ -3401,40 +3418,79 @@ func _sell() -> void:
 	host.sfx("gt_sell", 1.0, -2.0)
 
 
-# Her purse falls past a quarter: her face cracks, and she plays harder (QUEEN_POWERS). She doesn't mend.
+# Her purse falls past a quarter: her face cracks (or, in shadow, she rages), and she plays harder (QUEEN_POWERS),
+# borrowing tricks she keeps. Her gilded purse emptied, she sheds her skin and comes back with a new one (_queen_shed).
 func _queen_check() -> void:
-	if dealer != "queen" or house_broken or queen_full <= 0 or dealer_stack <= 0:
+	if dealer != "queen" or house_broken or queen_full <= 0:
+		return
+	if dealer_stack <= 0:
+		if not _shadow():
+			_queen_shed()
 		return
 	var f := float(dealer_stack) / float(queen_full)
-	var want := 0 if f > 0.75 else (1 if f > 0.5 else (2 if f > 0.25 else 3))
+	var q := 0 if f > 0.75 else (1 if f > 0.5 else (2 if f > 0.25 else 3))
+	var want := q + (SHADOW_AT if _shadow() else 0)
 	if want <= queen_phase:
 		return
+	var was := queen_phase
 	queen_phase = want
+	_queen_powers(was)
 	crack_at = clock
 	var face := _queen_face()
-	if queen_phase >= 3:
-		shift_at = clock                 # the mask shakes and sheds gold, then bursts (_queen_tick)
-		shift_done = false
-		_sparks(face, 30, Color("#f0cc60"), 110.0)
-		host.sfx("gt_crack", 0.7, 0.0)
-		sounds_due.append([0.45, "gt_crack", 0.6, -2.0])
-		sounds_due.append([SHIFT_SWAP + 0.3, "gt_laugh_shadow_queen", 0.9, -1.0])
-		_talk("crack3")
-	else:
+	if not _shadow():
 		flash = 0.25
 		flash_col = Color("#f0cc60")
 		_sparks(face, 30, Color("#f0cc60"), 90.0)
-		host.sfx("gt_crack", 1.0 if queen_phase == 1 else 0.85, -2.0)
+		host.sfx("gt_crack", [1.0, 1.0, 0.85, 0.75][queen_phase], -2.0)
 		_gesture("cover", "gasp", 1.4)
 		_talk("crack%d" % queen_phase)
-	message = "%s  %s" % ["She cracks!" if queen_phase < 3 else "The mask falls: Aurelith, the Shadow Queen!", QUEEN_POWERS[queen_phase]]
+		message = "She cracks!  %s" % QUEEN_POWERS[queen_phase]
+	else:
+		flash = 0.35
+		flash_col = Color("#6a2aa8")
+		_sparks(face, 40, Color("#d070ff"), 120.0)
+		for k in 16:
+			_smoke(face + Vector2(rng.randf_range(-40, 40), rng.randf_range(-10, 60)), 30.0)
+		host.sfx("gt_crack", 0.6, -2.0)
+		sounds_due.append([0.3, "gt_laugh_shadow_queen", 0.85, -2.0])
+		_talk("rage%d" % queen_phase)
+		message = "Her shadow deepens!  %s" % QUEEN_POWERS[queen_phase]
+
+
+# Every power from the last step up to this one: the tricks she borrows (she keeps them all).
+func _queen_powers(was: int) -> void:
+	for k in range(was + 1, queen_phase + 1):
+		if QUEEN_TRICKS.has(k) and not borrowed.has(QUEEN_TRICKS[k]):
+			borrowed.append(QUEEN_TRICKS[k])
+
+
+# The Gilded Queen's purse is empty: her mask shakes, sheds gold and bursts, and the Shadow Queen sits down with a
+# new purse (the bar fills again, red). What's left over from the blow that broke her doesn't carry over.
+func _queen_shed() -> void:
+	var was := queen_phase
+	queen_phase = SHADOW_AT
+	_queen_powers(was)
+	crack_at = clock
+	shift_at = clock                     # the mask shakes and sheds gold, then bursts (_queen_tick)
+	shift_done = false
+	var face := _queen_face()
+	_sparks(face, 30, Color("#f0cc60"), 110.0)
+	host.sfx("gt_crack", 0.7, 0.0)
+	sounds_due.append([0.45, "gt_crack", 0.6, -2.0])
+	sounds_due.append([SHIFT_SWAP + 0.3, "gt_laugh_shadow_queen", 0.9, -1.0])
+	_talk("crack3")
+	queen_full = QUEEN_PURSE * int(_bets()[0])
+	dealer_stack = queen_full
+	stack_shown = 0.0                    # (the bar refills before your eyes)
+	bar_ghost = 0.0
+	message = "Her mask falls! The Shadow Queen, with a new purse. Double losses, dark card."
 
 
 # You bankrupt her: she cracks all over, shatters, and is gone. Sorrel comes back to the table (_queen_tick), then
 # _queen_beaten() shows the win.
 func _queen_falls() -> void:
-	if queen_phase < 3 or not shift_done:          # (broke in one blow: the mask is off at once)
-		queen_phase = 3
+	if not _shadow() or not shift_done:            # (broke in one blow: the mask is off at once)
+		queen_phase = maxi(queen_phase, SHADOW_AT)
 		shift_at = clock - SHIFT_SWAP
 		shift_done = true
 	phase = "dying"
@@ -3567,7 +3623,7 @@ func _queen_tick(delta: float) -> void:
 			sounds_due.append([0.2, "gt_house", 0.6, -3.0])     # the new name lands
 	if not queen_gone and dealer == "queen":
 		if _look_id() == "queen":
-			if rng.randf() < delta * (3.5 - queen_phase):       # petals off the flower crown, fewer as she cracks
+			if rng.randf() < delta * (3.5 - mini(queen_phase, 3)):       # petals off the flower crown, fewer as she cracks
 				_petal(felt_at.position + Vector2((233.0 + rng.randf_range(-16, 16)) * kx, rng.randf_range(24, 34)))
 		elif rng.randf() < delta * 9.0:                         # smoke curling off her
 			var side := -1.0 if rng.randf() < 0.5 else 1.0
@@ -3637,7 +3693,7 @@ func _draw_queen_names() -> void:
 	var y := felt_at.position.y + 92
 	var t := -1.0
 	var shift := false
-	if queen_phase >= 3 and clock - shift_at < SHIFT_SWAP + 3.0:
+	if _shadow() and clock - shift_at < SHIFT_SWAP + 3.0:
 		t = clock - shift_at
 		shift = true
 	elif queen_phase == 0 and clock - enter_at < 3.8:
@@ -4024,7 +4080,7 @@ func update(delta: float) -> void:
 		_queen_tick(delta)
 	if dealer == "queen":
 		bar_ghost = stack_shown if bar_ghost < stack_shown else move_toward(bar_ghost, stack_shown, maxf(4.0, float(queen_full) * 0.12) * delta)
-		if queen_phase in [1, 2] and rng.randf() < delta * (0.6 * queen_phase):
+		if queen_phase in [1, 2, 3] and rng.randf() < delta * (0.6 * queen_phase):
 			_sparks(_queen_face() + Vector2(rng.randf_range(-10, 10), rng.randf_range(-8, 12)), 1, Color("#f0cc60"), 20.0)   # bits falling
 	if phase == "title":
 		title_open += delta
@@ -5726,7 +5782,7 @@ func _draw_cracks(felt: Rect2, off: Vector2) -> void:
 # that chips away as you steal her gold"), marked at each quarter where her face cracks.
 func _draw_queen_bar(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
-	var shadow := queen_phase >= 3
+	var shadow := _shadow()
 	cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 31)), Color(0.04, 0.03, 0.09, 0.8))
 	host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), "FINAL TABLE   GAME %d   %s" % [queen_games + 1, _name().to_upper()], "micro", Color("#ff6070") if shadow else host.GOLD)
 	var stack := "HER GOLD %d" % roundi(stack_shown)
@@ -5755,9 +5811,9 @@ func _draw_queen_bar(felt: Rect2) -> void:
 	var now := "YOUR NAME IS IN BOTH DECKS.  STAKES RISE EACH GAME.  SPELLS RETURN EVERY 3 GAMES."
 	if queen_phase > 0:
 		var p: PackedStringArray = []
-		for k in range(1, queen_phase + 1):
+		for k in range(SHADOW_AT if _shadow() else 1, queen_phase + 1):
 			p.append(str(QUEEN_TAGS[k]))
-		now = "SHE " + ",  ".join(p)
+		now = ("GILDED POWERS +  " if _shadow() else "SHE ") + ",  ".join(p)
 	host.txt(Vector2(felt.position.x + 8, felt.position.y + 20), now, "micro", Color("#e889b8") if queen_phase > 0 else host.SCREEN_TEXT)
 
 
