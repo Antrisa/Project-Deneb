@@ -1224,8 +1224,55 @@ func _naturals(note: String) -> void:
 		message = note if phase == "turn" else message + "  " + note
 
 
+# Sorrel teaches the table on your first run (Zachary, 10 Dec: "the first run the dealer explains some of the rules
+# to you, maybe foreshadowing she likes you and the romance-ish after you defeat the Queen"). Each lesson is said once,
+# ever (best["cards_tip_<id>"]), and only at her table.
+const LESSONS := {
+	"sit": "First time? Sit close. Get nearer 21 than me, but go over and you lose. Pick a bet.",
+	"hit": "Hit for another card, or end your turn. Faces count 10. Aces, 1 or 11.",
+	"spells": "Your spells, on the side: each one works once per dealer. Don't tell anyone I told you.",
+	"shoe": "Cards you've seen stay out till the next dealer shuffles. Watch the count by the shoe. If you're clever.",
+	"won": "Well played! I'm not supposed to root for the guests. I am anyway.",
+	"lost": "Unlucky. If the Queen weren't watching, I'd slip that back to you.",
+	"purse": "Empty my purse before the fifth game and you're paid for every game skipped.",
+	"out": "Cleaned out! Meaner dealers come next, then the Queen. Win your name back... then come find me?",
+}
+const MARKET_LESSON := "Sorrel: patrons help on every hand, spells once per dealer, and packs hold charms to change your cards. Spend it. Gold's no good to the lost."
+
+
+func _teaching(id: String) -> bool:
+	return dealer == "sorrel" and not house_broken and not host.best.has("cards_tip_" + id)
+
+
+func _teach(id: String) -> bool:
+	if not _teaching(id):
+		return false
+	host.best["cards_tip_" + id] = 1
+	said = str(LESSONS[id])
+	said_t = 7.0
+	_voice(said, 0.9 if id == "sit" else 0.0)
+	return true
+
+
+# Lessons that wait for a quiet moment at the table (checked every frame).
+func _tutor() -> void:
+	if dealer != "sorrel" or said_t > 4.5 or not dice_wait.is_empty():
+		return
+	if phase == "turn":                  # (the first turn's lesson may cut in on her welcome once it's been read a while)
+		if not _teach("hit") and game_no >= 2 and not spells.is_empty():
+			_teach("spells")
+	elif phase == "bet" and said_t < 3.0 and game_no == 2:
+		_teach("purse")
+	elif phase == "bet" and said_t < 3.0 and game_no >= 3:
+		_teach("shoe")
+
+
 # The dealer says one of their lines for this moment (a bubble by their head, for a few seconds).
 func _talk(what: String) -> void:
+	if what == "sit" and _teach("sit"):
+		return
+	if what == "out" and _teach("out"):
+		return
 	var lines: Array = TALK.get(_art_id(), {}).get(what, [])
 	if lines.is_empty():
 		return
@@ -1578,6 +1625,10 @@ func _settle_end() -> void:
 		message += "  " + end_note
 	if dealer_stack <= 0:
 		_talk("out")
+	elif won_last and said_t < 4.5 and _teach("won"):
+		pass
+	elif not won_last and message.find("push") < 0 and _teach("lost"):
+		pass
 	elif won_last and said_t < 4.5 and (_my_total() == 21 or rng.randf() < 0.4):       # (not over the minus twenty-one line)
 		_talk("lose")
 	elif not won_last and message.find("push") < 0 and rng.randf() < 0.4:
@@ -3730,6 +3781,8 @@ func _queen_face() -> Vector2:
 
 
 func _leave_shop() -> void:
+	if dealer == "sorrel":
+		host.best["cards_tip_market_done"] = 1
 	if phase != "shop":
 		return
 	round_no += 1
@@ -3957,6 +4010,7 @@ func update(delta: float) -> void:
 		_title_sounds()
 	_fx_tick(delta)
 	_tally_tick(delta)
+	_tutor()
 	if phase == "pack" and not pack_burst and clock - pack_at >= PACK_BURST:
 		pack_burst = true
 		var mid := Vector2(felt_at.get_center().x, felt_at.position.y + 128)
@@ -5590,6 +5644,12 @@ func _draw_shop(felt: Rect2) -> void:
 		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [SPELLS[sell_what.substr(6)][0], SELL_SPELL])
 	else:
 		host.txt(Vector2(x + 90, y + 4), "CLICK A PATRON OR A SPELL TO SELL IT", "micro", host.SCREEN_TEXT)
+	if dealer == "sorrel" and not host.best.has("cards_tip_market_done"):
+		# Sorrel's parting words, the first time you reach the market, on a plate under the stalls
+		var nw := _seat_rect(0).position.x - felt.position.x - 20    # (left of your patron seats)
+		var note := Rect2(felt.position.x + 12, y + 28, nw, 12.0 * host.lines(nw - 12, MARKET_LESSON, "label") + 10)
+		host.canvas.draw_colored_polygon(host.cut_rect(note, 3), Color(1.0, 0.96, 0.86, 0.95))
+		host.wrap(note.position + Vector2(6, 5), note.size.x - 12, MARKET_LESSON, "label", Color(0.16, 0.11, 0.24), 12.0)
 	host.button("leave_shop", Rect2(felt.end.x - 12 - 100, y, 100, 20), "Face the Queen" if rounds_done >= RUN_LEN and not house_broken else "Next dealer", true)
 
 
