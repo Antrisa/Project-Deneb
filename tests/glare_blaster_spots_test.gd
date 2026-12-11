@@ -35,6 +35,18 @@ func run() -> void:
 			for sp in spots:
 				var below: String = str(rows[int(sp[1]) + 1])[int(sp[0])]
 				check(below != "#" and below != "W", "%s spot %s is under a wall" % [key, str(sp)])
+	# diagonal walls collide where they are drawn: a wall tile on the ridge in sun_2 is floor at its lower left
+	world._go_to("sun_2", Vector2i(4, 18), false)
+	await process_frame
+	check(world.MapData.AREAS["sun_2"]["floor"][3][9] == "W", "sun_2 (9, 3) is a ridge tile")
+	check(not world.solid_at(Vector2(147, 61)), "The open half of a diagonal wall tile is walkable")
+	check(world.solid_at(Vector2(157, 51)), "The wall half is still solid")
+	check(world.solid_at(Vector2(4 * 16 + 8, -4)), "Off the map is still solid")
+	# a rock blocks its footprint only
+	world._add_node("stone", "sun_2", Vector2i(20, 20), 1, true)
+	check(world.solid_at(Vector2(20 * 16 + 8, 20 * 16 + 12)), "A rock's middle is solid")
+	check(not world.solid_at(Vector2(20 * 16 + 8, 20 * 16 + 3)), "You can step in behind a rock's top")
+	check(not world.solid_at(Vector2(20 * 16 + 1, 20 * 16 + 12)), "and right up to its sides")
 	# the blaster: never held overhead; in the hand, small, pointed the way it fired
 	world._debug_glare()
 	await process_frame

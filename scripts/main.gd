@@ -2081,7 +2081,7 @@ func solid_at(p: Vector2) -> bool:
 	if _log_blocks(current_area, Vector2i(tx, ty)):
 		return true
 	var fch: String = frow[tx]
-	if MapData.SOLID_FLOOR.contains(fch):
+	if MapData.SOLID_FLOOR.contains(fch) and not ((fch == "#" or fch == "W") and _wall_open_at(p)):
 		return true
 	var here: Dictionary = blocked[current_area]
 	var bed_here: Dictionary = beds.get(current_area, {})
@@ -2092,7 +2092,50 @@ func solid_at(p: Vector2) -> bool:
 	var och: String = orow[tx]
 	if och != " " and not MapData.OPEN_OBJ.contains(och):
 		return true
-	return here.has(Vector2i(tx, ty))
+	if here.has(Vector2i(tx, ty)):
+		# a rock or ore vein blocks only its own footprint, not the whole tile (Z, 11 Dec: "hit boxes were very broad
+		# with the ores"): its picture fills x 1-15 and y 5-16 of the tile; you can step in behind its top
+		var vein = ore_spot.get(current_area, {}).get(Vector2i(tx, ty))
+		if vein != null and is_instance_valid(vein):
+			var local := p - Vector2(tx * TILE, ty * TILE)
+			return local.x >= 2.0 and local.x < 14.0 and local.y >= 8.0
+		return true
+	return false
+
+
+# The Glare's and the caverns' walls collide where they are drawn (Z, 11 Dec: "i couldn't walk close to those diagonal
+# walls"). Their tiles are whole squares, but a diagonal wall's art cuts each one in half: wall tiles ('#', 'W') and
+# the floor tile under a wall's top (wall_face_at) are open where the baked wall art (walls_<key>.png and _top, 24
+# art pixels to a tile) is see-through. Checked over every Glare leg and cavern floor: you only ever gain floor
+# beside a wall you could already reach, never a way through one.
+var _wall_masks := {}            # area -> [walls Image, top Image], or [] for an area without such art
+
+
+func _wall_open_at(p: Vector2) -> bool:
+	if not _wall_masks.has(current_area):
+		var masks: Array = []
+		if MapData.SUNWARD["maps"].has(current_area) or MapData.CAVERNS["maps"].has(current_area):
+			for suffix in ["", "_top"]:
+				var path := "res://art/lunar/walls_%s%s.png" % [current_area, suffix]
+				if not ResourceLoader.exists(path):
+					masks = []
+					break
+				var img: Image = (load(path) as Texture2D).get_image()
+				if img.is_compressed():
+					img.decompress()
+				masks.append(img)
+		_wall_masks[current_area] = masks
+	var masks: Array = _wall_masks[current_area]
+	if masks.is_empty():
+		return false
+	var at := Vector2i((p * 1.5).floor())
+	for img in masks:
+		var image: Image = img
+		if at.x < 0 or at.y < 0 or at.x >= image.get_width() or at.y >= image.get_height():
+			return false
+		if image.get_pixelv(at).a > 0.5:
+			return false
+	return true
 
 
 # At a festival everyone stands at their spot all day. A resident placed for a scene doesn't block their tile the
@@ -2140,7 +2183,7 @@ func wall_face_at(p: Vector2) -> bool:
 	for d in inner_doors:
 		if d.area == current_area and d.tiles.has(t):
 			return false
-	return true
+	return not _wall_open_at(p)
 
 
 func _feet(tile: Vector2i) -> Vector2:
@@ -8388,6 +8431,9 @@ func chest_move(key: String, item: String, to_chest: bool, amount: int = -1) -> 
 
 
 # One ore vein or rock: its sprite, its tile blocked, and a thing to cut. Cavern ones (cav) go when you leave the floor.
+var ore_spot := {}                # area -> {tile: the rock or vein's sprite}, for its smaller footprint (solid_at)
+
+
 func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav: bool, art: String = "") -> void:
 	var vein := Sprite2D.new()
 	vein.texture = load("res://art/%s.png" % (art if art != "" else item))
@@ -8400,6 +8446,9 @@ func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav:
 	area_sprites.append([vein, node_area])
 	var here: Dictionary = blocked[node_area]
 	here[tile] = true
+	if not ore_spot.has(node_area):
+		ore_spot[node_area] = {}
+	ore_spot[node_area][tile] = vein      # (solid_at: it blocks only its footprint)
 	var fixed_here: Dictionary = fixed[node_area]
 	fixed_here[tile] = true
 	var index: int = ore_nodes.size()
