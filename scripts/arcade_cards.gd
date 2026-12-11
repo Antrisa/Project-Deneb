@@ -414,6 +414,7 @@ var pack_kind := ""
 var pack_choices: Array = []
 var new_best := false
 var tip := ""
+var trick_faces := {}          # the dealers' pictures, for the power tiles
 var clock := 0.0
 var _uid := 0
 # Effects (9 Dec, Zachary: "some more art and effects for blackjack"). Nothing here changes a rule: cards slide out
@@ -4579,28 +4580,24 @@ func draw(area: Rect2) -> void:
 		_draw_queen_bar(felt)
 	else:
 		var trick := str(DEALERS[dealer][1])
-		var also := ""
-		for b in borrowed:
-			also += ("BORROWED: " if also == "" else "  +  ") + str(TRICK_SHORT[b])
-		cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, (27 if trick != "" else 15) + (11 if also != "" else 0))), Color(0.04, 0.03, 0.09, 0.72))
+		cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 12)), Color(0.04, 0.03, 0.09, 0.72))
 		var who := "DEALER %d   GAME %d OF %d   %s%s" % [round_no, game_no, GAMES, _name().to_upper(), ("   FREE PLAY %d" % fp_depth) if house_broken else ""]
 		host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if trick != "" else host.SCREEN_TEXT)
 		var stack := "HER GOLD %d" % roundi(stack_shown)
 		host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
+		# her powers as tiles along the top (Zachary, 11 Dec: "patron squares ... without a bunch of text always on
+		# screen"): her own trick first, then the borrowed ones; hover one to read it
+		var powers: Array = []
 		if trick != "":
-			if _trick("winter_king") and phase in ["bet", "deal", "turn"]:
-				trick += "  Left: %d" % actions
-			host.txt(Vector2(felt.position.x + 8, felt.position.y + 12), trick, "label", host.COPPER_LIT)
-		if also != "":
-			if host.width(also, "micro") > felt.size.x - 16:
-				# too many to spell out (free play): just their names, and the whole list on hover
-				var names: PackedStringArray = []
-				for b in borrowed:
-					names.append(str(TRICK_SHORT[b]).split(" (")[0])
-				if Rect2(felt.position + Vector2(0, 24), Vector2(felt.size.x, 11)).has_point(cv.get_local_mouse_position()):
-					tip = also
-				also = "BORROWED: " + ",  ".join(names)
-			host.txt(Vector2(felt.position.x + 8, felt.position.y + 25), also.strip_edges(), "micro", Color("#e889b8"))
+			powers.append(dealer)
+		for b in borrowed:
+			powers.append(b)
+		for i in powers.size():
+			var id := str(powers[i])
+			var lent: bool = i > 0 or trick == ""
+			var short := str(TRICK_SHORT.get(id, DEALERS[id][0])).split(" (")[0]
+			_trick_tile(Rect2(felt.position.x + 6 + i * 28, felt.position.y + 15, 25, 25), id,
+				short + ("  (borrowed from %s)" % DEALERS[id][0] if lent else ""), str(DEALERS[id][1]), Color("#e889b8") if lent else host.GOLD)
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
 	var dx := mid - (shown_cards * 34 - 4) / 2.0
@@ -5533,6 +5530,42 @@ func _book_found() -> int:
 	return n
 
 
+# One of the dealer's powers as a little framed portrait of the dealer it comes from: gold for her own trick, rose
+# for a borrowed one. Hover it for the whole rule.
+func _trick_tile(r: Rect2, id: String, title: String, body: String, edge: Color) -> void:
+	var cv: CanvasItem = host.canvas
+	var hot := r.has_point(cv.get_local_mouse_position())
+	if hot:
+		r.position.y -= 1.0
+	cv.draw_colored_polygon(host.cut_rect(r.grow(1), 3), Color(0.03, 0.02, 0.07, 0.9))
+	cv.draw_colored_polygon(host.cut_rect(r, 3), edge.darkened(0.55))
+	var inner := r.grow(-2)
+	if not trick_faces.has(id):
+		var got: Texture2D = _texture("res://art/arcade/gloaming_%s_dealer.png" % id)
+		if got == null:
+			got = _texture("res://art/arcade/gloaming_%s.png" % id)
+		trick_faces[id] = got
+	var pic: Texture2D = trick_faces[id]
+	if pic != null:
+		var k := pic.get_width() / 466.0
+		cv.draw_texture_rect_region(pic, inner, Rect2(Vector2(204, 26) * k, Vector2(58, 58) * k))
+	else:
+		cv.draw_rect(inner, Color(0.12, 0.09, 0.2))
+		host.txt_c(inner.get_center().x, inner.position.y + 5, title.replace("The ", "").substr(0, 1), "strong", edge)
+	var rim: PackedVector2Array = host.cut_rect(r, 3)
+	rim.append(rim[0])
+	cv.draw_polyline(rim, edge.lightened(0.25) if hot else edge, 1.0)
+	if id == "winter_king" and _trick("winter_king") and phase in ["bet", "deal", "turn"]:
+		# Frost: the actions left, on a badge
+		var n := str(actions)
+		var bw: float = host.width(n, "micro") + 5.0
+		var br := Rect2(r.end.x - bw + 2, r.end.y - 8, bw, 10)
+		cv.draw_colored_polygon(host.cut_rect(br, 2), Color("#1d3550"))
+		host.txt(br.position + Vector2(3, 0), n, "micro", Color("#bfe6ff"))
+	if hot:
+		tip = "%s: %s" % [title, body]
+
+
 func _draw_book(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	_dim(felt, "THE GRIMOIRE", "%d OF %d FOUND" % [_book_found(), _book_total()])
@@ -5947,13 +5980,17 @@ func _draw_queen_bar(felt: Rect2) -> void:
 		var x: float = bar.position.x + bar.size.x * q
 		cv.draw_rect(Rect2(x, bar.position.y, 1, bar.size.y), Color("#150f24"))
 		_suit(1, Vector2(x + 0.5, bar.position.y - 1), 2.5, Color("#f0cc60") if f > q else Color("#e0303a"))
-	var now := "YOUR NAME IS IN BOTH DECKS.  STAKES RISE EACH GAME.  SPELLS RETURN EVERY 3 GAMES."
-	if queen_phase > 0:
-		var p: PackedStringArray = []
-		for k in range(SHADOW_AT if _shadow() else 1, queen_phase + 1):
-			p.append(str(QUEEN_TAGS[k]))
-		now = ("GILDED POWERS +  " if _shadow() else "SHE ") + ",  ".join(p)
-	host.txt(Vector2(felt.position.x + 8, felt.position.y + 20), now, "micro", Color("#e889b8") if queen_phase > 0 else host.SCREEN_TEXT)
+	if queen_phase == 0:
+		host.txt(Vector2(felt.position.x + 8, felt.position.y + 20), "YOUR NAME IS IN BOTH DECKS.  STAKES RISE EACH GAME.  SPELLS RETURN EVERY 3 GAMES.", "micro", host.SCREEN_TEXT)
+		return
+	# her powers as tiles under the bar (hover one to read it); in her shadow form she still keeps the gilded ones
+	var n := 0
+	for k in range(1, queen_phase + 1):
+		var pic := str(QUEEN_TRICKS.get(k, "shadow_queen" if k == SHADOW_AT else "queen"))
+		var gilded := k < SHADOW_AT
+		_trick_tile(Rect2(felt.position.x + 6 + n * 28, felt.position.y + 23, 25, 25), pic, str(QUEEN_TAGS[k]).capitalize(),
+			str(QUEEN_POWERS[k]), host.GOLD if gilded else Color("#d070ff"))
+		n += 1
 
 
 # A card's back, any size, tinted (the deck screen).
