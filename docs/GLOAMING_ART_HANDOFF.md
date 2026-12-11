@@ -22,6 +22,7 @@ New on 11 Dec:
 - **New patrons:** Bowerbird, Echo Bell, Hunt Horn, Reflecting Pool and the Fetch. **New spells:** Switch, Hush and Goldleaf. **New charms:** Fairy Ring, Royal Jelly, Gold Seal, Four-Leaf, Silver Thread and Bloom. **New wagers:** Two Crowns and Long Hand.
 - **The logo has wings now:** `title_logo` asks for faceted fae wings either side of GLIMMERJACK (two lilac panes a side, thin gold edges). Until it comes back the game draws stand-in wings, and FAE CASINO under it in the same gold letters (the game writes the subtitle itself, so leave it out of the logo).
 - **Dealer powers are portrait tiles:** each power shows as a small square cut from the face of the dealer it comes from (the 58 x 58 square at 204, 26 of the 466-wide dealer picture). **Keep every dealer's face inside that square** when redrawing them, or the tiles will show a chin or a hat.
+- **New patrons:** Leprechaun, Cat Sith, Brownie and the Harper (batch B). **Batch K, the season patrons in motion:** the Spring Hare, Summer Bee, Autumn Fox and Winter Owl now run out across the felt when they go off (the Hare hops to your hand, the Bee loops round it, the Fox dashes off with your card, the Owl swoops on the dealer's). Each needs a side-view picture facing right on magenta; the game flips it, moves it and trails petals, pollen, leaves or snow behind it. Until they come back it flies the patron's portrait.
 - The game draws the chip mountain, the shoe counter, the Grimoire's pages and the card effects (clover, silver edge, bloom) itself, so they aren't in this pack.
 
 New on 10 Dec:
@@ -31,12 +32,12 @@ New on 10 Dec:
 
 The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. This pack is for redrawing it in ChatGPT, one picture at a time. ChatGPT draws; a script fixes what ChatGPT gets wrong (size, background, colours) and puts the pictures into the game.
 
-**130 pictures** in 10 batches. **Do batch A first** (12 pictures, one of each kind) and check it in the game before doing the rest.
+**138 pictures** in 11 batches. **Do batch A first** (12 pictures, one of each kind) and check it in the game before doing the rest.
 
 | Batch | Pictures |
 |---|---|
 | A (test set: check these in the game before the rest) | 12 |
-| B (patron portraits) | 26 |
+| B (patron portraits) | 30 |
 | C (card parts) | 3 |
 | D (spell pictures) | 11 |
 | E (charm pictures) | 20 |
@@ -45,6 +46,7 @@ The Fae blackjack game in the arcade has stand-in art drawn by Claude's code. Th
 | H (the title screen) | 5 |
 | I (two-faced courts) | 22 |
 | J (spell strips) | 11 |
+| K (season patrons in motion) | 4 |
 
 ## What's in the pack
 

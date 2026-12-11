@@ -119,7 +119,7 @@ func test() -> void:
 	var def_before: int = s.shops.defence()
 	s._give("basalt_ring", 1)
 	s.shops.set_wearing({"ring1": "garnet_ring", "ring2": "basalt_ring"})
-	check(s._max_hp() == hp_before + 1, "The garnet ring adds a heart (%d -> %d)." % [hp_before, s._max_hp()])
+	check(s._max_hp() == hp_before + 10, "The garnet ring adds 10 health (%d -> %d)." % [hp_before, s._max_hp()])
 	check(s.shops.defence() == def_before + 2, "The basalt ring adds two defence.")
 	check(s._count("garnet_ring") == 0, "A worn ring leaves the bag.")
 	s.shops.set_wearing({"ring1": "tranquil_ring"})

@@ -5,7 +5,7 @@
 For each picture named as in PROMPTS.md it removes the magenta, fits the picture where the old one sits (same
 canvas, same box, bottom-centred; ChatGPT gets sizes wrong) and snaps it to the master palette (not skies and
 the title, which keep smooth shading). Then, by kind:
-  tile   fills its square; the _a/_b variants are remade (mirrored; shifted half a tile) so they still tile
+  tile   a 3 x 3 grid of the repeat: the middle one is taken at the grid's scale (a single tile fills its square); the _a/_b variants are remade (mirrored; shifted half a tile) so they still tile
   sheet  the grid is cut evenly and each cell fitted where the old cell's drawing sat
   icon   written into its slot of items.png (and art/items/<id>.png) or perks.png
   atlas  written into its slot of tiles.png
@@ -32,6 +32,19 @@ def to_grid(src, cols, rows, cw, ch):
     return out
 
 
+def middle_repeat(s, w, h):
+    """Floors, walls and roofs come back as a 3 x 3 grid of the same repeat (since 11 Dec): take the middle one at the
+    grid's own scale (about 8 to 1, so no detail is blurred away). A single tile (round 1's prompt) is shrunk whole."""
+    import numpy as np
+    big = s.convert("RGBA").resize((w * 3, h * 3), Image.BOX)
+    a = np.array(big).astype(np.int32)[:, :, :3]
+    mid = a[h:2 * h, w:2 * w]
+    diffs = [np.abs(a[r * h:(r + 1) * h, c * w:(c + 1) * w] - mid).mean() for r in range(3) for c in range(3) if (r, c) != (1, 1)]
+    if np.mean(diffs) < 24:                                    # the nine cells match: it's the 3 x 3 grid
+        return big.crop((w, h, 2 * w, 2 * h))
+    return s.resize((w, h), Image.BOX)
+
+
 def import_dir(ret):
     done, stills, missing, written = [], [], 0, set()
     atlases = {}
@@ -51,7 +64,7 @@ def import_dir(ret):
         if k == "tile":
             bb = src.getbbox(); s = src.crop(bb) if bb else src
             side = min(s.size); s = s.crop(((s.width - side) // 2, (s.height - side) // 2, (s.width + side) // 2, (s.height + side) // 2))
-            tile = snap(s.resize((t["w"], t["h"]), Image.BOX))
+            tile = snap(middle_repeat(s, t["w"], t["h"]))
             tile.save(os.path.join(ART, t["dest"])); written.add(t["dest"])
             for suf, make in (("_a", lambda im: im.transpose(Image.FLIP_LEFT_RIGHT)),
                               ("_b", lambda im: Image.fromarray(__import__("numpy").roll(__import__("numpy").array(im), im.width // 2, axis=1)))):

@@ -52,9 +52,14 @@ const SPELLS := {
 const PATRONS := {
 	"magpie": ["Magpie", "Each shadow card in a winning hand pays the low bet again.", 6, false],
 	"hare": ["Spring Hare", "Each Spring card in a winning hand adds x0.5 to the win.", 6, false],
-	"bee": ["Summer Bee", "Every twenty-one on the deal adds x0.5 to all your wins for the rest of the run.", 6, false],
-	"fox": ["Autumn Fox", "Ties count as wins.", 7, false],
-	"owl": ["Winter Owl", "Your first lost game each round costs nothing.", 6, false],
+	"bee": ["Summer Bee", "Each Summer card in a winning hand adds x0.1 to all your wins for the rest of the run.", 6, false],
+	"fox": ["Autumn Fox", "End your turn bust and the Fox snatches an Autumn card from your hand to save it. 1 in 4 he runs off after.", 6, false],
+	"owl": ["Winter Owl", "Once a game, if the dealer would beat you holding a Winter card, the Owl snatches it and she draws again. 1 in 2 the Owl flies off after.", 6, false],
+	# (Zachary, 11 Dec: "move autumn fox and winter owl and summer bee to a different new patron, and like spring hare
+	# make them do something special with their card suit". Their old powers went to these three; names are Claude's.)
+	"cat": ["Cat Sith", "Ties count as wins.", 7, false],
+	"brownie": ["Brownie", "Your first lost game each round costs nothing.", 6, false],
+	"harper": ["The Harper", "Every twenty-one on the deal adds x0.5 to all your wins for the rest of the run.", 6, false],
 	"moth": ["Moth", "You bust one higher: over 22, not 21.", 8, false],
 	"firefly": ["Firefly", "The dealer's hidden card is face up.", 8, false],
 	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 100).", 6, false],
@@ -374,6 +379,8 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
 var lep_pot := 0                # the Leprechaun's pot: what it sells for
+var owl_snatched := false       # the Winter Owl has snatched a card this game
+var harp_stacks := 0            # the Harper: twenty-ones on the deal so far this run
 var bee_stacks := 0             # the Summer Bee: twenty-ones on the deal so far this run
 var moon_run := 0               # the Moon Hare: wins in a row
 var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
@@ -562,6 +569,7 @@ func _fresh_run() -> void:
 	house.clear()
 	moon_run = 0
 	bee_stacks = 0
+	harp_stacks = 0
 	lep_pot = 0
 	pool_at = -1
 	games_played = 0
@@ -638,8 +646,8 @@ func _n(p: String) -> int:
 
 # The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
 # Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
-const ECHO_OK := ["magpie", "moth", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
-	"hobgoblin", "bowerbird", "horn", "fetch", "leprechaun"]
+const ECHO_OK := ["magpie", "moth", "hare", "bee", "harper", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
+	"hobgoblin", "bowerbird", "horn", "fetch"]
 
 
 # What the Echo Bell at seat i copies ("" if nothing: it's the last seat, or only bells to its right).
@@ -680,7 +688,7 @@ func _texture(path: String) -> Texture2D:
 
 
 # ---------------------------------------------------------------- counting
-func _limit() -> int:
+func _limit(h: Array = []) -> int:
 	return 21 + _n("moth") + (2 if has("kelpie") else 0)
 
 
@@ -695,7 +703,7 @@ func _dealer_hits(t: int) -> bool:
 		return false                     # (Zachary, 10 Dec: Hush was too strong; she gets one more card if she wants it)
 	if has("kelpie"):
 		var target: int = mini(_to_beat(), _dealer_limit())
-		return t < target or (t == target and has("fox") and t < _dealer_limit())
+		return t < target or (t == target and has("cat") and t < _dealer_limit())
 	return t < (18 if dealer == "queen" and queen_phase >= 1 else 17)
 
 
@@ -750,8 +758,8 @@ func _to_beat() -> int:
 	for h in split_done:
 		hands.append(h["cards"])
 	for h in hands:
-		var t := total(h, _limit())
-		if t <= _limit():
+		var t := total(h, _limit(h))
+		if t <= _limit(h):
 			best = maxi(best, t)
 	return best
 
@@ -975,6 +983,7 @@ func _deal() -> void:
 	tithed = false
 	glimpsed = false
 	puck_used = false
+	owl_snatched = false
 	won_last = false
 	dealer_bust = false
 	glam_extra.clear()
@@ -1211,6 +1220,8 @@ func _run(action: String) -> void:
 				_tension()
 				message = "Nudge: one more card for the house."
 				queue.append([_suspense(t), "draw"])
+			elif _owl_snatch():
+				queue.append([0.9, "draw"])
 			else:
 				queue.append([0.3, "roll"])
 		"roll":
@@ -1219,6 +1230,35 @@ func _run(action: String) -> void:
 			queue.append([0.95, "end"])
 		"end":
 			_finish()
+
+
+# "the 7 of Autumn", for a line of text.
+func _card_name(c: Dictionary) -> String:
+	return "%s of %s" % [RANKS[int(c["rank"])], COURTS[int(c["suit"])]]
+
+
+# The Winter Owl (Zachary, 11 Dec): once a game, when the dealer stands on a hand that beats yours and a Winter card is
+# in it, the Owl snatches that card and she draws again; then, 1 in 2, the Owl flies off for good.
+func _owl_snatch() -> bool:
+	if not has("owl") or owl_snatched or hag_took == "owl" or str(_outcome()[0]) != "lose" or _my_total() > _limit():
+		return false
+	for k in range(theirs.size() - 1, 0, -1):            # (never her first card, the one face up from the start)
+		var c: Dictionary = theirs[k]
+		if int(c["suit"]) == 3 and not bool(c["star"]):
+			owl_snatched = true
+			theirs.remove_at(k)
+			_chimes(["owl"], 0.0)
+			_critter("owl", Vector2.ZERO, _house_at() + Vector2(-34 + 34 * k, 0))
+			fx[fx.size() - 1]["card"] = 3
+			_sparks(_house_at(), 18, Color("#bfe6ff"), 100.0)
+			if rng.randf() < 0.5:
+				patrons.erase("owl")
+				message = "The Owl snatches her %s ... and flies off with it." % _card_name(c)
+				host.sfx("gt_shatter", 1.2, -6.0)
+			else:
+				message = "The Owl snatches her %s. She draws again." % _card_name(c)
+			return true
+	return false
 
 
 # How the hand in `mine` comes out against the dealer: [win / lose / push, why, did you bust].
@@ -1244,10 +1284,10 @@ func _outcome() -> Array:
 		return ["win", toad + "%d beats %d." % [me, them], false]
 	if me < them:
 		return ["lose", toad + "%d loses to %d." % [me, them], false]
-	if has("fox"):
-		return ["win", toad + "%d all. The Fox takes ties." % me, false]
-	if hag_took == "fox":
-		return ["lose", toad + "%d all. The Hag has your Fox: ties are hers." % me, false]
+	if has("cat"):
+		return ["win", toad + "%d all. The Cat takes ties." % me, false]
+	if hag_took == "cat":
+		return ["lose", toad + "%d all. The Hag has your Cat: ties are hers." % me, false]
 	return ["push", toad + "%d all: a push." % me, false]
 
 
@@ -1291,7 +1331,7 @@ func _naturals(note: String) -> void:
 		hidden = false
 		flip_at = clock
 		if me21 and they21:
-			_settle("win" if has("fox") else "push", "Both of you have twenty-one.")
+			_settle("win" if has("cat") else "push", "Both of you have twenty-one.")
 		elif me21:
 			_settle("win", "Twenty-one on the deal!", true)
 		else:
@@ -1567,8 +1607,8 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		var base: int = stake
 		if natural:
 			base = ceili(stake * 1.5)
-			if has("bee"):
-				bee_stacks += _n("bee")      # the Summer Bee grows (Zachary, 11 Dec sheet)
+			if has("harper"):
+				harp_stacks += _n("harper")  # the Harper grows (Zachary, 11 Dec sheet)
 		if why == MINUS_21:
 			base = stake * 3
 			flash = 0.3
@@ -1584,8 +1624,8 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		_tally_begin()
 		var spots := _card_spots()
 		var start := 0.75
-		if why.ends_with("The Fox takes ties."):
-			_tally_add({"wait": start, "do": "chime", "patron": "fox"})
+		if why.ends_with("The Cat takes ties."):
+			_tally_add({"wait": start, "do": "chime", "patron": "cat"})
 			start = 0.35
 		if why.begins_with("Five cards: the Toad") and how == "win":
 			_tally_add({"wait": start, "do": "chime", "patron": "toad"})
@@ -1610,10 +1650,20 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			var hm2 := 1.0 + 0.5 * sp * _n("hare")
 			base = ceili(base * hm2)
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(hm2, 0.1)), "sum": base, "patron": "hare"})
+		var su := 0
+		for c in mine:
+			if int(c["suit"]) == 1 and not bool(c["star"]):
+				su += 1
+		if has("bee") and su > 0:
+			bee_stacks += su * _n("bee")     # the Summer Bee: each Summer card in a win, for good
 		if has("bee") and bee_stacks > 0:
-			var bm := 1.0 + 0.5 * bee_stacks
+			var bm := 1.0 + 0.1 * bee_stacks
 			base = ceili(base * bm)
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(bm, 0.1)), "sum": base, "patron": "bee"})
+		if has("harper") and harp_stacks > 0:
+			var hp := 1.0 + 0.5 * harp_stacks
+			base = ceili(base * hp)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(hp, 0.1)), "sum": base, "patron": "harper"})
 		if has("dragonfly") and _my_total() == 21:
 			for k in _n("dragonfly"):
 				base *= 3
@@ -1674,7 +1724,7 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			_tally_add({"wait": 0.38, "do": "add", "at": _hand_at() + Vector2(0, -40), "text": "TITHE +3", "sum": base + bonus})
 		gold += base + bonus
 		if has("leprechaun"):
-			var dep: int = maxi(1, ceili((base + bonus) * 0.1)) * _n("leprechaun")
+			var dep: int = maxi(1, ceili((base + bonus) * 0.1))    # (no Echo: Zachary, 11 Dec)
 			lep_pot += dep
 			_tally_add({"wait": 0.4, "do": "chime", "patron": "leprechaun"})
 		var low: int = maxi(1, int(_bets()[0]))
@@ -1709,11 +1759,11 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			message = "%s  The ward holds: it costs nothing." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
 			host.sfx("gt_ward", 1.1, -4.0)
-		elif has("owl") and not owl_used:
+		elif has("brownie") and not owl_used:
 			owl_used = true
-			message = "%s  The Owl covers it." % why
+			message = "%s  The Brownie tidies it away." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
-			host.sfx("gt_pt_owl", 1.0, -3.0)
+			host.sfx("gt_pt_brownie", 1.0, -3.0)
 		else:
 			cost = mini(cost, gold)
 			_tally_begin()
@@ -2536,6 +2586,8 @@ func _tally_step(st: Dictionary) -> void:
 			seat_pop_i[i] = clock
 			_sparks(_seat_rect(i).get_center(), 8, gold_col, 60.0)
 		host.sfx("gt_pt_" + who, 1.0 if patrons[seats[0]] != "echo" else 1.12, -4.0)
+		if SEASON_RUN.has(who):
+			_critter(who, _seat_rect(seats[0]).get_center(), _hand_at())
 		if not st.has("at"):
 			at = _seat_rect(seats[0]).position + Vector2(PATRON_W / 2.0, -10)
 	if st.has("card"):
@@ -2781,6 +2833,34 @@ func _stand() -> void:
 	if phase != "turn":
 		return
 	host.sfx("gt_op_stand", 1.0, -3.0)
+	# the Autumn Fox (Zachary, 11 Dec): end your turn over, and he snatches an Autumn card from the hand (the one that
+	# leaves you best off) to save it; then, 1 in 4, he's gone
+	if has("fox") and mine.size() > 2 and _my_total() > _limit():
+		var pick := -1
+		var best_t := -999
+		for k in mine.size():
+			var c: Dictionary = mine[k]
+			if int(c["suit"]) != 2 or bool(c["star"]):
+				continue
+			var rest: Array = mine.duplicate()
+			rest.remove_at(k)
+			var t := total(rest, _limit(rest))
+			if t <= _limit(rest) and t > best_t:
+				best_t = t
+				pick = k
+		if pick >= 0:
+			var gone: Dictionary = mine[pick]
+			mine.remove_at(pick)
+			_chimes(["fox"], 0.0)
+			_critter("fox", _seat_rect(maxi(0, patrons.find("fox"))).get_center(), _hand_at() + Vector2(-34 + 34 * pick, 0))
+			fx[fx.size() - 1]["card"] = 2
+			_sparks(_hand_at(), 16, Color("#e07a3a"), 90.0)
+			if rng.randf() < 0.25:
+				patrons.erase("fox")
+				message = "The Fox snatches your %s (%d) ... and runs off with it for good." % [_card_name(gone), _my_total()]
+				host.sfx("gt_shatter", 1.2, -6.0)
+			else:
+				message = "The Fox snatches your %s: %d." % [_card_name(gone), _my_total()]
 	if not split_wait.is_empty():
 		# this hand is done (over or not): put it aside and play the next
 		split_done.append({"cards": mine, "stake": stake, "doubled": doubled})
@@ -2803,7 +2883,7 @@ func _stand() -> void:
 			return
 		var all_over := true
 		for h in split_done:
-			if total(h["cards"], _limit()) <= _limit():
+			if total(h["cards"], _limit(h["cards"])) <= _limit(h["cards"]):
 				all_over = false
 		if all_over:
 			_finish()                    # every hand over: nothing for the dealer to play
@@ -3352,8 +3432,7 @@ func _enter_shop() -> void:
 	rounds_done += 1
 	beaten.append(_name())
 	if has("leprechaun"):
-		for k in _n("leprechaun"):
-			lep_pot = ceili(lep_pot * 1.1)     # the pot earns its interest
+		lep_pot = ceili(lep_pot * 1.1)         # the pot earns its interest
 		_chimes(["leprechaun"], 0.9)
 	if has("squirrel"):
 		gold += mini(100, int(gold / 5.0)) * _n("squirrel")
@@ -4045,6 +4124,108 @@ func _sparks(at: Vector2, n: int, col: Color, speed: float = 70.0) -> void:
 			"v": Vector2.RIGHT.rotated(rng.randf_range(0, TAU)) * rng.randf_range(0.3, 1.0) * speed, "life": rng.randf_range(0.35, 0.8), "col": col})
 
 
+# The season patrons run out onto the felt when they go off (Zachary, 11 Dec: "they should have fun animations when
+# they trigger"): the Hare hops to your hand and away, the Bee loops round it, the Fox dashes in for the card and
+# off with it, the Owl swoops down on the dealer's card and carries it off. Each leaves its season behind it:
+# petals, pollen, falling leaves, snow.
+const SEASON_RUN := {"hare": ["hop", 1.5, ["#ff9ac8", "#9fe07a", "#fff2c4"]], "bee": ["loop", 1.6, ["#ffd75a", "#fff2c4", "#f0a050"]],
+	"fox": ["dash", 1.3, ["#e07a3a", "#c0403a", "#f0a050"]], "owl": ["swoop", 1.6, ["#ffffff", "#d8e4f8", "#bfe6ff"]]}
+
+
+func _critter(id: String, from: Vector2, to: Vector2) -> void:
+	var run: Array = SEASON_RUN[id]
+	fx.append({"kind": "critter", "id": id, "a": from, "b": to, "t": 0.0, "dur": float(run[1]), "life": float(run[1]), "path": str(run[0])})
+
+
+# Where a critter is at time k (0 to 1), and which way it faces.
+func _critter_at(f: Dictionary, k: float) -> Array:
+	var a: Vector2 = f["a"]
+	var b: Vector2 = f["b"]
+	var away := Vector2(felt_at.position.x - 30 if b.x < a.x else felt_at.end.x + 30, b.y - 30)
+	match str(f["path"]):
+		"hop":
+			# hops to the hand in three bounds, then three more off the far side
+			var leg := k * 2.0
+			var from_: Vector2 = a if leg < 1.0 else b
+			var dest: Vector2 = b if leg < 1.0 else Vector2(away.x, b.y + 10)
+			var u := fmod(leg, 1.0)
+			var bounce := -absf(sin(u * PI * 3.0)) * 18.0
+			return [from_.lerp(dest, u) + Vector2(0, bounce), dest.x > from_.x]
+		"loop":
+			# flies to the hand, two figure-eights round it, then up and away
+			if k < 0.25:
+				var u := k / 0.25
+				return [a.lerp(b + Vector2(0, -20), u * u * (3.0 - 2.0 * u)) + Vector2(0, -sin(u * PI) * 20.0), b.x > a.x]
+			if k < 0.8:
+				var u := (k - 0.25) / 0.55 * TAU * 2.0
+				return [b + Vector2(0, -20) + Vector2(sin(u) * 40.0, sin(u * 2.0) * 12.0), cos(u) > 0.0]
+			var u2 := (k - 0.8) / 0.2
+			return [(b + Vector2(0, -20)).lerp(Vector2(b.x + 60, felt_at.position.y - 20), u2 * u2), true]
+		"dash":
+			# a low dash in, a stop at the card, and off the other way with it
+			if k < 0.4:
+				var u := k / 0.4
+				return [a.lerp(b, 1.0 - pow(1.0 - u, 3.0)), b.x > a.x]
+			if k < 0.55:
+				return [b + Vector2(0, -absf(sin((k - 0.4) / 0.15 * PI)) * 6.0), b.x > a.x]
+			var u := (k - 0.55) / 0.45
+			var off := Vector2(felt_at.position.x - 40, b.y + 6)
+			return [b.lerp(off, u * u), false]
+		_:
+			# the swoop: down from the top of the felt onto the card, and up and away
+			var top := Vector2(felt_at.end.x - 60, felt_at.position.y - 10)
+			if k < 0.45:
+				var u := k / 0.45
+				return [top.lerp(b, u * u * (3.0 - 2.0 * u)) + Vector2(0, -sin(u * PI) * 10.0), b.x > top.x]
+			if k < 0.6:
+				return [b + Vector2(0, -2), false]
+			var u := (k - 0.6) / 0.4
+			return [b.lerp(Vector2(felt_at.position.x + 40, felt_at.position.y - 30), u * u), false]
+
+
+func _critter_trail(f: Dictionary) -> void:
+	var k := clampf(float(f["t"]) / float(f["dur"]), 0.0, 1.0)
+	var p: Vector2 = _critter_at(f, k)[0]
+	var cols: Array = SEASON_RUN[str(f["id"])][2]
+	var col := Color(str(cols[rng.randi_range(0, cols.size() - 1)]))
+	match str(f["id"]):
+		"bee":
+			fx.append({"kind": "spark", "p": p + Vector2(rng.randf_range(-3, 3), 2), "v": Vector2(rng.randf_range(-8, 8), rng.randf_range(-12, 4)), "life": 0.6, "col": col})
+		"owl":
+			fx.append({"kind": "leaf", "p": p + Vector2(rng.randf_range(-10, 10), 0), "v": Vector2(rng.randf_range(-6, 6), 18), "life": 1.0, "col": col, "ph": rng.randf() * TAU})
+		_:
+			fx.append({"kind": "leaf", "p": p + Vector2(rng.randf_range(-6, 6), 4), "v": Vector2(rng.randf_range(-14, 14), rng.randf_range(10, 26)), "life": 0.9, "col": col, "ph": rng.randf() * TAU})
+
+
+func _draw_critter(f: Dictionary) -> void:
+	var id := str(f["id"])
+	if not art.has(id):
+		art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
+	if not art.has("run_" + id):
+		art["run_" + id] = _texture("res://art/arcade/critters/%s.png" % id)   # (from the art handoff's batch K)
+	var run_pic: Texture2D = art["run_" + id]
+	var k := clampf(float(f["t"]) / float(f["dur"]), 0.0, 1.0)
+	var at: Array = _critter_at(f, k)
+	var p: Vector2 = Vector2(at[0]).round()
+	var right: bool = at[1]
+	var cv: CanvasItem = host.canvas
+	var fade := clampf(minf(k, 1.0 - k) * 10.0, 0.0, 1.0)
+	var wob := sin(float(f["t"]) * 18.0) * 0.12 if str(f["path"]) in ["loop", "swoop"] else 0.0
+	cv.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 13), p + Vector2(9, 13), p + Vector2(6, 15), p + Vector2(-6, 15)]), Color(0, 0, 0, 0.25 * fade))
+	cv.draw_set_transform(p, wob, Vector2(1.0 if right else -1.0, 1.0))
+	if run_pic != null:
+		cv.draw_texture_rect(run_pic, Rect2(-run_pic.get_width() / 2.0, -run_pic.get_height() / 2.0, run_pic.get_width(), run_pic.get_height()), false, Color(1, 1, 1, fade))
+	elif art[id] != null:
+		cv.draw_texture_rect(art[id], Rect2(-12, -11, 24, 21), false, Color(1, 1, 1, fade))
+	else:
+		_suit(0, Vector2.ZERO, 8.0, Color(1, 1, 1, fade))
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the snatched card, carried off by the Fox or the Owl
+	if id in ["fox", "owl"] and f.has("card") and k > (0.55 if id == "fox" else 0.6):
+		cv.draw_colored_polygon(host.cut_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 16)), 2), Color(0.96, 0.93, 0.85, fade))
+		_suit(int(f["card"]), p + Vector2(0, 14), 3.5, Color(COURT_INK[int(f["card"])], fade))
+
+
 func _coins(from: Vector2, to: Vector2, n: int) -> void:
 	for k in n:
 		fx.append({"kind": "coin", "a": from + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), "b": to + Vector2(rng.randf_range(-4, 4), 0),
@@ -4099,6 +4280,10 @@ func _fx_tick(delta: float) -> void:
 			f["t"] = float(f["t"]) + delta
 			if float(f["t"]) >= float(f["dur"]):
 				f["life"] = 0.0
+		elif str(f["kind"]) == "critter":
+			f["t"] = float(f["t"]) + delta
+			if rng.randf() < delta * 40.0:
+				_critter_trail(f)
 		else:
 			f["p"] = Vector2(f["p"]) + Vector2(f["v"]) * delta
 			if str(f["kind"]) == "spark":
@@ -4165,6 +4350,8 @@ func _draw_fx() -> void:
 				var w := 2.0 if sin(clock * 7.0 + float(f["ph"])) > 0.0 else 1.0
 				for d in [Vector2(0, -w), Vector2(w, 0), Vector2(0, w), Vector2(-w, 0)]:
 					cv.draw_rect(Rect2(p + d - Vector2(1, 1), Vector2(2, 2)), Color(f["col"], a))
+			"critter":
+				_draw_critter(f)
 			"coin":
 				if float(f["t"]) < 0.0:
 					continue
@@ -4714,8 +4901,8 @@ func draw(area: Rect2) -> void:
 	# when there are several, so four hands still fit)
 	var others: Array = []
 	for i in split_done.size():
-		var ct: int = total(split_done[i]["cards"], _limit())
-		others.append([split_done[i]["cards"], ("FIRST HAND %d" % ct) if split_done.size() + split_wait.size() == 1 else str(ct), ct > _limit()])
+		var ct: int = total(split_done[i]["cards"], _limit(split_done[i]["cards"]))
+		others.append([split_done[i]["cards"], ("FIRST HAND %d" % ct) if split_done.size() + split_wait.size() == 1 else str(ct), ct > _limit(split_done[i]["cards"])])
 	for h in split_wait:
 		others.append([h, "NEXT", false])
 	var ox := px + mine.size() * 34 + 44
@@ -5212,7 +5399,7 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL", "leprechaun": "LEPRE"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL", "leprechaun": "LEPRE", "brownie": "BROWNY", "harper": "HARPER", "cat": "CAT"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()

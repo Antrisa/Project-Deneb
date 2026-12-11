@@ -55,6 +55,8 @@ TEST_ROUND1 = ["lunar/bench.png", "lunar/material_1.png", "lunar/hydroponics.png
 TEST = []
 # Folders of art/ this pack covers; any other folder (the residents' sprite folders) has its own handoff.
 KNOWN_DIRS = ("lunar", "farm", "tools", "story", "museum", "concourse", "mess_hall", "fx", "ui", "prologue")
+# items.png slots filled with the artist's own unused icons by tools/dev/perk_item_icons.py (10 Dec)
+ARTIST_SLOTS = set(range(400, 414))
 DONE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "done.txt")
 
 
@@ -233,8 +235,10 @@ def targets():
     for idx, (iid, nm, ds) in sorted(_gd_items().items()):
         if idx < items_img.width // 24:
             g = "G1 (item icons)" if idx < 80 else "G2 (item icons)" if idx < 160 else "G3 (item icons)"
-            add(dict(kind="icon", atlas="items.png", slot=idx, key="icon:items:" + iid, file="icon__" + iid + ".png", dest="items/" + iid + ".png",
-                     w=24, h=24, name="%s (%s)" % (nm, ds) if ds else nm, batch=g))
+            t = dict(kind="icon", atlas="items.png", slot=idx, key="icon:items:" + iid, file="icon__" + iid + ".png", dest="items/" + iid + ".png",
+                     w=24, h=24, name="%s (%s)" % (nm, ds) if ds else nm, batch=g)
+            add(t)
+            t["hand"] = t["hand"] or idx in ARTIST_SLOTS
     for idx, (pid, nm, ds) in sorted(_gd_perks().items()):
         add(dict(kind="icon", atlas="perks.png", slot=idx, key="icon:perks:" + pid, file="perk__" + pid + ".png", dest="perks/" + pid,
                  w=24, h=24, name="the perk '%s'%s: the object the resident hands you or uses for it" % (nm, " from " + ds if ds else ""), batch="H (perk icons)"))

@@ -119,7 +119,7 @@ func run() -> void:
 	assert(s._count("nub_drawing") >= 1, "Nub's 8 gave you his drawing")
 	assert(s._count("deputy_badge") >= 1, "Kit's 8 gave you his deputy badge")
 	# Perks now in play (scripts/perk_data.gd "works"): a few of their effects, checked directly
-	assert(s._max_hp() == s.MAX_HP + s.GUARDIAN_HP, "Quill's 8: two more hearts")
+	assert(s._max_hp() == s.MAX_HP + s.GUARDIAN_HP, "Quill's 8: 20 more health")
 	assert(s._cooked("mess_hall_stew") and not s._cooked("ration"), "Family Table knows a cooked meal")
 	assert(s.concierge_rows().size() == 3, "S.A.R.A.'s 8: all three of her pads to travel to (none in your apartment since 9cd5984c)")
 	assert(s.ship_upgrades._discount() < 1.0, "Freya's 8: Master Mechanic")

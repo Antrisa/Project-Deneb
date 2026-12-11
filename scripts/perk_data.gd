@@ -33,9 +33,9 @@ const PERKS := {
 		"desc": "Mining uses 20% less energy, and more geodes turn up."},
 	# Quill
 	"xeno_salve": {"icon": 10, "name": "Xeno-Salve", "from": "Quill", "works": true,
-		"desc": "A recipe (Crafting page): Xeno-Salve restores every heart and all your energy."},
+		"desc": "A recipe (Crafting page): Xeno-Salve restores all your health and energy."},
 	"guardian_medic": {"icon": 11, "name": "Guardian Medic", "from": "Quill", "works": true,
-		"desc": "Two more hearts of health, and collapsing costs no Scrip."},
+		"desc": "20 more health, and collapsing costs no Scrip."},
 	# Ix'ali
 	"star_knight_aegis": {"icon": 12, "name": "Star-Knight Aegis", "from": "Ix'ali", "works": true,
 		"desc": "Ix'ali forges the Star-Knight Aegis at her shop: helm, plate and greaves, +8 defence in all."},

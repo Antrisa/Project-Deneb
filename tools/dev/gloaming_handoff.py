@@ -78,6 +78,9 @@ PATRONS = {
     "horn": "a curled hunting horn bound with gold bands and a red cord, a cold moon behind it (a Fae bargain: red ground)",
     "pool": "a still faceted pool in a ring of grey stones, a gold fae star above it and its pale reflection in the water",
     "leprechaun": "the Leprechaun, the fae banker: a faceted iron pot brimming with gold coins, his green hat with a gold buckle tipped on top",
+    "cat": "the Cat Sith, a big black fae cat with a white star on its chest and green eyes",
+    "brownie": "a Brownie, a small shaggy brown house spirit with a broom and a bowl of cream",
+    "harper": "a fae harp with a gilded frame and strings of light, a sparkle at its crown",
     "fetch": "the Fetch, a fae double: a pale face and, beside it, the same face in purple shadow with glowing eyes (a Fae bargain: red ground)",
 }
 SPELLS = {
@@ -183,6 +186,13 @@ def targets():
     for wid, look in WAGERS.items():
         add("tile_wager_" + wid, "F (packs, wagers, the purse)", wide, "A side bet's picture: an eight-sided gambling chip in mint green, and beside it %s." % look, "")
     add("tile_gold", "F (packs, wagers, the purse)", wide, "A small leather purse spilling fairy gold coins (coins drawn as short stacks and diamonds, not circles).", "")
+    # the season patrons' run-outs (11 Dec, Zachary: "fun animations when they trigger"): each runs across the felt
+    for cid, look in (("hare", "a spring hare caught mid-hop, ears back, a few pink petals and green buds trailing"),
+                      ("bee", "a fat striped summer bumblebee in flight, wings blurred, a little gold pollen trailing"),
+                      ("fox", "a red autumn fox mid-dash, low to the ground, tail streaming, a couple of orange leaves whirling"),
+                      ("owl", "a snowy winter owl swooping down, wings spread wide, talons forward, a few snowflakes")):
+        add("critter_" + cid, "K (season patrons in motion)", "The animal alone, side view facing RIGHT, on a flat magenta (#FF00FF) ground with nothing else. Square.",
+            "The %s patron running out across the card table: %s." % ({"hare": "Spring Hare", "bee": "Summer Bee", "fox": "Autumn Fox", "owl": "Winter Owl"}[cid], look), "refs/patron_%s.png" % cid)
     # the title screen (10 Dec): the double card's two ends, the logo, and the scene in layers
     add("title_fae", "H (the title screen)", "A landscape picture (4 : 3), filled edge to edge: head and chest, facing you.",
         "The Fae end of the title's double-ended jack card: a sly Fae with pointed ears, lilac hair, a crown of gold thorns with a green stone, gossamer wings, a blue gown with a gold collar, holding up a gold coin (eight-sided). A dusk-violet starry sky behind.", "refs/title_fae.png")
@@ -286,6 +296,7 @@ New on 11 Dec:
 - **New patrons:** Bowerbird, Echo Bell, Hunt Horn, Reflecting Pool and the Fetch. **New spells:** Switch, Hush and Goldleaf. **New charms:** Fairy Ring, Royal Jelly, Gold Seal, Four-Leaf, Silver Thread and Bloom. **New wagers:** Two Crowns and Long Hand.
 - **The logo has wings now:** `title_logo` asks for faceted fae wings either side of GLIMMERJACK (two lilac panes a side, thin gold edges). Until it comes back the game draws stand-in wings, and FAE CASINO under it in the same gold letters (the game writes the subtitle itself, so leave it out of the logo).
 - **Dealer powers are portrait tiles:** each power shows as a small square cut from the face of the dealer it comes from (the 58 x 58 square at 204, 26 of the 466-wide dealer picture). **Keep every dealer's face inside that square** when redrawing them, or the tiles will show a chin or a hat.
+- **New patrons:** Leprechaun, Cat Sith, Brownie and the Harper (batch B). **Batch K, the season patrons in motion:** the Spring Hare, Summer Bee, Autumn Fox and Winter Owl now run out across the felt when they go off (the Hare hops to your hand, the Bee loops round it, the Fox dashes off with your card, the Owl swoops on the dealer's). Each needs a side-view picture facing right on magenta; the game flips it, moves it and trails petals, pollen, leaves or snow behind it. Until they come back it flies the patron's portrait.
 - The game draws the chip mountain, the shoe counter, the Grimoire's pages and the card effects (clover, silver edge, bloom) itself, so they aren't in this pack.
 
 New on 10 Dec:
@@ -467,6 +478,10 @@ def bring_in(folder):
                 out = snap(cover(im, w, h)).copy()
                 ImageDraw.Draw(out).rectangle([0, 0, w - 1, h - 1], outline=(13, 10, 24, 255))
                 out.save(os.path.join(ARCADE, "patrons", to + ".png"))
+        elif name.startswith("critter_"):
+            os.makedirs(os.path.join(ARCADE, "critters"), exist_ok=True)
+            part = cut_magenta(im); part.thumbnail((32, 32), Image.LANCZOS)
+            snap(part).save(os.path.join(ARCADE, "critters", name[8:] + ".png"))
         elif name.startswith("mark_"):
             part = cut_magenta(im); part.thumbnail((96, 96), Image.LANCZOS)
             snap(part).save(os.path.join(ARCADE, "card_parts", "mark_%d.png" % [c.lower() for c in COURTS].index(name[5:])))

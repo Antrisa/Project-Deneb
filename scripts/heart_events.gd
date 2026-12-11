@@ -1447,7 +1447,7 @@ const EVENTS := {
 			["pose", "Quill", "talk"],
 			["say", "Quill", ["[happy] And please stop collapsing in the mine. From now on I am keeping a closer eye on you. Medically."]],
 			["pose", "Quill", ""],
-			["perk", "guardian_medic", "Perk: Guardian Medic (two more hearts of health, and collapsing costs no Scrip)"],
+			["perk", "guardian_medic", "Perk: Guardian Medic (20 more health, and collapsing costs no Scrip)"],
 		],
 	},
 	"quill_10": {

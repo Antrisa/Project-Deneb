@@ -92,7 +92,7 @@ const QUEST_GIVER := {
 var world                    # main.gd
 var pad                      # datapad/datapad.gd, or null if the datapad folder is missing
 var _sent := {}              # what the datapad was last given, so it only redraws when something changes
-var _max_hp := 10            # main.gd MAX_HP
+var _max_hp := 100           # main.gd MAX_HP
 var _layer: CanvasLayer
 
 
@@ -104,8 +104,10 @@ func setup(game) -> bool:
 	_layer.layer = 8
 	add_child(_layer)
 	var consts: Dictionary = world.get_script().get_script_constant_map()
-	_max_hp = int(consts.get("MAX_HP", 10))
+	_max_hp = int(consts.get("MAX_HP", 100))
 	pad = load(PAD_SCENE).instantiate()
+	pad.base_health = _max_hp                                    # the HUD bars grow past these (11 Dec)
+	pad.base_energy = int(consts.get("MAX_ENERGY", 270))
 	# The game's content replaces the pack's sample content before the datapad first draws.
 	pad.catalog = {}
 	pad.extra_textures = {}

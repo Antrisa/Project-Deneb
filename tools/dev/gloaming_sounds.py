@@ -382,6 +382,10 @@ def patron_sounds():
     drip = lambda f: glide_tone(f, f * 1.6, 0.08, 1, 30.0)
     # the Leprechaun (11 Dec): coins dropped into his pot, a lid's tock, and a bright two-note C minor wink
     o["pt_leprechaun"] = mix(0.8, *[(clink(2800 + 300 * k, 0.1), 0.04 * k, 0.6) for k in range(4)], (wood(300, 0.1), 0.2, 0.7), (bell(hz(84), 0.4, 6.0), 0.26, 0.5), (bell(hz(91), 0.4, 6.0), 0.34, 0.5))
+    # the three that took the old season powers (11 Dec): a cat's purr and chirp, a broom's sweep, a harp's run in C minor
+    o["pt_cat"] = mix(0.7, (buzz(38, 0.35, 40.0) * 0.5, 0.0, 0.6), (chirp(700, 1100, 0.12), 0.3, 0.7))
+    o["pt_brownie"] = mix(0.7, (swish(0.25, 0.2, 0.6, 0.8), 0.0, 0.8), (wood(500, 0.08), 0.25, 0.6), (bell(hz(79), 0.3, 6.0), 0.32, 0.5))
+    o["pt_harper"] = run([72, 75, 79, 84, 87], 0.06, lambda f: pluck(f, 0.8), 0.6)
     o["pt_pool"] = mix(1.4, (drip(900), 0.0, 0.7), (drip(1200), 0.2, 0.5), (shimmer(0.8, 84, 96, 12, 71), 0.1, 0.4),
                        (bell(hz(84), 1.0, 3.0), 0.25, 0.4), (bell(hz(84) * 1.005, 1.0, 3.0), 0.45, 0.3))
     o["pt_fetch"] = mix(1.0, (glide_tone(hz(76), hz(72), 0.4, 3, 3.0), 0.0, 0.6), (glide_tone(hz(64), hz(60), 0.5, 3, 2.5), 0.22, 0.6), (shimmer(0.4, 80, 64, 8, 61), 0.2, 0.3))

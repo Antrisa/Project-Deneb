@@ -587,7 +587,7 @@ func _about(id: String) -> String:
 		if int(info.get("energy", 0)) > 0:
 			parts.append("+%d energy" % int(info["energy"]))
 		if int(info.get("heal", 0)) > 0:
-			parts.append("%d hearts" % int(info["heal"]) if int(info["heal"]) < 10 else "every heart")
+			parts.append("%d health" % int(info["heal"]))
 		if not parts.is_empty():
 			return ", ".join(parts)
 	var cut := desc.find(". ")

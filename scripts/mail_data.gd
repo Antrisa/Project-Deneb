@@ -417,6 +417,41 @@ const LETTERS := {
 		],
 		"sign": "Tar'Besh, curator",
 	},
+	# Lexicon shards (11 Dec, main.gd _lexicon_mail): the museum's, the Sanctum's and the Gloaming Table's. Lines by Claude.
+	"lexicon_museum": {
+		"from": "Tar'Besh",
+		"title": "A full house",
+		"body": [
+			"Friend,",
+			"Every relic we know of is in its case. I did not think I would live to write that sentence.",
+			"This crystal sat in my desk drawer for eleven years. It hums when you are in the hall, and only then. I think it was waiting for you.",
+			"Whatever it is, it is not a museum piece. It is yours.",
+		],
+		"sign": "Tar'Besh, curator",
+		"gift": {"lexicon_shard": 1},
+	},
+	"lexicon_sanctum": {
+		"from": "The Custodians",
+		"title": "Six voices",
+		"body": [
+			"Small walker,",
+			"Six of us, whole again. The station breathes, and we remember our makers more clearly than we have in an age.",
+			"We have shaped a little of what they left in us into this shard. Take it into yourself. The Lexicon in you should not stay a whisper.",
+		],
+		"sign": "The Sovereign, the Chancellor, the Forgemaster, the Harbinger, the Shepherd, the Warden",
+		"gift": {"lexicon_shard": 1},
+	},
+	"lexicon_gloaming": {
+		"from": "The Gloaming Table",
+		"title": "Winnings",
+		"body": [
+			"To the one who won their name back,",
+			"The Queen's hoard was mostly glamour, and glamour fades by morning. One thing in it did not fade.",
+			"It is not of Faerie. It is older than Faerie. We would rather it were in your pocket than on our felt.",
+		],
+		"sign": "Sorrel, for the Table",
+		"gift": {"lexicon_shard": 1},
+	},
 	# The aquarium wall (10 Dec): at 5, 10 and 15 kinds of fish in the museum's tanks, and all of them (main.gd _aquarium_thanks)
 	"tarbesh_aquarium_5": {
 		"from": "Tar'Besh",
