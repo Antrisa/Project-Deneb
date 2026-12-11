@@ -84,7 +84,7 @@ const PATRONS := {
 	# (Zachary, 10 Dec: "something like reflecting pool, rare card after beating the next dealer, sell or remove to
 	# duplicate another patron", like Balatro's Invisible Joker)
 	"pool": ["Reflecting Pool", "Rare. Once you've beaten the next dealer, sell it or bin it to copy one of your other patrons at random.", 6, false],
-	"horn": ["Hunt Horn", "Each dealer you've beaten adds x0.2 to your wins. Every dealer sits down with half again as much gold.", 6, true],
+	"horn": ["Hunt Horn", "Wins pay 20% more for each dealer you have beaten (5 beaten: wins pay x2). Downside: every dealer starts with 50% more gold to empty.", 6, true],
 	"fetch": ["The Fetch", "Every round, creates a shadow copy of your rightmost charm (it takes no slot). Using any charm costs 2 gold.", 6, true],
 }
 # The dealers. id: [name, their trick]. Sorrel deals the first round and has none; the rest come in a random order.
