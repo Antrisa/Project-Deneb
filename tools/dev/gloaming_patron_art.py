@@ -411,6 +411,40 @@ def leprechaun(p):
     p.px(27, 12, "#fff2c4"); p.px(3, 11, "#ffe08a"); p.px(26, 4, "#ffe08a")                                  # sparkles
 
 
+def cat(p):
+    """The Cat Sith: a big black fae cat, a white star on its chest, green eyes."""
+    p.poly([(7, 10), (8, 3), (12, 8), (18, 8), (22, 3), (23, 10), (24, 16), (20, 22), (10, 22), (6, 16)], "#1a1622")
+    p.poly([(8, 5), (11, 8), (9, 9)], "#3a2a4a"); p.poly([(22, 5), (19, 8), (21, 9)], "#3a2a4a")       # ears
+    p.poly([(8, 11), (12, 9), (18, 9), (22, 11), (18, 10), (12, 10)], "#2e2838")                       # brow light
+    p.rect(10, 13, 12, 14, "#7fe07a"); p.rect(18, 13, 20, 14, "#7fe07a")                              # eyes
+    p.px(11, 13, "#0d0a18"); p.px(19, 13, "#0d0a18")
+    p.poly([(14, 16), (16, 16), (15, 17)], "#c88aa8")                                                   # nose
+    p.poly([(15, 19), (16, 21), (18, 21), (16, 22), (15, 24), (14, 22), (12, 21), (14, 21)], "#f4efe6")   # the white star
+
+
+def brownie(p):
+    """The Brownie: a small shaggy house spirit with a broom and a bowl of cream."""
+    p.poly([(9, 9), (14, 4), (20, 9), (21, 18), (17, 23), (12, 23), (8, 18)], "#8a5a34")              # shaggy body
+    p.poly([(9, 9), (14, 4), (16, 6), (12, 10)], "#a8764a")
+    p.poly([(11, 11), (19, 11), (19, 16), (15, 18), (11, 16)], "#d8b48a")                              # face
+    p.rect(12, 13, 13, 13, "#150f24"); p.rect(17, 13, 18, 13, "#150f24")
+    p.rect(14, 16, 16, 16, "#a8764a")
+    p.line([(23, 4), (23, 20)], "#a45736")                                                              # broom handle
+    p.poly([(21, 20), (25, 20), (26, 25), (20, 25)], "#d8aa3f")                                         # bristles
+    p.poly([(3, 21), (9, 21), (8, 24), (4, 24)], "#6a6478"); p.rect(4, 20, 8, 20, "#f4efe6")             # the bowl of cream
+
+
+def harper(p):
+    """The Harper: a fae harp, its frame gilded, strings of light, a sparkle at its crown."""
+    p.poly([(8, 3), (11, 3), (12, 22), (9, 24), (7, 22)], "#d8aa3f")                                   # the pillar
+    p.poly([(10, 3), (16, 4), (22, 8), (24, 12), (20, 11), (14, 7), (11, 6)], "#f0cc60")               # the neck
+    p.poly([(11, 22), (24, 12), (25, 14), (13, 24)], "#a45736")                                         # soundbox
+    for k in range(5):
+        x = 12 + 2.4 * k
+        p.line([(x, 6 + k), (x, 21 - k * 1.6)], "#c8f0ff")                                                # strings
+    p.poly([(9, 0), (10, 2), (12, 2), (10, 3), (9, 5), (8, 3), (6, 2), (8, 2)], "#fff2c4")
+
+
 def fetch(p):
     """The Fetch: your double. A pale face, and beside it the same face in shadow, its eyes alight."""
     for ox, skin, hair, eye in ((-5, "#e8dcc8", "#5a4a3a", "#150f24"), (6, "#3a2a5a", "#1a1030", "#d070ff")):
@@ -424,7 +458,7 @@ PATRONS = [("jay", jay, 0), ("weasel", weasel, 0), ("magpie", magpie, 0), ("hare
            ("squirrel", squirrel, 0), ("toad", toad, 0), ("spider", spider, 0), ("wren", wren, 0), ("mouse", mouse, 0), ("dragonfly", dragonfly, 0),
            ("crow", crow, 0), ("thorn", thorn, 1), ("wisp", wisp, 1), ("banshee", banshee, 1), ("kelpie", kelpie, 1), ("pixie", pixie, 1),
            ("redcap", redcap, 1), ("hobgoblin", hobgoblin, 1),
-           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1), ("pool", pool, 0), ("leprechaun", leprechaun, 0)]
+           ("bowerbird", bowerbird, 0), ("fetch", fetch, 1), ("moonhare", moonhare, 0), ("echo", echo, 0), ("horn", horn, 1), ("pool", pool, 0), ("leprechaun", leprechaun, 0), ("cat", cat, 0), ("brownie", brownie, 0), ("harper", harper, 0)]
 GROUNDS = {"hare": ("#2f5a3a", "#16203a"), "bee": ("#6a5a2a", "#2a2238"), "fox": ("#5a2f2a", "#1c1428"), "owl": ("#2a4d7a", "#121a30"),
            "firefly": ("#1c2a2a", "#0e1418"), "toad": ("#234a4f", "#121a24"), "spider": ("#1e1838", "#0e0a1c"), "moth": ("#3a2e3e", "#1a1422"),}
 

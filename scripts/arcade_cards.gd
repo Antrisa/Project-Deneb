@@ -52,9 +52,14 @@ const SPELLS := {
 const PATRONS := {
 	"magpie": ["Magpie", "Each shadow card in a winning hand pays the low bet again.", 6, false],
 	"hare": ["Spring Hare", "Each Spring card in a winning hand adds x0.5 to the win.", 6, false],
-	"bee": ["Summer Bee", "Every twenty-one on the deal adds x0.5 to all your wins for the rest of the run.", 6, false],
-	"fox": ["Autumn Fox", "Ties count as wins.", 7, false],
-	"owl": ["Winter Owl", "Your first lost game each round costs nothing.", 6, false],
+	"bee": ["Summer Bee", "Each Summer card in a winning hand adds x0.1 to all your wins for the rest of the run.", 6, false],
+	"fox": ["Autumn Fox", "Each Autumn card in a losing hand gives back a quarter of the bet.", 6, false],
+	"owl": ["Winter Owl", "You bust one higher for each Winter card in your hand.", 6, false],
+	# (Zachary, 11 Dec: "move autumn fox and winter owl and summer bee to a different new patron, and like spring hare
+	# make them do something special with their card suit". Their old powers went to these three; names are Claude's.)
+	"cat": ["Cat Sith", "Ties count as wins.", 7, false],
+	"brownie": ["Brownie", "Your first lost game each round costs nothing.", 6, false],
+	"harper": ["The Harper", "Every twenty-one on the deal adds x0.5 to all your wins for the rest of the run.", 6, false],
 	"moth": ["Moth", "You bust one higher: over 22, not 21.", 8, false],
 	"firefly": ["Firefly", "The dealer's hidden card is face up.", 8, false],
 	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 100).", 6, false],
@@ -374,6 +379,7 @@ var gold_round := false         # Goldleaf: face cards turn gold for the rest of
 # card in your hand, to change that card on the spot (and for good). Seals work on a spell at any time.
 const CHARM_SLOTS := 2
 var lep_pot := 0                # the Leprechaun's pot: what it sells for
+var harp_stacks := 0            # the Harper: twenty-ones on the deal so far this run
 var bee_stacks := 0             # the Summer Bee: twenty-ones on the deal so far this run
 var moon_run := 0               # the Moon Hare: wins in a row
 var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
@@ -562,6 +568,7 @@ func _fresh_run() -> void:
 	house.clear()
 	moon_run = 0
 	bee_stacks = 0
+	harp_stacks = 0
 	lep_pot = 0
 	pool_at = -1
 	games_played = 0
@@ -638,7 +645,7 @@ func _n(p: String) -> int:
 
 # The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
 # Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
-const ECHO_OK := ["magpie", "moth", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
+const ECHO_OK := ["magpie", "moth", "hare", "bee", "fox", "owl", "harper", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
 	"hobgoblin", "bowerbird", "horn", "fetch"]
 
 
@@ -680,8 +687,13 @@ func _texture(path: String) -> Texture2D:
 
 
 # ---------------------------------------------------------------- counting
-func _limit() -> int:
-	return 21 + _n("moth") + (2 if has("kelpie") else 0)
+func _limit(h: Array = []) -> int:
+	var lim := 21 + _n("moth") + (2 if has("kelpie") else 0)
+	if has("owl"):
+		for c in (h if not h.is_empty() else mine):
+			if int(c["suit"]) == 3 and not bool(c["star"]):
+				lim += _n("owl")         # the Winter Owl: each Winter card freezes a point
+	return lim
 
 
 func _dealer_limit() -> int:
@@ -695,7 +707,7 @@ func _dealer_hits(t: int) -> bool:
 		return false                     # (Zachary, 10 Dec: Hush was too strong; she gets one more card if she wants it)
 	if has("kelpie"):
 		var target: int = mini(_to_beat(), _dealer_limit())
-		return t < target or (t == target and has("fox") and t < _dealer_limit())
+		return t < target or (t == target and has("cat") and t < _dealer_limit())
 	return t < (18 if dealer == "queen" and queen_phase >= 1 else 17)
 
 
@@ -750,8 +762,8 @@ func _to_beat() -> int:
 	for h in split_done:
 		hands.append(h["cards"])
 	for h in hands:
-		var t := total(h, _limit())
-		if t <= _limit():
+		var t := total(h, _limit(h))
+		if t <= _limit(h):
 			best = maxi(best, t)
 	return best
 
@@ -1244,10 +1256,10 @@ func _outcome() -> Array:
 		return ["win", toad + "%d beats %d." % [me, them], false]
 	if me < them:
 		return ["lose", toad + "%d loses to %d." % [me, them], false]
-	if has("fox"):
-		return ["win", toad + "%d all. The Fox takes ties." % me, false]
-	if hag_took == "fox":
-		return ["lose", toad + "%d all. The Hag has your Fox: ties are hers." % me, false]
+	if has("cat"):
+		return ["win", toad + "%d all. The Cat takes ties." % me, false]
+	if hag_took == "cat":
+		return ["lose", toad + "%d all. The Hag has your Cat: ties are hers." % me, false]
 	return ["push", toad + "%d all: a push." % me, false]
 
 
@@ -1291,7 +1303,7 @@ func _naturals(note: String) -> void:
 		hidden = false
 		flip_at = clock
 		if me21 and they21:
-			_settle("win" if has("fox") else "push", "Both of you have twenty-one.")
+			_settle("win" if has("cat") else "push", "Both of you have twenty-one.")
 		elif me21:
 			_settle("win", "Twenty-one on the deal!", true)
 		else:
@@ -1567,8 +1579,8 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		var base: int = stake
 		if natural:
 			base = ceili(stake * 1.5)
-			if has("bee"):
-				bee_stacks += _n("bee")      # the Summer Bee grows (Zachary, 11 Dec sheet)
+			if has("harper"):
+				harp_stacks += _n("harper")  # the Harper grows (Zachary, 11 Dec sheet)
 		if why == MINUS_21:
 			base = stake * 3
 			flash = 0.3
@@ -1584,8 +1596,8 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 		_tally_begin()
 		var spots := _card_spots()
 		var start := 0.75
-		if why.ends_with("The Fox takes ties."):
-			_tally_add({"wait": start, "do": "chime", "patron": "fox"})
+		if why.ends_with("The Cat takes ties."):
+			_tally_add({"wait": start, "do": "chime", "patron": "cat"})
 			start = 0.35
 		if why.begins_with("Five cards: the Toad") and how == "win":
 			_tally_add({"wait": start, "do": "chime", "patron": "toad"})
@@ -1610,10 +1622,20 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			var hm2 := 1.0 + 0.5 * sp * _n("hare")
 			base = ceili(base * hm2)
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(hm2, 0.1)), "sum": base, "patron": "hare"})
+		var su := 0
+		for c in mine:
+			if int(c["suit"]) == 1 and not bool(c["star"]):
+				su += 1
+		if has("bee") and su > 0:
+			bee_stacks += su * _n("bee")     # the Summer Bee: each Summer card in a win, for good
 		if has("bee") and bee_stacks > 0:
-			var bm := 1.0 + 0.5 * bee_stacks
+			var bm := 1.0 + 0.1 * bee_stacks
 			base = ceili(base * bm)
 			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(bm, 0.1)), "sum": base, "patron": "bee"})
+		if has("harper") and harp_stacks > 0:
+			var hp := 1.0 + 0.5 * harp_stacks
+			base = ceili(base * hp)
+			_tally_add({"wait": 0.5, "do": "mult", "text": "x%s" % str(snappedf(hp, 0.1)), "sum": base, "patron": "harper"})
 		if has("dragonfly") and _my_total() == 21:
 			for k in _n("dragonfly"):
 				base *= 3
@@ -1705,15 +1727,26 @@ func _pay(how: String, why: String, natural: bool, bust: bool) -> void:
 			cost -= cost / 2             # Silver Thread: half your bet back
 			why += "  Silver saves half."
 			_card_fx("silver", _hand_at() + Vector2(0, -10))
+		if has("fox") and cost > 1:
+			var au := 0
+			for c in mine:
+				if int(c["suit"]) == 2 and not bool(c["star"]):
+					au += 1
+			if au > 0:
+				var back: int = mini(cost - 1, int(cost * minf(1.0, 0.25 * au * _n("fox"))))
+				if back > 0:
+					cost -= back             # the Autumn Fox: a quarter back for each Autumn card
+					why += "  The Fox saves %d." % back
+					_chimes(["fox"], 0.2)
 		if warded:
 			message = "%s  The ward holds: it costs nothing." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
 			host.sfx("gt_ward", 1.1, -4.0)
-		elif has("owl") and not owl_used:
+		elif has("brownie") and not owl_used:
 			owl_used = true
-			message = "%s  The Owl covers it." % why
+			message = "%s  The Brownie tidies it away." % why
 			_sparks(_hand_at(), 14, Color("#7fd6b4"))
-			host.sfx("gt_pt_owl", 1.0, -3.0)
+			host.sfx("gt_pt_brownie", 1.0, -3.0)
 		else:
 			cost = mini(cost, gold)
 			_tally_begin()
@@ -2803,7 +2836,7 @@ func _stand() -> void:
 			return
 		var all_over := true
 		for h in split_done:
-			if total(h["cards"], _limit()) <= _limit():
+			if total(h["cards"], _limit(h["cards"])) <= _limit(h["cards"]):
 				all_over = false
 		if all_over:
 			_finish()                    # every hand over: nothing for the dealer to play
@@ -4713,8 +4746,8 @@ func draw(area: Rect2) -> void:
 	# when there are several, so four hands still fit)
 	var others: Array = []
 	for i in split_done.size():
-		var ct: int = total(split_done[i]["cards"], _limit())
-		others.append([split_done[i]["cards"], ("FIRST HAND %d" % ct) if split_done.size() + split_wait.size() == 1 else str(ct), ct > _limit()])
+		var ct: int = total(split_done[i]["cards"], _limit(split_done[i]["cards"]))
+		others.append([split_done[i]["cards"], ("FIRST HAND %d" % ct) if split_done.size() + split_wait.size() == 1 else str(ct), ct > _limit(split_done[i]["cards"])])
 	for h in split_wait:
 		others.append([h, "NEXT", false])
 	var ox := px + mine.size() * 34 + 44
@@ -5211,7 +5244,7 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
 func _plate(id: String) -> String:
 	var short := {"firefly": "F.FLY", "squirrel": "SQUIRL", "dragonfly": "D.FLY", "banshee": "BANSHE", "hobgoblin": "HOBGOB",
-		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL", "leprechaun": "LEPRE"}
+		"thorn": "THORN", "wisp": "WISP", "pixie": "PIXIE", "bowerbird": "BOWER", "fetch": "FETCH", "moonhare": "M.HARE", "echo": "ECHO", "horn": "HORN", "pool": "POOL", "leprechaun": "LEPRE", "brownie": "BROWNY", "harper": "HARPER", "cat": "CAT"}
 	if short.has(id):
 		return str(short[id])
 	return str(PATRONS[id][0]).split(" ")[-1].substr(0, 6).to_upper()

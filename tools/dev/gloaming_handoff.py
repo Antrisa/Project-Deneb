@@ -78,6 +78,9 @@ PATRONS = {
     "horn": "a curled hunting horn bound with gold bands and a red cord, a cold moon behind it (a Fae bargain: red ground)",
     "pool": "a still faceted pool in a ring of grey stones, a gold fae star above it and its pale reflection in the water",
     "leprechaun": "the Leprechaun, the fae banker: a faceted iron pot brimming with gold coins, his green hat with a gold buckle tipped on top",
+    "cat": "the Cat Sith, a big black fae cat with a white star on its chest and green eyes",
+    "brownie": "a Brownie, a small shaggy brown house spirit with a broom and a bowl of cream",
+    "harper": "a fae harp with a gilded frame and strings of light, a sparkle at its crown",
     "fetch": "the Fetch, a fae double: a pale face and, beside it, the same face in purple shadow with glowing eyes (a Fae bargain: red ground)",
 }
 SPELLS = {
