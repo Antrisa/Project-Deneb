@@ -365,6 +365,7 @@ var held: Array = []
 const CUT_AT := 12
 var shuffle_at := -10.0         # clock when she last shuffled and cut (the riffle on the table)
 var deck_view := false          # your whole deck laid out (click DECK in the side panel)
+var book_tab := 0               # the Grimoire's open page
 var fp_depth := 0               # free play: how many dealers past the Queen
 # Packs and rewards as a spectacle (Zachary, 10 Dec: "opening packs from rewards or store should be a spectacle like
 # balatro with sounds to match"): the pack shakes, glows and bursts; the cards fly out and turn over one by one.
@@ -793,6 +794,11 @@ func _begin_round() -> void:
 	if has("pixie"):
 		gold += 3 * _n("pixie")
 		_chimes(["pixie"], 1.2)
+	_saw("dealer/" + dealer)
+	for id in spells:
+		_saw("spell/" + str(id))
+	for id in patrons:
+		_saw("patron/" + str(id))
 	host.sfx("gt_arrive", 1.0, -2.0)    # a new dealer sits down: a rush, a harp, a gong (10 Dec)
 	_shuffle_shoe()                      # she shuffles and cuts a fresh shoe
 	_to_bet()
@@ -4055,6 +4061,16 @@ func press(id: String) -> void:
 			_deck_pick(id.substr(5).to_int())
 		elif id == "deck_go":
 			_deck_go()
+		elif id == "book":
+			phase = "book"
+			host.sfx("gt_pack_shake", 1.2, -8.0)
+		return
+	if phase == "book":
+		if id.begins_with("book_tab/"):
+			book_tab = id.substr(9).to_int()
+			host.sfx("gt_flip", 1.1, -6.0)
+		elif id == "book_close":
+			phase = "decks"
 		return
 	if deck_view:
 		deck_view = false
@@ -4547,6 +4563,7 @@ func draw(area: Rect2) -> void:
 		"shop": _draw_shop(felt)
 		"over", "won": _draw_over(felt)
 		"decks": _draw_decks(felt)
+		"book": _draw_book(felt)
 	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
 		_draw_shoe(felt)
 		_draw_mountain()
@@ -5067,6 +5084,7 @@ func _kind_colour(o: String) -> Color:
 # the room the words leave; a long description gets no picture.
 func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, brief: bool) -> void:
 	var cv: CanvasItem = host.canvas
+	_saw(o)
 	var d: Array = _describe(o)
 	var lit: bool = host.hover == btn_id and can
 	var col := _kind_colour(o)
@@ -5239,6 +5257,113 @@ func _dim(felt: Rect2, title: String, sub: String) -> void:
 	host.canvas.draw_rect(Rect2(felt.position, Vector2(felt.size.x, 44)), Color(0.04, 0.03, 0.09))      # (over the dealer's name and trick)
 	host.txt_c(felt.get_center().x, felt.position.y + 12, title, "strong", host.GOLD)
 	host.txt_c(felt.get_center().x, felt.position.y + 31, sub, "micro", host.SCREEN_TEXT)
+
+
+# The Grimoire (Zachary, 10 Dec: a collection book): every patron, spell, charm, wager and dealer you've come across,
+# the rest as shadows. Opened from the deck screen. What you've seen is kept in best["cards_seen"].
+const BOOK_TABS := [["PATRONS", "patron"], ["SPELLS", "spell"], ["CHARMS", "charm"], ["WAGERS", "wager"], ["DEALERS", "dealer"]]
+
+
+func _saw(o: String) -> void:
+	if not host.best.has("cards_seen") or not (host.best["cards_seen"] is Dictionary):
+		host.best["cards_seen"] = {}
+	host.best["cards_seen"][o] = 1
+
+
+func _seen(o: String) -> bool:
+	return host.best.get("cards_seen", {}) is Dictionary and (host.best.get("cards_seen", {}) as Dictionary).has(o)
+
+
+func _book_ids(kind: String) -> Array:
+	match kind:
+		"patron": return PATRONS.keys()
+		"spell": return SPELLS.keys()
+		"charm": return CHARMS.keys()
+		"wager": return WAGERS.keys()
+	return DEALERS.keys()
+
+
+func _book_total() -> int:
+	var n := 0
+	for t in BOOK_TABS:
+		n += _book_ids(str(t[1])).size()
+	return n
+
+
+func _book_found() -> int:
+	var n := 0
+	for t in BOOK_TABS:
+		for id in _book_ids(str(t[1])):
+			if _seen("%s/%s" % [t[1], id]):
+				n += 1
+	return n
+
+
+func _draw_book(felt: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	_dim(felt, "THE GRIMOIRE", "%d OF %d FOUND" % [_book_found(), _book_total()])
+	# the pages, as tabs
+	var tw := 72.0
+	var tx := felt.get_center().x - (tw * BOOK_TABS.size() + 4.0 * (BOOK_TABS.size() - 1)) / 2.0
+	for i in BOOK_TABS.size():
+		var kind := str(BOOK_TABS[i][1])
+		var found := 0
+		for id in _book_ids(kind):
+			if _seen("%s/%s" % [kind, id]):
+				found += 1
+		host.button("book_tab/%d" % i, Rect2(tx + i * (tw + 4), felt.position.y + 48, tw, 18), "%s %d" % [str(BOOK_TABS[i][0]).capitalize(), found], i == book_tab)
+	var kind := str(BOOK_TABS[book_tab][1])
+	var ids := _book_ids(kind)
+	var hover_o := ""
+	if kind == "dealer":
+		# dealers are a list: their names, and their tricks
+		var cw := (felt.size.x - 44) / 3.0
+		for i in ids.size():
+			var id := str(ids[i])
+			var o := "dealer/" + id
+			var r := Rect2(felt.position.x + 14 + (i % 3) * (cw + 8), felt.position.y + 76 + (i / 3) * 26, cw, 21)
+			var known := _seen(o)
+			cv.draw_colored_polygon(host.cut_rect(r, 3), Color(0.12, 0.09, 0.2, 0.95) if known else Color(0.06, 0.05, 0.1, 0.9))
+			host.txt(r.position + Vector2(6, 6), str(DEALERS[id][0]) if known else "? ? ?", "label", host.GOLD if known else host.MUTED)
+			host.hits.append(["book/" + o, r, false])
+			if r.has_point(cv.get_local_mouse_position()):
+				hover_o = o
+	else:
+		var cell := Vector2(36, 32)
+		var per := int((felt.size.x - 28) / (cell.x + 4))
+		var gx := felt.get_center().x - (per * (cell.x + 4) - 4) / 2.0
+		for i in ids.size():
+			var o := "%s/%s" % [kind, ids[i]]
+			var r := Rect2(gx + (i % per) * (cell.x + 4), felt.position.y + 74 + (i / per) * (cell.y + 4), cell.x, cell.y)
+			if _seen(o):
+				_tile_art(o, r)
+			else:
+				cv.draw_rect(r, Color("#0d0a18"))
+				cv.draw_rect(r.grow(-1), Color("#120e1f"))
+				host.txt_c(r.get_center().x, r.get_center().y - 4, "?", "strong", Color(0.3, 0.26, 0.4))
+			if r.has_point(cv.get_local_mouse_position()):
+				hover_o = o
+				cv.draw_polyline(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]), Color("#f0cc60"), 1.0)
+	# what's under the mouse, on a plate at the foot of the page (taller for a long one)
+	var d: Array = []
+	if hover_o != "" and _seen(hover_o):
+		if kind == "dealer":
+			var id := hover_o.substr(7)
+			d = ["", str(DEALERS[id][0]), str(DEALERS[id][1]) if str(DEALERS[id][1]) != "" else "Your first dealer. Kind to newcomers."]
+		else:
+			d = _describe(hover_o)
+	var pw: float = felt.size.x - 28
+	var ph: float = 28.0 if d.is_empty() else 16.0 + 12.0 * host.lines(pw - 16, str(d[2]), "label")
+	var plate := Rect2(felt.position.x + 14, felt.position.y + 223 - ph, pw, ph)
+	cv.draw_colored_polygon(host.cut_rect(plate, 3), Color(0.04, 0.03, 0.09, 0.94))
+	if hover_o == "":
+		host.txt_c(plate.get_center().x, plate.position.y + 10, "POINT AT A PAGE", "micro", host.MUTED)
+	elif d.is_empty():
+		host.txt_c(plate.get_center().x, plate.position.y + 10, "NOT YET FOUND", "micro", host.MUTED)
+	else:
+		host.txt(plate.position + Vector2(8, 3), str(d[1]).to_upper(), "micro", host.GOLD)
+		host.wrap(plate.position + Vector2(8, 13), pw - 16, str(d[2]), "label", host.SCREEN_TEXT, 12.0)
+	host.button("book_close", Rect2(felt.get_center().x - 50, felt.position.y + 227, 100, 20), "Back", true)
 
 
 # A bargain, the Reflecting Pool or anything from a mega pack: it gets a little extra shine as it turns over.
@@ -5512,6 +5637,7 @@ func _draw_decks(felt: Rect2) -> void:
 			host.txt_c(r.get_center().x, r.end.y - 13, "PICKED", "micro", Color("#f0cc60"))
 	host.wrap(Vector2(felt.position.x + 24, felt.position.y + 172), felt.size.x - 48, str(DECKS[show][0]) + ". " + str(DECKS[show][1]), "label", host.SCREEN_TEXT, 12.0)
 	host.button("deck_go", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Play", true)
+	host.button("book", Rect2(felt.end.x - 12 - 100, felt.position.y + 214, 100, 20), "Grimoire  %d/%d" % [_book_found(), _book_total()])
 
 
 # The cracks in the Gilded Queen's face: gold seams, more of them as her purse falls, and bits gone. In the
