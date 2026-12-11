@@ -633,7 +633,7 @@ func _n(p: String) -> int:
 
 # The patrons an Echo Bell can copy: those whose effect adds up with more of them (Zachary, 10 Dec: "the echo like in
 # Balatro should say if it's compatible or not"). The rest are a yes-or-no, so a second one does nothing.
-const ECHO_OK := ["magpie", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
+const ECHO_OK := ["magpie", "moth", "hare", "bee", "squirrel", "spider", "mouse", "dragonfly", "thorn", "wisp", "pixie", "redcap",
 	"hobgoblin", "bowerbird", "horn", "fetch"]
 
 
@@ -676,7 +676,7 @@ func _texture(path: String) -> Texture2D:
 
 # ---------------------------------------------------------------- counting
 func _limit() -> int:
-	return 21 + (1 if has("moth") else 0) + (2 if has("kelpie") else 0)
+	return 21 + _n("moth") + (2 if has("kelpie") else 0)
 
 
 func _dealer_limit() -> int:
