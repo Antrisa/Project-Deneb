@@ -869,6 +869,7 @@ func _bet(i: int) -> void:
 			return
 		b = gold                         # all you have
 	stake = b
+	_coins(_mountain_at() + Vector2(0, -10), _hand_at() + Vector2(-64, 2), 2 + 2 * i)   # chips pushed out to the bet
 	for k in 2 + 2 * i:                  # chips set down: a few for the low bet, a stack for the high one
 		sounds_due.append([0.05 * k, "gt_chip", 0.9 + 0.05 * k + rng.randf_range(-0.03, 0.03), -5.0 - (0.0 if k == 0 else 3.0)])
 	_deal()
@@ -2373,7 +2374,7 @@ func _tally_step(st: Dictionary) -> void:
 			gold_hold += amt
 			_climb(amt, [0.5, 0.75, 1.05, 1.4][tier - 1])
 			_word(_hand_at() + Vector2(0, -34), "+%d" % amt, gold_col)
-			_coins(felt_at.position + Vector2(107, 146), side_at.position + Vector2(16, 24), clampi(amt, 3, 4 + 4 * tier))
+			_coins(felt_at.position + Vector2(107, 146), _mountain_at() + Vector2(0, -10), clampi(amt, 3, 4 + 4 * tier))
 			_sparks(_hand_at(), 8 + 10 * tier, gold_col, 60.0 + 25.0 * tier)
 			if tier >= 3 or bool(st.get("natural", false)):
 				flash = 0.22 + 0.08 * (tier - 2)
@@ -2388,7 +2389,7 @@ func _tally_step(st: Dictionary) -> void:
 			flash = 0.3
 			flash_col = Color("#e0607a")
 			_word(_hand_at() + Vector2(0, -34), "-%d" % amt, Color("#e0607a"))
-			_coins(side_at.position + Vector2(16, 24), felt_at.position + Vector2(107, 146), clampi(amt, 2, 8))
+			_coins(_mountain_at() + Vector2(0, -10), felt_at.position + Vector2(107, 146), clampi(amt, 2, 8))
 			host.sfx("gt_chip", 0.7, -6.0)
 
 
@@ -3765,6 +3766,11 @@ func _house_at() -> Vector2:
 	return Vector2(felt_at.get_center().x, felt_at.position.y + 159)
 
 
+# Your chips on the felt, bottom left: where winnings land and bets come from.
+func _mountain_at() -> Vector2:
+	return felt_at.position + Vector2(74, 262)
+
+
 func _shoe_at() -> Vector2:
 	return felt_at.position + Vector2(350, 150)
 
@@ -4487,6 +4493,9 @@ func draw(area: Rect2) -> void:
 		"shop": _draw_shop(felt)
 		"over", "won": _draw_over(felt)
 		"decks": _draw_decks(felt)
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+		_draw_shoe(felt)
+		_draw_mountain()
 	_draw_seats(felt)
 	_draw_peek(felt)
 	if not dice_wait.is_empty():
@@ -4494,8 +4503,6 @@ func draw(area: Rect2) -> void:
 	if tip != "":
 		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 86), side - 50, tip, "label", host.INK, 12.0)
 	_draw_fx()
-	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
-		_draw_shoe(felt)
 	if deck_view:
 		_draw_deck_view(felt)
 	_draw_carried()
@@ -5319,6 +5326,62 @@ func _draw_shoe(felt: Rect2) -> void:
 		for kv in _shoe_kinds(pile):
 			words.append("%d %s" % [kv[1], kv[0]])
 		tip = "Your shoe: %d cards left%s. Played cards stay out until the next dealer shuffles, or the cut card comes up." % [pile.size(), (" (" + ", ".join(PackedStringArray(words)) + ")") if not words.is_empty() else ""]
+
+
+# The chip mountain (Zachary, 10 Dec: "it would be fun to see a mountain of chips -- just can't break anything or
+# block the view"). Your gold, as it counts, is broken into chips on a ladder of values that grows five or four
+# times each step, so no colour ever has more than four chips: a richer purse adds a new colour of stack rather than
+# a taller one. The stacks sit in a pyramid of at most ten, the dearest at the top, so it never grows past its corner.
+const CHIP_VALS := [1, 5, 25, 100, 500, 2500, 10000, 50000, 250000, 1000000]
+const CHIP_COLS := ["#ece6d8", "#d8455a", "#3fa860", "#3a3550", "#8a5ad0", "#e8873a", "#3fc0c0", "#f0cc60", "#ff8ac8", "#cfe8ff"]
+
+
+func _chip_stacks(g: int) -> Array:
+	var out: Array = []                  # [value index, chips], dearest first
+	var left := maxi(0, g)
+	for k in range(CHIP_VALS.size() - 1, -1, -1):
+		var n: int = mini(left / int(CHIP_VALS[k]), 4)   # (past a million the mountain just stays full)
+		if n > 0:
+			out.append([k, n])
+			left -= n * int(CHIP_VALS[k])
+	return out
+
+
+func _draw_chip(at: Vector2, col: Color) -> void:
+	var cv: CanvasItem = host.canvas
+	var oct := func(c: Vector2) -> PackedVector2Array:
+		return PackedVector2Array([c + Vector2(-3, -2), c + Vector2(3, -2), c + Vector2(5, 0), c + Vector2(3, 2), c + Vector2(-3, 2), c + Vector2(-5, 0)])
+	cv.draw_colored_polygon(oct.call(at + Vector2(0, 2)), col.darkened(0.45))       # its edge
+	cv.draw_rect(Rect2(at.x - 1, at.y + 2, 2, 2), Color(1, 1, 1, 0.55))             # an edge stripe
+	cv.draw_colored_polygon(oct.call(at), col)
+	cv.draw_rect(Rect2(at.x - 2, at.y - 1, 4, 1), col.lightened(0.35))
+
+
+func _draw_mountain() -> void:
+	var stacks := _chip_stacks(roundi(gold_shown))
+	if stacks.is_empty():
+		return
+	# pyramid seats, filled from the front row up, the dearest stacks on the highest seats
+	var n := mini(stacks.size(), 10)
+	var seats: Array = []
+	var row := 0
+	while seats.size() < n:
+		var across := mini(4 - row, n - seats.size())
+		for i in across:
+			seats.append(Vector2((i - (across - 1) / 2.0) * 12.0, -row * 9.0))
+		row += 1
+	seats.reverse()                      # top seats first, to match the dearest stacks
+	var m := _mountain_at()
+	var order: Array = range(n)
+	order.sort_custom(func(a, b): return float(seats[a].y) < float(seats[b].y))   # back rows drawn first
+	for i in order:
+		var base: Vector2 = m + seats[i]
+		var col := Color(str(CHIP_COLS[int(stacks[i][0])]))
+		for c in int(stacks[i][1]):
+			_draw_chip(base + Vector2(0, -3.0 * c), col)
+	var r := Rect2(m.x - 26, m.y - 34, 52, 40)
+	if r.has_point(host.canvas.get_local_mouse_position()):
+		tip = "Your chips: %d gold." % gold
 
 
 # Your whole deck, laid out by court and rank (not which are still in the shoe: count those yourself).
