@@ -58,7 +58,7 @@ const PATRONS := {
 	"moth": ["Moth", "You bust over 22, not 21.", 8, false],
 	"firefly": ["Firefly", "The dealer's hidden card is face up.", 8, false],
 	"squirrel": ["Squirrel", "After each round, +1 gold for every 5 you hold (up to 5).", 6, false],
-	"toad": ["Toad", "Five cards without busting wins the game.", 6, false],
+	"toad": ["Toad", "Five cards (not counting shadows) without busting wins, unless she has 21.", 6, false],
 	"spider": ["Spider", "Every spell has one more cast each round.", 7, false],
 	"wren": ["Wren", "You can double on any number of cards.", 5, false],
 	"mouse": ["Mouse", "Lost games cost 1 gold less.", 5, false],
@@ -1183,7 +1183,9 @@ func _outcome() -> Array:
 		return ["lose", "Bust at %d." % me, true]
 	if me == -21:
 		return ["win", MINUS_21, false]              # the easter egg: it wins whatever the dealer holds
-	if has("toad") and mine.size() >= 5:
+	# the Toad (Zachary, 10 Dec: "toad is OP with a lot of negative cards"): shadow cards don't count toward its
+	# five, and a dealer 21 still beats it
+	if has("toad") and them != dl and mine.filter(func(c): return not bool(c["neg"])).size() >= 5:
 		return ["win", "Five cards: the Toad calls it.", false]
 	if hag_took == "toad" and theirs.size() >= 5 and them <= dl:
 		return ["lose", "Five cards for the Hag: your Toad calls it for her.", false]
