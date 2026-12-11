@@ -116,6 +116,8 @@ func start(which: String = "table") -> void:
 
 
 func hide_game() -> void:
+	if kind == "cards" and game != null:
+		game.save_market()
 	open = false
 	visible = false
 	game = null

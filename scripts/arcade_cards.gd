@@ -415,6 +415,15 @@ var pick_kind := ""
 var pick_cards: Array = []
 var swap_new := ""              # the spell waiting to replace one of your five
 var resume_to := "advance"      # where a reward, charm or pack leads when it's done: "advance", "shop" or "enter_shop"
+var next_dealer := ""
+const MARKET_FIELDS := [
+	"deck", "deck_id", "_uid", "spells", "seals", "charges", "dark", "patrons", "seats", "max_spells",
+	"wagers", "wager_on", "held", "gold", "dealer", "round_no", "rounds_done", "dealers_met",
+	"beaten", "borrowed", "crowned", "game_no", "house_broken", "fp_depth", "queen_phase",
+	"queen_full", "dealer_stack", "hag_took", "tied", "pool_at", "lep_pot", "bee_stacks",
+	"harp_stacks", "moon_run", "games_won", "games_played", "peak_gold", "best_win",
+	"shop_items", "rerolls", "next_dealer"
+]
 var shop_items: Array = []
 var rerolls := 0                # rerolls bought in this market
 # Beating every dealer once wins the run (Zachary, 9 Dec: "a win screen when you deafeat all dealers then goes into
@@ -511,6 +520,16 @@ var side_at := Rect2(470, 0, 150, 300)
 func _init(h) -> void:
 	host = h
 	rng.randomize()
+	var saved = host.best.get("glimmerjack_market")
+	if saved is Dictionary and MARKET_FIELDS.all(func(field): return saved.has(field)):
+		saved = saved.duplicate(true)
+		for field in MARKET_FIELDS:
+			set(field, saved[field])
+		gold_shown = gold
+		gold_hold = gold
+		scenes[dealer] = _texture("res://art/arcade/gloaming_%s.png" % dealer)
+		phase = "shop"
+		return
 	_fresh_run()
 	phase = "title"                      # the title screen first, each time the cabinet is opened (10 Dec)
 	title_open = 0.0
@@ -531,6 +550,8 @@ func music() -> String:
 
 
 func hint() -> String:
+	if phase == "shop":
+		return "ESC LEAVE AND RESUME HERE"
 	if phase == "title":
 		return "CLICK, SPACE OR ENTER TO PLAY   ESC LEAVE"
 	if phase == "decks":
@@ -744,10 +765,12 @@ func total(hand: Array, lim: int = 21) -> int:
 		sum += (-1 if bool(c["neg"]) else 1) * int(c.get("pick", 0))
 	for c in flex:                  # Even Steven and Odd Todd count the number you picked (nothing until you have)
 		sum += (-1 if bool(c["neg"]) else 1) * int(c.get("pick", 0))
-	for i in stars:
-		sum += clampi(lim - sum - (stars - 1 - i), 1, 11)
-	if aces > 0 and sum + 10 <= lim:
-		sum += 10
+	# Each wild spans 1..11. Each positive ace can promote by ten, including
+	# several aces when shadow cards have lowered the hand.
+	sum += stars
+	var room := maxi(0, lim - sum)
+	sum += 10 * mini(aces, room / 10)
+	sum += mini(10 * stars, maxi(0, lim - sum))
 	return sum
 
 
@@ -775,6 +798,24 @@ func _uses(id: String) -> int:
 	return 1 + (1 if str(seals.get(id, "")) == "red" else 0) + _n("spider")
 
 
+func _choose_dealer(number: int) -> String:
+	if rounds_done >= RUN_LEN and not house_broken:
+		return "queen"
+	var tier: int = clampi((number - 2) / 3, 0, 2)
+	var left: Array = []
+	for id in (DEALER_TIERS[tier] if not house_broken else _regulars()):
+		if not dealers_met.has(id):
+			left.append(id)
+	if left.is_empty():
+		for id in _regulars():
+			if not dealers_met.has(id):
+				left.append(id)
+	if left.is_empty():
+		dealers_met.clear()
+		left = _regulars()
+	return str(left[_rand(left.size())])
+
+
 func _begin_round() -> void:
 	gold_round = false
 	if house_broken:
@@ -793,20 +834,7 @@ func _begin_round() -> void:
 	elif rounds_done >= RUN_LEN and not house_broken:
 		dealer = "queen"                 # the final table
 	else:
-		# from the tier for this dealer (free play: any not met lately)
-		var tier: int = clampi((round_no - 2) / 3, 0, 2)
-		var left: Array = []
-		for id in (DEALER_TIERS[tier] if not house_broken else _regulars()):
-			if not dealers_met.has(id):
-				left.append(id)
-		if left.is_empty():
-			for id in _regulars():
-				if not dealers_met.has(id):
-					left.append(id)
-		if left.is_empty():
-			dealers_met.clear()
-			left = _regulars()
-		dealer = str(left[_rand(left.size())])
+		dealer = next_dealer if next_dealer != "" else _choose_dealer(round_no)
 		dealers_met.append(dealer)
 		# later dealers borrow tricks: one from dealer 6, two for the tenth (Crowned) and in free play
 		var n := 0
@@ -940,19 +968,15 @@ func _to_bet() -> void:
 func _bet(i: int) -> void:
 	if phase != "bet" or i < 0 or i > 2:
 		return
-	wager_paid = 0
-	actions = 3
-	if wager_on != "" and wagers.has(wager_on) and gold > _wager_cost():
-		wager_paid = _wager_cost()
-		gold -= wager_paid
-		if _trick("winter_king"):
-			actions -= 1
-	var b: int = int(_bets()[i])
-	if gold < b:
-		if i > 0:
-			return
-		b = gold                         # all you have
-	stake = b
+	var fee := _selected_wager_fee()
+	var available := gold - fee
+	var b := int(_bets()[i])
+	if available <= 0 or (i > 0 and available < b):
+		return
+	wager_paid = fee
+	gold -= fee
+	actions = 3 - (1 if fee > 0 and _trick("winter_king") else 0)
+	stake = mini(b, available)
 	_coins(_mountain_at() + Vector2(0, -10), _hand_at() + Vector2(-64, 2), 2 + 2 * i)   # chips pushed out to the bet
 	for k in 2 + 2 * i:                  # chips set down: a few for the low bet, a stack for the high one
 		sounds_due.append([0.05 * k, "gt_chip", 0.9 + 0.05 * k + rng.randf_range(-0.03, 0.03), -5.0 - (0.0 if k == 0 else 3.0)])
@@ -2682,6 +2706,10 @@ func _pop(c: Dictionary) -> Vector2:
 
 
 # ---------------------------------------------------------------- wagers
+func _selected_wager_fee() -> int:
+	return _wager_cost() if wagers.has(wager_on) and gold > _wager_cost() else 0
+
+
 func _wager_cost() -> int:
 	return int(_bets()[0]) * int(pow(2, _n("hobgoblin")))
 
@@ -2852,7 +2880,9 @@ func _stand() -> void:
 			var gone: Dictionary = mine[pick]
 			mine.remove_at(pick)
 			_chimes(["fox"], 0.0)
-			_critter("fox", _seat_rect(maxi(0, patrons.find("fox"))).get_center(), _hand_at() + Vector2(-34 + 34 * pick, 0))
+			seat_pop["fox"] = clock
+			var origin := _seat_rect(patrons.find("fox")).position + Vector2(PATRON_W / 2.0, 17)
+			_critter("fox", origin, _hand_at() + Vector2(-34 + 34 * pick, 0))
 			fx[fx.size() - 1]["card"] = 2
 			_sparks(_hand_at(), 16, Color("#e07a3a"), 90.0)
 			if rng.randf() < 0.25:
@@ -3428,6 +3458,14 @@ func _seats_used() -> int:
 
 
 # ---------------------------------------------------------------- the Moonlit Market
+func save_market() -> void:
+	if phase == "shop":
+		var snapshot := {}
+		for field in MARKET_FIELDS:
+			snapshot[field] = get(field)
+		host.best["glimmerjack_market"] = snapshot.duplicate(true)
+
+
 func _enter_shop() -> void:
 	rounds_done += 1
 	beaten.append(_name())
@@ -3443,7 +3481,9 @@ func _enter_shop() -> void:
 	theirs.clear()
 	message = ""
 	_stock()
+	next_dealer = _choose_dealer(round_no + 1)
 	phase = "shop"
+	save_market()
 	host.sfx("gt_shop")
 	if rounds_done >= RUN_LEN and not house_broken:
 		message = "Queen Aurelith is waiting. Spend well."
@@ -4075,8 +4115,10 @@ func _leave_shop() -> void:
 		host.best["cards_tip_market_done"] = 1
 	if phase != "shop":
 		return
+	host.best.erase("glimmerjack_market")
 	round_no += 1
 	_begin_round()
+	next_dealer = ""
 
 
 # ---------------------------------------------------------------- each frame and input
@@ -4164,7 +4206,7 @@ func _critter_at(f: Dictionary, k: float) -> Array:
 		"dash":
 			# a low dash in, a stop at the card, and off the other way with it
 			if k < 0.4:
-				var u := k / 0.4
+				var u := clampf((k - 0.10) / 0.30, 0.0, 1.0)
 				return [a.lerp(b, 1.0 - pow(1.0 - u, 3.0)), b.x > a.x]
 			if k < 0.55:
 				return [b + Vector2(0, -absf(sin((k - 0.4) / 0.15 * PI)) * 6.0), b.x > a.x]
@@ -4445,6 +4487,8 @@ func update(delta: float) -> void:
 
 
 func press(id: String) -> void:
+	if phase == "shop":
+		save_market()  # Recover the last complete transaction if a pack choice is interrupted.
 	if phase == "title":
 		_title_go()
 		return
@@ -4537,6 +4581,8 @@ func press(id: String) -> void:
 			phase = "shop"               # on into free play, by way of the market
 			rerolls = 0
 			_stock()
+			next_dealer = _choose_dealer(round_no + 1)
+			save_market()
 	elif id == "leave": host.hide_game()
 
 
@@ -4690,7 +4736,7 @@ func key(code: int) -> void:
 			elif phase == "result": _after_game()
 			elif phase == "dying" and clock - die_at >= DIE_TALK: _queen_beaten()
 			elif phase == "over": _to_decks()
-			elif phase == "won": phase = "shop"
+			elif phase == "won": press("keep")
 	if code >= KEY_1 and code <= KEY_5:
 		var i := code - KEY_1
 		match phase:
@@ -4939,8 +4985,9 @@ func draw(area: Rect2) -> void:
 		var bets: Array = _bets()
 		var words := ["Low", "Bet", "High"]
 		for i in 3:
-			var can: bool = gold >= int(bets[i]) or i == 0
-			host.button("bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), gold) if i == 0 else int(bets[i])], i == 1 and can, can)
+			var available := gold - _selected_wager_fee()
+			var can := available > 0 and (i == 0 or available >= int(bets[i]))
+			host.button("bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), available) if i == 0 else int(bets[i])], i == 1 and can, can)
 		# your wagers, above the bets: click one to put it on (or take it off) for this game
 		for i in wagers.size():
 			var w: String = wagers[i]
@@ -6266,7 +6313,8 @@ func _draw_pick(felt: Rect2) -> void:
 
 
 func _draw_shop(felt: Rect2) -> void:
-	_dim(felt, "THE MOONLIT MARKET", "%s LEAVES THE TABLE. SPEND YOUR FAIRY GOLD." % _name().to_upper())
+	_dim(felt, "THE MOONLIT MARKET", "NEXT: %s  /  %s" % [DEALERS[next_dealer][0], TRICK_SHORT.get(next_dealer, "Win back your name")])
+	_trick_tile(Rect2(felt.position + Vector2(8, 6), Vector2(26, 26)), next_dealer, DEALERS[next_dealer][0], DEALERS[next_dealer][1], host.GOLD)
 	var w := 108.0
 	var x0 := felt.get_center().x - (w * shop_items.size() + 6 * (shop_items.size() - 1)) / 2.0
 	for i in shop_items.size():
