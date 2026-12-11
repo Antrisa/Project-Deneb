@@ -93,6 +93,7 @@ var _blaster_armed := false        # the fire button went down on a shot, and is
 var leech_kills := 0               # creatures beaten while wearing the Leech ring
 var tide_pools: Array = []         # floor 45's pools on the floor you're on: {"at", "sprite"}
 const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
+const TidelightVisits = preload("res://scripts/tidelight_visits.gd")   # residents' days out at Everlight (11 Dec)
 var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
 var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
 var partner_fest := {}             # co-op: player id -> [their fest_state, what they put in the pot] (net.gd _fest_mine)
@@ -2593,8 +2594,39 @@ func _snap_residents() -> void:
 
 
 # A resident's day: their usual one (MapData.SCHEDULES), or the last of their MapData.SCHEDULE_DAYS that fits
-# today: weekends off, seasons, places the story has opened (tools/build.py SCHEDULE_DAYS_RAW).
+# today: weekends off, seasons, places the story has opened (tools/build.py SCHEDULE_DAYS_RAW). On a day out at
+# Everlight Falls (scripts/tidelight_visits.gd), that day with its middle spent there.
 func _day_schedule(who: String) -> Array:
+	var pick: Array = _base_day(who)
+	if MapData.SCHEDULES.has(who) and not MapData.EVERLIGHT_PEOPLE.has(who):
+		var trip: Array = TidelightVisits.plan(who, pick, tidelight_visitors())
+		if not trip.is_empty():
+			pick = trip
+	return _spouse_flat(who, pick)
+
+
+# Station residents at Everlight Falls today (11 Dec, Z: Ginger Island-style days off): some of those with the
+# day off, once the Warden has gone home, never on a festival day (TidelightVisits.visitors).
+func tidelight_visitors() -> Array:
+	if not _flag(TidelightVisits.FLAG) or FestivalData.on_day(day) != "":
+		return []
+	return TidelightVisits.visitors(day, Callable(self, "_can_visit_tidelight"))
+
+
+func _can_visit_tidelight(who: String) -> bool:
+	var eid: String = _eid(who)
+	if not MapData.SCHEDULES.has(who) or MapData.EVERLIGHT_PEOPLE.has(who) or MapData.VISITOR_DAYS.has(who):
+		return false
+	if not _arrived(who) or _first_days(who) or _flag("married_" + eid) or _flag("coop_home_" + eid):
+		return false
+	for s in _base_day(who):                 # already off somewhere today (Artie's Fridays, Zaas's Sundays)
+		if EVERLIGHT_OUTDOORS.has(str(s[1])) or str(s[1]).begins_with("el_"):
+			return false
+	return true
+
+
+# Their day before any day out: their usual one, or the last of their SCHEDULE_DAYS that fits today.
+func _base_day(who: String) -> Array:
 	var pick: Array = MapData.SCHEDULES[who]
 	var weekday: int = (day - 1) % 7
 	var season: String = str(BridgeScript.season_date(day)[0])
@@ -2615,7 +2647,7 @@ func _day_schedule(who: String) -> Array:
 			fits = fits and not _flag(f)
 		if fits:
 			pick = v[1]
-	return _spouse_flat(who, pick)
+	return pick
 
 
 # Co-op (3 Dec; Zachary: "spouse moves into the other players house"): a resident who married the guest lives in
@@ -4170,6 +4202,8 @@ func _next_repeat(who: String) -> String:
 		pool.append(l)
 	if not on_duty:
 		pool.append_array(NpcData.OFF_DUTY.get(who, []))
+		if EVERLIGHT_OUTDOORS.has(area):              # on a day out at Everlight (TidelightVisits)
+			pool.append_array(TidelightVisits.TALK.get(who, []))
 		var here: Array = NpcData.AREA_TALK.get(area, [])
 		if not here.is_empty() and not NpcData.AREA_SKIP.get(area, []).has(who) and (n % 2 == 1 or pool.is_empty()):
 			return str(here[int(n / 2.0) % here.size()])

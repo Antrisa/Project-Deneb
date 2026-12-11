@@ -589,6 +589,30 @@ def build(g):
             if bed:
                 v["bed"] = bed
             special.setdefault(who, []).append(v)
+    # ---- station residents' days out at Everlight (11 Dec; scripts/tidelight_visits.gd). Named spots, each with a few
+    # places to stand, so several visitors can share one. The schedule code only knows these names: when the map is
+    # redone, keep the names and move the tiles (stand() snaps each to the nearest open tile, as for the villagers,
+    # after theirs, so a visitor never takes a villager's spot). The apron is where they wait for the shuttle; "fire"
+    # is the campfire's spare seats (FIRE_SEATS that no villager sits on; Artie has the north one on Fridays).
+    VISIT_SPOTS = {
+        'apron': ('tidelight', [(23, 67), (24, 66), (24, 68), (25, 67)], 'u'),
+        'stream_bar': ('tidelight', [(49, 66), (44, 66), (50, 64), (43, 64)], 'l'),
+        'stream_bank': ('tidelight', [(37, 66), (38, 64), (44, 57), (45, 59)], 'l'),
+        'green': ('tidelight', [(59, 70), (74, 70), (60, 78), (73, 78)], 'd'),
+        'fire': ('tidelight', [(67, 73), (69, 73)], 'u'),
+        'stall': ('tidelight', [(63, 64), (71, 64), (62, 66)], 'u'),
+        'saw_shed': ('tidelight', [(108, 61), (114, 61)], 'u'),
+        'allotments': ('tidelight', [(78, 42), (87, 42), (84, 66)], 'u'),
+        'cedar_rise': ('tidelight', [(57, 46), (66, 44), (70, 47)], 'u'),
+        'beacon': ('tidelight', [(27, 62), (29, 64)], 'u'),
+        'meadow': ('tidelight', [(34, 84), (74, 86), (82, 84), (92, 84)], 'd'),
+        'lake_shore': ('upperlake', [(48, 33), (52, 35), (47, 36)], 'l'),
+        'flower_hill': ('upperlake', [(64, 44), (68, 44), (66, 48)], 'd'),
+    }
+    visits = {}
+    for name, (area, slots, face) in VISIT_SPOTS.items():
+        visits[name] = [area, [list(stand(area, x, y, 'visit:%s:%d' % (name, i))) for i, (x, y) in enumerate(slots)], face]
+    g['TIDELIGHT_VISITS'] = visits
     g['EVERLIGHT_SCHEDULES'] = sched
     g['EVERLIGHT_DAYS'] = special
     g['EVERLIGHT_BEDTIMES'] = {"Garo": "21:30", "Ilvessa": "21:00", "Moro": "22:45", "Wren": "22:30", "Okko": "22:00",

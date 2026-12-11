@@ -4047,7 +4047,7 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w") as f:
     f.write("const TREES = " + json.dumps(TREES) + "\n")   # [kind, area, x, y]: trees you can chop (tools/everlight.py)
     f.write("const CAVERNS = " + json.dumps(CAVERNS) + "\n")
     f.write("const SUNWARD = " + json.dumps(SUNWARD) + "\n")
-    f.write("const TIDELIGHT = " + json.dumps({"landing": TIDELIGHT_LANDING, "warden": TIDELIGHT_WARDEN, "warden_area": TIDELIGHT_WARDEN_AREA}) + "\n")
+    f.write("const TIDELIGHT = " + json.dumps({"landing": TIDELIGHT_LANDING, "warden": TIDELIGHT_WARDEN, "warden_area": TIDELIGHT_WARDEN_AREA, "visits": TIDELIGHT_VISITS}) + "\n")
     f.write("const CRASH_SITE = " + json.dumps(CRASH_SITE) + "\n")
     f.write("const MAP_LAYOUT = " + json.dumps(MAP_LAYOUT) + "\n")
     f.write("const MAP_TITLES = " + json.dumps(MAP_TITLES) + "\n")
