@@ -28,6 +28,7 @@ def build():
     p.line('water', [(38, 26), (38, 44), (48, 54), (56, 54)], width=4)             # the falls' stream
     p.line('water', [(149, 62), (130, 62), (114, 46), (64, 46), (56, 54)], width=4)  # the east stream, out of the forest
     p.line('water', [(56, 54), (56, 70), (64, 78), (64, 100)], width=5)             # one river, south, away from the sun
+    p.poly('water', [(46, 43), (61, 43), (64, 46), (64, 56), (59, 61), (48, 61), (42, 55), (42, 47)])  # the pool where they meet
     # ---- paths
     p.line('path', [(88, 29), (126, 29), (134, 37), (149, 37)], 3)                 # east, to Timber Reach
     p.line('path', [(75, 36), (75, 60)], 3)                              # the square to the apron
@@ -41,7 +42,7 @@ def build():
     p.line('path', [(32, 29), (20, 17), (20, 16), (12, 8), (12, 0)], 2)           # to the Falls farm, round the cliff
     p.line('path', [(77, 41), (124, 41), (130, 47), (138, 47)], 2)                # the north bank: Corvin, storehouse, Okko, saw shed
     p.line('path', [(64, 35), (60, 39), (57, 42)], 3)
-    p.line('path', [(57, 42), (57, 48)], 2)                                        # the square down to the bar's deck
+    p.rect('plaza', 56, 42, 58, 46)                                                # the dock walk out to the bar
     p.line('path', [(19, 47), (24, 47)], 2)                                        # Moro & Tav'rin's step
     p.line('path', [(75, 66), (75, 70), (79, 74), (110, 74)], 3)
     p.line('path', [(80, 74), (72, 82), (52, 82), (46, 76), (34, 76)], 2)   # over the river to the meadows
@@ -50,7 +51,7 @@ def build():
     p.line('path', [(76, 50), (94, 50)], 2)                                        # to the allotments
     p.poly('plaza', [(66, 22), (84, 22), (88, 26), (88, 32), (84, 36), (66, 36), (62, 32), (62, 26)])   # the square
     p.rect('plaza', 66, 60, 76, 67)                                                # shuttle apron
-    p.rect('plaza', 49, 46, 58, 53)                                                # the bar's deck, where the streams meet
+    p.rect('plaza', 49, 46, 58, 53)                                                # the bar's dock, out on the pool where the streams meet
     # ---- buildings
     p.building(70, 15, 10, 5, '1 Meeting hall')
     p.building(49, 45, 6, 4, '2 Stream bar')

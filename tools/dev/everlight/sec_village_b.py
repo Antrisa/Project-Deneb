@@ -314,7 +314,7 @@ def shrubs():
                           sx * T, hy * T)
 
 
-def deck(canvas, box=(49, 46, 58, 53)):
+def deck(canvas, box=(49, 46, 58, 53), piles=False):
     """The bar's deck where the streams meet: boards running across, a dark joint every few, edged in darker wood."""
     x0, y0, x1, y1 = (v * T for v in box)
     a = np.array(canvas.convert('RGB')).astype(np.int16)
@@ -334,12 +334,20 @@ def deck(canvas, box=(49, 46, 58, 53)):
     edge = m & ~nd.binary_erosion(m, iterations=3)
     view[edge] = WOODS[1]
     a[y0:y1, x0:x1] = view
+    if piles:
+        # the dock stands on posts: their tops show in the water below its front edge, each with a dark wet line
+        for px in range(x0 + 6, x1 - 4, 2 * T):
+            if True:
+                a[y1:y1 + 9, px:px + 7] = WOODS[1]
+                a[y1:y1 + 9, px:px + 2] = WOODS[2]
+                a[y1 + 7:y1 + 9, px:px + 7] = (40, 52, 70)
     canvas.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA'))
 
 
 paint_square(canvas)
 square_details(canvas)
-deck(canvas)
+deck(canvas, piles=True)
+deck(canvas, box=(56, 42, 58, 46))
 street_edging(canvas)
 L = R.Layer()
 R.forest(L, cls, 11)

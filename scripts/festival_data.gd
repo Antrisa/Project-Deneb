@@ -116,7 +116,7 @@ const FESTIVALS := {
 		"news": "The Fishing Derby at Everlight Falls today, by Moro's stream bar, from 9:00 am.",
 		"props": [
 			["festival_bell", 56, 51, 1, 2, "The derby bell"],
-			["banner_pole", 46, 45, 1, 2, "Derby banner"],
+			["banner_pole", 54, 41, 1, 2, "Derby banner"],
 			["banner_pole", 62, 42, 1, 2, "Derby banner"],
 		],
 		"use": {"The derby bell": "bell"},
