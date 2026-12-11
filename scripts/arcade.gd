@@ -69,6 +69,7 @@ func set_theme(which: String) -> void:
 	for k in t:
 		set(k, Color(str(t[k])))
 	BRAND = str(BRANDS[which][0])
+	text_shadow = which == "fae"
 	SUB = str(BRANDS[which][1])
 
 # (the colours are vars, not consts, so the games read them as host.INK and so on)
@@ -253,9 +254,23 @@ func _advance(font: String, idx: int) -> int:
 
 
 # Text in one of the datapad's bitmap fonts: micro, label, body or strong.
+var text_shadow := false         # the fae look: light words get a dark drop shadow (set_theme)
+
+
 func txt(at: Vector2, s: String, font: String, col: Color) -> void:
 	var f: Dictionary = Pad.FONTS[font]
 	var atlas: Texture2D = CRISP[font] if CRISP.has(font) else Pad.TEXTURES["f_" + font]
+	# (Zachary, 10 Dec: "the text is still kinda hard to read everywhere"): in the fae look, light words sit on a
+	# one-pixel dark shadow, down and to the right, so they stand off the busy felt and the patterned panels
+	if text_shadow and col.get_luminance() > 0.35 and col.a > 0.5:
+		var sx := at.x
+		var sh := Color(0.03, 0.02, 0.07, 0.9 * col.a)
+		for i in s.length():
+			var si := clampi(s.unicode_at(i) - 32, 0, 94)
+			if si != 0:
+				var sa := Rect2((si % 16) * int(f.cw), floori(si / 16.0) * int(f.ch), int(f.cw), int(f.ch))
+				canvas.draw_texture_rect_region(atlas, Rect2(roundf(sx) + 1, roundf(at.y) + 1, int(f.cw), int(f.ch)), sa, sh)
+			sx += _advance(font, si)
 	var x := at.x
 	for i in s.length():
 		var idx := clampi(s.unicode_at(i) - 32, 0, 94)

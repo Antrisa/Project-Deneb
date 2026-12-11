@@ -73,7 +73,7 @@ PATRONS = {
     "weasel": "a weasel sitting up tall, facing you: tan fur, a white bib and chin, small ears, bright black eyes",
     "hobgoblin": "the face of a green hobgoblin with huge ears and small tusks, a purse of gold beside it (a Fae bargain: red ground)",
     "bowerbird": "a satin bowerbird, glossy blue-black, among the shiny trinkets it hoards: beads, a gold ring, glass chips",
-    "moonhare": "a pale silver hare's face, long ears, under a faceted crescent moon, soft moonlight",
+    # "moonhare": removed from the game for now (Zachary, 10 Dec); its stand-in art stays in art/arcade/patrons
     "echo": "a faceted silver-gold bell ringing, its sound drawn as nested pale-blue diamonds spreading out",
     "horn": "a curled hunting horn bound with gold bands and a red cord, a cold moon behind it (a Fae bargain: red ground)",
     "pool": "a still faceted pool in a ring of grey stones, a gold fae star above it and its pale reflection in the water",
@@ -127,12 +127,20 @@ DEALERS = {
     "spider": "the Weaver: dark violet hair, three red eyes on her brow, a black gown with a lilac collar, four extra thin arms behind her, no wings",
     "coin_hag": "the Hag: an old Fae in an olive hood, grey hair, a hooked nose, gold coins sewn at her collar, no wings",
     "changeling": "the Changeling: split down the middle, one half white-haired and pale in a white coat, the other half black-haired and blue-skinned in a black coat, one pale wing and one dark",
+    # the final boss, both phases (Zachary, 10 Dec): light skin but not pale (no deep brown), copper hair (not blonde),
+    # a flower crown, bright spring clothes, one blue eye and one purple eye. Then the Shadow Queen: the same woman,
+    # the same pose, purple and furious. The game swaps the two in place and draws gold cracks on her face, so the
+    # head must sit where the stand-in's does.
+    "queen": "Queen Aurelith, the Gilded Queen, the final boss: light warm skin (not pale, not dark), long copper-red hair, a crown of spring flowers (pink, white, yellow) woven with gold, a bright spring-green gown with pink trim and a gold collar, one blue eye and one purple eye, gold-tipped butterfly wings, a sweet, too-perfect smile like a porcelain mask",
+    "shadow_queen": "Queen Aurelith as the Shadow Queen, her mask shed: EXACTLY the same woman, pose and size as the Gilded Queen, but now in deep purples and black, the flower crown withered into black thorns, hair dark violet and lifting like smoke, skin dusky lilac, eyes burning (one blue, one purple), wings torn and smoky, a furious scowl",
 }
 WAGERS = {
     "pair": "two identical playing cards side by side",
     "court": "two playing cards with the same court mark, a leaf",
     "shadow": "one shadow-dark playing card among ivory ones",
     "bust": "a dealer's hand of cards scattered, gone over, with a small burst behind it",
+    "royal": "two face cards side by side, each with a small gold crown above it",
+    "long": "a long fan of five or six playing cards spread in one hand",
 }
 
 
@@ -253,9 +261,29 @@ def readme(T):
     for t in T:
         batches.setdefault(t[1], []).append(t[0])
     rows = "\n".join("| %s | %d |" % (b, len(names)) for b, names in sorted(batches.items()))
-    return """# Glimmerjack: ChatGPT art handoff (9 Dec 2026, title screen and two-faced courts added 10 Dec)
+    return """# Glimmerjack: ChatGPT art handoff (9 Dec 2026; title and two-faced courts 10 Dec; the Queen, new items and the rules 11 Dec)
 
 Zachary: "art needs some work" (the playing cards, the patron pictures, the spell and shop tiles), and on 10 Dec: "make a handoff for intro and rest of game art".
+
+## The rules (for every picture)
+
+These are Zachary's rules for the whole game. Check every picture against them before saving it.
+
+1. **No circles, no curves.** Every round thing is faceted with straight and 45-degree edges: coins are diamonds or short stacks, chips are eight-sided, eyes are small squares, moons are faceted crescents.
+2. **Stardew-style shading, not flat.** Three or four tones for each colour, lit from the top left, a dark outline round the subject. Round things (toadstools, heads, bells) must read as 3D.
+3. **Only the palette's colours** (`palette/gloaming_palette.png`). The import snaps colours to it, but a picture drawn in the palette survives that far better.
+4. **No text** of any kind, no letters, numbers, signature or frame. The one exception is the GLIMMERJACK logo. Fae runes as decoration are welcome, and they should be real Ogham (the old Irish tree letters), like the title's sigil, never made-up letters.
+5. **Readable when tiny.** A patron portrait shows 30 pixels wide and a court end about 24 x 20. One bold subject, nothing important in fine detail.
+6. **The setting:** a Fae casino in a twilight forest, with deep purples, fairy gold and lantern light. Spring, Summer, Autumn and Winter are the four courts (the suits). 3 and 7 are fae numbers, a nice touch where a number of things shows (three stars, seven petals).
+7. **Faces of the Fair Folk:** long pointed ears on every Fae. A dealer's look matches their trick (the Thorn Queen's thorns, the Moth Queen's moth wings, the Piper's pipes).
+8. **Courts are two-faced:** a Fae at the top end, and at the bottom a Fool (knaves), a Witch (queens) or a Goblin (kings).
+9. **Same pose across a pair.** Queen Aurelith and the Shadow Queen must match in pose, size and head position, because the game swaps one for the other in place.
+10. **One picture per chat batch, a new chat per batch,** so the style doesn't drift. If a picture breaks a rule, say which one in a line and ask again.
+
+New on 11 Dec:
+- **The final boss:** `dealer_queen` (Queen Aurelith, the Gilded Queen) and `dealer_shadow_queen` (the Shadow Queen), in batch G. The game draws her cracks, the burst between them, her petals and her smoke.
+- **New patrons:** Bowerbird, Echo Bell, Hunt Horn, Reflecting Pool and the Fetch. **New spells:** Switch, Hush and Goldleaf. **New charms:** Fairy Ring, Royal Jelly, Gold Seal, Four-Leaf, Silver Thread and Bloom. **New wagers:** Two Crowns and Long Hand.
+- The game draws the chip mountain, the shoe counter, the Grimoire's pages and the card effects (clover, silver edge, bloom) itself, so they aren't in this pack.
 
 New on 10 Dec:
 - **Batch H, the title screen:** the two ends of the Fae-and-Fool title card, the GLIMMERJACK logo, and the scene in layers (sky, the hollow hill, far trees, near trees). The game animates them: the camera pushes in, the cards fly out of the hill's door, the logo drops in on the beat.
