@@ -357,6 +357,15 @@ const CHARM_SLOTS := 2
 var moon_run := 0               # the Moon Hare: wins in a row
 var pool_at := -1               # the Reflecting Pool: the dealers beaten when it came to you
 var held: Array = []
+# The shoe (Zachary, 10 Dec: "in black jack they kinda make a big thing about stopping, doing a reshuffle and a cut";
+# "I don't want card counting to be too OP ... if you are really smart you could actually count the cards"). Your deck
+# is shuffled and cut when a dealer sits down, and what you play stays out until the next one (or until the cut card
+# comes up: under CUT_AT cards left, she reshuffles before the deal). The table shows how many cards are left and
+# how many special ones, never which.
+const CUT_AT := 12
+var shuffle_at := -10.0         # clock when she last shuffled and cut (the riffle on the table)
+var deck_view := false          # your whole deck laid out (click DECK in the side panel)
+var fp_depth := 0               # free play: how many dealers past the Queen
 # Packs and rewards as a spectacle (Zachary, 10 Dec: "opening packs from rewards or store should be a spectacle like
 # balatro with sounds to match"): the pack shakes, glows and bursts; the cards fly out and turn over one by one.
 const PACK_BURST := 0.6
@@ -522,6 +531,10 @@ func _fresh_run() -> void:
 	games_won = 0
 	held.clear()
 	armed = -1
+	fp_depth = 0
+	deck_view = false
+	pile.clear()
+	house.clear()
 	moon_run = 0
 	pool_at = -1
 	games_played = 0
@@ -701,6 +714,8 @@ func _uses(id: String) -> int:
 
 func _begin_round() -> void:
 	gold_round = false
+	if house_broken:
+		fp_depth += 1
 	if has("fetch") and not held.is_empty():
 		var last := str(held[held.size() - 1]["id"])
 		for k in _n("fetch"):
@@ -735,7 +750,7 @@ func _begin_round() -> void:
 		if round_no >= 6:
 			n = 1
 		if round_no >= RUN_LEN or house_broken:
-			n = 2
+			n = 2 + (fp_depth / 2 if house_broken else 0)   # free play: one more borrowed trick every second dealer
 			crowned = true
 		var pool: Array = []
 		for id in TRICK_SHORT:
@@ -749,6 +764,8 @@ func _begin_round() -> void:
 		dealer_stack = int(dealer_stack * 1.5)
 	for k in _n("horn"):
 		dealer_stack = int(dealer_stack * 1.5)  # the Hunt Horn's price: every dealer's purse half again
+	if house_broken and fp_depth > 0:
+		dealer_stack = int(dealer_stack * pow(1.6, fp_depth))
 	queen_full = dealer_stack
 	bar_ghost = dealer_stack
 	stack_seen = dealer_stack
@@ -777,6 +794,7 @@ func _begin_round() -> void:
 		gold += 3 * _n("pixie")
 		_chimes(["pixie"], 1.2)
 	host.sfx("gt_arrive", 1.0, -2.0)    # a new dealer sits down: a rush, a harp, a gong (10 Dec)
+	_shuffle_shoe()                      # she shuffles and cuts a fresh shoe
 	_to_bet()
 	_talk("sit")
 
@@ -818,6 +836,8 @@ func _bets() -> Array:
 	var u: int = round_no * (2 if _trick("piper") else 1)
 	if dealer == "queen":
 		u = round_no + queen_games       # the stakes rise every game at the final table
+	if house_broken and fp_depth > 0:
+		u = ceili(u * pow(1.4, fp_depth))  # free play: the stakes climb every dealer (Zachary: "exponentially harder")
 	return [u, u * 2, u * 3]
 
 
@@ -855,18 +875,11 @@ func _bet(i: int) -> void:
 
 
 func _deal() -> void:
-	pile = deck.duplicate(true)
-	pile.shuffle()
-	host.sfx("gt_shuffle", rng.randf_range(0.95, 1.05), -5.0)
-	house.clear()
-	for suit in 4:
-		for rank in range(1, 14):
-			house.append(_card(rank, suit))
-	if dealer == "queen":
-		pile.append(_name_card())        # your name, in your deck and hers
-		pile.shuffle()
-		house.append(_name_card())
-	house.shuffle()
+	if pile.size() < CUT_AT or house.size() < CUT_AT:
+		_shuffle_shoe()
+		message = "The cut card: she reshuffles."
+	else:
+		host.sfx("gt_card", 0.9, -8.0)
 	hidden = true
 	born.clear()
 	flip_at = -10.0
@@ -902,6 +915,36 @@ func _deal() -> void:
 	if _trick("changeling"):
 		queue.append([0.4, "swap"])
 	queue.append([0.2, "check"])
+
+
+# A fresh shoe: your whole deck shuffled and cut, and her own deck the same (your name goes in both at the final table).
+func _shuffle_shoe() -> void:
+	pile = deck.duplicate(true)
+	house.clear()
+	for suit in 4:
+		for rank in range(1, 14):
+			house.append(_card(rank, suit))
+	if dealer == "queen":
+		pile.append(_name_card())        # your name, in your deck and hers
+		house.append(_name_card())
+	pile.shuffle()
+	house.shuffle()
+	shuffle_at = clock
+	host.sfx("gt_shuffle", 0.95, -3.0)
+	sounds_due.append([0.45, "gt_shuffle", 1.1, -4.0])
+	sounds_due.append([0.95, "gt_flip", 0.8, -3.0])      # the cut
+
+
+# A change to a card in your deck reaches its copy waiting in the shoe (or takes it out, if it's gone from the deck).
+func _pile_sync(id: int) -> void:
+	for k in pile.size():
+		if int(pile[k]["id"]) == id:
+			var twin = _twin(pile[k])
+			if twin == null:
+				pile.remove_at(k)
+			else:
+				pile[k] = (twin as Dictionary).duplicate(true)
+			return
 
 
 func _draw_mine() -> void:
@@ -3045,6 +3088,7 @@ func _pick(i: int) -> void:
 					break
 		_: c["suit"] = pick_kind.substr(3).to_int()
 	host.sfx("gt_glamour", 0.8 if pick_kind == "shadow" or pick_kind == "banish" else 1.0, -3.0)
+	_pile_sync(int(c["id"]))
 	_resume()
 
 
@@ -3894,6 +3938,8 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 
 func update(delta: float) -> void:
 	clock += delta
+	if deck_view:
+		return                           # (the table waits while you look through your deck)
 	if dealer == "queen" or phase == "dying" or not qfx.is_empty():
 		_queen_tick(delta)
 	if dealer == "queen":
@@ -3949,6 +3995,13 @@ func press(id: String) -> void:
 			_deck_pick(id.substr(5).to_int())
 		elif id == "deck_go":
 			_deck_go()
+		return
+	if deck_view:
+		deck_view = false
+		return
+	if id == "deckview":
+		deck_view = true
+		host.sfx("gt_shuffle", 1.2, -8.0)
 		return
 	if id.begins_with("held/") and dice_wait.is_empty():
 		_held_press(id.substr(5).to_int())
@@ -4128,6 +4181,9 @@ func press_sound(id: String) -> String:
 
 
 func click() -> void:
+	if deck_view:
+		deck_view = false
+		return
 	if phase == "title":
 		_title_go()
 		return
@@ -4144,6 +4200,9 @@ func cancel() -> void:
 
 
 func key(code: int) -> void:
+	if deck_view:
+		deck_view = false
+		return
 	if not dice_wait.is_empty():
 		if code >= KEY_1 and code <= KEY_3:
 			press("die/%d" % (code - KEY_1))
@@ -4290,7 +4349,7 @@ func draw(area: Rect2) -> void:
 		for b in borrowed:
 			also += ("BORROWED: " if also == "" else "  +  ") + str(TRICK_SHORT[b])
 		cv.draw_rect(Rect2(felt.position, Vector2(felt.size.x, (27 if trick != "" else 15) + (11 if also != "" else 0))), Color(0.04, 0.03, 0.09, 0.72))
-		var who := "DEALER %d   GAME %d OF %d   %s%s" % [round_no, game_no, GAMES, _name().to_upper(), "   FREE PLAY" if house_broken else ""]
+		var who := "DEALER %d   GAME %d OF %d   %s%s" % [round_no, game_no, GAMES, _name().to_upper(), ("   FREE PLAY %d" % fp_depth) if house_broken else ""]
 		host.txt(Vector2(felt.position.x + 8, felt.position.y + 1), who, "micro", host.GOLD if trick != "" else host.SCREEN_TEXT)
 		var stack := "HER GOLD %d" % roundi(stack_shown)
 		host.txt(Vector2(felt.end.x - 8 - host.width(stack, "micro"), felt.position.y + 1), stack, "micro", host.GOLD)
@@ -4435,6 +4494,10 @@ func draw(area: Rect2) -> void:
 	if tip != "":
 		host.wrap(Vector2(panel.position.x + 9, panel.end.y - 86), side - 50, tip, "label", host.INK, 12.0)
 	_draw_fx()
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+		_draw_shoe(felt)
+	if deck_view:
+		_draw_deck_view(felt)
 	_draw_carried()
 
 
@@ -4867,7 +4930,12 @@ func _draw_side(p: Rect2) -> void:
 		if bool(c["neg"]): negs += 1
 		if bool(c["star"]) or c.has("opts") or bool(c.get("die", false)): stars += 1
 		if bool(c["gilt"]): gilts += 1
-	host.txt(Vector2(x, y), "DECK %d CARDS" % deck.size(), "micro", host.MUTED)
+	var deck_r := Rect2(x - 2, y - 2, p.size.x - 14, 22)
+	host.hits.append(["deckview", deck_r, true])
+	if host.hover == "deckview":
+		host.canvas.draw_rect(deck_r, host.PANEL_HOVER)
+		tip = "See your whole deck."
+	host.txt(Vector2(x, y), "DECK %d CARDS  (VIEW)" % deck.size(), "micro", host.TEAL if host.hover == "deckview" else host.MUTED)
 	host.txt(Vector2(x, y + 10), "SHADOW %d  TRICK %d  GILT %d" % [negs, stars, gilts], "micro", host.MUTED)
 	y += 24
 	host.canvas.draw_rect(Rect2(x, y, p.size.x - 18, 1), host.RULE)
@@ -5188,6 +5256,103 @@ func _draw_pack_burst(mid: Vector2, t: float) -> void:
 		var b := 1.0 - (t - PACK_BURST) / 0.25
 		var r := 40.0 + 200.0 * (1.0 - b)
 		cv.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -r), mid + Vector2(r * 1.3, 0), mid + Vector2(0, r), mid + Vector2(-r * 1.3, 0)]), Color(1, 1, 1, 0.6 * b))
+
+
+# The shoe on the table: how many cards are left and how many of each special kind, and the shuffle when she cuts.
+func _shoe_kinds(cards: Array) -> Array:
+	var counts := {"shadow": 0, "gilt": 0, "trick": 0, "lucky": 0, "silver": 0, "bloom": 0}
+	for c in cards:
+		if bool(c["neg"]): counts["shadow"] += 1
+		if bool(c["gilt"]): counts["gilt"] += 1
+		if bool(c["star"]) or bool(c.get("die", false)) or c.has("opts"): counts["trick"] += 1
+		if bool(c.get("clover", false)): counts["lucky"] += 1
+		if bool(c.get("silver", false)): counts["silver"] += 1
+		if int(c.get("bloom", 0)) > 0: counts["bloom"] += 1
+	var out: Array = []
+	for k in counts:
+		if int(counts[k]) > 0:
+			out.append([k, int(counts[k])])
+	return out
+
+
+const KIND_COL := {"shadow": "#b995e8", "gilt": "#ffd75a", "trick": "#8fd0ff", "lucky": "#5fd06a", "silver": "#d8e4f8", "bloom": "#ff8ac8"}
+
+
+func _draw_shoe(felt: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	var t := clock - shuffle_at
+	if t < 1.3:
+		# she riffles the two halves together, then cuts: backs falling in from both sides, then the stack splits and swaps
+		var c := Vector2(felt.get_center().x, felt.position.y + 150)
+		var n := 10
+		for k in n:
+			var side := -1.0 if k % 2 == 0 else 1.0
+			var land := clampf((t - 0.05 * k) / 0.25, 0.0, 1.0)
+			var e := 1.0 - (1.0 - land) * (1.0 - land)
+			var at := c + Vector2(side * 40.0 * (1.0 - e), -k * 0.8 - 20.0 * sin(e * PI) * (1.0 - e))
+			_draw_back(Rect2(at - Vector2(15, 21), Vector2(30, 42)), Color(1, 1, 1, clampf(t * 4.0, 0.0, 1.0)))
+		if t > 0.8:
+			var cut := clampf((t - 0.8) / 0.4, 0.0, 1.0)
+			var lift := Vector2(36.0 * sin(cut * PI), -10.0 * sin(cut * PI))
+			_draw_back(Rect2(c + lift - Vector2(15, 29), Vector2(30, 42)), Color("#ffe0a0"))
+		return
+	var s := _shoe_at()
+	# under the shoe, on a dark plate: cards left (red once the cut card is close), then each special kind still in it
+	var kinds := _shoe_kinds(pile)
+	var num := str(pile.size())
+	var w: float = host.width(num, "micro") + 4.0
+	for kv in kinds:
+		w += 13.0 + host.width(str(kv[1]), "micro")
+	var x: float = s.x + 2 - w / 2.0
+	cv.draw_colored_polygon(host.cut_rect(Rect2(x - 4, s.y + 14, w + 6, 13), 2), Color(0.05, 0.04, 0.1, 0.8))
+	host.txt(Vector2(x, s.y + 16), num, "micro", host.RED if pile.size() < CUT_AT else host.SCREEN_TEXT)
+	x += host.width(num, "micro") + 4.0
+	for kv in kinds:
+		var col := Color(str(KIND_COL[kv[0]]))
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(x + 3, s.y + 17), Vector2(x + 6, s.y + 20), Vector2(x + 3, s.y + 23), Vector2(x, s.y + 20)]), col)
+		host.txt(Vector2(x + 8, s.y + 16), str(kv[1]), "micro", col)
+		x += 13.0 + host.width(str(kv[1]), "micro")
+	var r := Rect2(s.x - 22, s.y - 12, 48, 40)
+	host.hits.append(["shoe_tip", r, false])
+	if r.has_point(cv.get_local_mouse_position()):
+		var words: Array = []
+		for kv in _shoe_kinds(pile):
+			words.append("%d %s" % [kv[1], kv[0]])
+		tip = "Your shoe: %d cards left%s. Played cards stay out until the next dealer shuffles, or the cut card comes up." % [pile.size(), (" (" + ", ".join(PackedStringArray(words)) + ")") if not words.is_empty() else ""]
+
+
+# Your whole deck, laid out by court and rank (not which are still in the shoe: count those yourself).
+func _draw_deck_view(felt: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	host.hits.clear()
+	host.hits.append(["deckview_close", Rect2(Vector2.ZERO, Vector2(2000, 2000)), true])
+	cv.draw_rect(felt.grow(2), Color(0.04, 0.03, 0.09, 0.94))
+	host.txt_c(felt.get_center().x, felt.position.y + 6, "YOUR DECK  %d CARDS" % deck.size(), "strong", host.GOLD)
+	var sorted: Array = deck.duplicate()
+	sorted.sort_custom(func(a, b): return [int(a["suit"]), int(a["rank"])] < [int(b["suit"]), int(b["rank"])])
+	var rows := {}
+	for c in sorted:
+		var key := int(c["suit"])
+		if not rows.has(key):
+			rows[key] = []
+		rows[key].append(c)
+	var sc := 0.62
+	var y := felt.position.y + 26
+	for key in rows:
+		var row: Array = rows[key]
+		var step := minf(30.0 * sc + 2.0, (felt.size.x - 30.0) / maxf(1.0, row.size()))
+		var x0 := felt.position.x + 14
+		for i in row.size():
+			cv.draw_set_transform(Vector2(x0 + i * step, y), 0.0, Vector2(sc, sc))
+			_draw_card(row[i], Vector2.ZERO)
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		y += 42.0 * sc + 6.0
+	var x := felt.position.x + 14
+	for kv in _shoe_kinds(deck):
+		var col := Color(str(KIND_COL[kv[0]]))
+		host.txt(Vector2(x, felt.end.y - 22), "%s %d" % [str(kv[0]).to_upper(), kv[1]], "micro", col)
+		x += host.width("%s %d" % [str(kv[0]).to_upper(), kv[1]], "micro") + 12
+	host.txt_c(felt.get_center().x, felt.end.y - 10, "CLICK ANYWHERE TO GO BACK", "micro", host.MUTED)
 
 
 # The deck screen: the five decks face down, the locked ones dark, the picked one lifted with its tale below.
