@@ -2158,16 +2158,19 @@ func _draw_title(area: Rect2) -> void:
 		_draw_hill(hx, hill_y)
 	var door := minf(1.0, (0.5 + 0.5 * build) * dawn + 0.4 * after + door_open)
 	var dw := 4.0 + 5.0 * door_open
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
-		Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color("#2a1030"))
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - dw, hill_y - 18), Vector2(hx, hill_y - 18 - dw * 1.5), Vector2(hx + dw, hill_y - 18),
-		Vector2(hx + dw, hill_y - 6), Vector2(hx - dw, hill_y - 6)]).slice(0, 5) if door_open > 0.0 else PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
-		Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color(1.0, 0.78, 0.4, door))
+	var drawn_door := hill_tex == null          # the painted hill has its own door (Zachary, 11 Dec: the drawn one didn't match)
+	if drawn_door:
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
+			Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color("#2a1030"))
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - dw, hill_y - 18), Vector2(hx, hill_y - 18 - dw * 1.5), Vector2(hx + dw, hill_y - 18),
+			Vector2(hx + dw, hill_y - 6), Vector2(hx - dw, hill_y - 6)]).slice(0, 5) if door_open > 0.0 else PackedVector2Array([Vector2(hx - 4, hill_y - 18), Vector2(hx, hill_y - 24), Vector2(hx + 4, hill_y - 18),
+			Vector2(hx + 4, hill_y - 6), Vector2(hx - 4, hill_y - 6)]), Color(1.0, 0.78, 0.4, door))
 	if door_open > 0.0:
 		# light spilling out of the open door, up across the sky
 		cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - dw, hill_y - 16), Vector2(hx + dw, hill_y - 16), Vector2(hx + 40, hill_y - 170), Vector2(hx - 70, hill_y - 170)]),
 			Color(1.0, 0.82, 0.5, 0.07 * door_open))
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 10, hill_y - 6), Vector2(hx + 10, hill_y - 6), Vector2(hx + 22, hill_y + 4), Vector2(hx - 22, hill_y + 4)]), Color(1.0, 0.78, 0.4, door * 0.25))
+	if drawn_door:
+		cv.draw_colored_polygon(PackedVector2Array([Vector2(hx - 10, hill_y - 6), Vector2(hx + 10, hill_y - 6), Vector2(hx + 22, hill_y + 4), Vector2(hx - 22, hill_y + 4)]), Color(1.0, 0.78, 0.4, door * 0.25))
 	for wnd in ([] if hill_tex != null else [Vector2(-34, -30), Vector2(26, -36), Vector2(52, -22)]):
 		var fl := 0.6 + 0.4 * sin(t * 2.3 + wnd.x)
 		cv.draw_rect(Rect2(hx + wnd.x, hill_y + wnd.y, 2, 3), Color(1.0, 0.85, 0.5, door * fl))
