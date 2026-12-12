@@ -25,6 +25,7 @@ extends RefCounted
 const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
+const TableButtons := preload("res://art/arcade/controls/table_buttons.gd")
 const FeltFX := preload("res://art/arcade/felt_fx/felt.gd")
 const HandPayout := preload("res://art/arcade/felt_fx/payout.gd")
 const DealRoute := preload("res://art/arcade/felt_fx/deal_route.gd")
@@ -5633,35 +5634,28 @@ func draw(area: Rect2) -> void:
 	if phase == "turn":
 		var can_hit: bool = not doubled and _my_total() <= _limit()
 		# (the keys, H S D P, are in the bar along the top; the buttons leave them off to make room for the patrons)
-		host.button("hit", Rect2(bx, by, 40, 20), "Hit", can_hit, can_hit)
-		host.button("stand", Rect2(bx + 43, by, 62, 20), "End turn", not can_hit)
-		host.button("double", Rect2(bx + 108, by, 54, 20), "Double", false, _can_double())
-		host.button("split", Rect2(bx + 165, by, 44, 20), "Split", false, _can_split())
+		TableButtons.draw(host, clock, "hit", Rect2(bx, by, 40, 20), "Hit", can_hit, can_hit)
+		TableButtons.draw(host, clock, "stand", Rect2(bx + 43, by, 62, 20), "End turn", not can_hit)
+		TableButtons.draw(host, clock, "double", Rect2(bx + 108, by, 54, 20), "Double", false, _can_double())
+		TableButtons.draw(host, clock, "split", Rect2(bx + 165, by, 44, 20), "Split", false, _can_split())
 	elif phase == "insure":
-		host.button("insure/1", Rect2(bx, by, 96, 20), "Insure  %d   Y" % _insure_cost(), true)
-		host.button("insure/0", Rect2(bx + 100, by, 86, 20), "No thanks  N")
+		TableButtons.draw(host, clock, "insure/1", Rect2(bx, by, 96, 20), "Insure  %d   Y" % _insure_cost(), true)
+		TableButtons.draw(host, clock, "insure/0", Rect2(bx + 100, by, 86, 20), "No thanks  N")
 	elif phase == "result":
-		host.button("next", Rect2(bx, by, 100, 20), "Next", true)
+		TableButtons.draw(host, clock, "next", Rect2(bx, by, 100, 20), "Next", true)
 	elif phase == "bet":
 		var bets: Array = _bets()
 		var words := ["Low", "Bet", "High"]
 		for i in 3:
 			var available := gold - _selected_wager_fee()
 			var can := available > 0 and (i == 0 or available >= int(bets[i]))
-			host.button("bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), available) if i == 0 else int(bets[i])], i == 1 and can, can)
+			TableButtons.draw(host, clock, "bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), available) if i == 0 else int(bets[i])], i == 1 and can, can)
 		# your wagers, above the bets: click one to put it on (or take it off) for this game
 		for i in wagers.size():
 			var w: String = wagers[i]
 			var wid := "wager/" + w
 			var wr := Rect2(bx + i * 103, by - 24, 100, 20)
-			host.button(wid, wr, "   %s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
-			# a marker that shows on or off whatever the mouse is doing (a hovered button lights up like a picked one,
-			# so taking a wager off looked as if it hadn't worked: Zachary, 9 Dec, "you cannot disselct side bets")
-			var m := Vector2(wr.position.x + 9, wr.get_center().y)
-			var gem := PackedVector2Array([m + Vector2(0, -5), m + Vector2(5, 0), m + Vector2(0, 5), m + Vector2(-5, 0)])
-			cv.draw_colored_polygon(gem, Color("#150f24"))
-			if wager_on == w:
-				cv.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -3), m + Vector2(3, 0), m + Vector2(0, 3), m + Vector2(-3, 0)]), Color("#f0cc60"))
+			TableButtons.draw(host, clock, wid, wr, "%s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
 			if host.hover == wid:
 				tip = "Side bet, %s. %s Pays %d times its cost. Click to turn it %s." % ["ON" if wager_on == w else "off", WAGERS[w][1], _wager_pays(w), "off" if wager_on == w else "on"]
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
@@ -5674,7 +5668,7 @@ func draw(area: Rect2) -> void:
 			_dim(felt, "SHADOW SEAL", "CLICK ONE OF YOUR SPELLS OR PATRONS TO TURN IT DARK")
 			host.txt_c(felt.get_center().x, felt.position.y + 90, "A dark spell or patron takes up no slot.", "label", host.SCREEN_TEXT)
 			host.txt_c(felt.get_center().x, felt.position.y + 106, "That leaves room for one more.", "label", host.SCREEN_TEXT)
-			host.button("skip", Rect2(felt.get_center().x - 40, felt.position.y + 214, 80, 20), "Skip")
+			TableButtons.draw(host, clock, "skip", Rect2(felt.get_center().x - 40, felt.position.y + 214, 80, 20), "Skip")
 		"sweep": _draw_choices(felt, "%s IS OUT OF GOLD!" % _name().to_upper(), "+%d GOLD, AND A FREE PACK. A STRONGER DEALER IS ON THE WAY." % sweep_gold,
 			["pack/charm", "pack/patron", "pack/spell"], "sweep", "Open it", false, false)
 		"swap": _draw_choices(felt, "YOUR SPELL SLOTS ARE FULL", "REPLACE ONE WITH %s, OR KEEP YOURS" % str(SPELLS[swap_new][0]).to_upper(), _spell_list(), "swap", "Replace", true, true)
@@ -5756,7 +5750,7 @@ func _draw_dice(felt: Rect2) -> void:
 		host.txt_c(r.get_center().x, r.end.y - 40, "COUNTS AS %d   YOUR TOTAL %d" % [picked, _my_total()], "micro", host.GOLD)
 	else:
 		c.erase("pick")
-	host.button("die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked > 0)
+	TableButtons.draw(host, clock, "die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked > 0)
 
 
 # Even Steven or Odd Todd: its three numbers; click one and confirm.
@@ -5785,7 +5779,7 @@ func _draw_numbers(felt: Rect2, c: Dictionary) -> void:
 		host.txt_c(r.get_center().x, r.end.y - 40, "YOUR TOTAL %d" % _my_total(), "micro", host.GOLD)
 	else:
 		c.erase("pick")
-	host.button("die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked != 0)
+	TableButtons.draw(host, clock, "die_ok", Rect2(r.get_center().x - 45, r.end.y - 26, 90, 20), "Confirm", true, picked != 0)
 
 
 func _tag(at: Vector2, s: String, col: Color) -> void:
@@ -6368,7 +6362,7 @@ func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, 
 			host.wrap(Vector2(r.position.x + 7, y + 3), inner, desc, "label", host.MUTED, 12.0)
 	if host.hover == btn_id or r.has_point(cv.get_local_mouse_position()):
 		tip = "%s: %s" % [d[1], d[2]]     # (anywhere on the tile, not just its button)
-	host.button(btn_id, Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20), btn, lit, can)
+	TableButtons.draw(host, clock, btn_id, Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20), btn, lit, can)
 
 
 func _sample(rank: int, suit: int, neg: bool = false, gilt: bool = false) -> Dictionary:
@@ -6633,7 +6627,7 @@ func _draw_book(felt: Rect2) -> void:
 		for id in _book_ids(kind):
 			if _seen("%s/%s" % [kind, id]):
 				found += 1
-		host.button("book_tab/%d" % i, Rect2(tx + i * (tw + 4), felt.position.y + 48, tw, 18), "%s %d" % [str(BOOK_TABS[i][0]).capitalize(), found], i == book_tab)
+		TableButtons.draw(host, clock, "book_tab/%d" % i, Rect2(tx + i * (tw + 4), felt.position.y + 48, tw, 18), "%s %d" % [str(BOOK_TABS[i][0]).capitalize(), found], i == book_tab)
 	var kind := str(BOOK_TABS[book_tab][1])
 	var ids := _book_ids(kind)
 	var hover_o := ""
@@ -6685,7 +6679,7 @@ func _draw_book(felt: Rect2) -> void:
 	else:
 		host.txt(plate.position + Vector2(8, 3), str(d[1]).to_upper(), "micro", host.GOLD)
 		host.wrap(plate.position + Vector2(8, 13), pw - 16, str(d[2]), "label", host.SCREEN_TEXT, 12.0)
-	host.button("book_close", Rect2(felt.get_center().x - 50, felt.position.y + 227, 100, 20), "Back", true)
+	TableButtons.draw(host, clock, "book_close", Rect2(felt.get_center().x - 50, felt.position.y + 227, 100, 20), "Back", true)
 
 
 # A bargain, the Reflecting Pool or anything from a mega pack: it gets a little extra shine as it turns over.
@@ -6743,7 +6737,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	if list.is_empty():
 		host.txt_c(felt.get_center().x, felt.position.y + 110, "Nothing left to offer.", "label", host.SCREEN_TEXT)
 	if skip:
-		host.button("skip", Rect2(felt.get_center().x - 50, felt.position.y + 45 + th + 3, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
+		TableButtons.draw(host, clock, "skip", Rect2(felt.get_center().x - 50, felt.position.y + 45 + th + 3, 100, 20), "Keep mine" if prefix == "swap" else "Skip")
 
 
 # The pack itself before it bursts: it shakes harder and glows brighter, then a white burst.
@@ -6958,8 +6952,8 @@ func _draw_decks(felt: Rect2) -> void:
 		elif picked:
 			host.txt_c(r.get_center().x, r.end.y - 13, "PICKED", "micro", Color("#f0cc60"))
 	host.wrap(Vector2(felt.position.x + 24, felt.position.y + 172), felt.size.x - 48, str(DECKS[show][0]) + ". " + str(DECKS[show][1]), "label", host.SCREEN_TEXT, 12.0)
-	host.button("deck_go", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "Play", true)
-	host.button("book", Rect2(felt.end.x - 12 - 100, felt.position.y + 214, 100, 20), "Grimoire  %d/%d" % [_book_found(), _book_total()])
+	TableButtons.draw(host, clock, "deck_go", Rect2(felt.get_center().x - 50, felt.position.y + 214, 100, 20), "New Game", true)
+	TableButtons.draw(host, clock, "book", Rect2(felt.end.x - 12 - 100, felt.position.y + 214, 100, 20), "Grimoire  %d/%d" % [_book_found(), _book_total()])
 
 
 # The cracks in the Gilded Queen's face: gold seams, more of them as her purse falls, and bits gone. In the
@@ -7071,8 +7065,8 @@ func _draw_pick(felt: Rect2) -> void:
 		var c: Dictionary = pick_cards[i]
 		if not bool(c["star"]):
 			host.txt_c(at.x + 15, at.y + 46, str(COURTS[int(c["suit"])]).to_upper(), "micro", host.SCREEN_TEXT)
-		host.button("pick/%d" % i, Rect2(at.x - 5, at.y + 62, 40, 18), "%d" % (i + 1), host.hover == "pick/%d" % i)
-	host.button("skip", Rect2(felt.get_center().x - 40, felt.position.y + 214, 80, 20), "Skip")
+		TableButtons.draw(host, clock, "pick/%d" % i, Rect2(at.x - 5, at.y + 62, 40, 18), "%d" % (i + 1), host.hover == "pick/%d" % i)
+	TableButtons.draw(host, clock, "skip", Rect2(felt.get_center().x - 40, felt.position.y + 214, 80, 20), "Skip")
 
 
 func _draw_shop(felt: Rect2) -> void:
@@ -7090,11 +7084,11 @@ func _draw_shop(felt: Rect2) -> void:
 		_tile(r, i + 1, "%s/%s" % [item["kind"], item["id"]], "buy/%d" % i, "Buy  %d" % int(item["price"]), _can_buy(item), false)
 	var y := felt.position.y + 214
 	var x := felt.position.x + 12
-	host.button("reroll", Rect2(x, y, 80, 20), "Reroll  free" if _reroll_price() == 0 else "Reroll  %d" % _reroll_price(), false, gold >= _reroll_price())
+	TableButtons.draw(host, clock, "reroll", Rect2(x, y, 80, 20), "Reroll  free" if _reroll_price() == 0 else "Reroll  %d" % _reroll_price(), false, gold >= _reroll_price())
 	if sell_what.begins_with("seat/") and sell_what.substr(5).to_int() < patrons.size():
-		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_what.substr(5).to_int()]][0], _sell_price(str(patrons[sell_what.substr(5).to_int()]))])
+		TableButtons.draw(host, clock, "sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [PATRONS[patrons[sell_what.substr(5).to_int()]][0], _sell_price(str(patrons[sell_what.substr(5).to_int()]))])
 	elif sell_what.begins_with("spell/") and spells.has(sell_what.substr(6)):
-		host.button("sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [SPELLS[sell_what.substr(6)][0], SELL_SPELL])
+		TableButtons.draw(host, clock, "sell", Rect2(x + 86, y, 170, 20), "Sell %s  +%d" % [SPELLS[sell_what.substr(6)][0], SELL_SPELL])
 	else:
 		host.txt(Vector2(x + 90, y + 4), "CLICK A PATRON OR A SPELL TO SELL IT", "micro", host.SCREEN_TEXT)
 	if dealer == "sorrel" and not host.best.has("cards_tip_market_done"):
@@ -7103,7 +7097,7 @@ func _draw_shop(felt: Rect2) -> void:
 		var note := Rect2(felt.position.x + 12, y + 28, nw, 12.0 * host.lines(nw - 12, MARKET_LESSON, "label") + 10)
 		host.canvas.draw_colored_polygon(host.cut_rect(note, 3), Color(1.0, 0.96, 0.86, 0.95))
 		host.wrap(note.position + Vector2(6, 5), note.size.x - 12, MARKET_LESSON, "label", Color(0.16, 0.11, 0.24), 12.0)
-	host.button("leave_shop", Rect2(felt.end.x - 12 - 100, y, 100, 20), "Face the Queen" if rounds_done >= RUN_LEN and not house_broken else "Next dealer", true)
+	TableButtons.draw(host, clock, "leave_shop", Rect2(felt.end.x - 12 - 100, y, 100, 20), "Face the Queen" if rounds_done >= RUN_LEN and not house_broken else "Next Dealer", true)
 
 
 func _over_line() -> String:
@@ -7195,7 +7189,7 @@ func _draw_over(felt: Rect2) -> void:
 	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 1.0 - clampf(t / 0.42, 0.0, 1.0)))
 	var br := Rect2(felt.position.x + 236, felt.end.y - 34, 206, 20)
 	if won:
-		host.button("keep", Rect2(br.position.x, br.position.y, 100, 20), "Free play", true)
+		TableButtons.draw(host, clock, "keep", Rect2(br.position.x, br.position.y, 100, 20), "Free Play", true)
 	else:
-		host.button("again", Rect2(br.position.x, br.position.y, 100, 20), "Play again", true)
-	host.button("leave", Rect2(br.end.x - 100, br.position.y, 100, 20), "Leave")
+		TableButtons.draw(host, clock, "again", Rect2(br.position.x, br.position.y, 100, 20), "Play Again", true)
+	TableButtons.draw(host, clock, "leave", Rect2(br.end.x - 100, br.position.y, 100, 20), "Leave")
