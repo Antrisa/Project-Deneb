@@ -227,7 +227,10 @@ def targets():
             if rel.startswith("lunar/") and "anim/" + name in {x[6:] for x in have if x.startswith("lunar/anim/")} and rel.count("/") == 1:
                 continue                                           # an animated prop: its strip is the picture (batch O)
             batch = "E (props in the areas)" if sub else ("D1 (station props, a-l)" if name[0] <= "l" else "D2 (station props, m-z)")
-            add(dict(t, kind="prop", batch=batch))
+            # The promenade's floor materials (bake_floor.PROMENADE_MATERIALS) are textures, not props. Found 12 Dec when
+            # batch 22's new fountain_walk_plate showed as patches on the old walk. They keep their batch numbers (68-69).
+            kind = "tile" if rel.startswith("lunar/promenade/") and (w, h) == (48, 48) else "prop"
+            add(dict(t, kind=kind, batch=batch))
             continue
         add(dict(t, kind="prop", batch="K (rocks, ores and effects)"))
     # item and perk icons, and the map atlas

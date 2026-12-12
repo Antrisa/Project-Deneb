@@ -3884,3 +3884,19 @@ lunar/lush/wall_b.png
 lunar/mine/roof.png
 lunar/mine/roof_a.png
 lunar/mine/roof_b.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/mine/wall.png
+lunar/mine/wall_a.png
+lunar/mine/wall_b.png
+lunar/promenade/garden_stone.png
+lunar/promenade/garden_stone_mineral.png
+lunar/promenade/garden_stone_moss.png
+lunar/promenade/plaza_hex.png
+lunar/promenade/plaza_hex_plug.png
+lunar/promenade/plaza_hex_repair.png
+lunar/promenade/roof.png
+lunar/promenade/roof_a.png
+lunar/promenade/roof_b.png
+lunar/promenade/station_deck.png
+lunar/promenade/station_deck_a.png
+lunar/promenade/station_deck_b.png
