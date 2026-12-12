@@ -882,6 +882,7 @@ func _begin_round() -> void:
 	tied = ""
 	if _trick("spider") and not spells.is_empty():
 		tied = str(spells[_rand(spells.size())])
+		_sheet_play("weaving")
 	if has("pixie"):
 		gold += 3 * _n("pixie")
 		_chimes(["pixie"], 1.2)
@@ -1020,6 +1021,7 @@ func _deal() -> void:
 	hag_took = ""
 	if _trick("coin_hag") and not patrons.is_empty():
 		hag_took = str(patrons[_rand(patrons.size())])
+		_sheet_play("coin_flip")
 		message = "The Hag takes your %s for this game." % PATRONS[hag_took][0]
 	phase = "deal"
 	queue = [[0.25, "p"], [0.25, "d"], [0.25, "p"], [0.25, "d"]]
@@ -1027,6 +1029,9 @@ func _deal() -> void:
 		queue.append([0.25, "g"])
 	if _trick("changeling"):
 		queue.append([0.4, "swap"])
+		_sheet_play("shift")
+	elif _trick("piper"):
+		_sheet_play("playing")              # her tune: every bet doubled
 	queue.append([0.2, "check"])
 
 
@@ -1161,6 +1166,7 @@ func _thorn(c: Dictionary) -> void:
 	if _trick("thorn_queen") and int(c["rank"]) >= 11:
 		stake += int(_bets()[0])
 		message = "A thorn: the bet rises to %d." % stake
+		_sheet_play("bloom")
 		host.sfx("hurt", 1.3, -10.0)
 
 
@@ -1532,16 +1538,8 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 # Animated dealers (11 Dec, Zachary's Sorrel pack: "i dont want them changed at all"): a sheet of 128 x 128 cells,
 # one row per clip, centred at x 233 (128 wide at 169, 21; 192 wide at 137, 21) in the 466-wide scene, drawn over the table. These replace the old layered
 # dealer (wings, face pieces, arms) whenever art/arcade/dealers/<id>/table.png exists.
-const SHEET_CLIPS := {   # name: [row, loops, seconds per frame] (from the pack timing.json)
-	"idle": [0, true, [0.65, 0.27, 0.31, 0.23, 0.26, 0.1, 0.09, 0.09, 0.1, 0.76, 0.06, 0.1, 0.06, 0.43]],
-	"happy": [1, false, [0.08, 0.09, 0.1, 0.17, 0.1, 0.1, 0.12, 0.12, 0.26, 0.12, 0.31, 0.13]],
-	"sad": [2, false, [0.1, 0.16, 0.18, 0.13, 0.15, 0.32, 0.2, 0.23, 0.17, 0.45, 0.17, 0.17, 0.12]],
-	"angry": [3, false, [0.1, 0.1, 0.09, 0.08, 0.08, 0.09, 0.16, 0.09, 0.1, 0.16, 0.12, 0.1, 0.08, 0.12, 0.28, 0.17]],
-	"laughing": [4, false, [0.07, 0.09, 0.08, 0.08, 0.1, 0.1, 0.11, 0.1, 0.13, 0.11, 0.09, 0.14, 0.12, 0.1, 0.1, 0.22]],
-	"fidget": [5, false, [0.13, 0.23, 0.12, 0.11, 0.1, 0.11, 0.16, 0.11, 0.14, 0.11, 0.11, 0.15, 0.11, 0.1, 0.15, 0.16]],
-	"talking": [6, true, [0.1, 0.08, 0.13, 0.08, 0.1, 0.11, 0.09, 0.1, 0.11, 0.1, 0.09, 0.13, 0.11, 0.15]],
-	"victory": [7, false, [0.08, 0.1, 0.07, 0.07, 0.07, 0.08, 0.21, 0.12, 0.11, 0.1, 0.21, 0.08, 0.08, 0.08, 0.09, 0.3]],
-}
+const DealerTiming := preload("res://scripts/glimmer_dealer_timing.gd")   # each pack's clips (tools/dev/glimmer_dealer_timing.py)
+const SHEET_TRANSITIONS := ["crack", "chip", "unmask"]   # Aurelith's mask breaking: nothing interrupts these
 const SHEET_EVENT := {"bust": "laughing", "lose": "happy", "win": "sad", "big": "angry", "push": "fidget"}
 
 
@@ -1596,41 +1594,94 @@ func _reaction(event: String) -> void:
 		sounds_due.append([0.3, "gt_%s_%s" % [str(r[2]), _art_id()], rng.randf_range(0.97, 1.03), -3.0])
 
 
+func _sheet_id(id: String) -> String:
+	return "queen" if id == "shadow_queen" else id          # Aurelith's one sheet holds both of her
+
+
 func _sheet(id: String) -> Texture2D:
-	if not sheets.has(id):
-		sheets[id] = _texture("res://art/arcade/dealers/%s/table.png" % id)
-	return sheets[id]
+	var sid := _sheet_id(id)
+	if not sheets.has(sid):
+		sheets[sid] = _texture("res://art/arcade/dealers/%s/table.png" % sid) if DealerTiming.DEALERS.has(sid) else null
+	return sheets[sid]
+
+
+func _sheet_info() -> Dictionary:
+	return DealerTiming.DEALERS.get(_sheet_id(_art_id()), {})
+
+
+# Which form Aurelith is in: gilded, cracked (a quarter gone), fractured (half gone) or shadow.
+func _queen_form() -> String:
+	if _shadow():
+		return "shadow"
+	return ["gilded", "cracked", "fractured", "fractured"][clampi(queen_phase, 0, 3)]
+
+
+# A clip's name in this dealer's sheet: her own, or Aurelith's for the form she's in ("" if she hasn't one).
+func _clip_name(clip: String) -> String:
+	var clips: Dictionary = _sheet_info().get("clips", {})
+	if clips.has(clip):
+		return clip
+	if dealer == "queen" and clips.has(_queen_form() + "_" + clip):
+		return _queen_form() + "_" + clip
+	return ""
 
 
 func _sheet_play(clip: String) -> void:
+	if _clip_name(clip) == "":
+		return
+	if sheet_clip in SHEET_TRANSITIONS and not clip in SHEET_TRANSITIONS and not _sheet_over():
+		return                                           # (the mask is still breaking)
 	sheet_clip = clip
 	sheet_at = clock
 
 
+func _sheet_len(name: String) -> float:
+	var c: Array = _sheet_info().get("clips", {}).get(name, [0, true, [1.0]])
+	var n := 0.0
+	for t in c[2]:
+		n += float(t)
+	return n
+
+
+func _sheet_over() -> bool:
+	var name := _clip_name(sheet_clip)
+	return name == "" or clock - sheet_at >= _sheet_len(name)
+
+
 # The cell to draw now: a one-off clip plays once and goes back to idle (or talking, while she's speaking).
 func _sheet_cell() -> Vector2i:
-	var c: Array = SHEET_CLIPS.get(sheet_clip, SHEET_CLIPS["idle"])
+	var info := _sheet_info()
+	var name := _clip_name(sheet_clip)
+	if name == "":
+		sheet_clip = "idle"
+		sheet_at = clock
+		name = _clip_name("idle")
+		if name == "":
+			return Vector2i.ZERO
+	var c: Array = info["clips"][name]
 	var times: Array = c[2]
-	var length := 0.0
-	for t in times:
-		length += float(t)
+	var length := _sheet_len(name)
 	var t := clock - sheet_at
 	if not bool(c[1]) and t >= length:
-		_sheet_play("talking" if said_t > 0.0 else "idle")
+		sheet_clip = "talking" if said_t > 0.0 else "idle"
+		sheet_at = clock
 		return _sheet_cell()
 	if bool(c[1]):
 		if sheet_clip == "talking" and said_t <= 0.0:
-			_sheet_play("idle")
+			sheet_clip = "idle"
+			sheet_at = clock
 			return _sheet_cell()
 		if sheet_clip == "idle" and said_t > 0.0:
-			_sheet_play("talking")
+			sheet_clip = "talking"
+			sheet_at = clock
 			return _sheet_cell()
 		t = fmod(t, length)
 	var i := 0
 	while i < times.size() - 1 and t >= float(times[i]):
 		t -= float(times[i])
 		i += 1
-	return Vector2i(i, int(c[0]))
+	var cols := int(info.get("cols", 16))
+	return Vector2i(i % cols, int(c[0]) + i / cols)
 
 
 func _gesture(p: String, face: String, sec: float) -> void:
@@ -3764,6 +3815,8 @@ func _queen_check() -> void:
 		host.sfx("gt_crack", [1.0, 1.0, 0.85, 0.75][queen_phase], -2.0)
 		_gesture("cover", "gasp", 1.4)
 		_talk("crack%d" % queen_phase)
+		if queen_phase <= 2:
+			_sheet_play(["", "crack", "chip"][queen_phase])   # the gold seams, then a cheek and an eye fall away
 		message = "She cracks!  %s" % QUEEN_POWERS[queen_phase]
 	else:
 		flash = 0.35
@@ -3774,6 +3827,7 @@ func _queen_check() -> void:
 		host.sfx("gt_crack", 0.6, -2.0)
 		sounds_due.append([0.3, "gt_laugh_shadow_queen", 0.85, -2.0])
 		_talk("rage%d" % queen_phase)
+		_sheet_play("angry")
 		message = "Her shadow deepens!  %s" % QUEEN_POWERS[queen_phase]
 
 
@@ -3793,6 +3847,8 @@ func _queen_shed() -> void:
 	crack_at = clock
 	shift_at = clock                     # the mask shakes and sheds gold, then bursts (_queen_tick)
 	shift_done = false
+	sheet_clip = "unmask"                # the mask shatters and shadow spreads through her wings (5.4 s)
+	sheet_at = clock
 	var face := _queen_face()
 	_sparks(face, 30, Color("#f0cc60"), 110.0)
 	host.sfx("gt_crack", 0.7, 0.0)
@@ -4885,7 +4941,7 @@ func draw(area: Rect2) -> void:
 			var so := Vector2(off.x if (clock - house_bust_at < 0.5 or twitch_t > 0.0) else 0.0, (2.0 if dip_t > 0.0 else 0.0) + roundf(12.0 * (1.0 - fade) * (1.0 - fade)))
 			cv.draw_texture_rect(parts["table"], felt, false)
 			var cell := _sheet_cell()
-			var cw := float(sheet.get_width() / 16)        # 128 wide, or 192 for the wide-winged (Puck, the Moth Queen)
+			var cw := float(_sheet_info().get("cell", [sheet.get_width() / 16, 128])[0])   # 128, or 192 for wings, notes and webs
 			cv.draw_texture_rect_region(sheet, Rect2(felt.position + Vector2(233.0 - cw / 2.0, 21) * kx + so, Vector2(cw, 128) * kx),
 				Rect2(cell.x * cw, cell.y * 128, cw, 128), tint)
 			_draw_qfx(false)
