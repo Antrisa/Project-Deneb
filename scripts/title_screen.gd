@@ -37,6 +37,8 @@ const LIVE_SCRIPT := "res://scripts/title_scene.gd"
 # script path in Title.tscn changed). Its own scene plays the clips, draws the station, ship, wing snap, logo and
 # echo bars, and plays the theme; this screen only puts the menu over it. Without it, the older title below runs.
 const PACK_SCENE := "res://title/v3/Title.tscn"
+# The ZAUBERFEST Studios splash plays first, over everything, and the opening starts when it ends.
+const SPLASH_SCRIPT := "res://scripts/studio_splash.gd"
 const DESIGN := Vector2(960, 540)          # the clips' canvas; the title sits at (557, 41) on it
 const TITLE_AT := Vector2(557, 41)
 const OPENING_SECONDS := 26.0
@@ -46,6 +48,8 @@ var _sharp: ShaderMaterial
 var _scene: Control
 var _live                                  # scripts/title_scene.gd (a SubViewport); null when the clips play instead
 var _pack                                  # title/v3/title.gd, in its own 960x540 SubViewport; null if the pack is missing
+var _pack_view: SubViewport                # where _pack goes once the opening starts
+var _splash                                # scripts/studio_splash.gd while it plays, then null
 var _holding := false                      # clips: the opening's last frame stays up until the loop has drawn
 var _opening: VideoStreamPlayer
 var _loop: VideoStreamPlayer
@@ -107,6 +111,7 @@ func _build_intro() -> void:
 	add_child(_theme)
 	if _build_pack():
 		_scene.resized.connect(_place_intro)
+		_start_splash.call_deferred()
 		return
 	if not _build_live():
 		_opening = _video("opening.ogv", false)
@@ -136,6 +141,27 @@ func _build_intro() -> void:
 		_theme.stream = song
 	if _live != null:
 		_live.show_time(0.0)
+	_start_splash.call_deferred()
+
+
+# The studio splash first (if its script is there), then the opening. Called once _ready has built the menu.
+func _start_splash() -> void:
+	if ResourceLoader.exists(SPLASH_SCRIPT):
+		_splash = load(SPLASH_SCRIPT).new()
+		_root.add_child(_splash)                # last, so it covers the menu too
+		_splash.finished.connect(_start_opening)
+	else:
+		_start_opening()
+
+
+func _start_opening() -> void:
+	_splash = null
+	_time = 0.0
+	if _pack != null:
+		_pack_view.add_child(_pack)        # the pack's scene starts its clip and theme as it enters the tree
+		return
+	if _live != null:
+		_live.show_time(0.0)
 	elif _opening != null:
 		_opening.finished.connect(_to_loop)
 		_opening.play()
@@ -159,8 +185,8 @@ func _build_pack() -> bool:
 	view_port.gui_disable_input = true
 	view_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view_port)
-	_pack = packed.instantiate()
-	view_port.add_child(_pack)
+	_pack_view = view_port
+	_pack = packed.instantiate()               # added to view_port by _start_opening, after the splash
 	var view := TextureRect.new()
 	view.texture = view_port.get_texture()
 	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -239,8 +265,14 @@ func _to_loop() -> void:
 func _process(delta: float) -> void:
 	if not open:
 		return
+	if _splash != null:
+		if world != null and world.music != null:
+			world.music.stream_paused = true
+		if _menu != null:
+			_menu.modulate.a = 0.0
+		return
 	_time += delta
-	if _pack != null:
+	if _pack != null and _pack.is_inside_tree():
 		_time = _pack.t                    # the pack's clock (its video) times the menu's fade-in
 	if _refit > 0 and _dialog != null and _dialog.visible:
 		# a page has just changed: fit the panel to it again for a few frames, while its labels settle
@@ -292,6 +324,12 @@ func _input(event: InputEvent) -> void:
 	if not open:
 		return
 	# M turns the title music on or off, but not while you're typing in a box (the Co-op page's address).
+	# A key or click during the studio splash skips to the opening.
+	if _splash != null:
+		if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
+			get_viewport().set_input_as_handled()
+			_splash.finish()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M \
 			and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		_theme.stream_paused = not _theme.stream_paused
@@ -329,7 +367,8 @@ func _skip() -> void:
 	_skipped = true
 	_time = maxf(_time, 24.7)
 	if _pack != null:
-		_pack.begin_loop()
+		if _pack.is_inside_tree():
+			_pack.begin_loop()
 	elif _live != null:
 		_time = maxf(_time, OPENING_SECONDS)
 	elif _opening != null and _opening.is_playing():
@@ -340,7 +379,7 @@ func _play() -> void:
 	open = false
 	visible = false
 	_theme.stop()
-	if _pack != null:
+	if _pack != null and _pack.is_inside_tree():
 		_pack.music.stop()
 	if world != null and world.music != null:
 		world.music.stream_paused = false
