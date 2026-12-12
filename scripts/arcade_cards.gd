@@ -26,6 +26,7 @@ const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q",
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
 const FeltFX := preload("res://art/arcade/felt_fx/felt.gd")
+const HandPayout := preload("res://art/arcade/felt_fx/payout.gd")
 const DealRoute := preload("res://art/arcade/felt_fx/deal_route.gd")
 const SHOE_LEVELS := preload("res://art/arcade/felt_fx/shoe_levels.png")
 const START_GOLD := 12
@@ -4894,27 +4895,17 @@ func _draw_fx() -> void:
 		var land := clampf(stamp_age / 0.14, 0.0, 1.0)
 		var size := 1.8 - 0.8 * land
 		var fade := clampf((stamp_life - stamp_age) * 3.0, 0.0, 1.0) * land
-		var sw: float = host.width(stamp, "strong") + 16.0
-		cv.draw_set_transform(Vector2(felt_at.get_center().x, felt_at.position.y + 261), 0.0, Vector2(size, size))
-		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0 - 1, -10, sw + 2, 20), 3), Color(stamp_col, fade))
-		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0, -9, sw, 18), 3), Color(0.07, 0.05, 0.13, fade))
-		host.txt(Vector2(-sw / 2.0 + 8, -7), stamp, "strong", Color(stamp_col, fade))
-		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if tally_sum > 0 and land >= 1.0:
-			# the running figure beside it, swelling each time it changes, like Balatro's score
-			var sum_text := "+%d" % tally_sum
-			var bw: float = host.width(sum_text, "strong") + 14.0
-			var swell := 1.0 + 0.45 * maxf(0.0, 1.0 - (clock - tally_bump) / 0.18)
-			var heat := FeltFX.heat(tally_sum, int(_bets()[0]), tally_n)
-			var start_x := felt_at.get_center().x + sw / 2.0 + 8
-			var room := maxf(1.0, felt_at.end.x - start_x - 12)
-			var factor := minf(swell, room / (bw + 3.0))
-			var focus := Vector2(start_x + (bw + 3.0) * factor * 0.5, felt_at.position.y + 261)
-			cv.draw_set_transform(focus.round(), 0.0, Vector2(factor, factor))
-			FeltFX.draw_fire(cv, Vector2.ZERO, bw, clock, heat, fade)
-			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0 - 1, -10, bw + 2, 20), 3), Color("#f0cc60", fade))
-			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0, -9, bw, 18), 3), Color(0.07, 0.05, 0.13, fade))
-			host.txt(Vector2(-bw / 2.0 + 7, -7), sum_text, "strong", Color("#f0cc60", fade))
+		if hand_fx == "win" and tally_sum > 0:
+			# Z's Payout Fire pack: one badge right of your cards, flame by the hand's winnings
+			var right_edge := _hand_x0(mine.size()) + maxi(0, mine.size() - 1) * _card_step(mine.size()) + 30
+			var split_layout := not split_done.is_empty() or not split_wait.is_empty()
+			HandPayout.stamp(host, felt_at, stamp, stamp_col, tally_sum, clock, fade, right_edge, split_layout)
+		else:
+			var sw: float = host.width(stamp, "strong") + 16.0
+			cv.draw_set_transform(Vector2(felt_at.get_center().x, felt_at.position.y + 261), 0.0, Vector2(size, size))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0 - 1, -10, sw + 2, 20), 3), Color(stamp_col, fade))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0, -9, sw, 18), 3), Color(0.07, 0.05, 0.13, fade))
+			host.txt(Vector2(-sw / 2.0 + 8, -7), stamp, "strong", Color(stamp_col, fade))
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if cast_t > 0.0 and SPELLS.has(cast_id):
 		var k := cast_t / 0.6
