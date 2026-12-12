@@ -126,7 +126,7 @@ def refpic(t):
 STYLE_REFS = ["lunar/carpentry_bench.png", "lunar/kitchen_stove.png", "lunar/dusk_bed.png", "lunar/park_tree.png",
               "lunar/fermenter.png", "farm/crops/star_tomato.png", "farm/tilled.png"]
 STYLE_ICONS = ["croissant", "hoe", "crater_potato"]
-FIRST_BATCH = 19                                               # ChatGPT's round 1 was batches 01-18
+FIRST_BATCH = 30                                               # 01-18 round 1; 19-29 round 2 (floors, 12 Dec)
 PER_BATCH = 10
 GROUP = {"B": "Floors, walls and roofs", "C": "Map tiles and set dressing", "D1": "Station props a-l", "D2": "Station props m-z",
          "E": "Props in the areas", "F": "Store fronts, mess hall and museum", "G1": "Item icons", "G2": "Item icons",
@@ -167,7 +167,7 @@ with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     md = ["# Echo Landing: one prompt per picture (all remaining art, updated 11 Dec)\n",
           "Attach to every prompt: `palette/echo_landing_palette.png` and that picture's reference from `refs/` (skies and the title: the reference only). "
           "Save what ChatGPT gives you as `returns/<file name>` (the name in each heading). **(artist's own art)** marks pictures the artist painted by hand: "
-          "redo those only if you want to. Batches 01-18 are done (see DONE.md); these carry on from batch 19. See README.md.\n"]
+          "redo those only if you want to. Batches 01-29 are done (see DONE.md); these carry on from batch 30. See README.md.\n"]
     batch = None
     counts = {}
     for t in T:

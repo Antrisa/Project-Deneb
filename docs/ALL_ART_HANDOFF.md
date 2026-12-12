@@ -4,7 +4,7 @@ Zachary (11 Dec): "weve changed alot so we need a new handoff from where we left
 
 **Round 1 is done.** ChatGPT redrew 180 pictures in batches 01-18, and they're in the game (commit 0df1223): crops, farm and kitchen props, workshop, garden, furniture, woodland, and 61 item icons. The story art pack and the space art pack redrew 53 more. All 233 are listed in `DONE.md`: **leave them alone**. They're not in `PROMPTS.md`.
 
-**Nothing from batch 19 on has come back yet,** so this pack replaces the 8 Dec one and still starts at **batch 19**. Throw the 8 Dec pack away: its batch numbers no longer match.
+**Update, 12 Dec: batches 19-29 are done** (all 103 floors, walls and roofs, ChatGPT, installed in the game). This pack now starts at **batch 30**; every batch keeps the number it had on 11 Dec. The 8 Dec pack's numbers don't match: throw it away.
 
 **1,123 pictures are left, in batches 19-137,** ten to a batch, grouped by kind. That's the 982 from 8 Dec plus **141 added to the game since**:
 - the Glare and the Sunward Road: 9 creatures, the Kindler, sun lamps, the waystone, glass spires, dead trees, the Precursor cache, the Anchor's pillar, new cavern rocks and boulders, sun-glass and sun-sand ground, the Anchor's and the sun-rock's walls and roofs, two new effects;
@@ -123,7 +123,7 @@ The prompts work in any image AI, and the import doesn't care who drew a picture
 
 ## The batches
 
-Batches 01–18 were round 1 (done). The rest:
+Batches 01–18 were round 1 and 19–29 (floors, walls and roofs) round 2: done. The table below is the 11 Dec plan, numbers unchanged:
 
 | Batches | Pictures | Artist's own | What |
 |---|---|---|---|
