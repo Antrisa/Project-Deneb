@@ -1569,6 +1569,7 @@ func _settle(how: String, why: String, natural: bool = false, bust: bool = false
 # Animated dealers (11 Dec, Zachary's Sorrel pack: "i dont want them changed at all"): a sheet of 128 x 128 cells,
 # one row per clip, centred at x 233 (128 wide at 169, 21; 192 wide at 137, 21) in the 466-wide scene, drawn over the table. These replace the old layered
 # dealer (wings, face pieces, arms) whenever art/arcade/dealers/<id>/table.png exists.
+const FX := preload("res://art/arcade/enchant/enchant.gd")    # Z's enchanted frame, sidebar and seal finishes (12 Dec)
 const DealerTiming := preload("res://scripts/glimmer_dealer_timing.gd")   # each pack's clips (tools/dev/glimmer_dealer_timing.py)
 const SHEET_TRANSITIONS := ["crack", "chip", "unmask"]   # Aurelith's mask breaking: nothing interrupts these
 const SHEET_EVENT := {"bust": "laughing", "lose": "happy", "win": "sad", "big": "angry", "push": "fidget"}
@@ -5801,6 +5802,8 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	var bob := (roundf(sin(clock * 5.0)) if hot else 0.0)
 	if art[id] != null:
 		cv.draw_texture_rect(art[id], Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), false)
+	if dark.has("patron/" + id):
+		FX.marked(cv, "patron", Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), "", true, clock, i * 8)
 	else:
 		_suit(PATRONS.keys().find(id) % 4, pic.get_center() + Vector2(0, bob), 9.0, Color(edge, 0.85))
 	if hot:
@@ -5881,20 +5884,26 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 	if tile_art.get("bar_" + id) != null:
 		if lit:
 			cv.draw_rect(r.grow(-1), Color(1, 1, 1, 0.07))
-	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(15, r.size.y - 2)), Color(col, 0.22 if can else 0.1))
-	_motif(id, Vector2(r.position.x + 9, r.get_center().y), 5.0, 0.95 if can else 0.4)
-	host.txt(Vector2(r.position.x + 20, r.position.y + (r.size.y - 13) / 2.0), "%d  %s" % [n, SPELLS[id][0]], "label", host.INK if can else host.MUTED)
 	var seal := str(seals.get(id, ""))
+	var finished: bool = seal != "" or dark.has("spell/" + id)
+	if finished:
+		# a sealed or dark spell wears its finish: the art carries its own mark at the left (prism, crown, crescent, crystal)
+		FX.marked(cv, "spell", r, seal, dark.has("spell/" + id), clock, n * 3, 1.0 if can else 0.45)
+	else:
+		cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(15, r.size.y - 2)), Color(col, 0.22 if can else 0.1))
+		_motif(id, Vector2(r.position.x + 9, r.get_center().y), 5.0, 0.95 if can else 0.4)
+	var both: bool = seal != "" and dark.has("spell/" + id)     # (two marks at the left: the words start after them)
+	host.txt(Vector2(r.position.x + (24 if both else 20), r.position.y + (r.size.y - 13) / 2.0), "%d  %s" % [n, SPELLS[id][0]], "label", host.INK if can else host.MUTED)
 	var left := "TIED" if id == tied else ("ANY" if seal == "glass" else str(int(charges.get(id, 0))))
 	host.txt(Vector2(r.end.x - 5 - host.width(left, "micro"), r.position.y + 3), left, "micro", host.RED if id == tied else (host.GOLD if can else host.MUTED))
-	if seal != "":
+	if seal != "" and not finished:
 		var s := Vector2(r.end.x - 34, r.get_center().y)
 		var sc := Color("#e889b8") if seal == "red" else (Color("#ffd75a") if seal == "gold" else Color("#c8f0ff"))
 		cv.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -4), s + Vector2(4, 0), s + Vector2(0, 4), s + Vector2(-4, 0)]), sc)
 		if seal == "red":            # the Rainbow Seal: three colours
 			cv.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -4), s + Vector2(4, 0), s + Vector2(0, 4)]), Color("#7fd6b4"))
 			cv.draw_rect(Rect2(s.x - 1, s.y - 3, 2, 6), Color("#f0cc60"))
-	if dark.has("spell/" + id):
+	if dark.has("spell/" + id) and not finished:
 		cv.draw_rect(Rect2(r.end.x - 46, r.get_center().y - 3, 6, 6), Color("#0d0a18"))
 		cv.draw_rect(Rect2(r.end.x - 46, r.get_center().y - 3, 6, 6), Color("#8f6fd0"), false, 1.0)
 	if host.hover == bid:
@@ -5923,6 +5932,7 @@ func _hits_on_top(from: int) -> void:
 
 func _draw_side(p: Rect2) -> void:
 	host.panel(p)
+	FX.sidebar(host.canvas, p)
 	var x := p.position.x + 9
 	var y := p.position.y + 8
 	host.txt(Vector2(x, y), "FAIRY GOLD", "micro", host.MUTED)
@@ -5945,8 +5955,7 @@ func _draw_side(p: Rect2) -> void:
 	host.txt(Vector2(x, y), "DECK %d CARDS  (VIEW)" % deck.size(), "micro", host.TEAL if host.hover == "deckview" else host.MUTED)
 	host.txt(Vector2(x, y + 10), "SHADOW %d  TRICK %d  GILT %d" % [negs, stars, gilts], "micro", host.MUTED)
 	y += 24
-	host.canvas.draw_rect(Rect2(x, y, p.size.x - 18, 1), host.RULE)
-	y += 6
+	y += 6                               # (no rule here: the sidebar art has its gold inset)
 	host.txt(Vector2(x, y), "SPELLS %d/%d  ONCE A ROUND" % [_spells_used(), max_spells], "micro", host.MUTED)
 	y += 11
 	# more spells than slots (dark ones take none) overlap like Balatro's jokers, in the same five-slot space, and the

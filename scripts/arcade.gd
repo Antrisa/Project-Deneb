@@ -216,6 +216,8 @@ func _draw_all() -> void:
 	canvas.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 1)), COPPER_LIT)
 	var inner := r.grow(-4)
 	canvas.draw_colored_polygon(cut_rect(inner, 4), CREAM)
+	if kind == "cards":
+		canvas.draw_texture(preload("res://art/arcade/enchant/frame.png"), Vector2.ZERO)    # Glimmerjack's enchanted frame (12 Dec)
 	# the title row
 	var tx := inner.position.x + 8
 	txt(Vector2(tx, inner.position.y + 2), BRAND, "strong", OCHRE)
