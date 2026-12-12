@@ -4400,6 +4400,16 @@ func _critter_trail(f: Dictionary) -> void:
 			fx.append({"kind": "leaf", "p": p + Vector2(rng.randf_range(-6, 6), 4), "v": Vector2(rng.randf_range(-14, 14), rng.randf_range(10, 26)), "life": 0.9, "col": col, "ph": rng.randf() * TAU})
 
 
+# The season critters' animated strips (Z's pack, 11 Dec): art/arcade/seasonal/<id>.png, twelve 48 x 48 frames facing right.
+# id: [frames a second, the point a carried card hangs from in each frame (fox jaw, owl talons), or []]
+const SEASON_FRAMES := {
+	"hare": [18, []],
+	"bee": [25, []],
+	"fox": [24, [Vector2(41, 29), Vector2(42, 27), Vector2(43, 26), Vector2(44, 26), Vector2(44, 27), Vector2(44, 28), Vector2(43, 30), Vector2(42, 31), Vector2(41, 31), Vector2(40, 31), Vector2(40, 30), Vector2(40, 30)]],
+	"owl": [16, [Vector2(41, 36), Vector2(41, 37), Vector2(40, 38), Vector2(39, 40), Vector2(38, 40), Vector2(37, 39), Vector2(37, 37), Vector2(37, 35), Vector2(38, 34), Vector2(39, 34), Vector2(40, 34), Vector2(41, 35)]],
+}
+
+
 func _draw_critter(f: Dictionary) -> void:
 	var id := str(f["id"])
 	if not art.has(id):
@@ -4407,16 +4417,23 @@ func _draw_critter(f: Dictionary) -> void:
 	if not art.has("run_" + id):
 		art["run_" + id] = _texture("res://art/arcade/critters/%s.png" % id)   # (from the art handoff's batch K)
 	var run_pic: Texture2D = art["run_" + id]
+	if not art.has("strip_" + id):
+		art["strip_" + id] = _texture("res://art/arcade/seasonal/%s.png" % id)
+	var strip: Texture2D = art["strip_" + id]
 	var k := clampf(float(f["t"]) / float(f["dur"]), 0.0, 1.0)
 	var at: Array = _critter_at(f, k)
 	var p: Vector2 = Vector2(at[0]).round()
 	var right: bool = at[1]
 	var cv: CanvasItem = host.canvas
 	var fade := clampf(minf(k, 1.0 - k) * 10.0, 0.0, 1.0)
-	var wob := sin(float(f["t"]) * 18.0) * 0.12 if str(f["path"]) in ["loop", "swoop"] else 0.0
+	var wob := sin(float(f["t"]) * 18.0) * 0.12 if str(f["path"]) in ["loop", "swoop"] and strip == null else 0.0
+	var sf: Array = SEASON_FRAMES.get(id, [12, []])
+	var frame := int(float(f["t"]) * float(sf[0])) % 12
 	cv.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 13), p + Vector2(9, 13), p + Vector2(6, 15), p + Vector2(-6, 15)]), Color(0, 0, 0, 0.25 * fade))
 	cv.draw_set_transform(p, wob, Vector2(1.0 if right else -1.0, 1.0))
-	if run_pic != null:
+	if strip != null:
+		cv.draw_texture_rect_region(strip, Rect2(-24, -24, 48, 48), Rect2(frame * 48, 0, 48, 48), Color(1, 1, 1, fade))
+	elif run_pic != null:
 		cv.draw_texture_rect(run_pic, Rect2(-run_pic.get_width() / 2.0, -run_pic.get_height() / 2.0, run_pic.get_width(), run_pic.get_height()), false, Color(1, 1, 1, fade))
 	elif art[id] != null:
 		cv.draw_texture_rect(art[id], Rect2(-12, -11, 24, 21), false, Color(1, 1, 1, fade))
@@ -4425,8 +4442,13 @@ func _draw_critter(f: Dictionary) -> void:
 	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the snatched card, carried off by the Fox or the Owl
 	if id in ["fox", "owl"] and f.has("card") and k > (0.55 if id == "fox" else 0.6):
-		cv.draw_colored_polygon(host.cut_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 16)), 2), Color(0.96, 0.93, 0.85, fade))
-		_suit(int(f["card"]), p + Vector2(0, 14), 3.5, Color(COURT_INK[int(f["card"])], fade))
+		var hold := p + Vector2(-6, 6)
+		var pts: Array = sf[1]
+		if strip != null and not pts.is_empty():
+			var c: Vector2 = Vector2(pts[frame]) - Vector2(24, 24)      # the jaw or the talons, this frame
+			hold = p + Vector2(c.x * (1.0 if right else -1.0) - 6.0, c.y - 1.0)
+		cv.draw_colored_polygon(host.cut_rect(Rect2(hold, Vector2(12, 16)), 2), Color(0.96, 0.93, 0.85, fade))
+		_suit(int(f["card"]), hold + Vector2(6, 8), 3.5, Color(COURT_INK[int(f["card"])], fade))
 
 
 func _coins(from: Vector2, to: Vector2, n: int) -> void:
