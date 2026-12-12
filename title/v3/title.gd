@@ -17,6 +17,15 @@ const PULSES = [-25.5,-22.9,-18.0,-12.1,-8.7,-4.2,3.1,11.0,20.4,31.7,44.2,53.8,6
 const BURSTS = [-24.2,-21.0,-16.1,-9.7,-3.8,4.8,14.6,27.2,43.7,60.1,77.0,89.6,105.0,114.3]
 
 var craft := Node2D.new()
+# Z (12 Dec, "fighter still moves kinda stiff"): the ship and the loose wing are sprites drawn through
+# pixel_smooth.gdshader, so they glide between pixels and lean without losing pixels. The engine glow is drawn
+# behind the ship (back) and everything else in front (craft).
+const SMOOTH = preload("pixel_smooth.gdshader")
+var back := Node2D.new()
+var hull := Sprite2D.new()
+var loose_wing := Sprite2D.new()
+var bank := 0.0                            # the ship's slow lean as it flies, in radians
+var padded_broken: ImageTexture
 var video := VideoStreamPlayer.new()
 var music := AudioStreamPlayer.new()
 var looping := false
@@ -47,10 +56,32 @@ func scaled_sprite(tex: Texture2D, factor: int = 3) -> ImageTexture:
     img.fix_alpha_edges()
     return ImageTexture.create_from_image(img)
 
+# A native sprite with its transparent pixels given their neighbours' colour, so smooth edges don't go dark.
+func padded(tex: Texture2D) -> ImageTexture:
+    var img := tex.get_image()
+    img.convert(Image.FORMAT_RGBA8)
+    img.fix_alpha_edges()
+    return ImageTexture.create_from_image(img)
+
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    craft.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST    # Z (12 Dec): linear at fractional spots lost nose pixels
+    craft.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     craft.draw.connect(draw_fighter)
+    back.draw.connect(draw_engines)
+    add_child(back)
+    var smooth := ShaderMaterial.new()
+    smooth.shader = SMOOTH
+    for sprite: Sprite2D in [hull, loose_wing]:
+        sprite.centered = false
+        sprite.scale = Vector2(3, 3)
+        sprite.material = smooth
+        sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        add_child(sprite)
+    hull.texture = padded(FIGHTER)
+    loose_wing.texture = padded(WING)
+    padded_broken = padded(BROKEN)
+    loose_wing.visible = false
+    move_child(loose_wing, hull.get_index())    # the wing drifts behind the ship
     add_child(craft)
     pick_mask.create_from_image_alpha(FIGHTER.get_image(), 0.5)
     ship_tex = scaled_sprite(FIGHTER)
@@ -102,14 +133,22 @@ func _process(delta: float) -> void:
     ship_pos.y = 193.5+61.0*pan+6.2*sin(3*a-0.85)+(1.0-pan)*2.6*sin(t*0.4+0.6)
     if hits == 3:
         ship_pos += Vector2(3.5,1.8)*elapsed*8.0*exp(-elapsed*5.0)
-    tilt = 0.0
+    # A gentle, slow bank (the old title leaned its ship too); fades out as the ship settles near the station.
+    bank = deg_to_rad(2.2*sin(TAU*(t-26.0)/40.0 + 0.4) + 1.3*sin(t*0.31 + 1.1))
+    tilt = bank
     for poke in pokes:
         var since: float = clock - poke[0]
         if since >= 0.0 and since < 1.5:
             var wobble := exp(-4.5*since)*sin(16.0*since)
             ship_pos += poke[2]*poke[3]*wobble
             tilt += 0.011*poke[3]*wobble
-    ship_pos = ship_pos.round()    # whole pixels, so the sprite's single-pixel edges never blur or drop out
+    var pivot := ship_pos + SHIP_CENTRE
+    hull.modulate = shade()
+    if hits == 3 and hull.texture != padded_broken:
+        hull.texture = padded_broken
+    hull.rotation = tilt
+    hull.position = pivot + (-SHIP_CENTRE).rotated(tilt)
+    back.queue_redraw()
     queue_redraw()
     craft.queue_redraw()
 
@@ -126,7 +165,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func try_hit(point: Vector2) -> bool:
     if hits >= 3:
         return false
-    var px := Vector2i(((point - ship_pos)/3.0).floor())
+    var pivot := ship_pos + SHIP_CENTRE
+    var px := Vector2i(((pivot + (point - pivot).rotated(-tilt) - ship_pos)/3.0).floor())
     if not Rect2i(Vector2i.ZERO, pick_mask.get_size()).has_point(px) or not pick_mask.get_bitv(px):
         return false
     hits += 1
@@ -176,20 +216,33 @@ func spray(origin: Vector2, since: float, pick: int, count: int, reach: float) -
         var at := origin + dir*speed*age + Vector2(0.0, 12.0*age*age)
         craft.draw_line(at, at - dir*speed*0.06, Color8(255, int(lerpf(245.0, 140.0, k)), int(lerpf(205.0, 60.0, k)), int(255*sin(PI*pow(k, 0.5))*0.97)), 2.0)
 
-func draw_fighter() -> void:
-    var u := t-26.0
-    # The jolt leans the ship about its middle.
-    var pivot := ship_pos + SHIP_CENTRE
-    craft.draw_set_transform_matrix(Transform2D(tilt, pivot)*Transform2D(0.0, -pivot))
+func shade() -> Color:
     var day := 0.49+0.51*smoothstep(4.4,11.8,t)
-    var shade := Color(day,day,day+(1-day)*0.1)
-    var power := [engine(u), engine(u-0.23)*(0.83+0.09*sin(PI*u/20+1.6))]
+    return Color(day,day,day+(1-day)*0.1)
+
+func engine_power() -> Array:
+    var u := t-26.0
+    return [engine(u), engine(u-0.23)*(0.83+0.09*sin(PI*u/20+1.6))]
+
+# Leans whatever a node draws next with the ship, about its middle.
+func lean(node: Node2D) -> void:
+    var pivot := ship_pos + SHIP_CENTRE
+    node.draw_set_transform_matrix(Transform2D(tilt, pivot)*Transform2D(0.0, -pivot))
+
+# The exhaust trails, behind the ship.
+func draw_engines() -> void:
+    lean(back)
+    var power := engine_power()
     for i in 2:
         var v: float = power[i]
         for k in ceili(6.0+17*v):
             var strength := (0.12+0.69*v)*pow(1.0-k/(6.0+17*v),2)
-            craft.draw_rect(Rect2(ship_pos+Vector2(39+24*i-k,93+15*i+k*0.54),Vector2(3,4)),Color(0.5,0.71,0.89,strength))
-    craft.draw_texture(broken_tex if hits==3 else ship_tex,ship_pos,shade)
+            back.draw_rect(Rect2(ship_pos+Vector2(39+24*i-k,93+15*i+k*0.54),Vector2(3,4)),Color(0.5,0.71,0.89,strength))
+
+func draw_fighter() -> void:
+    var u := t-26.0
+    lean(craft)
+    var power := engine_power()
     for i in 2:
         var nozzle := ship_pos+Vector2(36+24*i,90+15*i)
         craft.draw_rect(Rect2(nozzle,Vector2(6,4.5)), Color(1,0.6,0.28,0.1+0.88*power[i]))
@@ -210,9 +263,13 @@ func draw_fighter() -> void:
         var motion := wing_motion(elapsed)
         var origin := release + Vector2(6,24) + WING_PIVOT
         var center := origin + Vector2(motion.x, motion.y) + Vector2(-225,61)*(camera(t)-release_pan)
-        craft.draw_set_transform(center, motion.z)
-        craft.draw_texture(wing_tex, -WING_PIVOT, shade)
-        craft.draw_set_transform(Vector2.ZERO, 0.0)
+        loose_wing.visible = true
+        loose_wing.modulate = shade()
+        loose_wing.rotation = motion.z
+        loose_wing.position = center - WING_PIVOT.rotated(motion.z)
+    else:
+        loose_wing.visible = false
+    if hits==3 and elapsed<22:
         if elapsed<2.8:
             var velocities := [Vector2(-56,-6),Vector2(-21,-48),Vector2(-38,20)]
             for i in 3:
