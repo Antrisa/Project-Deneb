@@ -3973,3 +3973,14 @@ lunar/candle_stand.png
 lunar/chair_stack.png
 lunar/crash_wreck.png
 lunar/crew_board.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/abyssal_trap_pot.png
+lunar/altar.png
+lunar/anchor_pillar.png
+lunar/aquarium_tank.png
+lunar/archive_shelf.png
+lunar/arms_counter.png
+lunar/bar_stool.png
+lunar/bed_blanket.png
+lunar/bed_cabin.png
+lunar/bed_cabin_blanket.png
