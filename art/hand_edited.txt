@@ -3962,3 +3962,14 @@ lunar/mine_roof_a.png
 lunar/mine_roof_b.png
 lunar/mine_wall_a.png
 lunar/mine_wall_b.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/bed_double_blanket.png
+lunar/bed_double_steel.png
+lunar/bed_double_steel_blanket.png
+lunar/bed_monitor.png
+lunar/bedside_lamp_steel.png
+lunar/bench_fitting.png
+lunar/candle_stand.png
+lunar/chair_stack.png
+lunar/crash_wreck.png
+lunar/crew_board.png
