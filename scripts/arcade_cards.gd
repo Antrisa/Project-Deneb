@@ -1162,7 +1162,7 @@ func _call_theirs() -> void:
 	var t := total(theirs, dl)
 	var n := theirs.size()
 	var mid := felt_at.get_center().x
-	var at := Vector2(mid - (n * 34 - 4) / 2.0 + (n - 1) * 34 + 15, felt_at.position.y + 132)
+	var at := Vector2(_hand_x0(n) + (n - 1) * _card_step(n) + 15, felt_at.position.y + 132)
 	card_pop[int(theirs[n - 1]["id"])] = clock
 	var step: int = clampi(n - 2, 0, PENTA.size() - 1)
 	var note: float = minf(2.2, pow(2.0, float(PENTA[step]) / 12.0))
@@ -2745,9 +2745,10 @@ func _tally_tick(delta: float) -> void:
 # Where each of your cards sits (its top middle), as the hand is drawn.
 func _card_spots() -> Array:
 	var out: Array = []
-	var px := felt_at.get_center().x - (mine.size() * 34 - 4) / 2.0
+	var px := _hand_x0(mine.size())
+	var pstep := _card_step(mine.size())
 	for i in mine.size():
-		out.append(Vector2(px + i * 34 + 15, felt_at.position.y + 208))
+		out.append(Vector2(px + i * pstep + 15, felt_at.position.y + 208))
 	return out
 
 
@@ -4362,6 +4363,19 @@ func music_mood() -> String:
 	return "table"
 
 
+# How far apart the cards of a hand sit: 34 apart while eight fit, then closer, overlapping like a fanned hand, so a
+# long hand never runs off the felt (Zachary, 12 Dec). `_hand_x0` is the first card's left edge.
+const HAND_SPAN := 268.0
+
+
+func _card_step(n: int) -> float:
+	return minf(34.0, (HAND_SPAN - 30.0) / maxf(1.0, n - 1.0))
+
+
+func _hand_x0(n: int) -> float:
+	return felt_at.get_center().x - ((n - 1) * _card_step(n) + 30.0) / 2.0
+
+
 func _hand_at() -> Vector2:
 	return Vector2(felt_at.get_center().x, felt_at.position.y + 229)
 
@@ -4728,6 +4742,8 @@ func update(delta: float) -> void:
 
 
 func press(id: String) -> void:
+	if id.begins_with("look/"):
+		return                       # a card's effects, read on hover; nothing to click
 	if phase == "shop":
 		save_market()  # Recover the last complete transaction if a pack choice is interrupted.
 	if phase == "title":
@@ -4935,7 +4951,7 @@ func _draw_carried() -> void:
 
 # The sound a button makes as it's pressed: "" where the move plays its own (10 Dec).
 func press_sound(id: String) -> String:
-	for own in ["hit", "stand", "double", "split", "insure/1", "bet/", "wager/", "cast/", "buy/", "reroll", "sell", "pick/", "seal/", "seat/"]:
+	for own in ["look/", "hit", "stand", "double", "split", "insure/1", "bet/", "wager/", "cast/", "buy/", "reroll", "sell", "pick/", "seal/", "seat/"]:
 		if id.begins_with(own):
 			return ""
 	return "gt_press"
@@ -5156,7 +5172,9 @@ func draw(area: Rect2) -> void:
 				short + ("  (borrowed from %s)" % DEALERS[id][0] if lent else ""), str(DEALERS[id][1]), Color("#e889b8") if lent else host.GOLD)
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
-	var dx := mid - (shown_cards * 34 - 4) / 2.0
+	var dx := _hand_x0(shown_cards)
+	var dstep := _card_step(shown_cards)
+	var h_cards: int = host.hits.size()
 	for i in theirs.size():
 		if i == 0 and hidden and not glam_extra.is_empty():
 			# the Glamourer's two options, both face up, one above the other (in the order they were dealt)
@@ -5177,19 +5195,21 @@ func draw(area: Rect2) -> void:
 		if i == 1 and turn >= 0.0 and turn < 1.0:
 			# her hidden card turns over: it narrows to its edge, back up, then widens, face up
 			var wide := maxf(0.06, absf(1.0 - 2.0 * turn))
-			cv.draw_set_transform(Vector2(dx + i * 34 + 15.0 * (1.0 - wide), dy - 6.0 * sin(turn * PI)), 0.0, Vector2(wide, 1.0))
+			cv.draw_set_transform(Vector2(dx + i * dstep + 15.0 * (1.0 - wide), dy - 6.0 * sin(turn * PI)), 0.0, Vector2(wide, 1.0))
 			_draw_card(theirs[i], Vector2.ZERO, turn < 0.5)
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
-		var their_at := _slide(theirs[i], Vector2(dx + i * 34, dy)) + _pop(theirs[i])
+		var their_at := _slide(theirs[i], Vector2(dx + i * dstep, dy)) + _pop(theirs[i])
 		if clock - house_bust_at < 0.45:
 			their_at += Vector2(rng.randi_range(-2, 2), rng.randi_range(-1, 1))
 		_draw_card(theirs[i], their_at, _face_down(i))
+		if not _face_down(i) and _card_tip(theirs[i]) != "":
+			host.hits.append(["look/t%d" % i, Rect2(their_at, Vector2(30, 42)), true])
 		if house_bust_at > 0.0 and phase == "result":
 			cv.draw_colored_polygon(host.cut_rect(Rect2(their_at, Vector2(30, 42)), 3), Color(0.88, 0.2, 0.3, 0.28))
 	if not theirs.is_empty():
 		var shown := "?" if hidden else str(total(theirs, _dealer_limit()))
-		_tag(Vector2(dx + shown_cards * 34 + 4, dy + 14), shown, host.SCREEN_TEXT)
+		_tag(Vector2(dx + (shown_cards - 1) * dstep + 34, dy + 14), shown, host.SCREEN_TEXT)
 	var say := message
 	if phase == "bet":
 		say = "Place your bet. Bankrupt her to win back your name." if dealer == "queen" else "Place your bet. Empty her stack before game %d for a big prize." % GAMES
@@ -5198,9 +5218,12 @@ func draw(area: Rect2) -> void:
 		cv.draw_rect(Rect2(mid - mw / 2.0, felt.position.y + 187, mw, 17), Color(0.04, 0.03, 0.09, 0.8))
 		host.txt_c(mid, felt.position.y + 188, say, "label", host.IVORY)
 	var py := felt.position.y + 208
-	var px := mid - (mine.size() * 34 - 4) / 2.0
+	var px := _hand_x0(mine.size())
+	var pstep := _card_step(mine.size())
+	var lift_i := -1
+	var lift_at := Vector2.ZERO
 	for i in mine.size():
-		var card_at := _slide(mine[i], Vector2(px + i * 34, py)) + _hand_shift(i) + _pop(mine[i])
+		var card_at := _slide(mine[i], Vector2(px + i * pstep, py)) + _hand_shift(i) + _pop(mine[i])
 		var turn_k := (clock - float(card_turn.get(int(mine[i]["id"]), -10.0))) / 0.4
 		if turn_k >= 0.0 and turn_k < 1.0:
 			# a charm turns it over: it narrows to its edge, back up, and opens out changed, with a glow
@@ -5211,6 +5234,11 @@ func draw(area: Rect2) -> void:
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		_draw_card(mine[i], card_at, false)
+		if host.hover == "look/m%d" % i or host.hover == "hand/%d" % i:
+			lift_i = i
+			lift_at = card_at
+		if not (armed >= 0 and phase == "turn") and _card_tip(mine[i]) != "":
+			host.hits.append(["look/m%d" % i, Rect2(card_at, Vector2(30, 42)), true])
 		if armed >= 0 and phase == "turn":
 			# a charm is waiting: every card in your hand lights up to be picked
 			var lit_r := Rect2(card_at, Vector2(30, 42))
@@ -5221,9 +5249,13 @@ func draw(area: Rect2) -> void:
 			cv.draw_polyline(e, Color("#7fd6b4", 0.5 + 0.5 * glow) if host.hover != "hand/%d" % i else Color.WHITE, 1.0 if host.hover != "hand/%d" % i else 2.0)
 		if hand_fx == "bust" or hand_fx == "lose":         # a lost hand goes dim (a bust, red)
 			cv.draw_colored_polygon(host.cut_rect(Rect2(card_at, Vector2(30, 42)), 3), Color(0.88, 0.2, 0.3, 0.28) if hand_fx == "bust" else Color(0.04, 0.03, 0.09, 0.35))
+	if lift_i >= 0 and lift_i < mine.size():
+		# the card under the pointer comes up out of the fan, on top of its neighbours
+		_draw_card(mine[lift_i], lift_at + Vector2(0, -5), false)
+		cv.draw_polyline(_closed(host.cut_rect(Rect2(lift_at + Vector2(0, -5), Vector2(30, 42)).grow(1), 3)), Color("#f0cc60", 0.8), 1.0)
 	if not mine.is_empty():
 		var t := _my_total()
-		_tag(Vector2(px + mine.size() * 34 + 4, py + 14), str(t), host.RED if t > _limit() else host.GOLD)
+		_tag(Vector2(px + (mine.size() - 1) * pstep + 34, py + 14), str(t), host.RED if t > _limit() else host.GOLD)
 		var bet := "BET %d%s%s%s" % [stake, "  WARD" if warded else "", "  TITHE" if tithed else "",
 			("  +" + str(WAGERS[wager_on][0]).to_upper()) if wager_paid > 0 else ""]
 		_tag(Vector2(px - 12 - host.width(bet, "micro"), py + 14), bet, host.SCREEN_TEXT)
@@ -5235,7 +5267,14 @@ func draw(area: Rect2) -> void:
 		others.append([split_done[i]["cards"], ("FIRST HAND %d" % ct) if split_done.size() + split_wait.size() == 1 else str(ct), ct > _limit(split_done[i]["cards"])])
 	for h in split_wait:
 		others.append([h, "NEXT", false])
-	var ox := px + mine.size() * 34 + 44
+	var ox := px + (mine.size() - 1) * pstep + 74
+	_hits_on_top(h_cards)        # (overlapping cards: the one drawn on top answers the pointer)
+	for hit in host.hits.slice(h_cards):
+		var hid := str(hit[0])
+		if hid == str(host.hover) and hid.begins_with("look/"):
+			tip = _card_tip((mine if hid[5] == "m" else theirs)[hid.substr(6).to_int()])
+		elif hid == str(host.hover) and hid.begins_with("hand/") and _card_tip(mine[hid.substr(5).to_int()]) != "":
+			tip = _card_tip(mine[hid.substr(5).to_int()])
 	var sc := 1.0 if others.size() <= 1 else 0.7
 	for o in others:
 		var cards: Array = o[0]
@@ -5427,6 +5466,40 @@ func _draw_card(c: Dictionary, at: Vector2, face_down: bool = false) -> void:
 
 
 # The marks of the newer card effects (10 Dec): a four-leaf clover, a silver edge, a flower that grows.
+func _closed(pts: PackedVector2Array) -> PackedVector2Array:
+	pts.append(pts[0])
+	return pts
+
+
+# What a card's effects do, for the hover tip (Zachary, 12 Dec: "mouse over cards with effects to tell you what the
+# effect does"). "" for a plain card.
+func _card_tip(c: Dictionary) -> String:
+	var bits: Array = []
+	if bool(c.get("name", false)):
+		bits.append("Your name: a wild card. Win with it in your hand for x3.")
+	elif bool(c["star"]):
+		bits.append("Wild: counts as whatever makes your best hand.")
+	if bool(c.get("die", false)):
+		bits.append("Die card: rolls two dice when dealt; you pick one or both." + (" Counts %d." % int(c["pick"]) if c.has("pick") else ""))
+	if c.has("opts"):
+		bits.append("Counts as %s: you pick when it's dealt." % " or ".join(PackedStringArray(Array(c["opts"]).map(func(v): return str(v)))) + (" Counts %d." % int(c["pick"]) if c.has("pick") else ""))
+	if bool(c["neg"]):
+		bits.append("Shadow: counts minus its value.")
+	if bool(c["gilt"]):
+		bits.append("Gilded: pays 2 gold in a winning hand.")
+	if bool(c.get("clover", false)):
+		bits.append("Lucky: in a winning hand, 1 in 4 for +6 gold; in a losing one, 1 in 10 to make it a push.")
+	if bool(c.get("silver", false)):
+		bits.append("Silver: lose with it in your hand and half your bet comes back.")
+	var bloom := int(c.get("bloom", 0))
+	if bloom > 0:
+		bits.append("Bloom: +%d gold in a winning hand, growing by 1 each time." % bloom)
+	if bits.is_empty():
+		return ""
+	var title := "Wild card" if bool(c["star"]) and not bool(c.get("name", false)) else ("Your name" if bool(c.get("name", false)) else _card_name(c))
+	return title + ": " + " ".join(PackedStringArray(bits))
+
+
 func _card_marks(c: Dictionary, at: Vector2) -> void:
 	var cv: CanvasItem = host.canvas
 	if bool(c.get("silver", false)):
