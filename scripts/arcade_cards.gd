@@ -3513,33 +3513,47 @@ func _grow_bloom(c: Dictionary) -> void:
 func _draw_held(r: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	host.txt(Vector2(r.position.x, r.position.y), "CHARMS %d/%d%s" % [_held_used(), _charm_slots(), "  2 GOLD EACH" if has("fetch") else ""], "micro", host.MUTED)
+	# 30-wide boxes side by side while four fit; past that they overlap like the spells, the hovered one lifted on top
+	# (Zachary, 12 Dec: "same with charms ... create 2 more boxes then start overlapping")
 	var n := maxi(held.size(), _charm_slots())
-	var w := minf(30.0, (r.size.x - (n - 1) * 3.0) / n)
+	var step := minf(33.0, (r.size.x - 30.0) / maxf(1.0, n - 1.0))
+	var h0: int = host.hits.size()
+	var top := -1
 	for i in n:
-		var t := Rect2(r.position.x + i * (w + 3.0), r.position.y + 11, w, 30)
-		cv.draw_rect(t, host.EDGE)
-		cv.draw_rect(t.grow(-1), Color("#150f24"))
-		if i >= held.size():
+		if i < held.size() and host.hover == "held/%d" % i:
+			top = i
 			continue
-		var h: Dictionary = held[i]
-		var id := str(h["id"])
-		var bid := "held/%d" % i
-		host.hits.append([bid, t, true])
-		var usable: bool = phase in ["shop", "bet", "turn"]
-		if armed == i:
-			cv.draw_rect(t.grow(1), Color("#7fd6b4"), false, 1.0)
-		elif host.hover == bid:
-			cv.draw_rect(t.grow(-1), host.PANEL_HOVER)
-		_charm_art(id, t.grow(-2))
-		if bool(h["dark"]):
-			cv.draw_rect(t.grow(-1), Color("#8f6fd0"), false, 1.0)
-			cv.draw_rect(t.grow(-1), Color(0.2, 0.05, 0.3, 0.25))
-		if not usable:
-			cv.draw_rect(t.grow(-1), Color(0.04, 0.03, 0.09, 0.45))
-		if host.hover == bid:
-			tip = "%s%s: %s %s" % ["Shadow " if bool(h["dark"]) else "", CHARMS[id][0], CHARMS[id][1],
-				"Click it, then a card in your hand." if phase == "turn" and not id.begins_with("seal_") else "Click to use it now. Drag it to the bin to throw it away."]
+		_held_box(i, Rect2(roundf(r.position.x + i * step), r.position.y + 11, 30, 30))
+	if top >= 0:
+		_held_box(top, Rect2(roundf(r.position.x + top * step), r.position.y + 11 - (2 if step < 33.0 else 0), 30, 30))
+	_hits_on_top(h0)
 
+
+func _held_box(i: int, t: Rect2) -> void:
+	var cv: CanvasItem = host.canvas
+	cv.draw_rect(t, host.EDGE)
+	cv.draw_rect(t.grow(-1), Color("#150f24"))
+	if i >= held.size():
+		return
+	var h: Dictionary = held[i]
+	var id := str(h["id"])
+	var bid := "held/%d" % i
+	host.hits.append([bid, t, true])
+	var usable: bool = phase in ["shop", "bet", "turn"]
+	if armed == i:
+		cv.draw_rect(t.grow(1), Color("#7fd6b4"), false, 1.0)
+	elif host.hover == bid:
+		cv.draw_rect(t.grow(-1), host.PANEL_HOVER)
+	_charm_art(id, t.grow(-2))
+	if bool(h["dark"]):
+		cv.draw_rect(t.grow(-1), Color("#8f6fd0"), false, 1.0)
+		cv.draw_rect(t.grow(-1), Color(0.2, 0.05, 0.3, 0.25))
+	if not usable:
+		cv.draw_rect(t.grow(-1), Color(0.04, 0.03, 0.09, 0.45))
+	if host.hover == bid:
+		cv.draw_rect(t, Color("#7fd6b4", 0.8), false, 1.0)
+		tip = "%s%s: %s %s" % ["Shadow " if bool(h["dark"]) else "", CHARMS[id][0], CHARMS[id][1],
+			"Click it, then a card in your hand." if phase == "turn" and not id.begins_with("seal_") else "Click to use it now. Drag it to the bin to throw it away."]
 
 func _use_charm(id: String) -> void:
 	pick_kind = id
