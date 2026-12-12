@@ -3609,7 +3609,13 @@ func _held_box(i: int, t: Rect2) -> void:
 		cv.draw_rect(t.grow(1), Color("#7fd6b4"), false, 1.0)
 	elif host.hover == bid:
 		cv.draw_rect(t.grow(-1), host.PANEL_HOVER)
-	_charm_art(id, t.grow(-2))
+	# its picture: the middle of its tile, halved (art/arcade/charm_icons/, tools/dev/glimmer_charm_icons.py)
+	if not tile_art.has("icon_" + id):
+		tile_art["icon_" + id] = _texture("res://art/arcade/charm_icons/%s.png" % id)
+	if tile_art["icon_" + id] != null:
+		cv.draw_texture(tile_art["icon_" + id], t.position + Vector2(1, 1))
+	else:
+		_charm_art(id, t.grow(-2))
 	if bool(h["dark"]):
 		cv.draw_rect(t.grow(-1), Color("#8f6fd0"), false, 1.0)
 		cv.draw_rect(t.grow(-1), Color(0.2, 0.05, 0.3, 0.25))
@@ -6065,8 +6071,8 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 	var bob := (roundf(sin(clock * 5.0)) if hot else 0.0)
 	if art[id] != null:
 		cv.draw_texture_rect(art[id], Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), false)
-	if dark.has("patron/" + id):
-		FX.marked(cv, "patron", Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), "", true, clock, i * 8)
+		if dark.has("patron/" + id):
+			FX.marked(cv, "patron", Rect2(roundf(pic.position.x + 3), roundf(pic.position.y + 2 + bob), 30, 26), "", true, clock, i * 8)
 	else:
 		_suit(PATRONS.keys().find(id) % 4, pic.get_center() + Vector2(0, bob), 9.0, Color(edge, 0.85))
 	if hot:
