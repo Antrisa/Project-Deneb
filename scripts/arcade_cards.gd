@@ -286,6 +286,8 @@ var dark: Array = []            # what a Shadow Seal has turned dark: "spell/<id
 var actions := 3                # the Winter King: actions left this game
 var hag_took := ""              # the patron the Hag holds this game
 var glam_extra: Array = []      # the Glamourer's other hidden card
+var switch_pick := false        # Switch at the Glamourer's table: waiting for you to click which of her two cards to take
+var switch_take := -1           # the one you clicked: 0 the card she's using, 1 her other one
 var pack_left := 0              # how many more you may keep from the open pack
 # 9 Dec, later (Zachary): you see both of the Glamourer's cards; a die card is your pick ("a little dice animation
 # and you can click one or both then confrim"); wild cards were too strong, so Even Steven and Odd Todd replace them.
@@ -3190,11 +3192,24 @@ func _cast(id: String) -> void:
 				return
 			glimpsed = true
 		"swap":
-			if theirs.is_empty() or not glam_extra.is_empty():
+			if theirs.is_empty():
+				return
+			if not glam_extra.is_empty() and switch_take < 0:
+				# (Zachary, 11 Dec: at the Glamourer's table you choose which of her two face-up cards to take)
+				switch_pick = true
+				message = "Switch: click which of her two cards to take."
+				host.sfx("gt_flip", 1.2, -6.0)
 				return
 			var mine_last: Dictionary = mine[mine.size() - 1]
-			mine[mine.size() - 1] = theirs[0]
-			theirs[0] = mine_last
+			if switch_take == 1:
+				mine[mine.size() - 1] = glam_extra[0]
+				glam_extra[0] = mine_last
+				card_pop[int(glam_extra[0]["id"])] = clock
+			else:
+				mine[mine.size() - 1] = theirs[0]
+				theirs[0] = mine_last
+			switch_take = -1
+			switch_pick = false
 			card_pop[int(mine[mine.size() - 1]["id"])] = clock
 			card_pop[int(theirs[0]["id"])] = clock
 		"hush":
@@ -4723,6 +4738,12 @@ func press(id: String) -> void:
 		elif id == "die_ok":
 			_dice_confirm()
 		return
+	if id.begins_with("glam/") and switch_pick:
+		switch_take = id.substr(5).to_int()
+		_cast("swap")
+		switch_take = -1
+		return
+	switch_pick = false
 	if id == "hit": _hit()
 	elif id == "stand": _stand()
 	elif id == "double": _double()
@@ -5107,6 +5128,13 @@ func draw(area: Rect2) -> void:
 				pair.reverse()
 			_draw_card(pair[0], _slide(pair[0], Vector2(dx, dy - 22)), false)
 			_draw_card(pair[1], _slide(pair[1], Vector2(dx, dy)), false)
+			if switch_pick:
+				# Switch: either card can be clicked (the top one only where it shows above the other)
+				var glow := Color("#5ad0d0", 0.6 + 0.4 * sin(clock * 6.0))
+				for q in 2:
+					var cr := Rect2(Vector2(dx, dy - 22 + 22 * q), Vector2(30, 42 if q == 1 else 22))
+					cv.draw_rect(Rect2(Vector2(dx, dy - 22 + 22 * q), Vector2(30, 42)).grow(1), glow, false, 1.0)
+					host.hits.append(["glam/%d" % (0 if pair[q] == theirs[0] else 1), cr, true])
 			continue
 		var turn := (clock - flip_at) / TURN_OVER
 		if i == 1 and turn >= 0.0 and turn < 1.0:
