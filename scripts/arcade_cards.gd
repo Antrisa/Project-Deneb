@@ -25,6 +25,7 @@ extends RefCounted
 const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
+const FeltFX := preload("res://art/arcade/felt_fx/felt.gd")
 const START_GOLD := 12
 const START_SEATS := 5
 const START_SPELLS := 5
@@ -1012,7 +1013,7 @@ func _bet(i: int) -> void:
 	gold -= fee
 	actions = 3 - (1 if fee > 0 and _trick("winter_king") else 0)
 	stake = mini(b, available)
-	_coins(_mountain_at() + Vector2(0, -10), _hand_at() + Vector2(-64, 2), 2 + 2 * i)   # chips pushed out to the bet
+	_coins(_mountain_at() + Vector2(0, -10), _hand_at() + Vector2(-64, 2), 2 + 2 * i, stake)   # chips pushed out to the bet
 	for k in 2 + 2 * i:                  # chips set down: a few for the low bet, a stack for the high one
 		sounds_due.append([0.05 * k, "gt_chip", 0.9 + 0.05 * k + rng.randf_range(-0.03, 0.03), -5.0 - (0.0 if k == 0 else 3.0)])
 	_deal()
@@ -2873,7 +2874,7 @@ func _tally_step(st: Dictionary) -> void:
 			gold_hold += amt
 			_climb(amt, [0.5, 0.75, 1.05, 1.4][tier - 1])
 			_word(_hand_at() + Vector2(0, -34), "+%d" % amt, gold_col)
-			_coins(felt_at.position + Vector2(107, 146), _mountain_at() + Vector2(0, -10), clampi(amt, 3, 4 + 4 * tier))
+			_coins(felt_at.position + Vector2(107, 146), _mountain_at() + Vector2(0, -10), clampi(amt, 3, 4 + 4 * tier), amt)
 			_sparks(_hand_at(), 8 + 10 * tier, gold_col, 60.0 + 25.0 * tier)
 			if tier >= 3 or bool(st.get("natural", false)):
 				flash = 0.22 + 0.08 * (tier - 2)
@@ -2888,7 +2889,7 @@ func _tally_step(st: Dictionary) -> void:
 			flash = 0.3
 			flash_col = Color("#e0607a")
 			_word(_hand_at() + Vector2(0, -34), "-%d" % amt, Color("#e0607a"))
-			_coins(_mountain_at() + Vector2(0, -10), felt_at.position + Vector2(107, 146), clampi(amt, 2, 8))
+			_coins(_mountain_at() + Vector2(0, -10), felt_at.position + Vector2(107, 146), clampi(amt, 2, 8), amt)
 			host.sfx("gt_chip", 0.7, -6.0)
 
 
@@ -4426,11 +4427,11 @@ func _house_at() -> Vector2:
 
 # Your chips on the felt, bottom left: where winnings land and bets come from.
 func _mountain_at() -> Vector2:
-	return felt_at.position + Vector2(74, 262)
+	return felt_at.position + Vector2(54, 256)
 
 
 func _shoe_at() -> Vector2:
-	return felt_at.position + Vector2(350, 150)
+	return Vector2(felt_at.end.x - 51, felt_at.position.y + 143)
 
 
 func _sparks(at: Vector2, n: int, col: Color, speed: float = 70.0) -> void:
@@ -4563,9 +4564,9 @@ func _draw_critter(f: Dictionary) -> void:
 		_suit(int(f["card"]), hold + Vector2(6, 8), 3.5, Color(COURT_INK[int(f["card"])], fade))
 
 
-func _coins(from: Vector2, to: Vector2, n: int) -> void:
+func _coins(from: Vector2, to: Vector2, n: int, amount: int = 0) -> void:
 	for k in n:
-		fx.append({"kind": "coin", "a": from + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), "b": to + Vector2(rng.randf_range(-4, 4), 0),
+		fx.append({"kind": "coin", "denom": FeltFX.rank_for(ceili(float(amount) / maxi(1, n))), "a": from + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), "b": to + Vector2(rng.randf_range(-4, 4), 0),
 			"t": -0.05 * k, "dur": rng.randf_range(0.45, 0.6), "life": 2.0})
 
 
@@ -4667,7 +4668,13 @@ func _draw_fx() -> void:
 			var sum_text := "+%d" % tally_sum
 			var bw: float = host.width(sum_text, "strong") + 14.0
 			var swell := 1.0 + 0.45 * maxf(0.0, 1.0 - (clock - tally_bump) / 0.18)
-			cv.draw_set_transform(Vector2(felt_at.get_center().x + sw / 2.0 + 8 + bw / 2.0, felt_at.position.y + 261), 0.0, Vector2(swell, swell))
+			var heat := FeltFX.heat(tally_sum, int(_bets()[0]), tally_n)
+			var start_x := felt_at.get_center().x + sw / 2.0 + 8
+			var room := maxf(1.0, felt_at.end.x - start_x - 12)
+			var factor := minf(swell, room / (bw + 3.0))
+			var focus := Vector2(start_x + (bw + 3.0) * factor * 0.5, felt_at.position.y + 261)
+			cv.draw_set_transform(focus.round(), 0.0, Vector2(factor, factor))
+			FeltFX.draw_fire(cv, Vector2.ZERO, bw, clock, heat, fade)
 			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0 - 1, -10, bw + 2, 20), 3), Color("#f0cc60", fade))
 			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0, -9, bw, 18), 3), Color(0.07, 0.05, 0.13, fade))
 			host.txt(Vector2(-bw / 2.0 + 7, -7), sum_text, "strong", Color("#f0cc60", fade))
@@ -4694,8 +4701,7 @@ func _draw_fx() -> void:
 					continue
 				var k := float(f["t"]) / float(f["dur"])
 				var p: Vector2 = Vector2(f["a"]).lerp(f["b"], k * k * (3.0 - 2.0 * k)) + Vector2(0, -34.0 * sin(k * PI))
-				cv.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), Color("#f0cc60"))
-				cv.draw_rect(Rect2(p.x - 1, p.y - 1, 1, 1), Color("#fff3c0"))
+				FeltFX.draw_chip(cv, p, int(f.get("denom", 0)))
 			"word":
 				var a := clampf(float(f["life"]) * 2.0, 0.0, 1.0)
 				var text := str(f["text"])
@@ -4727,7 +4733,7 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 	if age >= SLIDE:
 		return to
 	var k := clampf(age / SLIDE, 0.0, 1.0)
-	return _shoe_at().lerp(to, 1.0 - (1.0 - k) * (1.0 - k))
+	return (_shoe_at() + FeltFX.SLOT - Vector2(1, 21)).lerp(to, 1.0 - (1.0 - k) * (1.0 - k))
 
 
 func update(delta: float) -> void:
@@ -5213,6 +5219,8 @@ func draw(area: Rect2) -> void:
 			var short := str(TRICK_SHORT.get(id, DEALERS[id][0])).split(" (")[0]
 			_trick_tile(Rect2(felt.position + Vector2(6, 15) + _tile_step(i), Vector2(25, 25)), id,
 				short + ("  (borrowed from %s)" % DEALERS[id][0] if lent else ""), str(DEALERS[id][1]), Color("#e889b8") if lent else host.GOLD)
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+		_draw_mountain()  # Bet labels and cards stay in front of the stacks.
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
 	var dx := _hand_x0(shown_cards)
@@ -5252,7 +5260,11 @@ func draw(area: Rect2) -> void:
 			cv.draw_colored_polygon(host.cut_rect(Rect2(their_at, Vector2(30, 42)), 3), Color(0.88, 0.2, 0.3, 0.28))
 	if not theirs.is_empty():
 		var shown := "?" if hidden else str(total(theirs, _dealer_limit()))
-		_tag(Vector2(dx + (shown_cards - 1) * dstep + 34, dy + 14), shown, host.SCREEN_TEXT)
+		var total_x := dx + (shown_cards - 1) * dstep + 34
+		var tag_width: float = host.width(shown, "micro") + 8
+		if total_x + tag_width > _shoe_at().x - 36:
+			total_x = dx - tag_width - 4
+		_tag(Vector2(total_x, dy + 14), shown, host.SCREEN_TEXT)
 	var say := message
 	if phase == "bet":
 		say = "Place your bet. Bankrupt her to win back your name." if dealer == "queen" else "Place your bet. Empty her stack before game %d for a big prize." % GAMES
@@ -5391,7 +5403,6 @@ func draw(area: Rect2) -> void:
 		"book": _draw_book(felt)
 	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
 		_draw_shoe(felt)
-		_draw_mountain()
 	_draw_seats(felt)
 	_draw_peek(felt)
 	if not dice_wait.is_empty():
@@ -6496,22 +6507,28 @@ func _draw_shoe(felt: Rect2) -> void:
 			_draw_back(Rect2(c + lift - Vector2(15, 29), Vector2(30, 42)), Color("#ffe0a0"))
 		return
 	var s := _shoe_at()
-	# under the shoe, on a dark plate: cards left (red once the cut card is close), then each special kind still in it
+	cv.draw_texture(FeltFX.SHOE, s - Vector2(34,22))
+	# Only the player's pile counts toward the cut. Retain the full special-card breakdown on hover.
+	var num := "%d LEFT" % pile.size()
+	var ink: Color = host.RED if pile.size() < CUT_AT else host.SCREEN_TEXT
 	var kinds := _shoe_kinds(pile)
-	var num := str(pile.size())
-	var w: float = host.width(num, "micro") + 4.0
+	var w: float = host.width(num, "micro")
+	var show_kinds := w
 	for kv in kinds:
-		w += 13.0 + host.width(str(kv[1]), "micro")
-	var x: float = s.x + 2 - w / 2.0
-	cv.draw_colored_polygon(host.cut_rect(Rect2(x - 4, s.y + 14, w + 6, 13), 2), Color(0.05, 0.04, 0.1, 0.8))
-	host.txt(Vector2(x, s.y + 16), num, "micro", host.RED if pile.size() < CUT_AT else host.SCREEN_TEXT)
-	x += host.width(num, "micro") + 4.0
-	for kv in kinds:
-		var col := Color(str(KIND_COL[kv[0]]))
-		cv.draw_colored_polygon(PackedVector2Array([Vector2(x + 3, s.y + 17), Vector2(x + 6, s.y + 20), Vector2(x + 3, s.y + 23), Vector2(x, s.y + 20)]), col)
-		host.txt(Vector2(x + 8, s.y + 16), str(kv[1]), "micro", col)
-		x += 13.0 + host.width(str(kv[1]), "micro")
-	var r := Rect2(s.x - 22, s.y - 12, 48, 40)
+		show_kinds += 11.0 + host.width(str(kv[1]), "micro")
+	var inline := show_kinds <= 82.0
+	var plate := maxf(62, (show_kinds if inline else w) + 8)
+	var x := s.x - (show_kinds if inline else w) * 0.5
+	cv.draw_colored_polygon(host.cut_rect(Rect2(s.x - plate * 0.5, s.y + 22, plate, 14), 2), Color("#150f24"))
+	host.txt(Vector2(x, s.y + 24), num, "micro", ink)
+	x += w
+	if inline:
+		for kv in kinds:
+			var col := Color(str(KIND_COL[kv[0]]))
+			cv.draw_rect(Rect2(x + 4, s.y + 27, 4, 4), col)
+			host.txt(Vector2(x + 10, s.y + 24), str(kv[1]), "micro", col)
+			x += 11 + host.width(str(kv[1]), "micro")
+	var r := Rect2(s.x - 46, s.y - 22, 92, 58)
 	host.hits.append(["shoe_tip", r, false])
 	if r.has_point(cv.get_local_mouse_position()):
 		var words: Array = []
@@ -6520,59 +6537,22 @@ func _draw_shoe(felt: Rect2) -> void:
 		tip = "Your shoe: %d cards left%s. Played cards stay out until the next dealer shuffles, or the cut card comes up." % [pile.size(), (" (" + ", ".join(PackedStringArray(words)) + ")") if not words.is_empty() else ""]
 
 
-# The chip mountain (Zachary, 10 Dec: "it would be fun to see a mountain of chips -- just can't break anything or
-# block the view"). Your gold, as it counts, is broken into chips on a ladder of values that grows five or four
-# times each step, so no colour ever has more than four chips: a richer purse adds a new colour of stack rather than
-# a taller one. The stacks sit in a pyramid of at most ten, the dearest at the top, so it never grows past its corner.
-const CHIP_VALS := [1, 5, 25, 100, 500, 2500, 10000, 50000, 250000, 1000000]
-const CHIP_COLS := ["#ece6d8", "#d8455a", "#3fa860", "#3a3550", "#8a5ad0", "#e8873a", "#3fc0c0", "#f0cc60", "#ff8ac8", "#cfe8ff"]
-
-
-func _chip_stacks(g: int) -> Array:
-	var out: Array = []                  # [value index, chips], dearest first
-	var left := maxi(0, g)
-	for k in range(CHIP_VALS.size() - 1, -1, -1):
-		var n: int = mini(left / int(CHIP_VALS[k]), 4)   # (past a million the mountain just stays full)
-		if n > 0:
-			out.append([k, n])
-			left -= n * int(CHIP_VALS[k])
-	return out
-
-
-func _draw_chip(at: Vector2, col: Color) -> void:
-	var cv: CanvasItem = host.canvas
-	var oct := func(c: Vector2) -> PackedVector2Array:
-		return PackedVector2Array([c + Vector2(-3, -2), c + Vector2(3, -2), c + Vector2(5, 0), c + Vector2(3, 2), c + Vector2(-3, 2), c + Vector2(-5, 0)])
-	cv.draw_colored_polygon(oct.call(at + Vector2(0, 2)), col.darkened(0.45))       # its edge
-	cv.draw_rect(Rect2(at.x - 1, at.y + 2, 2, 2), Color(1, 1, 1, 0.55))             # an edge stripe
-	cv.draw_colored_polygon(oct.call(at), col)
-	cv.draw_rect(Rect2(at.x - 2, at.y - 1, 4, 1), col.lightened(0.35))
-
-
+# Keep the upper edge below the table message and the lower edge clear of wagers.
 func _draw_mountain() -> void:
-	var stacks := _chip_stacks(roundi(gold_shown))
-	if stacks.is_empty():
+	# Compact house rack. The player's stack retains the full two-row layout.
+	var reserve := maxi(0, roundi(stack_shown))
+	var level := FeltFX.rank_for(maxi(1, ceili(float(reserve) / 20.0)))
+	var qty := mini(18, ceili(float(reserve) / float(FeltFX.VALUES[level])))
+	for col in 3:
+		var height := clampi(qty - [7, 0, 13][col], 0, [6, 7, 5][col])
+		for j in height:
+			FeltFX.draw_chip(host.canvas, felt_at.position + Vector2(107 + (col - 1) * 16, 168 - j * 3), level, j > 0)
+	var shown := roundi(gold_shown)
+	if shown <= 0:
 		return
-	# pyramid seats, filled from the front row up, the dearest stacks on the highest seats
-	var n := mini(stacks.size(), 10)
-	var seats: Array = []
-	var row := 0
-	while seats.size() < n:
-		var across := mini(4 - row, n - seats.size())
-		for i in across:
-			seats.append(Vector2((i - (across - 1) / 2.0) * 12.0, -row * 9.0))
-		row += 1
-	seats.reverse()                      # top seats first, to match the dearest stacks
 	var m := _mountain_at()
-	var order: Array = range(n)
-	order.sort_custom(func(a, b): return float(seats[a].y) < float(seats[b].y))   # back rows drawn first
-	for i in order:
-		var base: Vector2 = m + seats[i]
-		var col := Color(str(CHIP_COLS[int(stacks[i][0])]))
-		for c in int(stacks[i][1]):
-			_draw_chip(base + Vector2(0, -3.0 * c), col)
-	var r := Rect2(m.x - 26, m.y - 34, 52, 40)
-	if r.has_point(host.canvas.get_local_mouse_position()):
+	FeltFX.draw_stack(host.canvas, m, shown)
+	if Rect2(m - Vector2(40, 58), Vector2(84, 64)).has_point(host.canvas.get_local_mouse_position()):
 		tip = "Your chips: %d gold." % gold
 
 
