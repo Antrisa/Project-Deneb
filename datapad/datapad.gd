@@ -571,6 +571,7 @@ func _energy_color() -> String:
 	if energy * 2 <= max_energy: return "#d2a138"
 	return "#528666"
 
+const VITALS_H := 68       # the vitals plate's height (its art is 60)
 const VITAL_W := 119        # a vital bar's inner length at the starting max; it grows to twice that (11 Dec)
 func _vital_width(maximum: int, base: int) -> int:
 	return clampi(roundi(float(VITAL_W) * maximum / maxi(1,base)),VITAL_W,VITAL_W*2)
@@ -622,11 +623,13 @@ func _hud() -> void:
 	# double; the plate stretches to the longer of the two. Energy shows its number, not a percent (Z, 11 Dec).
 	var hp_w := _vital_width(max_health,base_health)
 	var en_w := _vital_width(max_energy,base_energy)
-	_nine("case_vitalsplate",left+13,top+12,144+maxi(hp_w,en_w)-VITAL_W,60,8)
-	_vital_bar(left,top+18,"HEALTH","%d/%d" % [health,max_health],health,max_health,"#ac6359",hp_w)
-	_vital_bar(left,top+41,"ENERGY","%d/%d" % [energy,max_energy],energy,max_energy,_energy_color(),en_w)
+	# (12 Dec, Z: "expand that bar to go lower to fit") the plate is VITALS_H tall, a little deeper than its art, so
+	# the energy bar sits clear of the bottom edge
+	_nine("case_vitalsplate",left+13,top+12,144+maxi(hp_w,en_w)-VITAL_W,VITALS_H,10,true)
+	_vital_bar(left,top+21,"HEALTH","%d/%d" % [health,max_health],health,max_health,"#ac6359",hp_w)
+	_vital_bar(left,top+46,"ENERGY","%d/%d" % [energy,max_energy],energy,max_energy,_energy_color(),en_w)
 
-	if drink_id!="": _drink_timer(left+13,top+75)
+	if drink_id!="": _drink_timer(left+13,top+15+VITALS_H)
 	_img("case_clockplate",right+601,top+12,154,63)
 	if scenery:
 		_img(_period(),right+612,top+20,32,27)
@@ -1845,13 +1848,14 @@ func talk_option_at(canvas_pos: Vector2) -> int:
 		if Rect2(_talk_rows[i]).has_point(ui):
 			return i
 	return -1
-func _nine(id: String, x: int, y: int, w: int, h: int, c: int) -> void:
+func _nine(id: String, x: int, y: int, w: int, h: int, c: int, whole_middle := false) -> void:
 	var tx: Texture2D = extra_textures.get(id, Art.TEXTURES.get(id))
 	if tx == null: return
 	var tw := tx.get_width(); var th := tx.get_height()
-	# corners as drawn; the edges and middle from a plain stretch of the art (its notches come after)
-	var src_x := [[0, c], [20, 40], [tw - c, c]]
-	var src_y := [[0, c], [20, 40], [th - c, c]]
+	# corners as drawn; the edges and middle from a plain stretch of the art (its notches come after). whole_middle:
+	# the art between the corners, for small plates like the vitals one (12 Dec: rows 20-60 ran into its bottom edge)
+	var src_x := [[0, c], [c, tw - 2 * c] if whole_middle else [20, 40], [tw - c, c]]
+	var src_y := [[0, c], [c, th - 2 * c] if whole_middle else [20, 40], [th - c, c]]
 	var dst_x := [[x, c], [x + c, w - 2 * c], [x + w - c, c]]
 	var dst_y := [[y, c], [y + c, h - 2 * c], [y + h - c, c]]
 	for j in 3:
