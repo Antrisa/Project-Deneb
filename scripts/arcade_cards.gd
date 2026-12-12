@@ -5869,7 +5869,7 @@ func _tile_art(o: String, a: Rect2) -> void:
 			art_big[id] = _texture("res://art/arcade/patrons/%s_big.png" % id)
 		if not art.has(id):
 			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
-		if art_big[id] != null and a.size.x >= 62 and a.size.y >= 36:
+		if art_big[id] != null and a.size.x >= 62 and a.size.y >= 24:    # (a long description shortens the window: still the big picture, its middle)
 			# the big picture; where the window is short it shows the middle of it
 			var h: float = minf(52.0, floorf(a.size.y - 2))
 			cv.draw_texture_rect_region(art_big[id], Rect2(roundf(c.x - 30), roundf(c.y - h / 2.0), 60, h), Rect2(0, floorf((52.0 - h) / 2.0), 60, h))
