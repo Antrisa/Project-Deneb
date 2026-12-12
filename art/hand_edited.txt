@@ -3995,3 +3995,14 @@ lunar/dresser_steel.png
 lunar/everlight_painting.png
 lunar/fabric_counter.png
 lunar/fabricator.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/festival_bell.png
+lunar/fish_tank.png
+lunar/fountain_spray.png
+lunar/fountain_water.png
+lunar/glass_spire.png
+lunar/gloak_lamp.png
+lunar/half_cabinet.png
+lunar/home_furnace.png
+lunar/home_furnace_on.png
+lunar/home_hub.png
