@@ -466,6 +466,9 @@ var habit_t := 6.0              # seconds to the dealer's next idle habit
 var sheet_clip := "idle"        # the clip an animated dealer (a pack sheet, art/arcade/dealers/<id>/) is playing
 var sheet_at := 0.0             # when it started (clock)
 var sheets := {}                # dealer id -> table.png sheet, or null
+var sheet_frame := 0            # which frame of its clip the sheet is on
+var unmask_tex: Texture2D = null
+var stages := {}                # setting id -> {"bg", "amb", "table"} (Z's table and background pack, 11 Dec), or {}
 var twitch_t := 0.0
 var mood_t := 0.0
 var dip_t := 0.0                # the figure leans in as a card leaves their hand
@@ -1594,6 +1597,40 @@ func _reaction(event: String) -> void:
 		sounds_due.append([0.3, "gt_%s_%s" % [str(r[2]), _art_id()], rng.randf_range(0.97, 1.03), -3.0])
 
 
+# A dealer's setting from the stage pack: background, ambient loop and table (466 x 195 at y 124), or {}.
+func _stage(id: String) -> Dictionary:
+	if not stages.has(id):
+		var bg: Texture2D = _texture("res://art/arcade/gloaming_%s_background.png" % id)
+		stages[id] = {} if bg == null else {"bg": bg, "amb": _texture("res://art/arcade/gloaming_%s_ambient.png" % id),
+			"table": _texture("res://art/arcade/gloaming_%s_table.png" % id)}
+	return stages[id]
+
+
+# Whose setting: Aurelith's palace until her unmask passes frame 35, then the darkened one.
+func _stage_now(look_id: String) -> Dictionary:
+	if dealer == "queen" and sheet_clip == "unmask" and not _sheet_over():
+		return _stage("queen" if sheet_frame < 35 else "shadow_queen")
+	return _stage(look_id)
+
+
+# Frame of the stage pack's unmask wave to show (0-15), or -1.
+func _unmask_frame() -> int:
+	if dealer == "queen" and sheet_clip == "unmask" and not _sheet_over() and sheet_frame >= 20 and sheet_frame < 36:
+		return sheet_frame - 20
+	return -1
+
+
+func _draw_stage_table(felt: Rect2, stage: Dictionary, old: Texture2D) -> void:
+	var tt: Texture2D = stage.get("table", old) if not stage.is_empty() else old
+	if tt == null:
+		return
+	if tt.get_height() < 300:
+		var k := felt.size.x / 466.0
+		host.canvas.draw_texture_rect(tt, Rect2(felt.position + Vector2(0, 124) * k, Vector2(466, 195) * k), false)
+	else:
+		host.canvas.draw_texture_rect(tt, felt, false)
+
+
 func _sheet_id(id: String) -> String:
 	return "queen" if id == "shadow_queen" else id          # Aurelith's one sheet holds both of her
 
@@ -1680,6 +1717,7 @@ func _sheet_cell() -> Vector2i:
 	while i < times.size() - 1 and t >= float(times[i]):
 		t -= float(times[i])
 		i += 1
+	sheet_frame = i
 	var cols := int(info.get("cols", 16))
 	return Vector2i(i % cols, int(c[0]) + i / cols)
 
@@ -4900,7 +4938,23 @@ func draw(area: Rect2) -> void:
 	if scene != null and not parts.is_empty():
 		cv.draw_rect(felt.grow(2), Color("#0d0a18"))
 		cv.draw_rect(felt.grow(1), host.EDGE)
-		cv.draw_texture_rect(parts["back"], felt, false)
+		var stage := _stage_now(look_id)
+		var unmask := _unmask_frame()
+		if unmask >= 0:
+			# Aurelith's unmask: a wave of shadow sweeps the palace and table (frames 20-35 of her clip)
+			if unmask_tex == null:
+				unmask_tex = _texture("res://art/arcade/gloaming_unmask.png")     # (kept: loading it each frame draws white)
+			var ut: Texture2D = unmask_tex
+			if ut != null:
+				cv.draw_texture_rect_region(ut, felt, Rect2((unmask % 4) * 466, (unmask / 4) * 319, 466, 319))
+		elif not stage.is_empty():
+			cv.draw_texture_rect(stage["bg"], felt, false)
+			if stage["amb"] != null:
+				var af := int(clock * 8.0) % 12                  # 12 frames of 466 x 144, 4 across, at 8 a second
+				var kk := felt.size.x / 466.0
+				cv.draw_texture_rect_region(stage["amb"], Rect2(felt.position, Vector2(466, 144) * kk), Rect2((af % 4) * 466, (af / 4) * 144, 466, 144))
+		else:
+			cv.draw_texture_rect(parts["back"], felt, false)
 		# the figure: a slow breath, a lean as a card is dealt, a shudder when they bust
 		# each dealer's own way of sitting (MOTION), then the pose's own movement
 		var m: Array = MOTION.get(look_id, [1.7, 1.0, 0.0, "", 0.0])
@@ -4939,7 +4993,8 @@ func draw(area: Rect2) -> void:
 			# a pack dealer: the sheet already breathes, blinks and gestures, so only the lean and the shudder move it
 			var kx := felt.size.x / 466.0
 			var so := Vector2(off.x if (clock - house_bust_at < 0.5 or twitch_t > 0.0) else 0.0, (2.0 if dip_t > 0.0 else 0.0) + roundf(12.0 * (1.0 - fade) * (1.0 - fade)))
-			cv.draw_texture_rect(parts["table"], felt, false)
+			if unmask < 0:
+				_draw_stage_table(felt, stage, parts["table"])
 			var cell := _sheet_cell()
 			var cw := float(_sheet_info().get("cell", [sheet.get_width() / 16, 128])[0])   # 128, or 192 for wings, notes and webs
 			cv.draw_texture_rect_region(sheet, Rect2(felt.position + Vector2(233.0 - cw / 2.0, 21) * kx + so, Vector2(cw, 128) * kx),
@@ -4973,7 +5028,7 @@ func draw(area: Rect2) -> void:
 					cv.draw_rect(Rect2(ep, Vector2(2, 2)), Color(Color(e[1]).lightened(0.5), 0.6 + 0.4 * glow))
 			if phase == "dying" and dealer == "queen":
 				_draw_death_cracks(felt, off)
-			cv.draw_texture_rect(parts["table"], felt, false)
+			_draw_stage_table(felt, {}, parts["table"])
 			var arms = parts.get("arms_" + pose) if pose_t > 0.0 and pose != "" else null
 			if arms == null:
 				arms = parts.get("arms")
