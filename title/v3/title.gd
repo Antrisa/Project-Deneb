@@ -64,7 +64,12 @@ func padded(tex: Texture2D) -> ImageTexture:
     return ImageTexture.create_from_image(img)
 
 func _ready() -> void:
-    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    # Z (12 Dec): the game draws this canvas scaled straight to screen pixels (1.33x at 720p), so the station, logo
+    # and bars go through the same sharp-pixel shader as the ship to keep their pixels even.
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    var sharp := ShaderMaterial.new()
+    sharp.shader = SMOOTH
+    material = sharp
     craft.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     craft.draw.connect(draw_fighter)
     back.draw.connect(draw_engines)

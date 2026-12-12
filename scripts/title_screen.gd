@@ -194,14 +194,30 @@ func _build_pack() -> bool:
 	view.stretch_mode = TextureRect.STRETCH_SCALE
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	view.material = _sharp
-	view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR    # the shader keeps it sharp
+	# Z (12 Dec): the ship's nose gained and lost pixels as it moved. The pack drew on its 960x540 canvas and that
+	# was stretched to the window (1.33x at 720p), so the ship was resampled twice. Now the SubViewport is the
+	# window's own size and the pack's canvas is scaled inside it (_fit_pack_view), so every sprite is drawn once,
+	# straight to screen pixels, by title/v3/pixel_smooth.gdshader. Shown 1:1.
+	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Hidden until the clip is showing: an empty SubViewport draws Godot's grey for a frame or two, which flashed
 	# between the studio splash and the opening (Z, 12 Dec). The dark ColorRect behind shows until then.
 	view.visible = false
 	_pack_shown = view
 	_scene.add_child(view)
+	_scene.resized.connect(_fit_pack_view)
+	get_viewport().size_changed.connect(_fit_pack_view)
+	_fit_pack_view.call_deferred()
 	return true
+
+
+# The pack's SubViewport matches the screen pixels the title covers, with the 960x540 canvas scaled to fill it.
+func _fit_pack_view() -> void:
+	if _pack_view == null or _scene == null:
+		return
+	var pixels: Vector2 = (_scene.size * get_viewport().get_final_transform().get_scale()).round()
+	pixels = pixels.max(Vector2.ONE)
+	_pack_view.size = Vector2i(pixels)
+	_pack_view.canvas_transform = Transform2D.IDENTITY.scaled(pixels / DESIGN)
 
 
 # The scene drawn live at 960x540 and shown full screen like the clips were.
