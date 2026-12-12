@@ -513,6 +513,10 @@ var seat_pop_i: Dictionary = {} # seat -> when it was called out (an Echo Bell p
 var heart_t := 0.0              # the dealer's turn: time to the next heartbeat
 var title_open := 0.0           # the title screen: seconds since it opened (a stand-in clock if there's no music)
 var title_skip := false         # clicked before the title landed: show it now
+# Z's opening (12 Dec, Glimmerjack_Opening_v3): its own scene, res://opening/opening.tscn, with its own score, played
+# unchanged over the cabinet while the title is up. The drawn title below is only the fallback if it's missing.
+var opening: Node = null
+var opening_seen := false        # (then the table theme, not the title's build again, on the deck screen and dealer 1)
 var title_cards: Array = []
 var title_card: Texture2D = null  # the Fae and the Fool, one double-ended card (tools/dev/glimmerjack_title_card.py)
 var title_art: Dictionary = {}  # painted title layers from the ChatGPT handoff (art/arcade/title/), null where not back yet
@@ -550,7 +554,9 @@ func _init(h) -> void:
 func music() -> String:
 	# the title's music: four bars of build, a hit as the title lands, then the table theme, on through the first
 	# dealer (tools/dev/gloaming_title_music.py)
-	if phase == "title" or (round_no == 1 and not house_broken):
+	if phase == "title" and _opening_node() != null:
+		return ""                        # the opening plays its own score
+	if phase == "title" or (round_no == 1 and not house_broken and not opening_seen):
 		return "gloaming_table_title"
 	if house_broken or dealer in ["thorn_queen", "winter_king", "moth_queen", "spider", "coin_hag", "queen"]:
 		return "gloaming_table_boss"
@@ -2081,7 +2087,38 @@ func _title_time() -> float:
 	return t
 
 
+func _opening_node() -> Node:
+	if opening != null and is_instance_valid(opening):
+		return opening
+	if not ResourceLoader.exists("res://opening/opening.tscn"):
+		return null
+	opening = (load("res://opening/opening.tscn") as PackedScene).instantiate()
+	opening.set_process_unhandled_input(false)       # the cabinet's own keys and clicks drive it (_title_go)
+	opening.get_node("Music").bus = "Music"
+	host.add_child(opening)
+	opening_seen = true
+	return opening
+
+
+func _opening_close() -> void:
+	if opening != null and is_instance_valid(opening):
+		opening.queue_free()
+	opening = null
+
+
 func _title_go() -> void:
+	var op := _opening_node()
+	if op != null:
+		# as the scene does it: the first press jumps to the finished title, the next one plays
+		if float(op.time) < 20.75:
+			op.time = 20.75
+			op.get_node("Music").play(20.75)
+			op.paused = false
+			return
+		op.get_node("Music").stop()
+		_opening_close()
+		_to_decks()
+		return
 	if _title_time() < TITLE_HIT:
 		title_skip = true                # the first click shows the title
 		host.sfx("gt_sparkle", 1.0, -4.0)
@@ -2120,6 +2157,8 @@ func _deck_pick(i: int) -> void:
 
 
 func _draw_title(area: Rect2) -> void:
+	if _opening_node() != null:
+		return                           # (the opening scene draws over the whole cabinet)
 	var cv: CanvasItem = host.canvas
 	var t := _title_time()
 	var c := area.get_center() + Vector2(0, -4)
@@ -4702,7 +4741,10 @@ func update(delta: float) -> void:
 			_sparks(_queen_face() + Vector2(rng.randf_range(-10, 10), rng.randf_range(-8, 12)), 1, Color("#f0cc60"), 20.0)   # bits falling
 	if phase == "title":
 		title_open += delta
-		_title_sounds()
+		if _opening_node() == null:
+			_title_sounds()
+	elif opening != null:
+		_opening_close()
 	_fx_tick(delta)
 	_tally_tick(delta)
 	_tutor()

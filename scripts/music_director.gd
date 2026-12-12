@@ -554,7 +554,7 @@ func _arcade_song() -> String:
 		song = "arcade_belt_runner"
 	elif str(cabinet.kind) == "cards" and cabinet.game != null and cabinet.game.has_method("music"):
 		song = str(cabinet.game.music())
-		if not _exists(song):
+		if song != "" and not _exists(song):
 			song = "gloaming_table_main"
 	return song if _exists(song) else ""
 

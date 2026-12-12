@@ -102,6 +102,9 @@ func start(which: String = "table") -> void:
 	kind = which
 	drag_id = ""
 	dragging = false
+	for ch in get_children():
+		if ch != canvas:
+			ch.queue_free()              # (a Glimmerjack opening left from before)
 	set_theme("fae" if which == "cards" else "pad")
 	match which:
 		"rocks": game = Rocks.new(self)
@@ -121,6 +124,9 @@ func hide_game() -> void:
 	open = false
 	visible = false
 	game = null
+	for ch in get_children():
+		if ch != canvas:
+			ch.queue_free()              # (Glimmerjack's opening scene, if it was up)
 
 
 # A run ended: keep the best.
