@@ -3984,3 +3984,14 @@ lunar/bar_stool.png
 lunar/bed_blanket.png
 lunar/bed_cabin.png
 lunar/bed_cabin_blanket.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/crystal_lamp.png
+lunar/dead_lens.png
+lunar/dead_tree_sun.png
+lunar/derby_trophy.png
+lunar/dining_table_steel.png
+lunar/doctor_desk.png
+lunar/dresser_steel.png
+lunar/everlight_painting.png
+lunar/fabric_counter.png
+lunar/fabricator.png
