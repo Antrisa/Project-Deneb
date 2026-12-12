@@ -3900,3 +3900,24 @@ lunar/promenade/roof_b.png
 lunar/promenade/station_deck.png
 lunar/promenade/station_deck_a.png
 lunar/promenade/station_deck_b.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/promenade/wall.png
+lunar/promenade/wall_a.png
+lunar/promenade/wall_b.png
+lunar/steam/roof.png
+lunar/steam/roof_a.png
+lunar/steam/roof_b.png
+lunar/steam/wall.png
+lunar/steam/wall_a.png
+lunar/steam/wall_b.png
+lunar/sun_glass.png
+lunar/sun_sand.png
+lunar/sunrock/roof.png
+lunar/sunrock/roof_a.png
+lunar/sunrock/roof_b.png
+lunar/sunrock/wall.png
+lunar/sunrock/wall_a.png
+lunar/sunrock/wall_b.png
+lunar/tidelight/forest.png
+lunar/tidelight/grass.png
+lunar/tidelight/sand.png
