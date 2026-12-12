@@ -3656,6 +3656,12 @@ func _reroll_price() -> int:
 
 
 # What a patron sells for: the flat price, or the Leprechaun's pot.
+# The run-long multiplier a growing patron is at: the Harper (x0.5 a natural) and the Summer Bee (x0.1 a Summer card).
+func _grow_mult_txt(id: String) -> String:
+	var m := 1.0 + (0.5 * harp_stacks if id == "harper" else 0.1 * bee_stacks)
+	return "x" + (str(int(m)) if is_equal_approx(m, roundf(m)) else ("%.1f" % m))
+
+
 func _sell_price(id: String) -> int:
 	return maxi(SELL_PATRON, lep_pot) if id == "leprechaun" else SELL_PATRON
 
@@ -5629,9 +5635,14 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 		host.txt_c(r.get_center().x, r.position.y + 12, "READY" if ready else "WAIT", "micro", Color("#c8f0ff", 0.6 + 0.4 * sin(clock * 4.0)) if ready else host.MUTED)
 	if id == "leprechaun":
 		# the pot, on a gold tag over its picture
-		var pt := Rect2(r.position.x + 3, r.position.y + 24, r.size.x - 6, 9)
+		var pt := Rect2(r.position.x + 3, r.position.y + 21, r.size.x - 6, 9)
 		cv.draw_rect(pt, Color("#5a4510"))
 		host.txt_c(pt.get_center().x, pt.position.y + 1, str(_sell_price("leprechaun")), "micro", Color("#ffe08a"))
+	if id in ["harper", "bee"]:
+		# the multiplier it's at now, on a gold tag over its picture (Zachary, 11 Dec: "harper should tell you what mult")
+		var mt := Rect2(r.position.x + 3, r.position.y + 21, r.size.x - 6, 9)
+		cv.draw_rect(mt, Color("#5a4510"))
+		host.txt_c(mt.get_center().x, mt.position.y + 1, _grow_mult_txt(id), "micro", Color("#ffe08a"))
 	if id == "echo":
 		# whether it has something to copy, like Balatro's Blueprint: a green or red tag over its picture
 		var tgt := _echo_target(i)
@@ -5653,7 +5664,7 @@ func _patron_card(i: int, r: Rect2, carried: bool = false) -> void:
 				echo_note = "  Incompatible: %s doesn't stack, so a copy does nothing." % PATRONS[tgt2][0]
 		tip = "%s: %s%s%s%s" % [PATRONS[id][0], PATRONS[id][1], " (Dark: takes no seat.)" if dark.has("patron/" + id) else "",
 			("  READY: sell it or bin it now." if _pool_ready() else "  Not yet: beat the next dealer first.") if id == "pool" else "",
-			echo_note + ("  Pot: %d gold." % _sell_price(id) if id == "leprechaun" else "")]
+			echo_note + ("  Pot: %d gold." % _sell_price(id) if id == "leprechaun" else "") + ("  Now %s." % _grow_mult_txt(id) if id in ["harper", "bee"] else "")]
 
 
 # A patron's name on its card's plate: six letters fit, so the longer ones are shortened by hand, not cut off.
