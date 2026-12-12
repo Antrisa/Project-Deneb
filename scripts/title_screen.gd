@@ -49,6 +49,7 @@ var _scene: Control
 var _live                                  # scripts/title_scene.gd (a SubViewport); null when the clips play instead
 var _pack                                  # title/v3/title.gd, in its own 960x540 SubViewport; null if the pack is missing
 var _pack_view: SubViewport                # where _pack goes once the opening starts
+var _pack_shown: TextureRect               # shows _pack_view; hidden until the pack's clip has drawn its first frame
 var _splash                                # scripts/studio_splash.gd while it plays, then null
 var _holding := false                      # clips: the opening's last frame stays up until the loop has drawn
 var _opening: VideoStreamPlayer
@@ -195,6 +196,10 @@ func _build_pack() -> bool:
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.material = _sharp
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR    # the shader keeps it sharp
+	# Hidden until the clip is showing: an empty SubViewport draws Godot's grey for a frame or two, which flashed
+	# between the studio splash and the opening (Z, 12 Dec). The dark ColorRect behind shows until then.
+	view.visible = false
+	_pack_shown = view
 	_scene.add_child(view)
 	return true
 
@@ -273,6 +278,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	if _pack != null and _pack.is_inside_tree():
+		if not _pack_shown.visible and (_pack.video.stream_position > 0.0 or _pack.looping):
+			_pack_shown.visible = true
 		_time = _pack.t                    # the pack's clock (its video) times the menu's fade-in
 	if _refit > 0 and _dialog != null and _dialog.visible:
 		# a page has just changed: fit the panel to it again for a few frames, while its labels settle
