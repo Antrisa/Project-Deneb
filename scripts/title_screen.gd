@@ -33,6 +33,10 @@ var _prefs := ConfigFile.new()
 
 const INTRO := "res://title/intro/"
 const LIVE_SCRIPT := "res://scripts/title_scene.gd"
+# Z's v3 title pack (Echo_Landing_Interactive_Assets_v3.zip, 12 Dec), copied unchanged into title/v3/ (only the
+# script path in Title.tscn changed). Its own scene plays the clips, draws the station, ship, wing snap, logo and
+# echo bars, and plays the theme; this screen only puts the menu over it. Without it, the older title below runs.
+const PACK_SCENE := "res://title/v3/Title.tscn"
 const DESIGN := Vector2(960, 540)          # the clips' canvas; the title sits at (557, 41) on it
 const TITLE_AT := Vector2(557, 41)
 const OPENING_SECONDS := 26.0
@@ -41,6 +45,7 @@ const OPENING_SECONDS := 26.0
 var _sharp: ShaderMaterial
 var _scene: Control
 var _live                                  # scripts/title_scene.gd (a SubViewport); null when the clips play instead
+var _pack                                  # title/v3/title.gd, in its own 960x540 SubViewport; null if the pack is missing
 var _holding := false                      # clips: the opening's last frame stays up until the loop has drawn
 var _opening: VideoStreamPlayer
 var _loop: VideoStreamPlayer
@@ -98,6 +103,11 @@ func _build_intro() -> void:
 	_sharp = ShaderMaterial.new()
 	_sharp.shader = load("res://shaders/sharp_scale.gdshader")
 	_root.add_child(_scene)
+	_theme = AudioStreamPlayer.new()
+	add_child(_theme)
+	if _build_pack():
+		_scene.resized.connect(_place_intro)
+		return
 	if not _build_live():
 		_opening = _video("opening.ogv", false)
 		_loop = _video("station_loop.ogv", true)
@@ -119,13 +129,11 @@ func _build_intro() -> void:
 		_title_layers.append(layer)
 	_scene.resized.connect(_place_intro)
 	_place_intro.call_deferred()
-	_theme = AudioStreamPlayer.new()
 	if ResourceLoader.exists(INTRO + "theme.mp3"):
 		var song: AudioStream = load(INTRO + "theme.mp3")
 		if song is AudioStreamMP3:
 			song.loop = true
 		_theme.stream = song
-	add_child(_theme)
 	if _live != null:
 		_live.show_time(0.0)
 	elif _opening != null:
@@ -134,6 +142,35 @@ func _build_intro() -> void:
 	else:
 		_to_loop()
 	_theme.play()
+
+
+# The v3 pack runs as sent in a 960x540 SubViewport, shown full screen through the sharp-scale shader like the
+# older title. It gets no input of its own: this screen passes on skip, mute and clicks on the fighter.
+func _build_pack() -> bool:
+	if not ResourceLoader.exists(PACK_SCENE):
+		return false
+	var packed: PackedScene = load(PACK_SCENE)
+	if packed == null:
+		return false
+	var view_port := SubViewport.new()
+	view_port.size = Vector2i(DESIGN)
+	view_port.disable_3d = true
+	view_port.transparent_bg = false
+	view_port.gui_disable_input = true
+	view_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view_port)
+	_pack = packed.instantiate()
+	view_port.add_child(_pack)
+	var view := TextureRect.new()
+	view.texture = view_port.get_texture()
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_SCALE
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.material = _sharp
+	view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR    # the shader keeps it sharp
+	_scene.add_child(view)
+	return true
 
 
 # The scene drawn live at 960x540 and shown full screen like the clips were.
@@ -203,6 +240,8 @@ func _process(delta: float) -> void:
 	if not open:
 		return
 	_time += delta
+	if _pack != null:
+		_time = _pack.t                    # the pack's clock (its video) times the menu's fade-in
 	if _refit > 0 and _dialog != null and _dialog.visible:
 		# a page has just changed: fit the panel to it again for a few frames, while its labels settle
 		_refit -= 1
@@ -256,6 +295,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M \
 			and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		_theme.stream_paused = not _theme.stream_paused
+		if _pack != null:
+			_pack.music.stream_paused = not _pack.music.stream_paused
 		get_viewport().set_input_as_handled()
 		return
 	# Until the title has faded in, a key or click skips the opening instead of pressing a button.
@@ -271,11 +312,14 @@ func _input(event: InputEvent) -> void:
 # Easter egg: clicking the fighter once the title is up makes it spark; the third click breaks a wing at its stripe
 # (scripts/title_scene.gd poke). Clicks on the buttons never get here.
 func _on_click(event: InputEvent) -> void:
-	if _live == null or _page != "" or _time < 24.7:
+	if (_live == null and _pack == null) or _page != "" or _time < 24.7:
 		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and _root.size.x > 0.0:
-		if _live.poke(click.position / _root.size * DESIGN):
+		if _pack != null:
+			if _pack.try_hit(click.position / _root.size * DESIGN):
+				_root.accept_event()
+		elif _live.poke(click.position / _root.size * DESIGN):
 			_root.accept_event()
 
 
@@ -284,7 +328,9 @@ func _skip() -> void:
 		return
 	_skipped = true
 	_time = maxf(_time, 24.7)
-	if _live != null:
+	if _pack != null:
+		_pack.begin_loop()
+	elif _live != null:
 		_time = maxf(_time, OPENING_SECONDS)
 	elif _opening != null and _opening.is_playing():
 		_to_loop()
@@ -294,6 +340,8 @@ func _play() -> void:
 	open = false
 	visible = false
 	_theme.stop()
+	if _pack != null:
+		_pack.music.stop()
 	if world != null and world.music != null:
 		world.music.stream_paused = false
 	play_requested.emit()
