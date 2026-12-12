@@ -4877,8 +4877,8 @@ func _spell_strip(id: String, inner: Rect2, moving: bool, alpha: float) -> void:
 	if not moving or frames == 1:
 		host.canvas.draw_texture_rect_region(tex, to, Rect2(1, 1, w, inner.size.y), Color(1, 1, 1, alpha))
 		return
-	# one loop every 2.4 seconds, each frame faded into the next so it glides rather than steps
-	var pos := fposmod(clock / 2.4, 1.0) * frames
+	# one loop every 2 seconds (the v2 pack's 24 frames at 12 fps), each frame faded into the next so it glides
+	var pos := fposmod(clock / 2.0, 1.0) * frames
 	var f := int(pos) % frames
 	var g := (f + 1) % frames
 	host.canvas.draw_texture_rect_region(tex, to, Rect2(1, f * 19 + 1, w, inner.size.y), Color(1, 1, 1, alpha))
