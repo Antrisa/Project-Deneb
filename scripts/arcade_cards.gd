@@ -5305,10 +5305,11 @@ func draw(area: Rect2) -> void:
 		# so it never runs past the bottom (Zachary, 10 Dec: "charm text going past bottom")
 		var tw: float = side - 50
 		var th: float = 12.0 * host.lines(tw, tip, "label")
-		var ty: float = maxf(panel.position.y + 4, minf(panel.end.y - 86, panel.end.y - 24 - th))
-		if ty < panel.end.y - 86 and str(host.hover).begins_with("held/"):
-			ty = maxf(panel.position.y + 4, panel.position.y + 83 + 5 * 22 + 2 - 16 - th)   # (above the charm you're pointing at, not over it)
-		if ty < panel.end.y - 86:
+		var free_y: float = maxf(panel.end.y - 86, held_y + 46)       # the room under the charm slots
+		var ty: float = maxf(panel.position.y + 4, minf(free_y, panel.end.y - 24 - th))
+		if ty < free_y and str(host.hover).begins_with("held/"):
+			ty = maxf(panel.position.y + 4, held_y - 16 - th)   # (above the charm you're pointing at, not over it)
+		if ty < free_y:
 			host.canvas.draw_colored_polygon(host.cut_rect(Rect2(panel.position.x + 5, ty - 4, tw + 8, th + 6), 3), Color(0.1, 0.07, 0.18, 0.97))
 		host.wrap(Vector2(panel.position.x + 9, ty), tw, tip, "label", host.INK, 12.0)
 	_draw_fx()
@@ -5602,6 +5603,7 @@ func _draw_seats(felt: Rect2) -> void:
 	for i in patrons.size():
 		seat_xs.append(roundf(x0 + i * step))
 	seat_row = Rect2(x0, y, step * maxf(0.0, shown - 1.0) + PATRON_W, PATRON_H)
+	var h0: int = host.hits.size()
 	for i in shown:
 		var r := Rect2(roundf(x0 + i * step), y, PATRON_W, PATRON_H)
 		if i >= patrons.size():
@@ -5614,6 +5616,7 @@ func _draw_seats(felt: Rect2) -> void:
 			top = i                    # the hovered (or carried) one is drawn last, on top
 			continue
 		_patron_card(i, r)
+	_hits_on_top(h0)
 	if top >= 0:
 		var r := Rect2(roundf(x0 + top * step), y, PATRON_W, PATRON_H)
 		if host.dragging and host.drag_id == "seat/%d" % top:
@@ -5769,6 +5772,26 @@ func _spell_button(id: String, r: Rect2, n: int) -> void:
 		tip = str(SPELLS[id][1]) + (" Rainbow seal: twice a round." if seal == "red" else (" Glass seal: 1 in 4 to shatter." if seal == "glass" else (" Gold seal: each cast pays 2 gold." if seal == "gold" else "")))
 
 
+var held_y := 0.0               # where the charm slots sit in the side panel this frame
+
+
+# The hit boxes added since `from` are for things that overlap, each drawn over the one before and the hovered one
+# last: the pointer finds them in that order, so reverse them (the first hit in the list wins).
+func _hits_on_top(from: int) -> void:
+	var mine: Array = host.hits.slice(from)
+	mine.reverse()
+	var k := -1
+	for i in mine.size():
+		if str(mine[i][0]) == str(host.hover):
+			k = i
+	if k > 0:
+		var h = mine[k]
+		mine.remove_at(k)
+		mine.insert(0, h)
+	host.hits.resize(from)
+	host.hits.append_array(mine)
+
+
 func _draw_side(p: Rect2) -> void:
 	host.panel(p)
 	var x := p.position.x + 9
@@ -5797,10 +5820,21 @@ func _draw_side(p: Rect2) -> void:
 	y += 6
 	host.txt(Vector2(x, y), "SPELLS %d/%d  ONCE A ROUND" % [_spells_used(), max_spells], "micro", host.MUTED)
 	y += 11
+	# more spells than slots (dark ones take none) overlap like Balatro's jokers, in the same five-slot space, and the
+	# one under the pointer comes out on top (Zachary, 12 Dec: "slightly overlap ... but hovering brings them out")
+	var step := minf(22.0, (5 * 22.0 - 3.0 - 19.0) / maxf(1.0, spells.size() - 1.0))
+	var h0: int = host.hits.size()
+	var top := -1
 	for i in spells.size():
-		_spell_button(str(spells[i]), Rect2(x, y, p.size.x - 18, 19), i + 1)
-		y += 22
-	_draw_held(Rect2(x, p.position.y + 83 + 5 * 22 + 2, p.size.x - 18, 44))
+		if host.hover == "cast/" + str(spells[i]):
+			top = i
+			continue
+		_spell_button(str(spells[i]), Rect2(x, roundf(y + i * step), p.size.x - 18, 19), i + 1)
+	if top >= 0:
+		_spell_button(str(spells[top]), Rect2(x, roundf(y + top * step), p.size.x - 18, 19), top + 1)
+	_hits_on_top(h0)
+	held_y = p.position.y + 83 + 5 * 22 + 2
+	_draw_held(Rect2(x, held_y, p.size.x - 18, 44))
 	host.txt(Vector2(x, p.end.y - 18), "BEST  %d DEALERS" % int(host.best.get("cards", 0)), "micro", host.TEAL)
 	_draw_trash(Rect2(p.end.x - 30, p.end.y - 34, 22, 28))
 
