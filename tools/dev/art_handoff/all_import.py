@@ -65,6 +65,8 @@ def import_dir(ret):
             bb = src.getbbox(); s = src.crop(bb) if bb else src
             side = min(s.size); s = s.crop(((s.width - side) // 2, (s.height - side) // 2, (s.width + side) // 2, (s.height + side) // 2))
             tile = snap(middle_repeat(s, t["w"], t["h"]))
+            if Image.open(os.path.join(ART, t["dest"])).mode == "RGB":    # the floor bakers read textures as RGB
+                tile = tile.convert("RGB")
             tile.save(os.path.join(ART, t["dest"])); written.add(t["dest"])
             for suf, make in (("_a", lambda im: im.transpose(Image.FLIP_LEFT_RIGHT)),
                               ("_b", lambda im: Image.fromarray(__import__("numpy").roll(__import__("numpy").array(im), im.width // 2, axis=1)))):
