@@ -26,6 +26,7 @@ const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q",
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
 const FeltFX := preload("res://art/arcade/felt_fx/felt.gd")
+const HandPayout := preload("res://art/arcade/felt_fx/payout.gd")
 const DealRoute := preload("res://art/arcade/felt_fx/deal_route.gd")
 const SHOE_LEVELS := preload("res://art/arcade/felt_fx/shoe_levels.png")
 const START_GOLD := 12
@@ -352,6 +353,7 @@ var die_at := -10.0
 var die_steps := 0
 var die_rays: Array = []        # the cracks that run all over her as she dies
 var queen_gone := false
+var dealer_left := false         # a beaten dealer fades away in her farewell and stays gone until the next sits down
 var recoil_at := -10.0
 var stack_seen := 0
 var qfx: Array = []             # petals, smoke, shards and spilled coins
@@ -567,6 +569,8 @@ func music() -> String:
 
 
 func hint() -> String:
+	if _af_busy():
+		return "DEALER DEFEATED"
 	if phase == "shop":
 		return "ESC LEAVE AND RESUME HERE"
 	if phase == "title":
@@ -879,6 +883,7 @@ func _begin_round() -> void:
 	stack_seen = dealer_stack
 	shift_done = true
 	queen_gone = false
+	dealer_left = false
 	enter_at = -10.0
 	if dealer == "queen":
 		enter_at = clock + 0.3           # she arrives on a gust of petals and gold light
@@ -3015,6 +3020,15 @@ func _after_game() -> void:
 	if holding:
 		_tally_skip()                    # the first press hurries the count; the next one moves on
 		return
+	# Finish the table exit before offering a reward, a sweep pack or the market.
+	# Aurelith has her own change of form and ending.
+	if (dealer != "queen" or house_broken) and (dealer_stack <= 0 or game_no >= GAMES):
+		_af_farewell(dealer)
+		return
+	_continue_result()
+
+
+func _continue_result() -> void:
 	if won_last:
 		_offer_rewards()
 	else:
@@ -3746,7 +3760,6 @@ func save_market() -> void:
 
 
 func _enter_shop() -> void:
-	_af_farewell(dealer)
 	rounds_done += 1
 	beaten.append(_name())
 	if has("leprechaun"):
@@ -4618,11 +4631,19 @@ var af_kind := ""               # "farewell" or "encounter"
 var af_name := ""
 
 
+const AF_EXIT_SECONDS := 2.0
+
+
 func _af_farewell(who: String) -> void:
+	phase = "farewell"
 	af_k = maxi(0, AF_CAST.find(who))
 	af_name = _name().to_upper()
 	af_kind = "farewell"
 	af_at = clock
+	dealer_left = true                   # as in the pack's preview: she turns sad, then fades out in her colour
+	mood = "sad"
+	mood_t = 2.2
+	_sheet_play("sad")
 	host.sfx("gt_af_farewell", 1.0, -2.0)
 
 
@@ -4634,7 +4655,7 @@ func _af_encounter(k: int) -> void:
 
 
 func _af_busy() -> bool:
-	return af_kind == "farewell" and clock - af_at < 1.9
+	return phase == "farewell"
 
 
 func _af_mote(k: int, p: Vector2, t: float, size: float = 1.0, a: float = 1.0, ang: float = 0.0) -> void:
@@ -4671,17 +4692,16 @@ func _af_frame(r: Rect2, tone: Color) -> void:
 
 
 # A dealer beaten: their colour floods the table, their motes scatter their own way, and the name card says so.
-# Drawn over the market as it opens; clicks wait until it has passed.
+# Draw only while the table owns the farewell. Menus open after it finishes.
 func _draw_af_farewell(felt: Rect2) -> void:
 	var t := clock - af_at
-	if af_kind != "farewell" or t >= 2.0:
+	if not _af_busy() or af_kind != "farewell" or t >= AF_EXIT_SECONDS:
 		return
 	var cv: CanvasItem = host.canvas
 	var k := af_k
 	var col := Color(str(AF_TONES[k]))
 	var f := clampf((t - 0.32) / 1.06, 0.0, 1.0)
-	var cover := 1.0 - clampf((t - 1.45) / 0.55, 0.0, 1.0)
-	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 0.86 * cover))
+	var cover := clampf((AF_EXIT_SECONDS - t) / 0.55, 0.0, 1.0)
 	var c := Vector2(felt.get_center().x, felt.position.y + 90)
 	var lt := sin(f * PI) * 0.95
 	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -97), c + Vector2(140, 0), c + Vector2(0, 97), c + Vector2(-140, 0)]), Color(col, 0.22 * lt))
@@ -4894,27 +4914,17 @@ func _draw_fx() -> void:
 		var land := clampf(stamp_age / 0.14, 0.0, 1.0)
 		var size := 1.8 - 0.8 * land
 		var fade := clampf((stamp_life - stamp_age) * 3.0, 0.0, 1.0) * land
-		var sw: float = host.width(stamp, "strong") + 16.0
-		cv.draw_set_transform(Vector2(felt_at.get_center().x, felt_at.position.y + 261), 0.0, Vector2(size, size))
-		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0 - 1, -10, sw + 2, 20), 3), Color(stamp_col, fade))
-		cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0, -9, sw, 18), 3), Color(0.07, 0.05, 0.13, fade))
-		host.txt(Vector2(-sw / 2.0 + 8, -7), stamp, "strong", Color(stamp_col, fade))
-		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if tally_sum > 0 and land >= 1.0:
-			# the running figure beside it, swelling each time it changes, like Balatro's score
-			var sum_text := "+%d" % tally_sum
-			var bw: float = host.width(sum_text, "strong") + 14.0
-			var swell := 1.0 + 0.45 * maxf(0.0, 1.0 - (clock - tally_bump) / 0.18)
-			var heat := FeltFX.heat(tally_sum, int(_bets()[0]), tally_n)
-			var start_x := felt_at.get_center().x + sw / 2.0 + 8
-			var room := maxf(1.0, felt_at.end.x - start_x - 12)
-			var factor := minf(swell, room / (bw + 3.0))
-			var focus := Vector2(start_x + (bw + 3.0) * factor * 0.5, felt_at.position.y + 261)
-			cv.draw_set_transform(focus.round(), 0.0, Vector2(factor, factor))
-			FeltFX.draw_fire(cv, Vector2.ZERO, bw, clock, heat, fade)
-			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0 - 1, -10, bw + 2, 20), 3), Color("#f0cc60", fade))
-			cv.draw_colored_polygon(host.cut_rect(Rect2(-bw / 2.0, -9, bw, 18), 3), Color(0.07, 0.05, 0.13, fade))
-			host.txt(Vector2(-bw / 2.0 + 7, -7), sum_text, "strong", Color("#f0cc60", fade))
+		if hand_fx == "win" and tally_sum > 0:
+			# Z's Payout Fire pack: one badge right of your cards, flame by the hand's winnings
+			var right_edge := _hand_x0(mine.size()) + maxi(0, mine.size() - 1) * _card_step(mine.size()) + 30
+			var split_layout := not split_done.is_empty() or not split_wait.is_empty()
+			HandPayout.stamp(host, felt_at, stamp, stamp_col, tally_sum, clock, fade, right_edge, split_layout)
+		else:
+			var sw: float = host.width(stamp, "strong") + 16.0
+			cv.draw_set_transform(Vector2(felt_at.get_center().x, felt_at.position.y + 261), 0.0, Vector2(size, size))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0 - 1, -10, sw + 2, 20), 3), Color(stamp_col, fade))
+			cv.draw_colored_polygon(host.cut_rect(Rect2(-sw / 2.0, -9, sw, 18), 3), Color(0.07, 0.05, 0.13, fade))
+			host.txt(Vector2(-sw / 2.0 + 8, -7), stamp, "strong", Color(stamp_col, fade))
 			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if cast_t > 0.0 and SPELLS.has(cast_id):
 		var k := cast_t / 0.6
@@ -5004,6 +5014,11 @@ func update(delta: float) -> void:
 	elif opening != null:
 		_opening_close()
 	_fx_tick(delta)
+	if _af_busy():
+		if clock - af_at >= AF_EXIT_SECONDS:
+			af_kind = ""
+			_continue_result()
+		return
 	_tally_tick(delta)
 	_tutor()
 	if phase == "pack" and not pack_burst and clock - pack_at >= PACK_BURST:
@@ -5043,7 +5058,7 @@ func update(delta: float) -> void:
 
 func press(id: String) -> void:
 	if _af_busy():
-		return                           # (a dealer's farewell is still playing over the market)
+		return
 	if id.begins_with("look/"):
 		return                       # a card's effects, read on hover; nothing to click
 	if phase == "shop":
@@ -5154,6 +5169,8 @@ func press(id: String) -> void:
 # Dragging to the trash (10 Dec). scripts/arcade.gd asks draggable() on a press, and calls drop() when a drag ends
 # (a press without moving is still a plain press).
 func draggable(id: String) -> bool:
+	if _af_busy():
+		return false
 	if not dice_wait.is_empty() or phase in ["over", "won", "pick", "pickspell", "pickdark", "swap", "dealer", "deal"]:
 		return false
 	if id.begins_with("seat/"):
@@ -5253,6 +5270,8 @@ func _draw_carried() -> void:
 
 # The sound a button makes as it's pressed: "" where the move plays its own (10 Dec).
 func press_sound(id: String) -> String:
+	if _af_busy():
+		return ""
 	for own in ["look/", "hit", "stand", "double", "split", "insure/1", "bet/", "wager/", "cast/", "buy/", "reroll", "sell", "pick/", "seal/", "seat/"]:
 		if id.begins_with(own):
 			return ""
@@ -5277,10 +5296,16 @@ func click() -> void:
 
 
 func cancel() -> void:
+	# Leaving a finished round that leads straight to the shop still saves that market.
+	if _af_busy() and not won_last and game_no >= GAMES:
+		af_kind = ""
+		_advance()
 	host.hide_game()
 
 
 func key(code: int) -> void:
+	if _af_busy():
+		return
 	if deck_view:
 		deck_view = false
 		return
@@ -5394,6 +5419,8 @@ func draw(area: Rect2) -> void:
 			off.x += float(rng.randi_range(-1, 1)) * roundf(1.0 + 4.0 * dk)
 			off.y += float(rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * dk)
 		var tint := Color(1, 1, 1, fade)
+		if dealer_left:
+			tint.a *= 1.0 - clampf((clock - af_at - 0.32) / 1.06, 0.0, 1.0)
 		_draw_qfx(true)
 		var sheet := _sheet(look_id)
 		if sheet != null:
@@ -5475,7 +5502,7 @@ func draw(area: Rect2) -> void:
 			var short := str(TRICK_SHORT.get(id, DEALERS[id][0])).split(" (")[0]
 			_trick_tile(Rect2(felt.position + Vector2(6, 15) + _tile_step(i), Vector2(25, 25)), id,
 				short + ("  (borrowed from %s)" % DEALERS[id][0] if lent else ""), str(DEALERS[id][1]), Color("#e889b8") if lent else host.GOLD)
-	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result", "farewell"]:
 		_draw_mountain()  # Bet labels and cards stay in front of the stacks.
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
@@ -5657,7 +5684,7 @@ func draw(area: Rect2) -> void:
 		"over", "won": _draw_over(felt)
 		"decks": _draw_decks(felt)
 		"book": _draw_book(felt)
-	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result", "farewell"]:
 		_draw_shoe(felt)
 	_draw_seats(felt)
 	_draw_peek(felt)
@@ -5675,8 +5702,10 @@ func draw(area: Rect2) -> void:
 		if ty < free_y:
 			host.canvas.draw_colored_polygon(host.cut_rect(Rect2(panel.position.x + 5, ty - 4, tw + 8, th + 6), 3), Color(0.1, 0.07, 0.18, 0.97))
 		host.wrap(Vector2(panel.position.x + 9, ty), tw, tip, "label", host.INK, 12.0)
+	if _af_busy():
+		_draw_af_farewell(felt)
+		return
 	_draw_fx()
-	_draw_af_farewell(felt)
 	_draw_af_encounter(felt)
 	if deck_view:
 		_draw_deck_view(felt)
