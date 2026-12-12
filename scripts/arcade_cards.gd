@@ -568,6 +568,8 @@ func music() -> String:
 
 
 func hint() -> String:
+	if _af_busy():
+		return "DEALER DEFEATED"
 	if phase == "shop":
 		return "ESC LEAVE AND RESUME HERE"
 	if phase == "title":
@@ -3016,6 +3018,15 @@ func _after_game() -> void:
 	if holding:
 		_tally_skip()                    # the first press hurries the count; the next one moves on
 		return
+	# Finish the table exit before offering a reward, a sweep pack or the market.
+	# Aurelith has her own change of form and ending.
+	if (dealer != "queen" or house_broken) and (dealer_stack <= 0 or game_no >= GAMES):
+		_af_farewell(dealer)
+		return
+	_continue_result()
+
+
+func _continue_result() -> void:
 	if won_last:
 		_offer_rewards()
 	else:
@@ -3747,7 +3758,6 @@ func save_market() -> void:
 
 
 func _enter_shop() -> void:
-	_af_farewell(dealer)
 	rounds_done += 1
 	beaten.append(_name())
 	if has("leprechaun"):
@@ -4619,7 +4629,11 @@ var af_kind := ""               # "farewell" or "encounter"
 var af_name := ""
 
 
+const AF_EXIT_SECONDS := 2.0
+
+
 func _af_farewell(who: String) -> void:
+	phase = "farewell"
 	af_k = maxi(0, AF_CAST.find(who))
 	af_name = _name().to_upper()
 	af_kind = "farewell"
@@ -4635,7 +4649,7 @@ func _af_encounter(k: int) -> void:
 
 
 func _af_busy() -> bool:
-	return af_kind == "farewell" and clock - af_at < 1.9
+	return phase == "farewell"
 
 
 func _af_mote(k: int, p: Vector2, t: float, size: float = 1.0, a: float = 1.0, ang: float = 0.0) -> void:
@@ -4672,16 +4686,16 @@ func _af_frame(r: Rect2, tone: Color) -> void:
 
 
 # A dealer beaten: their colour floods the table, their motes scatter their own way, and the name card says so.
-# Drawn over the market as it opens; clicks wait until it has passed.
+# Draw only while the table owns the farewell. Menus open after it finishes.
 func _draw_af_farewell(felt: Rect2) -> void:
 	var t := clock - af_at
-	if af_kind != "farewell" or t >= 2.0:
+	if not _af_busy() or af_kind != "farewell" or t >= AF_EXIT_SECONDS:
 		return
 	var cv: CanvasItem = host.canvas
 	var k := af_k
 	var col := Color(str(AF_TONES[k]))
 	var f := clampf((t - 0.32) / 1.06, 0.0, 1.0)
-	var cover := 1.0 - clampf((t - 1.45) / 0.55, 0.0, 1.0)
+	var cover := clampf((AF_EXIT_SECONDS - t) / 0.55, 0.0, 1.0)
 	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 0.86 * cover))
 	var c := Vector2(felt.get_center().x, felt.position.y + 90)
 	var lt := sin(f * PI) * 0.95
@@ -4995,6 +5009,11 @@ func update(delta: float) -> void:
 	elif opening != null:
 		_opening_close()
 	_fx_tick(delta)
+	if _af_busy():
+		if clock - af_at >= AF_EXIT_SECONDS:
+			af_kind = ""
+			_continue_result()
+		return
 	_tally_tick(delta)
 	_tutor()
 	if phase == "pack" and not pack_burst and clock - pack_at >= PACK_BURST:
@@ -5034,7 +5053,7 @@ func update(delta: float) -> void:
 
 func press(id: String) -> void:
 	if _af_busy():
-		return                           # (a dealer's farewell is still playing over the market)
+		return
 	if id.begins_with("look/"):
 		return                       # a card's effects, read on hover; nothing to click
 	if phase == "shop":
@@ -5145,6 +5164,8 @@ func press(id: String) -> void:
 # Dragging to the trash (10 Dec). scripts/arcade.gd asks draggable() on a press, and calls drop() when a drag ends
 # (a press without moving is still a plain press).
 func draggable(id: String) -> bool:
+	if _af_busy():
+		return false
 	if not dice_wait.is_empty() or phase in ["over", "won", "pick", "pickspell", "pickdark", "swap", "dealer", "deal"]:
 		return false
 	if id.begins_with("seat/"):
@@ -5244,6 +5265,8 @@ func _draw_carried() -> void:
 
 # The sound a button makes as it's pressed: "" where the move plays its own (10 Dec).
 func press_sound(id: String) -> String:
+	if _af_busy():
+		return ""
 	for own in ["look/", "hit", "stand", "double", "split", "insure/1", "bet/", "wager/", "cast/", "buy/", "reroll", "sell", "pick/", "seal/", "seat/"]:
 		if id.begins_with(own):
 			return ""
@@ -5268,10 +5291,16 @@ func click() -> void:
 
 
 func cancel() -> void:
+	# Leaving a finished round that leads straight to the shop still saves that market.
+	if _af_busy() and not won_last and game_no >= GAMES:
+		af_kind = ""
+		_advance()
 	host.hide_game()
 
 
 func key(code: int) -> void:
+	if _af_busy():
+		return
 	if deck_view:
 		deck_view = false
 		return
@@ -5466,7 +5495,7 @@ func draw(area: Rect2) -> void:
 			var short := str(TRICK_SHORT.get(id, DEALERS[id][0])).split(" (")[0]
 			_trick_tile(Rect2(felt.position + Vector2(6, 15) + _tile_step(i), Vector2(25, 25)), id,
 				short + ("  (borrowed from %s)" % DEALERS[id][0] if lent else ""), str(DEALERS[id][1]), Color("#e889b8") if lent else host.GOLD)
-	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result", "farewell"]:
 		_draw_mountain()  # Bet labels and cards stay in front of the stacks.
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
@@ -5648,7 +5677,7 @@ func draw(area: Rect2) -> void:
 		"over", "won": _draw_over(felt)
 		"decks": _draw_decks(felt)
 		"book": _draw_book(felt)
-	if phase in ["bet", "deal", "insure", "turn", "dealer", "result"]:
+	if phase in ["bet", "deal", "insure", "turn", "dealer", "result", "farewell"]:
 		_draw_shoe(felt)
 	_draw_seats(felt)
 	_draw_peek(felt)
@@ -5666,8 +5695,10 @@ func draw(area: Rect2) -> void:
 		if ty < free_y:
 			host.canvas.draw_colored_polygon(host.cut_rect(Rect2(panel.position.x + 5, ty - 4, tw + 8, th + 6), 3), Color(0.1, 0.07, 0.18, 0.97))
 		host.wrap(Vector2(panel.position.x + 9, ty), tw, tip, "label", host.INK, 12.0)
+	if _af_busy():
+		_draw_af_farewell(felt)
+		return
 	_draw_fx()
-	_draw_af_farewell(felt)
 	_draw_af_encounter(felt)
 	if deck_view:
 		_draw_deck_view(felt)
