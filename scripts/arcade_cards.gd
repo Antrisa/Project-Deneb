@@ -26,6 +26,8 @@ const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q",
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
 const FeltFX := preload("res://art/arcade/felt_fx/felt.gd")
+const DealRoute := preload("res://art/arcade/felt_fx/deal_route.gd")
+const SHOE_LEVELS := preload("res://art/arcade/felt_fx/shoe_levels.png")
 const START_GOLD := 12
 const START_SEATS := 5
 const START_SPELLS := 5
@@ -1169,7 +1171,7 @@ func _call_theirs() -> void:
 	var t := total(theirs, dl)
 	var n := theirs.size()
 	var mid := felt_at.get_center().x
-	var at := Vector2(_hand_x0(n) + (n - 1) * _card_step(n) + 15, felt_at.position.y + 132)
+	var at := Vector2(_hand_x0(n, _dealer_span()) + (n - 1) * _card_step(n, _dealer_span()) + 15, felt_at.position.y + 132)
 	card_pop[int(theirs[n - 1]["id"])] = clock
 	var step: int = clampi(n - 2, 0, PENTA.size() - 1)
 	var note: float = minf(2.2, pow(2.0, float(PENTA[step]) / 12.0))
@@ -4409,12 +4411,18 @@ func music_mood() -> String:
 const HAND_SPAN := 268.0
 
 
-func _card_step(n: int) -> float:
-	return minf(34.0, (HAND_SPAN - 30.0) / maxf(1.0, n - 1.0))
+func _card_step(n: int, span: float = HAND_SPAN) -> float:
+	return minf(34.0, (span - 30.0) / maxf(1.0, n - 1.0))
 
 
-func _hand_x0(n: int) -> float:
-	return felt_at.get_center().x - ((n - 1) * _card_step(n) + 30.0) / 2.0
+func _hand_x0(n: int, span: float = HAND_SPAN) -> float:
+	return felt_at.get_center().x - ((n - 1) * _card_step(n, span) + 30.0) / 2.0
+
+
+# The dealer's row stops short of the shoe and its count (Zachary, 12 Dec: "make the dealer border the shoe numbers
+# and then they stack up before they hit that border").
+func _dealer_span() -> float:
+	return minf(HAND_SPAN, 2.0 * (_shoe_at().x - 34.0 - 4.0 - 24.0 - felt_at.get_center().x))   # (room for her total between)
 
 
 func _hand_at() -> Vector2:
@@ -4431,7 +4439,7 @@ func _mountain_at() -> Vector2:
 
 
 func _shoe_at() -> Vector2:
-	return Vector2(felt_at.end.x - 51, felt_at.position.y + 143)
+	return felt_at.position + Vector2(382, 145)      # the front-facing shoe (Z's pack: centred at 394, 174 on screen)
 
 
 func _sparks(at: Vector2, n: int, col: Color, speed: float = 70.0) -> void:
@@ -4733,7 +4741,17 @@ func _slide(c: Dictionary, to: Vector2) -> Vector2:
 	if age >= SLIDE:
 		return to
 	var k := clampf(age / SLIDE, 0.0, 1.0)
-	return (_shoe_at() + FeltFX.SLOT - Vector2(1, 21)).lerp(to, 1.0 - (1.0 - k) * (1.0 - k))
+	# yours come out of the shoe's mouth; hers from under her hand (she deals from her own cards, not your shoe)
+	var mine_card := false
+	for m in mine:
+		if int(m["id"]) == int(c["id"]):
+			mine_card = true
+	for h in split_wait:
+		for m in h:
+			if int(m["id"]) == int(c["id"]):
+				mine_card = true
+	var from: Vector2 = _shoe_at() + DealRoute.SLOT if mine_card else Vector2(felt_at.get_center().x + 14, felt_at.position.y + 118)
+	return (from - Vector2(15, 21)).lerp(to, 1.0 - (1.0 - k) * (1.0 - k))
 
 
 func update(delta: float) -> void:
@@ -5223,8 +5241,8 @@ func draw(area: Rect2) -> void:
 		_draw_mountain()  # Bet labels and cards stay in front of the stacks.
 	var dy := felt.position.y + 138
 	var shown_cards: int = theirs.size()
-	var dx := _hand_x0(shown_cards)
-	var dstep := _card_step(shown_cards)
+	var dx := _hand_x0(shown_cards, _dealer_span())
+	var dstep := _card_step(shown_cards, _dealer_span())
 	var h_cards: int = host.hits.size()
 	for i in theirs.size():
 		if i == 0 and hidden and not glam_extra.is_empty():
@@ -6507,7 +6525,9 @@ func _draw_shoe(felt: Rect2) -> void:
 			_draw_back(Rect2(c + lift - Vector2(15, 29), Vector2(30, 42)), Color("#ffe0a0"))
 		return
 	var s := _shoe_at()
-	cv.draw_texture(FeltFX.SHOE, s - Vector2(34,22))
+	# twelve levels, full to nearly empty, by how much of your deck is left in it
+	var lvl := clampi(roundi(11.0 * (1.0 - float(pile.size()) / maxi(1, deck.size()))), 0, 11)
+	cv.draw_texture_rect_region(SHOE_LEVELS, Rect2(s - Vector2(34, 22), Vector2(68, 44)), Rect2(0, lvl * 44, 68, 44))
 	# Only the player's pile counts toward the cut. Retain the full special-card breakdown on hover.
 	var num := "%d LEFT" % pile.size()
 	var ink: Color = host.RED if pile.size() < CUT_AT else host.SCREEN_TEXT
