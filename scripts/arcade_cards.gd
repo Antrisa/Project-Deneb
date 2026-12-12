@@ -5686,7 +5686,8 @@ func draw(area: Rect2) -> void:
 		"book": _draw_book(felt)
 	if phase in ["bet", "deal", "insure", "turn", "dealer", "result", "farewell"]:
 		_draw_shoe(felt)
-	_draw_seats(felt)
+	if not phase in ["over", "won"]:
+		_draw_seats(felt)       # (the run record holds its buttons there; its MVP stands for the patrons)
 	_draw_peek(felt)
 	if not dice_wait.is_empty():
 		_draw_dice(felt)
