@@ -25,6 +25,7 @@ extends RefCounted
 const RANKS := ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const COURTS := ["Spring", "Summer", "Autumn", "Winter"]
 const COURT_INK := ["#3f8a4a", "#c7742a", "#a4472f", "#3f6fa8"]
+const TableButtons := preload("res://art/arcade/controls/table_buttons.gd")
 const FeltFX := preload("res://art/arcade/felt_fx/felt.gd")
 const HandPayout := preload("res://art/arcade/felt_fx/payout.gd")
 const DealRoute := preload("res://art/arcade/felt_fx/deal_route.gd")
@@ -5633,35 +5634,28 @@ func draw(area: Rect2) -> void:
 	if phase == "turn":
 		var can_hit: bool = not doubled and _my_total() <= _limit()
 		# (the keys, H S D P, are in the bar along the top; the buttons leave them off to make room for the patrons)
-		host.button("hit", Rect2(bx, by, 40, 20), "Hit", can_hit, can_hit)
-		host.button("stand", Rect2(bx + 43, by, 62, 20), "End turn", not can_hit)
-		host.button("double", Rect2(bx + 108, by, 54, 20), "Double", false, _can_double())
-		host.button("split", Rect2(bx + 165, by, 44, 20), "Split", false, _can_split())
+		TableButtons.draw(host, clock, "hit", Rect2(bx, by, 40, 20), "Hit", can_hit, can_hit)
+		TableButtons.draw(host, clock, "stand", Rect2(bx + 43, by, 62, 20), "End turn", not can_hit)
+		TableButtons.draw(host, clock, "double", Rect2(bx + 108, by, 54, 20), "Double", false, _can_double())
+		TableButtons.draw(host, clock, "split", Rect2(bx + 165, by, 44, 20), "Split", false, _can_split())
 	elif phase == "insure":
-		host.button("insure/1", Rect2(bx, by, 96, 20), "Insure  %d   Y" % _insure_cost(), true)
-		host.button("insure/0", Rect2(bx + 100, by, 86, 20), "No thanks  N")
+		TableButtons.draw(host, clock, "insure/1", Rect2(bx, by, 96, 20), "Insure  %d   Y" % _insure_cost(), true)
+		TableButtons.draw(host, clock, "insure/0", Rect2(bx + 100, by, 86, 20), "No thanks  N")
 	elif phase == "result":
-		host.button("next", Rect2(bx, by, 100, 20), "Next", true)
+		TableButtons.draw(host, clock, "next", Rect2(bx, by, 100, 20), "Next", true)
 	elif phase == "bet":
 		var bets: Array = _bets()
 		var words := ["Low", "Bet", "High"]
 		for i in 3:
 			var available := gold - _selected_wager_fee()
 			var can := available > 0 and (i == 0 or available >= int(bets[i]))
-			host.button("bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), available) if i == 0 else int(bets[i])], i == 1 and can, can)
+			TableButtons.draw(host, clock, "bet/%d" % i, Rect2(bx + i * 68, by, 65, 20), "%s  %d" % [words[i], mini(int(bets[i]), available) if i == 0 else int(bets[i])], i == 1 and can, can)
 		# your wagers, above the bets: click one to put it on (or take it off) for this game
 		for i in wagers.size():
 			var w: String = wagers[i]
 			var wid := "wager/" + w
 			var wr := Rect2(bx + i * 103, by - 24, 100, 20)
-			host.button(wid, wr, "   %s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
-			# a marker that shows on or off whatever the mouse is doing (a hovered button lights up like a picked one,
-			# so taking a wager off looked as if it hadn't worked: Zachary, 9 Dec, "you cannot disselct side bets")
-			var m := Vector2(wr.position.x + 9, wr.get_center().y)
-			var gem := PackedVector2Array([m + Vector2(0, -5), m + Vector2(5, 0), m + Vector2(0, 5), m + Vector2(-5, 0)])
-			cv.draw_colored_polygon(gem, Color("#150f24"))
-			if wager_on == w:
-				cv.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -3), m + Vector2(3, 0), m + Vector2(0, 3), m + Vector2(-3, 0)]), Color("#f0cc60"))
+			TableButtons.draw(host, clock, wid, wr, "%s  %d" % [WAGERS[w][0], _wager_cost()], wager_on == w, gold > _wager_cost())
 			if host.hover == wid:
 				tip = "Side bet, %s. %s Pays %d times its cost. Click to turn it %s." % ["ON" if wager_on == w else "off", WAGERS[w][1], _wager_pays(w), "off" if wager_on == w else "on"]
 	var panel := Rect2(felt.end.x + 12, area.position.y, side, area.size.y)
