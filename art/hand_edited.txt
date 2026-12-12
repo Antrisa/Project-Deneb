@@ -3957,3 +3957,8 @@ lunar/eng_roof_a.png
 lunar/eng_roof_b.png
 lunar/eng_wall_a.png
 lunar/eng_wall_b.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/mine_roof_a.png
+lunar/mine_roof_b.png
+lunar/mine_wall_a.png
+lunar/mine_wall_b.png
