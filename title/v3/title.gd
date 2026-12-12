@@ -21,6 +21,11 @@ var video := VideoStreamPlayer.new()
 var music := AudioStreamPlayer.new()
 var looping := false
 var hits := 0
+# Z (12 Dec): the clicks should spark and jolt the ship like the old title did, not just nudge it. Each click:
+# [clock time, point on the ship, push direction, push in pixels]. tilt is the jolt's lean, in radians.
+var pokes: Array = []
+var clock := 0.0
+var tilt := 0.0
 var elapsed := 100.0
 var t := 0.0
 var ship_pos := Vector2.ZERO
@@ -44,7 +49,7 @@ func scaled_sprite(tex: Texture2D, factor: int = 3) -> ImageTexture:
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    craft.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    craft.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST    # Z (12 Dec): linear at fractional spots lost nose pixels
     craft.draw.connect(draw_fighter)
     add_child(craft)
     pick_mask.create_from_image_alpha(FIGHTER.get_image(), 0.5)
@@ -89,6 +94,7 @@ func camera(seconds: float) -> float:
 
 func _process(delta: float) -> void:
     elapsed += delta
+    clock += delta
     t = (26.0 if looping else 0.0) + video.stream_position
     var pan := camera(t)
     var a := TAU*(t-26.0)/120.0
@@ -96,8 +102,14 @@ func _process(delta: float) -> void:
     ship_pos.y = 193.5+61.0*pan+6.2*sin(3*a-0.85)+(1.0-pan)*2.6*sin(t*0.4+0.6)
     if hits == 3:
         ship_pos += Vector2(3.5,1.8)*elapsed*8.0*exp(-elapsed*5.0)
-    elif elapsed < 0.33:
-        ship_pos.y += sin(elapsed*42.0)*exp(-elapsed*9.0)*hits
+    tilt = 0.0
+    for poke in pokes:
+        var since: float = clock - poke[0]
+        if since >= 0.0 and since < 1.5:
+            var wobble := exp(-4.5*since)*sin(16.0*since)
+            ship_pos += poke[2]*poke[3]*wobble
+            tilt += 0.011*poke[3]*wobble
+    ship_pos = ship_pos.round()    # whole pixels, so the sprite's single-pixel edges never blur or drop out
     queue_redraw()
     craft.queue_redraw()
 
@@ -119,6 +131,9 @@ func try_hit(point: Vector2) -> bool:
         return false
     hits += 1
     elapsed = 0.0
+    var push := (ship_pos + SHIP_CENTRE - point).normalized()
+    pokes = pokes.filter(func(poke): return clock - poke[0] < 2.0)
+    pokes.append([clock, point - ship_pos, push, 12.0 if hits == 3 else 7.0, hits])
     if hits == 3:
         release = ship_pos
         release_pan = camera(t)
@@ -139,8 +154,33 @@ func wing_motion(age: float) -> Vector3:
     var kick := 1.0 - exp(-4.5 * age)
     return Vector3(-7*kick - 16*age, -5*kick - 11*age + 0.55*age*age, -age*PI/24.0)
 
+const SHIP_CENTRE := Vector2(108, 73.5)    # the middle of Fighter.png at 3x
+
+# A click's sparks: a white-hot flash where it hit and a spray of sparks falling away (as the old title had).
+func spray(origin: Vector2, since: float, pick: int, count: int, reach: float) -> void:
+    if since < 0.0 or since > 1.3:
+        return
+    if since < 0.2:
+        var fade := 1.0 - since/0.2
+        craft.draw_circle(origin, 13.0*reach, Color8(255, 226, 160, int(200*fade)))
+        craft.draw_circle(origin, 6.0*reach, Color8(255, 250, 230, int(255*fade)))
+    for n in count:
+        var age := since - n*0.01
+        var life := 0.45 + 0.08*float((n + pick) % 4)
+        if age <= 0.0 or age >= life:
+            continue
+        var heading := TAU*(float(n) + 0.37*float(pick % 7))/float(count)
+        var speed := (38.0 + 8.0*float((n*7 + pick) % 5))*reach
+        var dir := Vector2(cos(heading), sin(heading))
+        var k := age/life
+        var at := origin + dir*speed*age + Vector2(0.0, 12.0*age*age)
+        craft.draw_line(at, at - dir*speed*0.06, Color8(255, int(lerpf(245.0, 140.0, k)), int(lerpf(205.0, 60.0, k)), int(255*sin(PI*pow(k, 0.5))*0.97)), 2.0)
+
 func draw_fighter() -> void:
     var u := t-26.0
+    # The jolt leans the ship about its middle.
+    var pivot := ship_pos + SHIP_CENTRE
+    craft.draw_set_transform_matrix(Transform2D(tilt, pivot)*Transform2D(0.0, -pivot))
     var day := 0.49+0.51*smoothstep(4.4,11.8,t)
     var shade := Color(day,day,day+(1-day)*0.1)
     var power := [engine(u), engine(u-0.23)*(0.83+0.09*sin(PI*u/20+1.6))]
@@ -162,8 +202,10 @@ func draw_fighter() -> void:
             if k>0 and k<1:
                 var point := ship_pos+Vector2(136.5+sin(st*6.3+2*i)*k*9,111+(7+2*i)*k)
                 craft.draw_rect(Rect2(point,Vector2(1.6,1.6)),Color(1,0.73,0.36,0.9*sin(PI*k)))
-    if hits<3 and elapsed<0.22:
-        craft.draw_rect(Rect2(ship_pos+Vector2(57-12*elapsed,43.5-33*elapsed),Vector2(3,3)),Color(1,0.86,0.5,1-elapsed/0.22))
+    craft.draw_set_transform_matrix(Transform2D.IDENTITY)
+    for poke in pokes:
+        var big: bool = poke[4] == 3
+        spray(ship_pos + poke[1], clock - poke[0], poke[4], 16 if big else 11, 1.8 if big else 1.35)
     if hits==3 and elapsed<22:
         var motion := wing_motion(elapsed)
         var origin := release + Vector2(6,24) + WING_PIVOT
