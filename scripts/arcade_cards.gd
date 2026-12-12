@@ -2105,9 +2105,13 @@ func _opening_node() -> Node:
 	if not ResourceLoader.exists("res://opening/opening.tscn"):
 		return null
 	opening = (load("res://opening/opening.tscn") as PackedScene).instantiate()
-	opening.set_process_unhandled_input(false)       # the cabinet's own keys and clicks drive it (_title_go)
 	opening.get_node("Music").bus = "Music"
 	host.add_child(opening)
+	# the cabinet's own keys and clicks drive it (_title_go). (Turned off after it joins the tree: Godot turns a
+	# script's _unhandled_input back on when it's ready, and then a click was seen twice, skipped and then restarted.)
+	opening.set_process_unhandled_input(false)
+	opening.play_requested.connect(func(): pass)
+	opening.leave_requested.connect(func(): pass)
 	opening_seen = true
 	return opening
 
