@@ -402,7 +402,7 @@ var book_tab := 0               # the Grimoire's open page
 var fp_depth := 0               # free play: how many dealers past the Queen
 # Packs and rewards as a spectacle (Zachary, 10 Dec: "opening packs from rewards or store should be a spectacle like
 # balatro with sounds to match"): the pack shakes, glows and bursts; the cards fly out and turn over one by one.
-const PACK_BURST := 0.6
+const PACK_BURST := 1.1          # the seal breaks (Z's After Dark pack, 12 Dec: the pack rises, then the wax splits)
 var pack_at := -10.0
 var pack_burst := true
 var offer_at := -10.0            # {"id": charm id, "dark": a shadow copy from the Fetch, which takes no slot}
@@ -578,6 +578,7 @@ func hint() -> String:
 
 func _fresh_run() -> void:
 	_tally_skip()
+	mvp_gold = {}
 	over_why = ""
 	_build_deck()
 	spells = ["flip", "peek"]
@@ -850,6 +851,7 @@ func _begin_round() -> void:
 		dealer = "sorrel"
 	elif rounds_done >= RUN_LEN and not house_broken:
 		dealer = "queen"                 # the final table
+		_af_encounter(10)
 	else:
 		dealer = next_dealer if next_dealer != "" else _choose_dealer(round_no)
 		dealers_met.append(dealer)
@@ -961,6 +963,9 @@ func _bets() -> Array:
 	return [u, u * 2, u * 3]
 
 
+var over_at := 0.0              # when the run's result screen came up
+var mvp_gold := {}              # patron id -> gold their multipliers and adds brought in this run (the results' MVP)
+var tally_prev_sum := -1
 var over_why := ""              # how the run ended, when it wasn't simply running out of gold
 
 
@@ -980,6 +985,7 @@ func _to_bet() -> void:
 		_lep_cash_in()
 	if house_broken and gold < int(_bets()[0]):
 		phase = "over"
+		over_at = clock
 		over_why = "You couldn't cover her lowest bet (%d)." % int(_bets()[0])
 		new_best = host.record(rounds_done)
 		host.sfx("gt_over")
@@ -1267,6 +1273,7 @@ func _run(action: String) -> void:
 			if t > dl:
 				if _trick("puck") and not puck_used:
 					puck_used = true
+					_break_card(theirs[theirs.size() - 1], _theirs_center(theirs.size() - 1))
 					theirs.pop_back()
 					_draw_theirs()
 					message = "Puck swaps his last card."
@@ -2007,6 +2014,7 @@ func _settle_end() -> void:
 	if gold <= 0 and not won_last:
 		gold = 0
 		phase = "over"
+		over_at = clock
 		new_best = host.record(rounds_done)
 		host.sfx("gt_over")
 
@@ -2762,11 +2770,17 @@ func _tally_begin() -> void:
 		return                           # (a split's second hand joins the first's count)
 	holding = true
 	gold_hold = gold
+	tally_prev_sum = -1
 	tally_n = 0
 	tally_sum = 0
 
 
 func _tally_add(st: Dictionary) -> void:
+	if st.has("sum"):
+		var who := str(st.get("patron", ""))
+		if who != "" and tally_prev_sum >= 0 and int(st["sum"]) > tally_prev_sum:
+			mvp_gold[who] = int(mvp_gold.get(who, 0)) + int(st["sum"]) - tally_prev_sum
+		tally_prev_sum = int(st["sum"])
 	if tally.is_empty():
 		tally_t = float(st["wait"])
 	tally.append(st)
@@ -3225,6 +3239,7 @@ func _cast(id: String) -> void:
 			var c: Dictionary = mine[mine.size() - 1]
 			c["neg"] = not bool(c["neg"])
 		"redraw":
+			_break_card(mine[mine.size() - 1], _mine_center(mine.size() - 1))
 			mine.pop_back()
 			_draw_mine()
 		"peek":
@@ -3249,6 +3264,7 @@ func _cast(id: String) -> void:
 		"trim":
 			if mine.size() < 2:
 				return
+			_break_card(mine[mine.size() - 1], _mine_center(mine.size() - 1))
 			mine.pop_back()
 		"tithe":
 			if tithed:
@@ -3499,6 +3515,7 @@ func _held_on_card(k: int) -> void:
 			deck.append(copy)
 			message = "A copy of it goes into your deck."
 		"banish":
+			_break_card(mine[k], _mine_center(k))
 			mine.remove_at(k)
 			if twin != null:
 				deck.erase(twin)
@@ -3719,6 +3736,7 @@ func save_market() -> void:
 
 
 func _enter_shop() -> void:
+	_af_farewell(dealer)
 	rounds_done += 1
 	beaten.append(_name())
 	if has("leprechaun"):
@@ -3872,6 +3890,8 @@ func _open_pack(id: String) -> void:
 	pack_burst = false
 	sounds_due.append([0.15, "gt_pack_shake", 1.0, -5.0])
 	sounds_due.append([PACK_BURST, "gt_pack_burst", 1.0, -2.0])
+	sounds_due.append([PACK_BURST, "gt_af_wax", 1.0, -2.0])
+	sounds_due.append([PACK_BURST + 0.2, "gt_af_fan", 1.0, -4.0])
 	for k in pack_choices.size():
 		var o: String = pack_choices[k]
 		sounds_due.append([PACK_BURST + 0.1 + 0.13 * k, "gt_flip", 1.0 + 0.07 * k, -4.0])
@@ -3989,6 +4009,10 @@ func _queen_shed() -> void:
 	shift_done = false
 	sheet_clip = "unmask"                # the mask shatters and shadow spreads through her wings (5.4 s)
 	sheet_at = clock
+	af_kind = "encounter"                # then her name card, once the shadow has her
+	af_k = 11
+	af_at = clock + 5.4
+	sounds_due.append([5.4, "gt_af_rare", 0.8, -2.0])
 	var face := _queen_face()
 	_sparks(face, 30, Color("#f0cc60"), 110.0)
 	host.sfx("gt_crack", 0.7, 0.0)
@@ -4046,6 +4070,7 @@ func _queen_beaten() -> void:
 	if phase != "dying":
 		return
 	phase = "won"
+	over_at = clock
 	host.sfx("gt_house")
 
 
@@ -4572,6 +4597,198 @@ func _draw_critter(f: Dictionary) -> void:
 		_suit(int(f["card"]), hold + Vector2(6, 8), 3.5, Color(COURT_INK[int(f["card"])], fade))
 
 
+# ---------------------------------------------------------------- After Dark (Z's pack, 12 Dec): farewells, entrances,
+# and little events behind the dealer. Motes: art/arcade/flourish/motes.png, 16 x 16 pairs, one pair per dealer in
+# AF_CAST order, then leaves (12), birds (13) and shards (14).
+const AF_CAST := ["sorrel", "winter_king", "glamourer", "puck", "moth_queen", "piper", "spider", "coin_hag", "changeling", "thorn_queen", "queen", "shadow_queen"]
+const AF_TONES := ["#ffc2df", "#a1e7ff", "#ff8fd0", "#f0a050", "#ffdfa7", "#f0cc60", "#b995e8", "#d8aa3f", "#7fd6b4", "#ff7280", "#f0cc60", "#cb84ff"]
+var af_at := -10.0              # when the last farewell or entrance began
+var af_k := 0
+var af_kind := ""               # "farewell" or "encounter"
+var af_name := ""
+
+
+func _af_farewell(who: String) -> void:
+	af_k = maxi(0, AF_CAST.find(who))
+	af_name = _name().to_upper()
+	af_kind = "farewell"
+	af_at = clock
+	host.sfx("gt_af_farewell", 1.0, -2.0)
+
+
+func _af_encounter(k: int) -> void:
+	af_k = k
+	af_kind = "encounter"
+	af_at = clock
+	host.sfx("gt_af_rare", 1.0, -2.0)
+
+
+func _af_busy() -> bool:
+	return af_kind == "farewell" and clock - af_at < 1.9
+
+
+func _af_mote(k: int, p: Vector2, t: float, size: float = 1.0, a: float = 1.0, ang: float = 0.0) -> void:
+	var tex := _pack_part("motes")
+	if tex == null or a <= 0.01:
+		return
+	var n := k * 2 + posmod(int(t * 7.0), 2)
+	var cv: CanvasItem = host.canvas
+	cv.draw_set_transform(p.round(), ang, Vector2(size, size))
+	cv.draw_texture_rect_region(tex, Rect2(-8, -8, 16, 16), Rect2(16 * (n % 6), 16 * (n / 6), 16, 16), Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _af_spark(p: Vector2, size: float, col: Color, a: float) -> void:
+	if a <= 0.01 or size < 0.5:
+		return
+	var cv: CanvasItem = host.canvas
+	var r := roundf(size)
+	cv.draw_rect(Rect2(p.x - r, p.y, r * 2 + 1, 1), Color(col, a * 0.7))
+	cv.draw_rect(Rect2(p.x, p.y - r, 1, r * 2 + 1), Color(col, a * 0.7))
+	cv.draw_rect(Rect2(p.x, p.y, 1, 1), Color(Color.WHITE, a))
+
+
+func _af_frame(r: Rect2, tone: Color) -> void:
+	var cv: CanvasItem = host.canvas
+	cv.draw_rect(r.grow(2), Color("#080611"))
+	cv.draw_rect(r, tone)
+	cv.draw_rect(r.grow(-1), Color("#1c1630"))
+	cv.draw_rect(r.grow(-3), Color("#3a2a58"))
+	cv.draw_rect(r.grow(-4), Color("#0d0a18"))
+	for corner in [r.position, Vector2(r.end.x - 1, r.position.y), Vector2(r.position.x, r.end.y - 1), r.end - Vector2(1, 1)]:
+		var g: Vector2 = corner + Vector2(4 if corner.x < r.get_center().x else -4, 4 if corner.y < r.get_center().y else -4)
+		cv.draw_colored_polygon(PackedVector2Array([g + Vector2(0, -3), g + Vector2(3, 0), g + Vector2(0, 3), g + Vector2(-3, 0)]), tone)
+
+
+# A dealer beaten: their colour floods the table, their motes scatter their own way, and the name card says so.
+# Drawn over the market as it opens; clicks wait until it has passed.
+func _draw_af_farewell(felt: Rect2) -> void:
+	var t := clock - af_at
+	if af_kind != "farewell" or t >= 2.0:
+		return
+	var cv: CanvasItem = host.canvas
+	var k := af_k
+	var col := Color(str(AF_TONES[k]))
+	var f := clampf((t - 0.32) / 1.06, 0.0, 1.0)
+	var cover := 1.0 - clampf((t - 1.45) / 0.55, 0.0, 1.0)
+	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 0.86 * cover))
+	var c := Vector2(felt.get_center().x, felt.position.y + 90)
+	var lt := sin(f * PI) * 0.95
+	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -97), c + Vector2(140, 0), c + Vector2(0, 97), c + Vector2(-140, 0)]), Color(col, 0.22 * lt))
+	for i in 44:
+		var a := (t - 0.17 - fmod(i * 0.271, 0.57)) / 0.98
+		if a <= 0.0 or a >= 1.0:
+			continue
+		var side := 1.0 if i % 2 else -1.0
+		var p := c + Vector2(sin(i * 22.71) * 66.0, cos(i * 14.67) * 43.0)
+		var ang := a * PI * side
+		var r := sin(a * PI)
+		match k:
+			0: p += Vector2(84 * a + 17 * sin(i + 5 * a), -89 * a)
+			1: p += Vector2(22 * sin(i + 4 * a), 118 * a * a - 35 * a)
+			2: p = c + Vector2.from_angle(i + 4 * a) * Vector2(135, 72) * a
+			3: p += Vector2(side * (40 + 65 * sin(i)) * a, 178 * a * a - 132 * a)
+			4: p = p.lerp(Vector2(c.x, c.y - 56), a) + Vector2(32 * sin(9 * a + i), 18 * cos(7 * a + i)) * r
+			5:
+				p += Vector2(125 * a, 19 * sin(i + 6 * a) - 56 * a)
+				ang = sin(a * 6 + i) * 0.32
+			6: p = p.lerp(Vector2(c.x + side * 184, felt.position.y + 18 + (i * 51) % 176), a)
+			7: p += Vector2(47 * sin(i * 71) * a, 182 * a * a - 86 * a)
+			8: p += Vector2(side * 136 * a, 16 * sin(a * PI * 3 + i))
+			9: p += Vector2(side * 85 * a, 87 * a * a - 103 * a + 9 * sin(13 * a + i))
+			10: p += Vector2(sin(i * 5) * 89 * a, 195 * a * a - 113 * a)
+			11: p = c + Vector2.from_angle(i + 5 * a) * Vector2(120, 80) * (1 - a)
+		if not felt.grow(-2).has_point(p):
+			continue
+		if i % 3:
+			_af_mote(k, p, float(i) if k == 8 else t + i, 0.45 + (0.4 + (i % 3) * 0.12) * r, r * cover, ang)
+		else:
+			_af_spark(p, 3.0 * r, col, r * cover)
+	var tag := af_name + "   /   DEFEATED"
+	if k == 10:
+		tag = "THE GILDED MASK BREAKS"
+	var box := Rect2(c.x - 134, felt.position.y + 226, 268, 36)
+	if cover > 0.05:
+		_af_frame(box, Color(col, cover))
+		host.txt_c(c.x, box.position.y + 12, tag, "label", Color(host.IVORY, cover))
+
+
+# Aurelith takes her seat (k 10), or the Shadow Queen steps out of her (k 11): her name, framed, over the table.
+func _draw_af_encounter(felt: Rect2) -> void:
+	var t := clock - af_at
+	if af_kind != "encounter" or t >= 3.0:
+		return
+	var col := Color(str(AF_TONES[af_k]))
+	var u := clampf((t - 0.05) / 0.72, 0.0, 1.0)
+	var out := 1.0 - clampf((t - 2.4) / 0.6, 0.0, 1.0)
+	var c := Vector2(felt.get_center().x, felt.position.y + 170)
+	var x := roundf(170.0 * u)
+	if x > 5 and out > 0.02:
+		_af_frame(Rect2(c.x - x, c.y, x * 2, 70), Color(col, out))
+		if x >= 160:
+			host.txt_c(c.x, c.y + 14, "AURELITH", "micro", Color(col, out))
+			host.txt_c(c.x, c.y + 30, "THE GILDED QUEEN" if af_k == 10 else "THE SHADOW QUEEN", "strong", Color(host.IVORY, out))
+	for i in 18:
+		var a := fmod(t * 0.54 + i * 0.318, 1.0)
+		_af_spark(Vector2(felt.position.x + 50 + (i * 53) % 360, felt.position.y + 150 - 127 * a), 1.6 * sin(a * PI), col, sin(a * PI) * u * out)
+
+
+# Now and then, behind the dealer: fireflies, drifting leaves, a flock far off, a shooting star (one every 23 s or so).
+func _af_ambient(felt: Rect2) -> void:
+	var i := int(clock / 23.0)
+	var k := posmod(i * 3 + 2, 4)
+	var t := fmod(clock, 23.0) - 11.0 - 4.0 * sin(i * 13.78)
+	if t < 0.0 or t >= 4.0:
+		return
+	var o := felt.position - Vector2(8, 28)
+	var op := clampf(t / 0.44, 0.0, 1.0) * (1.0 - clampf((t - 3.38) / 0.62, 0.0, 1.0))
+	match k:
+		0:
+			for j in 12:
+				var p := o + Vector2(34 + j * 12 + 18 * sin(t * 1.33 + j * 0.73) + 14 * t, 102 + 25 * cos(1.6 * t + j * 2.51))
+				_af_spark(p, 1.55, Color("#f0cc60"), op * (0.32 + 0.64 * (0.5 + 0.5 * sin((t + 0.34 * j) * TAU / 1.55))))
+		1:
+			for j in 14:
+				var u := fmod(j * 0.327 + t * 0.26, 1.0)
+				var p := o + Vector2(87 + (j * 113) % 303 + 55 * u + 16 * sin(8 * u + j), 40 + u * 116)
+				_af_mote(12, p, j * 0.5, 0.56, op * sin(PI * u), t * 1.9 + j)
+		2:
+			for j in 5:
+				var p := o + Vector2(20 + t * 109 - j * 13, 94 - 31 * sin(t * 0.9) + (j % 3) * 6 + 3 * sin(j + t * 4))
+				if p.x >= felt.position.x + 9 and p.x < felt.end.x - 9:
+					_af_mote(13, p, t + j * 0.31, 0.69, op)
+		3:
+			var a := clampf(t / 1.16, 0.0, 1.0)
+			if a < 1.0:
+				var head := o + Vector2(411, 39) + Vector2(-194, 67) * a
+				for q in 14:
+					var tail := head - Vector2(-194, 67).normalized() * q * 2.5
+					_af_spark(tail, 1.5 * (1.0 - q / 14.0), Color("#8fd0ff"), (1.0 - q / 14.0) * sin(a * PI))
+
+
+# Break a card where it lies (shadow cards go up in smoke, gilded ones in gilt, the rest shatter like glass); the
+# rules have already taken it out of the hand. art/arcade/flourish/deck/<finish>_<court>_<rank>.png
+func _break_card(c: Dictionary, center: Vector2) -> void:
+	if bool(c["star"]) or bool(c.get("die", false)) or c.has("opts"):
+		return                           # (no sheet for the trick cards)
+	var finish := "smoke" if bool(c["neg"]) else ("gilt" if bool(c["gilt"]) else "glass")
+	var tex := _texture("res://art/arcade/flourish/deck/%s_%d_%d.png" % [finish, int(c["suit"]), int(c["rank"])])
+	if tex == null:
+		return
+	fx.append({"kind": "break", "tex": tex, "at": center, "t": 0.0, "life": 1.6})
+	host.sfx("gt_af_" + finish, 1.0, -3.0)
+
+
+# Where a card sits now: the middle of card i of your hand or hers.
+func _mine_center(i: int) -> Vector2:
+	return Vector2(_hand_x0(mine.size()) + i * _card_step(mine.size()) + 15, felt_at.position.y + 208 + 21)
+
+
+func _theirs_center(i: int) -> Vector2:
+	var n := theirs.size()
+	return Vector2(_hand_x0(n, _dealer_span()) + i * _card_step(n, _dealer_span()) + 15, felt_at.position.y + 138 + 21)
+
+
 func _coins(from: Vector2, to: Vector2, n: int, amount: int = 0) -> void:
 	for k in n:
 		fx.append({"kind": "coin", "denom": FeltFX.rank_for(ceili(float(amount) / maxi(1, n))), "a": from + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), "b": to + Vector2(rng.randf_range(-4, 4), 0),
@@ -4626,6 +4843,8 @@ func _fx_tick(delta: float) -> void:
 			f["t"] = float(f["t"]) + delta
 			if float(f["t"]) >= float(f["dur"]):
 				f["life"] = 0.0
+		elif str(f["kind"]) == "break":
+			f["t"] = float(f["t"]) + delta
 		elif str(f["kind"]) == "critter":
 			f["t"] = float(f["t"]) + delta
 			if rng.randf() < delta * 40.0:
@@ -4692,6 +4911,10 @@ func _draw_fx() -> void:
 		_motif(cast_id, Vector2(felt_at.get_center().x, felt_at.position.y + 196), 8.0 + 26.0 * (1.0 - k), 0.85 * k)
 	for f in fx:
 		match str(f["kind"]):
+			"break":                     # a card breaking up (Z's After Dark pack): 48 frames of 112 x 112 at 30 a second
+				var n := mini(47, int(float(f["t"]) * 30.0))
+				var at: Vector2 = Vector2(f["at"]).round()
+				cv.draw_texture_rect_region(f["tex"], Rect2(at - Vector2(56, 56), Vector2(112, 112)), Rect2((n % 8) * 112, (n / 8) * 112, 112, 112))
 			"spark":
 				var p: Vector2 = f["p"]
 				var a := clampf(float(f["life"]) * 2.5, 0.0, 1.0)
@@ -4809,6 +5032,8 @@ func update(delta: float) -> void:
 
 
 func press(id: String) -> void:
+	if _af_busy():
+		return                           # (a dealer's farewell is still playing over the market)
 	if id.begins_with("look/"):
 		return                       # a card's effects, read on hover; nothing to click
 	if phase == "shop":
@@ -5025,6 +5250,8 @@ func press_sound(id: String) -> String:
 
 
 func click() -> void:
+	if _af_busy():
+		return
 	if deck_view:
 		deck_view = false
 		return
@@ -5122,6 +5349,7 @@ func draw(area: Rect2) -> void:
 				var af := int(clock * 8.0) % 12                  # 12 frames of 466 x 144, 4 across, at 8 a second
 				var kk := felt.size.x / 466.0
 				cv.draw_texture_rect_region(stage["amb"], Rect2(felt.position, Vector2(466, 144) * kk), Rect2((af % 4) * 466, (af / 4) * 144, 466, 144))
+			_af_ambient(felt)
 		else:
 			cv.draw_texture_rect(parts["back"], felt, false)
 		# the figure: a slow breath, a lean as a card is dealt, a shudder when they bust
@@ -5438,6 +5666,8 @@ func draw(area: Rect2) -> void:
 			host.canvas.draw_colored_polygon(host.cut_rect(Rect2(panel.position.x + 5, ty - 4, tw + 8, th + 6), 3), Color(0.1, 0.07, 0.18, 0.97))
 		host.wrap(Vector2(panel.position.x + 9, ty), tw, tip, "label", host.INK, 12.0)
 	_draw_fx()
+	_draw_af_farewell(felt)
+	_draw_af_encounter(felt)
 	if deck_view:
 		_draw_deck_view(felt)
 	_draw_carried()
@@ -6119,10 +6349,21 @@ func _tile_art(o: String, a: Rect2) -> void:
 	var key := o.replace("/", "_").replace("pack_mega_", "pack_")
 	if not tile_art.has(key):
 		tile_art[key] = _texture("res://art/arcade/tiles/%s.png" % key)
+	# packs, the purse and side bets move (Z's After Dark pack, 12 Dec): 24 frames of 118 x 58, 12 a second
+	var mkey := "motion_" + key
+	if not tile_art.has(mkey):
+		var folder := "wager_motion" if key.begins_with("wager_") else "shop_motion"
+		var mp := "res://art/arcade/%s/%s.png" % [folder, key]
+		tile_art[mkey] = _texture(mp) if (key.begins_with("wager_") or key.begins_with("pack_") or key == "gold") else null
 	if tile_art[key] != null and not o.begins_with("patron/"):
 		var tw: float = minf(118.0, a.size.x - 2)
 		var th: float = minf(58.0, a.size.y - 2)
-		cv.draw_texture_rect_region(tile_art[key], Rect2(roundf(c.x - tw / 2.0), roundf(c.y - th / 2.0), tw, th), Rect2(floorf((118.0 - tw) / 2.0), floorf((58.0 - th) / 2.0), tw, th))
+		var src_y := floorf((58.0 - th) / 2.0)
+		var tex: Texture2D = tile_art[key]
+		if tile_art[mkey] != null:
+			tex = tile_art[mkey]
+			src_y += (int(clock * 12.0) % 24) * 58
+		cv.draw_texture_rect_region(tex, Rect2(roundf(c.x - tw / 2.0), roundf(c.y - th / 2.0), tw, th), Rect2(floorf((118.0 - tw) / 2.0), src_y, tw, th))
 		return
 	if o.begins_with("spell/"):
 		_motif(o.substr(6), c, minf(a.size.y * 0.36, 20.0), 0.95)
@@ -6427,7 +6668,7 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 	if prefix == "pack":
 		t = clock - pack_at
 		intro = PACK_BURST
-		if t < PACK_BURST + 0.25:
+		if t < PACK_BURST + 0.8:
 			_draw_pack_burst(mid, t)
 	elif prefix == "offer":
 		t = clock - offer_at
@@ -6466,24 +6707,52 @@ func _draw_choices(felt: Rect2, title: String, sub: String, list: Array, prefix:
 
 
 # The pack itself before it bursts: it shakes harder and glows brighter, then a white burst.
+var pack_tex := {}
+
+
+func _pack_part(id: String) -> Texture2D:
+	if not pack_tex.has(id):
+		pack_tex[id] = _texture("res://art/arcade/flourish/%s.png" % id)
+	return pack_tex[id]
+
+
+# The pack before it opens (Z's After Dark pack, 12 Dec): it rises into the light, the wax seal splits in two and
+# flies apart, the flap lifts, and the pack falls away as the cards come out.
 func _draw_pack_burst(mid: Vector2, t: float) -> void:
 	var cv: CanvasItem = host.canvas
 	var tint := Color(str({"charm": "#7fd6b4", "patron": "#f0cc60", "spell": "#b995e8"}[pack_kind.trim_prefix("mega_")]))
-	if t < PACK_BURST:
-		var q := t / PACK_BURST
-		var shake := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (1.0 + 4.0 * q * q)
-		var glow := 0.15 + 0.5 * q
-		cv.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -70 - 20 * q), mid + Vector2(60 + 20 * q, 0), mid + Vector2(0, 70 + 20 * q), mid + Vector2(-60 - 20 * q, 0)]), Color(tint, glow * 0.5))
-		var s := 1.6 + 0.2 * q
-		for k in (5 if pack_kind.begins_with("mega_") else 3):
-			_draw_back(Rect2(mid + shake + Vector2(-15 * s + (k - 1) * 3, -21 * s - (k - 1) * 2), Vector2(30, 42) * s), tint.lerp(Color.WHITE, q * 0.6))
-		# a band around the pack, its name
-		cv.draw_rect(Rect2(mid.x - 30 + shake.x, mid.y - 6 + shake.y, 60, 12), Color(0.04, 0.03, 0.09, 0.9))
-		host.txt_c(mid.x + shake.x, mid.y - 4 + shake.y, pack_kind.trim_prefix("mega_").to_upper(), "micro", tint)
+	var pack := _pack_part("pack")
+	if pack == null:
+		return
+	var rise := 1.0 - clampf(t / 0.51, 0.0, 1.0)
+	rise = rise * rise
+	var split := clampf((t - PACK_BURST) / 0.8, 0.0, 1.0)
+	var life := 1.0 - clampf((t - PACK_BURST - 0.35) / 0.45, 0.0, 1.0)
+	var c := mid + Vector2(0, 104.0 * rise + roundf(3.0 * sin(t * 3.0)) + 70.0 * (1.0 - life))
+	# the light behind it, swelling as the seal goes
+	var glow := 0.25 + 0.5 * sin(split * PI)
+	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -100), c + Vector2(110, 0), c + Vector2(0, 100), c + Vector2(-110, 0)]), Color(tint, 0.18 * glow * life))
+	var k := 1.0 + 0.055 * sin(PI * split)
+	var size := Vector2(112, 138) * k
+	cv.draw_texture_rect(pack, Rect2((c - size / 2.0).round(), size.round()), false, Color(1, 1, 1, life))
+	var flap := _pack_part("flap")
+	var h := 1.0 - 2.0 * clampf(split / 0.79, 0.0, 1.0)
+	if flap != null and h > 0.01:
+		cv.draw_texture_rect(flap, Rect2(roundf(c.x - 56), roundf(c.y - 69 + 59.0 * (1.0 - h) * 0.0), 112, roundf(138 * h)), false, Color(1, 1, 1, life))
+	if split <= 0.0:
+		var seal := _pack_part("seal")
+		if seal != null:
+			cv.draw_texture(seal, (c - Vector2(20, 19)).round())
 	else:
-		var b := 1.0 - (t - PACK_BURST) / 0.25
-		var r := 40.0 + 200.0 * (1.0 - b)
-		cv.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -r), mid + Vector2(r * 1.3, 0), mid + Vector2(0, r), mid + Vector2(-r * 1.3, 0)]), Color(1, 1, 1, 0.6 * b))
+		for side in [-1, 1]:
+			var wax := _pack_part("wax0" if side == -1 else "wax1")
+			if wax == null:
+				continue
+			var at := c + Vector2(side * 66.0 * split, 1.0 - 31.0 * sin(PI * split) + 61.0 * split * split)
+			cv.draw_set_transform(at.round(), side * split * 2.0, Vector2.ONE)
+			cv.draw_texture(wax, Vector2(-20, -20), Color(1, 1, 1, 1.0 - split))
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	host.txt_c(mid.x, mid.y + 110, "BREAK THE SEAL" if t < PACK_BURST else pack_kind.trim_prefix("mega_").to_upper() + " PACK", "label", Color(host.IVORY, life))
 
 
 # The shoe on the table: how many cards are left and how many of each special kind, and the shuffle when she cuts.
@@ -6805,55 +7074,88 @@ func _over_line() -> String:
 	return "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES]
 
 
+# The run's end (Z's After Dark pack, 12 Dec): VICTORY under the crown or BANKRUPT over the empty purse, the run record
+# counting up in a framed card, and the patron who brought in the most gold.
 func _draw_over(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
-	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.82))
-	var r := Rect2(felt.get_center().x - 150, felt.position.y + 34, 300, 226)
-	host.panel(r)
 	var won: bool = phase == "won"
-	cv.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 14)), Color(host.GOLD if won else host.RED, 0.25))
-	host.txt_c(r.get_center().x, r.position.y + 3, "YOU WON BACK YOUR NAME" if won else "OUT OF FAIRY GOLD", "micro", host.GOLD if won else host.RED)
+	var t := clock - over_at
+	var tone: Color = host.GOLD if won else Color("#8fd0ff")
+	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 0.9))
+	var grove := _pack_part("grove")
+	if grove != null:
+		cv.draw_texture_rect_region(grove, felt, Rect2(320 - felt.size.x / 2.0, 180 - felt.size.y / 2.0, felt.size.x, felt.size.y), Color(1, 1, 1, 0.68))
+	var h := roundf(12.0 * (1.0 - clampf(t / 0.5, 0.0, 1.0)))
+	# the left: the crown or the purse, the word, what it means
+	var lx := felt.position.x + 112
+	var ly := felt.position.y + 108
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(lx, ly - 90), Vector2(lx + 100, ly), Vector2(lx, ly + 90), Vector2(lx - 100, ly)]), Color(tone, 0.08 + 0.03 * sin(t * 2.0)))
+	var pic := _pack_part("crown" if won else "purse")
+	if pic != null:
+		cv.draw_texture(pic, Vector2(roundf(lx - 85), roundf(ly - 58 + h + (roundf(3.0 * sin(t * 2.0)) if won else 0.0))))
 	if won:
-		host.txt_c(r.get_center().x, r.position.y + 22, "The Queen has fallen!", "strong", host.GOLD)
-		if flirt_line != "":
-			host.wrap(Vector2(r.position.x + 16, r.position.y + 39), r.size.x - 32, "\"%s\"  - Sorrel" % flirt_line, "label", Color("#8fe8c4"), 11.0)   # your first dealer, back again
-		else:
-			host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
+		for j in 5:
+			var pt: Vector2 = [Vector2(-70, -12), Vector2(0, -41), Vector2(48, -29), Vector2(11, 27), Vector2(-35, -13)][j]
+			_af_spark(Vector2(lx, ly) + pt, 5.0 * (0.5 + 0.5 * sin((t + j * 0.44) * TAU / 2.42)), Color.WHITE, 1.0)
 	else:
-		host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted%s" % [rounds_done, "" if rounds_done == 1 else "s", " (free play)" if house_broken else ""], "strong", host.GOLD)
-		host.txt_c(r.get_center().x, r.position.y + 42, over_why if over_why != "" else _over_line(), "label", host.INK)
-	host.txt_c(r.get_center().x, r.position.y + (61 if won and flirt_line != "" else 56), "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
-	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
-	# the run in numbers
-	var rows: Array = [["Games won", "%d of %d" % [games_won, games_played]], ["Most gold held", str(peak_gold)], ["Biggest win", "+%d" % best_win],
-		["Deck", "%d cards" % deck.size()], ["Spells", str(spells.size())]]
-	var y := r.position.y + 79
-	for row in rows:
-		host.txt(Vector2(r.position.x + 18, y), str(row[0]), "label", host.MUTED)
-		host.txt(Vector2(r.position.x + 150 - host.width(str(row[1]), "label"), y), str(row[1]), "label", host.INK)
-		y += 13
-	# the dealers outlasted, and the patrons who sat with you
-	var x2 := r.position.x + 164
-	host.txt(Vector2(x2, r.position.y + 79), "OUTLASTED", "micro", host.MUTED)
+		for i in 7:
+			var a := fmod(0.19 * i + t * 0.29, 1.0)
+			_af_mote(12, Vector2(lx + 59 - 140 * a, ly - 51 + 113 * a + 9 * sin(i + a * 7)), float(i), 0.7, sin(PI * a), i + a * 5)
+	for j in 26:
+		var a := fmod(t * 0.35 + 0.617 * j, 1.0)
+		var px := felt.position.x + 10 + (j * 73) % 210
+		if won:
+			_af_spark(Vector2(px, felt.position.y + 220 - 140 * a), 2.0 * sin(PI * a), host.GOLD, sin(PI * a))
+		else:
+			cv.draw_line(Vector2(px, felt.position.y + 70 + 180 * a), Vector2(px - 3, felt.position.y + 79 + 180 * a), Color("#8fd0ff", 0.42 * sin(PI * a)), 1.0)
+	cv.draw_set_transform(Vector2(lx, ly + 70), 0.0, Vector2(2, 2))
+	host.txt_c(0, 0, "VICTORY" if won else "BANKRUPT", "strong", tone)
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	host.txt_c(lx, ly + 104, "YOUR NAME IS YOURS AGAIN." if won else "THE HOUSE KEEPS YOUR NAME.", "micro", host.IVORY)
+	var why := ("\"%s\"  - Sorrel" % flirt_line) if won and flirt_line != "" else (over_why if over_why != "" else ("" if won else _over_line()))
+	if why != "":
+		host.wrap(Vector2(lx - 100, ly + 117), 200, why, "label", Color("#8fe8c4") if won else host.MUTED, 11.0)
+	# the right: the run record
+	var r := Rect2(felt.position.x + 236, felt.position.y + 24 + h, 206, 238)
+	_af_frame(r, tone)
+	host.txt_c(r.get_center().x, r.position.y + 12, "RUN RECORD", "strong", tone)
+	var rows: Array = [["DEALERS BEATEN", rounds_done], ["HANDS PLAYED", games_played], ["BEST PAYOUT", best_win], ["FAIRY GOLD", gold if not won else maxi(gold, peak_gold)]]
+	for i in rows.size():
+		var y := r.position.y + 38 + 17 * i
+		var k := clampf((t - 0.45 - i * 0.12) / 0.78, 0.0, 1.0)
+		var v := str(roundi(float(rows[i][1]) * k))
+		host.txt(Vector2(r.position.x + 14, y), str(rows[i][0]), "micro", Color("#b995e8"))
+		host.txt(Vector2(r.end.x - 14 - host.width(v, "label"), y - 2), v, "label", host.IVORY)
+	host.txt_c(r.get_center().x, r.position.y + 108, "A NEW BEST!" if new_best else "BEST  %d DEALERS" % int(host.best.get("cards", 0)), "micro", host.TEAL)
+	cv.draw_rect(Rect2(r.position.x + 12, r.position.y + 122, r.size.x - 24, 1), Color(tone, 0.6))
+	# the most valuable patron: the one whose multipliers and adds brought in the most gold this run
+	var mvp := ""
+	var most := 0
+	for id in mvp_gold:
+		if int(mvp_gold[id]) > most and PATRONS.has(str(id)):
+			most = int(mvp_gold[id])
+			mvp = str(id)
+	host.txt(Vector2(r.position.x + 82, r.position.y + 132), "MOST VALUABLE", "micro", tone)
+	host.txt(Vector2(r.position.x + 82, r.position.y + 141), "PATRON", "micro", tone)
+	if mvp != "":
+		if not art_big.has(mvp):
+			art_big[mvp] = _texture("res://art/arcade/patrons/%s_big.png" % mvp)
+		var pr := Rect2(r.position.x + 14, r.position.y + 130, 60, 52)
+		cv.draw_rect(pr.grow(1), Color(tone, 0.6))
+		if art_big[mvp] != null:
+			cv.draw_texture(art_big[mvp], pr.position)
+		FX.marked(cv, "portrait", pr, "gilded" if won else "glass", false, clock, 0)
+		host.wrap(Vector2(r.position.x + 82, r.position.y + 153), r.size.x - 92, str(PATRONS[mvp][0]).to_upper(), "micro", host.IVORY, 9.0)
+		host.txt(Vector2(r.position.x + 82, r.position.y + 172), "+%d GOLD" % most, "label", Color("#7fd6b4"))
+	else:
+		host.txt(Vector2(r.position.x + 82, r.position.y + 156), "NONE THIS RUN", "micro", host.MUTED)
+	# the outlasted, in a line
 	var names := "No one yet" if beaten.is_empty() else ", ".join(PackedStringArray(beaten))
-	host.wrap(Vector2(x2, r.position.y + 90), r.end.x - 14 - x2, names, "label", host.INK, 12.0)
-	host.txt(Vector2(r.position.x + 18, r.position.y + 150), "YOUR PATRONS", "micro", host.MUTED)
-	if patrons.is_empty():
-		host.txt(Vector2(r.position.x + 18, r.position.y + 162), "None", "label", host.MUTED)
-	for i in patrons.size():
-		var id: String = patrons[i]
-		if not art.has(id):
-			art[id] = _texture("res://art/arcade/patrons/%s.png" % id)
-		# (they share the left column with the numbers, so a long row shrinks to fit: Zachary, 10 Dec)
-		var pw: float = minf(30.0, floorf((132.0 - 4.0 * (patrons.size() - 1)) / patrons.size()))
-		var pic := Rect2(r.position.x + 18 + i * (pw + 4), r.position.y + 161, pw, roundf(pw * 26.0 / 30.0))
-		if art[id] != null:
-			cv.draw_texture_rect(art[id], pic, false)
-		else:
-			cv.draw_rect(pic, Color("#17122a"))
-			host.txt_c(pic.get_center().x, pic.position.y + 8, _plate(id).substr(0, 4), "micro", host.GOLD)
+	host.wrap(Vector2(r.position.x + 14, r.position.y + 192), r.size.x - 28, "Outlasted: " + names, "micro", host.MUTED, 9.0)
+	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 1.0 - clampf(t / 0.42, 0.0, 1.0)))
+	var br := Rect2(felt.position.x + 236, felt.end.y - 34, 206, 20)
 	if won:
-		host.button("keep", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Free play", true)
+		host.button("keep", Rect2(br.position.x, br.position.y, 100, 20), "Free play", true)
 	else:
-		host.button("again", Rect2(r.position.x + 14, r.end.y - 30, 100, 20), "Play again", true)
-	host.button("leave", Rect2(r.end.x - 114, r.end.y - 30, 100, 20), "Leave")
+		host.button("again", Rect2(br.position.x, br.position.y, 100, 20), "Play again", true)
+	host.button("leave", Rect2(br.end.x - 100, br.position.y, 100, 20), "Leave")

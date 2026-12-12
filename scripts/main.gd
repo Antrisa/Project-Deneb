@@ -246,7 +246,10 @@ const ARCADE_SOUNDS := ["gt_card", "gt_flip", "gt_chip", "gt_coins", "gt_dice", 
 	"gt_pt_dragonfly", "gt_pt_thorn", "gt_pt_wisp", "gt_pt_banshee", "gt_pt_kelpie", "gt_pt_pixie", "gt_pt_redcap",
 	"gt_pt_crow", "gt_pt_hobgoblin", "gt_pt_jay", "gt_pt_weasel", "gt_sp_swap", "gt_sp_hush", "gt_sp_goldleaf", "gt_pt_bowerbird", "gt_pt_fetch", "gt_pt_moonhare", "gt_pt_echo", "gt_pt_horn", "gt_pt_pool", "gt_pt_leprechaun", "gt_pt_cat", "gt_pt_brownie", "gt_pt_harper", "gt_pack_shake", "gt_pack_burst", "gt_fx_gilt", "gt_fx_clover", "gt_fx_bloom", "gt_fx_silver", "gt_fx_charm", "gt_op_hit", "gt_op_stand", "gt_op_double",
 	"gt_op_split", "gt_op_insure", "gt_op_gem_on", "gt_op_gem_off", "gt_press", "gt_dark", "gt_trash",
-	"gt_score", "gt_mult", "gt_drain", "gt_tension", "gt_heart", "gt_roll", "gt_pay_1", "gt_pay_2", "gt_pay_3", "gt_pay_4", "gt_ding"]
+	"gt_score", "gt_mult", "gt_drain", "gt_tension", "gt_heart", "gt_roll", "gt_pay_1", "gt_pay_2", "gt_pay_3", "gt_pay_4", "gt_ding",
+	# (12 Dec) Z's After Dark pack: cues for card breaks, pack seals, farewells, rares and tips
+	"gt_af_chip", "gt_af_fan", "gt_af_farewell", "gt_af_gilt", "gt_af_glass", "gt_af_patron", "gt_af_rare", "gt_af_smoke",
+	"gt_af_tip", "gt_af_wax"]
 const CREATURE_SOUNDS := ["crawler_skitter", "crawler_hiss", "crawler_hurt", "crawler_die", "stalker_moan", "stalker_swipe",
 	"stalker_hurt", "stalker_die", "hound_growl", "hound_howl", "hound_bite", "hound_hurt", "hound_die"]
 

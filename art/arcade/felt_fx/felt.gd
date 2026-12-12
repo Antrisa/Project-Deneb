@@ -6,8 +6,17 @@ const SHOE := preload("shoe.png")
 const FIRE := preload("crown_fire.png")
 const CUT := 12
 const MAX_DISPLAY := 9999999
-const SLOT := Vector2(-32,6)
+const SLOT := Vector2(0,17)
 const HALF_CARD := Vector2(15,21)
+
+const SHOE_LEVELS := preload("shoe_levels.png")
+
+static func shoe_frame(remaining:int,full:int=52) -> int:
+    return clampi(roundi(11.0*(1.0-float(remaining)/maxi(1,full))),0,11)
+
+static func draw_shoe(canvas:CanvasItem,center:Vector2,remaining:int,full:int=52) -> void:
+    var frame := shoe_frame(remaining,full)
+    canvas.draw_texture_rect_region(SHOE_LEVELS,Rect2(center.round()-Vector2(34,22),Vector2(68,44)),Rect2(0,44*frame,68,44))
 
 # Reserve a roll of small change once there are at least three units to trade up.
 # All amounts below the visual cap have an exact chip representation.
