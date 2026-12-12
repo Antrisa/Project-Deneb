@@ -6,12 +6,13 @@ Zachary (11 Dec): "weve changed alot so we need a new handoff from where we left
 
 **Nothing from batch 19 on has come back yet,** so this pack replaces the 8 Dec one and still starts at **batch 19**. Throw the 8 Dec pack away: its batch numbers no longer match.
 
-**1,121 pictures are left, in batches 19-137,** ten to a batch, grouped by kind. That's the 982 from 8 Dec plus **139 added to the game since**:
+**1,123 pictures are left, in batches 19-137,** ten to a batch, grouped by kind. That's the 982 from 8 Dec plus **141 added to the game since**:
 - the Glare and the Sunward Road: 9 creatures, the Kindler, sun lamps, the waystone, glass spires, dead trees, the Precursor cache, the Anchor's pillar, new cavern rocks and boulders, sun-glass and sun-sand ground, the Anchor's and the sun-rock's walls and roofs, two new effects;
 - Precursor ore, and the Precursor sword and spear in the hand;
 - 21 museum minerals;
 - the aquarium tank;
-- 73 new item icons: gem rings, Glare loot, armour, the fermenting barrel and preserve jars and what they make, the dehydrator and dried fruit, Jasper's bistro dishes, honey and the bee hive, fish dishes.
+- the tiki counter;
+- 74 new item icons: the Lexicon shard, gem rings, Glare loot, armour, the fermenting barrel and preserve jars and what they make, the dehydrator and dried fruit, Jasper's bistro dishes, honey and the bee hive, fish dishes.
 
 What the pack covers, as before:
 - the station's floors, walls and roofs;
@@ -70,7 +71,7 @@ The prologue's effect strips stay as they are.
 5. **Download it** and save it in `returns/` with the exact file name from the heading, for example `lunar__bench.png`, `icon__iron_ore.png`, `tile__010.png`.
 6. **When a batch is done,** zip `returns/` and send it to Claude, or run the import yourself (below).
 
-**(artist's own art)** in a heading marks a picture the artist painted by hand (320 of the 1,121). Most sit in their own batches at the end of each group, marked "artist's own art: optional". Redo those only if you want to; skipping them leaves the artist's version in the game.
+**(artist's own art)** in a heading marks a picture the artist painted by hand (320 of the 1,123). Most sit in their own batches at the end of each group, marked "artist's own art: optional". Redo those only if you want to; skipping them leaves the artist's version in the game.
 
 ## What to check before saving
 
@@ -129,10 +130,10 @@ Batches 01–18 were round 1 (done). The rest:
 | 19-29 | 103 | 45 | Floors, walls and roofs (textures, as 3 x 3 grids) |
 | 30-42 | 124 | 11 | Map tiles (`tiles.png`), the set dressing row, the store-front porch pieces |
 | 43-55 | 125 | 76 | Station props, a-l (now with the Glare's and the Sunward Road's props) |
-| 56-65 | 98 | 60 | Station props, m-z |
+| 56-65 | 99 | 60 | Station props, m-z |
 | 66-69 | 40 | 0 | Props in the areas (agri dome, arrivals, east complex, homes, hotel, residential, promenade, lake, Tidelight...) |
 | 70-76 | 66 | 24 | Store fronts, the mess hall, museum relics and the 21 minerals |
-| 77-105 | 267 | 65 | Item icons |
+| 77-105 | 268 | 65 | Item icons |
 | 106-110 | 48 | 0 | Perk icons |
 | 111-116 | 59 | 3 | Tools in the hand (each in four directions), weapons, the slash, the blaster bolt, the Glare's effects |
 | 117-121 | 48 | 13 | Mine rocks and ores (Precursor ore, the Glare's rocks), boulders, effects |
