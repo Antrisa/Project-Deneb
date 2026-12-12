@@ -130,6 +130,10 @@ def targets():
             continue                                               # a material variant: remade from its base
         im = Image.open(os.path.join(ART, rel)); w, h = im.size
         t = dict(dest=rel, file=rel.replace("/", "__"), w=w, h=h, name=words(rel))
+        if rel.startswith("lunar/warm/"):
+            # Generated: build.py writes warm copies of lunar/material_0-7 (warm_shift.runtime_copies). A redraw goes
+            # into the source, so the build and the baked floors pick it up (12 Dec, batch 24). Its key stays.
+            t.update(dest="lunar/" + name, key=rel)
         if rel.startswith("lunar/anim/"):
             still = "lunar/" + name
             fw = Image.open(os.path.join(ART, still)).size[0] if still in have else h

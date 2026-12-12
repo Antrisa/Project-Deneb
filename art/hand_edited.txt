@@ -3921,3 +3921,8 @@ lunar/sunrock/wall_b.png
 lunar/tidelight/forest.png
 lunar/tidelight/grass.png
 lunar/tidelight/sand.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/material_1_a.png
+lunar/material_1_b.png
+lunar/material_2_a.png
+lunar/material_2_b.png
