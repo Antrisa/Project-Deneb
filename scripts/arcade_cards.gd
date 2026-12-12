@@ -353,6 +353,7 @@ var die_at := -10.0
 var die_steps := 0
 var die_rays: Array = []        # the cracks that run all over her as she dies
 var queen_gone := false
+var dealer_left := false         # a beaten dealer fades away in her farewell and stays gone until the next sits down
 var recoil_at := -10.0
 var stack_seen := 0
 var qfx: Array = []             # petals, smoke, shards and spilled coins
@@ -882,6 +883,7 @@ func _begin_round() -> void:
 	stack_seen = dealer_stack
 	shift_done = true
 	queen_gone = false
+	dealer_left = false
 	enter_at = -10.0
 	if dealer == "queen":
 		enter_at = clock + 0.3           # she arrives on a gust of petals and gold light
@@ -4638,6 +4640,10 @@ func _af_farewell(who: String) -> void:
 	af_name = _name().to_upper()
 	af_kind = "farewell"
 	af_at = clock
+	dealer_left = true                   # as in the pack's preview: she turns sad, then fades out in her colour
+	mood = "sad"
+	mood_t = 2.2
+	_sheet_play("sad")
 	host.sfx("gt_af_farewell", 1.0, -2.0)
 
 
@@ -4696,7 +4702,6 @@ func _draw_af_farewell(felt: Rect2) -> void:
 	var col := Color(str(AF_TONES[k]))
 	var f := clampf((t - 0.32) / 1.06, 0.0, 1.0)
 	var cover := clampf((AF_EXIT_SECONDS - t) / 0.55, 0.0, 1.0)
-	cv.draw_rect(felt, Color(0.03, 0.02, 0.07, 0.86 * cover))
 	var c := Vector2(felt.get_center().x, felt.position.y + 90)
 	var lt := sin(f * PI) * 0.95
 	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -97), c + Vector2(140, 0), c + Vector2(0, 97), c + Vector2(-140, 0)]), Color(col, 0.22 * lt))
@@ -5414,6 +5419,8 @@ func draw(area: Rect2) -> void:
 			off.x += float(rng.randi_range(-1, 1)) * roundf(1.0 + 4.0 * dk)
 			off.y += float(rng.randi_range(-1, 1)) * roundf(1.0 + 2.0 * dk)
 		var tint := Color(1, 1, 1, fade)
+		if dealer_left:
+			tint.a *= 1.0 - clampf((clock - af_at - 0.32) / 1.06, 0.0, 1.0)
 		_draw_qfx(true)
 		var sheet := _sheet(look_id)
 		if sheet != null:
