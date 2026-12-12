@@ -483,7 +483,7 @@ def bring_in(folder):
                 out.save(os.path.join(ARCADE, "patrons", to + ".png"))
         elif name.startswith("critter_"):
             os.makedirs(os.path.join(ARCADE, "critters"), exist_ok=True)
-            part = cut_magenta(im); part.thumbnail((32, 32), Image.LANCZOS)
+            part = cut_magenta(im); part.thumbnail((48, 48), Image.NEAREST)   # (48 px native returns stay untouched)
             snap(part).save(os.path.join(ARCADE, "critters", name[8:] + ".png"))
         elif name.startswith("mark_"):
             part = cut_magenta(im); part.thumbnail((96, 96), Image.LANCZOS)
