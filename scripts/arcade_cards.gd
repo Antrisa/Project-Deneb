@@ -968,10 +968,30 @@ func _to_bet() -> void:
 	# free play: if you can't cover her lowest bet, you're out (Zachary, 10 Dec: "if you can't cover the bet then
 	# it's another game over")
 	if house_broken and gold < int(_bets()[0]):
+		_lep_cash_in()
+	if house_broken and gold < int(_bets()[0]):
 		phase = "over"
 		over_why = "You couldn't cover her lowest bet (%d)." % int(_bets()[0])
 		new_best = host.record(rounds_done)
 		host.sfx("gt_over")
+
+
+# Out of gold with the Leprechaun still seated (even one the Hag is holding): he sells himself for his pot before the
+# run can end (Zachary, 12 Dec: "i still had pot of gold so maybe that should auto sell if you cant cover").
+func _lep_cash_in() -> void:
+	var k := patrons.find("leprechaun")
+	if k < 0:
+		return
+	var pot := _sell_price("leprechaun")
+	_undark("patron/leprechaun")
+	patrons.remove_at(k)
+	if hag_took == "leprechaun":
+		hag_took = ""
+	lep_pot = 0
+	gold += pot
+	message = ("%s  " % message if message != "" else "") + "The Leprechaun cashes in his pot: +%d gold." % pot
+	_sparks(_mountain_at(), 18, host.GOLD)
+	host.sfx("gt_sell", 1.0, -2.0)
 
 
 func _bet(i: int) -> void:
@@ -1971,6 +1991,9 @@ func _settle_end() -> void:
 	elif not won_last and message.find("push") < 0 and rng.randf() < 0.4:
 		_talk("win")
 	_queen_check()
+	if gold <= 0 and not won_last:
+		gold = maxi(gold, 0)
+		_lep_cash_in()
 	if gold <= 0 and not won_last:
 		gold = 0
 		phase = "over"
@@ -6602,6 +6625,14 @@ func _draw_shop(felt: Rect2) -> void:
 	host.button("leave_shop", Rect2(felt.end.x - 12 - 100, y, 100, 20), "Face the Queen" if rounds_done >= RUN_LEN and not house_broken else "Next dealer", true)
 
 
+func _over_line() -> String:
+	if dealer == "queen" or dealer == "shadow_queen":
+		return "%s took the last of it, in game %d of the final table." % [_name(), queen_games + 1]
+	if game_no > GAMES:
+		return "%s took the last of it, in game %d." % [_name(), game_no]
+	return "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES]
+
+
 func _draw_over(felt: Rect2) -> void:
 	var cv: CanvasItem = host.canvas
 	cv.draw_rect(felt, Color(0.04, 0.03, 0.09, 0.82))
@@ -6618,7 +6649,7 @@ func _draw_over(felt: Rect2) -> void:
 			host.txt_c(r.get_center().x, r.position.y + 42, "Play on for as long as your gold holds.", "label", host.INK)
 	else:
 		host.txt_c(r.get_center().x, r.position.y + 22, "%d dealer%s outlasted%s" % [rounds_done, "" if rounds_done == 1 else "s", " (free play)" if house_broken else ""], "strong", host.GOLD)
-		host.txt_c(r.get_center().x, r.position.y + 42, over_why if over_why != "" else "%s took the last of it, in game %d of %d." % [_name(), game_no, GAMES], "label", host.INK)
+		host.txt_c(r.get_center().x, r.position.y + 42, over_why if over_why != "" else _over_line(), "label", host.INK)
 	host.txt_c(r.get_center().x, r.position.y + (61 if won and flirt_line != "" else 56), "A new best!" if new_best else "Best: %d" % int(host.best.get("cards", 0)), "label", host.TEAL)
 	cv.draw_rect(Rect2(r.position.x + 14, r.position.y + 73, r.size.x - 28, 1), host.RULE)
 	# the run in numbers
