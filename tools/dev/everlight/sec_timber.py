@@ -20,10 +20,10 @@ ecology.landmarks(L, cls, [
     ('willow',62,31,1),('mossrock',63,29,2),('fern',63,31,0),
     ('daisies',64,30,0),('bole',67,28,1),
 ],seed=31)
-for x,y,name in [(58,36.5,'crag'),(60.8,37.4,'crag'),(62.2,36.7,'mossrock'),
+for x,y,name in [(58,36.5,'fern'),(60.8,37.4,'vine'),
                  (62.5,37.3,'vine'),(64.6,36.2,'vine'),(59.3,35.8,'fern'),
-                 (47,24.5,'crag'),(45.2,24.6,'vine'),(52.9,23.9,'mossrock'),
-                 (33.8,24.8,'vine'),(37.8,25.8,'crag'),(39.3,25.8,'vine')]:
+                 (47,24.5,'vine'),(45.2,24.6,'vine'),(52.9,23.9,'fern'),
+                 (33.8,24.8,'vine'),(37.8,25.8,'fern'),(39.3,25.8,'vine')]:
     L.add(ecology.sprite(name),x*T,y*T,shadow=False)
 ecology.grove(L, cls, 'timber', 11, clear)
 ecology.shore(L, cls, 11, clear)

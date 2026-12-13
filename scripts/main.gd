@@ -322,8 +322,12 @@ var garden_watered_day := -1
 var garden_busy := false
 # Farming (21 Nov), one tile at a time like Stardew. tile -> {"crop": id or "", "age": watered days grown,
 # "watered": the day it was last watered}. A tile in here is dug; take it out and it is plain field again.
-var farm := {}
-var farm_view: Node2D               # scripts/agri_terrain.gd, which draws the field
+const Wellspring = preload("res://scripts/wellspring.gd")
+var wellspring := Wellspring.new()
+const FARM_AREAS := ["agri", "springfarm"]
+var farm := {}                     # original Agri tiles and save key
+var spring_plots := {}             # independent tile coordinates, same crop rules
+var farm_views := {}               # area -> agri_terrain.gd
 var seeds_taken_day := -1
 # The watering can holds CAN_CAPACITY pours; fill it at the water tap in the Agri dome (Zachary, 24 Nov).
 const CAN_CAPACITY := 40
@@ -1415,11 +1419,11 @@ func _ready() -> void:
 			var window := BayWindow.new()
 			window.setup(self, data["floor"])
 			node.add_child(window)
-		elif area_name == "agri":
+		elif area_name in FARM_AREAS:
 			var terrain := preload("res://scripts/agri_terrain.gd").new()
-			terrain.setup(self, data["floor"])
+			terrain.setup(self, data["floor"], area_name)
 			node.add_child(terrain)
-			farm_view = terrain
+			farm_views[area_name] = terrain
 		node.visible = false
 		add_child(node)
 		area_nodes[area_name] = node
@@ -1542,6 +1546,7 @@ func _ready() -> void:
 	link.name = "Net"
 	link.world = self
 	add_child(link)
+	wellspring.setup(self)
 	_load_game()
 	sesska_silk.refresh(self)  # restore the loom as soon as the save loads
 	_sync_bram_hours_card()
@@ -1558,7 +1563,7 @@ func _ready() -> void:
 	wreck_sprite.frame = repair_stage
 	_refresh_flats()                 # your quarters as they stand (home expansion, 3 Dec)
 	_refresh_paper()                 # and their wallpaper (4 Dec)
-	_go_home()
+	_go_home(true)
 	_snap_residents()
 	_toast("Day %d" % day)
 	_check_straw_hat()
@@ -2097,6 +2102,8 @@ func solid_at(p: Vector2) -> bool:
 	var frow: String = floor_rows[ty]
 	if tx < 0 or tx >= frow.length():
 		return true
+	if current_area == "tidelight" and Wellspring.GATE.has_point(Vector2i(tx, ty)) and not _flag(Wellspring.OPEN):
+		return true
 	if moogli_art.blocks(current_area, Vector2i(tx, ty)):
 		return true
 	var portal_key := _portal_key(current_area,Vector2i(tx,ty))
@@ -2433,16 +2440,19 @@ func _home() -> Array:
 	return [str(MapData.START[0]), "Your bed"]
 
 
-func _go_home() -> void:
-	var start: Array = MapData.START
-	var area_name: String = flat_key(str(_home()[0]))    # your flat as it stands (home expansion)
+func _go_home(dawn: bool = false) -> void:
+	# A stay changes the next morning, not a flat, spouse or rescue destination.
+	var staying := dawn and _flag(Wellspring.REST) and _flag(Wellspring.OPEN)
+	var start: Array = [Wellspring.HOUSE, 9, 11] if staying else MapData.START
+	var area_name: String = Wellspring.HOUSE if staying else flat_key(str(_home()[0]))
+	var title: String = Wellspring.BED if staying else str(_home()[1])
 	_go_to(area_name, Vector2i(int(start[1]), int(start[2])), false)
 	# You wake in your own bed, under the covers, facing the room.
 	for p in MapData.AREA_PROPS.get(area_name, []):
-		if p[0] in BED_PROPS and str(p[5]) == str(_home()[1]):
+		if p[0] in BED_PROPS and str(p[5]) == title:
 			var t := Vector2i(int(p[1]), int(p[2]) + int(p[4]) - 1)
 			var side := 0.0
-			if paired() and int(p[3]) >= 2:       # two to the bed: the host on the left, the guest on the right
+			if (paired() or (staying and link != null and link.together())) and int(p[3]) >= 2:       # two to the bed: the host on the left, the guest on the right
 				var guest: bool = link != null and link.is_guest()
 				if guest:
 					t.x += int(p[3]) - 1
@@ -3128,10 +3138,12 @@ func _sara_pings() -> void:
 		return
 	var notes: Array = []
 	var ripe := 0
-	for tile in farm:
-		var c: Dictionary = CROPS.get(str(farm[tile].get("crop", "")), {})
-		if not c.is_empty() and int(farm[tile]["age"]) >= int(c["days"]):
-			ripe += 1
+	for area_name in FARM_AREAS:
+		var plots := plots_in(area_name)
+		for tile in plots:
+			var c: Dictionary = CROPS.get(str(plots[tile].get("crop", "")), {})
+			if not c.is_empty() and int(plots[tile]["age"]) >= int(c["days"]):
+				ripe += 1
 	if ripe > 0:
 		notes.append("%d crop%s ready to pick" % [ripe, "" if ripe == 1 else "s"])
 	if not rusk_cask.is_empty() and day >= int(rusk_cask.get("ready", day + 1)):
@@ -3443,6 +3455,8 @@ func _usable(t: Dictionary) -> bool:
 	if t["area"] != current_area:
 		return false
 	var kind: String = t["kind"]
+	if kind == "spring_gate":
+		return not _flag(Wellspring.OPEN) and not wellspring.awaiting_repair
 	if kind == "pickup" or kind == "drop":
 		return false                 # Bram's crate-hauling job is gone (Zachary, 23 Nov)
 	if t.has("bounds") and kind == "tree":
@@ -3695,6 +3709,14 @@ func _interact(t: Dictionary) -> void:
 		_festival_use(t)
 	elif kind == "garden":
 		_water_garden(t)
+	elif kind == "spring_gate":
+		wellspring.ask(self)
+	elif kind == "spring_sign":
+		_say("Wellspring Farm", ["North across the bridge for the farmhouse. East across the stream for the shed.", "The soil stays warm all year. You can also plant in the green plots west of the house and south of the shed.", "Fill your can at the stream or the pump by the house. Bram collects from the crate each night."])
+	elif kind == "farm_chest":
+		_open_chest(Wellspring.CHEST, str(t.name))
+	elif kind == "farm_stove":
+		shops.open("Cook")
 	elif kind == "farm_tools":
 		_say("Garden tools", ["Hooks for a hoe and a watering can. Bram and Jasper brought yours on your first morning."])
 	elif kind == "seeds":
@@ -3828,7 +3850,9 @@ func _interact(t: Dictionary) -> void:
 	elif kind == "launch":
 		_launch_console()
 	elif kind == "bed":
-		_say("Your bunk", ["Sleep until morning?"], Callable(self, "_try_sleep"), "Sleep")
+		_offer_sleep()
+	elif kind == "wardrobe" and current_area == Wellspring.HOUSE:
+		_open_wardrobe()
 	elif kind == "wardrobe":
 		if creator == null:
 			_say("Wardrobe", ["A spare uniform, neatly folded. Not your size."])
@@ -7247,7 +7271,7 @@ const BASE_PLACEABLE := {
 }
 # Everything you can set down: BASE_PLACEABLE and the hotel's walls, doors and furniture (scripts/hotel.gd).
 var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE).merged(HomeStyle.FLOORS)
-const BUILD_AREAS := ["agri", "hotel"]
+const BUILD_AREAS := ["agri", "hotel", "springfarm", "el_farmshed"]
 const STATION_REACH := 40.0         # how near a station you must stand to use its recipes (world units)
 var placed: Array = []              # [{"item", "area", "x", "y"}], saved
 var chests := {}                    # "area:x:y" -> {item: count}, saved
@@ -7277,7 +7301,7 @@ func _build(item: String) -> void:
 	var hive_here: bool = item == "bee_hive" and current_area == "east"     # bees belong in the garden dome too
 	if not current_area in BUILD_AREAS and not own_rocket and not hive_here:
 		sfx("deny")
-		_toast("Set Pip’s rocket down in your quarters, the Agri complex or your rooms in the hotel." if item == "toy_rocket" else "Set it up at home: your Agri complex, or your rooms in the hotel")
+		_toast("Set Pip’s rocket down in your quarters, the Agri complex or your rooms in the hotel." if item == "toy_rocket" else "Set it up in Agri, the hotel, or at Wellspring Farm.")
 		return
 	var spec: Dictionary = PLACEABLE[item]
 	var t0: Vector2i = farm_target()
@@ -7340,7 +7364,12 @@ func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 				continue                                    # checked by _decor_blocked: it hangs on the wall itself
 			if layer in ["rug", "floor"] and not on_tile.is_empty():
 				continue
-			if (tt == here and layer == "solid") or farm.has(tt) or beds.get(current_area, {}).has(tt) \
+			# Keep both bridge approaches and the shed's work aisle usable.
+			if current_area == "springfarm" and not farmable(tt):
+				return "Use the planting soil or the shed. Leave the paths clear."
+			if current_area == "el_farmshed" and ((tt.x in [7, 8] and tt.y >= 5) or (tt.y == 6 and tt.x in range(2, 9))):
+				return "Keep the aisle to the bench and storage clear."
+			if (tt == here and layer == "solid") or plots_in(current_area).has(tt) or beds.get(current_area, {}).has(tt) \
 					or solid_at(Vector2(tt.x * TILE + 8, tt.y * TILE + 8)):
 				if not (layer in ["rug", "floor"] and tt == here):
 					return no_room
@@ -8454,6 +8483,10 @@ func _furnace_fire_tick(now: float) -> void:
 # per sound, easing in and out. Until the ward lamps are lit, something creaks, whispers, calls or knocks in
 # Nightfall every so often.
 const PLACE_LOOPS := [
+	["springfarm", Vector2(832, 266), "amb_falls", 18.0, 198.0, -4.0],
+	["springfarm", Vector2(826, 459), "amb_stream", 26.0, 196.0, -6.0],
+	["springfarm", Vector2(646, 858), "amb_stream", 32.0, 206.0, -6.0],
+	["springfarm", Vector2(298, 871), "amb_stream", 28.0, 188.0, -6.0],
 	["tidelight", Vector2(616, 232), "amb_falls", 60.0, 380.0, -4.0],     # 11 Dec redo: the falls in the north-west
 	["tidelight", Vector2(872, 824), "amb_stream", 40.0, 220.0, -6.0],    # where the streams meet
 	["tidelight", Vector2(1520, 744), "amb_stream", 40.0, 220.0, -6.0],   # the east stream by the north bank
@@ -8514,16 +8547,16 @@ func chest_items(key: String) -> Dictionary:
 # Move a whole stack between the bag and a chest.
 # amount: how many to move (-1, or more than there are: all of them; Shift-click on the chest page moves half)
 func chest_move(key: String, item: String, to_chest: bool, amount: int = -1) -> void:
-	if key == "" or (not placed_nodes.has(key) and not key in [HotelScript.PANTRY, HotelScript.DESK_STORE]):   # or the hotel's
+	if key == "" or (not placed_nodes.has(key) and key not in [HotelScript.PANTRY, HotelScript.DESK_STORE, Wellspring.CHEST]):
 		return
 	var c: Dictionary = chest_items(key).duplicate()
 	if to_chest:
-		var n: int = _count(item)
+		# The selected slot represents one grade, even for a plain crop.
+		var n: int = _own(item)
 		if amount > 0:
 			n = mini(n, amount)
-		if n <= 0:
+		if not take_stack(item, n):
 			return
-		_give(item, -n)
 		c[item] = int(c.get(item, 0)) + n
 	else:
 		var n: int = int(c.get(item, 0))
@@ -10595,7 +10628,10 @@ func _process(delta: float) -> void:
 		if here.has(tile) and not portals.has(_portal_key(current_area,tile)):
 			var dest: Array = here[tile]
 			var dest_area: String = dest[0]
-			if _festival_closed(dest_area):
+			if dest_area == "springfarm" and not _flag(Wellspring.OPEN):
+				player.position = _feet(Vector2i(9, 5))
+				wellspring.ask(self)
+			elif _festival_closed(dest_area):
 				# festival day: its sector is shut until it opens. Step back off the pad.
 				_step_off_pad(tile)
 				_festival_turned_back()
@@ -10698,6 +10734,7 @@ func _pass_out() -> void:
 	if link != null and link.is_guest():
 		return                         # the host's 1:00 am ends the day for both
 	_night_fold()
+	story_flags.erase(Wellspring.REST)
 	sfx("pass_out")
 	var lost: int = mini(credits / 10, 100)
 	_money(-(lost), "Dropped when you passed out")
@@ -10720,7 +10757,18 @@ func _money(amount: int, source: String) -> void:
 
 # The day is over (you slept, or passed out): show the recap, then start tomorrow.
 # Into bed. In co-op the day ends once both players are in bed (scripts/net.gd).
+func _offer_sleep() -> void:
+	if current_area == Wellspring.HOUSE:
+		_say(Wellspring.BED, ["Stay the night and wake up here on Everlight?"], _try_sleep, "Sleep")
+	else:
+		_say("Your bunk", ["Sleep until morning?"], _try_sleep, "Sleep")
+
+
 func _try_sleep() -> void:
+	if current_area == Wellspring.HOUSE and _flag(Wellspring.OPEN):
+		story_flags[Wellspring.REST] = true
+	else:
+		story_flags.erase(Wellspring.REST)
 	if link != null and link.together():
 		link.going_to_bed()
 	else:
@@ -11021,7 +11069,7 @@ func _next_day() -> void:
 		_springs_open()
 	var built: Array = _finish_flat_works()
 	_refresh_flats()                 # (before you wake: your quarters may have grown overnight)
-	_go_home()
+	_go_home(true)
 	_snap_residents()
 	# You wake at home: check its heart events again, as if you'd just arrived.
 	_event_area = ""
@@ -11668,7 +11716,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := ["wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := [Wellspring.REST, "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -11825,6 +11873,7 @@ func _save_game() -> void:
 		cfg.set_value(section, "sulk_until", int(st.get("sulk_until", 0)))
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
+	cfg.set_value("farm", "spring_tiles", spring_plots)
 	cfg.set_value("home", "placed", placed)
 	cfg.set_value("home", "chests", chests)
 	cfg.set_value("home", "machines", machines)
@@ -12003,6 +12052,8 @@ func _load_game() -> void:
 	var saved_farm = cfg.get_value("farm", "tiles", {})
 	if saved_farm is Dictionary:
 		farm = saved_farm
+	var saved_spring = cfg.get_value("farm", "spring_tiles", {})
+	spring_plots = saved_spring if saved_spring is Dictionary else {}
 	seeds_taken_day = int(cfg.get_value("farm", "seeds_taken_day", -1))
 	# Saves from before the welcome visit (23 Nov) are past day one or already have their tools.
 	hotel.load_from(cfg)
@@ -12109,7 +12160,8 @@ func _load_game() -> void:
 	_second_gun()                  # (a save from before the first fighter had two guns gets the second one here)
 	said_goodbye = bool(cfg.get_value("ship", "said_goodbye", false))
 	ana_found_day = int(cfg.get_value("ship", "ana_found_day", -1))
-	if farm_view != null: farm_view.sync_crops()
+	wellspring.sync_gate(self)
+	sync_fields()
 	var saved_locks = cfg.get_value("access", "doors", {})
 	if saved_locks is Dictionary:
 		for key in saved_locks:
@@ -12410,13 +12462,17 @@ func _check_bed() -> void:
 		return
 	if bed_prompted:
 		return
-	if current_area != flat_key(str(_home()[0])) or not _is_own_bed(t):
+	if not _is_own_bed(t):
 		return
 	bed_prompted = true
-	_say("Your bunk", ["Sleep until morning?"], Callable(self, "_try_sleep"), "Sleep")
+	_offer_sleep()
 
 
 func _is_own_bed(t: Vector2i) -> bool:
+	if current_area == Wellspring.HOUSE:
+		return _flag(Wellspring.OPEN) and beds[current_area].has(t)
+	if current_area != flat_key(str(_home()[0])):
+		return false
 	for p in MapData.AREA_PROPS.get(current_area, []):
 		if p[0] in BED_PROPS and str(p[5]) == str(_home()[1]):
 			if t.x >= int(p[1]) and t.x < int(p[1]) + int(p[3]) and t.y == int(p[2]) + int(p[4]) - 1:
@@ -12896,7 +12952,7 @@ func _activity_dialogue(who: String) -> String:
 	return ""
 
 func _water_garden(t: Dictionary) -> void:
-	if current_area == "agri":
+	if current_area in FARM_AREAS:
 		_refill_can(t)
 		return
 	if garden_watered_day==day:
@@ -12945,10 +13001,23 @@ const CROPS := {
 }
 
 
-# Farming (23 Nov, Zachary: "just have it all be dirt ... you can till if you want or place objects like the
-# hydroponic beds"): every open soil tile ("a") of the Agri dome can be dug, planted, or take a hydroponic bed.
+# Positions are local to the map. For example, Agri tile (20, 21)
+# can be a hydroponic bed while the same tile on Everlight is bare.
+func plots_in(area_name: String) -> Dictionary:
+	match area_name:
+		"agri": return farm
+		"springfarm": return spring_plots
+		_: return {}
+
+
+func sync_fields(area_name: String = "") -> void:
+	for key in farm_views:
+		if area_name == "" or key == area_name:
+			farm_views[key].sync_crops()
+
+
 func farmable(tile: Vector2i) -> bool:
-	if current_area != "agri":
+	if current_area not in FARM_AREAS:
 		return false
 	var rows: Array = MapData.AREAS[current_area]["floor"]
 	if tile.y < 0 or tile.y >= rows.size():
@@ -12956,7 +13025,7 @@ func farmable(tile: Vector2i) -> bool:
 	var row: String = rows[tile.y]
 	if tile.x < 0 or tile.x >= row.length() or row[tile.x] != "a":
 		return false
-	if farm.has(tile):
+	if plots_in(current_area).has(tile):
 		return true
 	return not solid_at(Vector2(tile.x * TILE + 8, tile.y * TILE + 8))
 
@@ -12997,36 +13066,40 @@ func crop_stage(t: Dictionary) -> int:
 # tile changes. Seeds go in only where they can grow, and otherwise nothing happens. (Zachary, 21 Nov: "just let
 # the action play".) The equipped tool follows the hands through its action poses.
 func _farm_use(use: String, item: String) -> void:
+	var plots := plots_in(current_area)
 	var tile: Vector2i = farm_target()
 	var on_field: bool = farmable(tile)
 	if use == "place":
 		# A hydroponic bed: set down on open soil, it takes seeds like a dug tile and waters itself every night.
 		# A sprinkler (the Sovereign's, 24 Nov) waters the four tiles beside it every morning (_run_sprinklers).
-		if on_field and not farm.has(tile):
+		if on_field and not plots.has(tile):
 			if item == "sprinkler":
-				farm[tile] = {"crop": "", "age": 0, "watered": -1, "sprinkler": true}
+				plots[tile] = {"crop": "", "age": 0, "watered": -1, "sprinkler": true}
 			else:
-				farm[tile] = {"crop": "", "age": 0, "watered": -1, "bed": true}
+				plots[tile] = {"crop": "", "age": 0, "watered": -1, "bed": true}
 			_give(item, -1)
 			sfx("click", 0.7)
-			if farm_view != null: farm_view.sync_crops()
+			sync_fields(current_area)
 		else:
 			sfx("deny")
-			_toast("Set it down on open soil in the Agri dome")
+			_toast("Set it down on open soil in Agri or at Wellspring Farm.")
 		return
 	if use == "plant":
-		if on_field and farm.has(tile) and str(farm[tile]["crop"]) == "" and not bool(farm[tile].get("sprinkler", false)):
-			farm[tile]["crop"] = str(ItemData.ITEMS[item].get("crop", ""))
-			farm[tile]["age"] = 0
+		if on_field and plots.has(tile) and str(plots[tile]["crop"]) == "" and not bool(plots[tile].get("sprinkler", false)):
+			plots[tile]["crop"] = str(ItemData.ITEMS[item].get("crop", ""))
+			plots[tile]["age"] = 0
 			_give(item, -1)
 			sfx("seed_plant")
-			if farm_view != null: farm_view.sync_crops()
+			sync_fields(current_area)
 		return
 	if swing_cd > 0.0:
 		return
+	if use == "water" and current_area == "springfarm" and _spring_water(tile):
+		_refill_can({"pos": _feet(tile)})
+		return
 	if use == "water" and can_water <= 0:
 		sfx("deny")
-		_toast("The can is empty. Fill it at the water tap in the Agri dome.")
+		_toast("The can is empty. Refill at a tap or the Wellspring stream.")
 		return
 	swing_cd = 0.4
 	var tier: int = int(ItemData.ITEMS[item].get("tier", 1))
@@ -13040,17 +13113,17 @@ func _farm_use(use: String, item: String) -> void:
 		sfx("tool_swing", randf_range(0.95, 1.05), -6.0)
 		sfx("hoe_dig", randf_range(0.92, 1.08))
 		for wt in work:
-			if farmable(wt) and not farm.has(wt):
-				farm[wt] = {"crop": "", "age": 0, "watered": -1}
+			if farmable(wt) and not plots.has(wt):
+				plots[wt] = {"crop": "", "age": 0, "watered": -1}
 	elif use == "water":
 		for wt in work:
 			if can_water <= 0:
 				break
 			can_water -= 1
-			if farm.has(wt):
-				farm[wt]["watered"] = day
+			if plots.has(wt):
+				plots[wt]["watered"] = day
 		if can_water == 0:
-			_toast("That was the last of the water. Fill up at the water tap.")
+			_toast("That was the last of the water. Try a tap or the Wellspring stream.")
 		sfx("water_pour")
 		var splash := preload("res://scripts/watering_effect.gd").new()
 		splash.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 4)
@@ -13058,7 +13131,7 @@ func _farm_use(use: String, item: String) -> void:
 			splash.spout = player.watering_spout
 		actors.add_child(splash)
 		player_did("splash", [splash.position], int(player._dir))
-	if farm_view != null: farm_view.sync_crops()
+	sync_fields(current_area)
 
 
 # The tiles one swing works (Tikka's upgrades, 24 Nov): basic and steel the one tile; titanium that tile and the
@@ -13489,8 +13562,8 @@ func _spouse_water() -> bool:
 		if int(t.get("watered", -1)) != day:
 			t["watered"] = day
 			n += 1
-	if n > 0 and farm_view != null:
-		farm_view.sync_crops()
+	if n > 0:
+		sync_fields("agri")
 	return n > 0
 
 
@@ -13794,10 +13867,11 @@ func roll_quality(level: int, bonus: float = 0.0) -> int:
 
 
 func _try_harvest() -> bool:
+	var plots := plots_in(current_area)
 	if not farmable(farm_target()): return false
 	var tile: Vector2i = farm_target()
-	if not farm.has(tile) or crop_stage(farm[tile]) < 0: return false
-	var t: Dictionary = farm[tile]
+	if not plots.has(tile) or crop_stage(plots[tile]) < 0: return false
+	var t: Dictionary = plots[tile]
 	var c: Dictionary = CROPS[str(t["crop"])]
 	if int(t["age"]) < int(c["days"]):
 		_toast("Not ready yet: %d more watered day%s" % [int(c["days"]) - int(t["age"]), "" if int(c["days"]) - int(t["age"]) == 1 else "s"])
@@ -13831,40 +13905,52 @@ func _try_harvest() -> bool:
 	else:
 		t["crop"] = ""
 		t["age"] = 0
-	if farm_view != null: farm_view.sync_crops()
+	sync_fields(current_area)
 	return true
 
 
 # Morning: every sprinkler waters the dug tiles beside it (north, east, south, west).
 func _run_sprinklers() -> void:
-	for tile in farm:
-		if not bool(farm[tile].get("sprinkler", false)):
-			continue
-		for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
-			var n: Vector2i = tile + d
-			if farm.has(n) and not bool(farm[n].get("sprinkler", false)):
-				farm[n]["watered"] = day
-	if farm_view != null: farm_view.sync_crops()
+	for area_name in FARM_AREAS:
+		var plots := plots_in(area_name)
+		for tile in plots:
+			if not bool(plots[tile].get("sprinkler", false)):
+				continue
+			for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var n: Vector2i = tile + d
+				if plots.has(n) and not bool(plots[n].get("sprinkler", false)):
+					plots[n]["watered"] = day
+	sync_fields()
 
 
 # Overnight: a crop watered today grows a day.
 func _grow_crops() -> void:
-	for tile in farm:
-		var t: Dictionary = farm[tile]
-		if str(t["crop"]) != "" and (int(t["watered"]) == day or bool(t.get("bed", false))):
-			t["age"] = int(t["age"]) + 1
-			# Merrow's 8, Hydro-Boost: hydroponic beds grow a fifth faster (an extra day's growth in every five,
-			# the first one up front)
-			if bool(t.get("bed", false)) and _flag("perk_hydro_boost"):
-				t["boost"] = int(t.get("boost", 0)) + 1
-				if int(t["boost"]) % 5 == 1:
-					t["age"] = int(t["age"]) + 1
-	if farm_view != null: farm_view.sync_crops()
+	for area_name in FARM_AREAS:
+		var plots := plots_in(area_name)
+		for tile in plots:
+			var t: Dictionary = plots[tile]
+			if str(t["crop"]) != "" and (int(t["watered"]) == day or bool(t.get("bed", false))):
+				t["age"] = int(t["age"]) + 1
+				# Merrow's 8, Hydro-Boost: hydroponic beds grow a fifth faster (an extra day's growth in every five,
+				# the first one up front)
+				if bool(t.get("bed", false)) and _flag("perk_hydro_boost"):
+					t["boost"] = int(t.get("boost", 0)) + 1
+					if int(t["boost"]) % 5 == 1:
+						t["age"] = int(t["age"]) + 1
+	sync_fields()
 
 
 # The water tap in the Agri dome (it was the irrigation valve, which watered every dug tile at once) fills the
 # watering can (Zachary, 24 Nov). Watering is by hand, one tile a pour, so hydroponic beds are worth their price.
+func _spring_water(tile: Vector2i) -> bool:
+	var rows: Array = MapData.AREAS["springfarm"]["floor"]
+	return tile.y >= 0 and tile.y < rows.size() and tile.x >= 0 and tile.x < rows[tile.y].length() \
+		and rows[tile.y][tile.x] == "Y"
+
+
 func _refill_can(t: Dictionary) -> void:
+	if garden_busy:
+		return
 	if _held_can() == "":
 		_toast("The tap runs clear and cold. You'll need a watering can.")
 		return
@@ -14720,7 +14806,7 @@ func _in_everlight() -> bool:
 # wall, which is how a room's south wall works on the station; out here it turned the bottom row of every bridge
 # and every bank with water below it into a wall, so you couldn't cross the bridges or reach the northwest islet
 # (Zachary, 3 Dec). Out here there are no wall faces.
-const EVERLIGHT_OUTDOORS := ["tidelight", "sunward", "upperlake", "timber", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
+const EVERLIGHT_OUTDOORS := ["tidelight", "springfarm", "sunward", "upperlake", "timber", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
 
 
 # The ward lamps (4 Dec; tools/everlight.py WARD_LAMPS). Zachary chose a fixed chain of night sectors to fight

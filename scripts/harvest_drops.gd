@@ -105,6 +105,7 @@ func _patch(world, center: Vector2, feet: Vector2, tree: bool) -> Array[Vector2]
 	var spots: Array[Vector2] = []
 	var bare: Array[Vector2] = []
 	var nearby: Array[Vector2] = []
+	var plots: Dictionary = world.plots_in(world.current_area)
 	while not fringe.is_empty():
 		var tile: Vector2i = fringe.pop_back()
 		var point: Vector2 = world._feet(tile)
@@ -114,9 +115,9 @@ func _patch(world, center: Vector2, feet: Vector2, tree: bool) -> Array[Vector2]
 		# Avoid the player's silhouette and the tall crop below the tile.
 		if not tree and tile != start and not (tile.x == start.x and tile.y < start.y) \
 				and point.distance_squared_to(feet) < 36.0 * 36.0 and point.distance_squared_to(center) < 32.0 * 32.0 \
-				and (tile == home or str(world.farm.get(tile, {}).get("crop", "")) == ""):
+				and (tile == home or str(plots.get(tile, {}).get("crop", "")) == ""):
 			nearby.append(point)
-			if str(world.farm.get(tile + Vector2i.DOWN, {}).get("crop", "")) == "":
+			if str(plots.get(tile + Vector2i.DOWN, {}).get("crop", "")) == "":
 				bare.append(point)
 		for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
 			var next: Vector2i = tile + d

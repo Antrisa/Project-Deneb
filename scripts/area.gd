@@ -45,7 +45,7 @@ func _add_water() -> void:
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = Vector2.ONE * (rows[0].length() * TILE) / float(mask.get_width())
 	var mat := ShaderMaterial.new()
-	if lunar.key in ["tidelight", "upperlake", "timber", "nightfall3"]:
+	if lunar.key in ["tidelight", "upperlake", "timber", "nightfall3", "springfarm"]:
 		mat.shader = preload("res://shaders/everlight_current.gdshader")
 		mat.set_shader_parameter("moonlit", lunar.key == "nightfall3")
 	else:

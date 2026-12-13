@@ -10,6 +10,7 @@
 #   banks   where land stands above the water (its north shore), an earth-and-stone bank with roots and a dark wet line
 #           where it meets the water; reeds and cattails along the grassy shores.
 from river import water
+import scree
 import numpy as np
 from scipy import ndimage as nd
 import render as R
@@ -542,10 +543,14 @@ def edges(img, cls, seed, night=False):
         cls = cls.copy()
         cls[HILL_AREA & ~OUTCROPS] = 1  # the passes below treat a hill as meadow, its rock as rock
     img = _prev_edges(img, cls, seed, night)
+    from meadow import trail_edges
+    trail_edges(img, cls, seed, night)
     if on:
         _hill(img, cls, HILL_AREA, HILL_FACE, seed, skip=OUTCROPS)
     k = cls == 8
-    if k.any():
+    if k.any() and not night:
+        scree.draw(img, cls, seed)
+    elif k.any():
         ft = _cliff(img, cls, k, seed, night)
         _lip_and_vines(img, cls, k, ft, seed, night)
         _foot(img, cls, k, seed, night)

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'tools'))
@@ -25,7 +26,7 @@ def table(name):
 t = tile_edges.T
 for key in 'pgwdkn':
     terrain = ['ggg', 'g'+key+'g', 'ggg']
-    grid = tile_edges.paint(terrain)
+    grid = tile_edges.paint(terrain, blended=True)
     tile = grid[t:2*t, t:2*t]
     middle = tile_edges.R.CODES[key]
     assert (tile[:, t//2] == middle).all() and (tile[t//2, :] == middle).all(), key
@@ -33,7 +34,7 @@ for key in 'pgwdkn':
     if key != 'g':
         assert tile[0,0] == 1 and tile[-1,-1] == 1, key
 for key in 'b=~':
-    art = tile_edges.paint(['ggg', 'g'+key+'g', 'ggg'])
+    art = tile_edges.paint(['ggg', 'g'+key+'g', 'ggg'], blended=True)
     assert (art[t:2*t,t:2*t] == tile_edges.R.CODES[key]).all()
 
 trees = json.loads((root/'tools/everlight_data/harvest_trees.json').read_text(encoding='utf-8'))
@@ -56,3 +57,24 @@ assert np.all(kind[chars == ord('p')] == 1), 'shop threshold'
 for x,y,surface in [(108,74,4),(107,78,4),(121,112,5),(124,117,5),(115,95,1)]:
     assert kind[y,x] == surface, (x, y)
 print('Whole tiles OK, 44 saved trees, 4 shop landings, fountain and both courts')
+
+# There are four variations of every neighbour pattern for the outdoor
+# soil and the dome. No holes at internal seams, even in a mixed row.
+for field in ('spring', 'dome'):
+    for wet in ('', '_wet'):
+        path = root / 'art/lunar' / f'{field}_soil{wet}.png'
+        atlas = np.asarray(Image.open(path).convert('RGBA'))
+        assert atlas.shape == (384, 96, 4), path
+        for i in range(64):
+            u, v = i%4*t, i//4*t
+            tile = atlas[v:v+t, u:u+t, 3]
+            assert tile[12, 12] == 255, (path, i)
+            # The broken edges can have a fully bare outside pixel.
+            for j, side in enumerate((tile[:4], tile[:, :-5:-1].T, tile[:-5:-1], tile[:, :4].T)):
+                if i & (1<<j):
+                    assert np.all(side[0, 10:14] == 255), (path, i, j)
+                else:
+                    assert side[0].min() < 200 and np.any((side < 255) & (side > 0)), (path, i, j)
+            if i%16 == 0:
+                assert tile[0, 0] == tile[-1, -1] == 0, "square corner on single tile"
+print('Wellspring and Agri, all 256 sets of soil joins and transitions OK')

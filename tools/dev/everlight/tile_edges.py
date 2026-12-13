@@ -11,7 +11,7 @@ import render as R
 T = 24
 
 
-def paint(terrain):
+def paint(terrain, *, blended=False):
     # Small pixel cut-outs for convex and re-entrant corner tiles. Never
     # carve a stair, wooden deck, waterfall or a diagonal kissing corner.
     if isinstance(terrain, np.ndarray):
@@ -26,10 +26,14 @@ def paint(terrain):
     p = np.pad(family, 1, mode="edge")
     val = np.pad(tiles, 1, mode="edge")
     shapes = (
-        (8,6,4,3,2,2,1,1),    # grass, path and dirt
-        (7,5,4,3,2,1,1),      # banks
-        (3,2,1),          # rock
+        (10,7,5,4,3,2,2,1,1,1),    # grass, path and dirt
+        (9,6,5,4,3,2,1,1,1),      # banks
+        (5,3,2,1,1),      # rock
     )
+    if not blended:
+        # Stable footprint for the existing scenery sampler. Small
+        # differences at a corner must not reshuffle an entire grove.
+        shapes = ((8,6,4,3,2,2,1,1), (7,5,4,3,2,1,1), (3,2,1))
     fixed = (14, 15, 16)
     for dy in (-1, 1):
         for dx in (-1, 1):
@@ -90,6 +94,9 @@ def village(tiles):
     fill(11,13,18,16,'g','F')
     fill(13,16,21,18,'g','F')
     fill(8,6,27,27,'g','p')
+    # Through the orchard arch into Wellspring Farm.
+    fill(7,3,11,5,'g','F')
+    fill(8,0,10,10,'p','Fgp')
     lay((9,8,13,11), (10,10,13,14), (11,13,16,15),
         (14,14,19,16), (17,15,20,18), (18,17,22,19), (20,18,23,21),
         (21,20,23,25), (22,24,25,26), (24,25,29,27), (27,26,30,29),

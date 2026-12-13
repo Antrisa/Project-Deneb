@@ -70,7 +70,11 @@ def grove(layer, cls, key, seed, clear, *, dry=None, glass=None, avoid=(), night
             shades = leafy.NIGHT if night else rng.choice((leafy.DUSK,leafy.TEAL))
             flower = ((200,150,255),(120,70,200),(240,220,255)) if night else None
             args = [rng.randint(26,34),rng.randint(20,25),shades,rng.randrange(500),rng.choice((None,'blossom'))]
-            art = leafy.bush(*args, *([flower] if flower else []))
+            if night:
+                art = leafy.bush(*args, flower)
+            else:
+                from wildwood import hazel
+                art = hazel(args[0], args[1], args[3], args[4])
         else:
             art = flip(sprite(name), rng)
         width = 2 if name in BROAD else 1
@@ -141,14 +145,11 @@ def ledge(layer, cls, seed):
     rng = random.Random(seed + 220)
     def rock(name,x,y):
         layer.add(flip(sprite(name),rng), x*T, y*T, shadow=(name != 'vine'))
-    for x,y in [(34.0,15.3),(32.8,14.2),(43.2,14.9),
-                (47.3,14),(48.9,13.4),(56.3,14.8),(42.8,6.3),(32,9.1),
-                (25.3,13.1),(27.8,10.3),(28.7,15.3),(21.8,11.8),(55.5,10.3)]:
-        rock('crag',x,y)
-    for x,y in [(25.8,12.6),(27.4,12.2),(30.2,10.5),(32.9,10.1),
-                (34.4,8.4),(41.8,8.8),(44.7,10.7),(46.1,11.8),
-                (49.8,10.7),(55.5,9.6),(56.2,12.1),(57.4,11.4)]:
-        rock('cedar',x,y)
+    # The bank has its own stone relief. Root conifers on the upper shelf.
+    for x in (24,26,30,34,42,48,54,58):
+        col = np.flatnonzero(cls[4*T:16*T,x*T]==8)
+        if len(col):
+            rock('cedar',x,4+col[0]/T-rng.choice([.25,.6,1.2]))
     for x in range(22*T,58*T,13):
         column = np.flatnonzero(cls[7*T:16*T,x]==8)
         if not len(column) or 34.5*T < x < 42*T or rng.random() < .57:
@@ -162,6 +163,10 @@ def forest(layer, cls, seed, *, night=False, boundary=None):
     """A mix of mature trees, mossy on the river and blue in the shade.
     Keep the entire visible road clear at its narrowest points.
     """
+    if not night and not boundary:
+        import wildwood
+        wildwood.bushes(layer, cls, seed)
+        return
     from settlers import tree
 
     rng = random.Random(seed)

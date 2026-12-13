@@ -13,6 +13,8 @@ import sprites as S
 import river
 import joinery
 import tile_edges
+import wildwood
+import scree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 
@@ -41,6 +43,12 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     # of whole, authored tiles with small interchangeable corner cuts.
     tiles = walk_grid(cls, g)
     cls = tile_edges.ground(name, tiles)
+    # Apply the wider corner profiles only to the floor pass. Retain
+    # the older footprint for pathfinding and standing scenery.
+    blended = tile_edges.paint(tiles, blended=True)
+    cut = np.nonzero(cls != blended)
+    corner = blended[cut]
+    del blended
     cls = G2.bumpy_edges(cls, seed)
     global HILL_WALK
     HILL_WALK = None
@@ -54,6 +62,7 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     ground_sd4.HILLS = bool(hills)
     deck = _decks(cls, stair_boxes)
     wcls = cls.copy()
+    wcls[cut] = corner
     wcls[deck] = 7
     if ground_sd4.HILL_AREA is not None:       # the hills are painted as meadow, then shaded (ground_sd4._hill)
         wcls[ground_sd4.HILL_AREA & ~ground_sd4.OUTCROPS] = 1
@@ -62,6 +71,8 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
         nm = night_path(cls)
         img[nm] = (img[nm].astype(int) * np.array([0.72, 0.74, 0.86])).astype(np.uint8)
     img = R.edges(img, wcls, seed, night)
+    if not night:
+        wildwood.border(img, wcls, seed)
     img = river.falls(img, wcls, seed, night)
     under = np.zeros(cls.shape, bool)
     for k in range(1, 7):
@@ -179,11 +190,11 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
         R.scatter(layer, cls, [11], 0.025, lambda r: S.mushroom_glow(r.random()), seed + 2, clear)
         R.scatter(layer, cls, [11, 12], 0.012, lambda r: S.crystal(r.randint(12, 22), seed=r.random()), seed + 3, clear)
     else:
-        R.scatter(layer, cls, list(grass), 0.02, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), ROCK, r.random()), seed, clear)
+        R.scatter(layer, cls, list(grass), 0.02, lambda r: scree.stonelet(r.random()), seed, clear)
         from settlers import sprite
         R.scatter(layer, cls, list(grass), 0.025, lambda r: sprite(r.choice(('daisies','bells'))), seed + 7, clear)
-        R.scatter(layer, cls, list(grass), 0.024, lambda r: S.fern(BUSH, r.random()), seed + 2, clear)
-    R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
+        R.scatter(layer, cls, list(grass), 0.024, lambda r: sprite("fern"), seed + 2, clear)
+        R.scatter(layer, cls, [9], 0.045, lambda r: scree.stonelet(r.random(), True), seed + 5)
 
 LAST_CLS = None
 HILL_WALK = None                               # the grassy rises of the last base(hills=True): walkable

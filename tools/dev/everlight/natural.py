@@ -242,7 +242,8 @@ def natural_props(layer, cls, seed, night=False, clear=None, grass=GRASS):
     fern_pal = dict(base=(40, 80, 92), mid=(30, 62, 76), light=(64, 116, 122)) if night else \
         dict(S.PINE, base=(70, 124, 58), mid=(52, 98, 50), light=(108, 158, 72), hi=(150, 190, 96))
 
-    fern = lambda r: S.fern(fern_pal, r.random())
+    from settlers import sprite
+    fern = (lambda r: S.fern(fern_pal, r.random())) if night else (lambda r: sprite('fern'))
     tall = [G2.tall_grass(i + 40, night) for i in range(8)]
     # thickets: ferns and tall grass close together
     _place(layer, thick, 0.16, fern, rnd)
@@ -478,7 +479,8 @@ def crag_props(layer, cls, seed):
     rock = cls == 9
     inner = rock & ~nd.binary_dilation(~rock, iterations=10)
     clump = R.rng_noise(cls.shape, 90, seed + 951) > 0.6                 # firs and scrub grow in clumps
-    _place(layer, inner, 0.015, lambda r: boulder_group(r.randrange(999)), rnd)
+    from scree import stonelet
+    _place(layer, inner, 0.015, lambda r: stonelet(r.randrange(999), True), rnd)
     _place(layer, inner & clump, 0.05, lambda r: LF.bush(r.randint(20, 30), r.randint(14, 20), LF.DUSK, r.randrange(999)), rnd)
     firs = [T2.conifer(w_, h_, 0, seed=s_) for (w_, h_, s_) in ((30, 50, 1), (36, 58, 3), (40, 64, 5), (28, 46, 6))]
     _place(layer, inner & clump, 0.06, lambda r: r.choice(firs), rnd)

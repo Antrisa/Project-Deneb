@@ -84,3 +84,46 @@ def paint(img, cls, seed, night):
         stamp(img, path, yy, xx, [(0, -1), (0, 0), (0, 1)], trail[5])
         stamp(img, path, yy, xx, [(-1, -1), (-1, 0), (-1, 1), (0, -1)], trail[7])
     return img
+
+
+def trail_edges(img, cls, seed, night):
+    """Break up an otherwise continuous line where the turf meets a trail.
+    Keep the foot of the step in shade and tuck tiny tongues of grass into
+    the gravel. No change to the centres of tiles, decks or cliff tops.
+    """
+    path = cls == 6
+    grass = np.isin(cls, (11, 12) if night else (1, 2, 3, 4, 5))
+    if not grass.any() or not path.any():
+        return
+    vegetation, road = (MOSS, SHALE) if night else (GRASS, PATH)
+    earth = ramp('302644 403354 504467 5c5571 6c6980 7a7890') if night else ramp(
+        '785131 8e612e a87238 c08d4b d9a858 e7b870')
+    around = nd.distance_transform_cdt(~grass, 'chessboard')
+    inside = nd.distance_transform_cdt(~path, 'chessboard')
+    y, x = np.nonzero((grass & (inside < 6)) | (path & (around < 6)))
+    if not len(y):
+        return
+    rng = np.random.default_rng(seed + 771)
+    swell = wash(cls.shape, 7, seed + 389)[y, x]
+    grain = wash(cls.shape, 2, seed + 877)[y, x]
+    width = (around[y, x] - inside[y, x]) + swell * 5 + grain * 3
+    level = rng.integers(0, 3, len(x))
+    rough = (width >= -0.4) & (width < 3.3)
+    turf = (width < -0.4) & (width >= -3.7)
+    img[y[turf], x[turf]] = vegetation[(3 + level[turf] - (width[turf] * .36).astype(int)).clip(1, 7)]
+    img[y[rough], x[rough]] = earth[(level[rough] + (width[rough]*.8).astype(int)).clip(0, 5)]
+    # Clear the old seam in the few pockets the new edge skips.
+    exposed = (width >= 3.3) & (around[y, x] < 3)
+    img[y[exposed], x[exposed]] = road[(3 + level[exposed]).clip(1,7)]
+    exposed = (width < -3.7) & (inside[y, x] < 3)
+    img[y[exposed], x[exposed]] = vegetation[4 + level[exposed]]
+    # A few small tufts travel over the edge, with loose pebbles below.
+    keep = (np.abs(width) < 1.4) & (rng.random(len(x)) < .095)
+    y, x = y[keep], x[keep]
+    both = grass | path
+    stamp(img, both, y, x, [(0,-1),(0,0),(0,1),(0,2),(-1,0),(-1,1),(-2,2)], vegetation[2])
+    stamp(img, both, y, x, [(-1,-1),(-2,-1),(-1,0),(-2,1),(-3,2)], vegetation[5])
+    stamp(img, both, y, x, [(-3,-2),(-3,1)], vegetation[7])
+    stamp(img, both, y[1::3], x[1::3], [(-4,-2),(-4,2),(-2,0)], vegetation[8])
+    stamp(img, path, y[::2], x[::2], [(3,2),(3,3),(4,5)], earth[1])
+    stamp(img, path, y[::2], x[::2], [(2,2),(3,5)], road[6])

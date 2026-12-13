@@ -2644,6 +2644,8 @@ bar.build(globals())
 # first Tidelight map on 29 Nov; the first sector keeps the key "tidelight"): see tools/everlight.py
 import everlight
 everlight.build(globals())
+import spring_farm
+spring_farm.build(globals())
 # ---------------------------------------------------------------- the Glare, the sunward dungeon (9 Dec): see tools/sunward.py
 import sunward
 sunward.build(globals())

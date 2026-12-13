@@ -20,6 +20,8 @@ import buildings as B
 from settlers import house, sprite, fixture
 import square as paving
 import joinery
+import scree
+import orchard_gate
 import ecology
 import natural as NA
 import village as V
@@ -98,7 +100,7 @@ FURNISHINGS = {
     'fruit': [(69,25),(88,40),(97,40),(110,40),(86,54)],
     'cart': [(84,25),(99,39),(86,56),(114,78)],
     'notice': [(81,25)],
-    'bench': [(67,34),(82,34),(89,69),(100,68),(61,41),(10,6),(42,63),
+    'bench': [(67,34),(82,34),(89,69),(100,68),(61,41),(11,6),(42,63),
               (72,70),(50,18),(119,54)],
     'planter': [(65,25),(83,25),(86,25),(66,34),(69,34),(81,34),(84,34),
                 (71,21),(79,21),(101,27),(78,69),(85,54),(91,69),(139,47)],
@@ -123,11 +125,11 @@ FURNISHINGS = {
     'willow': [(26,19),(45,27),(34,39),(43,43),(67,43),(71,50),(81,44),
                (100,51),(110,53),(52,69),(51,61),(68,78),(58,87),(67,94),
                (125,59),(135,54),(32,87),(41,74),(60,58)],
-    'cedar': [(7,7),(24,17),(28,23),(58,17),(61,20),(70,12),(80,13),
+    'cedar': [(6,7),(24,17),(28,23),(58,17),(61,20),(70,12),(80,13),
               (93,15),(112,21),(131,29),(24,43),(14,38),(109,37),(88,65),
               (102,61),(116,72),(80,87),(35,67),(46,63)],
     'mossrock': [(26,23),(56,15),(48,73),(59,62),
-                 (31,38),(8,6)],
+                 (31,38)],
     'roses': [(82,21),(86,21),(64,25),(86,34),(91,27),
               (129,27),(24,45),(83,56),(79,70),(90,70),(92,68),(104,72),
               (111,75),(43,65),(70,70),(68,58),(56,34)],
@@ -195,7 +197,7 @@ def solid_tiles():
     return out
 
 
-CLEAR = _boxes()
+CLEAR = _boxes() + [(6,0,12,9)]
 
 
 def _edit(g, cls):
@@ -210,7 +212,7 @@ g, cls, canvas, clearm = base('everlight_b', 11, stair_boxes=STAIRS, bridge_boxe
                               edit=_edit, hills=True, hill_avoid=SPOTS, hill_region=(30, 56, 52, 74),
                               hill_clear=CLEAR)
 canvas = NA.vary_ground(canvas, cls, 11, clear=clearm)
-canvas = NA.crags(canvas, cls, 11)
+scree.upland(canvas, cls, 11)
 
 
 # ---------------------------------------------------------------- the sunward edge: scorched, dry ground
@@ -248,12 +250,14 @@ ecology.shore(L, cls, 11, clearm)
 NA.crag_props(L, np.where(SCORCH, 255, cls), 11)
 ecology.ledge(L, cls, 11)
 SG.outcrops(L,cls,74)
-R.scatter(L, np.where(np.arange(cls.shape[1])[None,:]<16*T,255,cls), [9], 0.04, lambda r: S.rock(r.randint(8, 26), r.randint(6, 16), ROCK, r.random()), 74)
 # dry scrub on the scorched ground: rocks and a few thorny dead bushes
 R.scatter(L, cls * SCORCH + 255 * ~SCORCH, [1, 6], 0.02,
           lambda r: SG.chip(r.randint(8, 16), r.randint(5, 9), r), 76, clearm)
 
-lights = []
+# The latch is rendered in game until the player repairs the gate.
+L.add(orchard_gate.arch(), 9*T, 5*T)
+MS.BLOCKS.update(((7,4),(10,4)))
+lights = [(7*T+dx,5*T-55,34,(255,172,97),.48) for dx in (11,84)]
 PLACED = []
 
 

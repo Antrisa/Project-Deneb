@@ -1,13 +1,13 @@
 extends Node2D
-## The Agri dome's ground: your field (farmed a tile at a time), the herb patches, and the animated ponds and
-## spring. Drawn below the planters, the player and other props.
+## Soil and crops per map, below planters, characters and props.
+## Only the dome uses the pond sheet. Wellspring has its own flowing water.
 ##
 ## The field (21 Nov). One tile is one character wide, as in Stardew. Each dug tile is drawn on its own:
 ##  - with the farm art, when it exists (see the farm art instructions, docs/FARM_ART.md):
 ##      art/farm/field.png       untilled field dirt, 3 variants of 24 x 24 side by side
-##      art/farm/tilled.png      16 dug tiles, 24 x 24, in a 4 x 4 grid. Tile i joins its dug neighbours:
+##      art/lunar/{dome,spring}_soil.png     four 4 x 4 sets of 24px dug tiles. Tile i joins its dug neighbours:
 ##                               i = 1 (north dug) + 2 (east) + 4 (south) + 8 (west); tile i is at column i % 4, row i / 4
-##      art/farm/tilled_wet.png  the same 16, watered
+##      art/lunar/{dome,spring}_soil_wet.png     the same sets, watered
 ##      art/farm/crops/<crop>.png  one 24 x 48 picture per growth stage, side by side, the last one ripe
 ##      art/farm/field_border.png  a grass edge drawn over the field's own edge tiles, in the same 16-tile layout
 ##                               as tilled.png, numbered by which neighbours are inside the field (21 Nov)
@@ -31,6 +31,9 @@ const LIP := Color("a7764c")               # the raised edge of a dug tile, wher
 const LIP_SHADOW := Color("3e2617")
 
 var station: Node
+var field_area: String
+var plots: Dictionary:
+	get: return station.plots_in(field_area)
 var pond_cells: Array[Vector2i] = []
 var spring_cells: Array[Vector2i] = []
 var elapsed := 0.0
@@ -44,22 +47,30 @@ var art_border: Texture2D
 var art_bed: Texture2D                     # art/farm/hydro_bed.png: a hydroponic bed set down on the soil
 var art_sprinkler: Texture2D               # art/items/sprinkler_basic.png: a sprinkler set down (24 Nov)
 var crop_art := {}
+var _at := Vector2.INF
+var _faded: Array[Sprite2D] = []
 var crop_sprites := {}                     # tile -> Sprite2D in the game's depth-sorted layer (station.actors)
 
-func setup(game: Node, rows: Array) -> void:
+func setup(game: Node, rows: Array, area: String = "agri") -> void:
 	station = game
+	field_area = area
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for y in rows.size():
-		for x in rows[y].length():
-			match rows[y][x]:
-				"Y": pond_cells.append(Vector2i(x, y))
-				"O": spring_cells.append(Vector2i(x, y))
-	var f: Array = MapData.FARM_FIELDS.get("agri", [])
+	if area == "agri":
+		for y in rows.size():
+			for x in rows[y].length():
+				match rows[y][x]:
+					"Y": pond_cells.append(Vector2i(x, y))
+					"O": spring_cells.append(Vector2i(x, y))
+	var f: Array = MapData.FARM_FIELDS.get(area, [])
 	if f.size() == 4:
 		field = Rect2i(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
 	art_field = _load("res://art/farm/field.png")
-	art_tilled = _load("res://art/farm/tilled.png")
-	art_wet = _load("res://art/farm/tilled_wet.png")
+	if area == "springfarm":
+		art_tilled = _load("res://art/lunar/spring_soil.png")
+		art_wet = _load("res://art/lunar/spring_soil_wet.png")
+	else:
+		art_tilled = _load("res://art/lunar/dome_soil.png")
+		art_wet = _load("res://art/lunar/dome_soil_wet.png")
 	art_border = _load("res://art/farm/field_border.png")
 	art_bed = _load("res://art/farm/hydro_bed.png")
 	art_sprinkler = _load("res://art/items/sprinkler_basic.png")
@@ -73,11 +84,38 @@ func _sync_visibility() -> void:
 	if is_processing():
 		_process(0.0)
 
+# Dense rows can cover a whole character. Only check the nearest
+# plants and only when the player moves or a crop changes stage.
+func _reveal_player() -> void:
+	if not is_instance_valid(station.player):
+		return
+	var feet: Vector2 = station.player.position
+	if feet == _at:
+		return
+	_at = feet
+	for sp in _faded:
+		if is_instance_valid(sp):
+			sp.self_modulate.a = 1.0
+	_faded.clear()
+	var here := Vector2i((feet / TILE).floor())
+	for y in range(here.y, here.y + 4):
+		for x in range(here.x - 1, here.x + 2):
+			var sp: Sprite2D = crop_sprites.get(Vector2i(x, y))
+			if sp == null or sp.position.y < feet.y:
+				continue
+			var delta := sp.position - feet
+			var overlap := minf(-sp.offset.y * ART - 2.0 - delta.y, -sp.offset.x * ART + 6.0 - absf(delta.x))
+			if overlap > 0:
+				sp.self_modulate.a = 1.0 - 0.62 * clampf(overlap / 9.0, 0, 1)
+				_faded.append(sp)
+
+
 func _process(delta: float) -> void:
+	_reveal_player()
 	elapsed = fmod(elapsed + delta, 8.0 / FPS)
 	var next := floori(elapsed * FPS)
-	var c: Vector2i = station.farm_cursor() if station.current_area == "agri" else Vector2i(-1, -1)
-	if next != frame or c != cursor:
+	var c: Vector2i = station.farm_cursor() if station.current_area == field_area else Vector2i(-1, -1)
+	if frame < 0 or (field_area == "agri" and next != frame) or c != cursor:
 		frame = next
 		cursor = c
 		queue_redraw()
@@ -96,13 +134,13 @@ func _draw() -> void:
 # or set down.
 func _draw_field() -> void:
 	var day: int = station.day
-	for tile in station.farm:
-		var t: Dictionary = station.farm[tile]
+	for tile in plots:
+		var t: Dictionary = plots[tile]
 		_draw_dug(tile, int(t["watered"]) == day)
-	for tile in station.farm:
-		var stage: int = station.crop_stage(station.farm[tile])
+	for tile in plots:
+		var stage: int = station.crop_stage(plots[tile])
 		if stage >= 0 and not crop_sprites.has(tile):          # stand-ins only: painted crops are sprites
-			_draw_crop(tile, str(station.farm[tile]["crop"]), stage)
+			_draw_crop(tile, str(plots[tile]["crop"]), stage)
 	if cursor.x >= 0:
 		draw_rect(Rect2(cursor * TILE, Vector2.ONE * TILE).grow(-ART * 0.5), Color(1, 1, 1, 0.75), false, ART)
 
@@ -137,29 +175,45 @@ func _frame_row(cx: int, cy: int, cells: Vector2i) -> int:
 func _variant(x: int, y: int) -> int:
 	return ((x * 17) ^ (y * 29)) % 3
 
-func _dug(tile: Vector2i) -> bool:
-	return station.farm.has(tile) and not bool(station.farm[tile].get("bed", false)) \
-		and not bool(station.farm[tile].get("sprinkler", false))
+func _joins(tile: Vector2i, water_only: bool) -> int:
+	var ground := plots
+	var joins := 0
+	var bit := 1
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var other: Dictionary = ground.get(tile + d, {})
+		if not other.is_empty() and not other.get("bed", false) and not other.get("sprinkler", false):
+			if not water_only or int(other["watered"]) == station.day:
+				joins |= bit
+		bit <<= 1
+	return joins
+
+
+func _soil_piece(joins: int, variant: int) -> Rect2:
+	return Rect2((joins % 4) * 24, (joins / 4) * 24 + variant * 96, 24, 24)
+
 
 func _draw_dug(tile: Vector2i, wet: bool) -> void:
 	var dst := Rect2(tile * TILE, Vector2.ONE * TILE)
-	if bool(station.farm[tile].get("sprinkler", false)):
+	if bool(plots[tile].get("sprinkler", false)):
 		if art_sprinkler != null:
 			draw_texture_rect(art_sprinkler, dst, false)
 		else:
 			draw_rect(dst.grow(-4 * ART), Color("8a8f96")); draw_rect(dst.grow(-6 * ART), Color("4a9be0"))
 		return
-	if bool(station.farm[tile].get("bed", false)):
+	if bool(plots[tile].get("bed", false)):
 		if art_bed != null:
 			draw_texture_rect(art_bed, dst, false)
 		else:
 			draw_rect(dst.grow(-ART), Color("5a6a78")); draw_rect(dst.grow(-3 * ART), Color("2e2018"))
 		return
-	var joins := (1 if _dug(tile + Vector2i.UP) else 0) + (2 if _dug(tile + Vector2i.RIGHT) else 0) \
-		+ (4 if _dug(tile + Vector2i.DOWN) else 0) + (8 if _dug(tile + Vector2i.LEFT) else 0)
-	var sheet: Texture2D = art_wet if wet and art_wet != null else art_tilled
-	if sheet != null:
-		draw_texture_rect_region(sheet, dst, Rect2((joins % 4) * 24, (joins / 4) * 24, 24, 24))
+	var joins := _joins(tile, false)
+	if art_tilled != null:
+		# Each 16-tile set has different flecks and frayed edges. First
+		# join adjacent dug tiles, then the watered portion of the row.
+		var variant := ((tile.x * 17) ^ (tile.y * 29) ^ (tile.x >> 2)) & 3
+		draw_texture_rect_region(art_tilled, dst, _soil_piece(joins, variant))
+		if wet and art_wet != null:
+			draw_texture_rect_region(art_wet, dst, _soil_piece(_joins(tile, true), variant))
 		return
 	# The old art: the quarter of a 48-pixel furrow (or watered) cell that falls on this tile, so neighbours
 	# join up into one texture, and a lip on every side that meets undug ground.
@@ -182,16 +236,17 @@ func _draw_dug(tile: Vector2i, wet: bool) -> void:
 
 # ---------------------------------------------------------------- crops
 
-# Painted crops stand in the same depth-sorted layer as people and props, so a tall crop in the row above
-# the player covers their feet and one in the row below stays behind them (21 Nov). Their sort point is the
+# Painted crops stand in the same depth-sorted layer as people and props, with a translucent foreground
+# when the farmer walks between rows (21 Nov). Their sort point is the
 # planted tile's foot line, as for a person standing on it. Call after anything changes on the field.
 func sync_crops() -> void:
+	_at = Vector2.INF
 	queue_redraw()
 	if station == null or station.actors == null:
 		return
 	var keep := {}
-	for tile in station.farm:
-		var t: Dictionary = station.farm[tile]
+	for tile in plots:
+		var t: Dictionary = plots[tile]
 		var stage: int = station.crop_stage(t)
 		if stage < 0:
 			continue
@@ -210,7 +265,7 @@ func sync_crops() -> void:
 			sp.scale = Vector2.ONE * ART
 			sp.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 12)
 			station.actors.add_child(sp)
-			station.area_sprites.append([sp, "agri"])
+			station.area_sprites.append([sp, field_area])
 			crop_sprites[tile] = sp
 		sp.texture = tex
 		# a crop is 24 x 48 a stage; a fruit tree (24 Nov) 48 x 72
@@ -219,7 +274,7 @@ func sync_crops() -> void:
 		sp.offset = Vector2(-fw / 2, -(fh - 6))        # bottom of the picture on the tile's bottom edge
 		var frames: int = maxi(1, tex.get_width() / fw)
 		sp.region_rect = Rect2(mini(stage, frames - 1) * fw, 0, fw, fh)
-		sp.visible = station.current_area == "agri"
+		sp.visible = station.current_area == field_area
 		keep[tile] = true
 	for tile in crop_sprites.keys():
 		if keep.has(tile):

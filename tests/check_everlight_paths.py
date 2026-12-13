@@ -45,6 +45,7 @@ SOLID = const("SOLID_FLOOR")
 OPEN = const("OPEN_OBJ")
 maps = const("AREAS")
 areas = re.findall(r"'([a-z0-9_]+)': \(", re.search(r"^SIZE = \{(.*?)\}", el, re.M | re.S).group(1))
+areas.append("springfarm")
 outdoors = re.findall(r'"([a-z0-9_]+)"', re.search(r"const EVERLIGHT_OUTDOORS := \[(.*?)\]", main).group(1))
 for a in areas:
     if a not in outdoors:
@@ -55,6 +56,8 @@ for a in areas:
 # left on a dry map can make the whole room ripple. All planes share the
 # same origin and the same 24 art pixels per tile.
 rooms = json.loads(read("tools/everlight_data/rooms.json"))["rooms"]
+farm_data = json.loads(read("tools/everlight_data/spring_rooms.json"))
+rooms.extend(farm_data["rooms"])
 for a in areas + [room["key"] for room in rooms]:
     floor = maps[a]["floor"]
     expected = (len(floor[0]) * 24, len(floor) * 24)
@@ -173,9 +176,17 @@ for a in areas:
     while br:
         comp = reach(br, min(br))
         br -= comp
-        bridges += 1
         xs, ys = zip(*comp)
         x0,x1,y0,y1 = min(xs),max(xs),min(ys),max(ys)
+        if a == "springfarm" and (x0,y0) == (44,19):
+            # The open end of the jetty is for casting. Both rows
+            # must meet a full two tiles of dry path on the west.
+            if len(comp) != 8 or (x1,y1) != (47,20):
+                fails.append("springfarm: broken fishing dock")
+            if any(fl[y][42:49] != "uuppppY" for y in (19,20)):
+                fails.append("springfarm: fishing dock disconnected from path or water")
+            continue
+        bridges += 1
         if x1-x0 >= y1-y0:
             lanes = [[(x,y) for x in range(x0-1,x1+2)] for y in range(y0,y1+1)]
         else:
@@ -187,8 +198,20 @@ for a in areas:
             if not all(t in seen for t in lane):
                 fails.append(f"{a}: blocked lane {lane[0]} to {lane[-1]}")
 
-if bridges != 10:
-    fails.append(f"expected ten bridges, found {bridges}")
+if bridges != 13 or lanes_checked != 39:
+    fails.append(f"expected 13 bridges with 39 lanes, found {bridges} and {lanes_checked}")
+
+growing = {(x,y) for x0,y0,x1,y1 in farm_data["fields"]+farm_data["meadows"]
+           for y in range(y0,y1) for x in range(x0,x1)}
+soil = {(x,y) for y,row in enumerate(maps["springfarm"]["floor"])
+        for x,c in enumerate(row) if c == "a"}
+if soil != growing or not soil.issubset(paths["springfarm"]):
+    fails.append("springfarm: inaccessible, extra or missing soil")
+if any(tile in reach(paths["tidelight"]-{(8,4),(9,4)},tuple(world["landing"]))
+       for tile in [(8,0),(9,0)]):
+    fails.append("village: can bypass the broken gate")
+if any(t not in paths["springfarm"] for t in [(26,22),(66,23),(61,11),(62,18),(47,19),(47,20)]):
+    fails.append("springfarm: blocked porch, stairs or jetty")
 
 
 # Count body and face separately so being half-hidden in two different

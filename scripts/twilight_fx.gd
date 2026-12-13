@@ -7,7 +7,7 @@ extends CanvasLayer
 # Indoors (the villagers' houses, "el_*") only a soft warm glow from the windows; no motes.
 
 const MOTES := 46
-const VILLAGE_LIGHT := ["tidelight", "upperlake"]
+const VILLAGE_LIGHT := ["tidelight", "upperlake", "springfarm"]
 const DUSK_SHADER = preload("res://shaders/everlight_dusk.gdshader")
 
 static func summer(area: String) -> bool:

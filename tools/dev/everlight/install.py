@@ -9,6 +9,8 @@
     python3 sec_nightdeep.py
     python3 sec_warden.py
     python3 interiors.py
+    python3 orchard_gate.py
+    python3 sec_spring.py
     cd ../../..
     python3 tools/dev/everlight/install.py
 
@@ -32,7 +34,7 @@ LUNAR = os.path.join(ROOT, 'art', 'lunar')
 DATA = os.path.join(ROOT, 'tools', 'everlight_data')
 AREAS = {'tidelight': 'everlight_falls', 'upperlake': 'upper_lake', 'timber': 'timber_reach', 'nightfall': 'nightfall_forest',
          'warden': 'warden_hollow', 'nightfall2': 'nightfall_ravines', 'nightfall3': 'nightfall_seams',
-         'nightfall4': 'nightfall_approach', 'sunward': 'sunward_road'}
+         'nightfall4': 'nightfall_approach', 'sunward': 'sunward_road', 'springfarm': 'springfarm'}
 
 def install_data(source, dest):
     # Keep the maps identical on Windows and Unix.
@@ -54,6 +56,9 @@ for key, name in AREAS.items():
                 raise ValueError(f'{name} water mask size {mask.size} does not match floor {floor.size}')
             mask.save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
     floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
+    if key == 'springfarm':
+        for name in ('spring_soil.png', 'spring_soil_wet.png', 'dome_soil.png', 'dome_soil_wet.png'):
+            Image.open(os.path.join(OUT, name)).save(os.path.join(LUNAR, name), optimize=True)
     Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
     top = os.path.join(OUT, name + '_top.png')
     (Image.open(top) if os.path.exists(top) else Image.new('RGBA', floor.size, (0, 0, 0, 0))).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
@@ -64,9 +69,11 @@ for key, name in AREAS.items():
             install_data(os.path.join(OUT, name + suffix), os.path.join(DATA, key + suffix))
 
 # The houses' insides (interiors.py): art/lunar/floor_el_<owner>.png and its walls, their tile grids and int_rooms.json.
-rooms_json = os.path.join(OUT, 'int_rooms.json')
-if os.path.exists(rooms_json):
-    for room in json.load(open(rooms_json))['rooms']:
+for source, dest in [('int_rooms.json', 'rooms.json'), ('spring_rooms.json', 'spring_rooms.json')]:
+    rooms_json = os.path.join(OUT, source)
+    if not os.path.exists(rooms_json):
+        continue
+    for room in json.loads(Path(rooms_json).read_text(encoding='utf-8'))['rooms']:
         key = room['key']
         floor = Image.open(os.path.join(OUT, 'int_%s.png' % key)).convert('RGBA')
         floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
@@ -74,4 +81,4 @@ if os.path.exists(rooms_json):
         Image.open(os.path.join(OUT, 'int_%s_top.png' % key)).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
         install_data(os.path.join(OUT, 'int_%s_tiles.txt' % key), os.path.join(DATA, key + '_tiles.txt'))
         print('installed', key, floor.size)
-    install_data(rooms_json, os.path.join(DATA, 'rooms.json'))
+    install_data(rooms_json, os.path.join(DATA, dest))

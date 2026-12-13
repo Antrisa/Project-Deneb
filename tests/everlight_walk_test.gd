@@ -8,6 +8,7 @@ var world
 var actor
 var poses := {}
 var crossings := 0
+var dock_lanes := 0
 var distance := 0
 var trips := 0
 var failures := 0
@@ -100,6 +101,15 @@ func bridges(area: String) -> void:
 				var start := Vector2i(x,y) + across * lane - advance
 				if not walk_to(start):
 					continue
+				if area == "springfarm" and x == 44 and y == 19:
+					check(w == 4 and h == 2, "Dock dimensions")
+					for i in range(1,w+1):
+						move_one(start + i*advance)
+					check(world.solid_at(world._feet(start + (w+1)*advance)), "End of dock goes into water")
+					for i in range(w-1,-1,-1):
+						move_one(start + i*advance)
+					dock_lanes += 1
+					continue
 				for i in range(1,maxi(w,h)+2):
 					if not move_one(start + i*advance):
 						break
@@ -148,6 +158,15 @@ func run() -> void:
 					var host = world._resident_named("Moro")
 					check(world._in_shop("Moro") and host.tile == Vector2i(52,47), "Moro missing behind bar")
 					check(world._in_reach(host.thing), "Moro out of reach across counter")
+			walk_to(Vector2i(9,5))
+			check(world.solid_at(world._feet(Vector2i(8,4))), "Broken hinge must block both lanes")
+			world._give("hardwood", 3)
+			world._give("resin", 1)
+			world.wellspring.repair(world)
+			check(world._flag("spring_farm_open"), "Repair gate before crossing")
+		elif area == "springfarm":
+			for tile in [Vector2i(61,11), Vector2i(62,18), Vector2i(21,25), Vector2i(33,24)]:
+				walk_to(tile)
 		for tile: Vector2i in world.warps[area]:
 			if world.current_area != area:
 				world._go_to(area,start,false)
@@ -157,7 +176,7 @@ func run() -> void:
 		await process_frame
 	actor._move_player(.016)
 	check(actor._sprite.frame_coords.y == 0, "feet did not settle on stopping")
-	check(crossings == 30, "expected all 30 bridge lanes")
+	check(crossings == 39 and dock_lanes == 2, "expected 39 bridge lanes and both dock lanes")
 	for dir in 4:
 		for beat in range(1,5):
 			check(poses.has(Vector2i(dir,beat)), "missing pose %d facing %d" % [beat,dir])

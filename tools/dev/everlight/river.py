@@ -82,6 +82,20 @@ def water(img, cls, seed, night):
     img[wall & (face == drop)] = ground[0]
     img[wall & (face == 2)] = ground[4]
     img[wall & (face == 1)] = bank[1]
+    if not night:
+        # Rock goes straight into the plunge pool. A few damp stones
+        # and a broken reflection replace the strip of exposed clay.
+        for j in range(1,10):
+            hit = wall & (face == j) & shift(cls == 8,j,0)
+            if not hit.any():
+                continue
+            y,x = np.nonzero(hit)
+            rock = img[y-j,x].astype(np.float32)
+            blue = pal[2].astype(np.float32)
+            waterline = np.clip((j-1+glint[hit]*4)*.09,.05,.91)[:,None]
+            img[hit] = (rock*(1-waterline)+blue*waterline).astype(np.uint8)
+            rim = hit & (face == drop) & (glint > .13)
+            img[rim] = pal[7]
     edge = land & nd.binary_dilation(channels) & np.isin(cls, (1, 2, 3, 4, 5, 11))
     img[edge] = bank[0]
     img[shift(edge, -1, 0) & land] = bank[4]

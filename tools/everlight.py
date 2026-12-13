@@ -24,7 +24,7 @@ Exits (11 Dec redo; trailheads where a path ends at the forest or the map edge):
         at the south edge (24-25, 63)
     Everlight, the road east along the stream (149, 36-38)  <->  Timber Reach, west edge (0, 27-28)
     Everlight, the Sunward Road out west (0, 55-57)  <->  the Sunward Road, east edge (109, 29-31)
-    (the trail north-west of the falls leads to a wooded overlook)
+    Everlight, north-west gate (8-9, 0) <-> Wellspring Farm (tools/spring_farm.py)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
     Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Hollow Ravines, south edge (12-13, 39)
     the Hollow Ravines, east edge (79, 9-10)  <->  the Crystal Seams, west edge (0, 49-50)

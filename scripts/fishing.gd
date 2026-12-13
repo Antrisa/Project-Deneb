@@ -21,7 +21,7 @@ extends Node2D
 const TILE := 16
 const WATER := "Y"                     # the floor letter for water (map_data.gd)
 const WATERS := {"agri": "pond", "east": "pond", "lake": "lake", "tidelight": "stream", "timber": "stream",
-	"upperlake": "upper"}
+	"upperlake": "upper", "springfarm": "stream"}
 # [item, weight, when]: when is "" (any time), "night" (20:00-06:00), "deep" (the float out in open water), "warm"
 # (spring and summer) or "cold" (autumn and winter). Zachary, 30 Nov: "different fish for each season, maybe just 2
 # season varieties, spring summer, fall-winter": each water has one of each.

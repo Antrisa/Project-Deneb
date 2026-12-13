@@ -24,7 +24,7 @@ const SYNC_EVERY := 0.25
 const BLOCK_EVERY := 3.0
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
-const SHARED := ["farm", "chests", "shipping", "story_flags", "machines", "trees_felled"]
+const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled"]
 # Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
 # caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
 # guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
@@ -602,8 +602,10 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	for k in removed:
 		d.erase(k)
 	_last[what] = d.duplicate(true)
-	if what == "farm" and world.farm_view != null:
-		world.farm_view.sync_crops()
+	if what in ["farm", "spring_plots"]:
+		world.sync_fields("agri" if what == "farm" else "springfarm")
+	if what == "story_flags" and (changed.has("spring_farm_open") or removed.has("spring_farm_open")):
+		world.wellspring.sync_gate(world)
 	if what == "trees_felled":
 		world.trees_changed()                # a tree your partner felled is a stump here too
 	if what == "story_flags":
@@ -1210,6 +1212,34 @@ func _sound(sound_name: String, pitch: float, volume_db: float) -> void:
 func in_partner_call() -> bool:
 	var id: int = multiplayer.get_remote_sender_id()
 	return id != 0 and id != multiplayer.get_unique_id()
+
+
+# Only the host opens Wellspring. Include the farmer's current bag so a
+# resin pickup on this very frame counts. Both confirmations can arrive
+# together, but only one can own the cost.
+func request_spring_repair() -> void:
+	_spring_request.rpc_id(1, _my_block())
+
+
+@rpc("any_peer", "reliable")
+func _spring_request(block: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
+		return
+	var bag: Dictionary = block.get("items", {})
+	var ok: bool = not world._flag("spring_farm_open") and world.wellspring.can_repair(bag)
+	if ok:
+		for item in world.wellspring.MATERIALS:
+			bag[item] -= world.wellspring.MATERIALS[item]
+		world.players[id].from_dict(block)
+		world.wellspring.open_gate(world)
+	_spring_answer.rpc_id(id, ok)
+
+
+@rpc("authority", "reliable")
+func _spring_answer(accepted: bool) -> void:
+	world.wellspring.answer(world, accepted)
+	_block.rpc_id(1, _my_block())
 
 
 # Send blade contact to the host so simultaneous swings choose one final hitter and one fall direction.
