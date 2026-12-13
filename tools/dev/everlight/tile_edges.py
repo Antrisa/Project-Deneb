@@ -26,7 +26,7 @@ def paint(terrain, *, blended=False):
     p = np.pad(family, 1, mode="edge")
     val = np.pad(tiles, 1, mode="edge")
     shapes = (
-        (10,7,5,4,3,2,2,1,1,1),    # grass, path and dirt
+        (5,3,2,1,1),              # grass and paths keep 14 straight pixels
         (9,6,5,4,3,2,1,1,1),      # banks
         (5,3,2,1,1),      # rock
     )

@@ -43,7 +43,7 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     # of whole, authored tiles with small interchangeable corner cuts.
     tiles = walk_grid(cls, g)
     cls = tile_edges.ground(name, tiles)
-    # Apply the wider corner profiles only to the floor pass. Retain
+    # Keep the short corner profiles on the floor pass. Retain
     # the older footprint for pathfinding and standing scenery.
     blended = tile_edges.paint(tiles, blended=True)
     cut = np.nonzero(cls != blended)

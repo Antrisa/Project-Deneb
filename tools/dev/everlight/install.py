@@ -57,8 +57,8 @@ for key, name in AREAS.items():
             mask.save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
     floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
     if key == 'springfarm':
-        for name in ('spring_soil.png', 'spring_soil_wet.png', 'dome_soil.png', 'dome_soil_wet.png'):
-            Image.open(os.path.join(OUT, name)).save(os.path.join(LUNAR, name), optimize=True)
+        for soil_sheet in ('spring_soil.png', 'spring_soil_wet.png', 'dome_soil.png', 'dome_soil_wet.png'):
+            Image.open(os.path.join(OUT, soil_sheet)).save(os.path.join(LUNAR, soil_sheet), optimize=True)
     Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
     top = os.path.join(OUT, name + '_top.png')
     (Image.open(top) if os.path.exists(top) else Image.new('RGBA', floor.size, (0, 0, 0, 0))).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)

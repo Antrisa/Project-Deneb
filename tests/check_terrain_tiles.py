@@ -31,6 +31,8 @@ for key in 'pgwdkn':
     middle = tile_edges.R.CODES[key]
     assert (tile[:, t//2] == middle).all() and (tile[t//2, :] == middle).all(), key
     assert tile[18, 12] == middle
+    if key == 'p':
+        assert np.all(tile[0,5:19] == middle) and np.all(tile[5:19,0] == middle)
     if key != 'g':
         assert tile[0,0] == 1 and tile[-1,-1] == 1, key
 for key in 'b=~':
@@ -78,3 +80,12 @@ for field in ('spring', 'dome'):
             if i%16 == 0:
                 assert tile[0, 0] == tile[-1, -1] == 0, "square corner on single tile"
 print('Wellspring and Agri, all 256 sets of soil joins and transitions OK')
+
+# The terrain installer must retain the farm's map key when it also installs
+# the four soil sheets. Otherwise players walk over roofs and tree crowns.
+with Image.open(root / 'art/lunar/walls_springfarm_top.png') as overlay:
+    alpha = overlay.getchannel('A')
+    for x, y in [(26, 16), (66, 19), (45, 6)]:
+        assert alpha.crop((x*t, y*t, (x+1)*t, (y+1)*t)).getbbox(), (x,y,'missing cover')
+    assert not alpha.crop((36*t, 26*t, 38*t, 28*t)).getbbox(), 'road under cover'
+print('Wellspring roofs and spring canopy OK')
