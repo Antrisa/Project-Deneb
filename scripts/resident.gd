@@ -505,6 +505,9 @@ var _shadow: Sprite2D = null
 var _sit_sprite: Sprite2D = null
 var _sit_frames: Array = []          # ImageTexture frames of the current sitting pose
 var _sit_seat: Dictionary = {}       # main.gd seat_for(): the seat they're on (empty: not sitting)
+# Pixels above the shared hip marker for the high-backed dining chair.
+# Leave the head and shoulders clear even for the shortest seated drawings.
+const CHAIR_LIFT := {"Bram": 11, "Nub": 10, "Pip": 7, "Artie": 6, "Kit": 6, "Freya": 5}
 var _hip_row := -1                   # art row of their hips in a standing frame
 var _images := {}                    # Texture2D -> Image, read once
 
@@ -526,6 +529,11 @@ func _sit_if_seat(tex: Texture2D, row: int, rows: int, label: String) -> void:
 	var seat := _seat_here()
 	if seat.is_empty():
 		return
+	if seat.get("kind", "") == "chair_n":
+		# seat_for caches the slot for the next occupant. Adjust a private
+		# copy so another resident or the player never inherits the lift.
+		seat = seat.duplicate()
+		seat["hip"] -= Vector2(0, float(CHAIR_LIFT.get(who, 3)) * _base_scale)
 	var face: int = int(seat["dir"])
 	if label != "" and tex == _act_tex:
 		var labels: Array = MapData.ACTION_ROWS.get(who, [])
