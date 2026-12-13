@@ -8,6 +8,7 @@ const WATER_ROWS := [WATER_GATHER, WATER_RAISE, WATER_READY, POUR]
 
 class ActionSheet extends ImageTexture:
 	var watering_arms: Texture2D
+	var aim_walk: Texture2D
 
 const LEGACY_COUNT := 8
 const PREVIOUS_COUNT := 17

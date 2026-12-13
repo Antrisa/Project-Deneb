@@ -360,7 +360,8 @@ func action_sheet(look_in: Dictionary) -> ImageTexture:
 			var head := Poses.head_offset(row, dir, rows) if rows >= Poses.PREVIOUS_COUNT else Vector2i.ZERO
 			var head_source := Rect2i(base.position + (-head).max(Vector2i.ZERO), FRAME - head.abs())
 			var head_at := dest.position + head.max(Vector2i.ZERO)
-			out.blit_rect(bottoms, base, dest.position)
+			if row != Poses.BRACE or rows != Poses.COUNT:
+				out.blit_rect(bottoms, base, dest.position)
 			out.blend_rect(faces, head_source, head_at)
 			out.blend_rect(tops, dest, dest.position)
 			out.blend_rect(hair, head_source, head_at)
@@ -375,6 +376,19 @@ func action_sheet(look_in: Dictionary) -> ImageTexture:
 		# hand can cross the hair, including on the long styles.
 		out.blit_rect_mask(tops, front, Rect2i(Vector2i.ZERO, tops.get_size()), Vector2i.ZERO)
 	var tex := Poses.ActionSheet.new()
+	if rows == Poses.COUNT:
+		# The same upper body fits all four steps. Composite before adding
+		# the stationary legs so long coats, hair and dyes keep their layers.
+		var strip := Rect2i(0, Poses.BRACE * FRAME.y, width, FRAME.y)
+		var upper := out.get_region(strip)
+		var stride := bottoms.get_region(Rect2i(0, FRAME.y, width, 4 * FRAME.y))
+		var source := Rect2i(0, 0, width, FRAME.y)
+		for i in 4:
+			var drop := 1 if i < 2 else 0
+			stride.blend_rect(upper, source, Vector2i(0, i * FRAME.y + drop))
+		tex.aim_walk = ImageTexture.create_from_image(stride)
+		out.blit_rect(bottoms, source, strip.position)
+		out.blend_rect(upper, source, strip.position)
 	tex.set_image(out)
 	if water_arms != null:
 		tex.watering_arms = ImageTexture.create_from_image(water_arms)

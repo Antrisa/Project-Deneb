@@ -138,6 +138,7 @@ func run() -> void:
 	var starter_sheet := maker.action_sheet(base) as Poses.ActionSheet
 	check(same_visible(fallback_actions.get_image(), starter_sheet.get_image()), "Default action poses and fallback agree")
 	check(same_visible(player._water_arm.texture.get_image(), starter_sheet.watering_arms.get_image()), "Default foreground sleeve and fallback agree")
+	check(same_visible(player._aim_walk.texture.get_image(), starter_sheet.aim_walk.get_image()), "Default moving aim and fallback agree")
 	var reference := Image.new()
 	if reference.load("res://docs/player_turnaround_24x48.png") != OK:
 		push_error("Player turnaround reference is missing")
@@ -162,6 +163,10 @@ func run() -> void:
 				continue
 			var walking := walk.get_image()
 			var working := actions.get_image()
+			var aim: Image = (actions as Poses.ActionSheet).aim_walk.get_image()
+			for j in 4:
+				var feet := Rect2i(0, j * 48 + 38, 96, 10)
+				check(same_visible(aim.get_region(feet), walking.get_region(Rect2i(feet.position + Vector2i(0, 48), feet.size))), "Moving aim uses the selected walking legs")
 			var arm_sheet: Image = (actions as Poses.ActionSheet).watering_arms.get_image()
 			for row in Poses.COUNT:
 				for d in 4:

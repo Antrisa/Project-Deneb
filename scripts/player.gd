@@ -30,6 +30,7 @@ var _overhead: Sprite2D
 
 var _sprite: Sprite2D
 var _action_body: Sprite2D
+var _aim_walk: Sprite2D
 var _water_arm: Sprite2D
 var _crate: Sprite2D
 var _cam: Camera2D
@@ -115,6 +116,12 @@ func _ready() -> void:
 	_action_body.hframes = 4
 	_action_body.vframes = Poses.LEGACY_COUNT
 	add_child(_action_body)
+	_aim_walk = Sprite2D.new()
+	_aim_walk.centered = false
+	_aim_walk.hframes = 4
+	_aim_walk.vframes = 4
+	_aim_walk.visible = false
+	add_child(_aim_walk)
 	_water_arm = Sprite2D.new()
 	_water_arm.centered = false
 	_water_arm.hframes = 4
@@ -227,10 +234,15 @@ func set_sheet(tex: Texture2D, actions: Texture2D = null) -> void:
 	_action_body.frame = 0
 	_action_body.texture = actions
 	_water_arm.texture = null
+	_aim_walk.texture = null
 	if actions is Poses.ActionSheet:
 		_water_arm.texture = actions.watering_arms
-	elif actions != null and actions.resource_path == "res://art/player_actions.png" and ResourceLoader.exists("res://art/player_watering_arms.png"):
-		_water_arm.texture = load("res://art/player_watering_arms.png")
+		_aim_walk.texture = actions.aim_walk
+	elif actions != null and actions.resource_path == "res://art/player_actions.png":
+		if ResourceLoader.exists("res://art/player_watering_arms.png"):
+			_water_arm.texture = load("res://art/player_watering_arms.png")
+		if ResourceLoader.exists("res://art/player_aim_walk.png"):
+			_aim_walk.texture = load("res://art/player_aim_walk.png")
 	if actions != null:
 		_action_body.vframes = WalkCycle.rows(actions)
 	_action_body.scale = _sprite.scale
@@ -240,6 +252,7 @@ func set_sheet(tex: Texture2D, actions: Texture2D = null) -> void:
 # Holds an item out for a moment. icon is its position in art/items.png.
 func show_tool(icon: int) -> void:
 	_tell("show_tool", [icon])
+	_cancel_aim()
 	var spots: Array = [Vector2(6, -9), Vector2(6, -13), Vector2(-9, -12), Vector2(9, -12)]
 	_tool.region_rect = _icon_rect(icon)
 	_tool.scale = Vector2.ONE * (16.0 / _tool.texture.get_height())
@@ -263,12 +276,24 @@ const BLASTER_GRIP := Vector2(8, 15)           # in the icon (24 × 24, pointing
 const BLASTER_MUZZLE := Vector2(23, 9)         # and the end of the barrel
 const AIM_HOLD := 0.3
 var _aim_time := 0.0
+var _aim_facing := 0
+
+
+func _cancel_aim() -> void:
+	if _aim_time > 0.0:
+		_aim_time = 0.0
+		_tool_time = 0.0
+		_tool.visible = false
+
 
 func aim_blaster(aim: Vector2, icon: int) -> Vector2:
 	_tell("aim_blaster", [aim, icon])
 	if aim.length() < 0.01:
 		aim = facing()
+	var step := _sprite.frame_coords.y
 	face(position + aim)
+	_aim_facing = _dir
+	_sprite.frame_coords = Vector2i(_dir, step)
 	var hand: Vector2 = Poses.world_grip(Poses.BRACE, _dir) if _action_body.texture != null else HAND
 	var angle := aim.angle()
 	var left := absf(angle) > PI / 2.0
@@ -291,7 +316,7 @@ func aim_blaster(aim: Vector2, icon: int) -> Vector2:
 	var muzzle := BLASTER_MUZZLE - BLASTER_GRIP
 	if left:
 		muzzle.y = -muzzle.y
-	return position + hand + (muzzle * BLASTER_SCALE).rotated(angle)
+	return position + _tool.position + (muzzle * BLASTER_SCALE).rotated(angle)
 
 
 # Pushed back by a hit (stops at walls).
@@ -329,6 +354,7 @@ func fire_laser(target: Vector2, icon: int, tool_id: String = "") -> void:
 
 
 func _fire_laser(target: Vector2, icon: int, tool_id: String) -> void:
+	_cancel_aim()
 	face(target + Vector2(0, 8))
 	if tool_id != "" and tool_action(tool_id, "laser", target):
 		return
@@ -390,6 +416,7 @@ func show_pickup(picture: Texture2D) -> void:
 
 
 func _start_held(picture: Texture2D, kind: String, duration: float) -> void:
+	_cancel_aim()
 	_tool.visible = false
 	_held.frame = 0
 	_held.hframes = 1
@@ -502,6 +529,7 @@ func _behind(item: Node, yes: bool) -> void:
 # Shows the weapon swing in the direction the player is facing.
 func swing(kind: String) -> void:
 	_tell("swing", [kind])
+	_cancel_aim()
 	_attack_kind = kind
 	_attack_dir = facing()
 	_attack_facing = _dir
@@ -585,6 +613,7 @@ func set_carrying(value: bool) -> void:
 func play_eating(look: Dictionary, food: Texture2D = null) -> bool:
 	if eating or sitting or carrying or _action_body.texture == null:
 		return false
+	_cancel_aim()
 	if food == null and ResourceLoader.exists(EAT_FOOD):
 		food = load(EAT_FOOD)
 	if _eat_food == null:
@@ -789,6 +818,7 @@ func _refresh_body_pose() -> void:
 	var can_pose := visible_body and _action_body.texture != null
 	var row := -1
 	var dir := _dir
+	var aim_step := 0
 	if can_pose and eating:
 		# the hands stay up while the food falls
 		if _eat_time < EAT_HOLD + EAT_DROP:
@@ -798,7 +828,15 @@ func _refresh_body_pose() -> void:
 		row = _attack_row()
 		dir = _attack_facing
 	elif can_pose and _aim_time > 0.0 and _action_body.vframes >= Poses.PREVIOUS_COUNT:
-		row = Poses.BRACE                   # the blaster held out (aim_blaster)
+		# Aim stays put as movement changes direction. The hands drop one
+		# art pixel on the two contacts, in sync with the custom walk layers.
+		row = Poses.BRACE
+		dir = _aim_facing
+		if _aim_walk.texture != null:
+			aim_step = _sprite.frame_coords.y
+		_tool.position = Poses.world_grip(row, dir)
+		if aim_step in [1, 2]:
+			_tool.position.y += Poses.ART_SCALE
 	elif can_pose and carrying:
 		row = _sprite.frame_coords.y
 	elif can_pose and _held_time > 0.0:
@@ -808,7 +846,12 @@ func _refresh_body_pose() -> void:
 			row = Poses.LEGACY_ROWS[row]
 	elif can_pose and overhead_item != "":
 		row = _sprite.frame_coords.y        # the carry rows follow the walking legs
-	_action_body.visible = row >= 0
+	_aim_walk.visible = aim_step > 0
+	if _aim_walk.visible:
+		_aim_walk.frame_coords = Vector2i(dir, aim_step - 1)
+		_aim_walk.transform = _sprite.transform
+		_aim_walk.modulate = _sprite.modulate
+	_action_body.visible = row >= 0 and aim_step == 0
 	_sprite.visible = visible_body and row < 0
 	if row >= 0:
 		_action_body.frame_coords = Vector2i(dir, row)
@@ -860,6 +903,7 @@ var _sit_sprite: Sprite2D
 func set_sitting(value: bool, direction: int = 0, hip: Vector2 = Vector2.ZERO, hide_below: float = INF) -> void:
 	# (the last one is where you are now: main.gd partner_did puts your partner's copy of you there first)
 	_tell("set_sitting", [value, direction, hip, hide_below, position])
+	_cancel_aim()
 	sitting = value
 	_dir = direction
 	if value:

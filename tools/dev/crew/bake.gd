@@ -1,6 +1,6 @@
 extends SceneTree
 # After importing the layers in Godot, write the default in-game composites.
-# A final --import refreshes these three textures in the editor cache.
+# A final --import refreshes these textures in the editor cache.
 
 
 func _initialize() -> void:
@@ -11,13 +11,13 @@ func _initialize() -> void:
 		return
 	var look := maker.defaults()
 	var actions := maker.action_sheet(look)
-	if actions == null or actions.watering_arms == null:
+	if actions == null or actions.watering_arms == null or actions.aim_walk == null:
 		push_error("Missing player poses or watering arm stencil.")
 		quit(1)
 		return
 	var sheets := {
 		"player": maker.sheet(look), "player_actions": actions,
-		"player_watering_arms": actions.watering_arms,
+		"player_watering_arms": actions.watering_arms, "player_aim_walk": actions.aim_walk,
 	}
 	for key in sheets:
 		var image: Image = sheets[key].get_image()

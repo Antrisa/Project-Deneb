@@ -60,6 +60,35 @@ func check_tool_keys(p: Player, d: int) -> void:
 	assert(p.position == origin and p._sprite.visible)
 
 
+func check_aim_walk(p: Player) -> void:
+	# Follow a second player's steps perpendicular to the held pose. A new
+	# aim every other step must keep both foot phase and hand registration.
+	p.remote = true
+	for d in 4:
+		var aim: Vector2 = [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT][d]
+		p.scene_halt()
+		for j in 4:
+			p.remote_follow(p.position + Vector2(4 if j == 0 else 8, 0), (d + 2) % 4, true, 0.1)
+			if j % 2 == 0:
+				p.aim_blaster(aim, 0)
+			p._process(0.05)
+			var step: int = [1, 3, 2, 4][j]
+			assert(p._aim_walk.visible and not p._sprite.visible and not p._action_body.visible)
+			assert(p._aim_walk.frame_coords == Vector2i(d, step - 1))
+			var drop := Poses.ART_SCALE if step in [1, 2] else 0.0
+			assert(p._tool.position.is_equal_approx(Poses.world_grip(Poses.BRACE, d) + Vector2(0, drop)))
+		p.remote_follow(p.position, d, false, 0.01)
+		p._process(0.01)
+		assert(p._action_body.visible and not p._aim_walk.visible and p._action_body.frame_coords.x == d)
+		p._process(0.4)
+		assert(p._sprite.visible and not p._aim_walk.visible and not p._tool.visible)
+	p.aim_blaster(Vector2.UP, 0)
+	assert(p.tool_action("hoe_basic", "hoe"))
+	assert(p._aim_time <= 0 and not p._tool.visible and p._held.visible)
+	p._process(0.7)
+	p.remote = false
+
+
 func check_expressions(maker: Maker) -> void:
 	for i in Maker.CHOICES:
 		var look := maker.defaults()
@@ -90,6 +119,13 @@ func run() -> void:
 	for d in 4:
 		p.scene_face(d)
 		check_tool_keys(p, d)
+	# Baked fallback and the player's chosen clothes.
+	check_aim_walk(p)
+	var look := maker.defaults(1)
+	look.hair = 9
+	look.tops = 6
+	p.set_sheet(maker.sheet(look), maker.action_sheet(look))
+	check_aim_walk(p)
 	p.free()
-	print("PASS: paired expressions, four-beat chop, continuous mining and planted swings in all directions.")
+	print("PASS: paired expressions, four-beat chop, continuous mining, moving aim and planted swings in all directions.")
 	quit()

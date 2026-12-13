@@ -26,7 +26,8 @@ sleeve in front of long hair. The watering stencil lets the arms pass
 over the handle. Check both on a dark and a light outfit when changing
 a pose.
 
-Godot composites the layers and writes the three fallback sheets and
+The moving aim sheet combines the brace pose and the four walking leg rows.
+Godot composites the layers and writes the four fallback sheets and
 the datapad portrait. The turnaround in `docs/player_turnaround_24x48.png`
 is a separate illustration for comparison. Engine import caches and
 generated script IDs are local.
