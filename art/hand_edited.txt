@@ -4543,3 +4543,15 @@ story/summit_table.png
 station_map.png
 ui/ship/icons_systems.png
 ui/ship/pod_tabs.png
+
+# Echo Landing round 3, 117-118
+lunar/bay_sky/eclipse.png
+lunar/bay_sky/impacts.png
+lunar/bay_sky/moonrise.png
+lunar/bay_sky/quiet.png
+lunar/bay_sky/rover.png
+lunar/bay_sky/sunrise.png
+lunar/lounge_sky/clear.png
+prologue/approach.png
+prologue/jump_streaks.png
+ui/title_art.png

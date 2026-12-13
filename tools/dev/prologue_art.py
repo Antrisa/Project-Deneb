@@ -17,7 +17,7 @@ drawn by tools/dev/crash_site_art.py). This draws what goes over the picture pan
                         shears off her lower wing (the intact Needle less the damaged one), tumbling by quarter turns,
                         4 frames;  needle_plume.png: her engine plume, behind her from each port, 4 frames (the
                         menu's plume colours);  shield.png: Ivan's shield taking a hit, 6 frames
-  approach.png          the moon you fall to, put together from the main menu's own art (starfield, gas giant, base)
+  approach.png          illustrated landing site (the old menu composite is just the fallback)
   streak.png            your ship burning in, 4 frames;  impact.png: flash, fireball, thrown rock and dust, 10 frames
   bolt_green.png, bolt_teal.png, chip.png (a tumbling scrap of hull),
   rock_fg_a.png, rock_fg_b.png (near asteroids drifting past, in the backdrop's own colours), jump_streaks.png
@@ -386,18 +386,32 @@ def bolt(ramp):
 
 
 def jump_streaks():
-    """Starlight smeared along your heading as space folds: long streaks up and to the right (640 x 360)."""
+    """Tapered starlight along the Needle's heading. The ship is still readable during the slow fade."""
     cv = Canvas()
-    rnd = random.Random(5)
+    rng = random.Random(413)
     dx, dy = AXIS
-    for _ in range(70):
-        x0, y0 = rnd.uniform(-260, W), rnd.uniform(0, H + 140)
-        ln = rnd.uniform(70, 320)
-        col = rnd.choice((("cream", 4), ("cream", 3), ("glow", 3), ("violet", 4), ("glow", 4), ("violet", 3)))
-        th = rnd.choice((1, 2, 2, 3))
-        cv.paint(lines([(x0, y0), (x0 + dx * ln, y0 + dy * ln)], th), C(*col))
-        if th >= 2:                                       # a bright head on the thick ones
-            cv.paint(disc(x0 + dx * ln, y0 + dy * ln, 1.6), C("cream", 4))
+    im = cv.image()
+    draw = ImageDraw.Draw(im)
+    for tier, count in enumerate((80, 44, 17)):
+        for i in range(count):
+            x, y = rng.randrange(0, W + 110), rng.randrange(-42, H)
+            ramp = rng.choice(("violet", "glow", "glow", "teal", "glow", "brass"))
+            length = rng.randint(18, 55) * (1, 3, 6)[tier]
+
+            def at(u, off=0):
+                return round(x - dx * u * length - dy * off), round(y - dy * u * length + dx * off)
+
+            # Dim broken tails, then the coloured shell and a hot core.
+            draw.line((at(1.12), at(1.04)), C(ramp, 2)[:3] + (95,))
+            draw.line((at(1), at(.34)), C(ramp, 2)[:3] + (128,))
+            draw.line((at(.65), at(0)), C(ramp, 3)[:3] + (175,), width=1 + tier)
+            draw.line((at(.35), at(0)), C(ramp, 4)[:3] + (190 + 30 * tier,), width=max(1, tier))
+            if tier == 2:
+                draw.line((at(.16), at(0)), C("cream", 4))
+                draw.line((at(0, -3), at(0, 3)), C(ramp, 4))
+                draw.line((at(.02), at(-.015)), C("glow", 4))
+                draw.point((x, y), C("cream", 4))
+    cv.a = np.asarray(im)
     return cv
 
 
@@ -589,6 +603,8 @@ def portrait():
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    with open(os.path.join(ROOT, "art", "hand_edited.txt"), encoding="utf8") as stream:
+        protected = {line.strip() for line in stream}
     piece, piece_at = wing_piece()
     print("the Needle's wing piece: frames of", piece.h, "; its first frame's top-left on her at", piece_at)
     out = {
@@ -599,9 +615,12 @@ def main():
         "bolt_green": bolt("leaf"), "bolt_teal": bolt("glow"), "jump_streaks": jump_streaks(),
     }
     for name, c in out.items():
+        path = os.path.join(OUT_DIR, name + ".png")
+        if "prologue/" + name + ".png" in protected and os.path.exists(path):
+            continue
         if name not in ("needle_wing", "needle_plume", "approach", "rock_fg_a", "rock_fg_b"):   # the art's own colours
             check(c, name)
-        c.save(os.path.join(OUT_DIR, name + ".png"))
+        c.save(path)
     for old in ("cavern", "drone_lit", "drone_wake", "drone_pulse", "lens", "violet_light", "beam", "drip",
                 "moon", "fall_streak", "star_front", "star_back", "flame", "fighter_flame", "fighter_front", "fighter_back",
                 "fighter_intact", "fighter_holed", "fighter_hit", "fighter_plume", "wing_piece", "bolt_teal_d"):

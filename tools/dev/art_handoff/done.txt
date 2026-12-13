@@ -1304,3 +1304,15 @@ ui_panel.png
 ui_portrait_frame.png
 ui_slot.png
 ui_tab.png
+
+# Echo Landing round 3, 117-118
+lunar/bay_sky/eclipse.png
+lunar/bay_sky/impacts.png
+lunar/bay_sky/moonrise.png
+lunar/bay_sky/quiet.png
+lunar/bay_sky/rover.png
+lunar/bay_sky/sunrise.png
+lunar/lounge_sky/clear.png
+prologue/approach.png
+prologue/jump_streaks.png
+ui/title_art.png
