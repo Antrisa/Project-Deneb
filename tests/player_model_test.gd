@@ -24,8 +24,8 @@ func same_visible(a: Image, b: Image) -> bool:
 	return true
 
 
-# Compare the game composite to the independently sampled turnaround. Colour ramps
-# are reduced at native scale, and the brows, eyes and two-pixel mouth are hand keyed.
+# The native turnaround holds south, north, east and a walking contact
+# for each starter. It is independent of the generated fallback sheets.
 func check_reference(maker, body: int, reference: Image) -> void:
 	var walk: Image = maker.sheet(maker.defaults(body)).get_image()
 	for dir in 4:
@@ -48,6 +48,9 @@ func check_reference(maker, body: int, reference: Image) -> void:
 					pixels += 1
 		check(mismatch == 0, "Turnaround silhouette, body %d direction %d" % [body,dir])
 		check(pixels > 0 and channel_error <= 8 * 3 * pixels, "Turnaround colours, body %d direction %d" % [body,dir])
+	var contact := reference.get_region(Rect2i(72, body * 48, 24, 48))
+	var actual := walk.get_region(Rect2i(72, 48, 24, 48))
+	check(contact.get_used_rect() == actual.get_used_rect(), "Compact profile step, starter %d" % body)
 
 
 # Catch a one-pixel break between the lifted shoe and a slim trouser leg or between a sleeve and hand.
@@ -141,8 +144,11 @@ func run() -> void:
 		player.free()
 		quit(1)
 		return
-	for body in 1:   # one body since 24 Nov
-		check_reference(maker, body, reference)
+	var datapad: Texture2D = load("res://datapad/art/player_front.png")
+	check(same_visible(datapad.get_image(), fallback.get_image().get_region(Rect2i(0,0,24,48))), "Datapad and starting player agree")
+	for preset in Maker.STARTER_LOOKS.size():
+		check_reference(maker, preset, reference)
+	for body in maker.body_count():
 		for style in 10:
 			var look := maker.defaults()
 			look.body = body
@@ -157,6 +163,17 @@ func run() -> void:
 			var walking := walk.get_image()
 			var working := actions.get_image()
 			var arm_sheet: Image = (actions as Poses.ActionSheet).watering_arms.get_image()
+			for row in Poses.COUNT:
+				for d in 4:
+					var pose := working.get_region(Rect2i(d * 24, row * 48, 24, 48))
+					check(connected(pose), "Detached pixels, top %d direction %d action %d" % [style, d, row])
+					if row < Poses.GRIP or row == Poses.SHOW_ITEM:
+						var eye := Vector2i(7 if d == 2 else 16, 17)
+						if d >= 2:
+							var offset := Poses.head_offset(row, d)
+							var source_row := row if row < Poses.GRIP else 0
+							var iris := walking.get_pixel(d * 24 + eye.x, source_row * 48 + eye.y)
+							check(pose.get_pixelv(eye + offset) == iris, "Carrying leaves profile eyes clear")
 			for i in Poses.WATER_ROWS.size():
 				var row: int = Poses.WATER_ROWS[i]
 				for d in 4:
@@ -242,5 +259,5 @@ func run() -> void:
 	for message in failures.slice(0,12):
 		push_error(message)
 	if failures.is_empty():
-		print("PASS: both models, ten outfits, five carry rows, all four directions, hoe, forward pouring with a level head and connected profile arms, scythe, hand harvest, laser recoil, eating and legacy poses.")
+		print("PASS: both starters, ten outfits, five carry rows, four directions, hoe, watering, scythe, harvest, laser recoil, eating and legacy poses.")
 	quit(0 if failures.is_empty() else 1)

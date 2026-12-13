@@ -1,5 +1,5 @@
 extends RefCounted
-# Builds the player's walk sheet from layers: bottoms, tops, faces and hair, each recoloured.
+# Builds the player's walk sheet from bottoms, face, top and hair, each recoloured.
 #
 # The layer files are in art/player/. Each is 4 directions across (down, up, left, right) and
 # 10 choices down, each in 24x48 cells. The five rows are stand, contact A/B, then passing A/B.
@@ -13,8 +13,7 @@ const PRIMARY := {"hair": "hairColor", "tops": "topColor", "bottoms": "bottomCol
 const DIVISOR := [140.0, 185.0, 150.0]                          # brightness that counts as "full colour": main, skin, eyes
 
 const NAMES := {
-	# 20 Nov player art: eight new hairstyles, then the two kept from before. Every face slot now holds the same
-	# shared face, so the character screen no longer offers a face choice (creator.gd).
+	# These indices are stored in saves and referenced by ShopData.OUTFIT_LOOK.
 	"hair": ["Tousled crop", "Side part", "Low ponytail", "Medium bob", "Long loose hair", "Twin braids", "Buzz cut", "Short faux hawk", "Textured coils", "Long waves"],
 	"faces": ["Face", "Face", "Face", "Face", "Face", "Face", "Face", "Face", "Face", "Face"],
 	"tops": ["Crew tee", "Utility vest", "Flight jacket", "Mechanic coveralls", "Striped sweater", "Hoodie", "Expedition coat", "Light armor", "Workshirt", "Circuit suit"],
@@ -23,11 +22,11 @@ const NAMES := {
 
 # The colours offered in the game's character screen.
 const PALETTES := {
-	"hairColor": ["#82482e", "#492835", "#68452f", "#2b1d16", "#111418", "#8c5a2e", "#c98a3d", "#e8c36a", "#b5432e", "#d9d9df", "#5a6fb0", "#7a3f8f", "#3c8f6a", "#e07aa8"],
-	"eyeColor": ["#42613a", "#45643d", "#54b7c4", "#3f6fb3", "#4c8f4a", "#7a5230", "#2e2a2a", "#8a8f99", "#b08a2e", "#8f4fb0"],
+	"hairColor": ["#82482e", "#492835", "#68452f", "#2b1d16", "#111418", "#8c5a2e", "#c98a3d", "#e8c36a", "#b5432e", "#d9d9df", "#5a6fb0", "#7a3f8f", "#3c8f6a", "#e07aa8", "#892c42", "#3a8790"],
+	"eyeColor": ["#42613a", "#45643d", "#54b7c4", "#3f6fb3", "#4c8f4a", "#7a5230", "#2e2a2a", "#8a8f99", "#b08a2e", "#8f4fb0", "#2f8385"],
 	"skinColor": ["#f5b88a", "#ce835e", "#efb583", "#f6d0b0", "#f0c6a0", "#e0a070", "#c68652", "#a5683c", "#7d4a2a", "#59341f"],
-	"topColor": ["#58686a", "#b5603e", "#578d99", "#b5432e", "#3f6fb3", "#4c8f4a", "#d0a030", "#7a3f8f", "#d9d9df", "#30343c", "#c96a2e", "#e07aa8"],
-	"bottomColor": ["#51454b", "#506063", "#657081", "#30343c", "#6b4a2e", "#3f5a8a", "#4a6a4a", "#8a8f99", "#7a2e2e", "#c9b38a"],
+	"topColor": ["#58686a", "#b5603e", "#578d99", "#b5432e", "#3f6fb3", "#4c8f4a", "#d0a030", "#7a3f8f", "#d9d9df", "#30343c", "#c96a2e", "#e07aa8", "#397881"],
+	"bottomColor": ["#51454b", "#506063", "#657081", "#30343c", "#6b4a2e", "#3f5a8a", "#4a6a4a", "#8a8f99", "#7a2e2e", "#c9b38a", "#64434b", "#53546a"],
 }
 
 # The picture choices the character screen offers: the hairstyle and the clothes (the face stays the body's own).
@@ -53,13 +52,13 @@ const WORDS := {
 const STARTER_LOOKS := [
 	{
 		"body": 0, "tops": 2, "bottoms": 1, "faces": 0, "hair": 0,
-		"hairColor": "#82482e", "eyeColor": "#42613a", "topColor": "#58686a",
-		"bottomColor": "#51454b", "skinColor": "#f5b88a",
+		"hairColor": "#82482e", "eyeColor": "#42613a", "topColor": "#397881",
+		"bottomColor": "#64434b", "skinColor": "#f5b88a",
 	},
 	{
 		"body": 1, "tops": 4, "bottoms": 0, "faces": 0, "hair": 2,
-		"hairColor": "#492835", "eyeColor": "#45643d", "topColor": "#b5603e",
-		"bottomColor": "#506063", "skinColor": "#ce835e",
+		"hairColor": "#892c42", "eyeColor": "#2f8385", "topColor": "#b5603e",
+		"bottomColor": "#53546a", "skinColor": "#ce835e",
 	},
 ]
 
@@ -68,6 +67,7 @@ var _mask := {}
 var _art2 := {}      # a second body's layers: none since 24 Nov (everyone uses art/player/)
 var _mask2 := {}
 var _watering_arm_mask: Image
+var _action_front_mask: Image
 const CHOICES := 10
 const FRAME := Vector2i(24, 48)
 const Poses = preload("res://scripts/player_poses.gd")
@@ -82,6 +82,8 @@ func load_layers() -> bool:
 		return false
 	var path := "res://art/player/watering_arm_mask.png"
 	_watering_arm_mask = _image(path) if ResourceLoader.exists(path) else null
+	path = "res://art/player/action_front_mask.png"
+	_action_front_mask = _image(path) if ResourceLoader.exists(path) else null
 	return true
 
 
@@ -217,8 +219,24 @@ func random_look() -> Dictionary:
 	return out
 
 
+# Leave room for highlights on light dyes, and for folds and curls on black.
+# These ramps affect only the new painted fabric and hair, never skin or eyes.
+static func _dye_ramp(dye: Color) -> PackedByteArray:
+	var ramp := PackedByteArray()
+	ramp.resize(768)
+	var lift := maxf(0.0, 68.0 - dye.v * 255.0) * 0.49
+	for channel in 3:
+		var mid := minf(224.0, dye[channel] * 255.0 + lift)
+		var light := minf(mid + lift, (255.0 - mid) * 1.18)
+		for i in 256:
+			var amount := i / DIVISOR[0]
+			var value := mid * amount if amount <= 1.0 else mid + (amount - 1.0) * light
+			ramp[channel * 256 + i] = clampi(roundi(value), 0, 255)
+	return ramp
+
+
 # Recolour a single choice across its directions and walk poses.
-func _tinted(k: String, look: Dictionary) -> Image:
+func _tinted(k: String, look: Dictionary, front_only := false) -> Image:
 	var style_key := "tops" if k == "action_tops" else k
 	var choice: int = look[style_key]
 	var second: bool = int(look.get("body", 0)) == 1 and not _art2.is_empty()
@@ -229,10 +247,13 @@ func _tinted(k: String, look: Dictionary) -> Image:
 	if k == "action_tops" and art_all.get_width() == 4 * FRAME.x * CHOICES:
 		# The four facings for each outfit sit side by side, keeping both atlas dimensions small.
 		region = Rect2i(choice * 4 * FRAME.x, 0, 4 * FRAME.x, art_all.get_height())
+	if front_only:
+		region.size = FRAME
 	var art := art_all.get_region(region)
 	var mask := mask_all.get_region(region)
 	var primary_key: String = PRIMARY[style_key]
 	var targets: Array = [Color.html(look[primary_key]), Color.html(look["skinColor"]), Color.html(look["eyeColor"])]
+	var ramp := _dye_ramp(targets[0]) if style_key != "faces" else PackedByteArray()
 	var px: PackedByteArray = art.get_data()
 	var mk: PackedByteArray = mask.get_data()
 	var i := 0
@@ -247,6 +268,12 @@ func _tinted(k: String, look: Dictionary) -> Image:
 			# A red or green mask with 64 blue keeps the painted hue shifts in its ramp.
 			# Pure masks retain the luminance tint used by older atlas packs.
 			var painted := mk[i + 2] == 64 and kind != 2
+			if painted and kind == 0 and not ramp.is_empty():
+				px[i] = ramp[px[i]]
+				px[i + 1] = ramp[256 + px[i + 1]]
+				px[i + 2] = ramp[512 + px[i + 2]]
+				i += 4
+				continue
 			var lum := 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]
 			var light := Vector3(px[i], px[i + 1], px[i + 2]) if painted else Vector3.ONE * lum
 			px[i] = clampi(roundi(t.r8 * light.x / div), 0, 255)
@@ -254,6 +281,23 @@ func _tinted(k: String, look: Dictionary) -> Image:
 			px[i + 2] = clampi(roundi(t.b8 * light.z / div), 0, 255)
 		i += 4
 	return Image.create_from_data(region.size.x, region.size.y, false, Image.FORMAT_RGBA8, px)
+
+
+# A row of isolated, dyed garment samples. Hair is shown on the player's
+# face. The preview must never change the selected style or a saved look.
+func samples(key: String, look_in: Dictionary) -> ImageTexture:
+	assert(key in CLOTHES)
+	var look := tidy(look_in)
+	var out := Image.create_empty(FRAME.x * CHOICES, FRAME.y, false, Image.FORMAT_RGBA8)
+	var cell := Rect2i(Vector2i.ZERO, FRAME)
+	var face := _tinted("faces", look, true) if key == "hair" else null
+	for i in CHOICES:
+		look[key] = i
+		var at := Vector2i(i * FRAME.x, 0)
+		if face != null:
+			out.blit_rect(face, cell, at)
+		out.blend_rect(_tinted(key, look, true), cell, at)
+	return ImageTexture.create_from_image(out)
 
 
 # Draws part of src onto dst, trimming anything that would fall outside dst.
@@ -296,6 +340,9 @@ func action_sheet(look_in: Dictionary) -> ImageTexture:
 	var rows := tops.get_height() / FRAME.y
 	var water_arms: Image
 	var width := tops.get_width()
+	var front: Image
+	if rows == Poses.COUNT and _action_front_mask != null:
+		front = _action_front_mask.get_region(Rect2i(look.tops * width, 0, width, tops.get_height()))
 	if rows == Poses.COUNT and _watering_arm_mask != null:
 		var height := FRAME.y * Poses.WATER_ROWS.size()
 		var body_index := 1 if look.body == 1 and not _art2.is_empty() else 0
@@ -317,12 +364,16 @@ func action_sheet(look_in: Dictionary) -> ImageTexture:
 			out.blend_rect(faces, head_source, head_at)
 			out.blend_rect(tops, dest, dest.position)
 			out.blend_rect(hair, head_source, head_at)
-			if dir != 1 and water_index < 0:
+			if front == null and dir != 1 and water_index < 0:
 				var high := Rect2i(dest.position, Vector2i(FRAME.x, 20 + head.y))
 				out.blend_rect(tops, high, dest.position)
-		if water_index >= 0:
+		if front == null and water_index >= 0:
 			# Only the camera-side sleeve and hand pass in front of the hair in profile.
 			out.blend_rect(water_arms, Rect2i(0, water_index * FRAME.y, width, FRAME.y), Vector2i(0, row * FRAME.y))
+	if front != null:
+		# A raised far sleeve goes behind the head. Only the near arm and
+		# hand can cross the hair, including on the long styles.
+		out.blit_rect_mask(tops, front, Rect2i(Vector2i.ZERO, tops.get_size()), Vector2i.ZERO)
 	var tex := Poses.ActionSheet.new()
 	tex.set_image(out)
 	if water_arms != null:

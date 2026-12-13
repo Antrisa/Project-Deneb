@@ -50,9 +50,19 @@ var _held_facing := 0
 var _held_length := 0.42
 signal axe_contact
 const CHOP_LENGTH := 0.45
-const CHOP_ENDS := [0.040, 0.100, 0.175, 0.210, 0.238, 0.280, 0.345, 0.385]
-const CHOP_POSES := [Poses.GRIP, Poses.WINDUP, Poses.LIFT, Poses.LIFT, Poses.SWEEP,
-	Poses.STRIKE, Poses.FOLLOW, Poses.RECOIL, Poses.RECOVER]
+# Four deliberate drawings, using the existing axe strip. The tree still
+# receives its hit 238ms into the swing.
+const CHOP_CONTACT := 0.238
+const CHOP_ENDS := [0.085, CHOP_CONTACT, 0.365]
+const CHOP_POSES := [Poses.GRIP, Poses.LIFT, Poses.STRIKE, Poses.RECOVER]
+const CHOP_FRAMES := [0, 3, 5, 8]
+# Grasp points within the four selected 80px woodcutting cells.
+const CHOP_GRIPS := [
+	[Vector2(40, 50), Vector2(37, 36), Vector2(43, 51), Vector2(38, 49)],
+	[Vector2(40, 47), Vector2(42, 34), Vector2(38, 44), Vector2(38, 47)],
+	[Vector2(36, 49), Vector2(44, 34), Vector2(31, 49), Vector2(37, 50)],
+	[Vector2(43, 49), Vector2(35, 34), Vector2(48, 49), Vector2(42, 50)],
+]
 const AXE_SHEETS := {
 	"axe": preload("res://art/woodcutting/axe_swing.png"),
 	"steel_axe": preload("res://art/woodcutting/steel_axe_swing.png"),
@@ -70,6 +80,7 @@ var _weapon_tex := {}          # the Glare's Precursor sword and spear (9 Dec): 
 var _attack_time := 0.0
 var _attack_kind := ""
 var _attack_dir := Vector2.DOWN
+var _attack_facing := 0
 
 const ATTACK_LEN := 0.26
 const HAND := Vector2(0, -11)
@@ -82,7 +93,7 @@ const EAT_DROP := 0.15       # falling into the mouth
 const EAT_CHEW := 0.12       # mouth still open
 const EAT_GULP := 0.30       # mouth shut, a small nod as it goes down
 const EAT_HELD_Y := -31.0    # centre of the food held up between the hands
-const EAT_MOUTH := Vector2i(11, 18)   # top-left art pixel of the open mouth (one body for everyone)
+const EAT_MOUTH := Vector2i(11, 19)
 var eating := false
 var _eat_time := 0.0
 var _eat_food: Sprite2D
@@ -351,7 +362,12 @@ func tool_action(tool_id: String, kind: String, beam_to: Vector2 = Vector2.INF) 
 	var path := "res://art/tools/%s/%s.png" % [tool_id, HELD_VIEWS[_dir]]
 	if not ResourceLoader.exists(path):
 		return false
-	_start_held(load(path), kind, 0.49 if kind == "scythe" else HELD_LEN)
+	if kind == "laser" and _held_kind == kind and _held_time > 0.0 and _held_facing == _dir and _held.texture.resource_path == path:
+		# Mining refreshes the target each tick. Let the initial recoil finish,
+		# then hold steady until the button is released.
+		_held_time = maxf(_held_time, 0.09)
+	else:
+		_start_held(load(path), kind, 0.49 if kind == "scythe" else HELD_LEN)
 	if kind == "laser":
 		var from: Vector2 = _held.position + LASER_EMITTER[_held_facing] * Poses.ART_SCALE
 		_beam.clear_points()
@@ -380,7 +396,7 @@ func _start_held(picture: Texture2D, kind: String, duration: float) -> void:
 	_held.vframes = 1
 	_held.texture = picture
 	if kind == "chop":
-		_held.hframes = CHOP_POSES.size()
+		_held.hframes = picture.get_width() / 80
 		_held.vframes = HELD_VIEWS.size()
 	_held_kind = kind
 	_held_facing = _dir
@@ -416,12 +432,12 @@ func _held_pose() -> int:
 func _animate_held() -> void:
 	if _held_kind == "chop":
 		var frame := _chop_frame()
-		_held.frame_coords = Vector2i(frame, _held_facing)
-		# 80 × 80 tool cells. The player's foot is at (40, 65) in each.
-		_held.position = Vector2(0, -25) * Poses.ART_SCALE
+		_held.frame_coords = Vector2i(CHOP_FRAMES[frame], _held_facing)
+		var grip: Vector2 = CHOP_GRIPS[_held_facing][frame]
+		_held.position = Poses.world_grip(CHOP_POSES[frame], _held_facing) + (Vector2(40, 40) - grip) * Poses.ART_SCALE
 		_held.rotation = 0.0
 		_held.flip_v = false
-		_behind(_held, _held_facing == 1 or frame in [1, 2])
+		_behind(_held, _held_facing == 1)
 		return
 	var t := clampf(1.0 - _held_time / _held_length, 0.0, 1.0)
 	var row := _held_pose()
@@ -488,6 +504,7 @@ func swing(kind: String) -> void:
 	_tell("swing", [kind])
 	_attack_kind = kind
 	_attack_dir = facing()
+	_attack_facing = _dir
 	_attack_time = ATTACK_LEN
 	var spear: bool = kind.ends_with("spear")      # (the Precursor spear stabs like the Zaa'sh one)
 	_weapon.texture = _weapon_tex.get(kind, _spear_tex if spear else _sword_tex)
@@ -517,17 +534,16 @@ func _attack_row() -> int:
 	return Poses.WINDUP if k < 0.25 else (Poses.SWEEP if k < 0.55 else (Poses.FOLLOW if k < 0.8 else Poses.RECOVER))
 
 
-# The spear is thrust out and drawn back; the sword sweeps through an arc. The body leans into it, and
-# the weapon stays in the hand of the pose.
+# The lean is drawn into the shoulders. Leave the planted boots on the ground.
 func _animate_attack() -> void:
 	var k: float = 1.0 - clampf(_attack_time / ATTACK_LEN, 0.0, 1.0)
 	var lean: float = sin(k * PI)
 	var hand: Vector2 = HAND + _attack_dir * 3.0
 	var posed := _action_body.texture != null and _action_body.vframes >= Poses.PREVIOUS_COUNT and not sitting
 	if posed:
-		hand = Poses.world_grip(_attack_row(), _dir, _action_body.vframes) + _attack_dir * lean * 2.0
+		hand = Poses.world_grip(_attack_row(), _attack_facing, _action_body.vframes)
 	if _attack_kind.ends_with("spear"):
-		_weapon.position = hand + _attack_dir * ((lean * 6.0 - 7.0) if posed else (lean * 13.0 - 7.0))
+		_weapon.position = hand if posed else hand + _attack_dir * (lean * 13.0 - 7.0)
 		_weapon.rotation = _attack_dir.angle()
 	else:
 		var sweep: float = lerpf(-1.4, 1.4, k)
@@ -535,7 +551,7 @@ func _animate_attack() -> void:
 			sweep = -sweep
 		_weapon.position = hand
 		_weapon.rotation = _attack_dir.angle() + sweep
-	_sprite.position = Vector2(-8, -30) + _attack_dir * lean * 2.0
+	_sprite.position = Vector2(-8, -30)
 	_refresh_body_pose()
 
 
@@ -563,7 +579,7 @@ func set_carrying(value: bool) -> void:
 
 
 # Plays the eating animation, facing the screen (1.02 s). look is the character-screen choices
-# (scripts/player_maker.gd), used for the body (the mouth sits a pixel higher on body 2). food is the
+# (scripts/player_maker.gd). Food is the
 # item's picture; null uses the ration's.
 # Returns false, changing nothing, if it can't play just now (sitting, carrying, or already eating).
 func play_eating(look: Dictionary, food: Texture2D = null) -> bool:
@@ -676,7 +692,7 @@ func _process(delta: float) -> void:
 	if _held_time > 0.0:
 		var before := _held_time
 		_held_time -= delta
-		var contact_at: float = CHOP_LENGTH - CHOP_ENDS[4]
+		var contact_at: float = CHOP_LENGTH - CHOP_CONTACT
 		if _held_kind == "chop" and before > contact_at and _held_time <= contact_at:
 			axe_contact.emit()
 		_animate_held()
@@ -780,6 +796,7 @@ func _refresh_body_pose() -> void:
 			dir = 0
 	elif can_pose and _attack_time > 0.0 and _action_body.vframes >= Poses.PREVIOUS_COUNT:
 		row = _attack_row()
+		dir = _attack_facing
 	elif can_pose and _aim_time > 0.0 and _action_body.vframes >= Poses.PREVIOUS_COUNT:
 		row = Poses.BRACE                   # the blaster held out (aim_blaster)
 	elif can_pose and carrying:
@@ -807,13 +824,12 @@ func _refresh_body_pose() -> void:
 		var holding := overhead_item != "" and not carrying and not eating and row >= 0 and row <= 4 and _held_time <= 0.0
 		_overhead.visible = holding
 		if holding:
-			var lift := Poses.ART_SCALE if row in [1, 2] else (-Poses.ART_SCALE if row in [3, 4] and dir < 2 else 0.0)
+			var lift := Poses.ART_SCALE if row in [1, 2] else 0.0
 			_overhead.position = Vector2(0.0, EAT_HELD_Y + lift)
 			_overhead.z_index = 0
 	if carrying and _crate != null:
-		# walking toward or away from the camera the body drops a pixel on the contact steps and
-		# rises one on the passing steps (tools/fix_player_walk.py); from the side it only drops
-		var bob := Poses.ART_SCALE if row in [1, 2] else (-Poses.ART_SCALE if row in [3, 4] and dir < 2 else 0.0)
+		# The two contact frames lower the hands by one native pixel.
+		var bob := Poses.ART_SCALE if row in [1, 2] else 0.0
 		_crate.position.x = -8.0
 		_crate.position.y = -42.0 + bob if can_pose else -44.0
 

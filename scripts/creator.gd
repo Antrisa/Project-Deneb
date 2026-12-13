@@ -4,8 +4,7 @@ extends CanvasLayer
 # everyone), a top and a bottom, and the hair,
 # eye, skin and clothes colours, and (24 Nov) the hairstyle again.
 # Shown at the start of a new game, and again from the wardrobe in your apartment.
-#   - Left: you, walking on the spot from the front, back and both sides; under that, for a colour line, the
-#     preset swatches and hue / saturation / lightness sliders (click or drag).
+#   - Left: stand or walk from four sides (Tab) and browse the styles or mix a colour.
 #   - Right: the choices. Click a line's arrows (or Up / Down then Left / Right) to change it. The Name line takes
 #     typing: click it (or press Enter on it) and type; Enter, Tab or a click elsewhere finishes.
 #   - Shuffle (R) picks random clothes and colours; Starter look (Home) puts the gender's own back; Start / Done
@@ -37,6 +36,9 @@ var screen: ShipScreen
 
 var _before := {}            # the look the wardrobe opened with (Esc puts it back)
 var _sheet: Texture2D
+var _walking := true
+var _samples: Texture2D
+var _sample_key := ""
 var _time := 0.0
 var _drag := -1              # the slider being dragged (0 hue, 1 saturation, 2 lightness), -1 none
 var _sliders: Array = []     # [axis, Rect2] of each slider bar as last drawn
@@ -58,6 +60,7 @@ func show_for(start_look: Dictionary, is_first_time: bool) -> void:
 	_before = look.duplicate()
 	first_time = is_first_time
 	row = 0
+	_walking = true
 	_drag = -1
 	# a new crew member starts by typing their name
 	_typing = first_time and str(look.get("name", "")) == ""
@@ -69,6 +72,7 @@ func show_for(start_look: Dictionary, is_first_time: bool) -> void:
 
 func _refresh() -> void:
 	_sheet = maker.sheet(look)
+	_samples = null
 
 
 func _process(delta: float) -> void:
@@ -223,6 +227,8 @@ func handle_input(event: InputEvent) -> void:
 		var key_event := event as InputEventKey
 		if key_event != null and key_event.pressed and not key_event.echo:
 			match key_event.physical_keycode:
+				KEY_TAB:
+					_walking = not _walking
 				KEY_R:
 					_shuffle()
 				KEY_HOME:
@@ -260,6 +266,13 @@ func _click(id: String, at: Vector2, button: int) -> void:
 		"next":
 			row = parts[1].to_int()
 			_change(row, 1)
+		"preview":
+			_walking = parts[1] == "walk"
+			world.sfx("click", 1.2, -6.0)
+		"style":
+			var style_key: String = ROWS[row][0]
+			if style_key in MakerScript.CLOTHES and style_key == parts[1]:
+				_change(row, int(parts[2]) - int(look[style_key]))
 		"swatch":
 			var key := _color_key()
 			if key != "":
@@ -320,10 +333,14 @@ func _paint() -> void:
 	var left := Rect2(12, top, s.page.x - right_w - 34.0, bottom - top)
 	var choices := Rect2(left.end.x + 10.0, top, s.page.x - left.end.x - 22.0, bottom - top)
 	s.panel(left, "crew", "Who are you?" if first_time else "A change of look")
+	s.button("preview/stand", Rect2(left.end.x - 111, top + 2, 49, 17), "Stand", not _walking, "micro")
+	s.button("preview/walk", Rect2(left.end.x - 58, top + 2, 49, 17), "Walk", _walking, "micro")
 	_paint_preview(Rect2(left.position.x + 8, left.position.y + 30, left.size.x - 16, 180))
 	var under := Rect2(left.position.x + 8, left.position.y + 218, left.size.x - 16, left.end.y - left.position.y - 226)
 	if _color_key() != "":
 		_paint_colour(under)
+	elif ROWS[row][0] in MakerScript.CLOTHES:
+		_paint_samples(under, ROWS[row][0])
 	else:
 		_paint_tips(under)
 	s.panel(choices, "skills", "Your look")
@@ -350,7 +367,7 @@ func _paint_preview(r: Rect2) -> void:
 	if _sheet == null:
 		return
 	var rows := WalkCycle.rows(_sheet)
-	var step := WalkCycle.pose(int(_time * 8.0), rows)
+	var step := WalkCycle.pose(int(_time * 8.0), rows) if _walking else 0
 	var fw: float = _sheet.get_width() / 4.0
 	var fh: float = _sheet.get_height() / float(rows)
 	var cell_w: float = r.size.x / 4.0
@@ -362,6 +379,36 @@ func _paint_preview(r: Rect2) -> void:
 		var at: Vector2 = s.snap(Vector2(cx - size.x * 0.5, r.end.y - 20.0 - size.y))
 		s.texture(_sheet, Rect2(at, size), Rect2(d * fw, step * fh, fw, fh))
 		s.text_center(cx, r.end.y - 15.0, names[d], "micro", ShipScreen.SCOPE_TEXT)
+
+
+func _paint_samples(r: Rect2, key: String) -> void:
+	var s := screen
+	if _samples == null or key != _sample_key:
+		_samples = maker.samples(key, look)
+		_sample_key = key
+	var chosen := int(look[key])
+	var label: String = {"hair": "HAIRSTYLES", "tops": "TOPS", "bottoms": "BOTTOMS"}[key]
+	s.text(r.position.x, r.position.y + 2, label, "micro", ShipScreen.MUTED)
+	s.text_right(r.end.x, r.position.y + 2, "%d / %d" % [chosen + 1, MakerScript.CHOICES], "micro", ShipScreen.MUTED)
+	var y_range: Vector2 = {"hair": Vector2(4, 31), "tops": Vector2(21, 16), "bottoms": Vector2(29, 18)}[key]
+	var area := Vector2(16 if key == "bottoms" else 20, y_range.y)
+	var width := r.size.x / MakerScript.CHOICES
+	var height := minf(68.0, r.size.y - 41.0)
+	var hovered := -1
+	for i in MakerScript.CHOICES:
+		var slot := Rect2(r.position.x + width * i + 1, r.position.y + 18, width - 3, height)
+		if s.hovering(slot):
+			hovered = i
+		s.frame(slot, Color("eed1ad") if chosen == i else ShipScreen.FACE_TOP)
+		if chosen == i or hovered == i:
+			s.outline(slot, ShipScreen.ORANGE, 2 if chosen == i else 1)
+		var size := area * s.fit_scale(area, slot.size - Vector2(2, 4))
+		var pos := s.snap(slot.get_center() - size * 0.5)
+		s.texture(_samples, Rect2(pos, size), Rect2(i * 24 + (24 - area.x) * 0.5, y_range.x, area.x, area.y))
+		s.hit("style/%s/%d" % [key, i], slot)
+	var y := r.position.y + height + 23
+	s.text(r.position.x, y, MakerScript.NAMES[key][hovered if hovered >= 0 else chosen], "label", ShipScreen.INK)
+	s.text_right(r.end.x, y, "Tab to switch preview", "micro", ShipScreen.MUTED)
 
 
 func _paint_tips(r: Rect2) -> void:

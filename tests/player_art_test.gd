@@ -44,9 +44,8 @@ func check_body(maker, body: int) -> void:
 						check(occupied(img, x + 8, x + 16, y + wy), "Waist gap in " + description)
 					for ny in range(18, 23):
 						check(occupied(img, x + 7, x + 18, y + ny), "Neck gap in " + description)
-					# the walk's contact steps facing down or up plant a foot a pixel lower (25 Nov, tools/player_walk_swing.py)
-					var planted := dir < 2 and (pose == 1 or pose == 2)
-					check((planted or not occupied(img, x, x + 24, y + 46)) and not occupied(img, x, x + 24, y + 47), "Foot margin in " + description)
+					check(occupied(img, x, x + 24, y + 45), "No planted foot in " + description)
+					check(not occupied(img, x, x + 24, y + 46) and not occupied(img, x, x + 24, y + 47), "Foot margin in " + description)
 	for style in 10:
 		for k in ["tops", "bottoms"]:
 			look[k] = style
@@ -127,6 +126,26 @@ func run() -> void:
 	var colour := Color.html(creator.look.hairColor)
 	check(absf(colour.h - 0.65) < 0.01 and absf(colour.s - 0.8) < 0.01 and absf(colour.v - 0.9) < 0.01, "Creator HSV sliders")
 	check(maker.tidy(creator.look).hairColor == creator.look.hairColor, "Saving a custom colour")
+	var keep: Dictionary = creator.look.duplicate()
+	creator._click("preview/stand", Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	check(not creator._walking and creator.look == keep, "Inspecting a look at rest")
+	creator._click("preview/walk", Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	check(creator._walking and creator.look == keep, "Resuming the walk")
+	for key in Maker.CLOTHES:
+		var samples: ImageTexture = maker.samples(key, creator.look)
+		check(creator.look == keep, "Browsing leaves existing choices alone")
+		var seen := []
+		for i in Maker.CHOICES:
+			var sample := samples.get_image().get_region(Rect2i(i * 24, 0, 24, 48))
+			check(not sample.is_invisible() and not seen.has(sample.get_data()), "%s sample %d is distinct" % [key, i])
+			seen.append(sample.get_data())
+		for i in creator.ROWS.size():
+			if creator.ROWS[i][0] == key:
+				creator.row = i
+		creator._click("style/%s/9" % key, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+		check(creator.look[key] == 9, "Click a " + key + " sample")
+		creator._click("style/%s/%d" % [key,keep[key]], Vector2.ZERO, MOUSE_BUTTON_LEFT)
+		check(creator.look == keep, "Only the selected style changes")
 	creator.free()
 	var kinds := {}
 	for message in failures:

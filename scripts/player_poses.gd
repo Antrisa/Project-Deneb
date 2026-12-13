@@ -20,12 +20,12 @@ const LEGACY_ROWS := [0, 1, 2, 3, 4, 5, 6, 7, 7, 6, 7, 7, 7, 0, 5, 5, 5]
 const HEAD := [
 	[Vector2i(0, 0), Vector2i(0, 0), Vector2i(0, 0)], # grip
 	[Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, -1)], # lift
-	[Vector2i(1, 3), Vector2i(-1, 1), Vector2i(2, 2)], # strike
+	[Vector2i(1, 2), Vector2i(-1, 1), Vector2i(1, 2)], # strike
 	[Vector2i(0, 0), Vector2i(0, 0), Vector2i(0, 0)], # pour
-	[Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-2, 0)], # windup
+	[Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 0)], # windup
 	[Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, 1)], # sweep
-	[Vector2i(2, 1), Vector2i(-2, 1), Vector2i(2, 1)], # follow
-	[Vector2i(0, 3), Vector2i(0, 2), Vector2i(2, 3)], # reach
+	[Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, 1)], # follow
+	[Vector2i(0, 2), Vector2i(0, 2), Vector2i(1, 2)], # reach
 	[Vector2i(0, -1), Vector2i(0, -1), Vector2i(0, -1)], # show_item
 	[Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 0)], # brace
 	[Vector2i(-1, 1), Vector2i(0, 1), Vector2i(-1, 1)], # recoil
@@ -38,24 +38,29 @@ const HEAD := [
 # The actual contact pixel on the primary hand, facing south, north or east.
 const PALM := [
 	[Vector2i(14, 29), Vector2i(13, 26), Vector2i(17, 28)], # grip
-	[Vector2i(10, 14), Vector2i(14, 12), Vector2i(10, 13)], # lift
+	[Vector2i(6, 14), Vector2i(17, 12), Vector2i(9, 13)], # lift
 	[Vector2i(14, 33), Vector2i(12, 23), Vector2i(21, 31)], # strike
-	[Vector2i(17, 23), Vector2i(4, 22), Vector2i(21, 21)], # pour
+	[Vector2i(18, 28), Vector2i(4, 22), Vector2i(21, 21)], # pour
 	[Vector2i(6, 21), Vector2i(17, 21), Vector2i(6, 18)], # windup
 	[Vector2i(15, 28), Vector2i(8, 25), Vector2i(18, 26)], # sweep
 	[Vector2i(19, 30), Vector2i(4, 26), Vector2i(21, 29)], # follow
 	[Vector2i(14, 36), Vector2i(13, 31), Vector2i(20, 35)], # reach
 	[Vector2i(15, 4), Vector2i(14, 4), Vector2i(16, 4)], # show_item
-	[Vector2i(14, 28), Vector2i(12, 23), Vector2i(19, 26)], # brace
-	[Vector2i(13, 27), Vector2i(12, 26), Vector2i(16, 26)], # recoil
+	[Vector2i(14, 29), Vector2i(12, 23), Vector2i(20, 28)], # brace
+	[Vector2i(13, 28), Vector2i(12, 26), Vector2i(18, 27)], # recoil
 	[Vector2i(13, 30), Vector2i(12, 26), Vector2i(16, 30)], # recover
-	[Vector2i(16, 27), Vector2i(6, 26), Vector2i(18, 26)], # gather the can
-	[Vector2i(16, 23), Vector2i(5, 23), Vector2i(19, 22)], # raise the can
-	[Vector2i(16, 20), Vector2i(4, 20), Vector2i(20, 18)], # hold the can forward
+	[Vector2i(17, 30), Vector2i(6, 26), Vector2i(18, 26)], # gather the can
+	[Vector2i(17, 28), Vector2i(5, 23), Vector2i(19, 23)], # raise the can
+	[Vector2i(17, 26), Vector2i(4, 20), Vector2i(20, 20)], # hold the can forward
 ]
 
-# The preceding 17-row atlas used a waist-height pour. Its other native grips match.
-const PREVIOUS_POUR_PALM := [Vector2i(15, 27), Vector2i(13, 23), Vector2i(20, 27)]
+# Earlier models used a two-handed central lift and a waist-height pour.
+const PREVIOUS_GRIPS := {
+	LIFT: [Vector2i(10, 14), Vector2i(14, 12), Vector2i(10, 13)],
+	POUR: [Vector2i(15, 27), Vector2i(13, 23), Vector2i(20, 27)],
+	BRACE: [Vector2i(14, 28), Vector2i(12, 23), Vector2i(19, 26)],
+	RECOIL: [Vector2i(13, 27), Vector2i(12, 26), Vector2i(16, 26)],
+}
 
 # Rear handle attachment and nozzle in the tier textures, relative to the native (48,48) centre.
 const CAN_RIM: Array[Vector2] = [Vector2(4, 2), Vector2(4, 2), Vector2(6, 8), Vector2(-6, 8)]
@@ -71,7 +76,9 @@ static func head_offset(row: int, facing: int, _rows: int = COUNT) -> Vector2i:
 
 
 static func hand(row: int, facing: int, rows: int = COUNT) -> Vector2i:
-	var grips: Array = PREVIOUS_POUR_PALM if row == POUR and rows == PREVIOUS_COUNT else PALM[row - GRIP]
+	var grips: Array = PALM[row - GRIP]
+	if rows == PREVIOUS_COUNT:
+		grips = PREVIOUS_GRIPS.get(row, grips)
 	var v: Vector2i = grips[mini(facing, 2)]
 	return Vector2i(SIZE.x - 1 - v.x, v.y) if facing == 2 else v
 

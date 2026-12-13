@@ -68,6 +68,9 @@ func test() -> void:
 	s.title.open = false
 	s.creator.open = false
 	s.creator.visible = false
+	# This is an existing farmer using the wardrobe. A first-time look would
+	# start the prologue during this test and quit halfway through the fade.
+	s.creator.first_time = false
 	s.welcomed = true
 	s.me.sleeping = false
 
@@ -118,6 +121,31 @@ func test() -> void:
 	check(int(s.appearance["tops"]) == chosen_top, "Your chosen top is kept underneath")
 	s.shops.set_wearing({})
 	check(int(s.shown_look(s.worn_look())["tops"]) == chosen_top, "Taking it off shows your own top again")
+
+	var personal: Dictionary = s.maker.defaults(1)
+	personal.merge({"hair": 9, "tops": 5, "bottoms": 4, "hairColor": "#152735", "topColor": "#b7892e"}, true)
+	s.set_appearance(personal)
+	var chosen: Dictionary = s.appearance.duplicate()
+	var walk: PackedByteArray = s.player._sprite.texture.get_image().get_data()
+	var action: PackedByteArray = s.player._action_body.texture.get_image().get_data()
+	for item in ShopData.OUTFIT_LOOK:
+		var fit: Array = ShopData.OUTFIT_LOOK[item]
+		s._give(item, 1)
+		s.shops.set_wearing({"outfit": item})
+		s.refresh_worn_look()
+		var expected := chosen.duplicate()
+		expected.merge({"tops": int(fit[0]), "topColor": str(fit[1])}, true)
+		check(s.shown_look(s.worn_look()) == expected, item + " only overrides the top and its dye")
+		check(s.player._sprite.texture.get_image().get_data() == s.maker.sheet(expected).get_image().get_data(), item + " walk")
+		check(s.player._action_body.texture.get_image().get_data() == s.maker.action_sheet(expected).get_image().get_data(), item + " actions")
+		s._save_game()
+		var cfg := ConfigFile.new()
+		check(cfg.load(file) == OK and s.maker.tidy(cfg.get_value("game", "appearance", {})) == chosen, item + " preserves the saved look")
+		s.shops.set_wearing({})
+		s.refresh_worn_look()
+		check(s.player._sprite.texture.get_image().get_data() == walk, item + " restores the chosen walk")
+		check(s.player._action_body.texture.get_image().get_data() == action, item + " restores the chosen actions")
+	check(not s.cutscene.running, "Changing outfits cannot start a cutscene")
 
 	# --- the dehydrator, and silver crops in the machines
 	s._go_to("agri", Vector2i(55, 57), false)
