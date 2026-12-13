@@ -8,11 +8,11 @@ Added 11 Dec. Z asked for days off at Everlight in the style of Ginger Island. B
 - **Who:** each day, every resident who has that day off (`NpcData.DAYS_OFF`) has a 50% chance to go. At most 3 go on one day. The roll is seeded by the day number, so a reload or a co-op partner sees the same people.
 - **Never:** on a festival day; before a newcomer has settled in; once married (a spouse keeps their own married days); Ooma; anyone already away that day (Artie's Fridays, Zaas's Sundays).
 - **Their day:**
-  - They keep their own morning up to 08:30, then wait at Gate 2.
+  - They start walking to Gate 2 at 07:30. Residents with an early morning stop fit it in before the walk.
   - At 09:00 they are on Everlight's apron. They spend the morning at a favourite spot and have lunch at Moro's stream bar at 12:30.
   - The afternoon and late afternoon go to two more favourite spots.
   - Supper at 18:30 is at the campfire's two spare seats, or on the green when those are taken.
-  - They are back on the apron at 20:30, at Gate 2 at 21:00, and home at 21:30 for the rest of their own evening and bed.
+  - They head for the apron at 20:30. They land at Gate 2 at 21:00 and walk home at 21:05. The longest walk takes about 80 game minutes, so visitors with an early bedtime can stay up until 22:30.
 - **Favourites** (`TidelightVisits.FAVOURITES`): Tobbin and Job go to Okko's saw shed, Rusk to someone else's bar, and Evarra to the allotments. Tar'Besh, Tikka, Freya and Garrick go to the old beacon, Sesska to Flower Hill, and so on.
 - **Talk:** while they're at Everlight on a day out, each has two lines of their own (`TidelightVisits.TALK`), mixed with the existing Everlight area talk.
 

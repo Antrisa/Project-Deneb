@@ -22,7 +22,7 @@ const MAX_A_DAY := 3
 const CHANCE := 0.5                 # each resident with the day off, on any one day
 
 # Times (minutes after midnight).
-const LEAVE := 510                  # 08:30 at Gate 2
+const LEAVE := 450                  # set off at 07:30 for the 09:00 shuttle
 const LAND := 540                   # 09:00 on Everlight's apron
 const MORNING := 555
 const LUNCH := 750                  # 12:30, Moro's stream bar
@@ -31,7 +31,7 @@ const LATE := 1020                  # 17:00
 const SUPPER := 1110                # 18:30, the fire
 const BACK := 1230                  # 20:30, on the apron
 const GATE_BACK := 1260             # 21:00, Gate 2
-const HOME := 1290                  # 21:30, home for the rest of the evening
+const HOME := 1265                  # start walking home five minutes after landing
 
 # Station side: where they wait at Gate 2 in the Spaceport District (the station's map is not being redone).
 # The villagers' shuttle days use 23-26, 29-31 at the same gate.
@@ -150,11 +150,13 @@ static func plan(who: String, base: Array, group: Array) -> Array:
 	if me < 0:
 		return []
 	var stops: Array = []
-	for s in base:
-		if int(s[0]) < LEAVE:
-			stops.append(s)
+	# A launch from the far end of the station takes up to 360 tiles of
+	# walking (80 game minutes). Have breakfast earlier on a shuttle day.
+	if not base.is_empty() and int(base[0][0]) < 510:
+		var morning: Array = base[0].duplicate()
+		morning[0] = mini(int(morning[0]), LEAVE - 50)
+		stops.append(morning)
 	var gate: Array = GATE[me % GATE.size()]
-	var used := {}                     # spot name -> places taken in each part of the day, for the ones before me
 	var wait: Array = _place("apron", me)
 	stops.append([LEAVE, "west", int(gate[0]), int(gate[1]), 26, "r", "idle", -1])
 	stops.append([LAND, wait[0], wait[1], wait[2], 26, wait[3], "idle", -1])
@@ -178,24 +180,24 @@ static func plan(who: String, base: Array, group: Array) -> Array:
 	var back: Array = _place("apron", me)
 	stops.append([BACK, back[0], back[1], back[2], 26, "d", "idle", -1])
 	stops.append([GATE_BACK, "west", int(gate[0]), int(gate[1]), 26, "l", "idle", -1])
-	# the rest of their evening at home: their own evening stops, and if those don't start straight away, the
-	# last place at home they'd have sat before bed
-	var later: Array = []
-	var home_idle: Array = []
-	var sleep_area := ""
+	# Keep one home stop. Repeating it at its usual start time can reset a
+	# traveller halfway through their route. Some days off have no evening
+	# stop at home, so use that resident's usual chair on those days.
+	var bed: Array = []
 	for s in base:
 		if str(s[6]) == "sleep":
-			sleep_area = str(s[1])
-	for s in base:
-		if int(s[0]) >= HOME:
-			later.append(s)
-		if str(s[1]) == sleep_area and str(s[6]) == "idle":
-			home_idle = s
-	if not home_idle.is_empty() and (later.is_empty() or int(later[0][0]) > HOME + 15):
-		var h: Array = home_idle.duplicate()
-		h[0] = HOME
-		stops.append(h)
-	stops.append_array(later)
+			bed = s.duplicate()
+	if not bed.is_empty():
+		var chair: Array = []
+		for route in [MapData.SCHEDULES.get(who, []), base]:
+			for s in route:
+				if str(s[1]) == str(bed[1]) and str(s[6]) == "idle":
+					chair = s.duplicate()
+		if not chair.is_empty():
+			chair[0] = HOME
+			stops.append(chair)
+			bed[0] = maxi(int(bed[0]), HOME + 85)
+		stops.append(bed)
 	return stops
 
 

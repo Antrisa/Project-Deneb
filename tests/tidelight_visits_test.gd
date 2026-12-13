@@ -64,6 +64,7 @@ func spots() -> void:
 func run() -> void:
 	spots()
 	var world = load("res://main.tscn").instantiate()
+	world.save_path = "user://visits_%s.cfg" % Time.get_ticks_usec()
 	root.add_child(world)
 	await process_frame
 	world.set_process(false)
@@ -132,9 +133,9 @@ func run() -> void:
 	for r in people:
 		check(at_everlight.has(r.who), r.who + " spends the day at Everlight")
 		for e in r.schedule:
-			if Visits.MORNING <= int(e[0]) and int(e[0]) <= Visits.SUPPER:
+			if Visits.LEAVE <= int(e[0]) and int(e[0]) <= Visits.HOME:
 				check(reached.has("%s@%d" % [r.who, int(e[0])]), "%s settles at %s %s at %s" % [r.who, e[1], str(Vector2i(int(e[2]), int(e[3]))), clock(float(e[0]))])
-		check(bool(home.get(r.who, false)), r.who + " is home by 22:00")
+		check(bool(home.get(r.who, false)), r.who + " has left Gate 2 for home by 22:00")
 	if failures.is_empty():
 		print("tidelight_visits_test: ok")
 		quit(0)

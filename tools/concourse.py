@@ -482,10 +482,12 @@ def rebuild(g):
     for p in g['PEOPLE']:
         if p[1]=='main':p[2],p[3]=122,89;reserved.add((122,89))
     outdoor={'Bram':(140,87),'Sesska':(128,71),'Tobbin':(102,119),'Tikka':(80,127),'Ooma':(120,108)}
+    # Start Zaas's observatory stop as lunch ends. Otherwise the inserted
+    # visit sends Zaas 350 tiles back to the mine for a 15-minute gap.
     visits=[('Evarra',840,900,108,74,'u','garden'),('Merrow',930,990,107,78,'u','garden'),
             ('Owen',840,930,121,112,'r','chess'),("Tar'Besh",840,930,124,112,'l','chess'),
             ('Kit',930,1020,124,114,'d','hologame'),('Pip',930,1020,124,117,'u','hologame'),
-            ('Zaas',840,930,51,79,'l','observe'),('Quill',930,990,54,85,'l','read'),
+            ('Zaas',825,930,51,79,'l','observe'),('Quill',930,990,54,85,'l','read'),
             ('Saffi',780,840,140,90,'u','browse')]
     for who,start,end,x,y,facing,act in visits:
         rows=g['SCHEDULES'][who]

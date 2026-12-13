@@ -3876,18 +3876,30 @@ def _on_everlight(a):
 
 LONGEST_WALK = ["", 0]
 for who, rows in every_day():
+    distances = []
     for i, e in enumerate(rows):
         prev = rows[i - 1]
         if _on_everlight(prev[1]) != _on_everlight(e[1]):
             steps = 0                   # the shuttle between Everlight and the station (30 Nov): no walk to time
         else:
             steps = walk_length((prev[1], prev[2], prev[3]), (e[1], e[2], e[3]))
+        distances.append(steps)
         if steps > LONGEST_WALK[1]:
             LONGEST_WALK = [who, steps]
         if e[6] == "eat" and i > 0:
             e[0] = max(prev[0] + 5, e[0] - max(0, int(steps / TILES_PER_MINUTE - 25 + 0.99)))
         if os.environ.get("SHOW_WALKS"):
             print("  %-9s to stop %d (%s): %4d tiles, %3d minutes, sets off %02d:%02d" % (who, i, e[6], steps, steps / TILES_PER_MINUTE, e[0] // 60, e[0] % 60))
+    # Entries are departure times. Work back from bedtime and shuttle
+    # landings so even a long trip has time to finish before the next one.
+    # Five minutes allow for individual routes and a pause at the stop.
+    for i in range(len(rows) - 2, -1, -1):
+        if not distances[i] or 'warden' in (rows[i - 1][1], rows[i][1]):
+            continue  # no walk, or the ward-lamp shortcut timed in everlight.py
+        latest = rows[i + 1][0] - math.ceil(distances[i] / TILES_PER_MINUTE) - 5
+        if rows[i][0] > latest:
+            rows[i][0] = latest - latest % 5
+    assert all(a[0] < b[0] for a, b in zip(rows, rows[1:])), ("schedule out of order", who, rows)
 print("longest walk between two stops: %s, %d tiles (%d minutes)" % (LONGEST_WALK[0], LONGEST_WALK[1], LONGEST_WALK[1] / TILES_PER_MINUTE))
 NEAR = ((1, 0), (-1, 0), (0, 1), (0, -1), (0, 2), (0, -2))
 for (name, a, x, y, r) in PEOPLE:
