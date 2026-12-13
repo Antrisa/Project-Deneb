@@ -52,6 +52,16 @@ func setup(e: Array, facade: Array = []) -> void:
 				and String(srows[sy + k][sx - 1]) in "#WzZwMN78" and String(srows[sy + k][sx + 1]) in "#WzZwMN78":
 			k += 1
 		s_drop = 16.0 * k
+		# A door at the end of a short stretch of wall face (the library, Sesska's, the two residences) sat hard
+		# against the roof block beside it, so it looked pushed into the wall (Zachary, 13 Dec). Nudge the frame
+		# up to half a tile toward the middle of that stretch; the doorway's tile and path stay where they are.
+		var face: String = String(srows[sy - 1]) if sy > 0 else ""
+		if s_drop == 0.0 and sx < face.length() and String(face[sx]) in "WzZwMN78":
+			var a := sx; var b := sx
+			while a > 0 and String(face[a - 1]) in "WzZwMN78": a -= 1
+			while b + 1 < face.length() and String(face[b + 1]) in "WzZwMN78": b += 1
+			if b - a + 1 <= 6:
+				position.x += clampf((a + b + 1) * 8.0 - (sx * 16.0 + 8.0), -8.0, 8.0)
 	kind = "lift" if destination in ["top","eng"] or "lift" in title.to_lower() else "shop"
 	if not facade.is_empty():
 		kind = facade[6]
