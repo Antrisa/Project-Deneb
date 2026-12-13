@@ -81,72 +81,47 @@ static func hex_paver(x: int,y: int,preview_variant: int=-1) -> Color:
 	if variant==2 and absf(local.x-mark_x)<2.0 and absf(local.y-mark_y)<0.55:return base.darkened(0.085)
 	if noise_at(x,y)>98:return base.lightened(0.025)
 	return base
-static func weights(rows: Array,px: float,py: float) -> Vector3:
-	var gx: float=px/16.0-0.5
-	var gy: float=py/16.0-0.5
-	var tx:=floori(gx);var ty:=floori(gy)
-	var fx: float=smoothstep(0.0,1.0,gx-tx)
-	var fy: float=smoothstep(0.0,1.0,gy-ty)
-	var result:=Vector3.ZERO
-	for dy in range(2):
-		for dx in range(2):
-			if ty+dy<0 or ty+dy>=rows.size() or tx+dx<0 or tx+dx>=rows[ty+dy].length():continue
-			var c: String=rows[ty+dy][tx+dx]
-			var w: float=(fx if dx else 1-fx)*(fy if dy else 1-fy)
-			if c=="p":result.x+=w
-			elif c=="h":result.y+=w
-			elif c=="u":result.z+=w
-	return result
-# How far inside a court a point is, in tiles (negative: outside). side 1.0 is the garden, north-north-west of
-# the fountain; -1.0 the games court, south-south-east. tools/concourse.py uses the same numbers for the tiles.
-static func court_inset(point: Vector2,side: float) -> float:
-	var d: Vector2=(point-Vector2(115.5,95.5))*side
-	var r: float=d.length()
-	return minf(minf(r-14.0,24.5-r),minf(-d.x-3.25,(d.x-d.y)*0.70710678-3.25))
-static func sample(rows: Array,x: int,y: int,ch: String) -> Color:
-	var delta:=Vector2(x+1-1848,y+1-1528)
-	var radius: float=delta.length()
-	# eight-sided hub round the fountain (29 Nov), as tools/bake_floor.py
-	var octr: float=maxf(maxf(absf(delta.x),absf(delta.y)),(absf(delta.x)+absf(delta.y))*0.70710678)
-	var spoke: float=minf(minf(absf(delta.x),absf(delta.y)),minf(absf(delta.x-delta.y),absf(delta.x+delta.y))*0.70710678)
-	var route: float=minf(spoke,absf(octr-152)+20) if radius<480 else spoke
-	var kind:=2 if ch=="a" or radius>490 else 0
-	var w:=weights(rows,x+1,y+1)
-	# The garden and games courts are wedges of the plaza: two arcs round the fountain, two sides parallel to the spokes.
-	var point:=Vector2(x+1,y+1)/16.0
-	var court: float=maxf(court_inset(point,1.0),court_inset(point,-1.0))
-	w.y=1.0 if court_inset(point,1.0)>0.0 else 0.0
-	if court_inset(point,-1.0)>0.0:w.z=1.0
-	elif point.x>70.0:w.z=0.0          # (the observation bay, further west, keeps its own floor)
-	var pocket: float=maxf(w.x,maxf(w.y,w.z))
-	if pocket>0.5:kind=3 if w.x==pocket else 4 if w.y==pocket else 5
-	# Continuous eight-spoke layout and an eight-sided fountain circuit, clipped to walkable ground.
-	var on_route: bool=octr<174 or (route<40 and (radius<480 or ch in [".","a"]))
-	# The corner forecourts (squares 13 tiles across on the diagonals) are paved like the walks.
-	var fore: float=-1.0
-	for c in [Vector2(80.5,60.5),Vector2(150.5,60.5),Vector2(80.5,130.5),Vector2(150.5,130.5)]:
-		var inset: float=minf(6.5-absf(point.x-c.x),6.5-absf(point.y-c.y))
-		if not (c.x>115.5 and c.y<95.5):      # outer corner rounded, except the mess hall's
-			var q:=Vector2((point.x-c.x)*signf(c.x-115.5),(point.y-c.y)*signf(c.y-95.5))
-			if q.x>1.0 and q.y>1.0:inset=minf(inset,5.5-(q-Vector2(1,1)).length())
-		fore=maxf(fore,inset)
-	if fore>0.0:on_route=true
-	if on_route:kind=1
-	var color:=swatch(kind,x,y)
-	if on_route and route>36 and octr>=170 and fore<=0.0:
-		color=Color("a99579") if route>38 else Color("f1dfbc")
-	# A softly rounded border on garden / recreation / patio blends. Paths cut clear openings.
-	if w.x>0.39 and w.x<0.61 and route>44:
-		color=Color("928d7a") if pocket<0.49 else Color("e6d6b6")
-	# A thin inlaid border round each court: one dark pixel, one pale pixel. No raised curb, no end caps.
-	if court>0.0 and court<0.125:
-		color=Color("8f8a78") if court<0.0625 else Color("e6d6b6")
-	if fore>0.0 and fore<0.125 and route>40:
-		color=Color("a99579") if fore<0.0625 else Color("f1dfbc")
-	# Brass direction studs are spaced far apart; no repeated stripes across the route.
-	if on_route and route<3 and int(radius)%96<4 and radius>175:
-		color=Color("c7ad70")
-	return color
+# The normal floor is baked at 24 px per tile by bake_floor.py. If it
+# is missing, use the same terrace labels, square landings and stepped
+# fountain surround on the native 16 px grid.
+static func _surface(rows: Array, x: int, y: int) -> int:
+	var tx := x >> 4
+	var ty := y >> 4
+	if ty < 0 or ty >= rows.size() or tx < 0 or tx >= rows[ty].length():
+		return -1
+	var ch: String = rows[ty][tx]
+	if ch in "#Wz~":
+		return -1
+	var dx := absi(tx - 115)
+	var dy := absi(ty - 95)
+	if mini(dx,dy) <= 2 or ch == "p" or (maxi(dx,dy) <= 10 and mini(dx,dy) <= 8):
+		return 1
+	if absi(dx-35) <= 6 and absi(dy-35) <= 6:
+		return 1
+	var rx := absf(x+0.5-1848)
+	var ry := absf(y+0.5-1528)
+	if absf(rx-ry) < 56.0 and rx < 560.0:
+		return 1
+	if ch == "h":
+		return 4
+	if ch == "u":
+		return 5
+	return 2 if ch == "a" or maxi(dx,dy) > 30 or dx+dy > 43 else 0
+
+
+static func sample(rows: Array, x: int, y: int, _ch: String) -> Color:
+	var kind := _surface(rows,x,y)
+	if kind < 0:
+		return Color.TRANSPARENT
+	if kind in [1,4,5]:
+		# No trim under a wall or across a join to the same material.
+		for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var other := _surface(rows,x+offset.x,y+offset.y)
+			if other >= 0 and other != kind:
+				return Color("a99579") if kind == 1 else Color("8f8a78") if kind == 4 else Color("548792")
+	return swatch(kind,x,y)
+
+
 static func bake(rows: Array) -> Image:
 	var img:=Image.create(rows[0].length()*16,rows.size()*16,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)

@@ -3,34 +3,22 @@ import math
 from collections import deque
 
 R_OUT=57            # outer edge of the station shell (was 61: four tiles less plain roof)
-# The garden and games courts are wedges of the plaza: two arcs round the fountain and two sides
-# parallel to the spokes. scripts/lunar_paving.gd uses the same numbers to draw them.
-COURT_R1,COURT_R2,COURT_MARGIN=14.0,24.5,3.25
+# Garden and games are terraces of whole tiles. Inclusive coordinates
+# for each row band, mirrored across the fountain for the games tables.
+COURT_STEPS = [(104,72,111,74), (102,75,111,76), (103,77,111,78),
+               (105,79,111,80), (107,81,111,82)]
 # The four big facilities sit in round pods that bulge out of the shell on the diagonals, so their
 # buildings have room. In front of each is a square forecourt 13 tiles across, centred on the diagonal
 # walk, which runs straight into its inner corner. tools/bake_floor.py paves them with the same numbers.
 POD_DIST,POD_R=56.0,14.0
 POD_R_I=14
 FORECOURT_OFF,FORECOURT_HALF=35,6
-# The outer corner of each forecourt (the one furthest from the fountain) is rounded, except the mess
-# hall's, which Zachary wanted to keep square. tools/bake_floor.py and lunar_paving.gd use the same numbers.
-FORECOURT_ROUND=5.5
-def forecourt_inset(px,py,fx,fy,rounded):
-    """How far inside a forecourt a point is, in tiles. fx,fy is the square's centre."""
-    qx,qy=(px-fx)*(1 if fx>115.5 else -1),(py-fy)*(1 if fy>95.5 else -1)   # positive: away from the fountain
-    h=FORECOURT_HALF+0.5
-    inset=min(h-abs(px-fx),h-abs(py-fy))
-    c=h-FORECOURT_ROUND
-    if rounded and qx>c and qy>c:inset=min(inset,FORECOURT_ROUND-math.hypot(qx-c,qy-c))
-    return inset
 def in_pod(x,y):
     return any(math.hypot(x-(115+sx*POD_DIST/math.sqrt(2)),y-(95+sy*POD_DIST/math.sqrt(2)))<=POD_R for sx in (-1,1) for sy in (-1,1))
-def court_inset(px,py,sign):
-    """How far inside a court a point is, in tiles (negative: outside). sign 1 is the garden
-    (north-north-west of the fountain), -1 the games court (south-south-east)."""
-    dx,dy=(px-115.5)*sign,(py-95.5)*sign
-    r=math.hypot(dx,dy)
-    return min(r-COURT_R1,COURT_R2-r,-dx-COURT_MARGIN,(dx-dy)/math.sqrt(2)-COURT_MARGIN)
+def court_tile(x,y,side):
+    if side < 0:
+        x,y=230-x,190-y
+    return any(left<=x<=right and top<=y<=bottom for left,top,right,bottom in COURT_STEPS)
 
 def rebuild(g):
     A,Area=g['A'],g['Area'];old=A['main'];cx,cy=115,95
@@ -102,13 +90,13 @@ def rebuild(g):
     offsets={'S':(0,1),'N':(0,-1),'W':(-1,0),'E':(1,0)}
     for key,title,x,y,facing,w,h,kind in shops+homes:
         ix,iy=offsets[facing]
-        # Soft-edged forecourt meets the diagonal spoke, with no raised perimeter curb.
+        # The level forecourt meets the diagonal spoke, with no raised perimeter curb.
         if kind=='major':
             # Square forecourt: the door is in the middle of its outer side.
             fy=y+iy*Hf
             for yy in range(fy-Hf,fy+Hf+1):
                 for xx in range(x-Hf,x+Hf+1):
-                    if m.floor[yy][xx]!='.' and forecourt_inset(xx+.5,yy+.5,x+.5,fy+.5,key!='mess')>0:floor(xx,yy,'a')
+                    if m.floor[yy][xx]!='.':floor(xx,yy,'a')
         if facing in ('S','N'):
             x0,x1=x-w//2,x+w//2;y0,y1=(y-h+1,y) if facing=='S' else (y,y+h-1)
         else:
@@ -221,12 +209,12 @@ def rebuild(g):
     for yy in range(cy-2,cy+3):
         for xx in range(cx-3,cx+4):
             if ((xx-cx)/3.6)**2+((yy-cy)/2.6)**2<=1:m.obj[yy][xx]='x'
-    # Garden and games courts: clean wedges of the plaza (see court_inset above).
+    # Keep the two tiled terraces off the main walks.
     for yy in range(cy-30,cy+31):
         for xx in range(cx-30,cx+31):
             if m.floor[yy][xx]=='i':
-                if court_inset(xx+.5,yy+.5,1)>0:floor(xx,yy,'h')
-                elif court_inset(xx+.5,yy+.5,-1)>0:floor(xx,yy,'u')
+                if court_tile(xx,yy,1):floor(xx,yy,'h')
+                elif court_tile(xx,yy,-1):floor(xx,yy,'u')
     # Garden: two flower beds, benches that look at them, the watering station and the book exchange.
     # Garden (spaced out after Zachary's 17 Nov play test: beds and seats were overlapping)
     prop('flowers',106,76,'Community planting bed','garden','Water flowers')
@@ -391,7 +379,7 @@ def rebuild(g):
     near_spot('garden_tools',110.0,77.0,'Garden tool rack','inspect','Inspect',reach=3,ok=garden_ok)
     near_spot('bird_bath',104.0,79.0,'Bird bath','inspect','Inspect',reach=3,ok=garden_ok)
     near_spot('scoreboard',128.0,111.0,'Games scoreboard','inspect','Inspect',reach=3,ok=games_ok)
-    near_spot('arcade',127.5,118.5,'Arcade cabinet','inspect','Inspect',reach=3,ok=games_ok)
+    near_spot('arcade',126.5,116.5,'Arcade cabinet','inspect','Inspect',reach=3,ok=games_ok)
     # Observation bay projects OUTWARD through the perimeter; no route to vacuum.
     outline=[(44,76),(48,72),(56,72),(61,77),(61,86),(56,90),(48,90),(44,86)]
     def inside(px,py):

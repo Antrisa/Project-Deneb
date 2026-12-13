@@ -142,26 +142,79 @@ class Baker:
         return out
 
 
-def court_inset(px, py, side):
-    dx = (px - 115.5) * side; dy = (py - 95.5) * side
-    r = np.hypot(dx, dy)
-    return np.minimum(np.minimum(r - 14.0, 24.5 - r), np.minimum(-dx - 3.25, (dx - dy) * 0.70710678 - 3.25))
+def promenade_tiles(chars):
+    """The station is built in 16-unit cells. Porches, shop landings,
+    garden, games court and the stepped fountain surround meet edge to
+    edge. The eight straight spokes continue across their thresholds."""
+    yy, xx = np.indices(chars.shape)
+    dx, dy = abs(xx - 115), abs(yy - 95)
+    inner = (np.maximum(dx, dy) <= 30) & (dx+dy <= 43)
+    kind = np.where((chars == ord('a')) | ~inner, 2, 0)
+    kind[chars == ord('h')] = 4
+    kind[chars == ord('u')] = 5
+    route = (np.minimum(dx, dy) <= 2) | (chars == ord('p'))
+    # Two short returns at each corner leave a full straight section
+    # between the spokes. The fountain itself keeps its original shape.
+    route |= ((dx <= 10) & (dy <= 8)) | ((dy <= 10) & (dx <= 8))
+    for fx,fy in FORECOURTS:
+        route |= (abs(xx+.5-fx) < FORECOURT_HALF) & (abs(yy+.5-fy) < FORECOURT_HALF)
+    kind[route] = 1
+    kind[np.isin(chars, [ord(c) for c in "#Wz~"])] = -1
+    return kind
 
 
-FORECOURT_ROUND = 5.5        # outer corner rounded, except the mess hall's (north-east)
-
-
-def forecourt_inset(px, py):
-    out = np.full(px.shape, -1e9, dtype=np.float32)
-    for fx, fy in FORECOURTS:
-        inset = np.minimum(FORECOURT_HALF - np.abs(px - fx), FORECOURT_HALF - np.abs(py - fy))
-        if not (fx > 115.5 and fy < 95.5):
-            qx = (px - fx) * (1 if fx > 115.5 else -1); qy = (py - fy) * (1 if fy > 95.5 else -1)
-            c = FORECOURT_HALF - FORECOURT_ROUND
-            corner = (qx > c) & (qy > c)
-            inset = np.where(corner, np.minimum(inset, FORECOURT_ROUND - np.hypot(qx - c, qy - c)), inset)
-        out = np.maximum(out, inset)
-    return out
+def pave_promenade(chars, tiles, strip):
+    """Draw straight brass-capped walks over the tiled floor. Derive the
+    inlay from the union so an open doorway has no extra seam or end cap."""
+    from scipy import ndimage
+    height, width = np.multiply(chars.shape, PX)
+    surface = promenade_tiles(chars).astype(np.int8)
+    kind = surface.repeat(PX, 0).repeat(PX, 1)
+    # The architectural diagonals have straight edges, cut between whole
+    # panels at either end. All four major shop landings are 13 by 13.
+    dx = np.abs(np.arange(width) + .5 - 115.5 * PX)
+    dy = np.abs(np.arange(height) + .5 - 95.5 * PX)
+    for y0 in range(0, height, strip):
+        k = kind[y0:y0+strip]
+        spoke = (abs(dx - dy[y0:y0+strip, None]) < 3.5*PX) & (dx < 35*PX)
+        k[spoke & (k >= 0)] = 1
+    img = np.zeros((height, width, 4), np.uint8)
+    for y0 in range(0, height, strip):
+        y, x = np.nonzero(kind[y0:y0+strip] >= 0)
+        y += y0
+        seed = noise_at(x // (2*PX), y // (2*PX))
+        variant = (seed >= 75).astype(int) + (seed >= 88)
+        img[y,x,:3] = tiles[kind[y,x],variant,y % (2*PX),x % (2*PX)]
+        img[y,x,3] = 255
+    # One dark seam, a sunlit coping and a short contact shadow. No
+    # border where a material runs directly under the wall.
+    for surface_id, seam, cap in [(1, '#a99579', '#f1dfbc'), (4, '#8f8a78', '#e6d6b6'),
+                                  (5, '#548792', '#bde0ce')]:
+        mask = kind == surface_id
+        if not mask.any():
+            continue
+        source = mask | (kind < 0)
+        inside = ndimage.minimum_filter(source, size=5)
+        edge = mask & ~ndimage.minimum_filter(source, size=3)
+        img[mask & ~inside,:3] = tuple(bytes.fromhex(cap[1:]))
+        img[edge,:3] = tuple(bytes.fromhex(seam[1:]))
+        if surface_id == 1:
+            for width_, value in [(13,.97),(9,.95),(5,.90)]:
+                skirt = ndimage.maximum_filter(mask, size=width_) & ~mask & (kind >= 0)
+                img[skirt,:3] = np.rint(img[skirt,:3] * value).astype(np.uint8)
+    # Paired brass studs on the lead-in to each branch. Place by course.
+    for xdir,ydir in ((0,1),(1,0),(1,1),(1,-1)):
+        for dist in range(-72,73,6):
+            if abs(dist) < 12:
+                continue
+            x,y = (115+dist*xdir)*PX+PX//2,(95+dist*ydir)*PX+PX//2
+            if 0 <= x < width and 0 <= y < height and kind[y,x] == 1:
+                for i in (-4,4):
+                    u,v = x+i*ydir,y-i*xdir
+                    img[v-2:v+3,u-2:u+3,:3] = (171,123,70)
+                    img[v-1:v+2,u-1:u+2,:3] = (231,180,94)
+                    img[v-1,u-1:u+1,:3] = (255,229,158)
+    return Image.fromarray(img)
 
 
 def in_polygon(px, py, pts):
@@ -199,6 +252,9 @@ def bake(rows, art_dir, style="new", strip=128):
     if style != "v11":
         rows = wall_border_chars(rows)
     chars = np.array([[ord(c) for c in row] for row in rows], dtype=np.int32)
+    if style != "v11":
+        return pave_promenade(chars, tiles, strip)
+    # Archive preview, retained for comparisons against v11.
     img = np.zeros((H, W, 4), dtype=np.uint8)
     smooth = lambda t: t * t * (3 - 2 * t)
     for y0 in range(0, H, strip):
@@ -241,12 +297,6 @@ def bake(rows, art_dir, style="new", strip=128):
             games = (px > 115) & (py > 100)
             wu = np.where(games, in_polygon(px, py, [(118, 112), (120, 110), (125, 110), (130, 115), (130, 119), (120, 119), (118, 117)]).astype(float), wu)
             fore = np.full(x.shape, -1.0)
-        else:
-            g1 = court_inset(px, py, 1.0); g2 = court_inset(px, py, -1.0)
-            court = np.maximum(g1, g2)
-            wh = np.where(g1 > 0, 1.0, 0.0)
-            wu = np.where(g2 > 0, 1.0, np.where(px > 70.0, 0.0, wu))
-            fore = forecourt_inset(px, py)
         # The porches in front of the doors used to be rounded pockets of their own paving (they looked like
         # stray arches on the floor); now they are paved like the walks (Zachary, 22 Nov: no circles).
         porch = wp > 0.5
@@ -257,13 +307,7 @@ def bake(rows, art_dir, style="new", strip=128):
         on_route |= fore > 0                                   # forecourts are paved like the walks
         if style != "v11": on_route |= porch
         kind = np.where(on_route, 1, kind)
-        if style == "v11":
-            color = baker.swatch(kind, x, y)
-        else:
-            span = 2 * PX
-            seed = noise_at(Xn // span, Yn // span)
-            variant = (seed >= 75).astype(int) + (seed >= 88)
-            color = tiles[kind, variant, Yn % span, Xn % span].astype(np.float32) / 255.0
+        color = baker.swatch(kind, x, y)
         # A porch inherits the paving, but it can be many tiles from a spoke.
         # A distance to the spoke cannot describe the porch's outside edge.
         edge_band = on_route & (route > 36) & (octr >= 170) & ~(fore > 0) & ~porch
@@ -277,13 +321,6 @@ def bake(rows, art_dir, style="new", strip=128):
         color = np.where(b[..., None], np.where((fore < 0.0625)[..., None], hexc("a99579"), hexc("f1dfbc")), color)
         b = on_route & (route < 3) & (np.floor(radius).astype(np.int64) % 96 < 4) & (radius > 175)
         color = np.where(b[..., None], hexc("c7ad70"), color)
-        if style != "v11":
-            # The walks and forecourts sit a little proud of the plaza: a soft shadow falls off their edges.
-            off = ~on_route
-            ds = np.where(radius < 480, np.minimum(np.where(octr >= 174, route - 40, 99), np.maximum(octr - 174, 0) + 99 * (octr < 174)), route - 40)
-            ds = np.minimum(ds, np.where(fore > -9, -fore * 16, 99))
-            k = np.clip(1 - ds / 8.0, 0, 1) * off
-            color = color * (1 - .2 * k[..., None] ** 1.5)
         rgb = np.clip(color * 255.0, 0, 255).astype(np.uint8)
         img[Yn, Xn, :3] = rgb; img[Yn, Xn, 3] = 255
     return Image.fromarray(img, "RGBA")

@@ -400,7 +400,6 @@ def build(g):
 
     # ---- trees you can chop (29 Nov): duskwood out on the grass, nightwood in Nightfall, gloak past it. Each blocks only its trunk
     # tile, and stands with open ground all round it so it can never cut a way off. They grow back (main.gd).
-    trees = []
     def scene_spots(area):
         """Where heart events, story scenes, festivals and dates put people in this area (4 Dec: a nightwood trunk
         had landed on Tav'rin's walk in his 8-heart event)."""
@@ -412,51 +411,26 @@ def build(g):
                     pts |= {(int(x), int(y)) for x, y in re.findall(r'\[\s*(\d+),\s*(\d+)', part)}
                     pts |= {(int(x), int(y)) for x, y in re.findall(r'"[^"]+",\s*(\d+),\s*(\d+)', part)}
         return pts
-    # Independent streams keep a local plan change from reshuffling
-    # harvest nodes, enemies and saves throughout the rest of the planet.
-    trng = {key: random.Random('trees:' + key) for key in rooms}
-    def plant(T, kind, n, box, ok, gap=4):
-        rnd = trng[T.key]
-        x0, y0, x1, y1 = box
+    # The map keeps a felling date for each species and trunk location.
+    # Paint around those fixed sites, then check them against the actual
+    # scenery. A changed lane must not silently move every following tree.
+    with open(os.path.join(DATA, 'harvest_trees.json'), encoding='utf-8') as f:
+        trees = json.load(f)
+    for kind, area, x, y in trees:
+        T = rooms[area]
+        key = (area, x, y)
+        assert (x,y) not in hidden[area], ('tree behind scenery', key)
+        assert T.F[y][x] == ('e' if kind == 'duskwood' else 'k'), ('tree ground', key)
+        for ty in range(y-1,y+2):
+            for tx in range(x-1,x+2):
+                assert T.F[ty][tx] in 'ek' and T.obj[ty][tx] == ' ' and (tx,ty) in REACH[area], ('tree access', key, tx, ty)
         busy = {(int(th[4][0] // 16), int(th[4][1] // 16)) for th in T.things}
         busy |= {(w[0], w[1]) for w in T.t.warps}
-        busy |= scene_spots(T.key)
-        picks, tries = [], 0
-        while len(picks) < n and tries < 6000:
-            tries += 1
-            x, y = rnd.randint(x0, x1), rnd.randint(y0, y1)
-            if not all(0 < x + dx < T.W - 1 and 0 < y + dy < T.H - 1 and T.F[y + dy][x + dx] in ok and T.obj[y + dy][x + dx] == ' '
-                       and (x + dx, y + dy) in REACH[T.key] for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
-                continue
-            if (x,y) in hidden[T.key]:
-                continue
-            # A standing frame spans four tiles and reaches six tiles up.
-            # Keep the crown off roads, entrances and scenery with a
-            # dedicated interaction (notably the saw shed and the bar).
-            if y < 5 or any(T.F[ty][tx] in 'upf' or (tx,ty) in busy
-                            for ty in range(y-5,y) for tx in range(x-1,x+2)):
-                continue
-            if any(abs(x - bx) + abs(y - by) < 4 for bx, by in busy):
-                continue
-            if any(abs(x - px) + abs(y - py) < gap for px, py in picks):
-                continue
-            if T.key == 'tidelight' and abs(x - LANDING[0]) < 8 and abs(y - LANDING[1]) < 6:
-                continue
-            picks.append((x, y))
-        assert len(picks) == n, ('no room for trees', T.key, box, len(picks))
-        for x, y in picks:
-            T.F[y][x] = '#'                        # the trunk is solid; the crown is drawn over you (main.gd)
-            trees.append([kind, T.key, x, y])
-        return picks
-    plant(E, 'duskwood', 6, (28, 74, 100, 96), 'e')           # the meadows south of the village
-    plant(E, 'duskwood', 5, (108, 48, 140, 94), 'e')          # out toward Timber Reach
-    plant(TR, 'duskwood', 12, (4, 4, 92, 52), 'e')
-    plant(U, 'duskwood', 4, (50, 34, 86, 62), 'e')
-    plant(N, 'nightwood', 6, (8, 4, 76, 52), 'k', gap=6)
-    # the gloak (4 Dec): the gloam oak, blue-violet, only in the deep sectors past Nightfall Forest
-    plant(N2, 'gloak', 4, (2, 2, 77, 37), 'k', gap=8)
-    plant(N3, 'gloak', 4, (2, 2, 53, 57), 'k', gap=8)
-    plant(N4, 'gloak', 3, (2, 2, 45, 61), 'k', gap=8)
+        busy |= scene_spots(area)
+        assert all(abs(x-bx)+abs(y-by) >= 4 for bx,by in busy), ('tree at a story or action spot', key)
+        assert not any(T.F[ty][tx] in 'upf' or (tx,ty) in busy
+                       for ty in range(y-5,y) for tx in range(x-1,x+2)), ('tree across a path', key)
+        T.F[y][x] = '#'
     g['TREES'] = trees
     for _, area, x, y in trees:
         REACH[area].discard((x, y))

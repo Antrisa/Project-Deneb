@@ -12,6 +12,7 @@ import ground_sd4                            # 30 Nov: natural rock cliffs, read
 import sprites as S
 import river
 import joinery
+import tile_edges
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 
@@ -36,6 +37,11 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     # counts as water for the ground and its edges), the planks go over it, and the bridge casts a shadow on the water.
     for box in bridge_boxes:
         _wet_under(cls, box, g)
+    # The draft marks where each surface goes. The final land is a grid
+    # of whole, authored tiles with small interchangeable corner cuts.
+    tiles = walk_grid(cls, g)
+    cls = tile_edges.ground(name, tiles)
+    cls = G2.bumpy_edges(cls, seed)
     global HILL_WALK
     HILL_WALK = None
     ground_sd4.HILL_AREA = ground_sd4.HILL_FACE = ground_sd4.OUTCROPS = None
@@ -72,6 +78,15 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     clear = np.zeros(cls.shape, bool)
     for (x0, y0, x1, y1) in keep_clear:
         clear[max(0, int(y0 * 24)):int(y1 * 24), max(0, int(x0 * 24)):int(x1 * 24)] = True
+    # The tree keys persist in save files. Keep the few tiles at each
+    # trunk clear of new shrubs, rocks and other baked scenery.
+    TRUNKS.clear()
+    anchors = os.path.join(os.path.dirname(__file__), '..', '..', 'everlight_data', 'harvest_trees.json')
+    with open(anchors, encoding='utf-8') as f:
+        for _kind, area, x, y in json.load(f):
+            if area == ('tidelight' if name == 'everlight_b' else name):
+                TRUNKS.add((x, y))
+                clear[(y-1)*24:(y+2)*24, (x-1)*24:(x+2)*24] = True
     return g, cls, canvas, clear
 
 def _decks(cls, stair_boxes=()):
@@ -172,6 +187,7 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
 
 LAST_CLS = None
 HILL_WALK = None                               # the grassy rises of the last base(hills=True): walkable
+TRUNKS = set()                              # saved tree locations for this sector
 BLOCKS = set()                                 # tiles made solid by what's painted on them (sec_nightdeep.py)
 
 

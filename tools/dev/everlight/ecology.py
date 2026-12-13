@@ -168,6 +168,8 @@ def forest(layer, cls, seed, *, night=False, boundary=None):
     h,w = cls.shape
     deep = nd.distance_transform_cdt(cls == 0, 'chessboard')
     ways = np.isin(cls, (6,14,16))
+    for x,y in sector.TRUNKS:
+        ways[y*T:(y+1)*T,(x-1)*T:(x+2)*T] = True
     glades = sector.R.rng_noise(cls.shape, 163, seed+250)
     cache = {}
     def shade(kind, stage, mirror):
