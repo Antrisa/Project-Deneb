@@ -83,6 +83,7 @@ func setup(main, person_name: String, tex: Texture2D, entries: Array, entry_thin
 	add_child(activity_pose)
 	schedule = entries
 	thing = entry_thing
+	thing["actor"] = self
 
 
 # Put the resident where their schedule says they should be right now (used each morning).

@@ -90,6 +90,54 @@ func check_layers() -> void:
 	check(world._placed_at(tile) == "" and world._thing_at(at) == null, "Ghost piece after pickup")
 
 
+# A costume or guest in the foreground can intercept a click even if the
+# festival's spot coordinates are all distinct. Check after the crowd arrives.
+func check_festival(today: int, entry: Vector2i) -> void:
+	world.day = today
+	world.minutes = 600
+	world.fest_state = "on"
+	var festival: Dictionary = world._fest()
+	world._go_to(festival.area, entry, false)
+	world._festival_dress(true)
+	world._snap_residents()
+	var targets := []
+	for r in world.residents:
+		if r.away or not festival.spots.has(r.who):
+			continue
+		check(r.visible and r.in_scene and r.area == festival.area, "Missing guest " + r.who)
+		targets.append(r.thing)
+	for prop in world._fest_nodes:
+		if not prop[1].is_empty():
+			targets.append(prop[1])
+			probe(prop[1])
+	check(targets.size() == festival.spots.size() + festival.use.size(), "Incomplete crowd in " + festival.area)
+	var seen := {entry: true}
+	var queue := [entry]
+	var index := 0
+	while index < queue.size():
+		var tile: Vector2i = queue[index]
+		index += 1
+		for offset in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			var neighbor: Vector2i = tile + offset
+			if neighbor.distance_to(entry) > 24 or seen.has(neighbor):
+				continue
+			if not world.player._blocked(world._feet(neighbor)):
+				queue.append(neighbor)
+				seen[neighbor] = true
+	for target in targets:
+		check(is_same(world._thing_at(target.pos), target), "Obscured festival target " + target.name)
+		var reachable := false
+		for tile in queue:
+			world.player.position = world._feet(tile)
+			if world._in_reach(target):
+				reachable = true
+				break
+		check(reachable, "Out of reach at festival: " + target.name)
+	world._festival_end()
+	world.fest_state = ""
+	check(world._fest_nodes.is_empty(), "Festival scenery left behind")
+
+
 func run() -> void:
 	path = "user://art_picking_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
 	await start()
@@ -156,14 +204,10 @@ func run() -> void:
 				picked = true
 				break
 	check(picked, "No forage probed")
-	world.day = 42
-	world.fest_state = "on"
-	world._festival_dress(true)
-	for entry in world._fest_nodes:
-		if not entry[1].is_empty():
-			probe(entry[1])
-	world._festival_dress(false)
-	world.fest_state = ""
+	world.artie_found_day = 1
+	world.ana_found_day = 1
+	check_festival(20, Vector2i(115,106))
+	check_festival(42, Vector2i(57,46))
 	world._go_to("mine", Vector2i(28,15), false)
 	for t in world.things:
 		if t.area == "mine" and t.kind == "ore":

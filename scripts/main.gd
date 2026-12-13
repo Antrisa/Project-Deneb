@@ -10161,7 +10161,18 @@ func _thing_at(at: Vector2):
 		elif absf(at.x - pos.x) > 9.0 or at.y - pos.y < -26.0 or at.y - pos.y > 8.0:
 			continue
 		if t.kind in ["person", "guest"]:
-			var feet := Vector3(2, pos.y + 6.0, INF)
+			# Leave room around a person's silhouette for talking, but that margin
+			# must not steal a visible neighbor or the edges of furniture and bells.
+			var priority := 2.0
+			var actor = t.get("actor")
+			if is_instance_valid(actor):
+				var body: Sprite2D = actor
+				if actor._sit_sprite != null and actor._sit_sprite.visible:
+					body = actor._sit_sprite
+				# Some activities use a custom draw pass in place of the sprite.
+				if body.self_modulate.a > 0.0 and not _on_picture(body, at):
+					priority = 1.5 # above rugs, below solid objects
+			var feet := Vector3(priority, pos.y + 6.0, INF)
 			if feet > order:
 				order = feet
 				front = t
