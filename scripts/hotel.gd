@@ -1,43 +1,14 @@
 extends Node
-# The hotel (Zachary, 24 Nov 2026; design: claude/echo-landing-hotel-design.md in the Project).
-#
-# Stage 1 (this file so far): S.A.R.A.'s call, building guest rooms and grading them, and the management desk.
-#   - The first Monday after Ivan falls, S.A.R.A. gets a call: a civilian transport is coming, due on Friday.
-#     Running a hotel is her dream, and she asks you to help.
-#   - Guest rooms are built RimWorld-style in the hotel's two guest wings: walls on every side and a door make a
-#     room. Hotel walls, doors and furniture are crafted (scripts/item_data.gd RECIPES) and set down from the
-#     hotbar like the furnace (main.gd _build; FURNITURE below joins main.gd PLACEABLE).
-#   - Each room is graded out of 2.5 stars on size, comfort and decoration (grade()). A guest's whole day is out
-#     of 5: room 2.5, lunch 1.5, activities 1 (lunch and activities come in later stages).
-#   - The management desk (the desk in your office) lists the rooms with their grades, what's holding each back,
-#     and an open/closed switch: on Thursday you choose how many rooms to rent out.
-# Stage 2: the weekly transport, guests, nightly pay and the end-of-night star screen.
-#   - Every Friday from first_guests_day, the transport brings guests_for(rating) guests, one to each open room that
-#     can be rented (the best rooms first). They stay Friday, Saturday and Sunday and leave on Sunday night.
-#   - Each guest day is scored at 06:00 (everything has to be done in advance): room grade + lunch + activities,
-#     out of 5. The score sets the guest's mood, the mood sets their pay for the night (MOOD_PAY), and the night's
-#     moods move the hotel's star rating (MOOD_RATING). The pay goes in the day's account as "Hotel guests", and the
-#     day summary shows the moods and the rating (datapad recap).
-#   - Things to do (stage 4, 30 Nov) is activity_stars(): the lounge's furniture (up to 0.4) and the station's places a
-#     guest can enjoy (up to 0.65: Rusk's bar, the hot springs, the museum, the garden dome, the Spaceport kiosks,
-#     Everlight Falls; the whole is capped at 1).
-# Stage 3 (29 Nov): lunch. Zachary: "you select a recipe in the kitchen and it will tell you how many guests are
-# coming and how many ingredients you need."
-#   - The stoves in the hotel kitchen open the Kitchen page (kitchen_tabs): every dish you know how to cook
-#     (scripts/shops.gd known_recipes), its lunch stars, how many guests are coming and how many lunches that is,
-#     and what those take against what's in the pantry. Pick one; it's served every guest day until you change it.
-#   - The pantry is the kitchen's shelves and its cold store: one store you fill by hand (main.gd chests[PANTRY],
-#     the datapad's Storage page). Ready-made dishes count too.
-#   - First thing each guest day (_score_day, 06:00, like the rooms) the kitchen bot cooks lunch for as many guests
-#     as the pantry allows, the guests in the best rooms first (_cook_lunch). A served guest's lunch scores
-#     lunch_score(dish), up to 1.5 stars; anyone it can't feed eats a ration pack (0). So the pantry has to be
-#     stocked by Thursday night for Friday. The day summary says how lunch went.
-# Build mode (30 Nov): "Build" on the desk's Rooms tab pulls the camera back over the whole hotel to build and
-#   furnish from there (scripts/hotel_builder.gd), with pieces from your pack and the desk's own storage (DESK_STORE),
-#   or made on the spot from materials. Every closed room shows its grade in a box over it.
-# F2 (debug builds): the hotel test kit (see debug_kit), then F2 again ends the day, to step through a weekend.
-#
-# Not run in Godot yet; written to be checked by Zachary.
+## The Friday transport books one guest per open, accessible room.
+## Each morning fixes the room score, meal and activities for that night.
+## Sunday night settles the last bill and sends the guests home.
+##
+## HotelFloor checks routes from the lobby to beds. HotelRegister shares
+## the same math between the office forecast and the nightly receipts.
+## HotelBuilder handles construction from the pack and desk. The kitchen
+## uses a separate pantry, stocked by hand or with the Lunch tab.
+##
+## See docs/HOTEL.md and the hotel trade and capacity tests.
 
 const ItemData = preload("res://scripts/item_data.gd")
 const MapData = preload("res://scripts/map_data.gd")
@@ -105,10 +76,11 @@ const TIERS := [[2.0, "Luxurious"], [1.4, "Comfortable"], [0.8, "Decent"], [0.0,
 
 const MOODS := ["Angry", "Neutral", "Happy", "Ecstatic"]
 const MOOD_FROM := [0.0, 2.0, 3.0, 4.25]                  # a day's score (out of 5) for each mood, low to high
-const MOOD_PAY := {"Angry": 0.25, "Neutral": 0.75, "Happy": 1.0, "Ecstatic": 1.5}
-const MOOD_RATING := {"Angry": -0.3, "Neutral": 0.0, "Happy": 0.1, "Ecstatic": 0.4}   # stars per guest-night, averaged
+const Register := preload("res://scripts/hotel_register.gd")
+const MOOD_PAY := {"Angry": 0.30, "Neutral": 0.80, "Happy": 1.0, "Ecstatic": 1.2}
+const MOOD_RATING := {"Angry": -0.16, "Neutral": 0.0, "Happy": 0.1, "Ecstatic": 0.22}   # stars per guest-night, averaged
 const RATING_START := 2.5
-const BASE_PAY_AT_3 := 200.0        # a guest's pay for a night at a 3-star hotel; it scales with the rating
+const BASE_PAY_AT_3 := 150.0        # a guest's pay for a night at a 3-star hotel; it scales with the rating
 const GUESTS_BY_STARS := [0, 2, 4, 8, 14, 20]              # how many come each week at 0..5 stars
 const FIVE_STAR_PERK := 1.2         # Stu's 8, Five-Star Partner: base pay x1.2 (your share of the tips)
 const LINENS_COMFORT := 0.2         # Sesska's 8, Void-Silk Linens: every guest bed's room is this much comfier
@@ -140,12 +112,17 @@ const LOUNGE_MAX := 0.4
 const LOUNGE_FULL := 3.0            # comfort + beauty points of lounge furniture that earn all of LOUNGE_MAX
 const GuestsScript = preload("res://scripts/hotel_guests.gd")   # the guests you see walking about (30 Nov)
 
+const GuestFloor := preload("res://scripts/hotel_floor.gd")
+var guest_floor := GuestFloor.new()
 var world                           # main.gd
 var rating := RATING_START          # the hotel's stars, 1 to 5
 var guests_served := 0              # every guest who has checked in, all told (the Neutral Zone Summit, scripts/summit.gd)
 var guests: Array = []              # this weekend's: [{"room", "look", "race", "name", "score", "mood", "room_stars", "lunch", "fun"}]
 var people                          # scripts/hotel_guests.gd: the guests out walking
 var last_night: Dictionary = {}     # the night just paid, for the day summary: {"moods", "pay", "from", "to", "left"}
+var receipts: Array = []            # up to three paid nights from the most recent transport
+var _last_paid := -1
+var _last_service := -1
 var _news := ""
 var stage := 0                      # 0 before S.A.R.A.'s call, 1 after it (guests from first_guests_day)
 var first_guests_day := -1          # the Friday the first transport arrives
@@ -195,6 +172,10 @@ func new_day() -> void:
 		world.send_mail("jasper_french", 1)       # his French recipes go on sale with the kitchen (shops.gd unlocked)
 	if stage < 1 or int(world.day) < first_guests_day:
 		return
+	if _last_service == int(world.day):
+		return
+	_last_service = int(world.day)
+	lunch_today = {}
 	_inspection_new_day(weekday)
 	if weekday == 4:
 		_check_in()
@@ -213,55 +194,83 @@ static func guests_for(stars: float) -> int:
 	return int(round(lerpf(GUESTS_BY_STARS[i], GUESTS_BY_STARS[i + 1], stars - i)))
 
 
-func base_pay() -> int:
-	var pay: float = BASE_PAY_AT_3 * rating / 3.0
+func base_pay(stars: float = -1.0) -> int:
+	# Keep a small hotel viable while a poor rating recovers.
+	if stars < 0.0:
+		stars = rating
+	var pay: float = BASE_PAY_AT_3 * maxf(1.75,stars) / 3.0
 	if world._flag("perk_five_star_partner"):
 		pay *= FIVE_STAR_PERK
 	if accredited:
 		pay *= ACCREDITED_PAY
-	return int(round(pay))
+	return roundi(pay)
 
 
-# Friday 06:00: the transport docks. One guest to each open room that can be rented, best rooms first.
+func bookings(list: Array, stars: float) -> Array:
+	var ready := []
+	for room in list:
+		var g := grade(room)
+		if g.rentable and is_open(room.id):
+			ready.append({"room": room.id, "room_stars": g.total, "score": 0.0, "mood": "Neutral"})
+	ready.sort_custom(func(a, b):
+		if a.room_stars == b.room_stars:
+			return a.room < b.room
+		return a.room_stars > b.room_stars)
+	ready.resize(mini(ready.size(), guests_for(stars)))
+	return ready
+
+
+func room_scores(list: Array) -> Dictionary:
+	var scores := {}
+	for room in list:
+		var g := grade(room)
+		if g.rentable:
+			scores[room.id] = g.total
+	return scores
+
+
+# Friday's bookings are fixed for the stay. Closing a room at the
+# desk stops future bookings without turning out its current guest.
 func _check_in() -> void:
-	guests.clear()
-	var ready: Array = []
-	for room in rooms():
-		var g: Dictionary = grade(room)
-		if bool(g["rentable"]) and is_open(str(room["id"])):
-			ready.append([float(g["total"]), str(room["id"])])
-	ready.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
-	var n: int = mini(ready.size(), guests_for(rating))
-	for i in n:
-		guests.append({"room": str(ready[i][1]), "score": 0.0, "mood": "Neutral"})
-	people.dress(guests)                    # a look, a race and a name each (scripts/hotel_guests.gd)
+	receipts = []
+	guests = bookings(rooms(), rating)
+	people.dress(guests)
+	var n := guests.size()
 	guests_served += n
 	if n == 0:
 		_news = "The transport docked, but the hotel had no rooms open. Its passengers stayed aboard."
 	else:
-		_news = "The transport docked: %d guest%s checked in at the hotel, until Sunday." % [n, "" if n == 1 else "s"]
+		_news = "The transport docked. %d guest%s checked in at the hotel until Sunday." % [n, "" if n == 1 else "s"]
 
 
-# Each guest day at 06:00: score every guest on the hotel as it is now, and cook their lunch from the pantry.
-# The guests are in check-in order, best rooms first, so those are the ones fed if the pantry runs short.
+# Rehearse a day on copies for a forecast or use the actual party at
+# breakfast. A room removed during the stay can't charge rent or use food.
+func serve(party: Array, scores: Dictionary, pantry: Dictionary, fun: float) -> Dictionary:
+	var n := 0
+	for guest in party:
+		if scores.has(guest.room):
+			n += 1
+	var meal := _serve_from(pantry, n)
+	var remaining := int(meal.served)
+	var stars := lunch_score(lunch_dish)
+	for guest in party:
+		var valid := scores.has(guest.room)
+		var fed := valid and remaining > 0
+		if fed:
+			remaining -= 1
+		guest["usable"] = valid
+		guest["lunch"] = stars if fed else 0.0
+		guest["room_stars"] = float(scores.get(guest.room,0.0))
+		guest["fun"] = fun
+		guest["score"] = snappedf(minf(5.0,guest.room_stars + guest.lunch + fun), 0.0001) if valid else 0.0
+		guest["mood"] = mood_for(guest.score)
+	return meal
+
+
 func _score_day() -> void:
-	var by_id := {}
-	for room in rooms():
-		by_id[str(room["id"])] = room
-	lunch_today = _cook_lunch(guests.size())
-	var lunch: float = lunch_score(lunch_dish)
-	for i in guests.size():
-		var g: Dictionary = guests[i]
-		var room_stars := 0.0
-		if by_id.has(str(g["room"])):
-			var gr: Dictionary = grade(by_id[str(g["room"])])
-			room_stars = float(gr["total"]) if bool(gr["rentable"]) else 0.0
-		g["lunch"] = lunch if i < int(lunch_today["served"]) else 0.0
-		g["room_stars"] = room_stars             # the parts, for what they say when you talk to them
-		g["fun"] = activity_stars()
-		var score: float = room_stars + float(g["lunch"]) + activity_stars()
-		g["score"] = score
-		g["mood"] = mood_for(score)
+	var pantry: Dictionary = world.chest_items(PANTRY).duplicate()
+	lunch_today = serve(guests, room_scores(rooms()), pantry, activity_stars())
+	world.chests[PANTRY] = pantry
 
 
 static func mood_for(score: float) -> String:
@@ -320,23 +329,25 @@ static func lunches_in(pantry: Dictionary, dish: String) -> int:
 	return ShopData.pool_count(pantry, dish) + can      # ready-made ones of any quality (10 Dec)
 
 
-# The kitchen bot cooks lunch for n guests from the pantry: {"dish", "served", "short"}.
-func _cook_lunch(n: int) -> Dictionary:
-	var out := {"dish": lunch_dish, "served": 0, "short": n}
+# Prepared plates come first, followed by complete recipes. Record the
+# shipping value of exactly what went into the meal, down to its quality.
+# This is an alternative use of the stock, never a second charge.
+func _serve_from(pantry: Dictionary, n: int) -> Dictionary:
+	var out := {"dish":lunch_dish, "served":0, "short":n, "stock":0, "price":Register.menu_price(self,lunch_dish)}
 	if lunch_dish == "" or n <= 0:
 		return out
-	var pantry: Dictionary = world.chest_items(PANTRY).duplicate()
-	var ready: int = ShopData.pool_take(pantry, lunch_dish, n)
-	var cook: int = mini(n - ready, lunches_in(pantry, lunch_dish) - ShopData.pool_count(pantry, lunch_dish))
-	var needs: Dictionary = recipe_needs(lunch_dish)
+	var taken := {}
+	var ready := ShopData.pool_take(pantry, lunch_dish, n, taken)
+	var cook := mini(n-ready, lunches_in(pantry, lunch_dish)) if ready < n else 0
+	var needs := recipe_needs(lunch_dish)
 	for item in needs:
-		ShopData.pool_take(pantry, str(item), int(needs[item]) * cook)
-	for item in pantry.keys():
-		if int(pantry[item]) <= 0:
+		ShopData.pool_take(pantry, str(item), int(needs[item])*cook, taken)
+	for item in taken:
+		out.stock += world.ship_each(item) * int(taken[item])
+		if int(pantry.get(item,0)) <= 0:
 			pantry.erase(item)
-	world.chests[PANTRY] = pantry
-	out["served"] = ready + cook
-	out["short"] = n - ready - cook
+	out.served = ready + cook
+	out.short = n - ready - cook
 	return out
 
 
@@ -357,72 +368,140 @@ func lunch_text() -> String:
 	return "Lunch: %s for %d, rations for %d" % [_item_name(dish).to_lower(), fed, short]
 
 
-# The lunches to plan for: [guests, guest days, what that's for]. While guests are staying, the days still to come
-# this weekend; otherwise the next weekend, with as many guests as are likely to come (the rating, the open rooms).
+# Meals still to cook. Sunday's kitchen prepares for the next transport
+# using the rating expected after tonight's stay.
 func lunch_plan() -> Array:
 	var weekday: int = (int(world.day) - 1) % 7
+	var list := rooms()
 	if not guests.is_empty() and weekday >= 4 and weekday < 6:
 		var days: int = 6 - weekday
-		return [guests.size(), days, "This weekend: %d guest%s, lunch on %s" % [guests.size(), "" if guests.size() == 1 else "s",
-			"Saturday and Sunday" if days == 2 else "Sunday"]]
-	var ready := 0
-	for room in rooms():
-		if bool(grade(room)["rentable"]) and is_open(str(room["id"])):
-			ready += 1
-	var n: int = mini(ready, guests_for(rating))
-	return [n, 3, "Next weekend: about %d guest%s (%d room%s ready), Friday to Sunday" % [n, "" if n == 1 else "s",
-		ready, "" if ready == 1 else "s"]]
+		var scores := room_scores(list)
+		var staying := 0
+		for guest in guests:
+			if scores.has(guest.room):
+				staying += 1
+		return [staying, days, "Still to cook for %s" % ("Saturday and Sunday" if days == 2 else "Sunday")]
+	var expected := rating
+	if weekday == 6 and not guests.is_empty():
+		expected = Register.bill(self, guests, lunch_today, rating).to
+	var n := bookings(list, expected).size() if stage == 1 else 0
+	return [n, 3, "Friday through Sunday" if stage == 1 else "S.A.R.A. will call before the first transport"]
 
 
-# The Kitchen page (scripts/shops.gd shop "Kitchen", from the stoves): the dishes and the pantry.
-func kitchen_tabs() -> Array:
-	var plan: Array = lunch_plan()
-	var lunches: int = int(plan[0]) * int(plan[1])
+# Offer only complete portions. Ready-made meals go in first. Fish and
+# starred ingredients need to be put on the shelves deliberately.
+func pack_order(lunches: int) -> Dictionary:
+	var order := {}
+	if lunch_dish.is_empty() or lunches <= 0 or not lunch_dish in known_dishes():
+		return order
 	var pantry: Dictionary = world.chest_items(PANTRY)
-	var stocked: Dictionary = pantry.duplicate()       # what the ticks count from: "any fish" is every fish (10 Dec)
-	stocked[ShopData.ANY_FISH] = ShopData.pool_count(pantry, ShopData.ANY_FISH)
-	var rows: Array = [["guest_bed", "%d lunch%s to cook" % [lunches, "" if lunches == 1 else "es"], str(plan[2]), "", []]]
-	for dish in known_dishes():
-		# what that many lunches take; the pantry's count is on the Pantry tab
-		var parts: Array = []
-		for item in recipe_needs(dish):
-			parts.append("%d %s" % [int(recipe_needs(dish)[item]) * lunches, _item_name(str(item)).to_lower()])
-		var have: int = lunches_in(pantry, dish)
+	var short := maxi(0, lunches - lunches_in(pantry,lunch_dish))
+	if short == 0:
+		return order
+	var ready := mini(short, world._own(lunch_dish))
+	if ready > 0:
+		order[lunch_dish] = ready
+	var cook := lunches - ready - ShopData.pool_count(pantry,lunch_dish)
+	var needs := recipe_needs(lunch_dish)
+	var addable := {}
+	for item in needs:
+		var held := ShopData.pool_count(pantry,item)
+		var in_pack: int = 0 if item == ShopData.ANY_FISH or ItemData.ITEMS.get(item,{}).has("fish") else world._own(item)
+		addable[item] = held
+		cook = mini(cook, (held+in_pack)/int(needs[item]))
+	for item in needs:
+		var missing := cook * int(needs[item]) - int(addable[item])
+		if missing > 0:
+			order[item] = missing
+	return order
+
+
+func _stock_from_pack() -> void:
+	var plan_now := lunch_plan()
+	var order := pack_order(int(plan_now[0]) * int(plan_now[1]))
+	if order.is_empty():
+		return
+	for item in order:
+		world.chest_move(PANTRY, item, true, order[item])
+	world.sfx("click")
+	world._toast("Lunch stocked. Fish and starred ingredients stay in your pack.")
+
+
+func kitchen_tabs() -> Array:
+	var service := lunch_plan()
+	var lunches: int = int(service[0]) * int(service[1])
+	var pantry: Dictionary = world.chest_items(PANTRY)
+	var stocked: Dictionary = pantry.duplicate()
+	var headline := "%d lunches for %d guests" % [lunches, int(service[0])]
+	if int(service[0]) == 1:
+		headline = "%d lunch%s for one guest" % [lunches, "" if lunches==1 else "es"]
+	var rows: Array = [["guest_bed", headline, service[2], "", []]]
+	if lunch_dish != "":
+		var have := lunches_in(pantry, lunch_dish)
+		var order := pack_order(lunches)
+		var planned := pantry.duplicate()
+		for id in order:
+			planned[id] = int(planned.get(id,0)) + int(order[id])
+		var gain := lunches_in(planned,lunch_dish) - have
+		var action := "Add %d" % gain if gain > 0 else "Stock"
+		var hint := "Fill from your pack. Fish and starred crops stay with you."
+		if gain == 0:
+			hint = "Set for every guest" if have >= lunches else "Put ingredients or finished meals in the pantry"
+		var price := Register.menu_price(self,lunch_dish)
+		rows.append([lunch_dish, _item_name(lunch_dish), hint, "%d per meal" % price,
+			[["stock/pack",action,gain > 0]]])
+	var dishes := known_dishes()
+	for dish in dishes:
+		var in_stock := lunches_in(pantry, dish)
 		var serving: bool = dish == lunch_dish
-		var right: String = "Pantry: enough" if have >= lunches else "Pantry: %d of %d" % [have, lunches]
-		# (30 Nov) the row shows each ingredient for that many lunches against the pantry, with ticks and crosses
-		# (ready-made ones in the pantry count first, so only the rest need cooking)
-		var to_cook: int = maxi(0, maxi(1, lunches) - int(pantry.get(dish, 0)))
-		var need_all: Dictionary = {}
-		if to_cook > 0:
-			for item in recipe_needs(dish):
-				need_all[str(item)] = int(recipe_needs(dish)[item]) * to_cook
-		var line: String = "Needs " + ", ".join(parts) if to_cook > 0 else "%d ready-made in the pantry" % int(pantry.get(dish, 0))
+		var ready := ShopData.pool_count(pantry,dish)
+		var to_cook := maxi(0,lunches-ready)
+		var needs := recipe_needs(dish)
+		var need_all := {}
+		var parts := PackedStringArray()
+		for item in needs:
+			stocked[item] = ShopData.pool_count(pantry,item)
+			if to_cook > 0:
+				need_all[item] = int(needs[item])*to_cook
+				parts.append("%d %s" % [int(need_all[item]), _item_name(item).to_lower()])
+		var line := "Needs " + ", ".join(parts) if to_cook > 0 else "%d prepared meals" % ready
+		if not lunches:
+			line = "No guests due"
+		var right := "%d scrip" % Register.menu_price(self, dish)
+		if lunches:
+			right += "   %d/%d" % [in_stock,lunches]
 		rows.append([dish, _item_name(dish), line, right,
 			[["lunch/" + dish, "Serving" if serving else "Serve", not serving]], [lunch_score(dish), 2],
 			{"needs": need_all, "have": stocked, "have_label": "In the pantry / to cook %d" % to_cook}])
-	if known_dishes().is_empty():
-		rows.append(["ration", "No recipes yet", "Jasper sells recipes at the mess hall. Until then, guests eat ration packs", "", []])
-	rows.append(["ration", "No lunch", "Ration packs: no lunch stars, and the guests notice", "Serving" if lunch_dish == "" else "",
+	if dishes.is_empty():
+		rows.append(["ration", "No recipes yet", "Jasper sells recipes at the mess hall", "", []])
+	rows.append(["ration", "Ration packs", "No meal charge. Guests notice the difference", "Serving" if lunch_dish == "" else "",
 		[["lunch/none", "Choose", lunch_dish != ""]]])
-	var stock: Array = []
-	var ids: Array = pantry.keys()
+
+	# The storage tab shows the physical stacks, with a separate list of
+	# shortages. A silver onion must count toward a plain onion recipe.
+	var stock := []
+	var needs := recipe_needs(lunch_dish)
+	var cook := maxi(0, lunches - ShopData.pool_count(pantry,lunch_dish))
+	for item in needs:
+		var missing := int(needs[item])*cook - ShopData.pool_count(pantry,item)
+		if missing > 0:
+			stock.append([item, _item_name(item), "Still needed for lunch", "Short %d" % missing, []])
+	var ids := pantry.keys()
 	ids.sort()
-	var needs: Dictionary = recipe_needs(lunch_dish)
 	for id in ids:
 		if int(pantry[id]) <= 0:
 			continue
-		var note: String = "Lunch needs %d" % (int(needs[id]) * lunches) if needs.has(id) else ""
-		if note == "" and needs.has(ShopData.ANY_FISH) and ItemData.ITEMS.get(id, {}).has("fish"):
+		var note := ""
+		if needs.has(ItemData.base_of(id)):
+			note = "For the current menu"
+		elif needs.has(ShopData.ANY_FISH) and ItemData.ITEMS.get(id,{}).has("fish"):
 			note = "Counts as any fish"
-		if str(id) == lunch_dish:
+		elif str(id) == lunch_dish:
 			note = "Ready to serve"
 		stock.append([str(id), _item_name(str(id)), note, "x%d" % int(pantry[id]), []])
-	for id in needs:                     # what the chosen dish needs that the pantry has none of
-		if int(stocked.get(id, 0)) <= 0:
-			stock.append([str(id), _item_name(str(id)), "Lunch needs %d" % (int(needs[id]) * lunches), "x0", []])
 	if stock.is_empty():
-		stock.append(["ration", "The pantry is empty", "Fill it at the pantry shelves or the cold store, by the stoves", "", []])
+		stock.append(["ration", "The pantry is empty", "Fill it at the shelves or the cold store by the stoves", "", []])
 	return [["Lunch", rows], ["Pantry", stock]]
 
 
@@ -482,25 +561,24 @@ func station_fun() -> Array:
 # main.gd _end_day, before the day's account is added up: pay for tonight if guests are staying, move the rating,
 # and on Sunday night see them off.
 func night_pay() -> void:
+	if _last_paid == int(world.day):
+		return
 	last_night = {}
 	var weekday: int = (int(world.day) - 1) % 7
 	if guests.is_empty() or weekday < 4:
 		return
-	var moods := {"Angry": 0, "Neutral": 0, "Happy": 0, "Ecstatic": 0}
-	var pay := 0
-	var change := 0.0
-	var base := base_pay()
-	for g in guests:
-		var mood: String = str(g["mood"])
-		moods[mood] = int(moods[mood]) + 1
-		pay += int(round(base * float(MOOD_PAY[mood])))
-		change += float(MOOD_RATING[mood])
-	var before := rating
-	rating = clampf(rating + change / guests.size(), 1.0, 5.0)
-	if pay > 0:
-		world._money(pay, "Hotel guests")
-	last_night = {"moods": moods, "pay": pay, "from": before, "to": rating, "left": weekday == 6,
-		"lunch_text": lunch_text(), "lunch_short": int(lunch_today.get("short", 0)) > 0}
+	_last_paid = int(world.day)
+	last_night = Register.bill(self, guests, lunch_today, rating)
+	rating = float(last_night.to)
+	last_night["day"] = _last_paid
+	last_night["left"] = weekday == 6
+	last_night["lunch_text"] = lunch_text()
+	last_night["lunch_short"] = int(lunch_today.get("short",0)) > 0
+	receipts.append(last_night)
+	if receipts.size() > 3:
+		receipts.pop_front()
+	if last_night.pay > 0:
+		world._money(last_night.pay, "Hotel guests")
 	if weekday == 6:
 		guests.clear()
 
@@ -514,7 +592,7 @@ func _sara_call() -> void:
 		"The guest wings are bare. Build rooms there: four walls and a door make a room, and every guest needs a bed.",
 		"Craft walls, doors and furniture, set them down, then check your desk in the hotel office. It will tell you what the guests will think.",
 		"And lunch! Pick a dish at a stove in the hotel kitchen and fill the pantry. My kitchen bot will cook it for every guest.",
-		"The ship arrives on Friday. That gives us a week. [happy] Oh, this is going to be wonderful.",
+		"The ship arrives on Friday. Set the rooms and stock lunch by Thursday night. [happy] Oh, this is going to be wonderful.",
 	])
 	world.sfx("quest")
 
@@ -640,7 +718,14 @@ func rooms(with_plan := false) -> Array:
 			if tiles.is_empty() or tiles.size() > FLOOD_LIMIT or not _in_wings(tiles):
 				continue
 			found.append(_room_from(tiles, doors))
-	found.sort_custom(func(a, b): return str(a["id"]) < str(b["id"]))
+	if not found.is_empty():
+		var accessible := guest_floor.connected(world, walls)
+		for room in found:
+			room.places = GuestFloor.places(room, accessible)
+	found.sort_custom(func(a, b):
+		var at: Vector2i = a.first
+		var bt: Vector2i = b.first
+		return at.y < bt.y or (at.y == bt.y and at.x < bt.x))
 	return found
 
 
@@ -695,15 +780,22 @@ func _room_from(tiles: Dictionary, doors: Dictionary) -> Dictionary:
 				room_doors.append(d)
 				break
 	var inside: Array = []
+	var beds := {}
 	for e in world.placed:
 		if str(e["area"]) != "hotel" or not FURNITURE.has(str(e["item"])):
 			continue
 		var spec: Dictionary = FURNITURE[str(e["item"])]
 		if spec.get("wall", false) or spec.get("door", false):
 			continue
-		if tiles.has(Vector2i(int(e["x"]), int(e["y"]))):
+		var anchor := Vector2i(int(e["x"]), int(e["y"]))
+		if tiles.has(anchor):
 			inside.append(str(e["item"]))
-	return {"id": "%d_%d" % [first.x, first.y], "tiles": tiles, "doors": room_doors, "things": inside}
+			if spec.get("bed", false):
+				for dy in int(spec.h):
+					for dx in int(spec.w):
+						beds[anchor + Vector2i(dx,dy)] = true
+	return {"id": "%d_%d" % [first.x, first.y], "first": first, "tiles": tiles,
+		"doors": room_doors, "things": inside, "beds": beds}
 
 
 # A room's stars: {"size", "comfort", "decor", "total", "tier", "rentable", "note"}.
@@ -726,12 +818,14 @@ func grade(room: Dictionary) -> Dictionary:
 	# bigger rooms need more decoration to look finished
 	var decor: float = minf(DECOR_MAX, beauty / (0.5 + n / 40.0))
 	var total: float = size + comfort + decor
-	var rentable: bool = n >= MIN_TILES and bed > 0.0
+	var rentable: bool = n >= MIN_TILES and bed > 0.0 and not room.places.is_empty()
 	var note := ""
 	if n < MIN_TILES:
 		note = "Too small: needs %d floor tiles" % MIN_TILES
 	elif bed <= 0.0:
-		note = "No bed: every guest needs one"
+		note = "Every guest needs a bed"
+	elif not rentable:
+		note = "Clear a path from the lobby to the bed"
 	else:
 		var gaps := {"size": SIZE_MAX - size, "comfort": COMFORT_MAX - comfort, "decoration": DECOR_MAX - decor}
 		var worst := ""
@@ -766,78 +860,72 @@ func toggle(id: String) -> void:
 
 # ---------------------------------------------------------------- the desk
 
-# The datapad page for the management desk (opened through scripts/shops.gd as shop "Hotel").
+# The same room numbers appear in the building view, booking list and
+# guest bills. The occupied marker belongs to the current transport only.
 func desk_tabs() -> Array:
-	var rows: Array = []
-	var list: Array = rooms()
+	var rows := []
+	var list := rooms()
 	var ready := 0
+	var occupied := {}
+	var number := {}
+	for guest in guests:
+		occupied[guest.room] = true
 	for i in list.size():
 		var room: Dictionary = list[i]
-		var g: Dictionary = grade(room)
-		var id: String = str(room["id"])
-		if bool(g["rentable"]) and is_open(id):
+		var g := grade(room)
+		var id: String = room.id
+		number[id] = i + 1
+		if g.rentable and is_open(id):
 			ready += 1
 		var label := "Open" if is_open(id) else "Closed"
-		rows.append(["guest_bed" if bool(g["rentable"]) else "hotel_wall", "Room %d" % (i + 1),   # the tier shows as a badge beside the stars (30 Nov)
-			"%d tiles. Size %.1f, comfort %.1f, decor %.1f. %s" % [room["tiles"].size(), float(g["size"]), float(g["comfort"]), float(g["decor"]), str(g["note"])],
-			label if bool(g["rentable"]) else "Not rentable",
-			[["room/" + id, "Close" if is_open(id) else "Open", bool(g["rentable"])]], [float(g["total"]), 3],
-			{"badge": str(g["tier"])} if bool(g["rentable"]) else {}])     # the tier as a badge (datapad, 30 Nov)
+		if not g.rentable:
+			label = "Unavailable"
+		elif occupied.has(id):
+			label = "Occupied" if is_open(id) else "Last stay"
+		var info: String = g.note
+		if g.rentable:
+			info = "%d tiles   %s" % [room.tiles.size(),g.note]
+		rows.append(["guest_bed" if g.rentable else "hotel_wall", "Room %d" % (i+1), info, label,
+			[["room/"+id, "Close" if is_open(id) else "Open", g.rentable]], [g.total, 3],
+			{"badge":g.tier} if g.rentable else {}])
 	if rows.is_empty():
-		rows.append(["hotel_wall", "No guest rooms yet", "Build in the guest wings: walls on every side, a door, and a bed inside", "", []])
-	# build mode (30 Nov): the whole hotel from here, with what's in your pack and the desk's storage
+		rows.append(["hotel_wall", "No guest rooms yet", "Enclose a bed in a guest wing. Leave a path to the door.", "", []])
 	var stored := 0
 	var desk: Dictionary = world.chest_items(DESK_STORE)
 	for id in desk:
 		stored += int(desk[id])
-	rows.insert(0, ["hotel_door", "Build and furnish", "Build from here, with your pack and the desk",
-		"Desk: %d thing%s" % [stored, "" if stored == 1 else "s"], [["build/open", "Build", true], ["build/plan", "Plan", true],
-		["deskstore/open", "Storage", true]]])
-	var about: Array = [
-		["guest_bed", "%d room%s ready for guests" % [ready, "" if ready == 1 else "s"],
-			_arrival_text(), "", []],
-		["hotel_wall", "How rooms are graded (2.5 stars)", "Size up to 0.5, comfort up to 1, decoration up to 1", "", []],
-		["potted_plant", "A guest's day (5 stars)", "Room 2.5, lunch 1.5, things to do 1", "", []],
-		["guest_armchair", "Things to do", "Lounge %.2f of %.1f, the station %.2f of 0.65" % [lounge_stars(), LOUNGE_MAX,
-			activity_stars() - lounge_stars()], "", [], [activity_stars(), 1]],
-		["ration" if lunch_dish == "" else lunch_dish, "Lunch: " + ("ration packs" if lunch_dish == "" else _item_name(lunch_dish).to_lower()),
-			"Pick it at a stove in the hotel kitchen, and stock the pantry", "", [], [lunch_score(lunch_dish), 2]],
+	rows.insert(0, ["hotel_door", "Build and furnish", "Use your pack and desk supplies", "%d stored" % stored,
+		[["build/open", "Build", true], ["build/plan", "Plan", true], ["deskstore/open", "Storage", true]]])
+
+	var about := [
+		["guest_bed","%d room%s open" % [ready, "" if ready == 1 else "s"], _arrival_text(), "", []],
+		["potted_plant","Hotel rating","Stars drive the number of visitors and the room rate", "", [], [rating, 5]],
+		["hotel_wall","Room scores","Size up to 0.5, comfort up to 1, decoration up to 1","",[]],
+		["guest_dresser","Guest scores","Room 2.5, meal 1.5, things to do 1. A soufflé can add a bonus.","",[]],
+		["guest_armchair","The lounge","Add armchairs, shelves, rugs and plants", "%.2f of %.1f" % [lounge_stars(),LOUNGE_MAX],[]],
+		["derby_trophy","The Grand Inspection",inspection_text(),"Accredited" if accredited else "",
+			[],[inspection_mark() if not inspector_days.is_empty() else 0.0,5]],
+		["fish_tank","Things to do","See the next page for station activities", "%.2f of 1" % activity_stars(),[]],
 	]
-	about.append(["guest_bed", "The Grand Inspection", inspection_text(), "Accredited" if accredited else "",
-		[], [inspection_mark() if not inspector_days.is_empty() else 0.0, 5]])
-	about.insert(0, ["potted_plant", "Hotel rating",
-		"%.1f stars. Base pay %d a guest a night; about %d guests a week" % [rating, base_pay(), guests_for(rating)], "", [], [rating, 5]])
-	if not guests.is_empty():
-		var counts := {}
-		for g in guests:
-			counts[g["mood"]] = int(counts.get(g["mood"], 0)) + 1
-		var parts: Array = []
-		for m in MOODS:
-			if counts.has(m):
-				parts.append("%d %s" % [int(counts[m]), str(m).to_lower()])
-		about.insert(1, ["guest_bed", "%d guest%s staying" % [guests.size(), "" if guests.size() == 1 else "s"],
-			"Today: " + ", ".join(parts), "", []])
-	var fun: Array = [["guest_armchair", "The lounge: %.2f of %.1f" % [lounge_stars(), LOUNGE_MAX],
-		"Furniture: %.1f of %.1f points. Armchairs, shelves, plants, rugs" % [lounge_points(), LOUNGE_FULL],
-		"", [], [lounge_stars(), LOUNGE_MAX]]]
 	for p in station_fun():
-		fun.append(["potted_plant" if bool(p[2]) else "hotel_wall", "%s: %s" % [str(p[0]), ("%.2f" % float(p[1])) if bool(p[2]) else "not yet"],
-			str(p[3]), "Open" if bool(p[2]) else "", []])
-	var lunch: Array = kitchen_tabs()[0][1]      # the lunch, as at the kitchen's stoves (30 Nov: the desk's Lunch tab)
+		about.append(["potted_plant" if p[2] else "hotel_wall", p[0], p[3], "+%.2f" % float(p[1]) if p[2] else "Closed", []])
+	var tabs := [["Rooms",rows], ["Income",Register.income(self,list,ready)],
+		["Lunch",kitchen_tabs()[0][1]], ["Hotel",about]]
 	if guests.is_empty():
-		return [["Rooms", rows], ["Hotel", about], ["Lunch", lunch], ["Things to do", fun]]
-	# who's staying (30 Nov): each guest's name, race, room and mood
-	var number := {}
-	for i in list.size():
-		number[str(list[i]["id"])] = i + 1
-	var who: Array = []
+		return tabs
+	var who := []
 	people.dress(guests)
 	for g in guests:
-		var room_n: int = int(number.get(str(g["room"]), 0))
-		who.append(["guest_bed", str(g["name"]), "%s, room %s. %s today" % [str(g["race"]),
-			str(room_n) if room_n > 0 else "gone", str(g["mood"])], "", [], [float(g.get("score", 0.0)), 5],
-			{"mood": str(g["mood"])}])     # a mood face on the row (datapad, 30 Nov)
-	return [["Rooms", rows], ["Hotel", about], ["Lunch", lunch], ["Things to do", fun], ["Guests", who]]
+		var index := int(number.get(g.room,0))
+		var meal := int(lunch_today.get("price",Register.menu_price(self,str(lunch_today.get("dish",""))))) if float(g.get("lunch",0.0)) > 0 else 0
+		var room_fee := Register.room_pay(self,g,base_pay())
+		var line := "Room %s    %s    %d lodging + %d lunch" % [str(index) if index > 0 else "removed", g.mood, room_fee, meal]
+		if not g.get("usable", true):
+			line = "Bed unavailable this morning. No charge."
+		who.append(["guest_bed", "%s   /   %s" % [g.name,g.race],line,"%d scrip" % (room_fee+meal),[],
+			[g.get("score",0.0),5],{"mood":g.mood}])
+	tabs.append(["Guests",who])
+	return tabs
 
 
 func _arrival_text() -> String:
@@ -858,7 +946,11 @@ func on_action(verb: String, id: String) -> void:
 		world._open_chest(DESK_STORE, "Desk storage")
 	elif verb == "room":
 		toggle(id)
+	elif verb == "stock" and id == "pack":
+		_stock_from_pack()
 	elif verb == "lunch":
+		if id != "none" and not id in known_dishes():
+			return
 		lunch_dish = "" if id == "none" else id
 		world.sfx("click")
 		world._toast("The guests' lunch: %s." % ("ration packs" if lunch_dish == "" else _item_name(lunch_dish).to_lower()))
@@ -875,7 +967,7 @@ func journal() -> Array:
 			ready += 1
 	return [["S.A.R.A.'s hotel", [
 		"Build guest rooms in the hotel's guest wings: walls on every side, a door, and a bed. Craft them at a manufacturing hub.",
-		"Check each room at your desk in the hotel office. Rooms ready for guests: %d." % ready,
+		"You have %d rooms open. Check Income at the hotel desk for expected earnings." % ready,
 		"Pick the guests' lunch at a stove in the hotel kitchen, and stock the pantry by Thursday night. Lunch now: %s." % ("ration packs" if lunch_dish == "" else _item_name(lunch_dish).to_lower()),
 		_arrival_text() + ".",
 	], false]]
@@ -913,6 +1005,11 @@ func debug_kit() -> void:
 
 
 func save(cfg: ConfigFile) -> void:
+	cfg.set_value("hotel", "call_due", _call_due)
+	cfg.set_value("hotel", "inspection_speech", _inspect_say)
+	cfg.set_value("hotel", "receipts", receipts)
+	cfg.set_value("hotel", "last_paid", _last_paid)
+	cfg.set_value("hotel", "last_service", _last_service)
 	cfg.set_value("hotel", "rating", rating)
 	cfg.set_value("hotel", "guests_served", guests_served)
 	cfg.set_value("hotel", "guests", guests)
@@ -932,6 +1029,13 @@ func save(cfg: ConfigFile) -> void:
 
 
 func load_from(cfg: ConfigFile) -> void:
+	_call_due = bool(cfg.get_value("hotel", "call_due", false))
+	var pending = cfg.get_value("hotel", "inspection_speech", [])
+	_inspect_say = pending if pending is Array else []
+	_last_paid = int(cfg.get_value("hotel","last_paid",-1))
+	_last_service = int(cfg.get_value("hotel","last_service",-1))
+	var history = cfg.get_value("hotel","receipts",[])
+	receipts = history.duplicate(true) if history is Array else []
 	stage = int(cfg.get_value("hotel", "stage", 0))
 	rating = clampf(float(cfg.get_value("hotel", "rating", RATING_START)), 1.0, 5.0)
 	guests_served = int(cfg.get_value("hotel", "guests_served", 0))
@@ -949,6 +1053,10 @@ func load_from(cfg: ConfigFile) -> void:
 	lunch_dish = str(cfg.get_value("hotel", "lunch_dish", ""))
 	var saved_lunch = cfg.get_value("hotel", "lunch_today", {})
 	lunch_today = saved_lunch if saved_lunch is Dictionary else {}
+	# Older saves have the dish and number served but no service date or
+	# cost breakdown. Keep today's meal without consuming it a second time.
+	if _last_service < 0 and not guests.is_empty() and not lunch_today.is_empty():
+		_last_service = int(world.day)
 	inspection_day = int(cfg.get_value("hotel", "inspection_day", -1))
 	var saved_days = cfg.get_value("hotel", "inspector_days", [])
 	inspector_days = saved_days if saved_days is Array else []

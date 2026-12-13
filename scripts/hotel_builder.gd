@@ -23,6 +23,7 @@ extends Node
 
 const ShipScreen = preload("res://ui/ship_screen.gd")
 const ItemData = preload("res://scripts/item_data.gd")
+const ShopData = preload("res://scripts/shop_data.gd")
 const MapData = preload("res://scripts/map_data.gd")
 const HotelScript = preload("res://scripts/hotel.gd")
 
@@ -284,12 +285,12 @@ func _desk() -> Dictionary:
 
 # Ready-made pieces in your pack and the desk.
 func _have(id: String) -> int:
-	return int(world._count(id)) + int(_desk().get(id, 0))
+	return int(world._count(id)) + ShopData.pool_count(_desk(), id)
 
 
 # Materials count from both too.
 func _material(id: String) -> int:
-	return int(world._count(id)) + int(_desk().get(id, 0))
+	return _have(id)
 
 
 func _can_make(id: String) -> bool:
@@ -303,17 +304,26 @@ func _can_make(id: String) -> bool:
 	return true
 
 
-# Take n of something, from your pack first and then the desk.
+# Keep starred goods when a plain one is available in either store.
+# Within a grade the pack has priority. Take only the exact stacks chosen.
 func _take(id: String, n: int) -> void:
-	var from_pack: int = mini(n, int(world._count(id)))
-	if from_pack > 0:
-		world._give(id, -from_pack)
-	var rest: int = n - from_pack
-	if rest > 0:
-		var desk: Dictionary = _desk().duplicate()
-		desk[id] = int(desk.get(id, 0)) - rest
-		if int(desk[id]) <= 0:
-			desk.erase(id)
+	var stock := _desk()
+	var desk := stock.duplicate()
+	for grade in ShopData.pool_ids(id):
+		var from_pack := mini(n, world._own(grade))
+		if from_pack > 0 and world.take_stack(grade,from_pack):
+			n -= from_pack
+		var held := int(desk.get(grade,0))
+		var used := mini(n, held)
+		if used > 0:
+			n -= used
+			if used == held:
+				desk.erase(grade)
+			else:
+				desk[grade] = held - used
+		if n == 0:
+			break
+	if desk != stock:
 		world.chests[HotelScript.DESK_STORE] = desk
 
 
@@ -334,7 +344,7 @@ func _use_one(id: String) -> String:
 		_take(str(m), int(needs[m]))
 	var made: int = int(r.get("n", 1))
 	if made > 1:
-		world._give(id, made - 1)               # a pair of walls: the other goes in your pack
+		world._give(id, made - 1)               # spare pieces go in your pack
 	return ""
 
 

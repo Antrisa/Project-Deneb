@@ -1780,6 +1780,8 @@ func _recap_amount(edge: int, y: int, amount: int, since: float = 9.0) -> void:
 func _recap_hotel_panel() -> void:
 	var moods:Dictionary=recap_hotel.get("moods",{})
 	_txt(422,162,"GUESTS","micro",MUTED)
+	if recap_hotel.has("rooms") and recap_hotel.has("meals"):
+		_right(684,162,"ROOMS %d   MEALS %d" % [int(recap_hotel.rooms),int(recap_hotel.meals)],"micro",TEAL)
 	var my:=178
 	for m in ["Ecstatic","Happy","Neutral","Angry"]:
 		if int(moods.get(m,0))>0:
@@ -1798,10 +1800,10 @@ func _recap_hotel_panel() -> void:
 	_txt(422,my+6,"RATING","micro",MUTED)
 	_stars(422,my+22,shown,5,OCHRE)
 	var big:=k>=1.0 and absf(after-before)>0.005
-	_txt(482,my+18,"%.1f stars" % shown,"strong",(TEAL if after>before else "#b23a2e") if big else INK)
+	_txt(482,my+18,"%.2f stars" % shown,"strong",(TEAL if after>before else "#b23a2e") if big else INK)
 	if k>=1.0:
 		var arrow:="up" if after>before+0.005 else ("down" if after<before-0.005 else "steady")
-		_txt(422,my+40,"%s from %.1f%s" % [arrow.capitalize(),before,". The guests have checked out" if bool(recap_hotel.get("left",false)) else ""],"label",MUTED)
+		_txt(422,my+40,"%s from %.2f%s" % [arrow.capitalize(),before,". Guests checked out" if bool(recap_hotel.get("left",false)) else ""],"label",MUTED)
 
 func _dialog() -> void:
 	hits.clear()

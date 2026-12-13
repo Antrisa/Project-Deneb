@@ -48,6 +48,8 @@ var world                           # main.gd
 var hotel                           # scripts/hotel.gd
 var walkers: Array = []             # [{"r": resident node, "thing": its talk entry, "i": index in hotel.guests}]
 var last_report := ""               # what the last refresh did (the Output panel, and the F2 test kit's toast)
+var _taken := {}
+var _connected := {}
 var _out_spots: Array = []          # [area, tile] beside the residents' own public stops, worked out once
 
 
@@ -114,6 +116,8 @@ func refresh() -> void:
 			"no guests are staying" if hotel.guests.is_empty() else "guests only stay Friday to Sunday"])
 		return
 	dress(hotel.guests)
+	_taken.clear()
+	_connected = hotel.guest_floor.connected(world, {})
 	var no_art := 0
 	var no_spot := 0
 	var rooms := {}
@@ -233,23 +237,27 @@ func _day(i: int, g: Dictionary, room: Dictionary, rng: RandomNumberGenerator) -
 	return entries
 
 
-func _open(area: String, t: Vector2i) -> bool:
-	return world._npc_walkable(area, t, {}) and not world.blocked.get(area, {}).has(t)
+func _reserve(area: String, t: Vector2i) -> bool:
+	if (area == "hotel" and not _connected.has(t)) or _taken.get(area, {}).has(t):
+		return false
+	if not world._npc_walkable(area, t, {}) or world.blocked.get(area, {}).has(t):
+		return false
+	if not _taken.has(area):
+		_taken[area] = {}
+	_taken[area][t] = true
+	return true
 
 
-# A free floor tile in their room, not just inside the door (they'd stand in the way).
+# The room finder has already followed the lobby-to-bed route. Check
+# every possible spot from a seeded offset, even in a very full room.
 func _room_spot(room: Dictionary, rng: RandomNumberGenerator) -> Vector2i:
-	if room.is_empty():
-		return Vector2i(-1, -1)
-	var tiles: Array = (room["tiles"] as Dictionary).keys()
-	tiles.sort()
-	for _try in 30:
-		var t: Vector2i = tiles[rng.randi() % tiles.size()]
-		var by_door := false
-		for d in room["doors"]:
-			by_door = by_door or (absi(t.x - d.x) + absi(t.y - d.y)) <= 1
-		if not by_door and _open("hotel", t):
-			return t
+	var spots: Array = room.get("places", [])
+	if not spots.is_empty():
+		var start := rng.randi_range(0,spots.size()-1)
+		for i in spots.size():
+			var t: Vector2i = spots[(start+i) % spots.size()]
+			if _reserve("hotel", t):
+				return t
 	return Vector2i(-1, -1)
 
 
@@ -260,7 +268,7 @@ func _zone_spot(key: String, rng: RandomNumberGenerator) -> Vector2i:
 			continue
 		for _try in 40:
 			var t := Vector2i(rng.randi_range(int(z[1]) + 1, int(z[3]) - 1), rng.randi_range(int(z[2]) + 1, int(z[4]) - 1))
-			if _open("hotel", t):
+			if _reserve("hotel", t):
 				return t
 	return Vector2i(-1, -1)
 
@@ -282,8 +290,12 @@ func _out_spot(rng: RandomNumberGenerator) -> Array:
 					break
 	if _out_spots.is_empty():
 		return ["hotel", _zone_spot("lounge", rng)]
-	var pick: Array = _out_spots[rng.randi() % _out_spots.size()]
-	return [pick[0], pick[1]]
+	var start := rng.randi_range(0,_out_spots.size()-1)
+	for j in _out_spots.size():
+		var pick: Array = _out_spots[(start+j) % _out_spots.size()]
+		if _reserve(pick[0], pick[1]):
+			return [pick[0], pick[1]]
+	return ["hotel", _zone_spot("lounge", rng)]
 
 
 # For the datapad's map: [world position, label] of the guests in this area.
@@ -333,7 +345,7 @@ func talk(i: int) -> void:
 func _praise(part: String, _g: Dictionary) -> String:
 	match part:
 		"lunch":
-			var dish: String = str(ItemData.ITEMS.get(hotel.lunch_dish, {}).get("name", "lunch")).to_lower()
+			var dish: String = str(ItemData.ITEMS.get(hotel.lunch_today.get("dish", hotel.lunch_dish), {}).get("name", "lunch")).to_lower()
 			return "That %s at lunch! Whoever your cook is, keep them." % dish
 		"fun":
 			if world.station_fixed.has("ponds"):
@@ -361,6 +373,8 @@ func _gripe(part: String, g: Dictionary, cross: bool) -> String:
 	if room.is_empty():
 		return "I haven't even got a room any more!"
 	var gr: Dictionary = hotel.grade(room)
+	if not gr.rentable:
+		return "There's no way to get to my bed. Could you check the door?"
 	var size: float = float(gr["size"]) / hotel.SIZE_MAX
 	var comfort: float = float(gr["comfort"]) / hotel.COMFORT_MAX
 	var decor: float = float(gr["decor"]) / hotel.DECOR_MAX

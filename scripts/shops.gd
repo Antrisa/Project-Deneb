@@ -82,13 +82,13 @@ func open(who: String) -> void:
 	world.datapad.pad.shop_portrait = world.datapad.portrait_key(keeper) if keeper != "" and who != "Cook" else ""
 	var hello: String = str(world.SHOP_HELLO.get(who, ""))
 	if who == "Hotel":
-		hello = "Every guest needs a bed, four walls and a door. Make it lovely and they'll pay for it."
+		hello = "Check Income for your weekend forecast. The bot cooks at dawn, so stock lunch the night before."
 	elif who == "Cook":
 		hello = "Recipes you know, and what each one needs."
 	elif who == "Concierge":
 		hello = "Pick a pad and I'll fold you there. Mind the step."
 	elif who == "Kitchen":
-		hello = "Pick the guests' lunch. My kitchen bot cooks it from the pantry first thing each guest day, so stock it by Thursday night."
+		hello = "Pick a dish, then stock up by Thursday. The bot uses ready meals first."
 	world.datapad.pad.shop_greeting = hello.substr(hello.find("]") + 1).strip_edges() if hello.begins_with("[") else hello
 	world.datapad.pad.show_shop(title, tabs, reopening)
 	if str(world.datapad.pad.page) != "Shop":
@@ -319,7 +319,9 @@ func on_action(action: String) -> void:
 		"crackall": _crack(id, world._count(id))
 		"cook1": _cook(id, 1)
 		"cook5": _cook(id, 5)
-		"room", "lunch": world.hotel.on_action(verb, id)
+		"room", "lunch", "stock":
+			if shop in ["Hotel", "Kitchen"]:
+				world.hotel.on_action(verb, id)
 		"build", "deskstore":
 			shop = ""                          # the desk's page gives way to build mode, or the desk's storage
 			world.hotel.on_action(verb, id)
