@@ -4573,3 +4573,17 @@ lunar/anim/holo_dais.png
 lunar/anim/launch_door.png
 lunar/arc_smelter.png
 lunar/festival_pot.png
+
+# Echo Landing round 3, 120-121
+lunar/anim/front_armoury_1.png
+lunar/anim/front_armoury_2.png
+lunar/anim/front_bar_1.png
+lunar/anim/front_bar_2.png
+lunar/anim/front_bram_2.png
+lunar/anim/front_common_2.png
+lunar/anim/front_fab_1.png
+lunar/anim/front_fab_2.png
+lunar/anim/front_furn_1.png
+lunar/anim/front_furn_2.png
+lunar/anim/front_library_1.png
+lunar/anim/front_library_2.png
