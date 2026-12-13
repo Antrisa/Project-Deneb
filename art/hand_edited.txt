@@ -4146,3 +4146,28 @@ museum/prayer_bell.png
 museum/rabble_flag.png
 museum/signal_codebook.png
 museum/star_compass.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+museum/station_crest.png
+museum/trade_weights.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+items/anorthosite.png
+items/arc_smelter.png
+items/armalcolite.png
+items/brick.png
+items/carbon.png
+items/cavern_geode.png
+items/coil_wire.png
+items/hull_plate.png
+items/ilmenite.png
+items/lunar_agate.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+items/manufacturing_hub.png
+items/moon_olivine.png
+items/quartz.png
+items/regolith_jasper.png
+items/relic_bone_dice.png
+items/relic_captain_log.png
+items/relic_captain_signet.png
+items/relic_convoy_charm.png
+items/relic_duellist_bell.png
+items/relic_garden_seeds.png
