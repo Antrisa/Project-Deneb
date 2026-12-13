@@ -703,6 +703,15 @@ def build(g):
     # Hunt bundle is done (main.gd _reset_enemies). Kept well away from the root gate where you arrive.
     # 4 Dec: spread over the chain, more of them and more stalkers the deeper you go, the gloamhound on the Warden's
     # Approach. Each sector's are kept away from where you come in and go out.
+    # Keep saved encounter positions stable when a canopy is repainted.
+    # A moved obstacle can invalidate a perch. Preserve each legal one
+    # first and only then fill gaps from the remaining reachable ground.
+    dens = {
+        'nightfall': {'hollow_stalker': [(45, 32), (72, 17)], 'shade_crawler': [(77, 25), (57, 18), (43, 42), (52, 9), (38, 36), (14, 28), (21, 23)]},
+        'nightfall2': {'hollow_stalker': [(5, 9), (46, 13), (42, 16), (47, 7)], 'shade_crawler': [(55, 14), (70, 3), (66, 30)]},
+        'nightfall3': {'hollow_stalker': [(12, 8), (50, 32), (7, 12)], 'shade_crawler': [(31, 5), (39, 18), (13, 53), (24, 48)]},
+        'nightfall4': {'gloamhound': [(24, 37)], 'hollow_stalker': [(13, 22), (29, 21), (34, 22)], 'shade_crawler': [(17, 45), (9, 47), (30, 48), (34, 40)]},
+    }
     enemies = []
     def place(key, room, rch, ends, crawlers, stalkers, hound=None):
         erng = random.Random('enemy:' + key)
@@ -713,10 +722,12 @@ def build(g):
         ground = sorted(t for t in rch if room.F[t[1]][t[0]] == 'k' and t not in avoid[key]
                         and all(abs(t[0] - ex) + abs(t[1] - ey) > 9 for ex, ey in ends))
         here = []
-        def spread(cands, n, gap):
+        def spread(kind, cands, n, gap):
             picks = []
             cands = cands[:]
+            preferred = [p for p in dens[key][kind] if p in cands]
             erng.shuffle(cands)
+            cands = preferred + cands
             for t in cands:
                 if all(abs(t[0] - p[0]) + abs(t[1] - p[1]) >= gap for p in picks + here):
                     picks.append(t)
@@ -727,11 +738,13 @@ def build(g):
             return picks
         if hound:
             spot = min(ground, key=lambda t: (t[0] - hound[0]) ** 2 + (t[1] - hound[1]) ** 2)
+            if dens[key]['gloamhound'][0] in ground:
+                spot = dens[key]['gloamhound'][0]
             here.append(spot)
             enemies.append(['gloamhound', key, spot[0], spot[1], False])
-        for i, (x, y) in enumerate(spread([t for t in ground if by_hollow(*t)], stalkers, 6)):
+        for i, (x, y) in enumerate(spread("hollow_stalker", [t for t in ground if by_hollow(*t)], stalkers, 6)):
             enemies.append(['hollow_stalker', key, x, y, i % 2 == 1])
-        for i, (x, y) in enumerate(spread([t for t in ground if not by_hollow(*t)], crawlers, 6)):
+        for i, (x, y) in enumerate(spread("shade_crawler", [t for t in ground if not by_hollow(*t)], crawlers, 6)):
             enemies.append(['shade_crawler', key, x, y, i % 2 == 1])
     place('nightfall', N, rN, [(2, 27), (85, 6)], 7, 2)
     place('nightfall2', N2, r2, [(12, 37), (77, 9)], 3, 4)

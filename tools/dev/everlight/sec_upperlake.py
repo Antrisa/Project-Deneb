@@ -51,5 +51,6 @@ for i in rnd.sample(range(len(fy)), min(100,len(fy))):
     name = rnd.choice(('bells','daisies','daisies','fern'))
     L.add(ecology.flip(sprite(name),rnd),int(fx[i]),int(fy[i]),shadow=False)
 G2.place_tall_grass(L, cls, 91, clearm)
-L.draw(canvas)
+import afterglow
+afterglow.draw(canvas, L)
 save(canvas, 'upper_lake', g, L)

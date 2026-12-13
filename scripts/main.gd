@@ -2409,16 +2409,16 @@ func _light_color() -> Color:
 		c = Color(0.66, 0.74, 0.86)         # nor at the underground lake: cool, blue-green dark
 	elif current_area == "crash_site":
 		c = Color(0.56, 0.56, 0.72)         # the crash site (the prologue): a dark cave, lit by its own lights
-	elif current_area == "tidelight" or current_area == "upperlake":
-		c = Color(1.0, 0.82, 0.68)          # Everlight Falls: tidally locked, so always the same low golden sunset
+	elif current_area in TwilightFx.VILLAGE_LIGHT:
+		c = Color(1.0, 0.84, 0.9)           # constant summer. The low sun and purple sky are in TwilightFx
 	elif current_area == "sunward":
-		c = Color(1.0, 0.9, 0.76)           # the Sunward Road (11 Dec): nearer the sun, brighter and whiter
+		c = Color(1.0, 0.90, 0.87)          # the Sunward Road (11 Dec): nearer the sun, brighter and whiter
 	elif current_area == "timber":
-		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
+		c = Color(0.94, 0.82, 0.93)         # Timber Reach: the sunset through the trees, a little further from the sun
 	elif _night_side(current_area):
 		c = Color(0.68, 0.74, 0.94)        # Nightfall Forest, its deep sectors and the Warden's Hollow: no sun
 	elif current_area.begins_with("el_"):
-		c = Color(1.0, 0.9, 0.8)            # inside the villagers' houses: lamplight, and the dusk through the windows
+		c = Color(1.0, 0.88, 0.86)          # inside the villagers' houses: lamplight, and the dusk through the windows
 	return c
 
 
@@ -12335,8 +12335,14 @@ func _spawn_prop(p: Array, area_name: String) -> Sprite2D:
 		aquarium_tanks["west" if int(p[1]) < 32 else "east"] = sprite
 	# Props drawn for each season (park trees: green, teal, orange, bare with snow) swap pictures as the year turns.
 	if ResourceLoader.exists("res://art/lunar/%s_winter.png" % p[0]):
-		seasonal_props.append([sprite, p[0]])
-		prop_season = ""
+		if TwilightFx.summer(area_name):
+			var summer_path := "res://art/lunar/%s_summer.png" % p[0]
+			if ResourceLoader.exists(summer_path):
+				sprite.texture = load(summer_path)
+				sprite.offset.y = -sprite.texture.get_height()
+		else:
+			seasonal_props.append([sprite, p[0]])
+			prop_season = ""
 	# Ground shadow, lamp glow and leaf sway (cozy art pass).
 	var glow: Sprite2D = PropFx.decorate(sprite, p[0], fw, sprite.texture.get_height())
 	if glow != null:
@@ -12418,10 +12424,18 @@ func _is_own_bed(t: Vector2i) -> bool:
 	return false
 
 
+# Local clothes change on arrival. The station calendar still governs
+# birthdays, visiting days and the migrations of fish.
+func _portrait_climate() -> String:
+	if TwilightFx.summer(current_area):
+		return "summer"
+	return str(BridgeScript.season_date(day)[0]).to_lower()
+
+
 # A resident's portrait strip for today's season (24 Nov): summer and winter outfits live in art/summer/ and
 # art/winter/; spring and autumn wear the usual clothes (art/portrait_<id>.png).
 func portrait_path(id: String) -> String:
-	var season: String = str(BridgeScript.season_date(day)[0]).to_lower()
+	var season: String = _portrait_climate()
 	if season == "summer" or season == "winter":
 		var path := "res://art/%s/portrait_%s.png" % [season, id]
 		if ResourceLoader.exists(path):
@@ -12432,7 +12446,7 @@ func portrait_path(id: String) -> String:
 # When the season turns, everyone met so far changes into that season's portrait, and the datapad's copies
 # of their faces are made again from the new pictures.
 func _apply_portrait_season() -> void:
-	var season: String = str(BridgeScript.season_date(day)[0]).to_lower()
+	var season: String = _portrait_climate()
 	if season == portrait_season:
 		return
 	portrait_season = season

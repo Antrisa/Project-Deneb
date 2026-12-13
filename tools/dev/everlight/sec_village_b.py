@@ -270,7 +270,13 @@ for (lx, ly) in ((PAD[0] + 0.2, PAD[1] + 0.6), (PAD[0] + 9.8, PAD[1] + 0.6), (PA
     L.add(B.pad_lamp(), lx * T, ly * T)
     lights.append((int(lx * T), int(ly * T - 20), 34, (255, 200, 110), 0.35))
 for name, cx, fy, dy in HOMES + VILLAGE:
-    put(house(name), cx, fy, dy, name=name)
+    art = house(name)
+    put(art, cx, fy, dy, name=name)
+    # Pool of last light at the actual sill, including offset doorways.
+    from settlers import MATS
+    if name in MATS and name != "corvin":
+        dx, off = MATS[name]
+        lights.append((int(cx*T+dx), int(fy*T+dy+off)-18, 53, (255,153,75), .18))
 # the ladder up to Corvin's loft, against the stall's right wall (its foot is the way in: tools/everlight.py)
 L.add(__import__('sec_everlight_parts').ladder(), (92.0 + 3.5) * T, 40 * T - 2)
 fp = fixture('fire')
@@ -322,15 +328,18 @@ def pieces():
         away = (x < 75 or x in (77, 87, 101))
         if away:
             lamp = lamp.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        L.add(lamp, sx + (5 if away else -5), sy)
-        lights.append((sx + (-13 if away else 13), sy - 32, 30, (255, 180, 82), .38))
+        px = sx + (5 if away else -5)
+        L.add(lamp, px, sy)
+        # Match the lantern centre on the timber bracket, not its post.
+        lights.append((px + (-6 if away else 6), sy - 34, 30, (255, 180, 82), .38))
 
 
 gardens()
 pieces()
 flower_beds()
 G2.place_tall_grass(L, cls, 91, leafy_clear)
-L.draw(canvas)
+import afterglow
+afterglow.draw(canvas, L)
 canvas = R.add_lights(canvas, lights)
 save(canvas, 'everlight_falls', g, L)
 json.dump(PLACED, open(OUT + 'everlight_falls_placed.json', 'w'), indent=1)

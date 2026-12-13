@@ -112,22 +112,27 @@ TALL = [(30, 86, 48), (62, 132, 50), (100, 168, 54), (148, 202, 66), (206, 232, 
 TALL_N = [(10, 26, 40), (22, 56, 66), (34, 88, 92), (60, 128, 120), (120, 184, 168)]
 
 def tall_grass(seed=0, night=False):
+    """Uneven, leaning sprays. No outline around individual blades."""
+    from PIL import ImageDraw
     rnd = random.Random(seed)
     ramp = TALL_N if night else TALL
-    s = Spr(18, 18)
-    blades = []
-    for i in range(7):
-        x = 2 + i * 2 + rnd.randint(0, 1)
-        h = rnd.randint(8, 14)
-        lean = rnd.choice((-2, -1, 0, 1, 2))
-        blades.append((x, h, lean))
-    blades.sort(key=lambda b: b[1])                       # short ones in front later
-    for x, h, lean in sorted(blades, key=lambda b: -b[1]):
-        tone = 3 if x < 9 else 2
-        s.part(ramp, _P([(x, 16), (x + 2, 16), (x + 1 + lean, 16 - h)]), flat=tone)
-        s.px([(x + 1 + lean, 16 - h + 1)], ramp[4] if x < 9 else ramp[3])
-    s.px([(x, 16) for x in range(1, 17, 2)], ramp[1])
-    return s.image()
+    art = Image.new('RGBA', (18, 18))
+    draw = ImageDraw.Draw(art)
+    for i in range(20):
+        x = rnd.randint(3, 14)
+        foot = 13 + i // 6
+        height = rnd.randint(7, 12) - i // 4
+        reach = int((x-8) / 2) + rnd.randint(-2, 2)
+        tip = x + reach
+        middle = x + int(reach / 3)
+        blade = [(x, foot), (middle, foot-height//2), (tip, foot-height)]
+        k = rnd.choice((1, 2, 2, 3))
+        draw.line(blade, fill=ramp[max(0,k-2)], width=2)
+        draw.line(blade[1:], fill=ramp[k])
+        if i % 3 == 0:
+            draw.point((tip,foot-height), fill=ramp[k+1])
+    return art
+
 
 def place_tall_grass(layer, cls, seed, clear=None, night=False, density=1.0):
     H, W = cls.shape

@@ -71,7 +71,8 @@ L.add(sprite('sign'), 78*T+12, 34*T+22)
 L.add(sprite('cairn'), 8*T+12, 25*T+22)
 L.add(sprite('glass'), 11*T+12, 25*T+22)
 G2.place_tall_grass(L, cls, 37, keep)
-L.draw(canvas)
+import afterglow
+afterglow.draw(canvas, L)
 save(canvas, 'sunward_road', g, L)
 json.dump([dict(name='canopy', tiles=[(30,26), (36,26)], look=''),
            dict(name='bench', tiles=[(32,27), (33,27)], look='A bench in the shade'),

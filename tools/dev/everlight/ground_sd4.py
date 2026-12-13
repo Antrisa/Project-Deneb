@@ -80,17 +80,14 @@ def _cliff(img, cls, k, seed, night):
     # the lit rim just below and right of a crevice (the top-left edge of the next boulder)
     rim = (shift(crev, 1, 0) | shift(crev, 0, 1)) & ~crev
     # depth on the face: rows from the top of the drop and from its foot
-    above_open = ~k
-    from_top = np.zeros((H, W), int)
-    cur = k & shift(above_open, 1, 0)
-    acc = cur.copy()
-    for d in range(1, 80):
-        cur = shift(cur, 1, 0) & k & ~acc
-        if not cur.any():
-            break
+    # Distance down this column to real open ground, capped beyond the
+    # moss zone. An unfinished 80-row scan used to label the base of
+    # tall cliffs as a second grassy rim, leaving a flat stripe by the falls.
+    from_top = np.full((H, W), 8, np.uint8)
+    cur = k & shift(~k, 1, 0)
+    for d in range(8):
         from_top[cur] = d
-        acc |= cur
-    from_bot = nd.distance_transform_cdt(k, metric='taxicab')
+        cur = shift(cur, 1, 0) & k
     below = np.zeros_like(k)
     for d in range(1, 12):
         below |= k & shift(~k, -d, 0)

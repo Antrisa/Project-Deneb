@@ -30,5 +30,6 @@ ecology.shore(L, cls, 11, clear)
 props(L, cls, 11, clear=clear, grass=(1,2))
 NA.natural_props(L, cls, 11, clear=clear, grass=(1, 2))
 G2.place_tall_grass(L, cls, 91, clear)
-L.draw(canvas)
+import afterglow
+afterglow.draw(canvas, L)
 save(canvas, 'timber_reach', g, L)
