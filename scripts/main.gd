@@ -6581,7 +6581,12 @@ func _use_tool() -> void:
 		if vein == null or vein["kind"] != "ore" or not _in_reach(vein):
 			# 30 Nov (Zachary): the laser frees something you set down (furniture, a wall, a machine) from the tile
 			# you're working, and it goes back in your pack, so you can move things about
-			var set_down: String = _placed_at(farm_target()) if (current_area in BUILD_AREAS or decor_area_ok(current_area)) else ""
+			var set_down := ""
+			if current_area in BUILD_AREAS or decor_area_ok(current_area):
+				if vein != null and vein.kind == "placed" and _in_reach(vein):
+					set_down = vein.key   # e.g. the raised back of a bench, over the tile behind it
+				else:
+					set_down = _placed_at(farm_target())
 			if set_down != "":
 				_laser_pick_up(set_down, item)
 				return
@@ -7219,12 +7224,16 @@ const BUILD_AREAS := ["agri", "hotel"]
 const STATION_REACH := 40.0         # how near a station you must stand to use its recipes (world units)
 var placed: Array = []              # [{"item", "area", "x", "y"}], saved
 var chests := {}                    # "area:x:y" -> {item: count}, saved
-var placed_nodes := {}              # "area:x:y" -> {"sprite", "thing", "tiles"}
+var placed_nodes := {}              # _placed_key -> {"sprite", "thing", "tiles"}
 var open_chest := ""
 
 
 func _placed_key(e: Dictionary) -> String:
-	return "%s:%d:%d" % [str(e["area"]), int(e["x"]), int(e["y"])]
+	# A chest, rug and floor can all start at the same tile. Keep the original
+	# address for solids so existing chests and machines keep their contents.
+	var key := "%s:%d:%d" % [str(e["area"]), int(e["x"]), int(e["y"])]
+	var layer := _layer(str(e["item"]))
+	return key if layer == "solid" else key + ":" + layer
 
 
 func _build(item: String) -> void:
@@ -7318,7 +7327,10 @@ func _placed_at(t: Vector2i) -> String:
 		var info: Dictionary = placed_nodes[key]
 		if str(info["thing"]["area"]) != current_area or not (info["tiles"] as Array).has(t):
 			continue
-		if found == "" or _is_rug(str(placed_nodes[found]["thing"]["item"])):
+		var layer := _layer(str(info["thing"]["item"]))
+		if layer != "floor" and layer != "rug":
+			return str(key)
+		if layer == "rug" or found == "":
 			found = str(key)
 	return found
 
@@ -7384,8 +7396,9 @@ func _spawn_placed(e: Dictionary) -> void:
 	var y: int = int(e["y"])
 	var w: int = int(spec["w"])
 	var h: int = int(spec["h"])
-	_spawn_prop([str(spec["art"]), x, y, w, h, str(spec["name"])], area)
-	var sprite: Sprite2D = area_sprites.back()[0]
+	var sprite := _spawn_prop([str(spec["art"]), x, y, w, h, str(spec["name"])], area)
+	if _is_rug(str(e["item"])):
+		sprite.reparent(ground_fx)
 	sprite.visible = area == current_area
 	var tiles: Array = []
 	for dy in h:
@@ -7400,6 +7413,8 @@ func _spawn_placed(e: Dictionary) -> void:
 	var th := {"kind": "placed", "name": str(spec["name"]), "hint": "Use", "area": area,
 		"pos": Vector2(x * TILE + w * 8, y * TILE + h * 8), "radius": 26.0 + 8.0 * (w - 1), "who": "", "key": _placed_key(e),
 		"item": str(e["item"])}
+	if th.item != "hotel_door":   # this frame is hidden underneath a separate sliding door
+		th["picture"] = sprite
 	things.append(th)
 	placed_nodes[_placed_key(e)] = {"sprite": sprite, "thing": th, "tiles": tiles}
 	if str(e["item"]) == "arc_smelter":
@@ -7786,6 +7801,7 @@ func _spawn_decor(e: Dictionary) -> void:
 	var th := {"kind": "placed", "name": str(spec["name"]), "hint": "Use", "area": area,
 		"pos": Vector2(x * TILE + size.x * 8, y * TILE + size.y * 8), "radius": 26.0 + 8.0 * (maxi(size.x, size.y) - 1),
 		"who": "", "key": key, "item": item}
+	th["picture"] = sprite
 	things.append(th)
 	placed_nodes[key] = {"sprite": sprite, "thing": th, "tiles": tiles, "blocks": false}
 	if bool(e.get("fallen", false)):
@@ -8521,7 +8537,7 @@ func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav:
 	var called: String = "Rock" if item == "stone" else ("Sun-crystal cache" if item == "sun_cache" else _item_name(item))
 	things.append({
 		"kind": "ore", "name": called, "hint": "Hold to cut %s" % ("rock" if item == "stone" else called.to_lower()), "area": node_area,
-		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 26.0, "who": "", "node": index, "cav": cav,
+		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 26.0, "who": "", "node": index, "cav": cav, "picture": vein,
 	})
 	if cav:
 		cav_sprites.append(vein)
@@ -8550,7 +8566,7 @@ func _add_boulder(node_area: String, tile: Vector2i, band: String) -> void:
 		"cav": true, "tile": tile, "tiles": tiles, "boulder": true})
 	things.append({
 		"kind": "ore", "name": "Boulder", "hint": "Hold to cut the boulder", "area": node_area,
-		"pos": Vector2(tile.x * TILE + 16, tile.y * TILE + 16), "radius": 34.0, "who": "", "node": index, "cav": true,
+		"pos": Vector2(tile.x * TILE + 16, tile.y * TILE + 16), "radius": 34.0, "who": "", "node": index, "cav": true, "picture": s,
 	})
 	cav_sprites.append(s)
 	_floor_rec()["nodes"].append(index)
@@ -9129,8 +9145,7 @@ func in_sealed_wing(t: Vector2i) -> bool:
 
 func _spawn_wing_seal() -> void:
 	for p in [["cargo", 89, 61, 2, 2, "Sealed: east wing"], ["hazard_sign", 91, 61, 1, 2, "Sealed: east wing"]]:
-		_spawn_prop(p, "hotel")
-		wing_seal_props.append(area_sprites[area_sprites.size() - 1][0])
+		wing_seal_props.append(_spawn_prop(p, "hotel"))
 	things.append({"kind": "wing_seal", "name": "Sealed: east wing", "hint": "Look", "area": "hotel",
 		"pos": Vector2(90.5 * TILE, 62.0 * TILE), "radius": 34.0, "who": ""})
 
@@ -9430,8 +9445,7 @@ func _flat_spouse_props(base: String, key: String, who: String) -> void:
 		var y: int = int(p[2])
 		var w: int = int(p[3])
 		var h: int = int(p[4])
-		_spawn_prop([str(p[0]), x, y, w, h, str(p[5])], key)
-		var sprite: Sprite2D = area_sprites.back()[0]
+		var sprite := _spawn_prop([str(p[0]), x, y, w, h, str(p[5])], key)
 		sprite.visible = key == current_area
 		var tiles: Array = []
 		for yy in range(y + h - int(p[6]), y + h):
@@ -9440,6 +9454,7 @@ func _flat_spouse_props(base: String, key: String, who: String) -> void:
 				blocked[key][Vector2i(xx, yy)] = true
 		var th := {"kind": "look", "name": str(p[5]), "hint": "Look", "area": key,
 			"pos": Vector2(x * TILE + w * 8, (y + h) * TILE - 8), "radius": 26.0, "who": ""}
+		th["picture"] = sprite
 		things.append(th)
 		spouse_props.append({"base": base, "area": key, "sprite": sprite, "tiles": tiles, "thing": th})
 
@@ -10064,16 +10079,29 @@ func _update_pops(delta: float) -> void:
 
 # The thing under the mouse pointer, if there is one.
 func _thing_under_mouse():
-	var at: Vector2 = get_global_mouse_position()
-	if bram_hours_card != null and bram_hours_card.texture != null and bram_hours_card.is_visible_in_tree():
-		var point := bram_hours_card.to_local(at)
-		if bram_hours_card.get_rect().has_point(point) and bram_hours_card.is_pixel_opaque(point):
-			return bram_market_target
+	return _thing_at(get_global_mouse_position())
+
+
+# Use the drawn frame, including its flip, offset, scale or atlas region. Effects
+# such as the light spilling from a furnace do not extend the object.
+func _on_picture(sprite: Sprite2D, at: Vector2, glass := Rect2()) -> bool:
+	if not is_instance_valid(sprite) or not sprite.is_visible_in_tree() or sprite.self_modulate.a == 0.0 or sprite.modulate.a == 0.0:
+		return false
+	var point := sprite.to_local(at)
+	return glass.has_point(point) or (sprite.get_rect().has_point(point) and sprite.is_pixel_opaque(point))
+
+
+func _thing_at(at: Vector2):
+	if _on_picture(bram_hours_card, at):
+		return bram_market_target
 	var wall_sign := rusk_wall_signs.at_point(current_area, at)
 	if not wall_sign.is_empty():
 		return wall_sign
+	var front = null
+	var fallback = null
+	var order := Vector3(-INF, -INF, -INF)
 	for t in things:
-		if not _usable(t):
+		if not _usable(t) or t.get("sign_face_only", false):
 			continue
 		if current_area == "aptSec" and t.kind == "look" and family_props.drawn_at(str(t.name), at):
 			return t
@@ -10082,22 +10110,47 @@ func _thing_under_mouse():
 			if bounds.has_point(at):
 				return t
 			continue
+		if t.has("picture"):
+			var sprite: Sprite2D = t.picture
+			if _on_picture(sprite, at, t.get("glass", Rect2())):
+				# Ground coverings are below furniture. Actors sort by their feet,
+				# then by sibling order for two objects on the same line.
+				var layer := 2
+				if t.kind == "placed":
+					match _layer(t.item):
+						"floor": layer = 0
+						"rug": layer = 1
+				var drawn := Vector3(layer, sprite.position.y, sprite.get_index())
+				if drawn > order:
+					order = drawn
+					front = t
+			continue
+		# People can sit, change poses and work behind counters. Keep a generous
+		# talk target. Locations with no sprite of their own still use their spot.
 		var pos: Vector2 = t["pos"]
 		var radius: float = t["radius"]
-		if t.get("sign_face_only", false):
-			continue
 		if radius >= 40.0:
-			if at.distance_to(pos) <= radius * 0.6:
-				return t
-		elif absf(at.x - pos.x) <= 9.0 and at.y - pos.y >= -26.0 and at.y - pos.y <= 8.0:
-			return t
-	return null
+			if at.distance_to(pos) > radius * 0.6:
+				continue
+		elif absf(at.x - pos.x) > 9.0 or at.y - pos.y < -26.0 or at.y - pos.y > 8.0:
+			continue
+		if t.kind in ["person", "guest"]:
+			var feet := Vector3(2, pos.y + 6.0, INF)
+			if feet > order:
+				order = feet
+				front = t
+		elif fallback == null:
+			fallback = t
+	return front if front != null else fallback
 
 
 func _in_reach(t: Dictionary) -> bool:
 	var ppos: Vector2 = player.position
 	var from := ppos + Vector2(0, -4)
 	var radius: float = t["radius"]
+	if t.has("base"):
+		var base: Rect2 = t.base
+		return from.distance_to(from.clamp(base.position, base.end)) <= radius + 6.0
 	return from.distance_to(_target_point(t, from)) <= radius + 6.0
 
 
@@ -10997,8 +11050,7 @@ func _festival_dress(on: bool) -> void:
 	var area: String = str(f["area"])
 	var uses: Dictionary = f.get("use", {})
 	for p in f.get("props", []):
-		_spawn_prop(p, area)
-		var sprite: Sprite2D = area_sprites.back()[0]
+		var sprite := _spawn_prop(p, area)
 		sprite.visible = area == current_area
 		var x: int = int(p[1])
 		var y: int = int(p[2])
@@ -11013,6 +11065,7 @@ func _festival_dress(on: bool) -> void:
 		if uses.has(str(p[5])):
 			th = {"kind": "festival", "what": str(uses[str(p[5])]), "name": str(p[5]), "hint": "Use", "area": area,
 				"pos": Vector2(x * TILE + w * 8, y * TILE + h * 8), "radius": 26.0 + 8.0 * (w - 1), "who": ""}
+			th["picture"] = sprite
 			things.append(th)
 		_fest_nodes.append([sprite, th, tiles, area])
 
@@ -11980,13 +12033,19 @@ func _spawn_concourse() -> void:
 			# a door sealed until S.A.R.A. repairs what is behind it: using it opens her repairs page
 			things.append({"kind": "sealed", "name": "Sealed door", "hint": "Ask S.A.R.A.", "area": e[0], "pos": inner.center(),
 				"radius": 34.0, "who": "", "repair": str(e[6]).substr(7)})
+	# Match each interaction to its own instance, including repeats like rows of chairs.
+	var targets := {}
+	for t in things:
+		if t.kind == "wreck":
+			t["picture"] = wreck_sprite
+		targets[[t.area, t.name, t.pos]] = t
 	for p in MapData.CONCOURSE_PROPS:
-		_spawn_prop(p,"main")
+		_spawn_fixture(p, "main", targets)
 	# Other levels drawn in the promenade style (the Survey Level, ...): their props and roof machinery.
 	for area_name in MapData.AREA_PROPS:
 		for p in MapData.AREA_PROPS[area_name]:
-			_spawn_prop(p,area_name)
-	_spawn_prop(["crew_board", CREW_BOARD.x, CREW_BOARD.y, 2, 3, "Crew board"], "bay")   # Eshu's crew board (art 23 Nov)
+			_spawn_fixture(p, area_name, targets)
+	_spawn_fixture(["crew_board", CREW_BOARD.x, CREW_BOARD.y, 2, 3, "Crew board"], "bay", targets)   # Eshu's crew board (art 23 Nov)
 	moogli_art.add_garden(self)
 	_spawn_wing_seal()
 	# What the museum's cases hold (Tar'Besh's own pieces to start with); donations add more with show_exhibit().
@@ -12009,8 +12068,33 @@ func _spawn_concourse() -> void:
 			actors.add_child(roof_sprite)
 			area_sprites.append([roof_sprite,area_name])
 
+
+# A prop's interaction is normally at the middle of its bottom row. Keep the actual
+# sprite for picking, independent of nudges, animation frames and the seat sort offset.
+func _spawn_fixture(p: Array, area_name: String, targets: Dictionary) -> void:
+	var sprite := _spawn_prop(p, area_name)
+	var w := int(p[3])
+	var bottom := int(p[2]) + int(p[4])
+	var anchor := Vector2(int(p[1]) * TILE + w * 8, bottom * TILE - 8)
+	if p[0] == "crew_board":
+		anchor.y += 8
+	var t: Dictionary = targets.get([area_name, p[5], anchor], {})
+	if t.is_empty():
+		return
+	t["picture"] = sprite
+	if p[0] == "case_empty":
+		# Transparent glass still encloses the exhibit drawn behind it.
+		t["glass"] = sprite.get_rect().grow(-4.0)
+	# A clicked bench, counter or shuttle can be reached at either end. Stop at
+	# the centres of the outermost base tiles, never out at the painted canopy.
+	if w > 1:
+		var rise := 2 * TILE if p[0] == "tarp_fighter" else 0
+		var half := (w - 1) * 8
+		t["base"] = Rect2(anchor - Vector2(half, rise), Vector2(2 * half, rise))
+
+
 # One prop picture ([name, x, y, w, h, title] in tiles), standing on the bottom of its tiles.
-func _spawn_prop(p: Array, area_name: String) -> void:
+func _spawn_prop(p: Array, area_name: String) -> Sprite2D:
 	var sprite: Sprite2D = preload("res://scripts/lunar_terminal.gd").new() if p[0] == "terminal" else Sprite2D.new()
 	if p[0] == "terminal": sprite.title = p[5]
 	sprite.texture = load("res://art/lunar/%s.png" % p[0])
@@ -12113,6 +12197,7 @@ func _spawn_prop(p: Array, area_name: String) -> void:
 	var glow: Sprite2D = PropFx.decorate(sprite, p[0], fw, sprite.texture.get_height())
 	if glow != null:
 		prop_glows.append(glow)
+	return sprite
 
 # A bed ([name, x, y, w, h, title] in tiles): the whole bed sorts behind whoever is in it and its covers
 # (<name>_blanket.png) in front, so a sleeper shows from the chest up, as in Stardew Valley. The foot
@@ -14542,6 +14627,7 @@ func _sync_forage() -> void:
 			sp.position = t["pos"]
 			actors.add_child(sp)
 			area_sprites.append([sp, str(t["area"])])
+			t["picture"] = sp
 			forage_sprites[_forage_key(t)] = sp
 	for key in forage_sprites:
 		var sp: Sprite2D = forage_sprites[key]
