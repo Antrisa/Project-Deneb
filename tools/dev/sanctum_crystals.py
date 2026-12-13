@@ -5,9 +5,8 @@ the map should look different and do something when speaking". Until now all of 
 (art/lunar/crystal_pedestal.png), told apart only by the portrait in the talk box.
 
 Each Custodian gets its own crystal, in the colours and proportions of its portrait (tools/dev/custodian_art.py),
-standing on the Sanctum's pedestal (art/lunar/crystal_pedestal_empty.png, whose violet inlay takes the crystal's
-colour). Three strips of eight 40 x 90 frames each, the size and frame count of the old crystal's strip, so the
-game shows them the same way (main.gd, "the Custodians' crystals"):
+standing on a carved Sanctum pedestal. Each seal matches its story shard (art/story/<id>_crystal.png).
+Three strips of eight 40 x 90 frames keep the size and timing of the original (main.gd, "the Custodians' crystals").
 
   art/lunar/custodians/crystal_<id>_asleep.png   dull violet-grey and still: before it wakes
   art/lunar/custodians/crystal_<id>.png          awake: a glint down its facets, its small shards floating
@@ -25,17 +24,13 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from prologue_art import C, poly, edge, sh  # noqa: E402
+from sanctum_inlay import crystal_portrait, pedestal_base  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = os.path.join(ROOT, "art", "lunar", "custodians")
 FW, FH, FRAMES = 40, 90, 8
 BASE = 40                  # the crystal stands on the pedestal's slab, whose top edge is row 40
 CX = 19.5
-
-
-def mix(a, b, t):
-    return tuple(int(round(a[i] * (1 - t) + b[i] * t)) for i in range(3)) + (255,)
-
 
 # id -> its five tones, dark to light, and its build. Each part of a build is one shard:
 # (centre x, top row, width, lean of the tip, how far down the shoulders sit, foot width, a flat crown's width).
@@ -65,8 +60,7 @@ CRYSTALS = {
                    parts=[(22.5, 13, 8, 1.5, .25, .7, 0), (17.0, 8, 9, -1, .24, .7, 0)],
                    floaters=[(10, 18, .5), (29, 14, .1), (28, 29, .75)]),
 }
-ASLEEP = [C("violet", 0), mix(C("rock", 0), C("violet", 0), .5), mix(C("rock", 1), C("violet", 1), .35),
-          mix(C("rock", 2), C("violet", 2), .3), mix(C("rock", 3), C("violet", 3), .25)]
+ASLEEP = [C("violet", 0), C("rock", 0), C("rock", 1), C("rock", 2), C("rock", 3)]
 
 
 def shard(part):
@@ -86,18 +80,6 @@ def shard(part):
     body = poly(outline, FW, FH)
     return body, poly(left, FW, FH) & body, poly(mid, FW, FH) & body, poly(right, FW, FH) & body
 
-
-def pedestal(tones):
-    """The empty pedestal, its violet inlay in the crystal's own tones (dark, mid, light)."""
-    a = np.array(Image.open(os.path.join(ROOT, "art", "lunar", "crystal_pedestal_empty.png")).convert("RGBA"))
-    r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
-    yy = np.mgrid[0:FH, 0:FW][0]
-    gem = (a[..., 3] > 0) & (b > r + 30) & (b > g + 30) & (yy >= 45)
-    lum = (r * 3 + g * 6 + b) // 10
-    a[gem & (lum < 85)] = tones[0]
-    a[gem & (lum >= 85) & (lum < 125)] = tones[1]
-    a[gem & (lum >= 125)] = tones[2]
-    return a
 
 
 def floater(a, x, y, tones, big):
@@ -119,11 +101,11 @@ def frame(cid, state, f):
     line, dark, midc, light, top = (tones[1], tones[2], tones[3], tones[4], C("cream", 4)) if talk else \
         (tones[0], tones[1], tones[2], tones[3], tones[4])
     pulse = [2, 3, 4, 5, 4, 3, 2, 3][f]                         # the heart's flare while it speaks
-    # the inlay on the pedestal's face: the crystal's colour, and it flashes with the heart
+    # The crystal and the inlay on the front of the pedestal flash together.
     gem = [tones[1], tones[2], tones[3]] if asleep or "gem" not in spec else [C(*t) for t in spec["gem"]]
     if talk and pulse >= 4:
-        gem = [mix(t, (255, 255, 255), .35) for t in gem]
-    a = pedestal(gem)
+        gem = [tones[2], tones[4], C("cream", 4)]
+    a = np.array(pedestal_base(cid, gem, pulse if talk else 0))
     whole = np.zeros((FH, FW), bool)
     lit = np.zeros((FH, FW), bool)                              # the facets a glint can cross
     for part in spec["parts"]:
@@ -131,7 +113,18 @@ def frame(cid, state, f):
         a[right] = dark
         a[mid] = midc
         a[left] = light
+        # Cut the crown and two diagonal planes into the large facets.
+        px, py, width, lean, shoulder, _, _ = part
+        yy, xx = np.mgrid[0:FH, 0:FW]
+        crown = py + (BASE - py) * shoulder
+        across = (yy - crown) + .8 * (xx - px)
+        a[body & (yy < crown) & (xx < px + lean)] = light
+        a[left & (abs(across - 3) < 1.25)] = top
+        a[mid & (abs(across - 3) < .75)] = light
+        a[right & (across > 8) & (across < 12)] = midc
+        a[body & (yy > BASE - 4) & (xx > px)] = dark
         a[edge(body)] = line
+        a[edge(body) & (yy < crown) & (xx <= px + lean)] = midc if asleep else top
         whole |= body
         lit |= (left | mid) & ~edge(body)
     main = spec["parts"][-1]
@@ -207,9 +200,41 @@ def glow(size=96):
     return a
 
 
+def pedestal_frame(occupied, f):
+    """The two generic pedestals in the same footprint as the Custodians."""
+    ramp = [C("violet", i) for i in range(5)]
+    phase = (1, 1, 2, 3, 3, 2, 2, 1)[f]
+    a = np.array(pedestal_base(None, [ramp[1], ramp[phase], ramp[4]]))
+    if occupied:
+        part = (19.5, 2, 13, -.5, .2, .9, 0)
+        body, left, mid, right = shard(part)
+        yy, xx = np.mgrid[0:FH, 0:FW]
+        a[right] = ramp[1]
+        a[mid] = ramp[2]
+        a[left] = ramp[3]
+        a[body & (yy < 11) & (xx < 21)] = ramp[3]
+        a[left & (abs(yy + xx - 33) < 2)] = ramp[4]
+        a[body & (abs(yy + xx - 17 - 6 * f) <= 1)] = ramp[4]
+        a[edge(body)] = ramp[0]
+        a[mid & (xx == 20) & (yy > 14) & (yy < 32)] = ramp[4]
+        a[body & (abs(xx - 20) + abs(yy - 22) < 2 + int(f in (3, 4)))] = C("cream", 4)
+        for x, y in ((10, 15), (28, 19)):
+            floater(a, x, y - (f + x) % 8, (ramp[2], ramp[4]), False)
+    for x in (8, 30):
+        a[28, x:x+2] = ramp[min(4, phase+1)]
+    a[43, 7 + f * 3:10 + f * 3] = C("brass", 4)
+    return a
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    for name, occupied in (("crystal_pedestal", True), ("crystal_pedestal_empty", False)):
+        strip_image = [pedestal_frame(occupied, f) for f in range(FRAMES)]
+        Image.fromarray(strip_image[0]).save(os.path.join(ROOT, "art", "lunar", name + ".png"))
+        Image.fromarray(np.hstack(strip_image)).save(os.path.join(ROOT, "art", "lunar", "anim", name + ".png"))
     for cid in CRYSTALS:
+        portrait = crystal_portrait(cid, [C(*t) for t in CRYSTALS[cid]["ramp"]])
+        portrait.save(os.path.join(ROOT, "art", "story", cid + "_crystal.png"))
         for state, suffix in (("asleep", "_asleep"), ("idle", ""), ("talk", "_talk")):
             Image.fromarray(strip(cid, state), "RGBA").save(os.path.join(OUT_DIR, "crystal_%s%s.png" % (cid, suffix)))
     Image.fromarray(glow(), "RGBA").save(os.path.join(OUT_DIR, "crystal_glow.png"))
