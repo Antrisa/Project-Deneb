@@ -8,13 +8,14 @@ const Npcs = preload("res://scripts/npc_data.gd")
 
 class WalkWorld extends Node2D:
 	var wall := false
+	var right_wall := INF
 	var footsteps := 0
 	var blocked := {"test": {}}
 	var warps := {"test": {}}
 	var current_area := "test"
 
-	func solid_at(_point: Vector2) -> bool:
-		return wall
+	func solid_at(point: Vector2) -> bool:
+		return wall or point.x > right_wall
 
 	func sfx(effect: String, _pitch: float, _volume: float) -> void:
 		if effect.begins_with("step"):
@@ -108,6 +109,41 @@ func check_scene_walk(world: WalkWorld) -> void:
 	world.footsteps = 0
 
 
+func check_slow_walk(world: WalkWorld) -> void:
+	# Walk alongside a resident at the same speed, well away from (0, 0).
+	# Subtracting two rounded map positions can delay a contact by a tick.
+	for hz in [10, 30, 60, 120, 144]:
+		var player := Player.new()
+		player.world = world
+		world.add_child(player)
+		player.set_process(false)
+		var npc := Resident.new()
+		npc.setup(world, "Freya", load("res://art/npc_freya.png"), [], {})
+		world.add_child(npc)
+		npc.area = "test"
+		npc._lane = Vector2.ZERO
+		npc.position = npc._spot(Vector2i(69, 32))
+		for x in range(70, 78):
+			npc._path.append(Vector2i(x, 32))
+		player.position = npc.position + Vector2(0, 32)
+		Input.action_press("walk_slow")
+		Input.action_press("move_right")
+		var missed := 0
+		for i in 2 * hz:
+			player._process(1.0 / hz)
+			npc._move(1.0 / hz)
+			var phase := floori((i + 1) * 6.0 / hz) % 4
+			var pose := Vector2i(3, Walk.POSES[phase])
+			if player._sprite.frame_coords != pose or npc.frame_coords != pose:
+				missed += 1
+		check(missed == 0, "%d mistimed poses walking beside Freya at %d Hz" % [missed, hz])
+		Input.action_release("move_right")
+		Input.action_release("walk_slow")
+		npc.free()
+		player.free()
+	world.footsteps = 0
+
+
 func run() -> void:
 	var world := WalkWorld.new()
 	root.add_child(world)
@@ -121,6 +157,7 @@ func run() -> void:
 	for action in actions + ["walk_slow"]:      # main.gd adds walk_slow (Shift) at start-up
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
+	check_slow_walk(world)
 	for d in 4:
 		Input.action_press(actions[d])
 		player._process(0.01)
@@ -138,6 +175,16 @@ func run() -> void:
 	player._process(0.2)
 	check(world.footsteps == 12 and player.position == before and player._sprite.frame_coords == Vector2i(3, 0), "No stride or step against a solid wall")
 	world.wall = false
+	# Sliding along a wall takes only the vertical part of the diagonal step.
+	world.right_wall = player.position.x + 8.0
+	Input.action_press("move_down")
+	player._process(9.0 / Player.SPEED)
+	check(player.position.x == before.x and player.position.y > before.y, "Slide along the wall")
+	check(absf(player._walk_distance - player.position.distance_to(before)) < 0.001, "Slide uses only the free axis")
+	check(player._sprite.frame_coords.y == 1, "A blocked axis cannot advance the gait")
+	Input.action_release("move_down")
+	world.right_wall = INF
+	player.scene_halt()
 	player.set_carrying(true)
 	player._process(0.01)
 	player._process(Walk.UNITS_PER_PHASE / Player.CARRY_SPEED)

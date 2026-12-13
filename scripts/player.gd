@@ -786,14 +786,20 @@ func _move_player(delta: float) -> void:
 	var next_x: Vector2 = position + Vector2(step.x, 0)
 	if not _blocked(next_x, faces):
 		position = next_x
+	else:
+		dir.x = 0.0
 	var next_y: Vector2 = position + Vector2(0, step.y)
 	if not _blocked(next_y, faces):
 		position = next_y
+	else:
+		dir.y = 0.0
 
-	var distance := start.distance_to(position)
-	if is_zero_approx(distance):
+	if position == start:
 		_stop_walking()
 		return
+	# Advance by the unblocked part of this step. Subtracting map positions
+	# loses precision on large maps and puts footfalls a frame behind NPCs.
+	var distance := speed * delta * dir.length()
 	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
 	var beat := WalkCycle.phase(_walk_distance)
 	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(beat, _sprite.vframes))

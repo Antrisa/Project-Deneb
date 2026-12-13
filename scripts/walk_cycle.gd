@@ -12,7 +12,8 @@ static func rows(tex: Texture2D) -> int:
 
 
 static func phase(distance: float) -> int:
-	return floori(distance / UNITS_PER_PHASE) % 4
+	# A sum of fractional steps can land just below a whole beat.
+	return floori((distance + 0.000001) / UNITS_PER_PHASE) % 4
 
 
 static func pose(beat: int, row_count: int) -> int:
