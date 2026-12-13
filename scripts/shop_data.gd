@@ -149,7 +149,7 @@ const STOCK := {
 		["madeleines", 80, "perk:parisian_bistro_menu"], ["salade_nicoise", 160, "perk:parisian_bistro_menu"],
 		["vichyssoise", 170, "perk:parisian_bistro_menu"], ["tarte_tatin", 225, "perk:parisian_bistro_menu"]],
 	"Sesska": [["knit_cap", 45, ""], ["woven_scarf", 45, ""], ["work_shirt", 65, ""], ["woven_shawl", 110, ""],
-		["station_coat", 140, ""], ["silk_coat", 280, "sesska_silk"]],
+		["station_coat", 140, ""], ["silk_coat", 280, "sesska_silk"], ["straw_hat", 45, "straw_hat"]],
 	"Ix'ali": [["shed_scale", 250, "partner"], ["hard_hat", 70, ""], ["padded_vest", 110, ""], ["work_boots", 90, ""],
 		# Ix'ali's 6 (10 Dec): she forges the Star-Knight Aegis for you
 		["aegis_helm", 900, "perk:star_knight_aegis"], ["aegis_plate", 1800, "perk:star_knight_aegis"],
@@ -370,7 +370,7 @@ const WEAR := {
 	"fire_opal_ring": ["ring", 0], "tranquil_ring": ["ring", 0], "void_sapphire_ring": ["ring", 0],
 	"armalcolite_ring": ["ring", 0], "pearl_ring": ["ring", 0], "sunstone_ring": ["ring", 0],
 	"sun_garnet_ring": ["ring", 0], "dawn_ring": ["ring", 1],
-	"knit_cap": ["hat", 0], "woven_scarf": ["hat", 0],
+	"straw_hat": ["hat", 0], "knit_cap": ["hat", 0], "woven_scarf": ["hat", 0],
 	"work_shirt": ["outfit", 0], "woven_shawl": ["outfit", 0], "station_coat": ["outfit", 0], "silk_coat": ["outfit", 0],
 }
 
@@ -416,6 +416,15 @@ const OUTFIT_LOOK := {
 	"station_coat": [6, "#3f6fb3"],     # Expedition coat, station blue
 	"silk_coat": [6, "#d9d9df"],        # Expedition coat, pale glow-silk
 }
+
+# The outfit and hat slots take visual precedence over matching armour.
+const ARMOUR_LOOK := {
+	"padded_vest": [1, "#c48150"],
+	"survey_armour": [7, "#827991"],
+	"aegis_plate": [7, "#ebcda5"],
+	"precursor_plate": [9, "#69439d"],
+}
+
 
 static func value(item: String) -> int:
 	var q: int = FishItems.quality(item)         # silver and gold food (10 Dec) are worth more than the plain one

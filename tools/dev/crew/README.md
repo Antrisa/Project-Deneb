@@ -4,6 +4,7 @@ Run these commands at the project root with Python, Pillow and Godot 4.6.
 
 ```sh
 python tools/dev/crew/build_layers.py
+python tools/dev/crew/gear.py
 godot --headless --import
 godot --headless --script res://tools/dev/crew/bake.gd
 godot --headless --import
@@ -11,11 +12,13 @@ godot --headless --script res://tests/player_art_test.gd
 godot --headless --script res://tests/player_model_test.gd
 godot --headless --script res://tests/player_motion_test.gd
 godot --headless --script res://tests/dead_rewards_test.gd
+godot --headless --script res://tests/gear_and_shipping_test.gd
 ```
 
 The Python keys draw at 24 × 48 with the feet anchored at (12, 45).
 `heads.py` holds the face and hair, `boots.py` the legs and shoes,
 `uniforms.py` the outfit details and `sleeves.py` the walk poses.
+The equipment keys in `gear.py` include the dedicated hat icon in slot 432 of the item atlas.
 Columns face down, up, left and right. Each choice has one standing
 row and four walking rows, played in order 1, 3, 2, 4. Keep the index
 of each choice stable for saves, multiplayer and ShopData.OUTFIT_LOOK.

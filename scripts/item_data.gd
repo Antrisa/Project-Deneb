@@ -448,6 +448,8 @@ static var ITEMS: Dictionary = {
 	"station_breakfast": {"name": "Station breakfast", "icon": 100, "use": "eat", "energy": 80, "heal": 20,
 			"desc": "Toast, potato and a mug of milk. +80 energy, 20 health."},
 	# Wearables (ShopData.WEAR): armour in the Head, Armour and Boots slots, clothes in the Hat and Outfit slots.
+	"straw_hat": {"name": "Straw hat", "icon": 432, "use": "", "wear": "hat",
+			"desc": "A sunlit brim with a handwoven band. Sesska sends one when your farm ships 100 crops."},
 	"knit_cap": {"name": "Knit cap", "icon": 101, "use": "", "wear": "hat",
 			"desc": "Soft and warm, from Sesska. Wear it in the Hat slot on the gear page. (Your energy bar is 15 longer.)"},
 	"woven_scarf": {"name": "Woven scarf", "icon": 102, "use": "", "wear": "hat",

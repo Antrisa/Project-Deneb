@@ -392,8 +392,7 @@ func take_guest_seat() -> void:
 		for what in SELF_OWN:
 			if (g.own as Dictionary).has(what):
 				world.set(what, g.own[what])
-		if (g.own as Dictionary).has("own_flags"):
-			world.set_own_flags(g.own["own_flags"])      # your perks and keepsakes, not the host's
+		world.set_own_flags(g.own.get("own_flags", []))
 	else:
 		world.fresh_progress()
 	world._sync_slots()

@@ -160,6 +160,7 @@ func setup(game) -> bool:
 	pad.hotbar_row.connect(func(step: int) -> void: world.next_hotbar_row(step))
 	pad.storage_moved.connect(_on_storage_moved)
 	pad.equipment_changed.connect(_on_equipment_changed)
+	pad.armour_visibility_changed.connect(_on_armour_visibility_changed)
 	if pad.has_signal("ui_sound"):
 		pad.ui_sound.connect(_on_ui_sound)
 	if pad.has_signal("calendar_turn"):
@@ -171,7 +172,16 @@ func _on_equipment_changed(slots: Dictionary) -> void:
 	if world.shops != null:
 		world.shops.set_wearing(slots)
 		pad.set_equipment(world.shops.wearing)
-		world.refresh_worn_look()       # the Outfit slot shows on you (11 Dec)
+		world.refresh_worn_look()
+		_inventory_stats()
+		set_player_picture(world.player.front_sheet())
+		_sent.erase("bag")
+		sync(false)
+
+
+func _on_armour_visibility_changed(hidden: bool) -> void:
+	world.set_armour_hidden(hidden)
+	set_player_picture(world.player.front_sheet())
 
 
 # True while a datapad page, the station menu, the emote picker or the day summary is open: the game pauses.
@@ -192,6 +202,11 @@ func sync(modal: bool) -> void:
 	if pad == null:
 		return
 	var page_open: bool = blocking()
+	if pad.straw_hat_target == 0 or pad.crops_shipped != world.crops_shipped() or pad.armour_hidden != world.armour_hidden():
+		pad.straw_hat_target = world.STRAW_HAT_TARGET
+		pad.crops_shipped = world.crops_shipped()
+		pad.armour_hidden = world.armour_hidden()
+		pad.refresh()
 	pad.set_process_input(page_open or not modal)
 	# Cutscenes play without the HUD, as in Stardew (24 Nov): just the scene and the talk box.
 	var scene_on: bool = (world.cutscene != null and world.cutscene.running) \
@@ -361,12 +376,18 @@ func show_recap(finished_day: int, lines: Array, _net: int, _total: int, _talked
 	cats.append({"name": "Hotel", "icon": "guest_bed", "total": hotel_pay, "lines": [], "hotel": not pad.recap_hotel.is_empty()})
 	cats.append({"name": "Other", "icon": "scrap", "total": 0, "lines": []})
 	var shipped: Dictionary = world.shipped_today
+	var harvest := 0
 	for item in shipped:
+		if int(shipped[item][1]) > 0 and world._harvested_crop(str(item)):
+			harvest += int(shipped[item][0])
 		var cat: String = world.ship_category(str(item))
 		for c in cats:
 			if c["name"] == cat:
 				c["total"] = int(c["total"]) + int(shipped[item][1])
 				c["lines"].append([str(item), int(shipped[item][0]), int(shipped[item][1])])
+	pad.crops_shipped = world.crops_shipped()
+	pad.straw_hat_target = world.STRAW_HAT_TARGET
+	pad.recap_straw_hat = pad.crops_shipped >= pad.straw_hat_target and pad.crops_shipped - harvest < pad.straw_hat_target
 	for c in cats:
 		(c["lines"] as Array).sort_custom(func(a, b): return int(a[2]) > int(b[2]))
 	pad.recap_cats = cats
@@ -972,19 +993,23 @@ func _plain(tex: Texture2D) -> Image:
 	return img
 
 
+func _inventory_stats() -> void:
+	var lv := 0
+	for sk in SkillDataRef.ORDER:
+		lv += int(world.skill_level(sk))
+	var eats := {}
+	for id in world.items:
+		if str(ItemData.ITEMS.get(id, {}).get("use", "")) == "eat":
+			eats[str(id)] = true
+	pad.player_stats = {"hearts": int(world._max_hp()), "energy": int(world._max_energy()),
+		"defence": int(world.shops.defence()) if world.shops != null else 0, "skills": lv, "eats": eats}
+
+
 func _on_menu_changed(page_name: String) -> void:
 	if page_name == "Map":
 		_sector_refresh()
 	if page_name == "Inventory":
-		var lv := 0
-		for sk in SkillDataRef.ORDER:
-			lv += int(world.skill_level(sk))
-		var eats := {}
-		for id in world.items:
-			if str(ItemData.ITEMS.get(id, {}).get("use", "")) == "eat":
-				eats[str(id)] = true
-		pad.player_stats = {"hearts": int(world._max_hp()), "energy": int(world._max_energy()),
-			"defence": int(world.shops.defence()) if world.shops != null else 0, "skills": lv, "eats": eats}
+		_inventory_stats()
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:
 		pad.crew = _crew()
 		pad.known_gifts = _known_gifts()   # what you've learned of their tastes (main.gd gift_tastes_known)

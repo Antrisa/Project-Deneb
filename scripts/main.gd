@@ -1537,6 +1537,7 @@ func _ready() -> void:
 	rusk_wall_signs.refresh(self, true)
 	if link.guest_pending():
 		link.take_guest_seat()          # the save's player is the host; you play your own character in it
+	refresh_gear_stats()
 	_sync_station()
 	_sync_cradles()
 	_sync_forage()
@@ -1549,6 +1550,7 @@ func _ready() -> void:
 	_go_home()
 	_snap_residents()
 	_toast("Day %d" % day)
+	_check_straw_hat()
 	# A new game starts on the character screen.
 	if creator != null:
 		if appearance.is_empty():
@@ -6428,6 +6430,15 @@ func _own(item: String) -> int:
 	return int(items.get(item, 0))
 
 
+# Remove only the quality grade on this slot, even for a plain crop or fish.
+func take_stack(item: String, n: int) -> bool:
+	if n <= 0 or n > _own(item):
+		return false
+	items[item] = _own(item) - n
+	_sync_slots()
+	return true
+
+
 func count_of(item: String) -> int:
 	return _count(item)
 
@@ -8909,8 +8920,35 @@ func _bars_value() -> int:
 	var total := 0
 	for item in items:
 		if ShopData.sells(item):
-			total += _count(str(item)) * ShopData.value(str(item))
+			total += _own(str(item)) * ship_each(str(item))
 	return total
+
+
+# Only the host settles the shared crate. Each farmer gets one hat,
+# even if a partner shipped the crops or they joined after the harvest.
+const STRAW_HAT_TARGET := 100
+
+
+func crops_shipped() -> int:
+	return maxi(0, int(story_flags.get("crops_shipped", 0)))
+
+
+func _harvested_crop(item: String) -> bool:
+	var base := ItemData.base_of(item)
+	if base == "resin":
+		return false
+	for crop in CROPS.values():
+		if str(crop.item) == base:
+			return true
+	return false
+
+
+func _check_straw_hat() -> void:
+	if crops_shipped() < STRAW_HAT_TARGET or _flag("wardrobe_straw_hat"):
+		return
+	story_flags["wardrobe_straw_hat"] = true
+	_give("straw_hat", 1)
+	_toast("Shipped %d crops! Sesska sent you a straw hat. Equip it in Inventory." % STRAW_HAT_TARGET)
 
 
 func _shipping_value() -> int:
@@ -8945,8 +8983,8 @@ func _shipping_crate() -> void:
 		datapad.open_shipping()
 		return
 	var held: String = slots[selected]
-	if held != "" and ShopData.sells(held) and _count(held) > 0:
-		_ship(held, _count(held))
+	if held != "" and ShopData.sells(held) and _own(held) > 0:
+		_ship(held, _own(held))
 		_toast("Shipped %d %s  (Bram pays %d cr in the morning)" % [int(shipping[held]), _item_name(held).to_lower(), _shipping_value()])
 		return
 	var lines: Array = ["Bram empties this crate overnight into his cargo pod, for the Moogli traders, and pays full value for whatever is in it."]
@@ -8961,7 +8999,10 @@ func _shipping_crate() -> void:
 
 
 func _ship(item: String, n: int) -> void:
-	_give(item, -n)
+	# Sales move exactly the stack selected. Only recipes pool quality grades.
+	n = mini(n, _own(item))
+	if not ShopData.sells(item) or not take_stack(item, n):
+		return
 	shipping[item] = int(shipping.get(item, 0)) + n
 	ship_last = [item, n]
 	sfx("ship_crate")
@@ -8977,7 +9018,7 @@ func ship_slot(k: int) -> void:
 	var item: String = str(slots[k])
 	if item == "" or not ShopData.sells(item):
 		return
-	var n: int = _count(item)
+	var n: int = _own(item)
 	if n > 0:
 		_ship(item, n)
 
@@ -8998,7 +9039,7 @@ func unship_last() -> void:
 
 func _ship_all() -> void:
 	for item in items.keys():
-		var n: int = _count(str(item))
+		var n: int = _own(str(item))
 		if n > 0 and ShopData.sells(item):
 			_ship(str(item), n)
 	_toast("Shipped  (Bram pays %d cr in the morning)" % _shipping_value())
@@ -9009,12 +9050,20 @@ func _collect_shipping() -> void:
 	var value: int = _shipping_value()
 	# what went in the crate, for the day summary's breakdown (30 Nov): item -> [count, scrip]
 	shipped_today = {}
+	var crop_units := 0
 	ship_last = ["", 0]
 	for item in shipping:
-		shipped_today[str(item)] = [int(shipping[item]), int(shipping[item]) * ship_each(str(item))]
+		var units := int(shipping[item])
+		var payment := units * ship_each(str(item))
+		shipped_today[str(item)] = [units, payment]
+		if payment > 0 and _harvested_crop(str(item)):
+			crop_units += units
 	shipping = {}
 	if value > 0:
 		_money(value, "Shipped to Bram")
+	if crop_units > 0:
+		story_flags["crops_shipped"] = crops_shipped() + crop_units
+		_check_straw_hat()
 
 
 # Which line of the day summary a shipped item counts under (30 Nov, after Stardew's shipping summary):
@@ -10287,16 +10336,45 @@ func set_appearance(look: Dictionary) -> void:
 	refresh_worn_look()
 
 
-# What you look like now (11 Dec): the look you chose, with the Outfit slot's piece (ShopData.OUTFIT_LOOK) drawn
-# instead of your own top while you wear it. Your chosen look stays as it is underneath.
-# The outfit rides along as "worn_tops"/"worn_topColor", so a co-op partner's game can draw it (shown_look) without
-# it ever replacing the top saved as your choice.
+# A swap changes capacity but never restores spent health or energy.
+func refresh_gear_stats() -> void:
+	max_energy = _max_energy()
+	energy = mini(energy, max_energy)
+	hp = mini(hp, _max_hp())
+
+
+func armour_hidden() -> bool:
+	return _flag("wardrobe_hide_armour")
+
+
+func set_armour_hidden(hidden: bool) -> void:
+	if hidden:
+		story_flags["wardrobe_hide_armour"] = true
+	else:
+		story_flags.erase("wardrobe_hide_armour")
+	refresh_worn_look()
+
+
+# The equipment overlay travels with your co-op avatar. Changes to it never
+# overwrite what you chose at the locker. Hat and Outfit are cosmetic layers.
 func worn_look() -> Dictionary:
 	if appearance.is_empty():
 		return appearance
 	var look: Dictionary = appearance.duplicate()
-	var outfit: String = str(shops.wearing.get("outfit", "")) if shops != null else ""
-	var fit: Array = ShopData.OUTFIT_LOOK.get(outfit, [])
+	if shops == null:
+		return look
+	var gear: Dictionary = shops.wearing
+	var fit: Array = ShopData.OUTFIT_LOOK.get(str(gear.get("outfit", "")), [])
+	var hat := str(gear.get("hat", ""))
+	if hat != "":
+		look["worn_hat"] = hat
+	if not armour_hidden():
+		if fit.is_empty():
+			fit = ShopData.ARMOUR_LOOK.get(str(gear.get("armor", "")), [])
+		if gear.has("head") and hat in ["", "woven_scarf"]:
+			look["worn_head"] = str(gear.head)
+		if gear.has("boots"):
+			look["worn_boots"] = str(gear.boots)
 	if not fit.is_empty():
 		look["worn_tops"] = int(fit[0])
 		look["worn_topColor"] = str(fit[1])
@@ -11564,7 +11642,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := ["perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := ["wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -13140,6 +13218,8 @@ func flats_from_partner(changed: Dictionary, removed: Array) -> void:
 
 
 func flags_from_partner(changed: Dictionary) -> void:
+	if changed.has("crops_shipped"):
+		_check_straw_hat()
 	if partner != "" and partner != spouse and changed.has("married_" + _eid(partner)):
 		var who: String = partner
 		partner = ""

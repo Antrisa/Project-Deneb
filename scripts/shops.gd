@@ -9,7 +9,6 @@ extends Node
 #   wearing        gear-page slot -> item (head, armor, boots, hat, outfit, ring1, ring2)
 # The drink effect (drink, drink_left) is not saved: it wears off overnight anyway.
 #
-# Not run in Godot yet; written to be checked by Zachary.
 
 const ShopData = preload("res://scripts/shop_data.gd")
 const ItemData = preload("res://scripts/item_data.gd")
@@ -115,6 +114,8 @@ func unlocked(rule: String) -> bool:
 			return _hotel_kitchen()
 		"hotel_kitchen_8_hearts":
 			return _hotel_kitchen() and _hearts("Jasper") >= 8
+		"straw_hat":
+			return world.crops_shipped() >= world.STRAW_HAT_TARGET
 		"sesska_silk":                # Sesska's 6: she spins the North Cave's glow-spider silk
 			return world._flag("sesska_cavern_silk")
 		"tobbin_wood":                # Tobbin's 4: the garden dome's first limb
@@ -209,7 +210,7 @@ func _stock_rows(stock: Array) -> Array:
 func _sell_rows(who: String) -> Array:
 	var rows: Array = []
 	for id in world.items:
-		var n: int = world._count(str(id))
+		var n: int = world._own(str(id))
 		var each: int = ShopData.pays(who, str(id))
 		if n <= 0 or each <= 0:
 			continue
@@ -304,7 +305,7 @@ func on_action(action: String) -> void:
 		"learn": _learn(id)
 		"plan": _learn_plan(id)
 		"sell1": _sell(id, 1)
-		"sellall": _sell(id, world._count(id))
+		"sellall": _sell(id, world._own(id))
 		"buyn", "selln", "cookn", "crackn":
 			# the quantity picker (30 Nov): "<verb>n/<item>/<how many>"
 			var item: String = id.get_slice("/", 0)
@@ -397,10 +398,9 @@ func _learn_plan(flag: String) -> void:
 
 func _sell(id: String, n: int) -> void:
 	var each: int = ShopData.pays(shop, id)
-	n = mini(n, world._count(id))
-	if each <= 0 or n <= 0:
+	n = mini(n, world._own(id))
+	if each <= 0 or not world.take_stack(id, n):
 		return
-	world._give(id, -n)
 	world._money(each * n, "Sold to " + shop)
 	world.sfx("coin")
 	world._toast("Sold %s  +%d" % [_counted(id, n), each * n])
@@ -542,10 +542,11 @@ func set_wearing(slots: Dictionary) -> void:
 		var id: String = str(slots[slot])
 		if str(wearing.get(slot, "")) == id:
 			continue
-		var kind: String = "ring" if str(slot).begins_with("ring") else str(slot)     # two ring slots, ring1 and ring2
-		if ShopData.WEAR.has(id) and str(ShopData.WEAR[id][0]) == kind and world._count(id) > 0:
+		var kind: String = "ring" if slot in ["ring1", "ring2"] else str(slot)     # two ring slots, ring1 and ring2
+		if slot != "ring" and ShopData.WEAR.has(id) and str(ShopData.WEAR[id][0]) == kind and world._own(id) > 0:
 			world._give(id, -1)
 			wearing[slot] = id
+	world.refresh_gear_stats()
 
 
 # Saves from before 6 Dec kept worn gear in the bag too: take the worn copies out once.
@@ -577,8 +578,18 @@ func _about(id: String) -> String:
 		return "Seeds: plant on a dug tile"
 	if info.has("wear"):
 		var w: Array = ShopData.WEAR.get(id, ["", 0])
-		var slot: String = {"head": "Head armour", "armor": "Body armour", "boots": "Boots", "hat": "Hat (looks)", "outfit": "Outfit (looks)"}.get(str(w[0]), "")
-		return slot + (", +%d defence" % int(w[1]) if int(w[1]) > 0 else "")
+		var slot: String = {"head": "Head armour", "armor": "Body armour", "boots": "Boots", "hat": "Hat", "outfit": "Outfit"}.get(str(w[0]), "")
+		var bonuses := PackedStringArray()
+		if int(w[1]) > 0:
+			bonuses.append("+%d defence" % int(w[1]))
+		var effects: Dictionary = ShopData.RING_EFFECTS.get(id, {})
+		for key in effects:
+			var label: String = {"farm": "crops", "forage": "forage", "gift": "gift friendship", "xp": "XP"}.get(key, key)
+			if key == "energy":
+				bonuses.append("+%d energy" % int(effects[key]))
+			else:
+				bonuses.append("+%d%% %s" % [roundi(100 * float(effects[key])), label])
+		return slot + ("   " + ", ".join(bonuses) if not bonuses.is_empty() else "   Cosmetic")
 	var desc: String = str(info.get("desc", ""))
 	if ShopData.DRINK_EFFECTS.has(id):
 		return desc.substr(desc.find(". ") + 2) if desc.find(". ") > 0 else desc

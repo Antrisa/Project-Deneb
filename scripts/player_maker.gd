@@ -67,6 +67,7 @@ var _art := {}       # layer name -> Image
 var _mask := {}
 var _art2 := {}      # a second body's layers: none since 24 Nov (everyone uses art/player/)
 var _mask2 := {}
+var _gear: Image
 var _watering_arm_mask: Image
 var _action_front_mask: Image
 const CHOICES := 10  # Outfits and the original count on pre-expansion sheets.
@@ -87,7 +88,12 @@ func load_layers() -> bool:
 	_mask2.clear()
 	if not _load_body("res://art/player/", _art, _mask):
 		return false
-	var path := "res://art/player/watering_arm_mask.png"
+	var path := "res://art/player/gear.png"
+	_gear = _image(path) if ResourceLoader.exists(path) else null
+	if _gear != null and _gear.get_size() != Vector2i(FRAME.x * 4, FRAME.y * 5 * GEAR_ROWS.size()):
+		push_warning("Incompatible gear sheet")
+		_gear = null
+	path = "res://art/player/watering_arm_mask.png"
 	_watering_arm_mask = _image(path) if ResourceLoader.exists(path) else null
 	path = "res://art/player/action_front_mask.png"
 	_action_front_mask = _image(path) if ResourceLoader.exists(path) else null
@@ -329,12 +335,49 @@ func _blend(dst: Image, src: Image, sx: int, sy: int, w: int, h: int, dx: int, d
 		dst.blend_rect(src, Rect2i(sx, sy, w, h), Vector2i(dx, dy))
 
 
+# A piece of gear is a five-row strip in gear.py order. Old packs can
+# have three-row walks. Their first three beats still line up.
+const GEAR_ROWS := {
+	"knit_cap": 0, "straw_hat": 1, "hard_hat": 2, "aegis_helm": 3, "glare_visor": 4,
+	"woven_scarf": 5, "work_boots": 6, "survey_boots": 7, "aegis_greaves": 8, "sunstride_boots": 9,
+}
+
+
+func _dress(layer: Image, piece: String) -> void:
+	if _gear == null or not GEAR_ROWS.has(piece):
+		return
+	var index: int = GEAR_ROWS[piece]
+	var strip := Rect2i(Vector2i(0, index * FRAME.y * 5), layer.get_size())
+	if index < 4:
+		# Tuck the crown and high ponytail under the cap. Leave loose
+		# ends below the brim and keep the visor on top of the hair.
+		for row in layer.get_height() / FRAME.y:
+			var depth := 13 if row in [1, 2] else 12
+			layer.fill_rect(Rect2i(0, row * FRAME.y, layer.get_width(), depth), Color.TRANSPARENT)
+	if piece == "woven_scarf":
+		var behind := _gear.get_region(strip)
+		behind.blend_rect(layer, Rect2i(Vector2i.ZERO, layer.get_size()), Vector2i.ZERO)
+		layer.copy_from(behind)
+	else:
+		layer.blend_rect(_gear, strip, Vector2i.ZERO)
+
+
+func _dressed_layer(key: String, look: Dictionary, worn: Dictionary) -> Image:
+	var layer := _tinted(key, look)
+	if key == "bottoms":
+		_dress(layer, str(worn.get("worn_boots", "")))
+	elif key == "hair":
+		_dress(layer, str(worn.get("worn_head", "")))
+		_dress(layer, str(worn.get("worn_hat", "")))
+	return layer
+
+
 # Bottoms form the base image. Clothing, face, and hair keep the same registration in every row.
 func sheet(look_in: Dictionary) -> ImageTexture:
 	var look := tidy(look_in)
-	var out := _tinted(LAYERS[0], look)
+	var out := _dressed_layer(LAYERS[0], look, look_in)
 	for k in LAYERS.slice(1):
-		var layer := _tinted(k, look)
+		var layer := _dressed_layer(k, look, look_in)
 		out.blend_rect(layer, Rect2i(Vector2i.ZERO, out.get_size()), Vector2i.ZERO)
 	return ImageTexture.create_from_image(out)
 
@@ -345,9 +388,9 @@ func action_sheet(look_in: Dictionary) -> ImageTexture:
 	var body: Dictionary = _art2 if look.body == 1 and not _art2.is_empty() else _art
 	if not body.has("action_tops"):
 		return null
-	var bottoms := _tinted("bottoms", look)
+	var bottoms := _dressed_layer("bottoms", look, look_in)
 	var faces := _tinted("faces", look)
-	var hair := _tinted("hair", look)
+	var hair := _dressed_layer("hair", look, look_in)
 	var tops := _tinted("action_tops", look)
 	var out := Image.create_empty(tops.get_width(), tops.get_height(), false, Image.FORMAT_RGBA8)
 	var rows := tops.get_height() / FRAME.y

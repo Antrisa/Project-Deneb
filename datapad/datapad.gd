@@ -13,6 +13,7 @@ signal recap_closed
 signal journal_tracked(index: int)
 signal emote_selected(id: String)
 signal equipment_changed(slots: Dictionary)
+signal armour_visibility_changed(hidden: bool)
 signal discard_requested(item_id: String, amount: int)
 signal quit_requested
 signal resume_requested
@@ -47,14 +48,17 @@ const TAB_NAMES := ["Inventory","Crafting","Skills","NPC relations","Map","Quest
 const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"]
 # Weapons and tools live on the quick slots (the hotbar), so the gear page has no slots for them (22 Nov).
 # Echo Landing (23 Nov): armour on the left (head, body, boots), clothes that show over it on the right (hat,
-# outfit), the laser's parts below. The rings are gone. Wearables are in scripts/shop_data.gd WEAR.
+# outfit), two rings and the laser parts below. Wearables are in scripts/shop_data.gd WEAR.
 const GEAR_SLOTS := [
 	["head","Head","head","Head armour"],["armor","Armour","armor","Body armour"],["boots","Boots","boots","Boots"],
-	["hat","Hat","hat","Hat (shows over your armour)"],["outfit","Outfit","outfit","Outfit (shows over your armour)"],
+	["hat","Hat","hat","Hat or scarf"],["outfit","Outfit","outfit","Outfit"],
 	["ring1","Ring","ring","Ring"],["ring2","Ring","ring","Ring"],      # two ring slots, as in Stardew (2 Dec)
 	["lens","Lens","lens","Laser lens"],["power","Power pack","power","Laser power pack"]]
 var gear_types: Dictionary = Sample.GEAR_TYPES.duplicate()
 var equipment: Dictionary = {}
+var armour_hidden := false
+var crops_shipped := 0
+var straw_hat_target := 0
 var player_sprite := "player_front"
 var skills: Array = Sample.SKILLS.duplicate(true)
 var skill_index := 0
@@ -147,6 +151,7 @@ var shop_portrait := ""
 var shop_greeting := ""
 # Echo Landing (24 Nov): the hotel's night for the day summary (scripts/hotel.gd last_night), or {} for none.
 var recap_hotel: Dictionary = {}
+var recap_straw_hat := false
 var shop_tab := 0
 # A chest you built (23 Nov): the Storage page lists your bag and the chest side by side, four rows a page;
 # Store / Take move a whole stack across (main.gd chest_move).
@@ -778,7 +783,10 @@ func _inventory() -> void:
 		_img(item_selection,66,detail_y+1,22,22)
 		_txt(93,detail_y-1,_clip(str(obj[0]),170,"strong"),"strong")
 		_txt(93,detail_y+16,str(obj[2]).to_upper(),"micro",MUTED)
-		_btn("equip",270,detail_y+2,120,20,"Pin to slot "+str(active_slot+1),true)
+		if gear_types.has(item_selection):
+			_btn("wear",270,detail_y+2,120,20,"Equip",true)
+		else:
+			_btn("equip",270,detail_y+2,120,20,"Pin to slot "+str(active_slot+1),true)
 		if item_selection in ["ration","stamina","healing"] or bool(player_stats.get("eats",{}).get(item_selection,false)):
 			_btn("use",200,detail_y+2,64,20,"Use")
 	else:
@@ -821,8 +829,11 @@ func _gear_side() -> void:
 			high=26
 		_gear_cell(slot,x,y,width,high)
 	_txt(421,264,"MINING LASER SOCKETS","micro",MUTED)
+	_btn("armour_visibility",578,260,123,18,"Show armour" if armour_hidden else "Hide armour")
 	_rect(420,316,280,1,RULE)
 	_txt(421,320,"QUICK ACCESS","micro",MUTED)
+	if crops_shipped < straw_hat_target:
+		_right(700,320,"Straw hat   %d/%d crops shipped" % [crops_shipped,straw_hat_target],"micro",OCHRE)
 	_belt(421,335,true)
 
 
@@ -1723,7 +1734,12 @@ func _recap() -> void:
 	_bevel(410,136,290,240,"#fffdf5","#d8d1c3")
 	if recap_open<0 or recap_open>=recap_cats.size():
 		_wrap(422,150,266,"What Bram's crate run and the hotel made overnight. Press + to see what made up each line.","label",MUTED,15)
-		if total==0:
+		if recap_straw_hat:
+			_rect(422,221,266,82,"#f5e3c1")
+			_img("straw_hat",429,232,46,46)
+			_txt(480,230,"Straw hat earned","strong",OCHRE)
+			_wrap(480,251,197,"You shipped %d crops! Find Sesska's gift in your inventory." % straw_hat_target,"label",INK,15)
+		elif total==0:
 			_wrap(422,200,266,"Nothing shipped last night. Put things in the shipping crate before bed and Bram pays in the morning.","label",MUTED,15)
 	else:
 		var c2:Dictionary=recap_cats[recap_open]
@@ -2016,6 +2032,10 @@ func _overlay_draw() -> void:
 			_btn("modal/prev",229,259,66,19,"Previous",false,_choice_page>0)
 			_btn("modal/next",303,259,60,19,"Next",false,_choice_page+1<num_pages)
 		_btn("modal/remove",229,282,97,21,"Unequip",false,fitted!="")
+		if slot[0]=="hat" and straw_hat_target>0:
+			var tip:="Straw hat at Sesska's" if crops_shipped>=straw_hat_target else "Straw hat   %d/%d shipped" % [crops_shipped,straw_hat_target]
+			_img("straw_hat",334,281,22,22)
+			_txt(360,286,tip,"micro",OCHRE)
 	elif _overlay=="trash":
 		var available:=_spare_copies(_overlay_id)
 		_img("i_trash",228,138,22,22,OCHRE)
@@ -2086,6 +2106,11 @@ func _activate(id: String) -> void:
 			return
 		"quit":
 			if page=="System":_open_overlay("quit")
+			return
+		"armour_visibility":
+			armour_hidden=not armour_hidden
+			armour_visibility_changed.emit(armour_hidden)
+			refresh()
 			return
 		"gear": _open_overlay("gear",arg);return
 		"skill": skill_index=arg.to_int()
@@ -2170,6 +2195,17 @@ func _activate(id: String) -> void:
 			_ensure_item()
 			var shown:=_items()
 			if bag_page*24<shown.size(): item_selection=shown[bag_page*24]
+		"wear":
+			var slot := str(gear_types.get(item_selection,""))
+			if slot=="ring":
+				if equipment.has("ring1") and equipment.has("ring2"):
+					notify_player("Choose a ring slot to replace.")
+					return
+				slot="ring2" if equipment.has("ring1") else "ring1"
+			if slot!="" and _spare_copies(item_selection)>0:
+				equipment[slot]=item_selection
+				equipment_changed.emit(equipment.duplicate())
+				refresh()
 		"equip":
 			if catalog.has(item_selection) and int(item_counts.get(item_selection,0))>0:
 				hotbar[active_slot]=item_selection
