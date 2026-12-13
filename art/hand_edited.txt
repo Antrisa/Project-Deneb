@@ -4535,3 +4535,6 @@ story/harbinger_crystal.png
 story/shepherd_crystal.png
 story/sovereign_crystal.png
 story/warden_crystal.png
+
+# Neutral Zone Summit
+story/summit_table.png

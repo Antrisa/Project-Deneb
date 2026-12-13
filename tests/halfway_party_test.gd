@@ -23,6 +23,8 @@ func _run() -> void:
 	await process_frame
 	var cut = game.cutscene
 	for scene in ["refugee_night", "refugee_morning"]:
+		if game.ui.recap_open:
+			game.datapad.close_recap()
 		var played := {}
 		var stopped := {}
 		var started := Time.get_ticks_msec()
@@ -36,6 +38,7 @@ func _run() -> void:
 					stopped[id] = true
 				else:
 					assert(actor.frame > 0 and actor.frame <= 4)
+					assert(game.player._cam.offset.x <= -76.0, "The airlock and party should fit on screen")
 					if not played.has(id):
 						played[id] = {}
 					played[id][actor.frame] = true
@@ -44,6 +47,7 @@ func _run() -> void:
 				game.dialogue.advance()
 			await process_frame
 		assert(not cut.running and cut._world_sprites.is_empty() and cut._walking_sprites.is_empty())
+		assert(game.player._cam.offset == Vector2.ZERO)
 		for id in PARTY:
 			assert(played.has(id) and played[id].size() == 4, scene + " needs all four steps for " + id)
 			assert(stopped.has(id), scene + " needs a standing pose for " + id)

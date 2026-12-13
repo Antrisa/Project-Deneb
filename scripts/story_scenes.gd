@@ -1313,9 +1313,10 @@ const SCENES := {
 		"cast": [["Garrick", 20, 23, "u"], ["Ix'ali", 22, 23, "u"], ["Tar'Besh", 24, 23, "u"], ["Saffi", 28, 23, "u"],
 			["Bram", 30, 23, "u"], ["Eshu", 32, 22, "l"], ["Maren", 19, 24, "u"], ["Quill", 33, 24, "u"]],
 		"setup": [
-			["wsprite", "hale", "res://art/story/envoy_navy.png", 22, 20, {}],
-			["wsprite", "keshval", "res://art/story/envoy_temple.png", 26, 20, {}],
-			["wsprite", "dacre", "res://art/story/envoy_collective.png", 30, 20, {}],
+			["wsprite", "hale", "res://art/story/envoy_navy.png", 22, 19, {}],
+			["wsprite", "keshval", "res://art/story/envoy_temple.png", 26, 19, {}],
+			["wsprite", "dacre", "res://art/story/envoy_collective.png", 30, 19, {}],
+			["wsprite", "charter", "res://art/story/summit_table.png", 20.75, 20.5, {}],
 		],
 		"steps": [
 			["wait", 0.5],
@@ -1627,6 +1628,8 @@ const SCENES := {
 			["sfx", "hull_groan"], ["shake", 0.8, 2.0],
 			["say", "", ["Something heavy settles in the crater outside. Then the outer airlock cycles."]],
 			["face", "player", "l"], ["face", "Garrick", "l"], ["face", "Ix'ali", "l"],
+			# Include the airlock and the travelers to the left of the receiving party.
+			["camera_offset", -80, 16],
 			["sfx", "door_slide"],
 			["wsprite", "captain", "res://art/story/refugee_captain_walk.png", 18, 38, {"frames": 5, "stride": 8.0}],
 			["wsprite", "family", "res://art/story/refugee_family_walk.png", 18, 37, {"frames": 5, "stride": 5.0, "alpha": 0.0}],
@@ -1635,13 +1638,13 @@ const SCENES := {
 			["wmove", "captain", 30, 39, 2.2, "nowait"],
 			["wait", 0.5],
 			["wfade", "family", 1.0, 0.3, "nowait"],
-			["wmove", "family", 20.5, 37, 1.6, "nowait"],
+			["wmove", "family", 22.5, 37.25, 1.6, "nowait"],
 			["wait", 0.6],
 			["wfade", "pair", 1.0, 0.3, "nowait"],
-			["wmove", "pair", 22.5, 40, 1.5, "nowait"],
+			["wmove", "pair", 23.75, 39.75, 1.5, "nowait"],
 			["wait", 0.6],
 			["wfade", "elder", 1.0, 0.3, "nowait"],
-			["wmove", "elder", 19.5, 41, 2.0],
+			["wmove", "elder", 20.5, 39.75, 2.0],
 			["say", "", ["They come in out of the cold in twos and threes: tired people in borrowed coats, children asleep on shoulders,",
 				"an old woman with a cage of something that chirps."]],
 			["say", "", ["Odile Venn, captain of the Halfway. ...I didn't think anybody lived on this rock."], "Captain Venn"],
@@ -1664,6 +1667,7 @@ const SCENES := {
 			["choose", [
 				{"text": "Help Maren with the hurt", "steps": [
 					["fade", 1.0, 0.4],
+					["camera_offset", 0, 0],
 					["place", "Maren", 26, 41, "l"], ["place", "player", 28, 41, "l"],
 					["fade", 0.0, 0.4],
 					["say", "", ["One of the crew sits against the wall, holding an arm wrapped in a scorched sleeve."]],
@@ -1675,6 +1679,7 @@ const SCENES := {
 				]},
 				{"text": "Help Jasper feed everyone", "steps": [
 					["fade", 1.0, 0.4],
+					["camera_offset", 0, 0],
 					["place", "Jasper", 27, 39, "d"], ["place", "Evarra", 29, 39, "d"], ["place", "player", 28, 41, "u"],
 					["fade", 0.0, 0.4],
 					["say", "", ["Jasper arrives at a run behind a pot the size of a crater, and Evarra behind him with a tower of bread."]],
@@ -1686,6 +1691,7 @@ const SCENES := {
 				]},
 				{"text": "Help Tobbin make up beds", "steps": [
 					["fade", 1.0, 0.4],
+					["camera_offset", 0, 0],
 					["place", "Tobbin", 27, 39, "d"], ["place", "player", 28, 41, "u"],
 					["fade", 0.0, 0.4],
 					["pose", "Tobbin", "carry_cots"], ["say", "", ["Tobbin arrives under a stack of folded cots taller than he is."]],
@@ -1721,10 +1727,11 @@ const SCENES := {
 		"area": "west", "player": [34, 40, "l"], "music": "moonlit_morning",
 		"cast": [["Tikka", 32, 38, "l", "inspect_coupling l"], ["Freya", 32, 42, "l"], ["Saffi", 36, 39, "l"], ["Bram", 36, 41, "l"]],
 		"setup": [
+			["camera_offset", -80, 16],
 			["wsprite", "captain", "res://art/story/refugee_captain_walk.png", 30, 39, {"frames": 5, "stride": 8.0}],
-			["wsprite", "family", "res://art/story/refugee_family_walk.png", 20.5, 37, {"frames": 5, "stride": 5.0}],
-			["wsprite", "pair", "res://art/story/refugee_pair_walk.png", 22.5, 40, {"frames": 5, "stride": 6.0}],
-			["wsprite", "elder", "res://art/story/refugee_elder_walk.png", 19.5, 41, {"frames": 5, "stride": 4.0}],
+			["wsprite", "family", "res://art/story/refugee_family_walk.png", 22.5, 37.25, {"frames": 5, "stride": 5.0}],
+			["wsprite", "pair", "res://art/story/refugee_pair_walk.png", 23.75, 39.75, {"frames": 5, "stride": 6.0}],
+			["wsprite", "elder", "res://art/story/refugee_elder_walk.png", 20.5, 39.75, {"frames": 5, "stride": 4.0}],
 		],
 		"steps": [
 			["wait", 0.5],
@@ -1761,6 +1768,7 @@ const SCENES := {
 			["wmove", "captain", 18, 38, 2.6, "nowait"],
 			["wfade", "captain", 0.0, 2.6],
 			["fade", 1.0, 0.5],
+			["camera_offset", 0, 0],
 			["board", "res://art/ships/backdrops/far/home.png"],
 			["bsprite", "halfway", "res://art/ships/collective_freighter/hull.png", 120, 300, {"z": 2, "bob": [2, 3.0]}],
 			["fade", 0.0, 0.5],

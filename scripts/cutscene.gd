@@ -103,6 +103,7 @@ var _fade_layer: CanvasLayer
 var _fade: ColorRect
 var _shake_time := 0.0
 var _shake_px := 0.0
+var _camera_offset := Vector2.ZERO
 var _ship_home := Vector2.INF   # where your ship stands on its pad, while a scene flies it
 const SHIP_RISE := 220.0        # how far up the ship climbs before it's gone through the launch doors
 var _fx := {}                   # kind -> the scene's effect node (scripts/scene_fx.gd)
@@ -222,6 +223,8 @@ func play(id: String) -> void:
 		pair[0].visible = pair[1] == world.current_area
 		pair[0].play("idle")
 	world.player.scene_walking = false
+	_shake_time = 0.0
+	_camera_offset = Vector2.ZERO
 	world.player._cam.offset = Vector2.ZERO
 	world.crystal_scene = {}
 	_board_clear()
@@ -293,7 +296,8 @@ func _step(s: Array) -> void:
 				world.persons[str(s[1])]["met"] = true
 		"camera_offset":
 			# The cutscene restores the normal view under its closing fade.
-			world.player._cam.offset = Vector2(float(s[1]), float(s[2]))
+			_camera_offset = Vector2(float(s[1]), float(s[2]))
+			world.player._cam.offset = _camera_offset
 		"go":
 			# the scene moves to another map (best done under a fade): the player goes there; place the cast after
 			_world_clear()
@@ -670,8 +674,9 @@ func _process(delta: float) -> void:
 			_walk_done.emit()
 	if _shake_time > 0.0:
 		_shake_time -= delta
-		world.player._cam.offset = Vector2(randf_range(-_shake_px, _shake_px), randf_range(-_shake_px, _shake_px)) if _shake_time > 0.0 else Vector2.ZERO
-		_board.position = world.player._cam.offset.round()
+		var shake := Vector2(randf_range(-_shake_px, _shake_px), randf_range(-_shake_px, _shake_px)) if _shake_time > 0.0 else Vector2.ZERO
+		world.player._cam.offset = _camera_offset + shake
+		_board.position = shake.round()
 	_bob_time += delta
 	for id in _walking_sprites:
 		var party: Sprite2D = _world_sprites[id]
