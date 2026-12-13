@@ -1,20 +1,13 @@
-"""Lunar promenade: two rings, eight spokes, inset rooms and interactive props."""
+"""Echo Station. Stepped pressure blocks and spaced promenades inside a round hull."""
 import math
 from collections import deque
 
-R_OUT=57            # outer edge of the station shell (was 61: four tiles less plain roof)
-# Garden and games are terraces of whole tiles. Inclusive coordinates
-# for each row band, mirrored across the fountain for the games tables.
-COURT_STEPS = [(104,72,111,74), (102,75,111,76), (103,77,111,78),
-               (105,79,111,80), (107,81,111,82)]
-# The four big facilities sit in round pods that bulge out of the shell on the diagonals, so their
-# buildings have room. In front of each is a square forecourt 13 tiles across, centred on the diagonal
-# walk, which runs straight into its inner corner. tools/bake_floor.py paves them with the same numbers.
-POD_DIST,POD_R=56.0,14.0
-POD_R_I=14
-FORECOURT_OFF,FORECOURT_HALF=35,6
-def in_pod(x,y):
-    return any(math.hypot(x-(115+sx*POD_DIST/math.sqrt(2)),y-(95+sy*POD_DIST/math.sqrt(2)))<=POD_R for sx in (-1,1) for sy in (-1,1))
+from station_layout import BAYS, RADIUS, ground
+# Whole-tile terrace boundaries, mirrored through the fountain.
+COURT_STEPS = [(103,73,111,74), (102,75,111,79),
+               (104,80,111,81), (105,82,110,82)]
+FORECOURT_HALF=6
+
 def court_tile(x,y,side):
     if side < 0:
         x,y=230-x,190-y
@@ -30,18 +23,7 @@ def rebuild(g):
         for y in range(y0,y1+1):
             for x in range(x0,x1+1):floor(x,y,ch)
     def thing(kind,name,hint,x,y,r=28):things.append([kind,name,hint,'main',[x*16+8,y*16+8],r])
-    # Solid annuli are actual room/roof footprints, not placed facade pictures.
-    for y in range(cy-68,cy+69):
-        for x in range(cx-68,cx+69):
-            r=math.hypot(x-cx,y-cy)
-            if r<=R_OUT or in_pod(x,y):floor(x,y,'#')
-            if r<=30:floor(x,y,'i')
-            if 8.5<=r<=10.5:floor(x,y,'.')
-            if 39<=r<=50:floor(x,y,'a')
-            for angle in range(0,360,45):
-                u,v=math.cos(math.radians(angle)),math.sin(math.radians(angle))
-                along=(x-cx)*u+(y-cy)*v;across=abs((y-cy)*u-(x-cx)*v)
-                if 0<=along<=50 and across<=(2.9 if angle%90 else 2.5):floor(x,y,'.')
+    ground(rect)
     exits=[('west',49,95,109,40),('east',185,95,2,46),('top',115,20,23,44),('eng',115,170,101,15)]
     for dest,x,y,tx,ty in exits:
         if x!=cx:rect(min(x,cx),cy-2,max(x,cx),cy+2,'a')
@@ -49,11 +31,11 @@ def rebuild(g):
         # Enclosed access corridors continue through the lunar perimeter shell.
         if x==cx:
             for yy in range(min(y,cy),max(y,cy)+1):
-                if abs(yy-cy)>R_OUT-1:
+                if abs(yy-cy)>RADIUS-1:
                     for xx in (cx-4,cx-3,cx+3,cx+4):floor(xx,yy,'#')
         else:
             for xx in range(min(x,cx),max(x,cx)+1):
-                if abs(xx-cx)>R_OUT-1:
+                if abs(xx-cx)>RADIUS-1:
                     for yy in (cy-4,cy-3,cy+3,cy+4):floor(xx,yy,'#')
         if x!=cx:
             # The corridor runs into the next building, not into empty space: a block of roof beyond it.
@@ -76,35 +58,35 @@ def rebuild(g):
                 if to=='main':
                     A[dest].floor[wy][wx]='i'
                     entries.append([dest,wx,wy,'main',x,y+dy,'N' if dest=='top' else 'S','Concourse lift',False])
-    # Major structures terminate the diagonal routes at the OUTER wall. Forecourts cut
-    # into the shop band, maintaining a continuous public path behind each terrace.
-    F,Hf=FORECOURT_OFF,FORECOURT_HALF
-    shops=[('common','Community room',cx-F,cy-F-Hf,'S',13,10,'major'),('mess','Mess hall',cx+F,cy-F-Hf,'S',13,10,'major'),
-           ('fab','Manufacturing hub',cx-F,cy+F+Hf,'N',13,10,'major'),('medbay','Medbay',cx+F,cy+F+Hf,'N',13,10,'major'),
-           ('library','Library',102,68,'S',9,7,'shop'),('weaver',"Sesska's textiles",128,68,'S',9,7,'shop'),
-           ('bram',"Bram's supplies",143,83,'W',7,9,'shop'),('bar',"Rusk's bar",87,107,'E',7,9,'shop'),
-           ('furn',"Tobbin's workshop",102,122,'N',9,7,'shop'),('armoury','Armoury',128,122,'N',9,7,'shop')]
-    homes=[('aptB','Residences B',97,48,'S',9,7,'home'),('aptA','Residences A',133,48,'S',9,7,'home'),
-           ('aptDoc','Family residences',164,83,'W',7,9,'home'),('aptSec','Security residences',66,107,'E',7,9,'home'),
-           ('aptEmpty','Residences C',133,142,'N',9,7,'home'),('aptMoog','Moogli residences',97,142,'N',9,7,'home')]
+    Hf=FORECOURT_HALF
+    # Use the structural bay plan for walks, transfers and blueprints.
+    def bay(key,title,kind='shop'):
+        x,y,facing=BAYS[key]
+        w,h=(15,10) if facing=='S' else (10,13)
+        return (key,title,x,y,facing,w,h,kind)
+    shops=[bay('common','Community room','major'),bay('mess','Mess hall','major'),
+           bay('fab','Manufacturing hub','major'),bay('medbay','Medbay','major'),
+           bay('library','Library'),bay('weaver',"Sesska's textiles"),
+           bay('bram',"Bram's supplies"),bay('bar',"Rusk's bar"),
+           bay('furn',"Tobbin's workshop"),bay('armoury','Armoury')]
+    homes=[bay('aptB','Residences B','home'),bay('aptA','Residences A','home'),
+           bay('aptDoc','Family residences','home'),bay('aptSec','Security residences','home'),
+           bay('aptEmpty','Residences C','home'),bay('aptMoog','Moogli residences','home')]
     offsets={'S':(0,1),'N':(0,-1),'W':(-1,0),'E':(1,0)}
     for key,title,x,y,facing,w,h,kind in shops+homes:
         ix,iy=offsets[facing]
-        # The level forecourt meets the diagonal spoke, with no raised perimeter curb.
+        # Each facility has its own level forecourt.
         if kind=='major':
             # Square forecourt: the door is in the middle of its outer side.
             fy=y+iy*Hf
             for yy in range(fy-Hf,fy+Hf+1):
                 for xx in range(x-Hf,x+Hf+1):
-                    if m.floor[yy][xx]!='.':floor(xx,yy,'a')
+                    floor(xx,yy,'a')
         if facing in ('S','N'):
             x0,x1=x-w//2,x+w//2;y0,y1=(y-h+1,y) if facing=='S' else (y,y+h-1)
         else:
             x0,x1=(x,x+w-1) if facing=='W' else (x-w+1,x);y0,y1=y-h//2,y+h//2
-        # Rooms occupy the existing curved structural band. Never stamp a
-        # rectangular solid footprint across the public annulus or its spokes.
-        # The annuli above already contain the roof/collision cells.
-        # Recessed, NPC-sized door and a short link to the public ring.
+        # A three-tile throat links each threshold to its through street.
         for step in range(0,5 if kind!='major' else 0):
             px,py=x+ix*step,y+iy*step
             for cross in (-1,0,1):floor(px+(cross if iy else 0),py+(cross if ix else 0),'p')
@@ -118,6 +100,21 @@ def rebuild(g):
         # Room exits also require opening a door, so locking works consistently.
         for wx,wy,to,tx,ty in A[key].warps:
             if to=='main':entries.append([key,wx,wy,to,tx,ty,'N','Exit to promenade',False])
+    # The hollow corners outside the hull ribs are part of the roof,
+    # never sections of public deck. Close any gaps cut off by a bay.
+    seen={(115,105)}
+    q=deque(seen)
+    while q:
+        xx,yy=q.popleft()
+        for ax,ay in ((0,-1),(0,1),(1,0),(-1,0)):
+            z=(xx+ax,yy+ay)
+            if z not in seen and m.floor[z[1]][z[0]] in walk:
+                q.append(z);seen.add(z)
+    for yy,row in enumerate(m.floor):
+        for xx,ch in enumerate(row):
+            if ch in walk and (xx,yy) not in seen:
+                floor(xx,yy,'#')
+
     # ------------------------------------------------------------------ props, placed by rule
     # Every kind of prop has one size and one solid depth: (width, height, solid rows from the bottom).
     # x,y is the top-left tile of that footprint; the picture stands on its bottom edge, centred.
@@ -142,18 +139,22 @@ def rebuild(g):
                   'furn':("Tobbin's chair and table",'Half-built cabinet'),'armoury':('Weapon rack','Training dummy'),
                   'mess':('Menu board and stock pot','Serving cart'),'common':('Notice pillar','Tea and coffee stand'),
                   'medbay':('Medbay banner','Stretcher trolley'),'fab':('Fabricator','Welding cart')}
-    # Nothing may stand on a spoke, on a door's approach or on a way out.
+    # Keep all approaches and through streets clear.
     clear={(w[0],w[1]) for w in m.warps}
     for key,title,x,y,facing,w,h,kind in shops+homes:
         ix,iy=offsets[facing]
         for step in range(0,8):
             for cross in (-1,0,1):clear.add((x+ix*step+(cross if iy else 0),y+iy*step+(cross if ix else 0)))
+    # The supply counter and the pressure door share one clear lane.
+    # Keep the sign flush with the bulkhead so a traveller need not
+    # zigzag between the two bollards and the delivery trolley.
+    clear.update((142,y) for y in range(74,93))
+    clear.update((143,y) for y in range(84,93))
     def free(x,y):
         return 0<=x<m.w and 0<=y<m.h and m.floor[y][x] in 'ihupa' and m.obj[y][x]==' ' and (x,y) not in clear
     def fits(name,x,y):
         w,h,solid=SIZES[name]
-        # The roof of a wall is drawn a tile higher than the wall, over the floor tile above it: nothing
-        # may stand there, or it looks like it floats on the roof (Zachary, 17 Nov).
+        # The upper lip projects one tile. Keep the bases of props off it.
         under_roof=any(0<=y+h<m.h and m.floor[y+h][xx] in '#Wzw' for xx in range(x,x+w))
         return not under_roof and all(free(xx,yy) for yy in range(y+h-max(solid,1),y+h) for xx in range(x,x+w))
     def prop(name,x,y,title,kind='inspect',hint='Inspect'):
@@ -194,14 +195,14 @@ def rebuild(g):
         """Stands a prop next to a door's approach: side -1 or 1, as near the door as it fits."""
         x,y,facing=door;ix,iy=offsets[facing];w,h,solid=SIZES.get(name,(1,1,1))
         for step in range(first_step,8):
-            for off in range(first_off,7):
+            for off in range(first_off,9):
                 if iy:x0=x+off if side>0 else x-off-w+1;y0=y+iy*step-h+1
                 else:x0=x+ix*step if ix>0 else x+ix*step-w+1;y0=y+off if side>0 else y-off-h+1
                 if name in SIZES:
                     if fits(name,x0,y0):prop(name,x0,y0,title,kind,hint);return x0,y0
                 elif free(x0,y0):return x0,y0
         raise AssertionError(('no room beside door',door,name))
-    # Fountain: four benches in the gaps between the spokes, each looking at the water.
+    # Four benches flank the public square, each looking at the water.
     for bx,by in [(104,91),(126,91),(104,101),(126,101)]:bench_at(bx,by,(cx,cy),'Fountain seating')
     thing('board','Community board','Read requests',cx-1,cy+3,21)
     thing('calendar','Community calendar','Open calendar',cx+1,cy+3,21)
@@ -212,7 +213,7 @@ def rebuild(g):
     # Keep the two tiled terraces off the main walks.
     for yy in range(cy-30,cy+31):
         for xx in range(cx-30,cx+31):
-            if m.floor[yy][xx]=='i':
+            if m.floor[yy][xx] in 'ia':
                 if court_tile(xx,yy,1):floor(xx,yy,'h')
                 elif court_tile(xx,yy,-1):floor(xx,yy,'u')
     # Garden: two flower beds, benches that look at them, the watering station and the book exchange.
@@ -227,7 +228,7 @@ def rebuild(g):
     prop('hologame',124,115,'Holographic strategy table','game','Play a short game')
     chair_at(124,114,(124,115),'Game chair');chair_at(124,117,(124,116),'Game chair')
     bench_at(120,114,(124,114),'Games spectator bench')
-    prop('plants',120,117,'Games court planter')
+    prop('plants',119,115,'Games court planter')
     # The four big facilities: furniture in the forecourt, set out the same way on both sides of the way in.
     def local(name,door,u,v,title,kind='inspect',hint='Inspect'):
         """Places a prop in a corner forecourt by local position: u across (positive is toward the
@@ -250,9 +251,7 @@ def rebuild(g):
         raise AssertionError(('no room in forecourt',name,door,u,v))
     for key,title,x,y,facing,w,h,kind in shops[:4]:
         door=(x,y,facing)
-        _local=local
-        def local(name,door,u,v,*rest):      # beside a north-facing door everything sits one row further in
-            return _local(name,door,u,v+(0 if door[2]=='S' else 1),*rest)
+        assert facing == 'S', key
         if key=='mess':
             for u,v in [(-5,3),(3,3),(-5,8),(-2,12)]:
                 tx,ty=local('table',door,u,v,'Dining table')
@@ -263,9 +262,7 @@ def rebuild(g):
             local('waiting_seat',door,-5,3,'Community sofa','seat','Sit');local('waiting_seat',door,3,3,'Community sofa','seat','Sit')
             local('cafe_table',door,-5,8,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
         elif key in ('medbay','fab'):
-            # The way in crosses the forecourt diagonally, from the plaza corner to the door, so the furniture
-            # goes in the two triangles either side of it, set square to the walls (Zachary, 17 Nov: the
-            # medbay's things looked dropped at random).
+            # Leave the centre aisle clear between two banks of seats.
             east_=x>cx
             plan={'medbay':[('front_medbay_2','outer',-9),('waiting_seat','outer',-5),('front_medbay_1','inner',-6),('medical','inner',-2)],
                   'fab':[('front_fab_2','outer',-9),('workbench','outer',-5),('front_fab_1','inner',-6),('cargo','inner',-2)]}[key]
@@ -275,97 +272,86 @@ def rebuild(g):
                    'front_fab_1':(FRONT_TITLES['fab'][0],'inspect','Inspect'),'front_fab_2':(FRONT_TITLES['fab'][1],'inspect','Inspect')}
             for nm,side_,dy_ in plan:
                 pw,ph,_=SIZES[nm];away=(side_=='outer')==east_
-                x0_=x+3 if away else x-3-pw+1;y0_=y+dy_-ph+1
+                x0_=x+3 if away else x-3-pw+1;y0_=y-dy_-ph+1
                 t_=names[nm]
                 if not soft(nm,x0_,y0_,*t_) and not near_spot(nm,x0_+pw/2,y0_+ph-.5,*t_,reach=2):
                     print('note: no room in the %s forecourt for %s'%(key,nm))
-        local=_local
-        s=1 if facing=='S' else -1
-        # Along the back wall, either side of the door: sign, store-front pieces and the terminal, in a line.
-        # (Beside a north-facing door the first row is under the roof's edge, so they stand one row in.)
-        v0=0 if facing=='S' else 1;east=x>cx;sv=1 if facing=='S' else -1
-        def cell(u,v):return (x-u if east else x+u, y+sv*v)
-        _local('terminal_n' if facing=='N' else 'terminal',door,3,v0+1,{'mess':'Mess hall menu','common':'Community activities','fab':'Manufacturing work orders','medbay':'Medbay reception'}[key])
+        # The four main facilities use south-facing counters.
+        def cell(u,v):return (x-u if x>cx else x+u, y+v)
+        local('terminal',door,3,1,{'mess':'Mess hall menu','common':'Community activities','fab':'Manufacturing work orders','medbay':'Medbay reception'}[key])
         spots=[(-3,0),(-6,0),(-5,0),(5,0),(6,0)] if key=='mess' else [(-2,0),(-3,1),(-4,2),(5,0),(6,0)]
-        sx,sy=cell(spots[0][0],v0+spots[0][1]);assert free(sx,sy),('sign',key);m.obj[sy][sx]=str([sh[2] for sh in g['SHOPS']].index(key));thing('sign',title,'Read the sign',sx,sy,22)
+        sx,sy=cell(spots[0][0],spots[0][1]);assert free(sx,sy),('sign',key);m.obj[sy][sx]=str([sh[2] for sh in g['SHOPS']].index(key));thing('sign',title,'Read the sign',sx,sy,22)
         for ch_,(u,dv) in zip(g['PORCH_OBJS'][key],spots[1:]):
-            ox,oy=cell(u,v0+dv);assert free(ox,oy),('store front',key,u);m.obj[oy][ox]=ch_
+            ox,oy=cell(u,dv);assert free(ox,oy),('store front',key,u);m.obj[oy][ox]=ch_
         for i_,choices in enumerate(() if key in ('medbay','fab') else (((-3,6),(-4,9)),((3,8),(4,5),(5,10),(-5,11)))):
             for (u,v) in choices:
-                try:_local('front_%s_%d'%(key,i_+1),door,u,v+v0,FRONT_TITLES[key][i_]);break
+                try:local('front_%s_%d'%(key,i_+1),door,u,v,FRONT_TITLES[key][i_]);break
                 except AssertionError:pass
             else:print('note: no room in the %s forecourt for its shop piece %d'%(key,i_+1))
         if key=='common':
-            try:_local('play_piece',door,-3,10+v0,'Play corner')
+            try:local('play_piece',door,-3,10,'Play corner')
             except AssertionError:print('note: no room for the play corner')
         if key not in ('medbay','fab'):
-            try:_local('bin',door,5,11+v0,'Recycling bin')
+            try:local('bin',door,5,11,'Recycling bin')
             except AssertionError:pass
     # Bram's market: canopy, counter, crates and trolley, just below his door.
     prop('market_canopy',138,85,"Bram's canopy",None)
     for xx in (138,141):m.obj[88][xx]='x'
     prop('market_counter',139,88,"Bram's supply counter",'market','Browse supplies')
-    prop('seed_rack',135,88,'Seed and plant display')
-    prop('cargo',142,89,'Sealed supply crates')
-    prop('trolley',136,90,'Delivery trolley')
-    # Sesska's racks either side of her door; two small tables outside the bar.
-    wd=[(xx,yy,f) for k,t,xx,yy,f,w,h,kd in shops if k=='weaver'][0]
-    beside(wd,-1,'clothes','Textile display',first_off=4)
-    # the garment rack: right of the door if there is room, otherwise further along on the left
-    w_,h_,_=SIZES['textiles'];placed_=False
-    for side_,off_ in ((1,4),(1,5),(-1,7),(-1,8)):
-        x0_=wd[0]+off_ if side_>0 else wd[0]-off_-w_+1
-        for step_ in (1,2):
-            y0_=wd[1]+step_-h_+1
-            if not placed_ and fits('textiles',x0_,y0_) and all(free(xx,y0_+h_) for xx in range(x0_,x0_+w_)):
-                prop('textiles',x0_,y0_,'Finished garments');placed_=True
-    if not placed_:print('note: no room for the garment rack')
-    bd=[(xx,yy,f) for k,t,xx,yy,f,w,h,kd in shops if k=='bar'][0]
-    beside(bd,-1,'bar_table','Tall bar table',first_step=2,first_off=4);beside(bd,1,'bar_table','Tall bar table',first_step=2,first_off=4)
-    # Each shop's two big pieces (Art Pack 5) stand either side of its way in.
+    prop('seed_rack',134,88,'Seed and plant display')
+    prop('cargo',134,85,'Sealed supply crates')
+    prop('trolley',134,90,'Delivery trolley')
+    # Each display sits at a jamb, outside the marked through lanes.
+    # The little items from the former market stalls are now displayed
+    # behind glass. Retain the actual signs and the interactive exhibits.
+    prop('clothes',122,68,'Textile display')
+    prop('textiles',131,68,'Finished garments')
+    prop('bar_table',93,101,'Tall bar table')
+    prop('bar_table',91,111,'Tall bar table')
+    order=[sh[2] for sh in g['SHOPS']]
     for key,title,x,y,facing,w,h,kind in shops[4:]:
-        for i_,side_ in enumerate((-1,1)):
-            try:beside((x,y,facing),side_,'front_%s_%d'%(key,i_+1),FRONT_TITLES[key][i_],first_step=2 if facing=='N' else 1,first_off=2)
-            except AssertionError:print('note: no room beside the %s door for its shop piece %d'%(key,i_+1))
-    # Every shop: its sign board and its four store-front objects (Shop Art v4) either side of the way in.
-    shop_order=[sh[2] for sh in g['SHOPS']]
-    for key,title,x,y,facing,w,h,kind in shops[4:]:
-        door=(x,y,facing);s_north=facing=='N'
-        sx,sy=beside(door,-1,'',title,first_step=2 if s_north else 1,first_off=2)
-        m.obj[sy][sx]=str(shop_order.index(key));thing('sign',title,'Read the sign',sx,sy,22)
-        chars=g['PORCH_OBJS'][key]
-        for n,(side,step) in enumerate([(-1,3),(1,2),(-1,5),(1,4)]):
-            ox,oy=beside(door,side,'',title,first_step=step,first_off=2)
-            m.obj[oy][ox]=chars[n]
+        door=(x,y,facing)
+        for i,side in enumerate((-1,1)):
+            name='front_%s_%d'%(key,i+1)
+            if key=='weaver':
+                prop(name,119 if i==0 else 134,67,FRONT_TITLES[key][i])
+            elif key=='bram':
+                prop(name,134 if i==0 else 131,78 if i==0 else 81,FRONT_TITLES[key][i])
+            elif key=='bar' and i==0:
+                prop(name,93,103,FRONT_TITLES[key][i])
+            else:
+                side_door=facing in 'EW'
+                beside(door,side,name,FRONT_TITLES[key][i],
+                       first_off=2 if side_door else 3 if key=='armoury' else 5)
+        x0,y0=(143,80) if key=='bram' else beside(door,-1,'',title,first_off=2)
+        m.obj[y0][x0]=str(order.index(key));thing('sign',title,'Read the sign',x0,y0,22)
     # Homes: a mail terminal on one side of the door and a planter on the other.
     for key,title,x,y,facing,w,h,kind in homes:
         door=(x,y,facing)
-        # beside a north-facing door the mail terminal stands against the wall, seen from behind
-        beside(door,1,'mailbox_n' if facing=='N' else 'mailbox','Residential mail terminal',first_step=2 if facing=='N' else 1)
+        beside(door,1,'mailbox','Residential mail terminal')
         beside(door,-1,'plants','Resident garden')
-    # ---------------------------------------------------------------- street furniture (Art Pack 5)
-    def at_angle(r,a,off=0.0):
-        a=math.radians(a);return cx+.5+r*math.cos(a)-off*math.sin(a),cy+.5+r*math.sin(a)+off*math.cos(a)
-    for k in range(8):                       # a direction post at every spoke's crossing with the ring
-        near_spot('signpost',*at_angle(40.5,45*k,3.2),'Direction post',reach=1)
-    for k in range(8):                       # low lights along each spoke where it crosses the shop band
-        for r_ in (32.0,36.5):
-            for off_ in (-3.4,3.4):near_spot('bollard_light',*at_angle(r_,45*k,off_),'Path light',None,reach=1)
-    for k in range(16):                      # tall lamps on the outer edge of the ring, between homes
-        near_spot('lamp_post',*at_angle(49.2,11.25+22.5*k),'Ring lamp',None,reach=1)
-    for k in range(8):                       # a tree half way between each pair of spokes, on the ring
-        near_spot('tree_tub',*at_angle(44.5,22.5+45*k),'Ring tree','inspect','Inspect',reach=2)
-    for k in range(8):                       # banner poles where each spoke leaves the plaza
-        near_spot('banner_pole',*at_angle(27.0,45*k,-3.2),'Promenade banner',None,reach=1)
-    for k in range(8):                       # long planters round the plaza, between the spokes
-        near_spot('planter_long',*at_angle(20.5,22.5+45*k),'Plaza planter','inspect','Inspect',reach=2)
+    # Lighting follows the straight streets. Flank each intersection,
+    # putting trees and seating into alcoves outside the travel lanes.
+    for dx in (-1,1):
+        for dy in (-1,1):
+            for name, title, pts in [
+                ('signpost', 'Direction post', [(28,21),(45,4)]),
+                ('lamp_post', 'Deck lamp', [(44,26),(37,6),(9,40)]),
+                ('bollard_light','Path light',[(22,4),(4,23),(27,5),(4,39)]),
+                ('tree_tub', 'Concourse tree', [(32,23),(42,32),(11,40)]),
+                ('banner_pole','Promenade banner',[(21,21),(5,23)]),
+                ('planter_long','Plaza planter',[(17,19),(17,6)]),
+            ]:
+                for u,v in pts:
+                    near_spot(name,cx+dx*u+.5,cy+dy*v+.5,title,
+                              None if name=='bollard_light' else 'inspect',reach=2)
     for fx_,fy_ in ((109.5,104.5),(121.5,86.5)):
         near_spot('drinking_fountain',fx_,fy_,'Drinking fountain','inspect','Inspect',reach=2)
     for fx_,fy_ in ((101.5,89.5),(129.5,89.5),(101.5,102.5),(129.5,102.5)):
         near_spot('bin',fx_,fy_,'Recycling bin',None,reach=2)
-    near_spot('kiosk',133.5,93.0,"Ooma's kiosk (closed today)",'inspect','Inspect',reach=3)
+    near_spot('kiosk',131.5,93.0,"Ooma's kiosk (closed today)",'inspect','Inspect',reach=3)
     # Garden: an arch over the way in from the fountain, a tool rack and a bird bath.
-    gx_,gy_=at_angle(14.2,247.5)
+    gx_,gy_=110,82
     for yy in range(int(gy_)-3,int(gy_)+3):
         placed_=False
         for xx in range(int(gx_)-3,int(gx_)+2):
@@ -395,7 +381,7 @@ def rebuild(g):
     for yy in range(74,89):
         for xx in range(46,60):
             if all(inside(xx+dx,yy+dy) for dx,dy in [(-1,-1),(2,-1),(-1,2),(2,2)]):floor(xx,yy,'u')
-    rect(58,78,70,83,'a')
+    rect(58,79,79,81,'.')
     prop('telescope',49,76,'Lunar telescope','observe','Look through telescope')
     bench_at(53,82,(53,75),'Observation bench')
     thing('observe','Panoramic lunar window','Look outside',54,76,38)
@@ -403,42 +389,61 @@ def rebuild(g):
     m.zones.insert(0,['Flower garden',101,70,112,82])
     m.zones.insert(0,['Community games',119,109,130,121])
     m.zones.insert(0,["Bram's market",135,84,143,92])
-    # Roofs. Machinery and skylights sit in two orderly rings, one along the middle of the shop band and one
-    # along the middle of the outer shell, and only where the roof is clear all round them.
-    used=set();roof=[];lights=[]
-    def roof_clear(x,y,w,h,below=2):
-        cells=[(xx,yy) for yy in range(y-1,y+h+below) for xx in range(x-1,x+w+1)]
-        return all(0<=xx<m.w and 0<=yy<m.h and m.floor[yy][xx]=='#' and (xx,yy) not in used for xx,yy in cells)
+    # The west and east galleries. Seating faces the planting and
+    # the eastern workyard, leaving an uninterrupted route to the lifts.
+    m.zones.insert(0,['West conservatory',62,63,73,77])
+    m.zones.insert(0,['Transit lounge',163,101,172,113])
+    for name,x,y,title in [
+        ('tree_tub',64,66,'Concourse tree'), ('tree_tub',70,66,'Concourse tree'),
+        ('planter_long',66,65,'Plaza planter'), ('garden_tools',71,73,'Garden tool rack'),
+        ('hydroponics',66,70,'Resident garden'), ('water_tank',63,73,'Water reservoir'),
+        ('flowers',66,74,'Community planting bed'), ('bird_bath',71,69,'Bird bath'),
+        ('tree_tub',61,85,'Concourse tree'),('planter_long',62,85,'Plaza planter'),
+        ('tree_tub',71,86,'Concourse tree'),('plants',72,86,'Resident garden'),
+        ('plants',167,102,'Resident garden'), ('terminal',170,109,'Transit display'),
+        ('tree_tub',170,104,'Concourse tree'), ('planter_long',166,111,'Plaza planter'),
+        ('cafe_table',167,107,'Coffee table'),('drinking_fountain',165,109,'Drinking fountain'),
+        ('trolley',158,125,'Delivery trolley'), ('cargo',159,127,'Parts crates'),
+        ('plants',100,147,'Resident garden'), ('plants',127,148,'Resident garden'),
+        ('tree_tub',105,148,'Concourse tree'),('lamp_post',124,148,'Deck lamp'),
+        ('hydroponics',99,136,'Resident garden'),('tree_tub',110,134,'Concourse tree'),
+        ('tree_tub',92,88,'Concourse tree'),('planter_long',93,88,'Plaza planter'),
+        ('banner_pole',101,75,'Promenade banner'),('tree_tub',135,104,'Concourse tree'),
+        ('planter_long',131,104,'Plaza planter'),('planter_long',165,68,'Plaza planter'),
+        ('tree_tub',169,68,'Concourse tree'),('lamp_post',166,122,'Deck lamp'),
+        ('tree_tub',73,114,'Concourse tree'),('plants',70,114,'Resident garden'),
+        ('drinking_fountain',100,149,'Drinking fountain')]:
+        soft(name,x,y,title)
+    for x,y,d in [(64,71,'e'),(71,72,'w'),(73,90,'n'),(168,105,'s'),(103,149,'n'),(129,149,'n')]:
+        vertical=d in 'ew'
+        soft('bench_'+d,x-int(not vertical),y-(2 if vertical else 1),
+             'Promenade bench ['+d.upper()+']','seat','Sit')
+    # Reserve all service caps, door returns and sign housings before
+    # fitting plant. Nothing is stuck over the front of a shop.
+    from station_layout import cells, PLANS
+    roof=[];lights=[]
+    used=set().union(*(cells(name) for name in PLANS))
+    for key,x,y,facing,w,h,kind in fronts:
+        if facing in 'EW':
+            dx = 1 if facing == 'W' else -1
+            used.update((x+dx*i,y+j) for i in range(7) for j in range(-6,7))
+        else:
+            dy = -1 if facing == 'S' else 1
+            used.update((x+i,y+dy*j) for i in range(-8,9) for j in range(10))
+    def fit_roof(name,x,y,w,h):
+        cells=[(xx,yy) for yy in range(y-1,y+h+2) for xx in range(x-1,x+w+1)]
+        if all(m.floor[yy][xx]=='#' and (xx,yy) not in used for xx,yy in cells):
+            if name=='light':lights.append([x,y])
+            else:roof.append([name,x,y,w,h])
+            used.update(cells)
     kinds=[('roof_fan',2,2),('roof_solar',4,2),('roof_duct',3,2),('roof_tank',2,3),('roof_hatch',2,2),
            ('roof_garden',4,3),('roof_pipe',2,2),('roof_dish',2,3),('roof_lights',3,1),('roof_box',2,2)]
-    for radius,step,first in [(34.5,45.0,11.0),(34.5,45.0,34.0),((50+R_OUT)/2+1,22.5,11.25)]:
-        n=0;a=first
-        while a<360:
-            name,ww,hh=kinds[n%len(kinds)];n+=1
-            px,py=int(round(cx+.5+radius*math.cos(math.radians(a))-ww/2)),int(round(cy+.5+radius*math.sin(math.radians(a))-hh/2))
-            if roof_clear(px,py,ww,hh):
-                roof.append([name,px,py,ww,hh]);used.update((xx,yy) for yy in range(py-1,py+hh+1) for xx in range(px-1,px+ww+1))
-            a+=step
-    for radius,step in [(34.5,6.0),((50+R_OUT)/2+1,4.0)]:
-        a=0.0
-        while a<360:
-            px,py=int(round(cx+.5+radius*math.cos(math.radians(a))-1)),int(round(cy+.5+radius*math.sin(math.radians(a))-1))
-            if all(m.floor[yy][xx]=='#' and (xx,yy) not in used for yy in range(py-1,py+4) for xx in range(px,px+2)):
-                lights.append([px,py]);used.update((xx,yy) for yy in range(py-1,py+3) for xx in range(px-1,px+3))
-            a+=step
-    # The four corner pods: a fan, a duct and skylights on each, from the outer side inward.
-    for sx_ in (-1,1):
-        for sy_ in (-1,1):
-            pcx,pcy=cx+sx_*POD_DIST/math.sqrt(2),cy+sy_*POD_DIST/math.sqrt(2)
-            ax,ay=pcx+sx_*3,pcy+sy_*3
-            spots=sorted([(xx,yy) for yy in range(int(pcy)-POD_R_I,int(pcy)+POD_R_I) for xx in range(int(pcx)-POD_R_I,int(pcx)+POD_R_I)],key=lambda c:(c[0]-ax)**2+(c[1]-ay)**2)
-            plan=[('roof_fan',2,2),('light',2,2),('roof_duct',3,2),('light',2,2),('light',2,2),('roof_box',2,2)]
-            for name,ww,hh in plan:
-                for xx,yy in spots:
-                    if math.hypot(xx+ww/2-pcx,yy+hh/2-pcy)<POD_R-2.5 and roof_clear(xx,yy,ww,hh):
-                        if name=='light':lights.append([xx,yy])
-                        else:roof.append([name,xx,yy,ww,hh])
-                        used.update((x2,y2) for y2 in range(yy-1,yy+hh+1) for x2 in range(xx-1,xx+ww+1));break
+    for i,y in enumerate(range(39,151,7)):
+        for j,x in enumerate(range(57,175,9)):
+            name,ww,hh=kinds[(i*3+j)%len(kinds)]
+            fit_roof(name,x,y,ww,hh)
+    for y in range(34,156,6):
+        for x in range(56,174,7):fit_roof('light',x,y,2,2)
     g['ROOF_PROPS']=roof
     g['SOCIAL_SPOTS']=[['garden',108,74],['garden',107,78],['chess',121,112],['chess',124,112],['hologame',124,114],['hologame',124,117],['observe',51,79],['read',54,85],['browse',140,90],['restock',140,87]]
     m.obj[89][122]='E'
@@ -469,7 +474,7 @@ def rebuild(g):
         raise AssertionError('No activity tile')
     for p in g['PEOPLE']:
         if p[1]=='main':p[2],p[3]=122,89;reserved.add((122,89))
-    outdoor={'Bram':(140,87),'Sesska':(128,71),'Tobbin':(102,119),'Tikka':(80,127),'Ooma':(120,108)}
+    outdoor={'Bram':(140,87),'Sesska':(128,71),'Tobbin':(102,125),'Tikka':(80,139),'Ooma':(120,108)}
     # Start Zaas's observatory stop as lunch ends. Otherwise the inserted
     # visit sends Zaas 350 tiles back to the mine for a 15-minute gap.
     visits=[('Evarra',840,900,108,74,'u','garden'),('Merrow',930,990,107,78,'u','garden'),
@@ -495,18 +500,17 @@ def rebuild(g):
                 if label not in sheet:sheet.append(label)
                 e[7]=sheet.index(label)
             if e[1]=='main':e[2],e[3]=nearest(e[2],e[3],who)
+    # Wednesday visits and alternate shifts use their own stop lists.
+    # Move them across the same thresholds as the ordinary schedules.
+    shifted={(104,119):(104,125), (103,118):(103,126), (80,127):(80,139)}
+    for days in g['SCHEDULE_DAYS'].values():
+        for _,timeline in days:
+            for e in timeline:
+                if e[1]=='main' and (e[2],e[3]) in shifted:
+                    e[2],e[3]=shifted[e[2],e[3]]
     g['THINGS']=things;m.zones.append(['Fountain plaza',103,84,127,108])
     assert len(doors)==16
-    # One-tile wall ends sticking out sideways (bake_floor.wall_stubs): the points of the four blocks round the
-    # plaza, where a paved wedge meets a diagonal walk, and the wall end beside the path to each of the two side
-    # residences. The wall baker drew each as a spike with a dark red wedge under it, solid all the same. Zachary,
-    # 2 Dec: fix them, as with the one on the Engineering Level ("it should just be nothing to walk through").
-    # They become floor: the paving a wedge's point runs into, otherwise whatever lies beside them. Done last, so
-    # nothing placed above moves.
     import bake_floor
-    opened=bake_floor.wall_stubs(m.floor)
-    for x,y,dx in opened:
-        side=m.floor[y][x+dx]
-        m.floor[y][x]='i' if side=='.' and 'i' in (m.floor[y-1][x],m.floor[y+1][x]) else side
-    assert len(opened)==6 and not bake_floor.wall_stubs(m.floor),('wall ends on the Concourse',opened)
-    print('Lunar promenade: two rings, eight spokes, 16 inset rooms, attached board/calendar, two lifts.')
+    tips=bake_floor.wall_stubs(m.floor)
+    assert not tips, tips
+    print('Echo Station: 16 rooms, pressure dome, two lifts.')

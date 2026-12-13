@@ -37,7 +37,7 @@ func prepare(rows: Array) -> void:
 		floor_art = ImageTexture.create_from_image(blank)
 	if ResourceLoader.exists("res://art/lunar/window_%s.png" % key):
 		window_art = load("res://art/lunar/window_%s.png" % key)
-	# Smooth walls baked by tools/bake_floor.py: real curves and straight diagonals instead of tile steps.
+	# Baked structural tiles include the pressure ring and raised wall faces.
 	if ResourceLoader.exists("res://art/lunar/walls_%s.png" % key):
 		walls_art = load("res://art/lunar/walls_%s.png" % key)
 	for e in preload("res://scripts/map_data.gd").ENTRANCES:
@@ -50,14 +50,24 @@ func prepare(rows: Array) -> void:
 func paint(n: Node2D, data: Dictionary) -> void:
 	var rows: Array = data.floor
 	paint_region(n,rows,Rect2i(0,0,rows[0].length(),rows.size()))
-# Moon surface round the station: a ring round the main circle and round the four corner pods.
-func moon_at(x: int,y: int) -> bool:
-	if key != "main": return true
-	if Vector2(x-115,y-95).length() < 68: return true
-	for sx in [-1,1]:
-		for sy in [-1,1]:
-			if Vector2(x-115-sx*39.6,y-95-sy*39.6).length() < 25.0: return true
-	return false
+# A thin backing under the pressure ring keeps the lunar material
+# out of space between the dome and the lift tubes.
+func moon_at(x: int, y: int) -> bool:
+	return key != "main" or Vector2i(x - 115, y - 95).length_squared() <= 69 * 69
+
+func _star_field(n: Node2D, x: int, y: int) -> void:
+	# Static points anchored to world tiles. Stable through camera pans
+	# and chunk reloads, with no per-frame emitters or game RNG.
+	var seed := absi(hash(Vector2i(x, y)))
+	if seed % 5 != 0: return
+	var p := Vector2(x * 16 + 2 + (seed >> 8) % 12, y * 16 + 2 + (seed >> 14) % 12)
+	var star := Color("718cb4") if seed % 3 == 0 else Color("354a71")
+	if seed % 41 == 0:
+		n.draw_rect(Rect2(p - Vector2(0,2), Vector2(0.67,4.67)),star)
+		n.draw_rect(Rect2(p - Vector2(2,0), Vector2(4.67,0.67)),star)
+		star = Color("ffdab1")
+	n.draw_rect(Rect2(p, Vector2.ONE * (1.33 if seed % 9 == 0 else 0.67)),star)
+
 func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 	prepare(rows)
 	var x1: int = mini(r.end.x,rows[0].length())
@@ -76,6 +86,8 @@ func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 				var c: String = rows[y][x]
 				if (c == "~" or (c in "#Wzw" and _next_to_moon(rows,x,y))) and moon_at(x,y):
 					tile(n,3,x,y)
+				elif c == "~" and key == "main":
+					_star_field(n, x, y)
 		n.draw_texture_rect_region(floor_art,area_px,src)
 		# The picture already has the roofs lifted into place, so each chunk draws exactly its own pixels.
 		var kw: float = walls_art.get_width() / float(rows[0].length() * 16)

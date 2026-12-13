@@ -1,0 +1,175 @@
+extends SceneTree
+## Check the actual approach for each facing, not just the target centre.
+## Cover both sides of every sliding frame and the East Complex footpaths.
+
+class Visitor extends "res://scripts/main.gd":
+	func _start_fullscreen() -> void:
+		pass
+
+const STEP := {"N":Vector2i.UP, "S":Vector2i.DOWN, "E":Vector2i.RIGHT, "W":Vector2i.LEFT}
+var game: Visitor
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, note: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(note)
+
+
+func check_porch(t: Dictionary) -> void:
+	var entry: Array = t.entry
+	var at := Vector2i(entry[1],entry[2])
+	var path: Vector2i = at + STEP[entry[6]]
+	var label: String = t.area + " " + t.name
+	var door = game.portals[t.key]
+	game._go_to(t.area, path, false)
+	check(door.porch != null and door.porch.get_size() == Vector2(480,228), label + " missing frame")
+	check(game.player.position == game._feet(path), label + " return point")
+	check(not game.player._blocked(game._feet(path)), label + " blocked on approach")
+	check(game._in_reach(t), label + " reachable")
+	var zones := [Vector2(208,91), Vector2(216,99), Vector2(224,126)]
+	if door.facing == "S":
+		zones = [Vector2(199,130), Vector2(233,178), Vector2(216,100), Vector2(216,188)]
+	elif door.facing == "N":
+		zones = [Vector2(198,51), Vector2(216,54), Vector2(234,59)]
+	for f in [0.0, 0.5, 1.0]:
+		door.opening = f
+		check(game.solid_at(game._feet(at)) == (f < 0.95), label + " shutter at " + str(f))
+		for xy in zones:
+			var point: Vector2 = door.to_global(door._porch_origin() + xy * door.ART_K)
+			var picked = game._thing_at(point)
+			check(picked != null and picked.get("key", "") == t.key, label + " mouse at " + str(xy))
+	door.opening = 0.0
+	var was_locked: bool = game.door_locks[t.key]
+	game.set_door_locked(t.area,at,true)
+	await game._enter_portal(t)
+	check(door.locked and door.opening == 0.0 and game.current_area == t.area, label + " lock")
+	game.set_door_locked(t.area,at,false)
+	await game._enter_portal(t)
+	check(game.current_area == entry[3] and door.opening == 0.0, label + " entry")
+	check(not game.player._blocked(game.player.position), label + " landing")
+	game.set_door_locked(t.area,at,was_locked)
+
+
+func check_docks() -> void:
+	for lane in [[Vector2i(158,22), Vector2i.RIGHT], [Vector2i(158,32), Vector2i.LEFT],
+			[Vector2i(160,68), Vector2i.RIGHT], [Vector2i(127,57), Vector2i.DOWN]]:
+		var tile: Vector2i = lane[0]
+		var cast: Vector2i = tile + lane[1]
+		game._go_to("east", tile, false)
+		check(not game.player._blocked(game._feet(tile)), "Standing on jetty " + str(tile))
+		check(game.player._blocked(game._feet(cast)), "Solid water past jetty " + str(tile))
+		check(game.fishing._is_water(cast), "Fishable water off jetty " + str(tile))
+		game.player.face(game._feet(cast))
+		check(game.fishing._find_water() != null, "Cast from jetty " + str(tile))
+	for y in range(44, 49):
+		for x in range(150,154):
+			var tile := Vector2i(x,y)
+			check(not game.player._blocked(game._feet(tile)), "Bridge lane " + str(tile))
+	for tile in [Vector2i(173,65), Vector2i(173,70), Vector2i(179,62)]:
+		check(not game.player._blocked(game._feet(tile)), "Usable spring bank " + str(tile))
+	for tile in [Vector2i(173,66), Vector2i(176,69), Vector2i(181,63)]:
+		check(game.player._blocked(game._feet(tile)), "Solid spring water " + str(tile))
+
+
+func check_garden() -> void:
+	game._go_to("east", Vector2i(177,48), false)
+	var points := []
+	for target in [Vector2i(177,53), Vector2i(175,53), Vector2i(175,59), Vector2i(177,59),
+			Vector2i(177,73), Vector2i(174,73)]:
+		points.append(game._feet(target))
+	var steps := 0
+	while not points.is_empty():
+		game.player.scene_step(points, 1.0/60.0)
+		steps += 1
+		if game.player._blocked(game.player.position):
+			check(false, "East springs path blocked at " + str(game._player_tile()))
+			break
+	check(steps > 0 and game._player_tile() == Vector2i(174,73), "Reach the far bank")
+	for t in game.things:
+		if t.area == "east" and t.name == "Springs bench [N]":
+			check(game._in_reach(t), "Seat reachable")
+			game._interact(t)
+			check(game.seated, "Bench works")
+			game._stand_from_seat()
+			check(not game.player._blocked(game.player.position), "Clear after standing up")
+			print("Walked ", steps, " steps from the avenue, past the pools, to the bench.")
+			return
+	check(false, "Missing springs bench")
+
+
+func check_shortcuts() -> void:
+	# Sweep the same foot rectangle as a player. Use each whole lane,
+	# including the lanes that touch both walls of the two-tile alleys.
+	var sweeps := [
+		[75,77,95,119], [88,89,124,144], [141,142,120,144], [154,156,66,85],
+	]
+	var steps := 0
+	game._go_to("main",Vector2i(76,95),false)
+	for lane in sweeps:
+		for x in range(lane[0],lane[1]+1):
+			var a := Vector2i(x,lane[2])
+			var b := Vector2i(x,lane[3])
+			var path := game.find_path("main", a, [b], 31)
+			check(path.size() == b.y-a.y, "Resident detour between %s and %s" % [a,b])
+			game.player.position = game._feet(a)
+			var points := [game._feet(b)]
+			while not points.is_empty():
+				game.player.scene_step(points, 1.0/60.0)
+				steps += 1
+				if game.player._blocked(game.player.position):
+					check(false, "Obstruction in station lane at %s" % game._player_tile())
+					break
+	# Confirm both the recessed shutter and the approach square line up.
+	for t in game.things:
+		if t.kind != "portal" or t.area != "main" or t.entry[6] not in ["E","W"]:
+			continue
+		var door = game.portals[t.key]
+		var origin: Vector2 = door.to_global(door._porch_origin())
+		var centre: Vector2 = origin + Vector2(216,108) * door.ART_K
+		var side := -1 if door.facing == "W" else 1
+		var edge: float = centre.x + 12 * side
+		var wall: float = (int(t.entry[1]) + (1 if side == -1 else 0)) * 16.0
+		check(absf(edge - wall) <= 1.0, t.name + " flush with the inside wall")
+		check(door.points_at_entrance(t.pos),t.name + " exterior sill")
+	print("Swept ten shortcut lanes across ", steps, " player steps.")
+
+
+func run() -> void:
+	game = Visitor.new()
+	game.save_path = "user://station_porch_%d.cfg" % Time.get_ticks_usec()
+	root.add_child(game)
+	await process_frame
+	game.set_process(false)
+	game.player.set_process(false)
+	game.creator.first_time = false
+	game.creator.open = false
+	game.title.open = false
+	game.welcomed = true
+	game.me.sleeping = false
+	game.day = 13
+	game.minutes = 720
+	game.events_seen.append_array(["station_history","tidelight_arrival","custodians_wake","prologue"])
+	var total := 0
+	Engine.time_scale = 12.0
+	for t in game.things.duplicate():
+		if t.kind == "portal" and game.portals[t.key].porch != null:
+			await check_porch(t)
+			total += 1
+	Engine.time_scale = 1.0
+	check(total == 38, "Covered doors counted " + str(total))
+	check_shortcuts()
+	check_docks()
+	check_garden()
+	game.queue_free()
+	for frame in 8:
+		await process_frame
+	print(total, " station entrances. ", checks, " checks. Failures ", failures)
+	quit(1 if failures else 0)

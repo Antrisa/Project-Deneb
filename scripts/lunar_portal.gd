@@ -10,8 +10,14 @@ var kind := "shop"
 var destination := ""
 var title := ""
 var facade_width := 0.0
-var opening := 0.0
-var locked := false
+var opening := 0.0:
+	set(value):
+		opening = clampf(value, 0.0, 1.0)
+		queue_redraw()
+var locked := false:
+	set(value):
+		locked = value
+		queue_redraw()
 var n_height := 48.0
 var s_drop := 0.0          # south-facing doors set into the wall face: how far below the door tile's top the face ends       # north-facing doors: the wall's height on screen, from its top edge to the foot of its face
 var pulse := 0.0
@@ -30,9 +36,80 @@ func _art(art_name: String) -> Texture2D:
 # the wall face from its foot (the top of the door tile) up to its lip, side doors the gap in the wall's top.
 const APERTURE := {"door_s_frame": [13, 41, 18], "lift_frame": [18, 54, 16]}
 const ART_K := 2.0 / 3.0
+
+# Station bays. Their pivot is the centre of the existing threshold.
+# The colour of each shutter follows its building. All motion is clipped
+# to the clear opening so a sliding panel never paints over a jamb.
+var porch: Texture2D
+var side_inset := 0
+const PORCH_FRAME := Rect2(0, 0, 432, 228)
+const SHUTTER := Vector2(436, 0)
+const LIGHT_OK := Color("81ffdd")
+const LIGHT_OFF := Color("f47869")
+
+func _porch_origin() -> Vector2:
+	var pivot := Vector2(216, 120)
+	if facing == "S":
+		pivot.y = 192
+	elif facing == "N":
+		pivot.y = 48
+	elif facing in ["E", "W"]:
+		pivot.x += side_inset if facing == "E" else -side_inset
+	return Vector2(0, -8 + s_drop) - pivot * ART_K
+
+# Include the header and the point where the player steps onto the sill.
+# Projecting wings and roof scenery don't steal the neighbouring displays.
+func points_at_entrance(at: Vector2) -> bool:
+	if porch == null:
+		return false
+	var local := (to_local(at) - _porch_origin()) / ART_K
+	match facing:
+		"S":
+			return Rect2(187, 84, 58, 109).has_point(local)
+		"N":
+			return Rect2(187, 25, 58, 79).has_point(local)
+		_:
+			if side_inset > 6:
+				# Right-clicking the exterior sill still opens the recessed frame.
+				return Rect2(174 if facing == "W" else 198, 74, 60, 75).has_point(local)
+			return Rect2(198, 74, 36, 75).has_point(local)
+
+func _draw_porch() -> void:
+	draw_set_transform(_porch_origin(), 0.0, Vector2.ONE * ART_K)
+	draw_texture_rect_region(porch, PORCH_FRAME, PORCH_FRAME)
+	var indicator: Rect2
+	if facing == "S" or facing == "N":
+		var top := 130 if facing == "S" else 48
+		var width := 18 if facing == "S" else 19
+		var height := 50 if facing == "S" else 12
+		var shown := roundi(width * (1.0 - opening))
+		if shown > 0:
+			var size := Vector2(shown, height)
+			draw_texture_rect_region(porch, Rect2(Vector2(216 - width, top), size), Rect2(SHUTTER + Vector2(width - shown, 0), size))
+			draw_texture_rect_region(porch, Rect2(Vector2(216 + width - shown, top), size), Rect2(SHUTTER + Vector2(width, 0), size))
+		indicator = Rect2(204, top - 9, 24, 3) if facing == "S" else Rect2(173, 35, 8, 4)
+	else:
+		var shown := roundi(40 * (1.0 - opening))
+		if shown > 0:
+			var size := Vector2(18, shown)
+			draw_texture_rect_region(porch, Rect2(Vector2(207, 88), size), Rect2(SHUTTER + Vector2(0, 40 - shown), size))
+		indicator = Rect2(211, 76, 10, 4)
+	draw_rect(indicator, LIGHT_OFF if locked else LIGHT_OK)
+	draw_set_transform(Vector2.ZERO)
+
 func setup(e: Array, facade: Array = []) -> void:
 	position = Vector2(float(e[1])*16+8,float(e[2])*16+16)
 	facing = e[6]; title = e[7];destination = e[3];locked = e[8]
+	var path := "res://art/lunar/entrances/%s_%s.png" % [e[0], destination]
+	if ResourceLoader.exists(path):
+		porch = load(path)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if facing in ["E", "W"]:
+			# The frame is 36 art pixels wide. Inset six pixels if it
+			# replaces a wall tile, another 24 on an exterior landing.
+			var wall_rows: Array = preload("res://scripts/map_data.gd").AREAS[e[0]].floor
+			var above: String = wall_rows[int(e[2])-1]
+			side_inset = 6 if above[int(e[1])] in "#WzZw" else 30
 	if facing == "N":
 		# Count the wall rows below the door tile: the frame covers the wall from its top to the foot of its face.
 		var rows: Array = preload("res://scripts/map_data.gd").AREAS[e[0]].floor
@@ -56,7 +133,7 @@ func setup(e: Array, facade: Array = []) -> void:
 		# against the roof block beside it, so it looked pushed into the wall (Zachary, 13 Dec). Nudge the frame
 		# up to half a tile toward the middle of that stretch; the doorway's tile and path stay where they are.
 		var face: String = String(srows[sy - 1]) if sy > 0 else ""
-		if s_drop == 0.0 and sx < face.length() and String(face[sx]) in "WzZwMN78":
+		if porch == null and s_drop == 0.0 and sx < face.length() and String(face[sx]) in "WzZwMN78":
 			var a := sx; var b := sx
 			while a > 0 and String(face[a - 1]) in "WzZwMN78": a -= 1
 			while b + 1 < face.length() and String(face[b + 1]) in "WzZwMN78": b += 1
@@ -67,10 +144,13 @@ func setup(e: Array, facade: Array = []) -> void:
 		kind = facade[6]
 		facade_width = float(facade[4])*16 if facing in ["N","S"] else 0.0
 func _process(delta: float) -> void:
-	if not visible: return
+	if not visible or porch != null: return
 	pulse += delta
 	queue_redraw()
 func _draw() -> void:
+	if porch != null:
+		_draw_porch()
+		return
 	var accent := Color("e9b65f")
 	if destination == "medbay": accent = Color("91d8bc")
 	elif destination == "fab": accent = Color("e5a56b")

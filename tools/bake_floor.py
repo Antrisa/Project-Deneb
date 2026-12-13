@@ -15,8 +15,8 @@ COLORS = ["718899", "ded4bc", "b8c3b5", "c6a587", "adb990", "a8bfc0"]
 ORIGINS = [(38, 76), (260, 4), (526, 20), (50, 263), (263, 263), (535, 280)]
 SPANS = [(20, 20), (18, 18), (50, 50), (70, 12), (18, 18), (50, 50)]
 HEX_PALETTE = ["718899", "7c92a2", "667e90", "8599a8", "6f8397", "788e9b"]
-# Corner forecourts: squares 13 tiles across, centred on the four diagonal walks (see tools/concourse.py).
-FORECOURTS = [(115.5 + sx * 35.0, 95.5 + sy * 35.0) for sx in (-1, 1) for sy in (-1, 1)]
+# Corner forecourts: squares 13 tiles across, centred along the four wards (see tools/concourse.py).
+FORECOURTS = [(115.5 + sx * 35.0, y) for sx in (-1, 1) for y in (60.5,142.5)]
 FORECOURT_HALF = 6.5
 
 
@@ -143,16 +143,13 @@ class Baker:
 
 
 def promenade_tiles(chars):
-    """The station is built in 16-unit cells. Porches, shop landings,
-    garden, games court and the stepped fountain surround meet edge to
-    edge. The eight straight spokes continue across their thresholds."""
+    """The station's walkable cells determine the complete street grid."""
     yy, xx = np.indices(chars.shape)
     dx, dy = abs(xx - 115), abs(yy - 95)
-    inner = (np.maximum(dx, dy) <= 30) & (dx+dy <= 43)
-    kind = np.where((chars == ord('a')) | ~inner, 2, 0)
+    kind = np.where(chars == ord('a'), 2, 0)
     kind[chars == ord('h')] = 4
     kind[chars == ord('u')] = 5
-    route = (np.minimum(dx, dy) <= 2) | (chars == ord('p'))
+    route = (np.minimum(dx, dy) <= 2) | np.isin(chars, [ord('p'),ord('.')])
     # Two short returns at each corner leave a full straight section
     # between the spokes. The fountain itself keeps its original shape.
     route |= ((dx <= 10) & (dy <= 8)) | ((dy <= 10) & (dx <= 8))
@@ -170,14 +167,8 @@ def pave_promenade(chars, tiles, strip):
     height, width = np.multiply(chars.shape, PX)
     surface = promenade_tiles(chars).astype(np.int8)
     kind = surface.repeat(PX, 0).repeat(PX, 1)
-    # The architectural diagonals have straight edges, cut between whole
-    # panels at either end. All four major shop landings are 13 by 13.
-    dx = np.abs(np.arange(width) + .5 - 115.5 * PX)
-    dy = np.abs(np.arange(height) + .5 - 95.5 * PX)
-    for y0 in range(0, height, strip):
-        k = kind[y0:y0+strip]
-        spoke = (abs(dx - dy[y0:y0+strip, None]) < 3.5*PX) & (dx < 35*PX)
-        k[spoke & (k >= 0)] = 1
+    from station_edges import bevel
+    bevel(surface, kind, "main")
     img = np.zeros((height, width, 4), np.uint8)
     for y0 in range(0, height, strip):
         y, x = np.nonzero(kind[y0:y0+strip] >= 0)
@@ -186,6 +177,15 @@ def pave_promenade(chars, tiles, strip):
         variant = (seed >= 75).astype(int) + (seed >= 88)
         img[y,x,:3] = tiles[kind[y,x],variant,y % (2*PX),x % (2*PX)]
         img[y,x,3] = 255
+    # Satin deck panels on the outer residential streets, with a little
+    # of the familiar sea-green finish left in their enamel.
+    for y0 in range(0, height, strip):
+        y, x = np.nonzero(kind[y0:y0+strip] == 2)
+        y += y0
+        seed = noise_at(x // (2*PX), y // (2*PX))
+        variant = (seed >= 78).astype(int) + (seed >= 91)
+        metal = tiles[3,variant,y % (2*PX),x % (2*PX)]
+        img[y,x,:3] = np.rint(metal * .74 + img[y,x,:3] * .26).astype(np.uint8)
     # One dark seam, a sunlit coping and a short contact shadow. No
     # border where a material runs directly under the wall.
     for surface_id, seam, cap in [(1, '#a99579', '#f1dfbc'), (4, '#8f8a78', '#e6d6b6'),
@@ -202,8 +202,22 @@ def pave_promenade(chars, tiles, strip):
             for width_, value in [(13,.97),(9,.95),(5,.90)]:
                 skirt = ndimage.maximum_filter(mask, size=width_) & ~mask & (kind >= 0)
                 img[skirt,:3] = np.rint(img[skirt,:3] * value).astype(np.uint8)
+    # Recessed lights on the straight sides of the transit strip, set
+    # into the surrounding deck. End each one before a turn or threshold.
+    for xdir,ydir in ((0,1),(1,0)):
+        for side in (-1,1):
+            for dist in range(-47,48,4):
+                if abs(dist)<14:
+                    continue
+                x,y=115+dist*xdir+side*3*ydir,95+dist*ydir+side*3*xdir
+                if surface[y,x] not in (0,2) or surface[y-side*xdir,x-side*ydir]!=1:
+                    continue
+                cx,cy=x*PX+PX//2-side*ydir*8,y*PX+PX//2-side*xdir*8
+                for half,depth,rgb in [(11,3,(35,41,68)), (10,2,(57,96,119)), (8,1,(100,202,211)), (7,0,(181,246,236))]:
+                    dx,dy=half*xdir+depth*ydir,half*ydir+depth*xdir
+                    img[cy-dy:cy+dy+1,cx-dx:cx+dx+1,:3] = rgb
     # Paired brass studs on the lead-in to each branch. Place by course.
-    for xdir,ydir in ((0,1),(1,0),(1,1),(1,-1)):
+    for xdir,ydir in ((0,1),(1,0)):
         for dist in range(-72,73,6):
             if abs(dist) < 12:
                 continue
@@ -214,6 +228,18 @@ def pave_promenade(chars, tiles, strip):
                     img[v-2:v+3,u-2:u+3,:3] = (171,123,70)
                     img[v-1:v+2,u-1:u+2,:3] = (231,180,94)
                     img[v-1,u-1:u+1,:3] = (255,229,158)
+    # The main light comes from the glass ring. A narrow blue contact
+    # shadow on the deck gives the pressure blocks a common floor line.
+    walls = np.isin(chars, [ord(c) for c in "#Wzw"])
+    support = np.repeat(np.repeat(walls, PX, axis=0), PX, axis=1)
+    shade = np.zeros(kind.shape, np.uint8)
+    for dx,dy,value in [(10,16,1),(6,11,2),(3,7,3),(1,3,4)]:
+        offset = np.roll(support, (dy, dx), (0,1))
+        shade[offset] = value
+    for i, level in enumerate([.08,.15,.22,.35], 1):
+        on_floor = (shade == i) & (kind >= 0)
+        colour = img[on_floor,:3].astype(float)
+        img[on_floor,:3] = np.rint(colour * (1-level) + np.array([23,25,55])*level)
     return Image.fromarray(img)
 
 
@@ -487,11 +513,16 @@ def _soil_variety(img, ch, Xn, Yn):
 def bake_area(key, rows, art_dir, extras=None):
     baker = Baker(art_dir)
     table = AREA_FLOORS[key]
+    plan = rows
     rows = wall_border_chars(rows)
     H, W = len(rows) * PX, len(rows[0]) * PX
     chars = np.array([[ord(c) for c in row] for row in rows], dtype=np.int32)
     Yn, Xn, y, x = _grid(H, W)
     ch = chars[Yn // PX, Xn // PX]
+    garden = key in ("agri", "east", "west")
+    if garden:
+        import station_edges
+        station_edges.bevel(chars, ch, key)
     img = np.zeros((H, W, 4), dtype=np.uint8)
     def paint(c, m):
         kind, tint = table[c]
@@ -527,6 +558,8 @@ def bake_area(key, rows, art_dir, extras=None):
         m = ch == ord(c)
         if m.any():
             paint(c, m)
+    if garden:
+        station_edges.finish(img, ch, np.array([[ord(c) for c in row] for row in plan]), key, art_dir)
     if key == "hotel":
         _hotel_finishes(img, art_dir)
     if key.startswith("cav_") or key in ("mine", "tunnels", "lake"):
@@ -1040,6 +1073,14 @@ def wall_stubs(rows):
 
 def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     from scipy.ndimage import gaussian_filter
+    global LAST_TOP, LAST_WALLMAP
+    if key == "main":
+        # Build the wall plates and overhang together from the same run of
+        # structural tiles as the doors. No inferred slope beside an airlock.
+        from dev.station_fronts import pressure_walls
+        image, LAST_TOP = pressure_walls(rows, DOOR_CUTS.get(key, []))
+        LAST_WALLMAP = None
+        return image
     rows = ["".join(r) for r in rows]
     th, tw = len(rows), len(rows[0])
     H, W = th * PX, tw * PX
@@ -1260,7 +1301,6 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     # The top of a thick wall leans one tile up over the floor north of it (the bottom row of the room above).
     # People there walk under it, so that part goes in a layer drawn in front of them (walls_<key>_top.png,
     # area.gd), except round doors, which are drawn among the people themselves (Zachary, 22 Nov).
-    global LAST_TOP
     over = roof & ~B
     cutm = np.zeros((H, W), bool)
     for x0, y0, x1, y1 in DOOR_CUTS.get(key, []):
@@ -1274,7 +1314,6 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     # The wallpaper map (4 Dec) for your own quarters: where the plain wall face shows (not its cornice lip, its foot
     # line, a window, or a picture or lamp hung on it), how far down the 2-tile face each pixel is (red, 0-47 of 47)
     # and its baked shading (green, x 1.25). main.gd draws a wallpaper over it with shaders/wallpaper.gdshader.
-    global LAST_WALLMAP
     LAST_WALLMAP = None
     # Which room a face belongs to (blue, 32 x its place in ROOM_KINDS): the room whose floor it stands on, found by
     # splitting the open floor at the inner doors (ROOM_CUTS) and naming each part by its commonest floor (the

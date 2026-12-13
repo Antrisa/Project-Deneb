@@ -1,6 +1,6 @@
 extends Node2D
 ## Soil and crops per map, below planters, characters and props.
-## Only the dome uses the pond sheet. Wellspring has its own flowing water.
+## Water now follows the bank mask. Retain the pond sheet for unbaked maps.
 ##
 ## The field (21 Nov). One tile is one character wide, as in Stardew. Each dug tile is drawn on its own:
 ##  - with the farm art, when it exists (see the farm art instructions, docs/FARM_ART.md):
@@ -55,7 +55,7 @@ func setup(game: Node, rows: Array, area: String = "agri") -> void:
 	station = game
 	field_area = area
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if area == "agri":
+	if area == "agri" and not ResourceLoader.exists("res://art/lunar/watermask_agri.png"):
 		for y in rows.size():
 			for x in rows[y].length():
 				match rows[y][x]:
@@ -115,7 +115,8 @@ func _process(delta: float) -> void:
 	elapsed = fmod(elapsed + delta, 8.0 / FPS)
 	var next := floori(elapsed * FPS)
 	var c: Vector2i = station.farm_cursor() if station.current_area == field_area else Vector2i(-1, -1)
-	if frame < 0 or (field_area == "agri" and next != frame) or c != cursor:
+	var animated := not pond_cells.is_empty() or not spring_cells.is_empty() or art_tilled == null
+	if frame < 0 or (animated and next != frame) or c != cursor:
 		frame = next
 		cursor = c
 		queue_redraw()

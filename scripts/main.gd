@@ -2203,6 +2203,10 @@ func wall_face_at(p: Vector2) -> bool:
 	var below: String = floor_rows[ty + 1]
 	if tx < 0 or tx >= frow.length() or tx >= below.length():
 		return false
+	# Pools are solid underfoot, but have no wall overhanging their north
+	# bank. Keep the visible bank usable for walking, casting and refills.
+	if current_area in ["east", "agri", "west"] and below[tx] in "OY":
+		return false
 	if MapData.SOLID_FLOOR.contains(frow[tx]) or not MapData.SOLID_FLOOR.contains(below[tx]):
 		return false
 	if ty > 0:
@@ -2298,7 +2302,7 @@ func _add_fx() -> void:
 			var orow: String = obj_rows[y]
 			for x in frow.length():
 				var fch: String = frow[x]
-				if FX_FLOOR.has(fch) and not (area_name in ["hotel", "agri"] and fch == "O"):
+				if FX_FLOOR.has(fch) and not (area_name in ["hotel", "agri", "east"] and fch == "O"):
 					_add_fx_sprite(FX_FLOOR[fch], area_name, x, y)
 				var och: String = orow[x]
 				if FX_OBJ.has(och):
@@ -3274,26 +3278,46 @@ const PATH_BLOCK := 5
 const PATH_GREED := 1.5      # how hard the search leans toward the goal: much faster, routes still near-shortest
 
 
+var _deck_walk := preload("res://scripts/deck_walk.gd").new()
+
+
 func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0) -> Array:
+	# The station has long straight blocks. On this deck a step across
+	# an aisle should not be cheaper than staying on the same street.
+	var avenue := area_name == "main" and walker != 0
+	var turn_cost := 3.2 if avenue else PATH_TURN
+	var taste := 0.13 if avenue else PATH_TASTE
+	var greed := 1.15 if avenue else PATH_GREED
 	var goal_set := {}
 	for g in goals:
 		goal_set[g] = true
-	if goal_set.has(from):
+	if goal_set.has(from) or goals.is_empty():
 		return []
+	if avenue:
+		# The static pressure deck is searched by the engine. Furniture,
+		# festivals or placed machines can change the current route.
+		var candidate := _deck_walk.route(from, goals, walker)
+		var clear := not candidate.is_empty()
+		for tile in candidate:
+			if not _npc_walkable(area_name, tile, goal_set):
+				clear = false
+				break
+		if clear:
+			return candidate
 	# states are a tile and the way the walker last stepped (4: not yet moved)
 	var start := Vector3i(from.x, from.y, 4)
 	var cost := {start: 0.0}
 	var came := {}
 	var heap: Array = []          # [f, order, state], a binary heap on f
 	var order := 0
-	_heap_push(heap, [PATH_GREED * _path_guess(from, goals), order, start])
+	_heap_push(heap, [greed * _path_guess(from, goals), order, start])
 	var found = null
 	var seen := 0
 	while not heap.is_empty() and seen < 40000:
 		var top: Array = _heap_pop(heap)
 		var cur: Vector3i = top[2]
 		var so_far: float = cost[cur]
-		if float(top[0]) > so_far + PATH_GREED * _path_guess(Vector2i(cur.x, cur.y), goals) + 0.001:
+		if float(top[0]) > so_far + greed * _path_guess(Vector2i(cur.x, cur.y), goals) + 0.001:
 			continue                  # a better way here was already taken
 		seen += 1
 		var here := Vector2i(cur.x, cur.y)
@@ -3306,9 +3330,9 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 				continue
 			var step := 1.0
 			if cur.z != 4 and cur.z != i:
-				step += PATH_TURN
+				step += turn_cost
 			if walker != 0:
-				step += PATH_TASTE * _path_taste(walker, nb)
+				step += taste * _path_taste(walker, nb)
 			var next := Vector3i(nb.x, nb.y, i)
 			var ng: float = so_far + step
 			if cost.has(next) and float(cost[next]) <= ng:
@@ -3316,7 +3340,7 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 			cost[next] = ng
 			came[next] = cur
 			order += 1
-			_heap_push(heap, [ng + PATH_GREED * _path_guess(nb, goals), order, next])
+			_heap_push(heap, [ng + greed * _path_guess(nb, goals), order, next])
 	if found == null:
 		return []
 	var path: Array = []
@@ -10258,7 +10282,8 @@ func _thing_at(at: Vector2):
 		var radius: float = t["radius"]
 		if radius >= 40.0:
 			if at.distance_to(pos) > radius * 0.6:
-				continue
+				if t.kind != "portal" or not portals[t.key].points_at_entrance(at):
+					continue
 		elif absf(at.x - pos.x) > 9.0 or at.y - pos.y < -26.0 or at.y - pos.y > 8.0:
 			continue
 		if t.kind in ["person", "guest"]:
@@ -12164,6 +12189,14 @@ func _load_game() -> void:
 	sync_fields()
 	var saved_locks = cfg.get_value("access", "doors", {})
 	if saved_locks is Dictionary:
+		# The armoury moved to the east workshop bay when its entrance
+		# turned south. Carry a prior quest lock across to that threshold.
+		var former := "main:128:122"
+		var current := "main:149:116"
+		if saved_locks.has(former):
+			if not saved_locks.has(current):
+				saved_locks[current] = saved_locks[former]
+			saved_locks.erase(former)
 		for key in saved_locks:
 			door_locks[key] = bool(saved_locks[key])
 			if portals.has(key): portals[key].locked = bool(saved_locks[key])

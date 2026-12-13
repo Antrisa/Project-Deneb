@@ -322,12 +322,13 @@ def garden_dome(F):
         for y in range(py - ry - 1, py + ry + 2):
             for x in range(int(px - rx - 1), int(px + rx + 2)):
                 if ((x + .5 - px) / rx) ** 2 + ((y + .5 - py) / ry) ** 2 <= 1: F[y][x] = 'Y'
-    for (x0, y0, x1, y1) in ((int(stream_x(22)) - 9, 21, int(stream_x(22)) - 6, 23), (int(stream_x(32)) + 5, 31, int(stream_x(32)) + 8, 33),
-                             (int(stream_x(68)) - 9, 67, int(stream_x(68)) - 6, 69)):
-        fill(F, x0, y0, x1, y1, 'p')                                             # a little dock into each pond
-    for x in range(int(stream_x(46)) - 3, int(stream_x(46)) + 4):                # the footbridge on the walk in
-        for y in range(44, 49):
-            if F[y][x] == 'Y': F[y][x] = 'p'
+    # Two more planks over the pond give every outer piling real water
+    # below it. Keep the original spots to inspect within two tiles.
+    for x0, y0 in ((153, 21), (158, 31), (155, 67)):
+        fill(F, x0, y0, x0 + 5, y0 + 2, 'p')
+    # The planked bridge has one continuous sill along both banks. A
+    # one-tile jog under its southern edge used to cut one plank in half.
+    fill(F, 150, 44, 153, 48, 'p')
     # stepping-stone paths: a loop through the north woods and one round the picnic green in the south woods
     for loop in ([(139, 28), (133, 25), (127, 27), (121, 23), (123, 15), (130, 12), (136, 14), (139, 20)],
                  [(136, 63), (134, 70), (128, 73), (121, 71), (118, 64), (120, 56), (127, 53), (134, 56)]):
@@ -344,8 +345,18 @@ def garden_dome(F):
     fill(F, 127, 55, 128, 57, 'p')
     # the hot springs: warm pools on a paved terrace below the bath house
     disc(F, 179, 64, 11.5, '.', only='s')
-    for (x, y, r) in ((172, 60, 3.0), (179, 56.5, 2.8), (175, 68, 3.2), (183, 65, 3.0), (180, 72.5, 2.6)):
+    # Leave a continuous paved return between the hot pools. The old
+    # southwest pool met the pond on one side and a steam vent on the
+    # other, cutting the whole south bank off from the bath house.
+    for x, y, r in ((172, 60, 3.0), (179, 56.5, 2.8)):
         disc(F, x, y, r, 'O')
+    # Each side of a small pool needs a full run of straight coping.
+    # Keep the water of the southwest pool separate from the pond.
+    fill(F, 173, 66, 176, 69, 'O')
+    fill(F, 180, 63, 184, 66, 'O')
+    # Carry the terrace around the lower pool against the hull.
+    fill(F, 178, 71, 181, 74, 'O')
+    F[72][182] = '.'
     # the bath house is built into the dome's east rim (its own map): a front door at the end of the walk and a
     # springs door in the rim beside the hot springs
     F[BATH_FRONT[1]][BATH_FRONT[0]] = '.'; F[BATH_BACK[1]][BATH_BACK[0]] = '.'
@@ -360,7 +371,7 @@ def dress_dome(e, N, P):
     rng = random.Random(22)
     # the woods west of the north-south walk: trees round the stepping-stone loops
     spots = [(118, 18), (124, 20), (128, 16), (133, 19), (126, 31), (119, 30), (132, 30), (121, 11), (134, 9),
-             (116, 52), (123, 50), (131, 77), (124, 77), (117, 74), (133, 51), (128, 80), (135, 79), (120, 79)]
+             (116, 52), (123, 50), (131, 77), (124, 77), (117, 74), (133, 51), (128, 80), (135, 79), (129, 75)]
     for (x, y) in spots:
         e.near('park_tree', x + rng.uniform(-.6, .6), y, 'Tree', None)
     for (x, y) in ((122, 21), (131, 22), (127, 13), (118, 60), (136, 68), (123, 74)):
@@ -381,9 +392,9 @@ def dress_dome(e, N, P):
     for (x, y) in ((172, 18), (178, 28), (165, 80), (150, 82), (186, 30)): e.near('park_tree', x, y, 'Tree', None)
     for (x, y) in ((146, 30), (169, 37), (160, 60), (147, 62)): e.near('flowers', x, y, 'Flowers', None)
     # the hot springs
-    for (x, y) in ((176, 61), (179, 66), (185, 70)): e.near('steam_vent', x, y, 'Steam from the springs', None)
+    for (x, y) in ((176, 61), (179, 66), (181, 69)): e.near('steam_vent', x, y, 'Steam from the springs', None)
     e.thing('look', 'Hot springs', 'Look', 178, 63, 60)
-    e.near('bench_n', 185, 75, 'Springs bench [N]', 'seat', 'Sit'); e.near('potted_plant', 171, 55, 'Plant', None)
+    e.near('bench_n', 174, 75, 'Springs bench [N]', 'seat', 'Sit'); e.near('potted_plant', 171, 55, 'Plant', None)
     e.thing('look', 'Bath house', 'Look', 189, 45, 40)
 
 
