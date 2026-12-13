@@ -4601,3 +4601,18 @@ lunar/anim/holy_banner.png
 lunar/anim/hopper.png
 lunar/anim/lab_door.png
 lunar/anim/mag_clamp.png
+
+# Echo Landing round 3, 123-124
+lunar/anim/market_canopy.png
+lunar/anim/medical.png
+lunar/anim/memory_core.png
+lunar/anim/museum_centerpiece.png
+lunar/anim/ore_analyzer.png
+lunar/anim/pipe_rack.png
+lunar/anim/plankton_vat.png
+lunar/anim/precursor_mural.png
+lunar/anim/scoreboard.png
+lunar/anim/sensor_panel.png
+lunar/anim/spectrometer.png
+lunar/anim/steam_vent.png
+lunar/plankton_vat.png
