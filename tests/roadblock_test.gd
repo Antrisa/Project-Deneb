@@ -109,15 +109,53 @@ func run() -> void:
 				check(world._npc_walkable(e.area, cell, {}), key + " opens the way for residents")
 		s.restore(true, true)
 		check(s.self_modulate.a == 0.0, key + " gone from view")
+	# Each old key must point to a distinct harvestable tree in the same
+	# sector. A destination cannot itself be the source of another move.
+	var sites := {}
+	for tree in world.tree_list:
+		if not world._is_roadblock(tree):
+			sites[world._tree_key(tree)] = true
+	var moves: Dictionary = world.TreeHistory.MOVED
+	check(moves.size() == 43, "All former tree sites are mapped")
+	for old: String in moves:
+		var site: String = moves[old]
+		check(old.get_slice(":", 0) == site.get_slice(":", 0), old + " stays in its sector")
+		check(not moves.has(site), site + " remains stable after a second load")
+		check(sites.erase(site), site + " is an existing, unique destination")
+	# Mix cleared obstacles with pre-redesign tree coordinates. Each sector
+	# keeps the day of its cut, including the tree that stayed in place.
+	var former := ["tidelight:121:69", "timber:48:37", "upperlake:55:55", "nightfall:57:36",
+		"nightfall2:53:8", "nightfall3:26:23", "nightfall4:14:48", "timber:39:22"]
+	var current := ["tidelight:120:70", "timber:47:36", "upperlake:54:48", "nightfall:62:33",
+		"nightfall2:62:5", "nightfall3:30:32", "nightfall4:24:54", "timber:39:22"]
+	for old in former:
+		world.trees_felled[old] = world.day
+	world.day += 1
+	world.trees_felled[current[0]] = world.day   # a later cut on the new map wins
 	world._save_game()
 	world.trees_felled.clear()
 	world._show_trees()
 	check(entries[0].sprite.self_modulate.a == 1.0, "Clean world state")
 	world._load_game()
+	var stumps := {}
+	for tree in world.tree_list:
+		if not world._is_roadblock(tree) and tree.sprite.frame == 1:
+			stumps[world._tree_key(tree)] = true
+	check(stumps.size() == current.size(), "All eight cuts survived the map change")
+	for key in current:
+		check(stumps.has(key), key + " loads as a stump")
+	var moved: Dictionary = world.trees_felled.duplicate()
+	world._save_game()
+	world._load_game()
+	check(world.trees_felled == moved, "A second load does not move a stump again")
+	world.day += world.TREE_REGROW - 1
+	world._regrow_trees()
+	for key in current:
+		check(world.trees_felled.has(key) == (key == current[0]), key + " keeps its regrowth day")
 	world.day += 30
 	world._regrow_trees()
 	for e in entries:
-		check(entries[0].sprite.self_modulate.a == 0.0 and not world._usable(e.thing) and not world._log_blocks(e.area, e.tile),
+		check(e.sprite.self_modulate.a == 0.0 and not world._usable(e.thing) and not world._log_blocks(e.area, e.tile),
 				"Save, reload and a month later: still cleared")
 	# coming and going shows each area's sprites again: a cleared one stays see-through
 	var first: Dictionary = entries[0]

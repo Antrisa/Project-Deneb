@@ -6647,6 +6647,7 @@ func _item_icon(item: String) -> int:
 # duskwood, sometimes resin, and now and then a sapling to plant at home (it grows into a resin tree on the farm).
 # The stump stays; a new tree has grown there TREE_REGROW days later. Felled trees are saved.
 const FallingTree = preload("res://scripts/falling_tree.gd")
+const TreeHistory = preload("res://scripts/everlight_tree_history.gd")
 const FallenLog = preload("res://scripts/fallen_log.gd")
 const Roadblock = preload("res://scripts/roadblock.gd")
 var log_tiles := {}  # area -> tile -> persistent clearance key
@@ -11976,7 +11977,7 @@ func _load_game() -> void:
 	var saved_caught = cfg.get_value("fishing", "caught", {})
 	fish_caught = saved_caught if saved_caught is Dictionary else {}
 	var saved_felled = cfg.get_value("everlight", "trees_felled", {})
-	trees_felled = saved_felled if saved_felled is Dictionary else {}
+	trees_felled = TreeHistory.restore(saved_felled)
 	_show_trees()
 	var saved_gifts = cfg.get_value("museum", "gifts", {})
 	museum_gifts = saved_gifts if saved_gifts is Dictionary else {}
