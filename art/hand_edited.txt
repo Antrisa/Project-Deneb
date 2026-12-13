@@ -4006,3 +4006,13 @@ lunar/half_cabinet.png
 lunar/home_furnace.png
 lunar/home_furnace_on.png
 lunar/home_hub.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/hotel_wall_cap.png
+lunar/hotel_wall_piece.png
+lunar/kindler.png
+lunar/kindler_spark.png
+lunar/kitchen_bot.png
+lunar/lab_bench.png
+lunar/lesson_board.png
+lunar/library_shelf.png
+lunar/loom.png
