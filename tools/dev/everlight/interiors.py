@@ -8,8 +8,8 @@ For each house (key el_<owner>) it writes to out/:
     int_<key>_top.png    the parts of tall furniture drawn in front of you
     int_<key>_tiles.txt  '#' wall or furniture, '.' floor, 'u' the way out
 and int_rooms.json: each room's size, its door, the beds (drawn by the game as the bed_cabin prop, so villagers
-sleep in them), and things to look at. It also writes the cabin bed prop the game draws: art/lunar/bed_cabin.png
-and bed_cabin_blanket.png (2 x 3 tiles; the covers drawn over a sleeper, head at the top).
+sleep in them), and things to look at. Keep the approved bed_cabin and bed_cabin_blanket sprites in
+art/lunar when rebuilding the rooms. The bed_cabin() drawing helper is still used by other scenery.
 install.py copies the rooms into the game; tools/everlight.py builds them.
 
 A room is W x H tiles: rows 0-2 are the back wall (72 art pixels tall, with its windows, shelves and pictures),
@@ -638,6 +638,4 @@ if __name__ == '__main__':
     rooms = [build(k) for k in ROOMS]
     doors = door_spots()
     json.dump(dict(rooms=rooms, doors=doors), open(os.path.join(OUT, 'int_rooms.json'), 'w'), indent=1)
-    b, c = bed_cabin(CLOTH_TEAL)
-    b.save(os.path.join(ROOT, 'art', 'lunar', 'bed_cabin.png')); c.save(os.path.join(ROOT, 'art', 'lunar', 'bed_cabin_blanket.png'))
     print('rooms:', ', '.join(r['key'] for r in rooms)); print('doors:', doors)

@@ -51,6 +51,27 @@ for a in areas:
         fails.append(f"{a} missing from EVERLIGHT_OUTDOORS: wall faces would block the last row of bridges")
 
 
+# The floor shader looks up a water mask by area name. An old river image
+# left on a dry map can make the whole room ripple. All planes share the
+# same origin and the same 24 art pixels per tile.
+rooms = json.loads(read("tools/everlight_data/rooms.json"))["rooms"]
+for a in areas + [room["key"] for room in rooms]:
+    floor = maps[a]["floor"]
+    expected = (len(floor[0]) * 24, len(floor) * 24)
+    tiles = read(f"tools/everlight_data/{a}_tiles.txt")
+    wet = "w" in tiles or "~" in tiles
+    mask = ROOT / f"art/lunar/watermask_{a}.png"
+    if wet != mask.is_file():
+        fails.append(f"{a} has {'missing' if wet else 'unexpected'} water mask")
+    layers = [f"floor_{a}", f"walls_{a}", f"walls_{a}_top"]
+    if mask.is_file():
+        layers.append(mask.stem)
+    for layer in layers:
+        with Image.open(ROOT / f"art/lunar/{layer}.png") as image:
+            if image.size != expected:
+                fails.append(f"{layer} is {image.size}, expected {expected}")
+
+
 def ok(a, pos):
     x, y = pos
     fl, ob = maps[a]["floor"], maps[a]["obj"]

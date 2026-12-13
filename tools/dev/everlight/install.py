@@ -17,6 +17,7 @@ baked floor. install.py writes, for each area key:
     art/lunar/floor_<key>.png       the painted map (ground, water, cliffs, trees, houses)
     art/lunar/walls_<key>.png       empty: these maps have no station walls, but the file must exist or the game draws them
     art/lunar/walls_<key>_top.png   tree tops and roofs, drawn in front of characters so you can walk behind them
+    art/lunar/watermask_<key>.png  river animation, only for outdoor maps with water
 and copies the tile grids and the house placements to tools/everlight_data/, which tools/everlight.py reads.
 These areas are not in bake_floor.AREA_FLOORS, so tools/build.py never rebakes them.
 """
@@ -45,14 +46,18 @@ for key, name in AREAS.items():
         print('skipped', key)
         continue
     floor = Image.open(os.path.join(OUT, name + '.png')).convert('RGBA')
+    tiles = os.path.join(OUT, name + '_tiles.txt')
+    terrain = Path(tiles).read_text(encoding='utf-8')
+    if 'w' in terrain or '~' in terrain:
+        with Image.open(os.path.join(OUT, name + '_water.png')) as mask:
+            if mask.size != floor.size:
+                raise ValueError(f'{name} water mask size {mask.size} does not match floor {floor.size}')
+            mask.save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
     floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
     Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
     top = os.path.join(OUT, name + '_top.png')
     (Image.open(top) if os.path.exists(top) else Image.new('RGBA', floor.size, (0, 0, 0, 0))).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
-    install_data(os.path.join(OUT, name + '_tiles.txt'), os.path.join(DATA, key + '_tiles.txt'))
-    mask = os.path.join(OUT, name + '_water.png')
-    if os.path.isfile(mask):
-        Image.open(mask).save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
+    install_data(tiles, os.path.join(DATA, key + '_tiles.txt'))
     print('installed', key, floor.size)
     if key in ('tidelight','sunward'):
         for suffix in (('_placed.json', '_solid.json') if key == 'tidelight' else ('_solid.json',)):
@@ -68,8 +73,5 @@ if os.path.exists(rooms_json):
         Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
         Image.open(os.path.join(OUT, 'int_%s_top.png' % key)).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
         install_data(os.path.join(OUT, 'int_%s_tiles.txt' % key), os.path.join(DATA, key + '_tiles.txt'))
-        mask = os.path.join(OUT, name + '_water.png')
-    if os.path.isfile(mask):
-        Image.open(mask).save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
-    print('installed', key, floor.size)
+        print('installed', key, floor.size)
     install_data(rooms_json, os.path.join(DATA, 'rooms.json'))
