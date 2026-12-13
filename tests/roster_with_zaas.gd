@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ProfileWalk = preload("res://tests/profile_walk.gd")
+
 const Clock = preload("res://scripts/walk_cycle.gd")
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]
 const NAMES := ["Ana", "Artie", "Bram", "Corvin", "Eshu", "Evarra", "Freya", "Garo", "Garrick", "Ilvessa", "Ix'ali", "Jasper", "Job", "Kit", "Maren", "Merrow", "Moro", "Nub", "Okko", "Ooma", "Owen", "Pip", "Quill", "Rusk", "Saffi", "Sesska", "Stu", "Tar'Besh", "Tav'rin", "Tikka", "Tobbin", "Vzz'ket", "Wren", "Zaas"]
@@ -118,13 +120,15 @@ func test_mode(actor, label: String, mode: String, action: String, facing: int, 
 		var authored: AtlasTexture = frames.get_frame_texture(track,beat)
 		check(visible_equal(got,expect),prefix+" displayed source %d" % beat)
 		check(visible_equal(authored.atlas.get_image().get_region(Rect2i(authored.region)),expect),prefix+" cutscene resource %d" % beat)
-		if action != "run" and beat in [1,3]:
+		if action != "run" and beat in [1,3] and (facing < 2 or not ProfileWalk.two_legs(label)):
 			var feet := Rect2i(0,37,24,11)
 			check(visible_equal(got.get_region(feet),base.get_region(rect(facing,0)).get_region(feet)),prefix+" flat standing feet on beat %d" % (beat+1))
 		sheet.blit_rect(got,Rect2i(0,0,24,48),Vector2i(24*beat,0))
 	check(seen.size()==n,prefix+" complete cycle")
 	check(not visible_equal(sheet.get_region(rect(0,0)),sheet.get_region(rect(0,n/2))), prefix+" opposite contacts")
-	if action != "run":
+	if action != "run" and facing >= 2 and ProfileWalk.two_legs(label):
+		check(ProfileWalk.alternates(sheet, facing), prefix + " distinct steps on alternating feet")
+	elif action != "run":
 		check(visible_equal(sheet.get_region(Rect2i(24,37,24,11)),sheet.get_region(Rect2i(72,37,24,11))),prefix+" repeated plant")
 	if not captures.is_empty():
 		sheet.save_png(captures.path_join(label+"_"+mode+"_"+str(facing)+".png"))

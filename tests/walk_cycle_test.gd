@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ProfileWalk = preload("res://tests/profile_walk.gd")
+
 const Walk = preload("res://scripts/walk_cycle.gd")
 const Player = preload("res://scripts/player.gd")
 const Resident = preload("res://scripts/resident.gd")
@@ -149,11 +151,43 @@ func check_slow_walk(world: WalkWorld) -> void:
 	world.footsteps = 0
 
 
+func check_kit(world: WalkWorld) -> void:
+	# Kit's artist arranged rows chronologically. Walking left at 30 Hz on
+	# a large map used to switch the second drawing one tick too late.
+	for hz in [10, 30, 60, 120, 144]:
+		for scene in [false, true]:
+			var kit = preload("res://scripts/kit_resident.gd").new()
+			kit.setup(world, "Kit", load("res://art/npc_kit.png"), [], {})
+			world.add_child(kit)
+			kit.area = "test"
+			kit.position = kit._spot(Vector2i(81, 33))
+			kit._lane = Vector2.ZERO
+			for x in range(80, 74, -1):
+				if scene:
+					kit._scene_path.append(Vector2i(x, 33))
+				else:
+					kit._path.append(Vector2i(x, 33))
+			kit._scene_path.append(Vector2i(75, 32))
+			kit._path.append(Vector2i(75, 32))
+			var missed := 0
+			for frame in 2 * hz:
+				if scene:
+					kit.scene_step(1.0 / hz)
+				else:
+					kit._move(1.0 / hz)
+				var phase := Walk.phase(48.0 * (frame + 1) / hz)
+				if kit.frame_coords.y != 1 + phase:
+					missed += 1
+			check(missed == 0, "Kit %d late poses at %d Hz, cutscene %s" % [missed, hz, scene])
+			kit.free()
+
+
 func run() -> void:
 	var world := WalkWorld.new()
 	root.add_child(world)
 	check_commute(world)
 	check_scene_walk(world)
+	check_kit(world)
 	var player := Player.new()
 	player.world = world
 	world.add_child(player)
@@ -219,9 +253,17 @@ func run() -> void:
 				var pixels := img.get_region(Rect2i(d * 24, row * 48, 24, 48)).get_data()
 				if not drawings.has(pixels):
 					drawings.append(pixels)
-			# the 5 Dec walkers pass on the same flat frame both times (roster_with_zaas "repeated plant"),
-			# and some stand on it too: two contacts and a passing frame at least
-			check(drawings.size() >= 3, "%s direction %d needs its own walk drawings" % [who, d])
+			if d >= 2 and ProfileWalk.two_legs(who):
+				check(ProfileWalk.atlas(img, d), "%s changes the supporting foot in profile" % who)
+			else:
+				check(drawings.size() >= 3, "%s direction %d needs its own walk drawings" % [who, d])
+
+	for i in range(1, 11):
+		if i == 8:
+			continue  # the four-legged guest
+		var guest := load("res://art/guests/guest_%02d.png" % i) as Texture2D
+		for facing in [2, 3]:
+			check(ProfileWalk.atlas(guest.get_image(), facing), "guest %d alternates feet" % i)
 
 	var resident := Resident.new()
 	var entry := [[0, "test", 3, 0, 26, "r", "work", 0]]

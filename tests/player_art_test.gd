@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ProfileWalk = preload("res://tests/profile_walk.gd")
+
 const Maker = preload("res://scripts/player_maker.gd")
 const Walk = preload("res://scripts/walk_cycle.gd")
 var failures: Array[String] = []
@@ -27,6 +29,17 @@ func check_body(maker, body: int) -> void:
 	var look: Dictionary = maker.defaults()
 	look.body = body
 	var baseline: Image = maker.sheet(look).get_image()
+	# Skin in the back view alternates between the two hips. The other
+	# hand must pass in front of the jacket, out of view.
+	var mask: Image = load("res://art/player/tops_mask.png").get_image()
+	for top in [1, 2, 4, 5, 6, 8, 9]:
+		for row in [1, 2]:
+			var hands := [0, 0]
+			for x in 24:
+				for y in range(28, 36):
+					if mask.get_pixel(24 + x, 48 * (top * 5 + row) + y).g > .9:
+						hands[int(x >= 12)] += 1
+			check(hands[row-1] >= 6 and hands[2-row] == 0, "One rear hand on top %d, beat %d" % [top, row])
 	check(baseline.get_size() == Vector2i(96, 240), "Native frame size and five poses")
 	for top in 10:
 		look.tops = top
@@ -50,6 +63,9 @@ func check_body(maker, body: int) -> void:
 		for k in ["tops", "bottoms"]:
 			look[k] = style
 			var layer: Image = maker._tinted(k, look)
+			if k == "bottoms":
+				for facing in [2, 3]:
+					check(ProfileWalk.atlas(layer, facing), "Bottom %d, profile %d changes its supporting foot" % [style, facing])
 			var y := 23 if k == "tops" else 35
 			for dir in 4:
 				var drawings: Array = []

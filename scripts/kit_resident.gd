@@ -10,7 +10,6 @@ const COMPASS := ["d", "u", "l", "r"]
 const SEATED := {"stand": "sit", "walk": "sit", "cap_walk": "sit", "run": "sit", "idle": "sit", "sit": "sit", "bench": "bench", "eat": "seated_eat", "seated_eat": "seated_eat", "drink": "seated_drink", "seated_drink": "seated_drink", "rest": "seated_rest", "seated_rest": "seated_rest", "study": "seated_study", "seated_study": "seated_study", "toy": "seated_toy", "seated_toy": "seated_toy", "read": "seated_read", "seated_read": "seated_read", "hologame": "seated_hologame", "seated_hologame": "seated_hologame", "model_ship": "seated_model_ship", "seated_model_ship": "seated_model_ship"}
 const SLEEP_EYE_ROW := 25
 const SEAT_HIP_ROW := 36
-const WALK_STRIDE := WalkCycle.STRIDE
 const RACE_STRIDE := 20.0
 
 var _racing := false
@@ -51,29 +50,18 @@ func _use_walk(sheet: Texture2D) -> void:
 	_walk_tex = sheet
 	_walk_rows = WalkCycle.rows(sheet)
 
-func _uses_ordered_stride() -> bool:
-	return _walk_rows == 9 or _walk_tex == WalkSheet or _walk_tex == CapSheet
+func _advance_walk(distance: float) -> int:
+	var standard := super._advance_walk(distance)
+	if distance <= 0.0:
+		return 0
+	if _racing:
+		_stride_distance = fposmod(_stride_distance + distance, RACE_STRIDE)
+		var frames := _walk_rows - 1
+		return 1 + floori((_stride_distance + 0.000001) * frames / RACE_STRIDE) % frames
+	if _walk_tex == WalkSheet or _walk_tex == CapSheet:
+		return 1 + WalkCycle.phase(_walk_distance)
+	return standard
 
-func _advance_stride(distance: float, stride: float) -> void:
-	_stride_distance = fposmod(_stride_distance + distance, stride)
-	var key := floori(_stride_distance * (_walk_rows - 1) / stride)
-	frame_coords = Vector2i(_dir, 1 + key)
-
-func _unsettle() -> void:
-	_stride_distance = 0.0
-	super._unsettle()
-
-func _move(delta: float) -> void:
-	var following_path := not _settled and not _path.is_empty()
-	var before := position
-	var old_area := area
-	var old_distance := _walk_distance
-	super._move(delta)
-	if following_path and _uses_ordered_stride() and texture == _walk_tex:
-		# The base mover knows how far it walked to the warp before changing maps.
-		var moved := before.distance_to(position) if area == old_area else fposmod(_walk_distance-old_distance,WalkCycle.STRIDE)
-		if moved > 0.0:
-			_advance_stride(moved, WALK_STRIDE)
 
 func _display(track: StringName, facing: int, elapsed: float) -> void:
 	var first := Artwork.get_frame_texture(track, 0) as AtlasTexture
@@ -188,16 +176,6 @@ func scene_end() -> void:
 	_racing = false
 	_use_walk(_everyday_walk)
 	super.scene_end()
-
-func scene_step(delta: float) -> bool:
-	var before := position
-	var arrived := super.scene_step(delta)
-	var distance := minf(position.distance_to(before), SPEED * delta)
-	if distance > 0.0 and _uses_ordered_stride():
-		_advance_stride(distance, RACE_STRIDE if _racing else WALK_STRIDE)
-	if arrived and _sit_seat.is_empty():
-		frame_coords = Vector2i(_dir,0)
-	return arrived
 
 func scene_pose(pose: String) -> bool:
 	if pose == "race_start":

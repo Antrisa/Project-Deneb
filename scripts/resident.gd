@@ -162,6 +162,13 @@ func _plan() -> void:
 		position = _spot(tile)
 
 
+# Share measured distance with residents whose artists ordered the frames
+# differently. Subtracting rounded positions loses distance on bends.
+func _advance_walk(distance: float) -> int:
+	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
+	return WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows) if distance > 0.0 else 0
+
+
 func _move(delta: float) -> void:
 	if _settled:
 		return
@@ -215,9 +222,7 @@ func _move(delta: float) -> void:
 			remaining = 0.0
 
 	# A lift can change maps, but only the steps taken count toward the gait.
-	var distance := step - remaining
-	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
-	var row := WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows) if distance > 0.0 else 0
+	var row := _advance_walk(step - remaining)
 	frame_coords = Vector2i(_dir, row)
 	_sync_thing()
 
@@ -407,12 +412,12 @@ func scene_step(delta: float) -> bool:
 		else:
 			position = position.move_toward(dest, remaining)
 			remaining = 0.0
-	_walk_distance = fmod(_walk_distance + (step - remaining), WalkCycle.STRIDE)
+	var row := _advance_walk(step - remaining)
 	if _scene_path.is_empty():
 		frame_coords = Vector2i(_dir, 0)
 		_sit_if_seat(null, 0, 1, "")
 	else:
-		frame_coords = Vector2i(_dir, WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows))
+		frame_coords = Vector2i(_dir, row)
 	_sync_thing()
 	return _scene_path.is_empty()
 

@@ -92,8 +92,8 @@ def walk_top(style, view, beat):
     if view >= 2:
         body = torso(style, 2, h)
         # Near arm trails the forward leg, crosses on the next passing pose.
-        hand = [(11, 33), (6, 33), (17, 31), (10, 33), (12, 33)][beat]
-        elbow = [(11, 29), (9, 30), (14, 30), (10, 29), (12, 29)][beat]
+        hand = [(11, 33), (6, 32), (17, 31), (11, 33), (13, 33)][beat]
+        elbow = [(11, 29), (8, 30), (13, 30), (10, 29), (12, 29)][beat]
         far_hand = [(16, 32), (18, 31), (7, 32), (16, 32), (15, 32)][beat]
         far = sleeve(style, (14, 25 + h), (far_hand[0] - 1, 29 + h), far_hand, True)
         far.paste(body)
@@ -108,24 +108,27 @@ def walk_top(style, view, beat):
     body = torso(style, view, h)
     f = Cell()
     for left in (True, False):
-        forward = (beat in (2, 4)) == left
+        # The visible swing is towards the viewer. Going north the
+        # advancing arm goes round the torso instead of showing a second
+        # hand on the back of the jacket. Mirror for the other contact.
+        near = (beat in (2, 4)) == left
         if view == 1:
-            forward = not forward
+            near = not near
         # Swing the hand across the hem on the near side and shorten it on
         # the far side. The passing arms return to within one pixel of rest.
         if not beat:
             palm = (5, 33)
             joint = (5, 29)
         elif h:
-            palm = (8, 33) if forward else (4, 30)
-            joint = (6, 30) if forward else (4, 28)
+            palm = (7 if view == 1 else 8, 32) if near else (9, 31)
+            joint = (5, 30) if near else (5, 29)
         else:
-            palm = (6, 33) if forward else (5, 32)
-            joint = (6, 29) if forward else (5, 29)
+            palm = (6, 33) if near else (5, 32)
+            joint = (5, 29) if near else (6, 29)
         if not left:
             palm = (23 - palm[0], palm[1])
             joint = (23 - joint[0], joint[1])
-        behind = h and not forward
+        behind = bool(beat) and not near
         arm = sleeve(style, (6 if left else 17, 26 + h), joint, palm, behind, left)
         (f if behind else body).paste(arm)
     f.paste(body)

@@ -6,17 +6,21 @@ from ink import Cell
 STAND, STEP_A, STEP_B, PASS_A, PASS_B = range(5)
 # Facing east. Each row gives the x centre of the thigh, knee and ankle,
 # and the last row of the sole. The player's world pivot stays at (12,45).
-NEAR = [(11, 11, 11, 45), (12, 15, 16, 45), (11, 9, 7, 43),
-        (12, 12, 12, 45), (11, 12, 9, 43)]
-FAR = [(13, 14, 14, 45), (11, 9, 7, 43), (12, 15, 16, 45),
-       (11, 12, 9, 43), (12, 12, 12, 45)]
+# Draw both half strides from the same hips. The closer foot travels
+# from heel strike to mid-stance to push-off to a raised passing knee.
+# The far hip sits one pixel to the right in profile. In a passing pose
+# only the weight-bearing foot is flat, never two copies of that foot.
+NEAR = [(11, 11, 11, 45), (11, 14, 16, 45), (10, 9, 6, 44),
+        (11, 11, 10, 45), (12, 15, 12, 42)]
+FAR = [(13, 14, 14, 45), (12, 10, 8, 44), (13, 15, 17, 45),
+       (12, 14, 10, 42), (13, 13, 13, 45)]
 
 # A separate toe, heel and three-quarter sole keep the boots readable at 1x.
 TOE = ["0ABA0.", "0BBA0.", "0BBA0.", "0BCBA0", "0ACCB0", "000000"]
 HEEL = ["0ABA0.", "0BBA0.", "0ABA0.", "0ABA00", "0ABAA0", "000000"]
 SIDE = ["0ABA0...", "0BBB0...", "0BCBA0..", "0ABCBA0.", "0ABBCCA0", "00000000"]
-ROLL = ["..0AA0.", ".0ABA0.", "0ABB0..", "0ABBA0.", ".0ABC0.", "..0000."]
-LIFT = ["..0AA0.", ".0ABB0.", ".0BBA0.", "0ABBB0.", "0ABBCA0", ".00000."]
+ROLL = ["..0AA0.", ".0ABA0.", "0BCBB0.", "0ABBBA0", ".00BCA0", "...000."]
+LIFT = ["..0ABA0.", ".0BBA0..", "0BCBA0..", "0ABBCB0.", ".00BBCA0", "...0000."]
 
 
 def shade(rows):
@@ -27,7 +31,7 @@ def shade(rows):
 def shoe(f, style, x, bottom, side, back, far, passing, flip=False):
     if side and bottom < 45:
         rows = LIFT if passing else ROLL
-        start = x - 3
+        start = x - (4 if passing else 3)
     elif side:
         rows = SIDE
         start = x - 2
@@ -45,7 +49,9 @@ def leg(f, style, joints, side, back, far, beat, left=False):
     hip, knee, boot, ground = joints
     ankle = ground - 5
     middle = min(ankle - 1, 37)
-    # Centred rows taper below the knee. Cover the top of the boot.
+    if side and beat and ankle < 40:
+        middle = 35 if beat in (PASS_A, PASS_B) else 36
+    # The nearer calf keeps its full width as it crosses the other leg.
     centers = {}
     for y in range(32, ankle + 1):
         a, b = (hip, knee) if y < middle else (knee, boot)
@@ -53,6 +59,8 @@ def leg(f, style, joints, side, back, far, beat, left=False):
         x = round(a + (b - a) * t)
         centers[y] = x
         width = 6 if y <= middle and style not in (3, 5, 8) else 5
+        if side and beat and not far and y > middle:
+            width = 6
         if side and y < 36 and style not in (3, 8):
             width += 1
         at = x - width // 2 + int(left and width == 6)

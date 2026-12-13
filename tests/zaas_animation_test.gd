@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ProfileWalk = preload("res://tests/profile_walk.gd")
+
 const Zaas = preload("res://scripts/zaas_resident.gd")
 const Station = preload("res://scripts/main.gd")
 const Map = preload("res://scripts/map_data.gd")
@@ -137,10 +139,12 @@ func check_motion(actor) -> void:
 					var native := cell(load("res://art/zaas/walk.png"), Vector2i(phase,facing), 24)
 					check(same_drawing(current, native), "%s shows authored key %d" % [mode, phase])
 					shown.blit_rect(current, Rect2i(0,0,24,48), Vector2i(24*phase,0))
-					if phase in [1,3]:
+					if phase in [1,3] and facing < 2:
 						var feet := Rect2i(0,37,24,11)
 						check(same_drawing(current.get_region(feet), standing.get_region(feet)), "both soles flat on %d" % (phase+1))
-			check(used == [1, 3, 2, 4], "alternating contacts and repeated flat stance")
+			check(used == [1, 3, 2, 4], "alternating contacts and passing poses")
+			if facing >= 2:
+				check(ProfileWalk.alternates(shown, facing), "Zaas supports each step on a different leg")
 			for band in [Rect2i(0,25,24,11), Rect2i(0,37,24,9)]:
 				var second := Rect2i(band.position+Vector2i(48,0),band.size)
 				check(not same_drawing(shown.get_region(band), shown.get_region(second)), "opposite arms and legs")
