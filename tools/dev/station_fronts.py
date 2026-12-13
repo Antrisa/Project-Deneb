@@ -372,7 +372,7 @@ def rim(a):
             if bottom == cy:
                 bottom -= 174
             if left < cx:
-                gap = 70 * 24 - 16
+                gap = 76 * 24
                 if top < cy and bottom > gap:
                     bottom = gap
         if top > bottom or left > right or (top == bottom and left == right):
@@ -387,13 +387,49 @@ def rim(a):
                 y2 = cy + sy * (n + 1) * 24
                 u = cx + sx * (PROFILE[i + 1][1] * 24 + 12) if i < len(PROFILE) - 1 else cx
                 run(x, y, x, y2)
-                if x < cx and 70 * 24 - 16 < y2 < cy:
+                if x < cx and 76 * 24 < y2 < cy:
                     continue
                 run(x, y2, u, y2)
                 joints.append((x, y2))
                 if u != cx:
                     joints.append((u, y2))
                 y = y2
+    # The skywalk leaves the hull above the west tram. Terminate both
+    # ends against the pressure ring and wrap the pod on the exposed sides.
+    edge = [
+        (48, 76),
+        (42, 76),
+        (42, 73),
+        (41, 73),
+        (41, 70),
+        (39, 70),
+        (39, 68),
+        (25, 68),
+        (25, 70),
+        (23, 70),
+        (23, 73),
+        (22, 73),
+        (22, 86),
+        (24, 86),
+        (24, 88),
+        (27, 88),
+        (27, 90),
+        (37, 90),
+        (37, 88),
+        (40, 88),
+        (40, 86),
+        (42, 86),
+        (42, 85),
+        (46, 85),
+    ]
+    for (x, y), (u, v) in zip(edge, edge[1:]):
+        segments.append((min(x, u) * 24, min(y, v) * 24, max(x, u) * 24, max(y, v) * 24))
+    # Omit caps on the one-tile returns, where they would overlap.
+    joints.extend(
+        (edge[i][0] * 24, edge[i][1] * 24) for i in (0, 1, 4, 6, 7, 9, 12, 14, 16, 17, 19, 22, 23)
+    )
+    segments.append((46 * 24, 85 * 24, 46 * 24, cy - 174))
+    joints.append((46 * 24, cy - 174))
     # Nest the courses in order, so even the inside steps are continuous.
     for d, c in [
         (31, HULL[0]),
@@ -417,12 +453,13 @@ def rim(a):
             else:
                 a.box(x + lo, y - half, x + hi, v + half, ink)
 
-        if x == u:
-            a.line(x - 19, y, x - 19, v, TILE[8])
-            a.line(x + 18, y, x + 18, v, HULL[3])
-        else:
-            a.line(x, y - 19, u, y - 19, TILE[8])
-            a.line(x, y + 18, u, y + 18, HULL[3])
+        # Leave the stepped joints clear of the long-edge glints.
+        if x == u and v - y >= 54:
+            a.line(x - 19, y + 19, x - 19, v - 19, TILE[8])
+            a.line(x + 18, y + 19, x + 18, v - 19, HULL[3])
+        elif y == v and u - x >= 54:
+            a.line(x + 19, y - 19, u - 19, y - 19, TILE[8])
+            a.line(x + 19, y + 18, u - 19, y + 18, HULL[3])
         if length < 68:
             continue
         n = max(1, (length - 28) // 45)
@@ -468,6 +505,213 @@ def rim(a):
             slit(a, u - 44, v + 3, u + 44, v + 25)
         for x in [u - 51, u + 51]:
             strip(a, x - 3, 94 * 24, x + 3, 97 * 24, GOLD)
+
+
+def wall_returns(a, zones, solid):
+    """Fit the side wings to the last occupied tile in each column.
+
+    Follow the actual load bearing wall, including the occasional single
+    tile reveal. The same fascia connects the lift, apartments, shops and
+    chamfered ends. Never extend a lintel into the walking lane.
+    """
+    from station_layout import BAYS
+
+    # On columns with several decks use only the uninterrupted part of
+    # the wall. This keeps the canopy clear of the alley behind the shop.
+    courses = {}
+    for (x, y), name in zones.items():
+        if solid(x, y + 1):
+            continue
+        cx, cy, facing = BAYS[name]
+        if facing == "S" and abs(cx - x) < 7:
+            continue
+        depth = 1
+        while depth < 6 and zones.get((x, y - depth)) == name:
+            depth += 1
+        courses.setdefault((name, y, min(5, depth)), []).append(x)
+    for (name, y, depth), cells in sorted(courses.items()):
+        cells.sort()
+        start = cells[0]
+        for u, v in zip(cells, cells[1:] + [cells[-1] + 2]):
+            if v == u + 1:
+                continue
+            left, right = start * 24, u * 24 + 23
+            start = v
+            b = (y + 1) * 24 - 1
+            cx, cy, facing = BAYS[name]
+            if facing == "S" and y == cy - 1:
+                # Return the shared apron behind the outer door rib.
+                if left < cx * 24:
+                    right += 13
+                else:
+                    left -= 13
+            wing(a, left, right, b, depth, name)
+
+
+def wing(a, l, r, b, depth, name):
+    width = r - l + 1
+    p = ROOFS[name]
+    cold = name in ("medbay", "aptDoc", "aptSec", "armoury", "aptEmpty")
+    t = b - min(99, depth * 24 - 2)
+    cap = max(b - depth * 24 - 11, t - 44)
+    base = DECK[name]
+    # Stepped service deck. Even the narrow tips have a folded lip
+    # connected to the load-bearing jamb, not a square of flat wall.
+    a.box(l, cap, r, b, HULL[1])
+    if t - cap >= 20:
+        panels(a, l + 2, cap + 2, r - 2, t, base, 24, 32)
+        conduit(a, l + 1, r - 1, cap + 5, p, 36)
+        for u in (l + 2, r - 6):
+            bev(a, u, cap + 4, u + 4, t + 6, HULL, 5, 1, 0)
+        if t - cap > 32 and width > 36:
+            a.line(l + 10, t - 15, r - 10, t - 15, base[3])
+            a.line(l + 10, t - 14, r - 10, t - 14, base[6])
+    else:
+        bev(a, l, cap, r, t + 8, base, 6, 3)
+    tint = mixed(CREAM, p, 24 if cold else 14)
+    if width < 32 or depth < 2:
+        bev(a, l, t + 3, r, b - 2, base, 6, 2)
+        bev(a, l + 3, t + 7, r - 3, b - 12, tint, 7, 3)
+        if b - t > 41:
+            strip(a, l + 7, t + 15, r - 7, t + 21, AMBER if not cold else ICE)
+        if b - t > 72:
+            slit(a, l + 5, b - 38, r - 5, b - 21)
+            a.line(l + 8, t + 26, l + 8, b - 43, tint[9])
+    else:
+        # Cream enamel interlocks with the shared ivory hull along a
+        # stepped side. A recessed light shelf repeats the front windows.
+        panels(a, l + 3, t + 4, r - 3, b - 9, tint, 30, 38)
+        rail = t + 18
+        if width >= 40 and b - t >= 49:
+            if width >= 60 and name in ("library", "bar", "bram", "common", "mess", "aptEmpty", "armoury"):
+                win = min(b - t - 38, 41)
+                mid = (l + r) // 2
+                if win > 17:
+                    display(a, mid, rail, width - 30, win, p, GLASS if cold else AMBER, name == "library")
+            else:
+                slit(a, l + 11, rail, r - 11, rail + 13)
+                strip(a, l + 12, rail + 16, r - 12, rail + 20, ICE if cold else AMBER)
+        if b - t > 82:
+            bev(a, l + 4, b - 30, r - 4, b - 17, base, 4, 3)
+            a.line(l + 8, b - 26, r - 8, b - 26, base[7])
+        for u in (l, r - 8):
+            bev(a, u, t + 4, u + 8, b - 5, HULL, 4, 2)
+            bev(a, u + 2, t + 7, u + 6, b - 16, base, 6, 1, 0)
+    # Two lines that continue through the width of the storefront.
+    bev(a, l, t - 6, r, t + 6, p, 5, 2)
+    a.line(l + 2, t + 2, r - 2, t + 2, base[7])
+    a.line(l + 2, t + 4, r - 2, t + 4, PC[7])
+    bev(a, l, b - 13, r, b, base, 4, 2)
+    a.line(l + 3, b - 10, r - 3, b - 10, p[8])
+    if width > 50:
+        for x in (l + 6, r - 6):
+            a.line(x, b - 9, x, b - 4, base[2])
+            a.dot(x + 1, b - 7, base[8])
+
+
+def umbilicals(a):
+    """Tie the front assemblies into roof services, inside the decks."""
+
+    # Short vertical fixtures are shared across both pipes of a riser.
+    def riser(x, first, end, p):
+        if first + 12 >= end:
+            return
+        bev(a, x - 10, first, x + 10, end, HULL, 3, 3)
+        for u, m in ((x - 5, NAVY), (x + 2, p)):
+            for j, k in enumerate([2, 4, 6, 5, 3]):
+                a.line(u + j, first + 1, u + j, end - 2, m[k])
+        for y in range(first + 4, end - 3, 31):
+            bev(a, x - 9, y - 2, x + 9, y + 2, HULL, 6, 1, 0)
+            a.line(x - 5, y, x + 5, y, HULL[4])
+
+    for x, y, bottom, name in (
+        (81, 44, 48, "common"),
+        (149, 44, 48, "mess"),
+        (96, 38, 42, "aptB"),
+        (126, 35, 43, "aptA"),
+        (132, 37, 42, "aptA"),
+        (159, 71, 78, "aptDoc"),
+        (164, 73, 78, "aptDoc"),
+        (150, 104, 108, "armoury"),
+        (101, 57, 61, "library"),
+        (122, 57, 61, "weaver"),
+        (75, 124, 131, "fab"),
+        (80, 126, 131, "fab"),
+        (150, 125, 131, "medbay"),
+        (158, 122, 129, "medbay"),
+        (94, 132, 137, "aptMoog"),
+        (130, 131, 136, "aptEmpty"),
+        (98, 112, 115, "furn"),
+    ):
+        riser(x * 24 + 12, y * 24, bottom * 24, DECK[name])
+
+    # The corner crescents join their neighbour along an angled spine.
+    # The exposed piping stops at a union behind the equipment cabinet.
+    for x, y, u, v, name in (
+        (72, 51, 76, 49, "common"),
+        (82, 43, 91, 40, "common"),
+        (145, 42, 149, 45, "mess"),
+        (155, 49, 158, 51, "mess"),
+        (96, 36, 102, 39, "aptB"),
+        (122, 42, 130, 40, "aptA"),
+        (71, 125, 77, 129, "fab"),
+        (147, 126, 155, 129, "medbay"),
+        (130, 133, 137, 136, "aptEmpty"),
+        (94, 133, 98, 136, "aptMoog"),
+        (153, 108, 157, 111, "armoury"),
+        (93, 61, 97, 63, "library"),
+        (150, 81, 153, 78, "bram"),
+        (81, 111, 84, 111, "bar"),
+    ):
+        left, right = x * 24 + 8, u * 24 + 8
+        yy = y * 24 + 2
+        if v > y:
+            riser(right, yy, v * 24 + 8, DECK[name])
+        elif v < y:
+            riser(right, v * 24, yy + 13, DECK[name])
+        for j, p in ((0, NAVY), (8, DECK[name])):
+            conduit(a, left, right, yy + j, p, 44)
+        for i in (left, right):
+            bev(a, i - 10, yy - 5, i + 10, yy + 18, HULL, 4, 4)
+            bev(a, i - 6, yy - 2, i + 6, yy + 14, DECK[name], 6, 2)
+            a.line(i - 3, yy + 5, i + 3, yy + 5, INKED[2])
+            a.line(i - 3, yy + 7, i + 3, yy + 7, ICE[6])
+
+
+def pressure_glass(a):
+    from .lunar_view import landscape
+
+    # The header rests on the outer coupling. Fit the sill against the
+    # wall face, flush with the first row of paving.
+    x, y = 26 * 24, 73 * 24 - 86
+    r, b = x + 287, y + 85
+    bev(a, x - 16, y - 8, r + 16, b, HULL, 5, 5)
+    bev(a, x - 11, y - 4, r + 11, b, NAVY, 6, 6)
+    a.im.paste(landscape(), (x, y))
+    for j in range(4):
+        l = x + j * 72
+        a.box(l, y, l + 71, y + 7, NAVY[1])
+        bev(a, l, y - 4, l + 71, y + 4, HULL, 5, 2)
+        a.line(l + 5, y + 5, l + 67, y + 5, GOLD[6])
+        strip(a, l + 13, y - 1, l + 59, y + 2, ICE)
+        a.box(l, b - 9, l + 71, b, HULL[1])
+        a.line(l + 3, b - 8, l + 69, b - 8, ICE[4])
+        bev(a, l, b - 6, l + 71, b, CREAM, 7, 1)
+        a.line(l + 14, b - 5, l + 39, b - 5, CREAM[10])
+    for j in range(5):
+        u = x + j * 72
+        a.box(u - 4, y + 4, u + 4, b - 5, HULL[0])
+        bev(a, u - 2, y + 1, u + 2, b - 6, NAVY, 5, 1)
+        a.line(u - 3, y + 5, u - 3, b - 9, INKED[8])
+        for v in (y + 1, b - 9):
+            bev(a, u - 6, v - 4, u + 6, v + 7, INKED, 4, 2)
+            strip(a, u - 2, v, u + 2, v + 3, AMBER)
+    # Two instrument rails panel the shoulders of the viewport.
+    for u in (x - 28, r + 28):
+        bev(a, u - 14, y - 1, u + 14, b, NAVY, 4, 3)
+        bev(a, u - 10, y + 2, u + 10, b - 10, PC, 7, 3)
+        slit(a, u - 7, y + 7, u + 7, y + 25)
+        strip(a, u - 3, y + 32, u + 3, b - 18, AMBER)
 
 
 def pressure_walls(rows, cuts):
@@ -577,6 +821,8 @@ def pressure_walls(rows, cuts):
             for x in [l, r - 4]:
                 a.box(x, t, x + 4, b, NAVY[2])
                 a.line(x + 1, t + 3, x + 1, b - 4, NAVY[6])
+    umbilicals(a)
+    wall_returns(a, zones, solid)
     # A recessed services spine runs into the raised header from the back
     # of each room. Intake boxes, visible couplings and broken highlights
     # continue across the eave. Kept inside the reserved nine tile depth.
@@ -619,6 +865,7 @@ def pressure_walls(rows, cuts):
             strip(a, v + 2, t + 33, v + 14, t + 36, ICE)
     installations(a)
     rim(a)
+    pressure_glass(a)
     for l, t, r, b in cuts:
         top.rectangle((int(l * 24), int(t * 24), int(r * 24) - 1, int(b * 24) - 1), 0)
     upper = Image.new("RGBA", a.im.size)

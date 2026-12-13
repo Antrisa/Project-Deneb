@@ -160,7 +160,7 @@ def promenade_tiles(chars):
     return kind
 
 
-def pave_promenade(chars, tiles, strip):
+def pave_promenade(chars, tiles, strip, structure):
     """Draw straight brass-capped walks over the tiled floor. Derive the
     inlay from the union so an open doorway has no extra seam or end cap."""
     from scipy import ndimage
@@ -230,7 +230,12 @@ def pave_promenade(chars, tiles, strip):
                     img[v-1,u-1:u+1,:3] = (255,229,158)
     # The main light comes from the glass ring. A narrow blue contact
     # shadow on the deck gives the pressure blocks a common floor line.
-    walls = np.isin(chars, [ord(c) for c in "#Wzw"])
+    if surface.shape[0] >= 87 and surface.shape[1] >= 49 and surface[73, 26] == 5:
+        from dev.lunar_view import parquet
+        parquet(img, surface)
+    # Border fill expands the deck *under* the walls. Take the actual
+    # roof footprint for the light mask, or the shadow vanishes under it.
+    walls = np.isin(structure, [ord(c) for c in "#Wzw"])
     support = np.repeat(np.repeat(walls, PX, axis=0), PX, axis=1)
     shade = np.zeros(kind.shape, np.uint8)
     for dx,dy,value in [(10,16,1),(6,11,2),(3,7,3),(1,3,4)]:
@@ -276,10 +281,11 @@ def bake(rows, art_dir, style="new", strip=128):
             raise ValueError("Promenade materials must be 48x48 RGB tiles")
     H, W = len(rows) * PX, len(rows[0]) * PX
     if style != "v11":
+        structure = np.array([[ord(c) for c in row] for row in rows], dtype=np.int32)
         rows = wall_border_chars(rows)
     chars = np.array([[ord(c) for c in row] for row in rows], dtype=np.int32)
     if style != "v11":
-        return pave_promenade(chars, tiles, strip)
+        return pave_promenade(chars, tiles, strip, structure)
     # Archive preview, retained for comparisons against v11.
     img = np.zeros((H, W, 4), dtype=np.uint8)
     smooth = lambda t: t * t * (3 - 2 * t)

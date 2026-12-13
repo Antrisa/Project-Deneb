@@ -12227,7 +12227,11 @@ func _spawn_concourse() -> void:
 	for corner in [Vector2i(112, 93), Vector2i(118, 93), Vector2i(112, 97), Vector2i(118, 97)]:
 		blocked["main"][corner] = true
 	var window = preload("res://scripts/lunar_observatory.gd").new()
-	window.position = Vector2(47*16,75*16)
+	# Anchor the twelve-tile panorama at its interaction point.
+	for t in MapData.THINGS:
+		if t[3] == "main" and t[0] == "observe" and t[1] == "Panoramic lunar window":
+			window.position = Vector2(float(t[4][0]) - 6.5 * TILE, float(t[4][1]) - 0.5 * TILE)
+			break
 	window.visible = false
 	actors.add_child(window)
 	area_sprites.append([window,"main"])

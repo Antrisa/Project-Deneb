@@ -368,26 +368,18 @@ def rebuild(g):
     near_spot('bird_bath',104.0,79.0,'Bird bath','inspect','Inspect',reach=3,ok=garden_ok)
     near_spot('scoreboard',128.0,111.0,'Games scoreboard','inspect','Inspect',reach=3,ok=games_ok)
     near_spot('arcade',126.5,116.5,'Arcade cabinet','inspect','Inspect',reach=3,ok=games_ok)
-    # Observation bay projects OUTWARD through the perimeter; no route to vacuum.
-    outline=[(44,76),(48,72),(56,72),(61,77),(61,86),(56,90),(48,90),(44,86)]
-    def inside(px,py):
-        c=False;j=len(outline)-1
-        for i,(ax,ay) in enumerate(outline):
-            bx,by=outline[j]
-            if (ay>py)!=(by>py) and px<(bx-ax)*(py-ay)/(by-ay)+ax:c=not c
-            j=i
-        return c
-    for yy in range(71,92):
-        for xx in range(43,63):
-            if inside(xx+.5,yy+.5):floor(xx,yy,'#')
-    for yy in range(74,89):
-        for xx in range(46,60):
-            if all(inside(xx+dx,yy+dy) for dx,dy in [(-1,-1),(2,-1),(-1,2),(2,2)]):floor(xx,yy,'u')
-    rect(58,79,79,81,'.')
-    prop('telescope',49,76,'Lunar telescope','observe','Look through telescope')
-    bench_at(53,82,(53,75),'Observation bench')
-    thing('observe','Panoramic lunar window','Look outside',54,76,38)
-    m.zones.insert(0,['Observation bay',44,72,62,90])
+    # The observation bay sits out beyond the rim. A sealed three-tile
+    # passage leaves a band of open sky on both sides of the glass.
+    # The viewport hangs from the sill at the first walkable row.
+    from station_layout import lookout
+    lookout(rect)
+    prop('telescope',28,75,'Lunar telescope','observe','Look through telescope')
+    prop('tree_tub',25,78,'Star fern',None)
+    prop('tree_tub',38,76,'Star fern',None)
+    prop('books',26,82,'Book exchange','read','Read')
+    bench_at(32,82,(32,73),'Observation bench')
+    thing('observe','Panoramic lunar window','Look outside',32,73,38)
+    m.zones.insert(0,['Observation bay',22,68,47,89])
     m.zones.insert(0,['Flower garden',101,70,112,82])
     m.zones.insert(0,['Community games',119,109,130,121])
     m.zones.insert(0,["Bram's market",135,84,143,92])
@@ -447,7 +439,7 @@ def rebuild(g):
     for y in range(34,156,6):
         for x in range(56,174,7):fit_roof('light',x,y,2,2)
     g['ROOF_PROPS']=roof
-    g['SOCIAL_SPOTS']=[['garden',108,74],['garden',107,78],['chess',121,112],['chess',124,112],['hologame',124,114],['hologame',124,117],['observe',51,79],['read',54,85],['browse',140,90],['restock',140,87]]
+    g['SOCIAL_SPOTS']=[['garden',108,74],['garden',107,78],['chess',121,112],['chess',124,112],['hologame',124,114],['hologame',124,117],['observe',30,78],['read',33,85],['browse',140,90],['restock',140,87]]
     m.obj[89][122]='E'
     # Clear the two former tavern signs and their interaction targets.
     post = next(p for p in props if p[0] == 'front_bar_2' and p[5] == "Rusk's mug sign")
@@ -482,7 +474,7 @@ def rebuild(g):
     visits=[('Evarra',840,900,108,74,'u','garden'),('Merrow',930,990,107,78,'u','garden'),
             ('Owen',840,930,121,112,'r','chess'),("Tar'Besh",840,930,124,112,'l','chess'),
             ('Kit',930,1020,124,114,'d','hologame'),('Pip',930,1020,124,117,'u','hologame'),
-            ('Zaas',825,930,51,79,'l','observe'),('Quill',930,990,54,85,'l','read'),
+            ('Zaas',825,930,30,78,'l','observe'),('Quill',930,990,33,85,'l','read'),
             ('Saffi',780,840,140,90,'u','browse')]
     for who,start,end,x,y,facing,act in visits:
         rows=g['SCHEDULES'][who]

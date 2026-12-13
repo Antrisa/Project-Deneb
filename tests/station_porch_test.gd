@@ -142,6 +142,52 @@ func check_shortcuts() -> void:
 	print("Swept ten shortcut lanes across ", steps, " player steps.")
 
 
+func check_observatory() -> void:
+	var md = preload("res://scripts/map_data.gd")
+	var deck: Array = md.AREAS.main.floor
+	for x in range(26, 38):
+		check(deck[67][x] == "~", "View obscured over pane column %d" % x)
+		check(deck[72][x] == "W" and deck[73][x] == "u", "Glass not on the sill")
+	for x in range(42, 46):
+		check(deck[72][x] == "~" and deck[85][x] == "~", "Bay needs open sky on both sides of tube")
+	game._go_to("main", Vector2i(68,80), false)
+	for y in range(79, 82):
+		var start := Vector2i(68, y)
+		var end := Vector2i(32, y)
+		check(game.find_path("main", start, [end], 42).size() == 36, "Bay lane detour at y=%d" % y)
+		game.player.position = game._feet(start)
+		var points := [game._feet(end)]
+		for _step in range(1350):
+			if points.is_empty() or game.player._blocked(game.player.position):
+				break
+			game.player.scene_step(points, 1.0/60.0)
+		check(points.is_empty() and game._player_tile() == end, "Blocked passage at y=%d" % y)
+	var visits := {"Quill": "read", "Zaas": "observe"}
+	for who in visits:
+		var found := false
+		for job in md.SCHEDULES[who]:
+			if job[1] == "main" and job[6] == visits[who]:
+				var dest := Vector2i(job[2], job[3])
+				found = dest.x < 39 and not game.find_path("main",Vector2i(68,80),[dest],60).is_empty()
+		check(found, who + " cannot get to the bay")
+	var spots := {
+		"Panoramic lunar window": Vector2i(32,74), "Lunar telescope": Vector2i(29,78),
+		"Book exchange": Vector2i(27,82), "Observation bench [N]": Vector2i(32,81),
+	}
+	for t in game.things:
+		if t.area != "main" or not spots.has(t.name):
+			continue
+		game.player.position = game._feet(spots[t.name])
+		check(not game.player._blocked(game.player.position) and game._in_reach(t), t.name + " approach")
+		if t.kind == "seat":
+			game._interact(t)
+			check(game.seated, "Sit in the bay")
+			game._stand_from_seat()
+			check(not game.player._blocked(game.player.position), "Stand up in the bay")
+		spots.erase(t.name)
+	check(spots.is_empty(), "Missing observatory furnishing %s" % str(spots))
+
+
 func run() -> void:
 	game = Visitor.new()
 	game.save_path = "user://station_porch_%d.cfg" % Time.get_ticks_usec()
@@ -166,6 +212,7 @@ func run() -> void:
 	Engine.time_scale = 1.0
 	check(total == 38, "Covered doors counted " + str(total))
 	check_shortcuts()
+	check_observatory()
 	check_docks()
 	check_garden()
 	game.queue_free()

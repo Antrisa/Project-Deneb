@@ -363,3 +363,27 @@ def ground(rect):
     for boxes in PLANS.values():
         for l, t, r, b in boxes:
             rect(l, t, r, b, "#")
+
+
+def lookout(rect):
+    # The top run carries the twelve-tile panorama. Keep the paving
+    # inset by two plates so the return wall has a visible inside edge.
+    for left, top, right, bottom in (
+        (25, 68, 38, 70),
+        (23, 70, 40, 73),
+        (22, 73, 41, 85),
+        (24, 86, 39, 87),
+        (27, 88, 36, 89),
+        (41, 76, 56, 83),
+        (42, 84, 45, 84),
+    ):
+        rect(left, top, right, bottom, "#")
+    for left, top, right, bottom in (
+        (26, 73, 37, 85),
+        (24, 75, 39, 83),
+        (28, 86, 35, 86),
+    ):
+        rect(left, top, right, bottom, "u")
+    rect(38, 79, 79, 81, ".")
+    # Allow one row below the walkway for the projecting roof cap.
+    rect(40, 82, 56, 82, ".")
