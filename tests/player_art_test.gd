@@ -104,7 +104,7 @@ func run() -> void:
 	var old: Dictionary = maker.defaults()
 	old.erase("body")
 	check(maker.tidy(old).body == 0, "Older saved look")
-	check(maker.tidy({"hair": 100}).hair == 9, "Choice clamping")
+	check(maker.tidy({"hair": 100}).hair == 13, "Choice clamping")
 	# The character screen (creator.gd): since 24 Nov its lines start with Name, and Gender sets the pronouns
 	# only, but switching it still offers that gender's starter hair and clothes.
 	var creator = preload("res://scripts/creator.gd").new()
@@ -151,15 +151,21 @@ func run() -> void:
 		var samples: ImageTexture = maker.samples(key, creator.look)
 		check(creator.look == keep, "Browsing leaves existing choices alone")
 		var seen := []
-		for i in Maker.CHOICES:
+		var count := 14 if key == "hair" else 10
+		check(maker.choice_count(key) == count and samples.get_width() == count * 24, "Sample strip width " + key)
+		for i in count:
 			var sample := samples.get_image().get_region(Rect2i(i * 24, 0, 24, 48))
 			check(not sample.is_invisible() and not seen.has(sample.get_data()), "%s sample %d is distinct" % [key, i])
 			seen.append(sample.get_data())
 		for i in creator.ROWS.size():
 			if creator.ROWS[i][0] == key:
 				creator.row = i
-		creator._click("style/%s/9" % key, Vector2.ZERO, MOUSE_BUTTON_LEFT)
-		check(creator.look[key] == 9, "Click a " + key + " sample")
+		creator._click("style/%s/%d" % [key, count - 1], Vector2.ZERO, MOUSE_BUTTON_LEFT)
+		check(creator.look[key] == count - 1, "Click last " + key + " sample")
+		creator._change(creator.row, 1)
+		check(creator.look[key] == 0, "Wrap right through " + key)
+		creator._change(creator.row, -1)
+		check(creator.look[key] == count - 1, "Wrap left through " + key)
 		creator._click("style/%s/%d" % [key,keep[key]], Vector2.ZERO, MOUSE_BUTTON_LEFT)
 		check(creator.look == keep, "Only the selected style changes")
 	creator.free()

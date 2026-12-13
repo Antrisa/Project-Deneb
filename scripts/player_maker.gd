@@ -2,7 +2,7 @@ extends RefCounted
 # Builds the player's walk sheet from bottoms, face, top and hair, each recoloured.
 #
 # The layer files are in art/player/. Each is 4 directions across (down, up, left, right) and
-# 10 choices down, each in 24x48 cells. The five rows are stand, contact A/B, then passing A/B.
+# choices down the sheet, each in 24x48 cells. The five rows are stand, contact A/B, then passing A/B.
 # The paired "_mask" file selects which pixels take a colour:
 # red = the layer's main colour (hair, top, bottom or skin), green = skin, blue = eyes.
 # This follows the same rules as the customizer tool that came with the art, so the two match.
@@ -14,7 +14,8 @@ const DIVISOR := [140.0, 185.0, 150.0]                          # brightness tha
 
 const NAMES := {
 	# These indices are stored in saves and referenced by ShopData.OUTFIT_LOOK.
-	"hair": ["Tousled crop", "Side part", "Low ponytail", "Medium bob", "Long loose hair", "Twin braids", "Buzz cut", "Short faux hawk", "Textured coils", "Long waves"],
+	"hair": ["Tousled crop", "Side part", "Low ponytail", "Medium bob", "Long loose hair", "Twin braids", "Buzz cut", "Short faux hawk", "Textured coils", "Long waves",
+		"Ribbon ponytail", "High ponytail", "Brushed quiff", "Shaggy fringe"],
 	"faces": ["Face", "Face", "Face", "Face", "Face", "Face", "Face", "Face", "Face", "Face"],
 	"tops": ["Crew tee", "Utility vest", "Flight jacket", "Mechanic coveralls", "Striped sweater", "Hoodie", "Expedition coat", "Light armor", "Workshirt", "Circuit suit"],
 	"bottoms": ["Work pants", "Cargo pants", "Flight trousers", "Fitted trousers", "Explorer shorts", "Utility skirt", "Expedition pants", "Mechanic trousers", "Tech leggings", "Cuffed trousers"],
@@ -68,12 +69,18 @@ var _art2 := {}      # a second body's layers: none since 24 Nov (everyone uses 
 var _mask2 := {}
 var _watering_arm_mask: Image
 var _action_front_mask: Image
-const CHOICES := 10
+const CHOICES := 10  # Outfits and the original count on pre-expansion sheets.
+var _hair_count: int = NAMES.hair.size()
 const FRAME := Vector2i(24, 48)
 const Poses = preload("res://scripts/player_poses.gd")
 
 
+func choice_count(key: String) -> int:
+	return _hair_count if key == "hair" else NAMES[key].size()
+
+
 func load_layers() -> bool:
+	_hair_count = NAMES.hair.size()
 	_art.clear()
 	_mask.clear()
 	_art2.clear()
@@ -101,7 +108,12 @@ func _load_body(folder: String, art: Dictionary, masks: Dictionary) -> bool:
 		var mask := _image(mask_path)
 		if size == Vector2i.ZERO:
 			size = img.get_size()
-		if size.x != FRAME.x * 4 or size.y not in [FRAME.y * 3 * CHOICES, FRAME.y * 5 * CHOICES] or img.get_size() != size or mask.get_size() != size:
+		# Old packs may have ten hairstyles. The number of beats still
+		# has to match across every layer, including those packs.
+		if k == "hair" and img.get_size() == size:
+			_hair_count = CHOICES
+		var expected := Vector2i(size.x, (size.y / CHOICES) * choice_count(k))
+		if size.x != FRAME.x * 4 or size.y not in [FRAME.y * 3 * CHOICES, FRAME.y * 5 * CHOICES] or img.get_size() != expected or mask.get_size() != expected:
 			push_warning("Incompatible player layer dimensions in " + art_path)
 			art.clear()
 			masks.clear()
@@ -201,7 +213,7 @@ func tidy(look: Dictionary) -> Dictionary:
 	# clothes (24 Nov) and hairstyles are the player's to choose again
 	for k in CLOTHES:
 		if look.has(k):
-			out[k] = clampi(int(look[k]), 0, CHOICES - 1)
+			out[k] = clampi(int(look[k]), 0, choice_count(k) - 1)
 	for k in OPTIONS:
 		if look.has(k):
 			out[k] = clampi(int(look[k]), 0, option_count(k) - 1)
@@ -212,7 +224,7 @@ func tidy(look: Dictionary) -> Dictionary:
 func random_look() -> Dictionary:
 	var out := {}
 	for k in CLOTHES:
-		out[k] = randi() % CHOICES
+		out[k] = randi() % choice_count(k)
 	for k in PALETTES:
 		var colours: Array = PALETTES[k]
 		out[k] = colours[randi() % colours.size()]
@@ -242,7 +254,7 @@ func _tinted(k: String, look: Dictionary, front_only := false) -> Image:
 	var second: bool = int(look.get("body", 0)) == 1 and not _art2.is_empty()
 	var art_all: Image = _art2[k] if second else _art[k]
 	var mask_all: Image = _mask2[k] if second else _mask[k]
-	var height := floori(float(art_all.get_height()) / CHOICES)
+	var height := floori(float(art_all.get_height()) / choice_count(style_key))
 	var region := Rect2i(0, choice * height, art_all.get_width(), height)
 	if k == "action_tops" and art_all.get_width() == 4 * FRAME.x * CHOICES:
 		# The four facings for each outfit sit side by side, keeping both atlas dimensions small.
@@ -288,10 +300,11 @@ func _tinted(k: String, look: Dictionary, front_only := false) -> Image:
 func samples(key: String, look_in: Dictionary) -> ImageTexture:
 	assert(key in CLOTHES)
 	var look := tidy(look_in)
-	var out := Image.create_empty(FRAME.x * CHOICES, FRAME.y, false, Image.FORMAT_RGBA8)
+	var choices := choice_count(key)
+	var out := Image.create_empty(FRAME.x * choices, FRAME.y, false, Image.FORMAT_RGBA8)
 	var cell := Rect2i(Vector2i.ZERO, FRAME)
 	var face := _tinted("faces", look, true) if key == "hair" else null
-	for i in CHOICES:
+	for i in choices:
 		look[key] = i
 		var at := Vector2i(i * FRAME.x, 0)
 		if face != null:

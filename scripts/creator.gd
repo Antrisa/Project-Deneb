@@ -109,7 +109,7 @@ func _change(index: int, by: int) -> void:
 		if not (first_time and _starter_colours(colours, 1 - next)):
 			look.merge(colours, true)
 	elif MakerScript.NAMES.has(key):
-		look[key] = (int(look[key]) + by + MakerScript.CHOICES) % MakerScript.CHOICES
+		look[key] = posmod(int(look[key]) + by, maker.choice_count(key))
 	else:
 		var colours: Array = MakerScript.PALETTES[key]
 		var at: int = colours.find(look[key])
@@ -387,15 +387,16 @@ func _paint_samples(r: Rect2, key: String) -> void:
 		_samples = maker.samples(key, look)
 		_sample_key = key
 	var chosen := int(look[key])
+	var choices: int = maker.choice_count(key)
 	var label: String = {"hair": "HAIRSTYLES", "tops": "TOPS", "bottoms": "BOTTOMS"}[key]
 	s.text(r.position.x, r.position.y + 2, label, "micro", ShipScreen.MUTED)
-	s.text_right(r.end.x, r.position.y + 2, "%d / %d" % [chosen + 1, MakerScript.CHOICES], "micro", ShipScreen.MUTED)
-	var y_range: Vector2 = {"hair": Vector2(4, 31), "tops": Vector2(21, 16), "bottoms": Vector2(29, 18)}[key]
+	s.text_right(r.end.x, r.position.y + 2, "%d / %d" % [chosen + 1, choices], "micro", ShipScreen.MUTED)
+	var y_range: Vector2 = {"hair": Vector2(1, 35), "tops": Vector2(21, 16), "bottoms": Vector2(29, 18)}[key]
 	var area := Vector2(16 if key == "bottoms" else 20, y_range.y)
-	var width := r.size.x / MakerScript.CHOICES
+	var width := r.size.x / choices
 	var height := minf(68.0, r.size.y - 41.0)
 	var hovered := -1
-	for i in MakerScript.CHOICES:
+	for i in choices:
 		var slot := Rect2(r.position.x + width * i + 1, r.position.y + 18, width - 3, height)
 		if s.hovering(slot):
 			hovered = i

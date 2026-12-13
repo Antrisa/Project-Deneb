@@ -19,6 +19,15 @@ The Python keys draw at 24 × 48 with the feet anchored at (12, 45).
 Columns face down, up, left and right. Each choice has one standing
 row and four walking rows, played in order 1, 3, 2, 4. Keep the index
 of each choice stable for saves, multiplayer and ShopData.OUTFIT_LOOK.
+There are 14 hair keys, 10 tops and 10 bottoms. Keep the order of
+`heads.HAIR` in sync with `PlayerMaker.NAMES.hair`. The passing steps
+allow one pixel of sway on the tails. Leave room for the head to lean
+through the action offsets in `player_poses.gd`.
+
+Run `python tools/dev/crew/resident_steps.py` to apply the four-beat
+side steps to the resident and guest sheets. Check these with
+`tests/walk_cycle_test.gd`, `tests/roster_with_zaas.gd` and
+`tests/zaas_animation_test.gd` after importing the changes.
 
 The hand keys in `gestures.py` pair with the grip points and row names
 in `scripts/player_poses.gd`. The action front mask lifts the working

@@ -111,7 +111,7 @@ func check_remote_pickup(p: Player) -> void:
 
 
 func check_expressions(maker: Maker) -> void:
-	for i in Maker.CHOICES:
+	for i in maker.choice_count("hair"):
 		var look := maker.defaults()
 		look.hair = i
 		var walk := maker.sheet(look)
@@ -123,8 +123,8 @@ func check_expressions(maker: Maker) -> void:
 			for eye in eyes:
 				var at := Vector2i(sx + eye, sy + 17)
 				var skin := strip.get_pixelv(at + Vector2i(1 if eye < 12 else -1, 1))
-				assert(strip.get_pixelv(at + Vector2i.UP) == skin)
-				assert(strip.get_pixelv(at + Vector2i.DOWN) == skin)
+				assert(strip.get_pixelv(at + Vector2i.UP) == skin, str(["open eye", i, d, eye]))
+				assert(strip.get_pixelv(at + Vector2i.DOWN) == skin, str(["open eye", i, d, eye]))
 				assert(strip.get_pixelv(at) != skin, "Closed lids follow the new face")
 
 

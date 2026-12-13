@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image
 
 from boots import bottoms
-from heads import face, hair
+from heads import HAIR, face, hair
 from sleeves import walk_top
 from ink import SIZE
 from gestures import action, ROWS, WATER
@@ -27,8 +27,9 @@ def make_walk():
     draws = {"bottoms": bottoms, "faces": lambda _, d, b: face(d, b),
              "tops": walk_top, "hair": hair}
     for layer, draw in draws.items():
-        sheets = atlas(4, 50)
-        for style in range(10):
+        choices = len(HAIR) if layer == "hair" else 10
+        sheets = atlas(4, 5 * choices)
+        for style in range(choices):
             for beat in range(5):
                 for view in range(4):
                     cell = draw(style, view, beat)

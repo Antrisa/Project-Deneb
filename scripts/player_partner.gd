@@ -25,7 +25,7 @@ static func _closed_eyes(im: Image, view: int, hair: Image) -> void:
 		_eye_pixel(im,hair,x,17,brow)
 		_eye_pixel(im,hair,outer,17,brow)
 
-static func _hair_front(hair_index: int, view: int) -> Image:
+static func _hair_front(hair_index: int, view: int, rows: int) -> Image:
 	const PATH := "res://art/player/hair.png"
 	if hair_index < 0 or not ResourceLoader.exists(PATH):
 		return null
@@ -36,10 +36,10 @@ static func _hair_front(hair_index: int, view: int) -> Image:
 	if layers.is_compressed() and layers.decompress() != OK:
 		return null
 	var width := layers.get_width()/4
-	var stride := layers.get_height()/10
-	if width < 1 or stride < width*2:
+	var stride := width * 2 * rows
+	if width < 1 or rows not in [3, 5] or layers.get_height() % stride != 0:
 		return null
-	var part := layers.get_region(Rect2i(view*width,clampi(hair_index,0,9)*stride,width,width*2))
+	var part := layers.get_region(Rect2i(view*width,clampi(hair_index, 0, layers.get_height() / stride - 1) * stride,width,width*2))
 	if width != 24:
 		part.resize(24,48,Image.INTERPOLATE_NEAREST)
 	return part
@@ -58,7 +58,7 @@ static func partner_atlas(walking: Texture2D, view: int, hair_index: int = -1) -
 		return null
 	var count := int(source.get_height()/fh)
 	var result := Image.create_empty(36*8,48,false,Image.FORMAT_RGBA8)
-	var hair := _hair_front(hair_index, view)
+	var hair := _hair_front(hair_index, view, count)
 	var max_shift: Array = [0,0,1,2,2,2,1,0]
 	for k in 8:
 		var walk_row := (1 if k == 1 else 2 if k == 6 else 0) if count >= 3 else 0
