@@ -2106,12 +2106,11 @@ func solid_at(p: Vector2) -> bool:
 	if och != " " and not MapData.OPEN_OBJ.contains(och):
 		return true
 	if here.has(Vector2i(tx, ty)):
-		# a rock or ore vein blocks only its own footprint, not the whole tile (Z, 11 Dec: "hit boxes were very broad
-		# with the ores"): its picture fills x 1-15 and y 5-16 of the tile; you can step in behind its top
-		var vein = ore_spot.get(current_area, {}).get(Vector2i(tx, ty))
-		if vein != null and is_instance_valid(vein):
-			var local := p - Vector2(tx * TILE, ty * TILE)
-			return local.x >= 2.0 and local.x < 14.0 and local.y >= 8.0
+		# Keep the top of a tall vein passable and don't collide with
+		# the transparent margin above the Glare's low stones.
+		var base = ore_spot.get(current_area, {}).get(Vector2i(tx, ty))
+		if base != null:
+			return base.has_point(p)
 		return true
 	return false
 
@@ -7159,9 +7158,7 @@ func _mine(t: Dictionary) -> void:
 			# pile you couldn't walk through was left behind). The station's veins keep their rubble and grow back.
 			s.visible = false
 			s.set_meta("gone", true)
-			for tt in node.get("tiles", [node["tile"]]):
-				blocked[current_area].erase(tt)
-				fixed[current_area].erase(tt)
+			_free_ore_tiles(current_area, node)
 			things.erase(t)
 			if bool(node.get("cav", false)) and cav_floor > 0:
 				_floor_rec()["broken"].append(node["tile"])
@@ -8512,7 +8509,32 @@ func chest_move(key: String, item: String, to_chest: bool, amount: int = -1) -> 
 
 
 # One ore vein or rock: its sprite, its tile blocked, and a thing to cut. Cavern ones (cav) go when you leave the floor.
-var ore_spot := {}                # area -> {tile: the rock or vein's sprite}, for its smaller footprint (solid_at)
+var ore_spot := {}                # area -> tile -> solid footprint in world coordinates
+var _ore_bases := {}              # one local footprint per two-frame stone/vein texture
+
+
+func _ore_base(vein: Sprite2D) -> Rect2:
+	var texture := vein.texture
+	if not _ore_bases.has(texture):
+		var atlas := texture.get_image()
+		if atlas.is_compressed():
+			atlas.decompress()
+		# Frame zero is the intact node. Intersect its painted extent
+		# with the contact patch at the bottom of the tile.
+		var frame := atlas.get_region(Rect2i(0, 0, atlas.get_width() / 2, atlas.get_height()))
+		var painted := Rect2(frame.get_used_rect())
+		var bounds := Rect2((painted.position + vein.offset) * vein.scale, painted.size * vein.scale)
+		_ore_bases[texture] = bounds.intersection(Rect2(-6, -8, 12, 8))
+	var base: Rect2 = _ore_bases[texture]
+	return Rect2(vein.position + base.position, base.size)
+
+
+func _free_ore_tiles(area_name: String, node: Dictionary) -> void:
+	for tile in node.get("tiles", [node["tile"]]):
+		blocked[area_name].erase(tile)
+		fixed[area_name].erase(tile)
+		if ore_spot.has(area_name):
+			ore_spot[area_name].erase(tile)
 
 
 func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav: bool, art: String = "") -> void:
@@ -8529,7 +8551,11 @@ func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav:
 	here[tile] = true
 	if not ore_spot.has(node_area):
 		ore_spot[node_area] = {}
-	ore_spot[node_area][tile] = vein      # (solid_at: it blocks only its footprint)
+	var base := _ore_base(vein)
+	ore_spot[node_area][tile] = base
+	var contact := vein.position - Vector2(0, 8)
+	if not vein.is_pixel_opaque(vein.to_local(contact)):
+		contact = base.get_center()
 	var fixed_here: Dictionary = fixed[node_area]
 	fixed_here[tile] = true
 	var index: int = ore_nodes.size()
@@ -8537,7 +8563,7 @@ func _add_node(item: String, node_area: String, tile: Vector2i, every: int, cav:
 	var called: String = "Rock" if item == "stone" else ("Sun-crystal cache" if item == "sun_cache" else _item_name(item))
 	things.append({
 		"kind": "ore", "name": called, "hint": "Hold to cut %s" % ("rock" if item == "stone" else called.to_lower()), "area": node_area,
-		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 26.0, "who": "", "node": index, "cav": cav, "picture": vein,
+		"pos": contact, "radius": 26.0, "who": "", "node": index, "cav": cav, "picture": vein,
 	})
 	if cav:
 		cav_sprites.append(vein)
@@ -10115,7 +10141,7 @@ func _thing_at(at: Vector2):
 			if _on_picture(sprite, at, t.get("glass", Rect2())):
 				# Ground coverings are below furniture. Actors sort by their feet,
 				# then by sibling order for two objects on the same line.
-				var layer := 2
+				var layer := 0 if t.kind == "shaft" else 2
 				if t.kind == "placed":
 					match _layer(t.item):
 						"floor": layer = 0
@@ -14850,7 +14876,8 @@ func _enter_cavern(n: int) -> void:
 # The open spots a floor can put things on, less those tucked under a wall's top. Walls are drawn a tile taller than
 # their tiles, so the floor tile just north of a wall is hidden under it: rock, ore and the shaft down put there
 # looked as if they were in the wall (Z, 11 Dec, in the Glare: "ores spawn below wall, and the first ladder portal
-# thing also spawned in the wall"). Every such tile has wall ('#' or its face 'W') right below it.
+# thing also spawned in the wall"). Keep the edge above a pit clear too. A centre point can
+# look open there even though a player's feet cannot get in.
 func _open_spots(key: String, info: Dictionary) -> Array:
 	var rows: Array = MapData.AREAS[key]["floor"]
 	return info["spots"].filter(func(sp):
@@ -14858,7 +14885,55 @@ func _open_spots(key: String, info: Dictionary) -> Array:
 		var y := int(sp[1]) + 1
 		if y >= rows.size() or x >= str(rows[y]).length():
 			return false
-		return not "#W".contains(str(rows[y])[x]))
+		return not MapData.SOLID_FLOOR.contains(str(rows[y])[x]))
+
+
+# A boulder takes an upgraded tool. Keep a way around it even on early
+# floors. Ignore ordinary rocks (they can be mined), but not walls, their
+# raised faces, furniture, or boulders already placed on this floor.
+func _cavern_passages(key: String) -> Dictionary:
+	var area: Dictionary = MapData.AREAS[key]
+	var open := {}
+	for y in range(area.floor.size() - 1):
+		var row: String = area.floor[y]
+		var below: String = area.floor[y + 1]
+		var objects: String = area.obj[y]
+		for x in row.length():
+			if MapData.SOLID_FLOOR.contains(row[x]) or MapData.SOLID_FLOOR.contains(below[x]):
+				continue
+			if objects[x] == " " or MapData.OPEN_OBJ.contains(objects[x]):
+				open[Vector2i(x, y)] = true
+	return open
+
+
+# If every entrance into the block is still connected to every other
+# entrance with the block removed, this placement cannot split a passage.
+func _can_place_boulder(open: Dictionary, block: Array) -> bool:
+	const DIRS := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var entrances := {}
+	for tile in block:
+		for dir in DIRS:
+			var near: Vector2i = tile + dir
+			if open.has(near) and not block.has(near):
+				entrances[near] = true
+	if entrances.is_empty():
+		return false
+	var start: Vector2i = entrances.keys()[0]
+	var todo := [start]
+	var seen := {start: true}
+	var i := 0
+	while i < todo.size():
+		var at: Vector2i = todo[i]
+		i += 1
+		entrances.erase(at)
+		if entrances.is_empty():
+			return true
+		for dir in DIRS:
+			var next: Vector2i = at + dir
+			if open.has(next) and not seen.has(next) and not block.has(next):
+				seen[next] = true
+				todo.append(next)
+	return false
 
 
 func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clear: Dictionary = {}) -> void:
@@ -14938,6 +15013,7 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 	var free := {}
 	for k in range(i, spots.size()):
 		free[Vector2i(int(spots[k][0]), int(spots[k][1]))] = true
+	var open := _cavern_passages(key)
 	var placed := 0
 	var want: int = randi_range(2, 4)
 	for k in range(i, spots.size()):
@@ -14945,10 +15021,11 @@ func _fill_cavern(key: String, info: Dictionary, n: int, band: String, keep_clea
 			break
 		var t0 := Vector2i(int(spots[k][0]), int(spots[k][1]))
 		var block: Array = [t0, t0 + Vector2i(1, 0), t0 + Vector2i(0, 1), t0 + Vector2i(1, 1)]
-		if block.all(func(tt): return free.has(tt) and not blocked[key].has(tt)):
+		if block.all(func(tt): return free.has(tt) and not blocked[key].has(tt)) and _can_place_boulder(open, block):
 			_add_boulder(key, t0, band)
 			for tt in block:
 				free.erase(tt)
+				open.erase(tt)
 			placed += 1
 
 
@@ -14988,7 +15065,7 @@ func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
 	blocked[key][chest] = true
 	things.append({"kind": "treasure", "name": "Precursor cache" if glare else "Navy survey cache", "hint": "Empty" if open else "Open", "area": key,
 		"pos": Vector2(chest.x * TILE + 8, chest.y * TILE + 8), "radius": 20.0, "who": "", "cav": true, "floor": n,
-		"sprite": sp2})
+		"sprite": sp2, "picture": sp2})
 	_make_shaft(shaft)
 	if glare:
 		_toast("Shade, and quiet. A Precursor cache stands by the waystone." if not open else "Shade, and quiet. The Precursor cache stands open.")
@@ -15105,7 +15182,7 @@ func _make_shaft(tile: Vector2i) -> void:
 	if glare:
 		hint = "Go into the heart" if cav_floor + 1 >= _floor_last(cav_floor) else "Go on to leg %d" % (cav_floor + 1 - SUN_BASE)
 	things.append({"kind": "shaft", "name": "The way on" if glare else "Shaft down", "hint": hint, "area": cav_key,
-		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 22.0, "who": "", "cav": true})
+		"pos": Vector2(tile.x * TILE + 8, tile.y * TILE + 8), "radius": 22.0, "who": "", "cav": true, "picture": hole})
 
 
 # Co-op: what your partner has done on the floor you're both on (or that you've just joined): their broken rocks
@@ -15134,9 +15211,7 @@ func apply_partner_floor(n: int, info: Dictionary) -> void:
 			var sp: Sprite2D = node["sprite"]
 			sp.visible = false
 			sp.set_meta("gone", true)
-			for tt in node.get("tiles", [node["tile"]]):
-				blocked[key].erase(tt)
-				fixed[key].erase(tt)
+			_free_ore_tiles(key, node)
 			things.erase(t)
 			if not bool(node.get("boulder", false)):
 				rec["rocks_left"] = int(rec["rocks_left"]) - 1
@@ -15540,6 +15615,7 @@ func _drop_floor(rec: Dictionary) -> void:
 	if cav_floors.is_empty():
 		ore_nodes.resize(cav_static_nodes)
 	if key != "":
+		ore_spot.erase(key)
 		blocked[key] = {}
 		fixed[key] = {}
 
