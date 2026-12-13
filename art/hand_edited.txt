@@ -4171,3 +4171,13 @@ items/relic_captain_signet.png
 items/relic_convoy_charm.png
 items/relic_duellist_bell.png
 items/relic_garden_seeds.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+items/relic_gold_tooth.png
+items/relic_pilgrim_bell.png
+items/relic_rabble_flag.png
+items/relic_star_compass.png
+items/relic_station_crest.png
+items/selenite_rose.png
+items/stone.png
+items/storage_chest.png
+items/titanium_laser.png
