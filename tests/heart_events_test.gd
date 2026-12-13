@@ -14,7 +14,9 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	var file := "user://hearts_%d.cfg" % Time.get_ticks_usec()
 	var s = load("res://main.tscn").instantiate()
+	s.save_path = file
 	root.add_child(s)
 	await process_frame
 	if s.creator != null:
@@ -157,7 +159,22 @@ func run() -> void:
 	assert(not s.mail_waiting.has("quill_spores"), "and now it's read")
 	s.read_letter("quill_spores")
 	assert(s._count("medpack") == medpacks + 2, "a letter's gift only comes the first time you open it")
-	print("PASS: your first morning, and ", HeartEvents.ORDER.size(), " heart events played to the end, choices picked, flags set, letters sent.")
+	# Tav'rin's last scene leaves us beside the Warden. Give the automatic
+	# encounter a turn and play through it, including its closing fade.
+	for i in 4:
+		if s.cutscene.running:
+			break
+		await process_frame
+	assert(s.cutscene.running and s.cutscene.event_id == "warden_found", "The Warden answers after the last event")
+	await _click_through(s)
+	assert(not s.cutscene.running and s.events_seen.has("warden_found"))
+	assert(s.custodians_found.has("warden") and s.story_flags.get("ward_posts", false))
+	s.process_mode = Node.PROCESS_MODE_DISABLED
+	s.queue_free()
+	for i in 5:
+		await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	print("PASS: first morning, ", HeartEvents.ORDER.size(), " heart events and the Warden played to the end, choices picked, flags set, letters sent.")
 	quit()
 
 
