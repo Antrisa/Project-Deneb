@@ -415,6 +415,17 @@ func show_pickup(picture: Texture2D) -> void:
 		_start_held(picture, "pickup", 0.62)
 
 
+# Send the release with the pickup actions. Position packets arrive less
+# often and can still describe the step just before a stationary harvest.
+func put_away_pickup() -> void:
+	if _held_time <= 0.0 or _held_kind != "pickup":
+		return
+	_held_time = 0.0
+	_held.visible = false
+	_refresh_body_pose()
+	_tell("put_away_pickup", [])
+
+
 func _start_held(picture: Texture2D, kind: String, duration: float) -> void:
 	_cancel_aim()
 	_tool.visible = false
@@ -765,10 +776,7 @@ func _move_player(delta: float) -> void:
 		_stop_walking()
 		return
 	if _held_time > 0.0 and _held_kind == "pickup":
-		# walking off puts away the "look what I found" pose
-		_held_time = 0.0
-		_held.visible = false
-		_refresh_body_pose()
+		put_away_pickup()
 
 	if absf(dir.x) > absf(dir.y):
 		_dir = 2 if dir.x < 0.0 else 3

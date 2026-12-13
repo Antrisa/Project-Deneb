@@ -10,6 +10,7 @@ class WalkWorld extends Node2D:
 	var wall := false
 	var right_wall := INF
 	var footsteps := 0
+	var pickups_ended := 0
 	var blocked := {"test": {}}
 	var warps := {"test": {}}
 	var current_area := "test"
@@ -20,6 +21,10 @@ class WalkWorld extends Node2D:
 	func sfx(effect: String, _pitch: float, _volume: float) -> void:
 		if effect.begins_with("step"):
 			footsteps += 1
+
+	func player_did(action: String, _args: Array, _dir: int) -> void:
+		if action == "put_away_pickup":
+			pickups_ended += 1
 
 	func step_sound() -> String:      # main.gd picks a footstep to suit the floor
 		return "step_base"
@@ -169,11 +174,15 @@ func run() -> void:
 		player._process(0.01)
 		check(player._sprite.frame_coords == Vector2i(d, 0), "Standing on release")
 	check(world.footsteps == 12, "A sound only when a foot lands")
+	player.show_pickup(preload("res://art/items/frost_berry.png"))
+	player._process(0.35)
+	check(player._held.visible and world.pickups_ended == 0, "Hold the harvest up while standing still")
 	world.wall = true
 	var before := player.position
 	Input.action_press("move_right")
 	player._process(0.2)
 	check(world.footsteps == 12 and player.position == before and player._sprite.frame_coords == Vector2i(3, 0), "No stride or step against a solid wall")
+	check(not player._held.visible and world.pickups_ended == 1, "Walking puts the harvest away for both players")
 	world.wall = false
 	# Sliding along a wall takes only the vertical part of the diagonal step.
 	world.right_wall = player.position.x + 8.0

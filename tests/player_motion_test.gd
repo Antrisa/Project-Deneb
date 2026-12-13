@@ -89,6 +89,27 @@ func check_aim_walk(p: Player) -> void:
 	p.remote = false
 
 
+func check_remote_pickup(p: Player) -> void:
+	assert("put_away_pickup" in preload("res://scripts/net.gd").ACTS)
+	p.remote = true
+	for d in 4:
+		p.scene_halt()
+		p.scene_face(d)
+		p.show_pickup(preload("res://art/items/frost_berry.png"))
+		# A final correction to a stationary position is still part of the pickup.
+		p.remote_follow(p.position + Vector2(1, 0), d, false, 0.02)
+		p._process(0.35)
+		assert(p._held.visible and p._action_body.visible)
+		# The walking player releases the pose before its timer runs out.
+		p.put_away_pickup()
+		p.remote_follow(p.position + Vector2(5, 0), d, true, 0.1)
+		p._process(0.01)
+		assert(not p._held.visible and p._sprite.visible and not p._action_body.visible)
+		assert(p._sprite.frame_coords.x == d and p._sprite.frame_coords.y != 0)
+	p.scene_halt()
+	p.remote = false
+
+
 func check_expressions(maker: Maker) -> void:
 	for i in Maker.CHOICES:
 		var look := maker.defaults()
@@ -121,11 +142,13 @@ func run() -> void:
 		check_tool_keys(p, d)
 	# Baked fallback and the player's chosen clothes.
 	check_aim_walk(p)
+	check_remote_pickup(p)
 	var look := maker.defaults(1)
 	look.hair = 9
 	look.tops = 6
 	p.set_sheet(maker.sheet(look), maker.action_sheet(look))
 	check_aim_walk(p)
+	check_remote_pickup(p)
 	p.free()
-	print("PASS: paired expressions, four-beat chop, continuous mining, moving aim and planted swings in all directions.")
+	print("PASS: paired expressions, four-beat chop, continuous mining, co-op pickup, moving aim and planted swings in all directions.")
 	quit()
