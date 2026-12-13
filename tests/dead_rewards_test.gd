@@ -170,6 +170,19 @@ func test() -> void:
 	s._use_placed(keg_t)
 	check(s.machines.has(keg) and str(s.machines[keg]["makes"]) == "sun_fig_wine", "A silver sun-fig goes in the barrel")
 
+	# Joining creates the host's avatar before any later wardrobe changes
+	# can refresh it. Capture that first pair of sheets in an offline load.
+	s.shops.set_wearing({"outfit": "station_coat"})
+	s.refresh_worn_look()
+	var host = s.me
+	var host_walk: PackedByteArray = s.player._sprite.texture.get_image().get_data()
+	var host_actions: PackedByteArray = s.player._action_body.texture.get_image().get_data()
+	check(host_walk != walk and host_actions != action, "The station coat is equipped before joining")
+	s.link.take_guest_seat()
+	check(host.avatar._sprite.texture.get_image().get_data() == host_walk, "A new guest sees the host's equipped coat")
+	check(host.avatar._action_body.texture.get_image().get_data() == host_actions, "A new guest sees the coat during actions")
+	check(not s.shops.wearing.has("outfit"), "The guest keeps their own outfit slot")
+
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 6:

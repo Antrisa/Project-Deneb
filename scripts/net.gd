@@ -356,6 +356,9 @@ func guest_pending() -> bool:
 
 func take_guest_seat() -> void:
 	var host_ps = world.me
+	# Before switching to the guest's gear, include the host's equipped top
+	# in the avatar look, just as send_look() does after a wardrobe change.
+	host_ps.appearance = world.worn_look()
 	host_ps.id = 1
 	var g = world.add_player(multiplayer.get_unique_id())
 	g.from_dict(pending.get("block", {}))
