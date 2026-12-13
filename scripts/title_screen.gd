@@ -47,6 +47,7 @@ const OPENING_SECONDS := 26.0
 var _sharp: ShaderMaterial
 var _scene: Control
 var _live                                  # scripts/title_scene.gd (a SubViewport); null when the clips play instead
+var _pack_scene: PackedScene               # keep the resource ready during the splash, with no orphan nodes
 var _pack                                  # title/v3/title.gd, in its own 960x540 SubViewport; null if the pack is missing
 var _pack_view: SubViewport                # where _pack goes once the opening starts
 var _pack_shown: TextureRect               # shows _pack_view; hidden until the pack's clip has drawn its first frame
@@ -158,7 +159,11 @@ func _start_splash() -> void:
 func _start_opening() -> void:
 	_splash = null
 	_time = 0.0
-	if _pack != null:
+	if _pack_scene != null:
+		# The pack constructs its sprites and players at instantiation. Give them
+		# an owner immediately, even if the game exits during the studio splash.
+		_pack = _pack_scene.instantiate()
+		_pack_scene = null
 		_pack_view.add_child(_pack)        # the pack's scene starts its clip and theme as it enters the tree
 		return
 	if _live != null:
@@ -187,7 +192,7 @@ func _build_pack() -> bool:
 	view_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view_port)
 	_pack_view = view_port
-	_pack = packed.instantiate()               # added to view_port by _start_opening, after the splash
+	_pack_scene = packed
 	var view := TextureRect.new()
 	view.texture = view_port.get_texture()
 	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
