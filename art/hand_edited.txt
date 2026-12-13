@@ -4492,3 +4492,18 @@ enemy_slag_spitter.png
 enemy_sun_skimmer.png
 story/bug_march.png
 story/crawler_march.png
+
+# Walk strips for the Halfway party
+story/refugee_captain_walk.png
+story/refugee_elder_walk.png
+story/refugee_family_walk.png
+story/refugee_pair_walk.png
+
+# Echo Landing round 3, 113-114
+story/envoy_collective.png
+story/envoy_navy.png
+story/envoy_temple.png
+story/refugee_captain.png
+story/refugee_elder.png
+story/refugee_family.png
+story/refugee_pair.png

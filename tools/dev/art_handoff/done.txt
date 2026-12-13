@@ -1256,3 +1256,12 @@ enemy_sun_skimmer.png
 enemy_vent_crab.png
 story/bug_march.png
 story/crawler_march.png
+
+# Echo Landing round 3, 113-114
+story/envoy_collective.png
+story/envoy_navy.png
+story/envoy_temple.png
+story/refugee_captain.png
+story/refugee_elder.png
+story/refugee_family.png
+story/refugee_pair.png

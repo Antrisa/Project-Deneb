@@ -67,6 +67,7 @@ extends Node
 # Sprites in the world (24 Nov: the crash site), placed by tile, at the map's art scale, over the props:
 #   ["wsprite", id, path, tx, ty, opts]  as "bsprite" (but no "scale"), its top-left at tile tx, ty (fractions fine)
 #   ["wmove", id, tx, ty, seconds, ease]  ["wfade", id, alpha, seconds] (either can end "nowait": the scene goes on)
+#   For a walking party, use a strip of stand + four steps and "stride" world units per step in wsprite's opts.
 # Sound under the scene (24 Nov: "some random music plays over the whole thing"):
 #   ["music", mode]       "silence" (the music fades out and stays out), a song's id (music_director.gd SONGS), or
 #                         "" to give the music back; a scene can start with "music" set the same way
@@ -118,6 +119,7 @@ var _board_anim := {}           # id -> [fps, seconds so far, loop]
 var _flash: ColorRect
 var board_box_top := true       # the talk box over a picture panel: at the top, unless the scene says "box": "bottom"
 var _world_sprites := {}        # id -> Sprite2D in the world ("wsprite")
+var _walking_sprites := {}      # id -> last position, distance, units per step
 var music_mode := ""            # read by scripts/music_director.gd while a scene runs ("music")
 var amb_mode := ""              # ... and the ambient bed ("ambient")
 const ART := 2.0 / 3.0          # the map's art scale (24 art pixels to a 16-unit tile), as main.gd
@@ -671,6 +673,17 @@ func _process(delta: float) -> void:
 		world.player._cam.offset = Vector2(randf_range(-_shake_px, _shake_px), randf_range(-_shake_px, _shake_px)) if _shake_time > 0.0 else Vector2.ZERO
 		_board.position = world.player._cam.offset.round()
 	_bob_time += delta
+	for id in _walking_sprites:
+		var party: Sprite2D = _world_sprites[id]
+		var walk: Dictionary = _walking_sprites[id]
+		var moved := party.position.distance_to(walk.last)
+		walk.last = party.position
+		if moved > 0.0:
+			walk.distance += moved
+			party.frame = 1 + floori(walk.distance / walk.step) % (party.hframes - 1)
+		else:
+			party.frame = 0
+			walk.distance = 0.0
 	for id in _bob:
 		var bsp: Sprite2D = _board_sprites.get(id) if not str(id).begins_with("w:") else _world_sprites.get(str(id).substr(2))
 		if bsp == null:
@@ -752,6 +765,7 @@ func _world_sprite(id: String, path: String, tx: float, ty: float, opts: Diction
 	if _world_sprites.has(id):
 		_world_sprites[id].queue_free()
 		_world_sprites.erase(id)
+		_walking_sprites.erase(id)
 		_board_anim.erase("w:" + id)
 		_bob.erase("w:" + id)
 	if path == "":
@@ -775,12 +789,16 @@ func _world_sprite(id: String, path: String, tx: float, ty: float, opts: Diction
 		sp.position = Vector2(tx * 16.0, ty * 16.0)
 		sp.z_index = 40                                  # over the props and people
 	_sprite_opts(sp, "w:" + id, opts)
+	if sp.hframes > 1 and float(opts.get("stride", 0.0)) > 0.0:
+		_board_anim.erase("w:" + id)
+		_walking_sprites[id] = {"last": sp.position, "distance": 0.0, "step": float(opts.stride)}
 	parent.add_child(sp)
 	_world_sprites[id] = sp
 
 
 func _world_clear() -> void:
 	world.family_props.clear(world)
+	_walking_sprites.clear()
 	for sp in _world_sprites.values():
 		sp.queue_free()
 	for id in _world_sprites:

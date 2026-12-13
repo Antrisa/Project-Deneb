@@ -156,6 +156,12 @@ def check_sprite_opts(ev_id, op, path, opts):
     """A board or world sprite's options (scripts/cutscene.gd _sprite_opts): known keys, a whole-number scale (board
     only), a [pixels, seconds] bob, and a strip whose width the frame count divides."""
     for k in opts:
+        if k == "stride" and op == "wsprite":
+            if not isinstance(opts[k], (int, float)) or opts[k] <= 0 or opts.get("frames", 1) < 2:
+                bad(ev_id, "walking sprites need a positive stride, a still frame and moving frames")
+            if "fps" in opts or "loop" in opts:
+                bad(ev_id, "a stride controls playback by distance and cannot use fps or loop")
+            continue
         if k == "on_prop" and op == "wsprite":
             if not isinstance(opts[k], str) or not opts[k]:
                 bad(ev_id, "on_prop needs the furniture node name")

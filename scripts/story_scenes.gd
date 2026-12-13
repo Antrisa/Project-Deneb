@@ -1104,7 +1104,7 @@ const SCENES := {
 	#     think it's "a cold rock with nothing in it", as in her history scene);
 	#   - where you help: Maren, Jasper and Evarra, or Tobbin (friendship with them).
 	# After it, the day ends (you help until the small hours: main.gd _heart_event_done). The passengers are
-	# Claude's stand-in sprites (tools/dev/refugee_art.py): fox-folk like Saffi, a Moogli like Bram, and others.
+	# The Halfway arrivals use the same standing poses for their stop and their return trip.
 	# The Secret of Annex 4 (30 Nov; the Lore Bible's event, Zachary: "lets finish secret"; lines by Claude). Three
 	# scenes. Owen has the station's last Navy command log, a reel S.A.R.A. can read but is not permitted to; Garrick
 	# signs out the Navy codebook he inherited; and that evening the reel tells how she kept her last order without
@@ -1306,8 +1306,7 @@ const SCENES := {
 	},
 	# The Neutral Zone Summit (2 Dec; scripts/summit.gd): the epilogue after the vision. The hotel dining room, three
 	# envoys and three claims; for each you choose who speaks for the Landing, and a speaker at 6 hearts or more wins
-	# it outright. There is no bad ending: the charter is always signed. Envoys and lines are Claude's drafts; the
-	# envoys are stand-in sprites (tools/dev/envoy_art.py).
+	# it outright. There is no bad ending: the charter is always signed.
 	"neutral_summit": {
 		"who": "Sara", "hearts": 0, "title": "The Neutral Zone Summit",
 		"area": "hotel", "player": [26, 23, "u"], "music": "echo_landing",
@@ -1629,10 +1628,10 @@ const SCENES := {
 			["say", "", ["Something heavy settles in the crater outside. Then the outer airlock cycles."]],
 			["face", "player", "l"], ["face", "Garrick", "l"], ["face", "Ix'ali", "l"],
 			["sfx", "door_slide"],
-			["wsprite", "captain", "res://art/story/refugee_captain.png", 18, 38, {}],
-			["wsprite", "family", "res://art/story/refugee_family.png", 18, 37, {"alpha": 0.0}],
-			["wsprite", "pair", "res://art/story/refugee_pair.png", 18, 40, {"alpha": 0.0}],
-			["wsprite", "elder", "res://art/story/refugee_elder.png", 18, 41, {"alpha": 0.0}],
+			["wsprite", "captain", "res://art/story/refugee_captain_walk.png", 18, 38, {"frames": 5, "stride": 8.0}],
+			["wsprite", "family", "res://art/story/refugee_family_walk.png", 18, 37, {"frames": 5, "stride": 5.0, "alpha": 0.0}],
+			["wsprite", "pair", "res://art/story/refugee_pair_walk.png", 18, 40, {"frames": 5, "stride": 6.0, "alpha": 0.0}],
+			["wsprite", "elder", "res://art/story/refugee_elder_walk.png", 18, 41, {"frames": 5, "stride": 4.0, "alpha": 0.0}],
 			["wmove", "captain", 30, 39, 2.2, "nowait"],
 			["wait", 0.5],
 			["wfade", "family", 1.0, 0.3, "nowait"],
@@ -1722,10 +1721,10 @@ const SCENES := {
 		"area": "west", "player": [34, 40, "l"], "music": "moonlit_morning",
 		"cast": [["Tikka", 32, 38, "l", "inspect_coupling l"], ["Freya", 32, 42, "l"], ["Saffi", 36, 39, "l"], ["Bram", 36, 41, "l"]],
 		"setup": [
-			["wsprite", "captain", "res://art/story/refugee_captain.png", 30, 39, {}],
-			["wsprite", "family", "res://art/story/refugee_family.png", 20.5, 37, {}],
-			["wsprite", "pair", "res://art/story/refugee_pair.png", 22.5, 40, {}],
-			["wsprite", "elder", "res://art/story/refugee_elder.png", 19.5, 41, {}],
+			["wsprite", "captain", "res://art/story/refugee_captain_walk.png", 30, 39, {"frames": 5, "stride": 8.0}],
+			["wsprite", "family", "res://art/story/refugee_family_walk.png", 20.5, 37, {"frames": 5, "stride": 5.0}],
+			["wsprite", "pair", "res://art/story/refugee_pair_walk.png", 22.5, 40, {"frames": 5, "stride": 6.0}],
+			["wsprite", "elder", "res://art/story/refugee_elder_walk.png", 19.5, 41, {"frames": 5, "stride": 4.0}],
 		],
 		"steps": [
 			["wait", 0.5],
