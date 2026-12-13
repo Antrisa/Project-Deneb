@@ -69,7 +69,7 @@ func test_tree(index: int, side: Vector2, item: String) -> void:
 	check(absf(trunk_width.normalized().cross(trunk_length.normalized())) > 0.95, label + " visible transverse trunk width")
 	check(fall.direction.is_equal_approx(expected) and e.sprite.position == root_at, label + " fixed bearing and stump")
 	var drops = world.harvest_drops
-	var wanted: int = drops.saved_pack(world.items).get(wood, 0) - before
+	var wanted: int = drops.pieces.filter(func(p): return p.id == wood).size()
 	check(wanted >= 2 and drops.pieces.size() >= wanted, label + " one drop per log")
 	drops.tick(world, Fall.LAND, true)
 	check(world._count(wood) == before and not drops.pieces[0].visible, label + " no log before impact")
@@ -78,7 +78,7 @@ func test_tree(index: int, side: Vector2, item: String) -> void:
 	for n in 120:
 		drops.tick(world, 1.0 / 60.0, true)
 	check(world._count(wood) == before + wanted, label + " collected all nearby logs")
-	drops.collect_remaining(world)
+	drops.clear()
 	var after: int = world._count(wood)
 	check(after > before, label + " wood awarded")
 	world.resolve_tree_hit(index, 2, -expected, 1, world.day)

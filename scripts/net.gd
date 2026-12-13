@@ -369,6 +369,7 @@ func take_guest_seat() -> void:
 	world.players = {1: host_ps, g.id: g}
 	world.me = g
 	world.actor = g
+	world.harvest_drops.restore(world, g.own.get("harvest_drops", []))
 	if world.shops != null:
 		world.shops.wearing = (g.wearing as Dictionary).duplicate()      # your gear, not the host's
 		if not g.worn_apart:
@@ -662,10 +663,9 @@ func _my_block() -> Dictionary:
 	for what in SELF_OWN:
 		own[what] = world.get(what)
 	own["own_flags"] = world.own_flags()         # the perks and keepsakes residents have given you
+	own["harvest_drops"] = world.harvest_drops.snapshot()
 	world.me.own = own
-	var block: Dictionary = world.me.to_dict()
-	block["items"] = world.harvest_drops.saved_pack(block.items)
-	return block
+	return world.me.to_dict()
 
 
 # ---------------------------------------------------------------- bedtime

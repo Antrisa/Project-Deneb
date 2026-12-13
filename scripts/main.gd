@@ -2226,7 +2226,7 @@ func _player_tile() -> Vector2i:
 
 func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	if current_area != area_name:
-		harvest_drops.collect_remaining(self)
+		harvest_drops.change_area(area_name)
 	if seated: _stand_from_seat()
 	if fishing != null and fishing.active():
 		fishing.stop()
@@ -10721,7 +10721,6 @@ func _money(amount: int, source: String) -> void:
 # The day is over (you slept, or passed out): show the recap, then start tomorrow.
 # Into bed. In co-op the day ends once both players are in bed (scripts/net.gd).
 func _try_sleep() -> void:
-	harvest_drops.collect_remaining(self)
 	if link != null and link.together():
 		link.going_to_bed()
 	else:
@@ -10732,7 +10731,6 @@ func _end_day() -> void:
 	if link != null and link.is_guest():
 		return                         # the host ends the day and sends the morning
 	sfx("sleep")
-	harvest_drops.collect_remaining(self)
 	_collect_shipping()
 	hotel.night_pay()                  # Friday to Sunday nights: the hotel's guests pay (scripts/hotel.gd)
 	var lines: Array = []
@@ -10966,6 +10964,13 @@ func _bundles_finished(cid: String) -> int:
 func _next_day() -> void:
 	_grow_crops()
 	day += 1
+	# Loose fruit and timber last until morning, including on other maps.
+	harvest_drops.clear()
+	for ps in players.values():
+		ps.own.erase("harvest_drops")
+	for block in coop_saved.values():
+		if block is Dictionary and block.get("own") is Dictionary:
+			block.own.erase("harvest_drops")
 	minutes = float(DAY_START)
 	_festival_dress(false)
 	fest_state = ""
@@ -11760,7 +11765,8 @@ func _save_game() -> void:
 	cfg.set_value("game", "day", day)
 	cfg.set_value("game", "credits", credits)
 	cfg.set_value("game", "repair_stage", repair_stage)
-	cfg.set_value("game", "items", harvest_drops.saved_pack(items))
+	cfg.set_value("game", "items", items)
+	cfg.set_value("game", "harvest_drops", harvest_drops.snapshot())
 	cfg.set_value("game", "slots", slots)
 	cfg.set_value("game", "selected", selected)
 	cfg.set_value("game", "weapon", weapon)
@@ -11890,6 +11896,7 @@ func _load_game() -> void:
 	var saved_bond = cfg.get_value("coop", "bond", {})
 	coop_bond = saved_bond if saved_bond is Dictionary else {}
 	day = int(cfg.get_value("game", "day", 1))
+	harvest_drops.restore(self, cfg.get_value("game", "harvest_drops", []))
 	credits = int(cfg.get_value("game", "credits", 0))
 	repair_stage = clampi(int(cfg.get_value("game", "repair_stage", 0)), 0, REPAIRS.size())
 	var saved_items = cfg.get_value("game", "items", {})

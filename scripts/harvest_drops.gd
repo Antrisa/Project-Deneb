@@ -13,6 +13,8 @@ const REST := 0.32
 class Piece extends Node2D:
 	var id: String
 	var peer: int
+	var area: String
+	var day: int
 	var start: Vector2
 	var landing: Vector2
 	var age: float
@@ -43,6 +45,12 @@ class Piece extends Node2D:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.scale = Vector2.ONE * (14.0 / art.get_height())
 		add_child(icon)
+
+	func settle() -> void:
+		pulling = false
+		speed = 75.0
+		age = flight + HOP + REST
+		advance(0.0, landing, false)
 
 	# Analytic arcs keep the two impacts at the same times at any frame rate.
 	func advance(delta: float, feet: Vector2, collect: bool) -> bool:
@@ -140,6 +148,14 @@ func _nearest(spots: Array[Vector2], aim: Vector2, used: Array[Vector2]) -> Vect
 	return best + (aim - best).clamp(Vector2(-4, -6), Vector2(4, 2)).round()
 
 
+func _icon(world, item: String) -> Texture2D:
+	if world.datapad != null and world.datapad.pad != null:
+		var art: Texture2D = world.datapad.pad.extra_textures.get(item)
+		if art != null:
+			return art
+	return world._held_item_picture(item)
+
+
 func scatter(world, origin: Vector2, away: Vector2, rewards: Dictionary, peer := 0) -> void:
 	var tree := not away.is_zero_approx()
 	var feet: Vector2 = world.player.position if peer == 0 else world.players[peer].avatar.position
@@ -152,11 +168,9 @@ func scatter(world, origin: Vector2, away: Vector2, rewards: Dictionary, peer :=
 	for item in rewards:
 		if not Items.ITEMS.has(item) or not rewards[item] is int:
 			continue
-		var art: Texture2D
-		if world.datapad != null and world.datapad.pad != null:
-			art = world.datapad.pad.extra_textures.get(item)
+		var art := _icon(world, item)
 		if art == null:
-			art = world._held_item_picture(item)
+			continue
 		for i in int(rewards[item]):
 			if peer != 0 and n >= 12:
 				return
@@ -166,20 +180,47 @@ func scatter(world, origin: Vector2, away: Vector2, rewards: Dictionary, peer :=
 			var aim := center + offset * ((15.0 + 4.0 * (n % 3)) if tree else 13.0)
 			var target := _nearest(spots, aim, used)
 			var piece := Piece.new()
+			piece.area = world.current_area
+			piece.day = world.day
 			piece.setup(str(item), art, peer, launch, target, n, tree)
 			add_child(piece)
 			pieces.append(piece)
 			n += 1
 
 
-# If an autosave or a co-op checkpoint catches an item mid-flight, recover
-# it into that snapshot's pack. The live instance still has to be picked up.
-func saved_pack(pack: Dictionary) -> Dictionary:
-	var snapshot := pack.duplicate()
+# Only ground items belonging to this farmer travel in their save. Even
+# a piece in flight saves at its landing point, never in the inventory.
+func snapshot() -> Array:
+	var records := []
 	for p in pieces:
 		if p.peer == 0:
-			snapshot[p.id] = int(snapshot.get(p.id, 0)) + 1
-	return snapshot
+			records.append({"day": p.day, "area": p.area, "id": p.id, "at": p.landing})
+	return records
+
+
+func restore(world, records: Variant) -> void:
+	clear()
+	if not records is Array:
+		return
+	for record in records:
+		if not record is Dictionary or record.get("day") != world.day:
+			continue
+		var item := str(record.get("id", ""))
+		var area := str(record.get("area", ""))
+		var at = record.get("at")
+		if not Items.ITEMS.has(item) or not world.area_nodes.has(area) or not at is Vector2 or not at.is_finite():
+			continue
+		var art := _icon(world, item)
+		if art == null:
+			continue
+		var p := Piece.new()
+		p.area = area
+		p.day = world.day
+		p.setup(item, art, 0, at, at, 0, false)
+		p.settle()
+		p.visible = p.area == world.current_area
+		add_child(p)
+		pieces.append(p)
 
 
 func _remove(i: int) -> void:
@@ -189,21 +230,37 @@ func _remove(i: int) -> void:
 	pieces.remove_at(i)
 
 
-# Do not leave items on an unloaded map, including in the middle of a fall.
-func collect_remaining(world) -> void:
+# Crossing a door stops a throw or magnet pull. Come back today to
+# collect it. Remote visual copies are never authoritative or saved.
+func change_area(area: String) -> void:
 	for i in range(pieces.size() - 1, -1, -1):
 		var p := pieces[i]
-		if p.peer == 0:
-			world._give(p.id, 1)
+		if p.peer != 0:
+			_remove(i)
+			continue
+		p.settle()
+		p.visible = p.area == area
+	_receipt.clear()
+	_quiet = 0.0
+
+
+func clear() -> void:
+	for i in range(pieces.size() - 1, -1, -1):
 		_remove(i)
 	_receipt.clear()
 	_quiet = 0.0
+	_chime = 0.0
 
 
 func tick(world, delta: float, collect: bool) -> void:
 	_chime = maxf(0.0, _chime - delta)
 	for i in range(pieces.size() - 1, -1, -1):
 		var p := pieces[i]
+		if p.day != world.day:
+			_remove(i)
+			continue
+		if p.area != world.current_area:
+			continue
 		var feet: Vector2 = world.player.position
 		if p.peer != 0:
 			var visitor = world.players.get(p.peer)
