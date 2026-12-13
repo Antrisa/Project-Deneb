@@ -55,20 +55,44 @@ def post(d, x, y, h=14):
     d.point((x-4,y-h-3),fill=WOOD[7])
 
 
+def piling(d, x, y, length=17):
+    """Continue a supporting post below its deck to the water.
+    Sun on split cedar gives way to wet bark and a broken reflection."""
+    end = y+length
+    for dx,k in enumerate((0,1,3,4,3,2,2,1,0),-4):
+        d.line((x+dx,y,x+dx,end-1), fill=WOOD[k])
+        d.line((x+dx,y,x+dx,y+4), fill=WOOD[max(0,k-2)])
+        d.line((x+dx,end-4,x+dx,end), fill=WOOD[max(0,k-1)])
+    d.line((x-1,y+6,x-1,y+10),fill=WOOD[2])
+    d.line((x-4,end,x+4,end),fill='#3b3140')
+    d.line((x-6,end+1,x+7,end+1),fill='#204666')
+    d.line((x-4,end+2,x+4,end+2),fill='#285274')
+    d.line((x-3,end+4,x+1,end+4),fill='#244962')
+    d.line((x-8,end,x-4,end),fill='#73b3be')
+    d.line((x-5,end+2,x-1,end+2),fill='#539cb3')
+    d.line((x+3,end+1,x+6,end+1),fill='#6badb6')
+
+
+def rail_centres(x0,x1):
+    return np.linspace(x0+2,x1-2,max(3,round((x1-x0)/44)+1),dtype=int)
+
+
+def side_centres(y0,y1):
+    return np.linspace(y0+11,y1-2,max(3,round((y1-y0)/43)+1),dtype=int)
+
+
 def horizontal(d, x0, x1, y, high):
     h = 14 if high else 9
     for off, tone in enumerate((0, 6, 5, 3, 2, 0)):
         d.line((x0, y-h+off+1, x1, y-h+off+1), fill=WOOD[tone])
-    posts = np.linspace(x0+2, x1-2, max(3, round((x1-x0)/44)+1), dtype=int)
-    for x in posts:
+    for x in rail_centres(x0,x1):
         post(d, int(x), y, h)
 
 
 def vertical(d, x, y0, y1, steps=False):
     for j, tone in enumerate((0, 6, 5, 4, 2, 1, 0)):
         d.line((x+j-3, y0+1, x+j-3, y1-3), fill=WOOD[tone])
-    n = max(3, round((y1-y0)/43)+1)
-    for y in np.linspace(y0+11, y1-2, n, dtype=int):
+    for y in side_centres(y0,y1):
         post(d, x, int(y), 11 if steps else 13)
 
 
@@ -84,6 +108,17 @@ def crossings(img, cls, stairs, night):
         if min(w, h) < 8:
             continue
         ew = w >= h
+        # All load-bearing posts continue through the rail. Only show a
+        # timber below the deck when the foot would be over open water.
+        if ew:
+            for px in rail_centres(x+3,x1-4):
+                if y1+21 < cls.shape[0] and cls[y1+17,px]==7:
+                    piling(d,int(px),y1+2)
+        else:
+            for px,side in ((x,-1),(x1-1,1)):
+                for py in side_centres(y,y1):
+                    if 5<=px<cls.shape[1]-5 and py+21<cls.shape[0] and cls[py+15,px+side*5]==7:
+                        piling(d,px+side*4,int(py)-1,16)
         tile = boards(h if ew else w, w if ew else h, x+y, width=8)
         canvas.paste(tile.transpose(Image.Transpose.ROTATE_90) if ew else tile, (x, y))
         if ew:
@@ -121,10 +156,7 @@ def jetty(canvas):
         d.line((x,y+h-4+dy,x+w-1,y+h-4+dy),fill=WOOD[tone])
     for i in range(6):
         sx = x+6+round((w-13)*i/5)
-        d.rectangle((sx-4,y+h,sx+4,y+h+10),fill=WOOD[2],outline=WOOD[0])
-        d.line((sx-2,y+h+1,sx-2,y+h+7),fill=WOOD[4])
-        d.line((sx-6,y+h+10,sx+6,y+h+10), fill='#27496b')
-        d.line((sx-7,y+h+11,sx-2,y+h+11), fill='#9cdec6')
+        piling(d,sx,y+h+2,18)
         post(d, sx, y+h+4, 8)
     for sx in (x+1, x+w-2):
         vertical(d, sx, y+4, y+h-8)
@@ -226,5 +258,7 @@ def lookout(canvas, cls):
     # near side are open for fishing in the plunge pool.
     horizontal(d,x+4,x+w-10,y+5,True)
     for i in (5,53,101,149):
+        if cls[y+h+18,x+i] == 7:
+            piling(d,x+i,y+h+3)
         post(d,x+i,y+h+6,12)
     cls[y:y+h,x:x+w] = 6

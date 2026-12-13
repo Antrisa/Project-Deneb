@@ -56,6 +56,15 @@ def ground(name, tiles):
     intact unless the sector explicitly lays a new trail."""
     if name == 'everlight_b':
         village(tiles)
+        # Feed the curtain from a level pool above the rock face.
+        # Both markers are water, so the shore and movement stay put.
+        for row in tiles[7:10]:
+            for x in range(35,41):
+                if row[x] == '~':
+                    row[x] = 'w'
+        # Carry the east cliff to the actual waterline.
+        tiles[13][41] = 'k'
+        tiles[14][41:43] = 'kk'
     elif name == 'timber':
         tiles[38][21:23] = 'gg'   # the sawyers' sign above the western fork
     return paint(tiles)

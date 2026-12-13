@@ -26,15 +26,15 @@ void fragment() {
 	} else if (zone.g > .5) {
 		// Ribbons falling at different speeds. Half-pixel offsets would
 		// smear the light on the painted streams, so step in whole pixels.
-		float seed = hash(vec2(floor(p.x/3.0),1.0));
+		float seed = hash(vec2(p.x,1.0));
 		float row = mod(p.y - floor(t*(61.0 + 42.0*seed)) + floor(seed*47.0),45.0);
-		float length_px = 3.0 + floor(seed * 12.0);
-		alpha = (1.0 - step(length_px,row)) * (.14 + seed * .32);
-		if (mod(p.x,3.0) < 1.0) { alpha *= .45; }
+		float length_px = 1.0 + floor(seed * 6.0);
+		alpha = (1.0 - step(length_px,row)) * (.05 + seed * .23);
+		if (seed < .45) { alpha *= .33; }
 	} else if (zone.b > .5) {
 		// The pool churns in little broken rows across the base of the fall.
-		float surge = hash(floor(p/vec2(6.0,2.0)) + vec2(0.0,floor(t*6.0)));
-		alpha = step(.54,surge) * (.08 + .32*surge);
+		float surge = hash(floor(p/vec2(4.0,1.0)) + vec2(0.0,floor(t*6.0)));
+		alpha = step(.54,surge) * (.06 + .20*surge);
 	} else {
 		// Long quiet intervals between moving ripples and brief glints.
 		float row = floor(p.y/7.0);

@@ -2,7 +2,7 @@
 import random
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage as nd
 
 from meadow import ramp, wash
@@ -103,97 +103,101 @@ def water(img, cls, seed, night):
                 img[y-3:y-1, x+1] = bank[5]
 
 
-def _foam(d, rng, x, y, width, colour):
-    """Billows at a ledge and a torn fringe of smaller drops."""
-    for dy, size, step, fill in [(4, 8, 7, colour[2]), (1, 10, 8, colour[4]), (-3, 9, 6, colour[6])]:
-        for px in range(x, x + width, step):
-            r = rng.randint(3, size)
-            yy = y + dy + rng.randint(-3, 4)
-            d.ellipse((px-r, yy-r*3//4, px+r, yy+r//2), fill=fill)
-            d.line((px-r//2, yy-r+2, px+r//2, yy-r+2), fill=colour[6])
-    for _ in range(width // 2):
-        px = rng.randint(x - 7, x + width + 4)
-        yy = y + rng.randrange(6, 23)
-        d.line((px, yy, px + rng.randint(1, 6), yy), fill=colour[rng.randint(3, 6)])
-        if rng.random() < .33:
-            py = y - rng.randint(12, 27)
-            d.rectangle((px, py, px+1, py+1), fill=colour[6])
-
-
 def falls(img, cls, seed, night=False):
-    """Paint variable-width ribbons, some reaching the pool in two drops."""
+    """A sheet of water over one level sill. Pick out the lip, narrow
+    bands of falling water and a foamy eddy just below the waterline.
+    The current shader moves only the fine highlights inside this face.
+    """
     if not (cls == 15).any():
         return img
-    pal = ('233c67','286288','358bad','5cb6c8','91dae0','bbf0e7','effff2')
+    colour = ramp('1e547a 236a90 2b7da1 378cae 459fbb 63b1c5 86cad2 a2dbd9 b5e6e5 d6efea')
     if night:
-        pal = ('171e41','254268','2c608c','3684ad','5ab4c7','80d5df','b5ecf3')
-    c = ['#' + h for h in pal]
-    rng = random.Random(1000 + seed)
-    canvas = Image.fromarray(img)
-    d = ImageDraw.Draw(canvas)
-    for ys, xs in nd.find_objects(nd.label(cls == 15)[0]):
-        x, y, w, h = xs.start, ys.start, xs.stop - xs.start, ys.stop - ys.start
-        if w < 5 or h < 6:
+        colour = ramp('192d55 20385f 285079 355e88 41769a 498baf 5aa2bd 77b8c8 98c7d6 b6dee8')
+    rng = random.Random(seed+705)
+    out = img.copy()
+    height, width = cls.shape
+    for ys,xs in nd.find_objects(nd.label(cls==15)[0]):
+        left,top = xs.start,ys.start
+        w,h = xs.stop-left,ys.stop-top
+        if min(w,h)<6:
             continue
-        # Restrict spray to where the falls enter the pool. Thin streams
-        # rounded to a single tile still get a readable crest.
-        y1 = y + h - 1
-        for r in (42, 34, 20, 13):
-            for _ in range(max(4, w // 12)):
-                px = x + rng.randrange(w)
-                py = y1 + rng.randint(r // 2, r)
-                if py >= img.shape[0] or cls[py, px] != 7:
+        bottom = ys.stop-1
+        lip = []
+        # The low drop stays glassy until the water reaches the edge.
+        for u in range(w):
+            edge = min(u,w-u-1)
+            shift = 0 if edge<2 else 1 if edge<5 else 2 if edge<10 else 3
+            y = top+shift
+            lip.append(y)
+            x = left+u
+            out[top:y,x] = colour[3+int(u%8<2)]
+            if y>1 and cls[y-1,x] in (7,15):
+                out[y-1,x] = colour[rng.choice((4,5,6))]
+            out[y:y+3,x] = colour[rng.choice((6,7,7,8))]
+            out[y,x] = colour[rng.choice((6,7,8,9))]
+            if rng.random()<.21 and y>=5 and cls[y-4,x] == 7:
+                out[y-rng.randint(2,5),x] = colour[7]
+        # Streaks run parallel, breaking up where air enters the water.
+        # Close tones make the falling face a part of the river.
+        u=0
+        while u<w:
+            run = min(w-u,rng.randint(6,12))
+            jet = rng.choice((5,5,6,6,7))
+            tail = rng.uniform(.48,.85)
+            for i in range(run):
+                x=left+u+i
+                tone = rng.choice((2,2,2,3))
+                if i==0: tone=1
+                for y in range(lip[u+i]+3,bottom+1):
+                    v=(y-top)/h
+                    k=tone
+                    if i==1:
+                        k=jet - int(v>.13) - int(v>.31) - int(v>tail)
+                        if v>tail and rng.random()<.4:k=3
+                    if i==2:
+                        k=4 if v<.37 else 3
+                    if i>=3 and v<.12:
+                        k+=1
+                    if (y+(u+i)//6)%17==0 and i>3:k+=1
+                    if rng.random()<.043:k+=rng.choice((-1,1,1,2))
+                    # Scattered mist at impact. The streaks disappear at
+                    # different depths, never at a single horizontal seam.
+                    air=max(0.0,(v-.55)/.45)
+                    glow=air*air
+                    if glow>0:
+                        k=round(k*(1-glow*.60)+glow*3.1+rng.uniform(-.35,.35))
+                        if rng.random()<glow*.28:k+=1
+                    out[y,x]=colour[max(0,min(8,k))]
+            u+=run
+        if bottom==height-1:
+            continue  # the overflow at the lower edge of Upper Lake
+        # A narrow sill of foam. Split it into a few overlapping ruffles
+        # a pixel or two high, and fade it back into the pool in short rows.
+        for u in range(w):
+            x=left+u
+            wave=abs((u+3)%15-7)
+            b=bottom-2+wave//3+rng.randint(-1,1)
+            for y in range(max(top,b-5),min(height,b+14)):
+                if cls[y,x] not in (7,15):
                     continue
-                dx = rng.randint(3, 14)
-                d.line((px-dx,py,px,py), fill=c[rng.randint(2,4)])
-                d.line((px+1,py-1,px+4,py-1), fill=c[4])
-        if w >= 90 and h >= 105:
-            # The main cascade occupies a ledge set back into the crags.
-            from pathlib import Path
-            face = Image.open(Path(__file__).with_name('cascade.png')).convert('RGBA')
-            if h < 160 or w < 125:
-                face = face.resize((int(w*1.48), int(h*1.17)), Image.Resampling.NEAREST)
-            if night:
-                stones = np.array(face)
-                stones[:,:,:3] = np.clip(stones[:,:,:3]*[.54,.84,.90]+[3,7,24],0,255)
-                face = Image.fromarray(stones)
-            canvas.paste(face, (x + (w - face.width) // 2, y - round(h*.135)), face)
-            continue
-        # A handful of ledges peek out of the spray down either edge.
-        d.rectangle((x, y, x+w-1, y1), fill=c[1])
-        for start, sign in ((x, 1), (x+w-1, -1)):
-            for py in range(y, y1-6, 9):
-                inset = rng.randint(2, 9)
-                rock = '#514960' if night else '#76605a'
-                d.polygon([(start,py-2),(start+sign*inset,py),(start+sign*(inset-2),py+5),(start,py+10)], fill=rock, outline='#33334a')
-                d.line((start,py-2,start+sign*(inset-1),py), fill='#878aaa' if night else '#bf9a73')
-        # Wide curtains broken into alternating tongues of shadow and light.
-        px = x + 4
-        while px < x+w-5:
-            width = min(rng.randrange(5, 16), x+w-4-px)
-            bright = rng.choice((2, 3, 3, 4, 4, 5))
-            offset = rng.randint(-3, 3)
-            d.polygon([(px, y+2),(px+width-1,y+2),(px+width+offset,y1),(px-1+offset,y1)], fill=c[bright])
-            d.line((px,y+5,px+offset-1,y1), fill=c[max(1, bright-1)], width=2)
-            if width >= 5:
-                for _ in range(h // 15):
-                    sy = y + rng.randint(3, h-4)
-                    length = rng.randint(8, max(12, h//3))
-                    sx = px + rng.randrange(1, width)
-                    d.line((sx,sy,sx,min(sy+length,y1)), fill=c[min(6, bright+rng.randint(0, 2))],
-                           width=rng.choice((1, 1, 2, 3)))
-            px += width
-        for px in range(x+2, x+w-1, 2):
-            r = rng.randint(3, 8)
-            y0 = y + int(1.6 * np.sin((px - x) * .19))
-            d.line((px,y0-r,px,y0), fill=c[4], width=3)
-            d.line((px,y0-2,px,y0+4), fill=c[5], width=3)
-            d.line((px,y0+1,px,y0+r), fill=c[6], width=2)
-        if w > 85:
-            _foam(d, rng, x+6, y + h*6//11, w//3, c)
-            _foam(d, rng, x+w*2//3+8, y + h*7//12, w//3-10, c)
-        _foam(d, rng, x, y1-1, w+4, c)
-    return np.array(canvas)
+                d=y-b
+                if d<-2:
+                    if rng.random()<.11:out[y,x]=colour[7]
+                elif d<=0:out[y,x]=colour[rng.choice((5,6,7))]
+                elif d<=3:out[y,x]=colour[rng.choice((6,7,8,8,8,9))]
+                elif d<=5:out[y,x]=colour[rng.choice((5,6,6,7))]
+                elif d<=7:out[y,x]=colour[4]
+                elif rng.random()<.4:out[y,x]=colour[3]
+            if h>8 and rng.random()<.20:
+                out[bottom-rng.randint(7,min(16,h-1)),x]=colour[7]
+        for _ in range(w//4):
+            y=bottom+rng.randint(6,25)
+            if y>=height:continue
+            x=left+rng.randrange(-4,w+4)
+            length=rng.randint(3,10)
+            if 0<x<width-length and (cls[y,x:x+length]==7).all():
+                out[y,x:x+length]=colour[rng.choice((3,4,4,5))]
+    return out
 
 
 def current_mask(canvas, cls, village=False):
@@ -211,10 +215,12 @@ def current_mask(canvas, cls, village=False):
     for ys,xs in nd.find_objects(nd.label(cls == 15)[0]):
         top, bottom = ys.start, ys.stop
         left, right = xs.start, xs.stop
-        face = glint[top:bottom,left:right] & (g[top:bottom,left:right] > 87)
+        face = glint[top:bottom,left:right] & (g[top:bottom,left:right] > 73)
         face |= (g[top:bottom,left:right] >= 208) & (b[top:bottom,left:right] >= 201)
         mask[top:bottom,left:right][face] = [0,255,0]
-        lip = slice(max(0,bottom-9),bottom+15)
+        if bottom == cls.shape[0]:
+            continue
+        lip = slice(max(0,bottom-6),bottom+10)
         spray = glint[lip,xs] & (g[lip,xs] > 114)
         mask[lip,xs][spray] = [0,0,255]
     if village:
