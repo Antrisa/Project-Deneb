@@ -4057,3 +4057,35 @@ lunar/window_common.png
 lunar/window_mess.png
 lunar/wreck_plate.png
 lunar/wreck_wing.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/agri/crop_edges.png
+lunar/agri/moon.png
+lunar/agri/ponds.png
+lunar/agri/soil.png
+lunar/agri/spa.png
+lunar/agri/water.png
+lunar/agri/watered.png
+lunar/home/bath.png
+lunar/home/carpet.png
+lunar/home/clinic.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/home/deck.png
+lunar/home/dining.png
+lunar/home/hearth.png
+lunar/home/kitchen.png
+lunar/home/navy.png
+lunar/home/slate.png
+lunar/hotel/cap_mix.png
+lunar/hotel/dining_mineral_mix.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/hotel/hearth_slate_mix.png
+lunar/hotel/hotel_enamel_mix.png
+lunar/hotel/kitchen_ceramic_mix.png
+lunar/hotel/navy_mix.png
+lunar/hotel/red_carpet_mix.png
+lunar/hotel/sill_a.png
+lunar/hotel/sill_b.png
+lunar/hotel/warm_deck_mix.png
+lunar/lounge_sky/frame.png
+lunar/hotel/exposed_steel_mix.png
+lunar/hotel/fountain_ripples.png
