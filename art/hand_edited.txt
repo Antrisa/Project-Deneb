@@ -4049,3 +4049,11 @@ lunar/tiki_counter.png
 lunar/toy_rocket.png
 lunar/treasure_chest.png
 lunar/wallpapers.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/ward_lamp.png
+lunar/weapon_rack.png
+lunar/welding_station.png
+lunar/window_common.png
+lunar/window_mess.png
+lunar/wreck_plate.png
+lunar/wreck_wing.png
