@@ -12545,7 +12545,10 @@ func _apply_portrait_season() -> void:
 			continue
 		st["portrait"] = load(portrait_path(str(st["id"])))
 		if datapad != null and datapad.pad.extra_textures.has("p_" + str(who)):
+			# An open desk or journal can already have queued this face for
+			# drawing. Refresh its texture in the same tick as the season change.
 			datapad.pad.extra_textures.erase("p_" + str(who))
+			datapad.portrait_key(str(who))
 
 
 # Spring uses the plain picture; summer, autumn and winter use <name>_<season>.png when it exists.

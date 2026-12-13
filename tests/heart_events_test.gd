@@ -199,6 +199,11 @@ func _click_through(s) -> void:
 			match s.cutscene.event_id:
 				"bram_4":
 					_check_foreground(s, cast.Bram, 20.0)
+				"tikka_4":
+					# Keep the queue visible between the repair bench and the machine.
+					for who in ["Tikka", "Freya", "Saffi", "Owen", "Pip"]:
+						_check_foreground(s, cast[who], 17.0)
+					_check_foreground(s, s.player, 20.0)
 				"tikka_6", "saffi_6":
 					_check_foreground(s, s.player, 20.0)
 				"ixali_4", "ixali_6":

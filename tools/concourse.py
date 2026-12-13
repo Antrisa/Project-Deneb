@@ -335,7 +335,9 @@ def rebuild(g):
     for dx in (-1,1):
         for dy in (-1,1):
             for name, title, pts in [
-                ('signpost', 'Direction post', [(28,21),(45,4)]),
+                # The west security shoulder reaches the five-tile transfer
+                # lane. Keep its sign in the recess beside the through street.
+                ('signpost', 'Direction post', [(28,21),(41 if dx < 0 < dy else 45,4)]),
                 ('lamp_post', 'Deck lamp', [(44,26),(37,6),(9,40)]),
                 ('bollard_light','Path light',[(22,4),(4,23),(27,5),(4,39)]),
                 ('tree_tub', 'Concourse tree', [(32,23),(42,32),(11,40)]),

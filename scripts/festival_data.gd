@@ -60,7 +60,7 @@ const FESTIVALS := {
 			"Freya": [110, 88, "d"], "Job": [111, 88, "l"],
 			"Zaas": [119, 90, "u"], "Tar'Besh": [113, 91, "d"],
 			"Vzz'ket": [128, 96, "l"], "Ix'ali": [127, 94, "l"], "Ooma": [131, 94, "l"],
-			"Artie": [121, 101, "u"], "Stu": [109, 103, "u"], "Eshu": [127, 103, "l"], "Ana": [128, 104, "l"],
+			"Artie": [121, 101, "u"], "Stu": [110, 103, "u"], "Eshu": [127, 103, "l"], "Ana": [128, 104, "l"],
 		},
 		"lines": {
 			"Saffi": ["[happy] Happy Landing Day! Put something in the pot, have a word with everyone, then come and find me."],
