@@ -1,4 +1,8 @@
-"""The deep Nightfall sectors (4 Dec): Zachary, "kind of like the caverns we should do like different map sectors you
+"""OBSTACLES is the live placement list. trails.py now supplies the terrain,
+stairs and bridges to sec_nightdeep.py. The diagrams and other constants
+below describe the original plans, retained for comparison.
+
+The deep Nightfall sectors (4 Dec): Zachary, "kind of like the caverns we should do like different map sectors you
 have to fight through to get to the warden" (a fixed chain of four, ward lamp as the quick way back); then, of the
 first try, "a little too simple, i want some variety in sizes and shapes, some natural roadblocks and other shapes".
 Nightfall Forest is the first; these are the next three, drawn in code as flat-colour plans in Nightfall's palette

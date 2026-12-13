@@ -45,7 +45,11 @@ func _add_water() -> void:
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = Vector2.ONE * (rows[0].length() * TILE) / float(mask.get_width())
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/water_surface.gdshader")
+	if lunar.key in ["tidelight", "upperlake", "timber", "nightfall3"]:
+		mat.shader = preload("res://shaders/everlight_current.gdshader")
+		mat.set_shader_parameter("moonlit", lunar.key == "nightfall3")
+	else:
+		mat.shader = load("res://shaders/water_surface.gdshader")
 	mat.set_shader_parameter("art_size", Vector2(mask.get_width(), mask.get_height()))
 	s.material = mat
 	add_child(s)

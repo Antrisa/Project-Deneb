@@ -1,9 +1,18 @@
 """Copies the Everlight Falls art made by this folder's generator into the game (29 Nov 2026).
 
-    python3 tools/dev/everlight/sec_everlight.py      (and sec_upperlake.py, sec_timber.py, sec_nightfall.py)
+    cd tools/dev/everlight
+    python3 sec_village_b.py
+    python3 sec_sunward.py
+    python3 sec_upperlake.py
+    python3 sec_timber.py
+    python3 sec_nightfall.py
+    python3 sec_nightdeep.py
+    python3 sec_warden.py
+    python3 interiors.py
+    cd ../../..
     python3 tools/dev/everlight/install.py
 
-The generator paints each sector from its flat-colour plan (plans/*.png) at 24 art pixels a tile, the same scale as every
+The generator paints each sector from its terrain plan at 24 art pixels a tile, the same scale as every
 baked floor. install.py writes, for each area key:
     art/lunar/floor_<key>.png       the painted map (ground, water, cliffs, trees, houses)
     art/lunar/walls_<key>.png       empty: these maps have no station walls, but the file must exist or the game draws them
@@ -11,7 +20,8 @@ baked floor. install.py writes, for each area key:
 and copies the tile grids and the house placements to tools/everlight_data/, which tools/everlight.py reads.
 These areas are not in bake_floor.AREA_FLOORS, so tools/build.py never rebakes them.
 """
-import json, os, shutil
+import json, os
+from pathlib import Path
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +33,12 @@ AREAS = {'tidelight': 'everlight_falls', 'upperlake': 'upper_lake', 'timber': 't
          'warden': 'warden_hollow', 'nightfall2': 'nightfall_ravines', 'nightfall3': 'nightfall_seams',
          'nightfall4': 'nightfall_approach', 'sunward': 'sunward_road'}
 
+def install_data(source, dest):
+    # Keep the maps identical on Windows and Unix.
+    with open(dest, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(Path(source).read_text(encoding='utf-8'))
+
+
 os.makedirs(DATA, exist_ok=True)
 for key, name in AREAS.items():
     if not os.path.exists(os.path.join(OUT, name + '.png')):       # not painted this time: leave the game's copy
@@ -33,11 +49,14 @@ for key, name in AREAS.items():
     Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
     top = os.path.join(OUT, name + '_top.png')
     (Image.open(top) if os.path.exists(top) else Image.new('RGBA', floor.size, (0, 0, 0, 0))).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
-    shutil.copy(os.path.join(OUT, name + '_tiles.txt'), os.path.join(DATA, key + '_tiles.txt'))
+    install_data(os.path.join(OUT, name + '_tiles.txt'), os.path.join(DATA, key + '_tiles.txt'))
+    mask = os.path.join(OUT, name + '_water.png')
+    if os.path.isfile(mask):
+        Image.open(mask).save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
     print('installed', key, floor.size)
-shutil.copy(os.path.join(OUT, 'everlight_falls_placed.json'), os.path.join(DATA, 'tidelight_placed.json'))
-shutil.copy(os.path.join(OUT, 'everlight_falls_solid.json'), os.path.join(DATA, 'tidelight_solid.json'))   # 4 Dec: village.py
-shutil.copy(os.path.join(OUT, 'sunward_road_solid.json'), os.path.join(DATA, 'sunward_solid.json'))      # 11 Dec: sec_sunward.py
+    if key in ('tidelight','sunward'):
+        for suffix in (('_placed.json', '_solid.json') if key == 'tidelight' else ('_solid.json',)):
+            install_data(os.path.join(OUT, name + suffix), os.path.join(DATA, key + suffix))
 
 # The houses' insides (interiors.py): art/lunar/floor_el_<owner>.png and its walls, their tile grids and int_rooms.json.
 rooms_json = os.path.join(OUT, 'int_rooms.json')
@@ -48,6 +67,9 @@ if os.path.exists(rooms_json):
         floor.save(os.path.join(LUNAR, 'floor_%s.png' % key), optimize=True)
         Image.new('RGBA', floor.size, (0, 0, 0, 0)).save(os.path.join(LUNAR, 'walls_%s.png' % key), optimize=True)
         Image.open(os.path.join(OUT, 'int_%s_top.png' % key)).save(os.path.join(LUNAR, 'walls_%s_top.png' % key), optimize=True)
-        shutil.copy(os.path.join(OUT, 'int_%s_tiles.txt' % key), os.path.join(DATA, key + '_tiles.txt'))
-        print('installed', key, floor.size)
-    shutil.copy(rooms_json, os.path.join(DATA, 'rooms.json'))
+        install_data(os.path.join(OUT, 'int_%s_tiles.txt' % key), os.path.join(DATA, key + '_tiles.txt'))
+        mask = os.path.join(OUT, name + '_water.png')
+    if os.path.isfile(mask):
+        Image.open(mask).save(os.path.join(LUNAR, 'watermask_%s.png' % key), optimize=True)
+    print('installed', key, floor.size)
+    install_data(rooms_json, os.path.join(DATA, 'rooms.json'))

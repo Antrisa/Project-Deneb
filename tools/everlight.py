@@ -1,4 +1,4 @@
-"""Everlight Falls (Zachary, 29 Nov 2026): the twilight planet the Great Storm hid, in four walkable sectors.
+"""Everlight Falls (Zachary, 29 Nov 2026): the twilight planet the Great Storm hid, in nine walkable sectors.
 It replaces the first Tidelight map. The first sector keeps the area key "tidelight", so the shuttle, the jump-map
 stop, the arrival scene and saved games all carry on working; its title is now "Everlight Falls".
 
@@ -24,7 +24,7 @@ Exits (11 Dec redo; trailheads where a path ends at the forest or the map edge):
         at the south edge (24-25, 63)
     Everlight, the road east along the stream (149, 36-38)  <->  Timber Reach, west edge (0, 27-28)
     Everlight, the Sunward Road out west (0, 55-57)  <->  the Sunward Road, east edge (109, 29-31)
-    (the trail north-west round the falls' cliff, 10-11, 0, is for the Falls farm, not built yet)
+    (the trail north-west of the falls leads to a wooded overlook)
     Timber Reach, east edge (95, 27-28)  <->  Nightfall Forest, west edge, the root gate (0, 27-28)
     Nightfall, the trail north out of the clearing (85-86, 3)  <->  the Hollow Ravines, south edge (12-13, 39)
     the Hollow Ravines, east edge (79, 9-10)  <->  the Crystal Seams, west edge (0, 49-50)
@@ -38,6 +38,9 @@ import json
 import os
 import random
 import re
+
+import numpy as np
+from PIL import Image
 
 import survey
 from dev.everlight.plan_nightdeep import OBSTACLES
@@ -110,6 +113,25 @@ def grid(key):
     return rows
 
 
+def occluded(key):
+    """Tiles where a baked canopy or roof would cover a head or torso.
+    The character stands at art offset (12,18), 24 art px per tile.
+    The two samples also protect the shorter forage sprites.
+    """
+    path = os.path.join(DATA, '..', '..', 'art', 'lunar', 'walls_%s_top.png' % key)
+    with Image.open(path) as im:
+        alpha = np.asarray(im.getchannel('A')) > 127
+    w, h = SIZE[key]
+    assert alpha.shape == (h * 24, w * 24), ('top dimensions', key)
+    over = np.pad(alpha, ((24, 0), (0, 0)))
+    # Face and belt to shoe, sampled independently. Ignore wisps.
+    covered = np.zeros((h, w), bool)
+    for y in (0, 18):
+        tiles = over[y:y+24*h].reshape(h, 24, w, 24)
+        covered |= tiles[:, 4:22, :, 5:19].mean(axis=(1, 3)) > .20
+    return {(int(x), int(y)) for y, x in zip(*np.nonzero(covered))}
+
+
 def lay(T, key):
     rows = grid(key)
     W, H = SIZE[key]
@@ -169,18 +191,19 @@ def scatter(T, n, ok, box, rnd, avoid):
             continue
         picks.append((x, y))
     assert len(picks) == n, ('no room for forage', T.key, box)
+    avoid.update(picks)
     return picks
 
 
 def build(g):
     survey.WALKABLE = WALK
-    rnd = random.Random(29)
     rooms = {}
     for key in ('tidelight', 'sunward', 'upperlake', 'timber', 'nightfall', 'warden') + DEEP:
         W, H = SIZE[key]
         T = Room(g, key, TITLE[key], W, H)
         lay(T, key)
         rooms[key] = T
+    hidden = {key: occluded(key) for key in rooms}
     # Keep original spawn positions and tree IDs when building a world with removable logs.
     # The underlying floor is restored for export once the fixed scenery and creatures are placed.
     # 10 Dec: the boulder piles and thorn thickets can be cleared too (scripts/roadblock.gd), so their tiles are
@@ -242,7 +265,8 @@ def build(g):
     fill(U, 24, 60, 26, 63, 'u')                  # Upper Lake: the village stair at the south edge, down to Everlight
     E.prop('tarp_fighter', PAD[0] + 1, PAD[1] - 1, 'The shuttle', 'shuttle', 'Fly home')
     # the Sunward Road's bench, water barrels and signpost (tools/dev/everlight/sec_sunward.py)
-    for piece in json.load(open(os.path.join(DATA, 'sunward_solid.json'))):
+    shade = json.load(open(os.path.join(DATA, 'sunward_solid.json')))
+    for piece in shade:
         for x, y in piece['tiles']:
             SW.F[y][x] = '#'
     fill(WH, WARDEN[0] - 1, WARDEN[1], WARDEN[0] + 1, WARDEN[1] + 1, '#')    # the Warden crystal's pedestal is solid
@@ -256,13 +280,14 @@ def build(g):
     # depth order so it hides his legs (tools/dev/everlight/tiki_bar.py)
     E.prop('tiki_counter', TIKI[0], TIKI[1] + 2, "Moro's stream bar", 'look', 'Look')
     REACH['tidelight'] = rE = reach(E, LANDING)
+    assert (TIKI[0] + 3, TIKI[1] + 1) in rE, 'bar entrance blocked'
     REACH['upperlake'] = rU = reach(U, (25, 60))
     REACH['sunward'] = rS = reach(SW, (106, 30))
     REACH['timber'] = rT = reach(TR, (2, 27))
-    REACH['nightfall'] = rN = reach(N, (2, 27))
     N2, N3, N4 = rooms['nightfall2'], rooms['nightfall3'], rooms['nightfall4']
     for (lk, (lx, ly)) in WARD_LAMPS.items():          # the ward lamps stand on their tiles
         fill(rooms[lk], lx, ly, lx, ly, '#')
+    REACH['nightfall'] = rN = reach(N, (2, 27))
     REACH['warden'] = rW = reach(WH, (21, 29))
     REACH['nightfall2'] = r2 = reach(N2, (12, 37))
     REACH['nightfall3'] = r3 = reach(N3, (2, 49))
@@ -274,7 +299,7 @@ def build(g):
         look(E, rE, title, lx, ly, 30)
     E.thing('look', 'Campfire', 'Look', 75, 29.5, 30)
     look(E, rE, 'Fishing spot: the stream', 41.5, 34, 40)
-    look(E, rE, 'The falls', 38.5, 27, 60)
+    look(E, rE, 'The falls', 42, 16, 40)
     look(E, rE, 'Where the streams meet', 53, 53, 50)
     E.t.zones += [['The square', 62, 22, 88, 36], ['The meeting hall', 68, 10, 82, 21],
                   ["Okko's saw shed", 130, 40, 142, 49], ["Corvin's stall", 88, 33, 97, 42], ["Moro's stream bar", 46, 42, 58, 54],
@@ -282,6 +307,10 @@ def build(g):
                   ["Settlers' Row", 76, 62, 112, 80], ['The north bank', 76, 37, 130, 43], ['The meadows', 28, 72, 100, 99],
                   ['The sunward edge', 0, 30, 24, 80], ['Everlight Falls', 0, 0, 149, 99]]
     # ---- the Sunward Road (11 Dec; tools/dev/everlight/sec_sunward.py): west of the village, to the Glare's waystone
+    for piece in shade:
+        if piece['look']:
+            xs, ys = zip(*piece['tiles'])
+            look(SW, rS, piece['look'], (min(xs)+max(xs)) / 2.0, max(ys)+1, 25)
     look(SW, rS, 'The sun-rock gap', 60, 28, 60)
     look(SW, rS, 'The glass flats', 30, 40, 60)
     look(SW, rS, 'Lookout', 89, 19, 40)
@@ -367,7 +396,7 @@ def build(g):
             look(R_, REACH[key], title, lx, ly, 30)
         R_.t.zones += [[room['title'], 0, 0, W - 1, H - 1]]
         INSIDE[key] = dict(R=R_, W=W, H=H, door=dx, outside=ex, beds=room['beds'])
-        assert ex in REACH['tidelight'] or E.F[ex[1]][ex[0]] in WALK, ('the way out of %s lands nowhere' % key, ex)
+        assert ex in REACH['tidelight'], ('the way out of %s lands nowhere' % key, ex)
 
     # ---- trees you can chop (29 Nov): duskwood out on the grass, nightwood in Nightfall, gloak past it. Each blocks only its trunk
     # tile, and stands with open ground all round it so it can never cut a way off. They grow back (main.gd).
@@ -383,7 +412,11 @@ def build(g):
                     pts |= {(int(x), int(y)) for x, y in re.findall(r'\[\s*(\d+),\s*(\d+)', part)}
                     pts |= {(int(x), int(y)) for x, y in re.findall(r'"[^"]+",\s*(\d+),\s*(\d+)', part)}
         return pts
-    def plant(T, kind, n, box, ok, rnd, gap=4):
+    # Independent streams keep a local plan change from reshuffling
+    # harvest nodes, enemies and saves throughout the rest of the planet.
+    trng = {key: random.Random('trees:' + key) for key in rooms}
+    def plant(T, kind, n, box, ok, gap=4):
+        rnd = trng[T.key]
         x0, y0, x1, y1 = box
         busy = {(int(th[4][0] // 16), int(th[4][1] // 16)) for th in T.things}
         busy |= {(w[0], w[1]) for w in T.t.warps}
@@ -395,11 +428,19 @@ def build(g):
             if not all(0 < x + dx < T.W - 1 and 0 < y + dy < T.H - 1 and T.F[y + dy][x + dx] in ok and T.obj[y + dy][x + dx] == ' '
                        and (x + dx, y + dy) in REACH[T.key] for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
                 continue
+            if (x,y) in hidden[T.key]:
+                continue
+            # A standing frame spans four tiles and reaches six tiles up.
+            # Keep the crown off roads, entrances and scenery with a
+            # dedicated interaction (notably the saw shed and the bar).
+            if y < 5 or any(T.F[ty][tx] in 'upf' or (tx,ty) in busy
+                            for ty in range(y-5,y) for tx in range(x-1,x+2)):
+                continue
             if any(abs(x - bx) + abs(y - by) < 4 for bx, by in busy):
                 continue
             if any(abs(x - px) + abs(y - py) < gap for px, py in picks):
                 continue
-            if T.key == 'tidelight' and any(abs(x - LANDING[0]) < 8 and abs(y - LANDING[1]) < 6 for _ in [0]):
+            if T.key == 'tidelight' and abs(x - LANDING[0]) < 8 and abs(y - LANDING[1]) < 6:
                 continue
             picks.append((x, y))
         assert len(picks) == n, ('no room for trees', T.key, box, len(picks))
@@ -407,18 +448,19 @@ def build(g):
             T.F[y][x] = '#'                        # the trunk is solid; the crown is drawn over you (main.gd)
             trees.append([kind, T.key, x, y])
         return picks
-    trng = random.Random(77)
-    plant(E, 'duskwood', 6, (28, 74, 100, 96), 'e', trng)           # the meadows south of the village
-    plant(E, 'duskwood', 5, (108, 48, 140, 94), 'e', trng)          # out toward Timber Reach
-    plant(TR, 'duskwood', 12, (4, 4, 92, 52), 'e', trng)
-    plant(U, 'duskwood', 4, (50, 34, 86, 62), 'e', trng)
-    plant(N, 'nightwood', 6, (8, 4, 76, 52), 'k', trng, gap=6)
+    plant(E, 'duskwood', 6, (28, 74, 100, 96), 'e')           # the meadows south of the village
+    plant(E, 'duskwood', 5, (108, 48, 140, 94), 'e')          # out toward Timber Reach
+    plant(TR, 'duskwood', 12, (4, 4, 92, 52), 'e')
+    plant(U, 'duskwood', 4, (50, 34, 86, 62), 'e')
+    plant(N, 'nightwood', 6, (8, 4, 76, 52), 'k', gap=6)
     # the gloak (4 Dec): the gloam oak, blue-violet, only in the deep sectors past Nightfall Forest
-    plant(N2, 'gloak', 4, (2, 2, 77, 37), 'k', trng, gap=8)
-    plant(N3, 'gloak', 4, (2, 2, 53, 57), 'k', trng, gap=8)
-    plant(N4, 'gloak', 3, (2, 2, 45, 61), 'k', trng, gap=8)
+    plant(N2, 'gloak', 4, (2, 2, 77, 37), 'k', gap=8)
+    plant(N3, 'gloak', 4, (2, 2, 53, 57), 'k', gap=8)
+    plant(N4, 'gloak', 3, (2, 2, 45, 61), 'k', gap=8)
     g['TREES'] = trees
-    REACH['tidelight'] = rE = reach(E, LANDING)                     # the trunks are solid now
+    for _, area, x, y in trees:
+        REACH[area].discard((x, y))
+        hidden[area].update((x+dx, y+dy) for dx in (-1, 0, 1) for dy in range(-6, 0))
 
     # ---- the villagers' days (docs: echo-landing-everlight-cast). Each stop is the nearest free tile you can walk to,
     # never on a doorstep, a look spot, an exit or another villager's spot. Mornings start at home, evenings end
@@ -440,7 +482,9 @@ def build(g):
         for p_ in T.props:                         # beds: their tiles and the row in front of the foot
             out.update((xx, yy) for xx in range(p_[1], p_[1] + p_[3]) for yy in range(p_[2], p_[2] + p_[4] + 1))
         return out
-    BLOCK = {k: blocked_in(rooms[k]) for k in rooms}
+    BLOCK = {k: blocked_in(rooms[k]) | hidden.get(k, set()) for k in rooms}
+    # The bar's back aisle belongs to Moro, even on fishing mornings.
+    BLOCK['tidelight'].update((x, TIKI[1]+1) for x in range(TIKI[0], TIKI[0]+7))
     BLOCK['tidelight'].update((LANDING[0] + dx, LANDING[1] + dy) for dx in range(-2, 3) for dy in range(-1, 1))
     for k in INSIDE:                                # indoors, things are close together: only keep off the looks
         BLOCK[k] = {(int(th[4][0] // 16), int(th[4][1] // 16)) for th in rooms[k].things} | \
@@ -487,7 +531,7 @@ def build(g):
     VILLAGE_GARDEN, ALLOTMENTS_N, WOODPILE_E = out(111, 83), out(91, 51), out(128, 42)
     # 11 Dec redo: Wren sketches the village from Cedar Rise and the falls from the pool's east bank; Tav'rin drills
     # on the dry ground by his house and in the late morning looks out along the Sunward Road
-    SKETCH_VILLAGE, SKETCH_FALLS, DRILL, SUNWARD_LOOK = out(42, 64), out(50, 20), out(12, 49), out(5, 53)
+    SKETCH_VILLAGE, SKETCH_FALLS, DRILL, SUNWARD_LOOK = out(42, 64), out(43, 17), out(12, 49), out(5, 53)
     week = {
         # who: [(time, (area, (x, y)), face, act)]; before the first stop they are where they slept (in bed)
         "Wren": [("07:00", inside('Wren', 'table'), "u", "eat"), ("08:00", SKETCH_VILLAGE, "u", "work"),
@@ -528,7 +572,7 @@ def build(g):
                                                   ("19:00", out(60, 66), "l", "idle"), ("22:00", inside("Tav'rin"), "u", "idle")])],
         # Sunday Corvin counts the week's takings in his loft, then sees what Moro's selling
         "Corvin": [({"days": [6]}, None, [("09:00", inside('Corvin', 'table'), "u", "work"), ("11:00", STORE, "u", "work"),
-                                           ("13:00", out(69, 25), "u", "eat"),
+                                           ("13:00", out(69, 27), "u", "eat"),
                                            ("18:00", seat['Corvin'], "d", "eat"), ("21:30", inside('Corvin'), "u", "idle")]),
                    ({"days": [5]}, "23:00", None)],
         "Garo": [({"days": [5]}, "23:00", None)],
@@ -621,10 +665,20 @@ def build(g):
     # redone, keep the names and move the tiles (stand() snaps each to the nearest open tile, as for the villagers,
     # after theirs, so a visitor never takes a villager's spot). The apron is where they wait for the shuttle; "fire"
     # is the campfire's spare seats (FIRE_SEATS that no villager sits on; Artie has the north one on Fridays).
+    # Reserve the two personal trips before allocating rotating guests.
+    # build.py retains the station segments of these schedules.
+    personal = {
+        'artie_apron': ('tidelight', 76, 64), 'artie_sketch': ('tidelight', 42, 66),
+        'artie_fire': ('tidelight', 75, 27), 'zaas_apron': ('tidelight', 76, 63),
+        'zaas_fish': ('upperlake', 50, 33), 'zaas_lunch': ('tidelight', 53, 51),
+        'zaas_observe': ('upperlake', 50, 34),
+    }
+    g['EVERLIGHT_TRIPS'] = {name: (area, *stand(area, x, y, name))
+                            for name, (area, x, y) in personal.items()}
     VISIT_SPOTS = {
         'apron': ('tidelight', [(75, 64), (76, 63), (76, 65), (77, 64)], 'u'),
         'stream_bar': ('tidelight', [(50, 51), (53, 52), (56, 50), (57, 48)], 'u'),
-        'stream_bank': ('tidelight', [(41, 35), (42, 39), (41, 31), (46, 47)], 'l'),
+        'stream_bank': ('tidelight', [(40, 35), (43, 39), (41, 31), (44, 43)], 'l'),
         'green': ('tidelight', [(64, 28), (86, 28), (65, 34), (85, 34)], 'd'),
         'fire': ('tidelight', [(74, 31), (76, 31)], 'u'),
         'stall': ('tidelight', [(89, 42), (95, 42), (88, 43)], 'u'),
@@ -647,21 +701,26 @@ def build(g):
     g['EVERLIGHT_PEOPLE'] = list(sched)
 
     # ---- forage that grows back each day (main.gd "forage" things)
-    avoid = set()
+    # Exclude scene marks, trees, quests and all scheduled standing
+    # places. Coordinates in different maps are unrelated.
+    avoid = {k: BLOCK[k] | scene_spots(k) for k in rooms}
+    for area, x, y in taken:
+        avoid[area].add((x, y))
+    rng = {k: random.Random('forage:' + k) for k in rooms}
     for T in rooms.values():
         for w in T.t.warps:
-            avoid.update((w[0] + dx, w[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3))
+            avoid[T.key].update((w[0] + dx, w[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3))
     forage = []
-    forage += [('ember_aster', E, p) for p in scatter(E, 3, 'e', (30, 52, 75, 88), rnd, avoid)]
-    forage += [('sun_lily', E, p) for p in scatter(E, 2, 'e', (20, 30, 60, 52), rnd, avoid)]
-    forage += [('sun_lily', SW, p) for p in scatter(SW, 2, 'e', (76, 10, 104, 50), rnd, avoid)]
-    forage += [('sun_lily', U, p) for p in scatter(U, 3, 'e', (54, 36, 84, 60), rnd, avoid)]
+    forage += [('ember_aster', E, p) for p in scatter(E, 3, 'e', (30, 52, 75, 88), rng[E.key], avoid[E.key])]
+    forage += [('sun_lily', E, p) for p in scatter(E, 2, 'e', (20, 30, 60, 52), rng[E.key], avoid[E.key])]
+    forage += [('sun_lily', SW, p) for p in scatter(SW, 2, 'e', (76, 10, 104, 50), rng[SW.key], avoid[SW.key])]
+    forage += [('sun_lily', U, p) for p in scatter(U, 3, 'e', (54, 36, 84, 60), rng[U.key], avoid[U.key])]
     # (3 Dec: glow plankton grows in water, not on the grass; Zachary found it "sitting on the ground")
-    forage += [('ember_aster', U, p) for p in scatter(U, 2, 'e', (8, 24, 50, 58), rnd, avoid)]
-    forage += [('hardwood', TR, p) for p in scatter(TR, 3, 'e', (5, 5, 90, 50), rnd, avoid)]
-    forage += [('resin', TR, p) for p in scatter(TR, 2, 'e', (40, 25, 90, 50), rnd, avoid)]
-    forage += [('glow_moss', N, p) for p in scatter(N, 3, 'k', (10, 5, 75, 50), rnd, avoid)]
-    forage += [('resin', N, p) for p in scatter(N, 1, 'k', (10, 5, 75, 50), rnd, avoid)]
+    forage += [('ember_aster', U, p) for p in scatter(U, 2, 'e', (8, 24, 50, 58), rng[U.key], avoid[U.key])]
+    forage += [('hardwood', TR, p) for p in scatter(TR, 3, 'e', (5, 5, 90, 50), rng[TR.key], avoid[TR.key])]
+    forage += [('resin', TR, p) for p in scatter(TR, 2, 'e', (40, 25, 90, 50), rng[TR.key], avoid[TR.key])]
+    forage += [('glow_moss', N, p) for p in scatter(N, 3, 'k', (10, 5, 75, 50), rng[N.key], avoid[N.key])]
+    forage += [('resin', N, p) for p in scatter(N, 1, 'k', (10, 5, 75, 50), rng[N.key], avoid[N.key])]
     for item, T, (x, y) in forage:
         T.thing('forage', item, 'Pick', x, y, 22)
 
@@ -670,15 +729,14 @@ def build(g):
     # Hunt bundle is done (main.gd _reset_enemies). Kept well away from the root gate where you arrive.
     # 4 Dec: spread over the chain, more of them and more stalkers the deeper you go, the gloamhound on the Warden's
     # Approach. Each sector's are kept away from where you come in and go out.
-    erng = random.Random(45)
-    taken = []
     enemies = []
     def place(key, room, rch, ends, crawlers, stalkers, hound=None):
+        erng = random.Random('enemy:' + key)
         rows = grid(key)
         def by_hollow(x, y):
             return any(0 <= y + dy < len(rows) and 0 <= x + dx < len(rows[0]) and rows[y + dy][x + dx] == 'd'
                        for dx in range(-3, 4) for dy in range(-3, 4))
-        ground = sorted(t for t in rch if room.F[t[1]][t[0]] == 'k'
+        ground = sorted(t for t in rch if room.F[t[1]][t[0]] == 'k' and t not in avoid[key]
                         and all(abs(t[0] - ex) + abs(t[1] - ey) > 9 for ex, ey in ends))
         here = []
         def spread(cands, n, gap):

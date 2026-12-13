@@ -1,134 +1,284 @@
-"""Can you walk everywhere you should on Everlight (4 Dec)? Without Godot, from the built maps (scripts/map_data.gd).
+"""Check the shipped Everlight floor, foreground, NPC stops and areas of interaction.
 
-Zachary, 3 and 4 Dec: the bridges "were glitchy, I couldn't walk on the bottom half of them", and the northwest
-islet couldn't be reached. The cause was the station's wall-face rule (main.gd wall_face_at: a walkable tile with
-something solid below it counts as the front of a wall), which outdoors turned the bottom row of every bridge into
-a wall. Everlight's open-air sectors are exempt (main.gd EVERLIGHT_OUTDOORS). This checks:
-
-- every Everlight sector (tools/everlight.py SIZE) is in EVERLIGHT_OUTDOORS, so no wall faces there;
-- every bridge can be crossed end to end along each of its rows (or columns);
-- every path and bridge tile can be reached from where you arrive in the sector;
-- every way out (warp) can be reached, and every arrival tile is walkable.
-
-Run from the project folder: python3 tests/check_everlight_paths.py
+Run from the project folder with python3 tests/check_everlight_paths.py.
+Walking uses the same solid floor and open object codes as main.gd.
+All walkable tiles must connect to *one* arrival with either intact or
+cleared roadblocks. Test the full width of each bridge and its landings.
 """
+import ast
 import json
 import re
 import sys
-from collections import deque
+from collections import defaultdict, deque
+from pathlib import Path
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+from PIL import Image
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 fails = []
 
 
 def read(path):
-    with open(f"{ROOT}/{path}", encoding="utf-8") as f:
-        return f.read()
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def literal(text, key):
+    match = re.search(r"^" + key + r" = ", text, re.M)
+    return ast.literal_eval(text[match.end():text.index("\n}", match.end()) + 2])
 
 
 md = read("scripts/map_data.gd")
 main = read("scripts/main.gd")
 el = read("tools/everlight.py")
-SOLID = re.search(r'const SOLID_FLOOR = "(.*)"', md).group(1)
-OPEN = re.search(r'const OPEN_OBJ = "(.*)"', md).group(1)
-sizes = re.search(r"^SIZE = \{(.*?)\}", el, re.M | re.S).group(1)
-areas = re.findall(r"'([a-z0-9_]+)': \(", sizes)
+
+
+def const(key):
+    value = md.split("const " + key + " = ", 1)[1].split("\nconst ", 1)[0].strip()
+    try:
+        return json.loads(value)
+    except ValueError:
+        # AREAS and SCHEDULES have trailing commas.
+        return ast.literal_eval(value)
+
+
+SOLID = const("SOLID_FLOOR")
+OPEN = const("OPEN_OBJ")
+maps = const("AREAS")
+areas = re.findall(r"'([a-z0-9_]+)': \(", re.search(r"^SIZE = \{(.*?)\}", el, re.M | re.S).group(1))
 outdoors = re.findall(r'"([a-z0-9_]+)"', re.search(r"const EVERLIGHT_OUTDOORS := \[(.*?)\]", main).group(1))
 for a in areas:
     if a not in outdoors:
-        fails.append(f"{a} isn't in main.gd EVERLIGHT_OUTDOORS: its bridges and banks would get wall faces")
+        fails.append(f"{a} missing from EVERLIGHT_OUTDOORS: wall faces would block the last row of bridges")
 
 
-def area_block(a):
-    i = md.index('"%s": {' % a)
-    return i
+def ok(a, pos):
+    x, y = pos
+    fl, ob = maps[a]["floor"], maps[a]["obj"]
+    return (0 <= y < len(fl) and 0 <= x < len(fl[0]) and fl[y][x] not in SOLID
+            and (ob[y][x] == " " or ob[y][x] in OPEN))
 
 
-def rows(a, key):
-    i = area_block(a)
-    k = md.index('"%s": [' % key, i)
-    e = md.index("\n\t]", k)
-    return [json.loads('"%s"' % r) for r in re.findall(r'"((?:[^"\\]|\\.)*)"', md[k + len(key) + 4:e])]
+def neighbours(p):
+    x, y = p
+    return ((x+1,y), (x-1,y), (x,y+1), (x,y-1))
 
 
-def warps(a):
-    i = area_block(a)
-    m = re.search(r'"warps": (\[.*?\]\]|\[\])', md[i:i + 400000])
-    return json.loads(m.group(1)) if m else []
-
-
-def ok(fl, ob, x, y):
-    return 0 <= y < len(fl) and 0 <= x < len(fl[0]) and fl[y][x] not in SOLID and (ob[y][x] == " " or ob[y][x] in OPEN)
-
-
-def reach(fl, ob, start):
+def reach(tiles, start):
+    if start not in tiles:
+        return set()
     seen, q = {start}, deque([start])
     while q:
-        x, y = q.popleft()
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            n = (x + dx, y + dy)
-            if n not in seen and ok(fl, ob, *n):
+        for n in neighbours(q.popleft()):
+            if n in tiles and n not in seen:
                 seen.add(n)
                 q.append(n)
     return seen
 
 
-# where you arrive in each sector: the far end of any warp leading into it
-arrive = {}
-for a in areas:
-    for w in warps(a):
-        arrive.setdefault(w[2], []).append((int(w[3]), int(w[4])))
-landing = re.search(r"^LANDING = \((\d+), (\d+)\)", el, re.M)
-arrive.setdefault("tidelight", []).append((int(landing.group(1)), int(landing.group(2))))
-
-bridges = 0
-for a in areas:
-    fl, ob = rows(a, "floor"), rows(a, "obj")
-    starts = arrive.get(a, [])
-    if not starts:
-        fails.append(f"{a}: nothing leads into it")
-        continue
-    for s in starts:
-        if not ok(fl, ob, *s):
-            fails.append(f"{a}: you arrive on a tile you can't stand on {s}")
-    seen = set()
-    for s in starts:
-        if ok(fl, ob, *s):
-            seen |= reach(fl, ob, s)
-    for w in warps(a):
-        x, y = int(w[0]), int(w[1])
-        if not any((x + dx, y + dy) in seen for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))):
-            fails.append(f"{a}: the way to {w[2]} at ({x}, {y}) can't be reached")
-    lost = [(x, y) for y, r in enumerate(fl) for x, c in enumerate(r) if c in "up" and ok(fl, ob, x, y) and (x, y) not in seen]
-    if lost:
-        fails.append(f"{a}: {len(lost)} path tiles can't be reached, e.g. {lost[:5]}")
-    # bridges: floor 'p'; each must be crossable end to end along every row (or column)
-    br = {(x, y) for y, r in enumerate(fl) for x, c in enumerate(r) if c == "p"}
-    done = set()
-    for t in sorted(br):
-        if t in done:
+def rectangles(path, name):
+    src = read("scripts/" + path + ".gd").split("const " + name + " := {", 1)[1].split("\n}", 1)[0]
+    result = set()
+    for section in re.split(r'^\s*"(\w+)":', src, flags=re.M)[1:]:
+        if section in maps:
+            key = section
             continue
-        comp, q = {t}, deque([t])
-        while q:
-            x, y = q.popleft()
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                n = (x + dx, y + dy)
-                if n in br and n not in comp:
-                    comp.add(n)
-                    q.append(n)
-        done |= comp
+        for kind, coords in re.findall(r'(?:"(bramble|boulders)",\s*)?Rect2i\(([\d, ]+)\)', section):
+            result.add((key, kind or "log", *map(int, coords.split(","))))
+    return result
+
+
+runtime = rectangles("fallen_log", "SITES") | rectangles("roadblock", "ROADBLOCKS")
+plan = literal(read("tools/dev/everlight/plan_nightdeep.py"), "OBSTACLES")
+expected = set()
+for a, obstacles in plan.items():
+    for kind,x,y,*size in obstacles:
+        if kind in ("log","vlog"):
+            w,h = (size[0],1) if kind == "log" else (1,size[0])
+            expected.add((a,"log",x,y,w,h))
+        elif kind != "stone":
+            expected.add((a,kind,x,y,size[0]-x,size[1]-y))
+different = expected ^ {r for r in runtime if r[0] in plan}
+if different:
+    fails.append(f"art and runtime obstacle mismatch: {different}")
+
+blocked = defaultdict(set)
+for a,kind,x,y,w,h in sorted(runtime):
+    tiles = {(tx,ty) for ty in range(y,y+h) for tx in range(x,x+w)}
+    if tiles & blocked[a] or not all(ok(a,t) for t in tiles):
+        fails.append(f"{a}: obstructed {kind} site at {(x,y)} after clearing")
+    blocked[a] |= tiles
+
+world = const("TIDELIGHT")
+sun = const("SUNWARD")
+arrive = defaultdict(list)
+arrive["tidelight"].append(tuple(world["landing"]))
+arrive[sun["gate_area"]].append(tuple(sun["gate"]))
+for a in areas:
+    for x,y,dest,u,v in maps[a]["warps"]:
+        if not ok(dest, (u,v)):
+            fails.append(f"{a} -> {dest}: blocked destination {(u,v)}")
+        if dest in areas:
+            arrive[dest].append((u,v))
+        if not any(r[2] == a for r in maps[dest]["warps"]):
+            fails.append(f"{a}: no return from {dest}")
+        if dest.startswith("el_"):
+            for exit_x,exit_y,_,u,v in maps[dest]["warps"]:
+                arrive[a].append((u,v))
+                if abs(x-u)>1 or not y < v <= y+3:
+                    fails.append(f"{dest} returns to {(u,v)} away from its door at {(x,y)}")
+
+paths = {}
+bridges = 0
+lanes_checked = 0
+for a in areas:
+    fl = maps[a]["floor"]
+    open_tiles = {(x,y) for y,row in enumerate(fl) for x in range(len(row)) if ok(a,(x,y))}
+    if not arrive[a]:
+        fails.append(f"{a}: nothing leads into this area")
+        continue
+    start = arrive[a][0]
+    for state,tiles in (("cleared",open_tiles),("intact",open_tiles-blocked[a])):
+        seen = reach(tiles,start)
+        if tiles-seen:
+            fails.append(f"{a}: {len(tiles-seen)} stranded tiles from {start}, {state}: {sorted(tiles-seen)[:8]}")
+    paths[a] = seen
+    for p in arrive[a]:
+        if p not in seen:
+            fails.append(f"{a}: blocked arrival at {p}")
+    for x,y,dest,_,_ in maps[a]["warps"]:
+        if (x,y) not in seen or not any(n in seen for n in neighbours((x,y))):
+            fails.append(f"{a}: inaccessible warp to {dest} at {(x,y)}")
+    br = {(x,y) for y,row in enumerate(fl) for x,c in enumerate(row) if c == "p"}
+    while br:
+        comp = reach(br, min(br))
+        br -= comp
         bridges += 1
-        xs, ys = [x for x, _ in comp], [y for _, y in comp]
-        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-        if x1 - x0 >= y1 - y0:
-            lanes = [[(x, y) for x in range(x0 - 1, x1 + 2)] for y in range(y0, y1 + 1)]
+        xs, ys = zip(*comp)
+        x0,x1,y0,y1 = min(xs),max(xs),min(ys),max(ys)
+        if x1-x0 >= y1-y0:
+            lanes = [[(x,y) for x in range(x0-1,x1+2)] for y in range(y0,y1+1)]
         else:
-            lanes = [[(x, y) for y in range(y0 - 1, y1 + 2)] for x in range(x0, x1 + 1)]
+            lanes = [[(x,y) for y in range(y0-1,y1+2)] for x in range(x0,x1+1)]
+        if len(lanes)<3 or len(comp) != (x1-x0+1)*(y1-y0+1):
+            fails.append(f"{a}: broken or narrow bridge at {(x0,y0)}")
         for lane in lanes:
-            if not all(ok(fl, ob, *c) for c in lane):
-                fails.append(f"{a}: the bridge at ({x0}, {y0})-({x1}, {y1}) can't be crossed along {lane[0]}-{lane[-1]}")
+            lanes_checked += 1
+            if not all(t in seen for t in lane):
+                fails.append(f"{a}: blocked lane {lane[0]} to {lane[-1]}")
+
+if bridges != 10:
+    fails.append(f"expected ten bridges, found {bridges}")
+
+
+# Count body and face separately so being half-hidden in two different
+# places does not average out. Pixel (12,18) is the runtime foot pivot.
+top = {a: Image.open(ROOT / f"art/lunar/walls_{a}_top.png").getchannel("A") for a in areas}
+owners = defaultdict(set)
+
+
+def spot(a, x, y, label, solid=False):
+    if a not in areas:
+        return
+    if solid:
+        if (x,y) in paths[a] or not any(p in paths[a] for p in neighbours((x,y))):
+            fails.append(f"{a}: {label} has a missing or inaccessible trunk at {(x,y)}")
+    elif (x,y) not in paths[a]:
+        fails.append(f"{a}: {label} cannot stand on {(x,y)}")
+    owners[a,x,y].add(label)
+    for dy in (-20,-2):
+        left, upper = 24*x+5, 24*y+dy
+        body = top[a].crop((left, upper, left+14, upper+18))
+        if sum(body.histogram()[128:]) > 14*18*.2:
+            fails.append(f"{a}: {label} under the canopy at {(x,y)}")
+            break
+
+
+for kind,a,x,y in const("TREES"):
+    spot(a,x,y,kind,True)
+    # Live trees (standing frame on the left) are y-sorted over the
+    # player, so they need testing as well as the baked crowns.
+    tree = Image.open(ROOT / f"art/lunar/tree_{kind}.png").getchannel("A")
+    width = tree.width//2
+    crown = tree.crop((0,0,width,tree.height))
+    origin = (24*x+12-width//2, 24*(y+1)-tree.height+4)
+    top[a].paste(255, origin, crown)
+for kind,a,x,y,*_ in const("ENEMIES"):
+    spot(a,x,y,kind)
+for kind,name,verb,a,(u,v),r in const("THINGS"):
+    if kind == "forage":
+        spot(a,u//16,v//16,name)
+for name,(a,slots,facing) in world["visits"].items():
+    for i,(x,y) in enumerate(slots):
+        spot(a,x,y,f"visit {name} #{i}")
+names = ("apron stream_bar stream_bank green fire stall saw_shed allotments "
+         "cedar_rise beacon meadow lake_shore flower_hill")
+if set(world["visits"]) != set(names.split()):
+    fails.append("check the 13 visit names in TidelightVisits")
+for group in ("SCHEDULES","SCHEDULES_ALT","SCHEDULE_DAYS"):
+    for npc,entries in const(group).items():
+        variants = [row[1] for row in entries] if group == "SCHEDULE_DAYS" else [entries]
+        for stops in variants:
+            for minute,a,x,y,*_ in stops:
+                spot(a,x,y,npc)
+for position,names in owners.items():
+    if len(names)>1:
+        fails.append(f"{position} shared by {sorted(names)}")
+
+# The six named approaches are part of gameplay, not generic instanced
+# building centres. In particular Corvin has a ladder beside his stall.
+doors = json.loads(read("tools/everlight_data/rooms.json"))["doors"]
+warps = {(x,y,dest) for x,y,dest,_,_ in maps["tidelight"]["warps"] if dest.startswith("el_")}
+entrances = {(x,d["row"],"el_"+owner) for owner,d in doors.items() for x in d["tiles"]}
+if len(doors) != 6 or entrances != warps:
+    fails.append(f"thresholds do not match warps: {entrances ^ warps}")
+for x,y,dest in entrances:
+    if (x,y+1) not in paths["tidelight"]:
+        fails.append(f"blocked steps at {dest}")
+
+# All ten seats have to be usable, including Artie's Friday seat and
+# the two other places the visiting crew rotate through at dinner.
+seats = {(x,y) for x in (74,75,76) for y in (27,31)} | {(x,y) for x in (73,77) for y in (29,30)}
+for x,y in seats:
+    if not owners.get(("tidelight",x,y)):
+        fails.append(f"no assigned seat at {(x,y)}")
+for a,positions in {
+    "tidelight": [(52,47),(55,47),(54,41),(62,42),(56,51),(57,46),(51,21),(51,23)],
+    "warden": [(22,13),(24,26),(23,27)],
+    "nightfall": [(4,26),(4,27)],
+    "sunward": [(9,28),(32,28),(35,28),(89,19)]
+}.items():
+    for p in positions:
+        if p not in paths[a]:
+            fails.append(f"{a}: blocked story or interaction tile at {p}")
+
+# All foundations should sit on land. The same fixed furnishing cannot
+# claim a tile twice, or block a building's threshold.
+occupied = {}
+terrain = read("tools/everlight_data/tidelight_tiles.txt").splitlines()
+for item in json.loads(read("tools/everlight_data/tidelight_placed.json")):
+    name = item["name"]
+    x,y = (v/24 for v in item["foot"])
+    w,h = item["w"]/24, item["h"]/24
+    left,right = int(x-w/2+.5),int(x+w/2-.5)
+    start,end = int(y-h*.55),int(y-.6)
+    if name == "mast":
+        left,right,start,end = int(x-.5),int(x),int(y)-1,int(y)-1
+    for yy in range(start,end+1):
+        for xx in range(left,right+1):
+            if (xx,yy) in occupied:
+                fails.append(f"{name} overlaps building at {(xx,yy)}")
+            occupied[xx,yy] = name
+for item in json.loads(read("tools/everlight_data/tidelight_solid.json")):
+    for x,y in item["tiles"]:
+        if (x,y) in occupied or (x,y) in paths["tidelight"]:
+            fails.append(f"{item['name']} overlaps or lacks collision at {(x,y)}")
+        occupied[x,y] = item["name"]
+for (x,y),item in occupied.items():
+    if terrain[y][x] in "w~Frk":
+        fails.append(f"{item} over water, rock or canopy at {(x,y)}")
 
 if fails:
-    print("\n".join(fails))
+    print("\n".join(sorted(set(fails))))
     sys.exit(1)
-print(f"Everlight paths OK ({len(areas)} sectors, {bridges} bridges)")
+print(f"Everlight paths OK ({len(areas)} sectors, {bridges} bridges, {lanes_checked} lanes, "
+      f"{len(runtime)} removable obstacles, {len(owners)} standing places and spawns)")

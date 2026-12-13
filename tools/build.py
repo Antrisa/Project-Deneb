@@ -3560,15 +3560,15 @@ SCHEDULE_DAYS_RAW["Artie"].append(
     {"when": {"days": [4], "flags": ["warden_home"]}, "bed": "23:30", "stops": [
         ("08:00", "mess", 10, 9, 26, "u", "eat", "eat"), ("09:00", "lounge", 37, 13, 26, "u", "idle", "read"),
         ("12:30", "mess", 10, 9, 26, "u", "eat", "eat"), ("14:00", "west!", 23, 30, 26, "r", "idle", "rest"),
-        ("14:30", "tidelight", 76, 64, 26, "u", "idle", "rest"), ("15:00", "tidelight", 42, 66, 26, "u", "idle", "knots"),
-        ("18:00", "tidelight", 75, 27, 26, "d", "eat", "campfire"), ("21:30", "tidelight", 76, 64, 26, "d", "idle", "rest"),
+        ("14:30", *EVERLIGHT_TRIPS["artie_apron"], 26, "u", "idle", "rest"), ("15:00", *EVERLIGHT_TRIPS["artie_sketch"], 26, "u", "idle", "knots"),
+        ("18:00", *EVERLIGHT_TRIPS["artie_fire"], 26, "d", "eat", "campfire"), ("21:30", *EVERLIGHT_TRIPS["artie_apron"], 26, "d", "idle", "rest"),
         ("22:00", "west!", 23, 30, 26, "l", "idle", "rest"), ("22:30", *HOME_SPOTS["Artie"], 26, "d", "idle", "rest")]})
 SCHEDULE_DAYS_RAW["Zaas"].append(
     {"when": {"days": [6], "flags": ["warden_home"]}, "bed": "23:30", "stops": [
         ("07:30", "main", 126, 75, 26, "d", "eat", "eat"), ("08:30", "west!", 24, 30, 26, "r", "idle", "survey"),
-        ("09:00", "tidelight", 76, 63, 26, "u", "idle", "survey"), ("10:00", "upperlake", 50, 33, 26, "l", "idle", "observe"),
-        ("12:30", "tidelight", 53, 51, 26, "u", "eat", "eat"), ("13:30", "upperlake", 50, 34, 26, "l", "idle", "observe"),
-        ("17:00", "tidelight", 76, 63, 26, "d", "idle", "survey"), ("17:30", "west!", 24, 30, 26, "l", "idle", "survey"),
+        ("09:00", *EVERLIGHT_TRIPS["zaas_apron"], 26, "u", "idle", "survey"), ("10:00", *EVERLIGHT_TRIPS["zaas_fish"], 26, "l", "idle", "observe"),
+        ("12:30", *EVERLIGHT_TRIPS["zaas_lunch"], 26, "u", "eat", "eat"), ("13:30", *EVERLIGHT_TRIPS["zaas_observe"], 26, "l", "idle", "observe"),
+        ("17:00", *EVERLIGHT_TRIPS["zaas_apron"], 26, "d", "idle", "survey"), ("17:30", "west!", 24, 30, 26, "l", "idle", "survey"),
         ("18:00", "main", 126, 75, 26, "d", "eat", "eat"), ("19:15", "lounge", 37, 9, 26, "u", "idle", "stargaze"),
         ("22:30", *HOME_SPOTS["Zaas"], 26, "d", "idle", "rest")]})
 # ---- marriage (30 Nov; scripts/main.gd _marry): once you've married someone (story flag "married_<id>"), your

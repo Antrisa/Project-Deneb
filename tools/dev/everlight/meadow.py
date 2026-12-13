@@ -1,0 +1,86 @@
+"""The colour fields and small marks of the walkable ground.
+
+Keep the brightest tips together. A clear strip through the middle of a
+trail and larger, quieter fields behind the tiny sprites help movement read.
+"""
+import numpy as np
+from scipy import ndimage as nd
+from render import marks, stamp
+
+
+def ramp(colours):
+    return np.array([tuple(bytes.fromhex(c)) for c in colours.split()], dtype=np.uint8)
+
+
+GRASS = ramp('274b43 365f43 467742 598c46 6d9f47 7dad4a 8fb951 a7c957 c6dc68 e7e67a')
+PATH = ramp('79463a a65d3d bb7747 c98b51 d99e5a e8b76b f0c578 f9d693 ffe3aa')
+MOSS = ramp('191e40 1c2949 223253 273a59 284763 305269 366276 427581 549291 7ac7b5')
+SHALE = ramp('332f4c 454366 534e71 5d5676 665e80 716987 7d7491 8f86a2 a49eb0')
+
+
+def wash(shape, size, seed, stretch=1.0):
+    """Low-frequency shapes with a hard pixel edge after palette lookup."""
+    h, w = shape
+    rng = np.random.default_rng(seed)
+    zw = int(size * stretch)
+    cells = rng.random((h // size + 2, w // zw + 2), dtype=np.float32)
+    return nd.zoom(cells, (size, zw), order=1)[:h, :w] - .5
+
+
+def paint(img, cls, seed, night):
+    grass = cls == 11 if night else np.isin(cls, (1, 2, 3, 4, 5))
+    path = cls == 6
+    foliage, trail = (MOSS, SHALE) if night else (GRASS, PATH)
+    # A broad undulating shadow near the forest and the banks.
+    distance = nd.distance_transform_cdt((cls != 0) & (cls != 7) & (cls != 13), 'chessboard')
+    colour = wash(cls.shape, 94, seed + 33, 1.35) * 2.7
+    colour += wash(cls.shape, 27, seed + 755) * 1.55
+    colour += wash(cls.shape, 6, seed + 27, 1.5) * .66
+    colour -= np.clip(1.9 - distance * .047, 0, 1.9)
+    colour += (cls == 5) * .4 - (cls == 4) * .7
+    # Forest is solid, but its floor should still show between roots.
+    # Continue the grass under each crown. A dark fill underneath small
+    # groups would show as a rectangle beyond the last row of trunks.
+    depth = nd.distance_transform_cdt(cls == 0, 'taxicab')
+    colour -= np.clip(depth * .083, 0, 3.0)
+    grass |= cls == 0
+    level = np.clip(colour + (4.55 if night else 5.92), 1, 7).astype(np.int8)
+    img[grass] = foliage[level[grass]]
+    # Small groups of leaves breaking up the patches, sparer in bright areas.
+    ys, xs = marks(cls.shape, 7, seed + 7)
+    dense = wash(cls.shape, 23, seed + 13)[ys, xs] > -.11
+    sel = grass[ys, xs] & (dense | (np.arange(len(ys)) % 3 == 0))
+    ys, xs = ys[sel], xs[sel]
+    for ix in range(1, 8):
+        pick = level[ys, xs] == ix
+        y, x = ys[pick], xs[pick]
+        stamp(img, grass, y, x, [(0, 0), (1, 1), (1, 2), (0, 3)], foliage[ix - 1])
+        stamp(img, grass, y, x, [(-1, 0), (0, 2)], foliage[ix + 1])
+        stamp(img, grass, y[::3], x[::3], [(-2, -1), (-1, 2), (-1, 4)], foliage[ix + 2])
+    # Sunlit clover in denser patches. Groups of tips instead of white noise.
+    ys, xs = marks(cls.shape, 16, seed + 138)
+    sel = grass[ys, xs] & (colour[ys, xs] > -.45)
+    y, x = ys[sel], xs[sel]
+    stamp(img, grass, y, x, [(1, 0), (1, 1), (1, 2), (0, 3)], foliage[3])
+    stamp(img, grass, y, x, [(0, 0), (0, 1), (-1, 2), (-1, 3)], foliage[7])
+    stamp(img, grass, y[::4], x[::4], [(-1, 0), (-2, 2)], foliage[9])
+    if not path.any():
+        return img
+    # Hard-packed centre, soft earth at the edges and patches of exposed gravel.
+    dist = nd.distance_transform_cdt(~grass, 'chessboard')
+    band = wash(cls.shape, 41, seed + 6, 1.2) * 1.6 + wash(cls.shape, 9, seed + 10) * 1.22
+    band += wash(cls.shape, 3, seed + 221) * .55
+    band += np.clip(dist * .27, 0, 2.8)
+    band += 2.66
+    img[path] = trail[np.clip(band[path], 1, 7).astype(np.uint8)]
+    ys, xs = marks(cls.shape, 9, seed + 5)
+    use = path[ys, xs] & ((dist[ys, xs] < 12) | (np.arange(len(ys)) % 3 == 0))
+    y, x = ys[use], xs[use]
+    stamp(img, path, y, x, [(0, 0), (0, 1)], trail[3])
+    stamp(img, path, y, x, [(-1, 0)], trail[7])
+    for i in (3, 11):
+        yy, xx = y[i::i], x[i::i]
+        stamp(img, path, yy, xx, [(0, -2), (1, -1), (1, 0), (1, 1), (0, 2), (0, 3)], trail[2])
+        stamp(img, path, yy, xx, [(0, -1), (0, 0), (0, 1)], trail[5])
+        stamp(img, path, yy, xx, [(-1, -1), (-1, 0), (-1, 1), (0, -1)], trail[7])
+    return img

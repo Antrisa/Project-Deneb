@@ -4,20 +4,30 @@
 import sys
 from make_sector import *
 import make_sector as MS
-import buildings as B
-import leafy as LF
+import trails
+import twilight
+import settlers
 from PIL import Image as _I
 from log_motion import split_sheet
 import plan_nightdeep as PL
 import natural as NA                 # 4 Dec: natural detail (natural.py)
 T = 24
 R.MAT[6] = [(62, 54, 60), (88, 76, 80), (110, 96, 96), (134, 118, 114)]  # moonlit path
-SECTORS = {          # key: (out name, seed, crystals on the stone, extra scattered crystals)
-    'nightfall2': ('nightfall_ravines', 51, 10, 10),
-    'nightfall3': ('nightfall_seams', 52, 46, 14),
-    'nightfall4': ('nightfall_approach', 53, 24, 6),
+SECTORS = {
+    'nightfall2': ('nightfall_ravines', 51),
+    'nightfall3': ('nightfall_seams', 52),
+    'nightfall4': ('nightfall_approach', 53),
 }
-THORN = ((200, 150, 255), (120, 70, 200), (240, 220, 255))
+LANDMARKS = {
+    'nightfall2': [('pillar',35,17,1),('pillar',46,17,1),('caps',31,17,1),
+                   ('seam',41,15,2),('shelf',30,18,2),('geode',67,31,2)],
+    'nightfall3': [('seam',9,21,2),('geode',13,18,2),('seam',16,15,2),
+                   ('seam',21,23,2),('geode',24,21,2),('seam',28,18,2),
+                   ('geode',35,11,2),('seam',37,14,2), ('caps',28,20,1),
+                   ('seam',50,20,2),('dreamtree',51,17,1),('caps',50,18,1)],
+    'nightfall4': [('caps',20,13,1),('caps',27,12,1),('ruins',27,14,2),
+                   ('shelf',14,29,2),('geode',32,29,2),('pillar',21,6,1),('pillar',26,6,1)],
+}
 
 
 BARK = [(22, 16, 20), (40, 30, 34), (62, 46, 46), (88, 66, 60), (116, 92, 78)]
@@ -88,6 +98,9 @@ def roadblocks(L, key, rr, lights):
     for (k, x0, y0, x1, y1) in boxes(key):
         if k in ('log', 'vlog'):
             # Godot owns these obstacles so a cleared trunk reveals the original ground.
+            if os.path.isfile(os.path.join(MS.OUT, '..', '..', '..', '..', 'art', 'woodcutting',
+                                           'log_%s_%d_%d.png' % (key, x0, y0))):
+                continue  # preserve the approved, animated art
             vertical = k == 'vlog'
             length = (y1 - y0) * T + 10 if vertical else (x1 - x0) * T + 6
             source = fallen_log(length, vertical=vertical, seed=rr.random())
@@ -98,32 +111,21 @@ def roadblocks(L, key, rr, lights):
             sheet.save(os.path.join(out, 'log_%s_%d_%d.png' % (key, x0, y0)), optimize=True)
             continue
         if k in ('boulders', 'bramble'):
-            # 10 Dec: Godot owns these too (scripts/roadblock.gd), so a pile broken up with a steel laser or a
-            # thicket cut back with an axe reveals the ground under it. Drawn on their own picture, one tile out on
-            # each side and two above (art/roadblocks/<kind>_<key>_<x0>_<y0>.png), with the same random draws as
-            # before, so the rest of the sector paints exactly as it did.
-            own = R.Layer()
-            ox, oy = (x0 - 1) * T, (y0 - 2) * T
-            for ty in range(y0, y1):
-                for tx in range(x0, x1):
-                    if k == 'boulders':
-                        w = rr.randint(20, 30); h = rr.randint(14, 22)
-                        own.add(S.rock(w, h, NROCK, rr.random()), (tx + 0.5) * T + rr.randint(-4, 4) - ox,
-                                (ty + 1) * T - rr.randint(0, 4) - oy)
-                        continue
-                    for _ in range(2):
-                        own.add(LF.bush(rr.randint(24, 34), rr.randint(20, 28), LF.NIGHT, rr.randrange(999),
-                                        rr.choice(('blossom', None)), THORN),
-                                (tx + rr.random()) * T - ox, (ty + 1) * T - rr.randint(0, 6) - oy)
-            pic = _I.new('RGBA', ((x1 - x0 + 2) * T, (y1 - y0 + 2) * T + 8), (0, 0, 0, 0))
-            own.draw(pic)
+            # Same footprint and pivot as the original removable obstacle.
+            # Choose by coordinate, independent of the number of path marks.
+            col = (x0*5 + y0 + int(key[-1])) % 3
+            item = settlers.barrier(k, x1-x0, y1-y0, col)
+            if (x0+y0)%2:
+                item = item.transpose(_I.Transpose.FLIP_LEFT_RIGHT)
+            pic = _I.new('RGBA', ((x1-x0+2)*T,(y1-y0+2)*T+8), (0,0,0,0))
+            pic.paste(item, ((pic.width-item.width)//2,pic.height-6-item.height))
             root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
             out = os.path.join(root, 'art', 'roadblocks')
             os.makedirs(out, exist_ok=True)
             pic.save(os.path.join(out, '%s_%s_%d_%d.png' % (k, key, x0, y0)), optimize=True)
             continue
         elif k == 'stone':
-            L.add(S.rock(42, 70, NROCK, rr.random()), (x0 + 1) * T, y1 * T - 2)
+            L.add(settlers.sprite("pillar"), (x0 + 1) * T, y1 * T - 2)
             L.add(S.crystal(16, seed=rr.random()), (x0 + 1) * T, y1 * T - 68)
             lights.append((int((x0 + 1) * T), int(y1 * T - 74), 40, (150, 90, 240), 0.4))
         for ty in range(y0, y1):
@@ -159,38 +161,39 @@ def under_roadblocks(canvas, cls, key):
 
 
 def paint(key):
-    out, seed, stone_crystals, loose = SECTORS[key]
-    clear = [(x0, y0, x1, y1) for (_, x0, y0, x1, y1) in boxes(key)]
-    g, cls, canvas, clearm = base(key, seed, night=True, keep_clear=clear,
-                                  stair_boxes=PL.STAIRS.get(key, ()), bridge_boxes=PL.BRIDGES.get(key, ()))
+    out, seed = SECTORS[key]
+    plan = {'nightfall2': trails.ravines, 'nightfall3': trails.seams, 'nightfall4': trails.approach}[key]()
+    clear = [(x0-1, y0-1, x1+1, y1+1) for (_, x0, y0, x1, y1) in boxes(key)]
+    clear.extend({'nightfall2': [(30,14,47,24)], 'nightfall3': [(37,24,43,42)],
+                  'nightfall4': [(13,22,37,38),(20,0,28,23)]}[key])
+    g, cls, canvas, clearm = base(key, seed, night=True, keep_clear=clear, layout=plan,
+                                  stair_boxes=plan.stairs, bridge_boxes=plan.bridges)
+    for kind,x0,y0,x1,y1 in boxes(key):
+        assert np.isin(cls[y0*T+18:y1*T:T,x0*T+12:x1*T:T],(6,11,12)).all(), (key,kind,x0,y0)
     canvas = NA.vary_ground(canvas, cls, seed, night=True, clear=clearm)
     ground_detail(canvas, cls, seed, night=True, clear=clearm)
+    if key == 'nightfall3':
+        twilight.seams(canvas, cls, seed)
+    else:
+        twilight.slabs(canvas, cls, seed)
     under_roadblocks(canvas, cls, key)
     L = R.Layer()
-    R.forest(L, cls, seed, night=True)
-    props(L, cls, seed, night=True, clear=clearm)
-    NA.natural_props(L, cls, seed, night=True, clear=clearm)
     lights = []
-    rr = random.Random(seed + 1)
-    rim = (cls == 11) & nd.binary_dilation(cls == 13, iterations=3)
-    ys, xs = np.nonzero(rim & ~clearm)
-    for _ in range(80 if len(ys) else 0):           # glow fungus on the hollows' rims
-        i = rr.randrange(len(ys)); L.add(S.mushroom_glow(rr.random()), xs[i], ys[i])
-        if rr.random() < 0.5:
-            lights.append((int(xs[i]), int(ys[i] - 5), 16, (60, 200, 180), 0.25))
-    way = nd.binary_dilation(np.isin(cls, (6, 14)), iterations=14)
-    for want, where in ((stone_crystals, (cls == 12) & ~way & ~clearm), (loose, (cls == 11) & ~way & ~rim & ~clearm)):
-        ys, xs = np.nonzero(where[::6, ::6])
-        for _ in range(want if len(ys) else 0):     # crystals on the warden stone, and a few on the night ground
-            i = rr.randrange(len(ys)); x, y = int(xs[i] * 6), int(ys[i] * 6)
-            L.add(S.crystal(rr.randint(12, 22), seed=rr.random()), x, y)
-            lights.append((x, y - 10, 24, (150, 90, 240), 0.28))
-    roadblocks(L, key, rr, lights)
-    G2.place_tall_grass(L, cls, seed + 40, clearm, night=True, density=0.6)
+    if key == 'nightfall2':
+        twilight.broken_bridge(canvas, cls)
+    elif key == 'nightfall4':
+        twilight.causeway(canvas)
+        twilight.ring(canvas)
+    elif key == 'nightfall3':
+        # The lower branches of the seam are exposed in the cliff face.
+        for x,y in [(12,32),(23.2,31.6),(25.4,31),(33,28.7),(42.3,29)]:
+            L.add(settlers.sprite('geode'),int(x*T),int(y*T),shadow=False)
+            lights.append((int(x*T),int(y*T-18),42,(156,74,236),.37))
+    twilight.stand(L, cls, lights, LANDMARKS[key])
+    twilight.scatter(L, canvas, cls, key, seed, clearm, lights)
+    # Preserve the original split animation of logs, including their order.
+    roadblocks(L, key, random.Random(seed + 1), lights)
     L.draw(canvas)
-    for _ in range(50):                             # floating motes over the night ground
-        ys, xs = np.nonzero(cls[::10, ::10] == 11); i = rr.randrange(len(ys))
-        lights.append((int(xs[i] * 10), int(ys[i] * 10), 12, (90, 180, 200), 0.15))
     canvas = R.add_lights(canvas, lights)
     save(canvas, out, g, L)
 

@@ -622,35 +622,15 @@ def light_pass(canvas, grid, W, H, door, items, key):
 
 def door_spots():
     """Where each house's front door is on the village map: the tiles of its doormat, from the house pictures."""
-    import buildings3 as B3
-    placed = {p['name']: p for p in json.load(open(os.path.join(ROOT, 'tools', 'everlight_data', 'tidelight_placed.json')))}
-    make = {'bow': B3.bow_house, 'garo': lambda: B3.garo_house()[0], 'wren': lambda: B3.wren_house()[0],
-            'okko': lambda: B3.okko_house()[0], 'ilvessa': B3.ilvessa_hull}
-    out = {}
-    reds = {tuple(c) for c in B2.CLOTH_RED}
-    for name, f in make.items():
-        im = f(); a = np.array(im)
-        m = np.zeros(a.shape[:2], bool)
-        for c in reds:
-            m |= (a[..., 0] == c[0]) & (a[..., 1] == c[1]) & (a[..., 2] == c[2]) & (a[..., 3] > 0)
-        if name == 'ilvessa':                   # the doormat is under the middle; its flags are red too
-            keep = np.zeros_like(m); keep[140:152, im.width // 2 - 12:im.width // 2 + 12] = True
-            m &= keep
-        else:
-            keep = np.zeros_like(m); keep[im.height - 50:, :] = True
-            m &= keep
-        ys, xs = np.nonzero(m)
-        p = placed[name]
-        left, top = p['foot'][0] - im.width // 2, p['foot'][1] - im.height
-        x0, x1 = (left + xs.min()) / T, (left + xs.max()) / T
-        row = int((top + ys.mean()) // T)
-        tiles = list(range(int(x0 + .25), int(x1 - .25) + 1))
-        out[name] = dict(tiles=tiles, row=row)
-    # Corvin's loft: up the ladder on the right of his stall (sec_village_b.py draws the ladder 3.5 tiles right of
-    # the stall's middle, its foot on the stall's foot row)
-    c = placed['corvin']
-    out['corvin'] = dict(tiles=[int(c['foot'][0] / T + 3.5)], row=int(c['foot'][1] / T) - 1)
-    return out
+    from settlers import thresholds
+    # During a repaint the house fronts in out/ are newer than the
+    # copy in the game. Read that same batch when aligning thresholds.
+    path = os.path.join(OUT, 'everlight_falls_placed.json')
+    if not os.path.isfile(path):
+        path = os.path.join(ROOT, 'tools', 'everlight_data', 'tidelight_placed.json')
+    with open(path) as f:
+        placed = {p['name']: p for p in json.load(f)}
+    return thresholds(placed)
 
 
 if __name__ == '__main__':

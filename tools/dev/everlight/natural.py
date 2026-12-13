@@ -70,24 +70,24 @@ def vary_ground(canvas, cls, seed, night=False, clear=None):
     fd = nd.distance_transform_cdt(~forest, metric='chessboard').astype(np.float32)
     big = R.rng_noise((H, W), 84, seed + 501).astype(np.float32)
     damp = big - 0.22 * np.exp(-fd / 70.0)                    # damp and shaded near the trees
-    lush = core & ((damp < 0.30) | ((damp < 0.34) & dith))
+    lush = core & ((damp < 0.20) | ((damp < 0.21) & dith))
     dry = core & ~lush & ((big > 0.70) | ((big > 0.66) & dith))
     if night:
         a[lush] = (a[lush] * 0.7 + np.array((40, 84, 82)) * 0.3).astype(np.int16)        # moss
         a[dry] = (a[dry] * 0.85 + np.array((108, 114, 146)) * 0.15).astype(np.int16)     # silvered grass
     else:
-        a[lush] = (a[lush] * np.array((0.80, 0.88, 0.90))).astype(np.int16)
+        a[lush] = (a[lush] * np.array((0.89, 0.94, 0.95))).astype(np.int16)
         a[dry] = (a[dry] * 0.82 + np.array((214, 204, 116)) * 0.18).astype(np.int16)
     # texture to match: dark tufts in the lush, straw in the dry
-    ys, xs = _marks_in(lush, 6, seed + 510)
+    ys, xs = _marks_in(lush, 10, seed + 510)
     _stamp(a, ys, xs, [(0, 0), (0, 2), (1, 1), (1, 0), (1, 2)], (24, 52, 58) if night else (34, 72, 48))
     _stamp(a, ys, xs, [(-1, 0), (-2, 1)], (44, 92, 86) if night else (60, 112, 56))
-    ys, xs = _marks_in(dry, 7, seed + 511)
+    ys, xs = _marks_in(dry, 10, seed + 511)
     _stamp(a, ys, xs, [(0, 0), (-1, 0)], (150, 156, 188) if night else (200, 188, 106))
     _stamp(a, ys, xs, [(1, 0)], (70, 74, 100) if night else (134, 124, 64))
     # clover patches
     clover = core & ~dry & (R.rng_noise((H, W), 16, seed + 503) > 0.78)
-    ys, xs = _marks_in(clover, 4, seed + 512)
+    ys, xs = _marks_in(clover, 6, seed + 512)
     if night:
         _stamp(a, ys, xs, [(0, 0), (0, 2), (-1, 1)], (64, 112, 104)); _stamp(a, ys, xs, [(1, 1)], (26, 50, 56))
     else:
@@ -118,7 +118,7 @@ def vary_ground(canvas, cls, seed, night=False, clear=None):
     # leaf litter and twigs under the forest edge
     band = ground & (fd > 0) & (fd <= 34)
     rng = np.random.default_rng(seed + 516)
-    p = np.where(band, 0.10 * (1.0 - fd / 34.0), 0.0)
+    p = np.where(band, 0.048 * (1.0 - fd / 34.0), 0.0)
     hit = rng.random((H, W), dtype=np.float32) < p
     ys, xs = np.nonzero(hit)
     pal = LITTER_N if night else LITTER
@@ -223,8 +223,8 @@ def _moonlit(im):
 
 
 def natural_props(layer, cls, seed, night=False, clear=None, grass=GRASS):
-    """Thickets where the ground is fertile, undergrowth along the forest edge, and here and there a group of
-    boulders, a stump, a fallen log or branch, mushrooms. Walk-through dressing, like the bushes and ferns."""
+    """Walk-through flowers, ferns and mushrooms. Large scenery and
+    its solid footprint are added together in ecology.py."""
     H, W = cls.shape
     rnd = random.Random(seed + 700)
     kinds = NIGHT_GROUND if night else tuple(grass)
@@ -239,35 +239,21 @@ def natural_props(layer, cls, seed, night=False, clear=None, grass=GRASS):
     fert = R.rng_noise((H, W), 110, seed + 701).astype(np.float32) + 0.3 * np.exp(-fd / 50.0)
     thick = inner & (fert > 0.74)
     edge = ground & (fd > 2) & (fd <= 26)
-    open_ = inner & (fert < 0.55)
-    leaves = LF.NIGHT if night else None
     fern_pal = dict(base=(40, 80, 92), mid=(30, 62, 76), light=(64, 116, 122)) if night else \
         dict(S.PINE, base=(70, 124, 58), mid=(52, 98, 50), light=(108, 158, 72), hi=(150, 190, 96))
 
-    def bush(r):
-        if night:
-            return LF.bush(r.randint(24, 36), r.randint(18, 26), LF.NIGHT, r.randrange(999), r.choice((None, None, 'blossom')),
-                           ((200, 150, 255), (120, 70, 200), (240, 220, 255)))
-        return LF.bush(r.randint(24, 40), r.randint(18, 28), r.choice((LF.DUSK, LF.DUSK, LF.TEAL)), r.randrange(999),
-                       r.choice((None, None, 'berries', 'blossom')))
     fern = lambda r: S.fern(fern_pal, r.random())
     tall = [G2.tall_grass(i + 40, night) for i in range(8)]
-    # thickets: bushes, ferns and tall grass close together
-    _place(layer, thick, 0.10, bush, rnd)
+    # thickets: ferns and tall grass close together
     _place(layer, thick, 0.16, fern, rnd)
     _place(layer, thick, 0.30, lambda r: r.choice(tall), rnd, shadow=False)
     if not night:
         _place(layer, thick, 0.05, lambda r: LF.flowers(r.randrange(999)), rnd)
     # undergrowth along the forest edge, so the trees don't stop like a wall
     _place(layer, edge, 0.30, fern, rnd)
-    _place(layer, edge, 0.10, bush, rnd)
     _place(layer, edge, 0.20, lambda r: r.choice(tall), rnd, shadow=False)
     _place(layer, edge, 0.035, lambda r: mushrooms(r.randrange(999), night), rnd, shadow=False)
-    # out in the open: boulder groups, stumps, logs, branches
-    _place(layer, open_, 0.006, lambda r: boulder_group(r.randrange(999), night), rnd)
-    dusk = _moonlit if night else (lambda im: im)            # stumps and logs at night: in moonlight, not sunlit brown
-    _place(layer, inner, 0.004, lambda r: dusk(S.stump(r.random())), rnd)
-    _place(layer, inner, 0.0025, lambda r: dusk(S.log(r.randint(36, 56), seed=r.random())), rnd)
+    # out in the open: small branches and mushrooms
     _place(layer, ground, 0.012, lambda r: branch(r.randrange(999), night), rnd, shadow=False)
     _place(layer, inner & (fd < 120), 0.006, lambda r: mushrooms(r.randrange(999), night), rnd, shadow=False)
 
@@ -313,7 +299,18 @@ def copses(g, cls, seed, avoid=(), n=8, night=False, clear=None, gap=3, spacing=
         picks.append((cx, cy))
         for (x, y) in box:
             g[y][x] = 'F'
-            cls[y * T:(y + 1) * T, x * T:(x + 1) * T] = 0
+            # Keep every blocked tile centre but tuck in exposed corners
+            # and break the one-pixel contact shadow under the last tree.
+            patch = cls[y*T:(y+1)*T,x*T:(x+1)*T]
+            yy, xx = np.ogrid[:T,:T]
+            mask = np.ones(patch.shape,bool)
+            for dx,sx in ((-1,xx),(1,T-1-xx)):
+                for dy,sy in ((-1,yy),(1,T-1-yy)):
+                    if (x+dx,y) not in box and (x,y+dy) not in box:
+                        mask &= sx+sy > 9
+            if (x,y+1) not in box:
+                mask &= yy < T-np.rint(2+2*np.sin(.28*xx+x)).astype(int)
+            patch[mask] = 0
             tiles.append((x, y))
     return tiles
 
@@ -496,6 +493,5 @@ def stone_props(layer, cls, seed):
     inner = stone & ~nd.binary_dilation(~stone | np.isin(cls, (6, 14, 16)), iterations=8)
     pal = ((40, 36, 58), (64, 58, 86), (92, 84, 116), (126, 118, 150))
     _place(layer, inner, 0.05, lambda r: S.rock(r.randint(10, 20), r.randint(7, 12), pal, r.random()), rnd)
-    _place(layer, inner, 0.012, lambda r: boulder_group(r.randrange(999), True), rnd)
     _place(layer, inner, 0.03, lambda r: S.crystal(r.randint(10, 16), seed=r.random()), rnd)
     _place(layer, inner, 0.05, lambda r: G2.tall_grass(r.randrange(99), True), rnd, shadow=False)

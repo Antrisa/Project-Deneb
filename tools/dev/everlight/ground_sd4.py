@@ -9,11 +9,12 @@
 #           deep water; a foam line on the shore; slow swell lines and clustered glints.
 #   banks   where land stands above the water (its north shore), an earth-and-stone bank with roots and a dark wet line
 #           where it meets the water; reeds and cattails along the grassy shores.
+from river import water
 import numpy as np
 from scipy import ndimage as nd
 import render as R
 import ground_sd as G1
-import ground_sd3 as G3
+from meadow import GRASS
 from render import shift, marks, stamp, rng_noise
 
 ROCK = [(40, 30, 38), (74, 60, 66), (106, 90, 92), (138, 122, 118), (172, 156, 144), (206, 194, 176)]
@@ -130,7 +131,7 @@ def _lip_and_vines(img, cls, k, from_top, seed, night):
     for d in range(0, 6):
         rows = k & (from_top == d)
         lip |= rows & (d < depth_by_x[None, :])
-    g = np.array(G3.GR[1] if not night else R.MAT[11] + [R.MAT[11][-1]])
+    g = np.array(GRASS[::2].tolist() if not night else R.MAT[11] + [R.MAT[11][-1]])
     img[lip] = g[1] if not night else np.array(R.MAT[11][1])
     img[lip & (from_top <= 1)] = g[2] if not night else np.array(R.MAT[11][2])
     img[top] = g[3] if not night else np.array(R.MAT[11][3])
@@ -197,109 +198,6 @@ def _foot(img, cls, k, seed, night):
             for i in range(w):
                 if 0 <= x + i + 1 < W and ground[oy + 2, x + i + 1]:
                     img[oy + 2, x + i + 1] = (img[oy + 2, x + i + 1] * 0.7).astype(np.uint8)
-
-
-def _water(img, cls, seed, night):
-    H, W = cls.shape
-    wm = cls == 7
-    if not wm.any():
-        return
-    rng = np.random.default_rng(seed + 61)
-    k = cls == 8
-    land = ~((cls == 7) | (cls == 15)) & (cls != 14)
-    dist = nd.distance_transform_edt(wm)
-    yy, xx = np.mgrid[0:H, 0:W]
-    dith = ((yy + xx) % 2 == 0)
-    pal = np.array(DEEP)
-    if night:
-        pal = (pal * np.array([0.55, 0.6, 0.8])).astype(int)
-    # depth: 6 bands, each boundary dithered so the change is soft
-    level = np.zeros((H, W), float)
-    level += 6
-    for th, lv in ((26, 1), (16, 2), (9, 3), (5, 4), (2.5, 5)):
-        level = np.where(dist > th, np.minimum(level, lv), level)
-    level = np.where(dist > 40, 0, level)
-    jitter = np.where(dith, 0.35, -0.35) + rng_noise((H, W), 14, seed + 62) * 0.8 - 0.4
-    lv = np.clip(np.round(level - 0.5 + jitter), 0, 6).astype(int)
-    lv = np.where(dist <= 1.5, 6, lv)
-    col = pal[lv]
-    # slow swells: long darker lines across mid and deep water
-    sw = nd.zoom(rng.random((H // 7 + 2, W // 30 + 2)), (7, 30), order=1)[:H, :W]
-    swell = (np.abs(sw - 0.5) < 0.025) & (dist > 6)
-    col[swell] = pal[np.clip(lv[swell] - 1, 0, 6)]
-    crest = shift(swell, 1, 0) & ~swell & (dist > 6)
-    col[crest] = pal[np.clip(lv[crest] + 1, 0, 6)]
-    # the bottom showing through the shallows: pebbles
-    ys, xs = marks((H, W), 7, seed + 63)
-    sel = wm[ys, xs] & (dist[ys, xs] > 2) & (dist[ys, xs] < 6)
-    for oy, ox, c in ((0, 0, pal[3]), (0, 1, pal[3]), (1, 0, pal[2]), (1, 1, pal[2])):
-        y2, x2 = np.clip(ys[sel] + oy, 0, H - 1), np.clip(xs[sel] + ox, 0, W - 1)
-        col[y2, x2] = c
-    img[wm] = col[wm].astype(np.uint8)
-    # glints: little clusters of bright dashes
-    ys, xs = marks((H, W), 30, seed + 64)
-    sel = wm[ys, xs] & (dist[ys, xs] > 5)
-    for ox, oy, L in ((0, 0, 4), (3, 2, 3), (-2, 4, 2)):
-        for i in range(L):
-            y2, x2 = np.clip(ys[sel] + oy, 0, H - 1), np.clip(xs[sel] + ox + i, 0, W - 1)
-            ok = wm[y2, x2]
-            img[y2[ok], x2[ok]] = pal[6]
-    y2, x2 = ys[sel], np.clip(xs[sel] + 1, 0, W - 1)
-    img[y2, x2] = SPARK if not night else pal[6]
-    # side and south shores: an earth-and-stone edge on the land, 4 pixels wide, so the water sits in a bed
-    near_w = np.zeros_like(wm)
-    dist_w = np.full((H, W), 99)
-    for d in (4, 3, 2, 1):
-        hit = shift(wm, 0, d) | shift(wm, 0, -d) | shift(wm, -d, 0)
-        near_w |= hit
-        dist_w[hit] = d
-    edge = land & ~k & near_w & (cls != 6) & (cls != 14) & ~shift(wm, 1, 0) & ~shift(wm, 2, 0) & ~shift(wm, 3, 0)
-    if edge.any():
-        epal = np.array(BANK if not night else ROCK_N[:5])
-        ecol = np.empty((H, W, 3), np.int16)
-        ecol[:] = epal[3]
-        ecol[dist_w == 1] = epal[1]                       # dark and damp at the water
-        ecol[dist_w == 2] = epal[2]
-        ecol[dist_w == 4] = epal[4]                       # the dry top, lit
-        # stones set in the bank: little blocks with a lit top and a dark foot
-        spal = np.array(STONE_B if not night else ROCK_N[1:5])
-        sy, sx = marks((H, W), 5, seed + 66)
-        for oy, ox, ci in ((0, 0, 3), (0, 1, 2), (0, 2, 2), (1, 0, 1), (1, 1, 1), (1, 2, 0)):
-            y2, x2 = np.clip(sy + oy, 0, H - 1), np.clip(sx + ox, 0, W - 1)
-            ok = edge[y2, x2] & (dist_w[y2, x2] <= 3)
-            ecol[y2[ok], x2[ok]] = spal[ci]
-        img[edge] = ecol[edge].astype(np.uint8)
-        # grass hangs over the top of the bank here and there
-        top_e = edge & (dist_w == 4)
-        tuft = top_e & (rng.random((H, W)) < 0.45)
-        img[tuft] = np.array(G3.GR[1][2]) if not night else np.array(R.MAT[11][1])
-    # foam along every shore
-    shore = wm & (shift(land, 0, 1) | shift(land, 0, -1) | shift(land, -1, 0) | shift(land, 1, 0))
-    img[shore & (rng.random((H, W)) < 0.85)] = FOAM if not night else pal[6]
-    # banks: earth and stone where land stands just north of the water, a wet dark line at the waterline
-    bank = np.zeros_like(wm)
-    for d in range(1, 6):
-        bank |= wm & shift(land & ~k, d, 0)
-    if bank.any():
-        bpal = np.array(BANK if not night else ROCK_N[:5])
-        from_land = np.zeros((H, W), int)
-        cur = bank & shift(land, 1, 0); acc = cur.copy()
-        for d in range(1, 6):
-            cur = shift(cur, 1, 0) & bank & ~acc
-            from_land[cur] = d; acc |= cur
-        b = np.clip(3 - from_land // 2, 1, 4)
-        bcol = bpal[b].copy()
-        stones = (rng_noise((H, W), 4, seed + 65) > 0.62)
-        spal = np.array(STONE_B if not night else ROCK_N[1:5])
-        bcol[stones] = spal[np.clip(3 - from_land[stones] // 2, 0, 3)]
-        bcol[(from_land == 0)] = bpal[4]
-        roots = ((xx + yy * 3) % 11 == 0) & (from_land >= 1) & (from_land <= 3)
-        bcol[roots] = bpal[1]
-        img[bank] = bcol[bank]
-        wet = wm & ~bank & shift(bank, 1, 0)
-        img[wet] = bpal[0]
-        shade = wm & ~bank & ~wet & (shift(bank, 2, 0) | shift(bank, 3, 0))
-        img[shade] = (img[shade] * 0.8).astype(np.uint8)
 
 
 def _reeds(img, cls, seed, night):
@@ -567,7 +465,7 @@ def _hill(img, cls, hills, face, seed, skip=None):
     H, W = hm.shape
     rng = np.random.default_rng(seed + 81)
     rock = skip[y0:y1, x0:x1] if skip is not None else np.zeros_like(hm)
-    p = [tuple(c) for c in G3.GR[1]]
+    p = [tuple(c) for c in GRASS[::2].tolist()]
     ext = np.array([(14, 36, 36), (22, 52, 44)] + p + [(198, 220, 124), (226, 236, 160)], np.int16)
     which, h = _facets(hm)
     jit = (rng_noise((H, W), 6, seed + 82) - 0.5) * 0.7 + (rng_noise((H, W), 19, seed + 83) - 0.5) * 0.5
@@ -654,7 +552,7 @@ def edges(img, cls, seed, night=False):
         ft = _cliff(img, cls, k, seed, night)
         _lip_and_vines(img, cls, k, ft, seed, night)
         _foot(img, cls, k, seed, night)
-    _water(img, cls, seed, night)
+    water(img, cls, seed, night)
     _reeds(img, cls, seed, night)
     return img
 

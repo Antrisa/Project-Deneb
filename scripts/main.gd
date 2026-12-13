@@ -350,6 +350,8 @@ var hud_toast: Label
 var toast_time := 0.0
 
 var area_nodes := {}               # area name -> area node (draws the tiles)
+var _canopy := ShaderMaterial.new()
+var _tree_canopy := ShaderMaterial.new()
 var area_tops := {}                # area name -> node drawn in front of characters (tops of tall objects)
 var tint: CanvasModulate           # colours the whole scene by time of day
 var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
@@ -1436,8 +1438,13 @@ func _ready() -> void:
 	actors.y_sort_enabled = true
 	add_child(actors)
 
+	_canopy.shader = preload("res://shaders/everlight_canopy.gdshader")
+	_tree_canopy.shader = _canopy.shader
+	_tree_canopy.set_shader_parameter("rooted", true)
 	for area_name in MapData.AREAS:
 		var top = AreaScript.new()
+		if area_name in EVERLIGHT_OUTDOORS:
+			top.material = _canopy
 		top.setup(MapData.AREAS[area_name], tiles_tex, true)
 		top.visible = false
 		add_child(top)
@@ -2395,7 +2402,7 @@ func _light_color() -> Color:
 	elif current_area == "timber":
 		c = Color(0.9, 0.76, 0.7)           # Timber Reach: the sunset through the trees, a little further from the sun
 	elif _night_side(current_area):
-		c = Color(0.56, 0.6, 0.82)          # Nightfall Forest, its deep sectors and the Warden's Hollow: no sun
+		c = Color(0.68, 0.74, 0.94)        # Nightfall Forest, its deep sectors and the Warden's Hollow: no sun
 	elif current_area.begins_with("el_"):
 		c = Color(1.0, 0.9, 0.8)            # inside the villagers' houses: lamplight, and the dusk through the windows
 	return c
@@ -6682,6 +6689,8 @@ func _spawn_trees() -> void:
 		s.offset = Vector2(-fw / 2.0, -(s.texture.get_height() - 4.0))
 		s.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 16)
 		s.visible = area_name == current_area
+		if area_name in EVERLIGHT_OUTDOORS:
+			s.material = _tree_canopy
 		actors.add_child(s)
 		area_sprites.append([s, area_name])
 		var t := {"kind": "tree", "name": str(TREE_NAMES.get(kind, "Tree")),
@@ -10279,6 +10288,10 @@ func _process(delta: float) -> void:
 	_update_overhead()
 	_update_decor_ghost()
 	tint.color = _light_color()
+	if current_area in EVERLIGHT_OUTDOORS:
+		var focus: Vector2 = player.global_position if player.visible else Vector2(-1000,-1000)
+		_canopy.set_shader_parameter("feet", focus)
+		_tree_canopy.set_shader_parameter("feet", focus)
 	if twilight != null:
 		twilight.update(delta)
 	if not seasonal_props.is_empty():

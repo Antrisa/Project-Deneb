@@ -10,20 +10,27 @@ import ground_sd2 as G2
 import ground_sd3                            # 29 Nov: dense grass tufts, mottled dirt, pebbles
 import ground_sd4                            # 30 Nov: natural rock cliffs, readable water, banks and reeds
 import sprites as S
+import river
+import joinery
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 
 def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=(), night_path=None, edit=None,
-         hills=False, hill_avoid=(), hill_region=None, hill_clear=None):
-    g = R.clean_grid(name)
-    cls, tile = R.pixel_classes(name, g)
-    cls = G2.bumpy_edges(cls, seed)
+         hills=False, hill_avoid=(), hill_region=None, hill_clear=None, layout=None):
+    if layout is None:
+        g = R.clean_grid(name)
+        cls, tile = R.pixel_classes(name, g)
+    else:
+        g, cls = layout.terrain()
+    if not night:
+        cls = G2.bumpy_edges(cls, seed)
     if edit is not None:                       # changes to the plan made in code (3 Dec): edit(g, cls) in place
         edit(g, cls)
+    for a,b,c,d in stair_boxes:
+        cls[int(b*24):int(d*24), int(a*24):int(c*24)] = 16
     for (x0, y0, x1, y1) in bridge_boxes:
         sl = (slice(int(y0 * 24), int(y1 * 24)), slice(int(x0 * 24), int(x1 * 24)))
-        sub = cls[sl]; sub[sub == 7] = 14
-        sub[(sub != 14)] = 6
+        cls[sl] = 14  # a full span across the banks, including its two ends
     # 4 Dec, Zachary: "there is dirt under the bridge". The water used to stop at a bridge, so the painter drew a
     # bank (earth and a shoreline) along its underside. Now the water is painted on under the bridge (the bridge
     # counts as water for the ground and its edges), the planks go over it, and the bridge casts a shadow on the water.
@@ -49,8 +56,7 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
         nm = night_path(cls)
         img[nm] = (img[nm].astype(int) * np.array([0.72, 0.74, 0.86])).astype(np.uint8)
     img = R.edges(img, wcls, seed, night)
-    img = R.falls(img, wcls, seed)
-    img = R.bridges(img, cls)
+    img = river.falls(img, wcls, seed, night)
     under = np.zeros(cls.shape, bool)
     for k in range(1, 7):
         under |= np.roll(deck, k, axis=0)
@@ -59,13 +65,13 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     under &= (cls == 7)
     img[under] = (img[under].astype(np.float32) * np.array([0.6, 0.62, 0.7])).astype(np.uint8)
     ground_sd4.HILLS = False
-    img = R.stairs(img, stair_boxes)
+    joinery.crossings(img, cls, stair_boxes, night)
     canvas = Image.fromarray(img).convert('RGBA')
     global LAST_CLS
     LAST_CLS = cls
     clear = np.zeros(cls.shape, bool)
     for (x0, y0, x1, y1) in keep_clear:
-        clear[int(y0 * 24):int(y1 * 24), int(x0 * 24):int(x1 * 24)] = True
+        clear[max(0, int(y0 * 24)):int(y1 * 24), max(0, int(x0 * 24)):int(x1 * 24)] = True
     return g, cls, canvas, clear
 
 def _decks(cls, stair_boxes=()):
@@ -135,14 +141,16 @@ def ground_detail(canvas, cls, seed, night=False, clear=None):
         R.decals(canvas, cls, [11], 1 / 2600, [S.tuft((90, 200, 190), (40, 90, 100))], seed + 1, clear)
     else:
         stamps = [S.tuft((150, 190, 88), (70, 116, 52)), S.tuft((128, 172, 76), (64, 108, 48))]
-        R.decals(canvas, cls, [1, 2, 3, 4, 5], 1 / 160, stamps, seed, clear)
+        R.decals(canvas, cls, [1, 2, 3, 4, 5], 1 / 235, stamps, seed, clear)
         fl = [S.flower(c) for c in ((236, 120, 120), (250, 220, 120), (240, 240, 250), (190, 140, 230))]
         R.decals(canvas, cls, [1, 2, 3, 4], 1 / 3200, fl, seed + 1, clear)
     # pebbles on paths
     peb = S.new(4, 3)
     from PIL import ImageDraw
-    d = ImageDraw.Draw(peb); d.rectangle([0, 0, 2, 1], fill=(206, 170, 120)); d.rectangle([1, 2, 3, 2], fill=(120, 84, 56))
-    R.decals(canvas, cls, [6], 1 / 500, [peb], seed + 2, clear)
+    d = ImageDraw.Draw(peb)
+    d.rectangle([0, 0, 2, 1], fill=(135, 130, 164) if night else (206, 170, 120))
+    d.rectangle([1, 2, 3, 2], fill=(53, 46, 80) if night else (120, 84, 56))
+    R.decals(canvas, cls, [6], 1 / 1050, [peb], seed + 2, clear)
 
 ROCK = ((70, 68, 74), (104, 100, 104), (140, 136, 134), (176, 170, 164))
 NROCK = ((40, 42, 58), (62, 64, 84), (88, 90, 110), (120, 122, 142))
@@ -154,15 +162,12 @@ def props(layer, cls, seed, night=False, clear=None, grass=(1, 2, 3, 4)):
         R.scatter(layer, cls, [11, 12], 0.05, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), NROCK), seed, clear)
         R.scatter(layer, cls, [11], 0.05, lambda r: S.fern(dict(base=(40, 80, 92), mid=(30, 62, 76), light=(64, 116, 122)), r.random()), seed + 1, clear)
         R.scatter(layer, cls, [11], 0.025, lambda r: S.mushroom_glow(r.random()), seed + 2, clear)
-        import leafy as LF
-        R.scatter(layer, cls, [11], 0.03, lambda r: LF.bush(r.randint(24, 36), r.randint(18, 26), LF.NIGHT, r.randrange(999), r.choice((None, 'blossom')), ((200, 150, 255), (120, 70, 200), (240, 220, 255))), seed + 8, clear)
         R.scatter(layer, cls, [11, 12], 0.012, lambda r: S.crystal(r.randint(12, 22), seed=r.random()), seed + 3, clear)
     else:
         R.scatter(layer, cls, list(grass), 0.02, lambda r: S.rock(r.randint(10, 18), r.randint(7, 12), ROCK, r.random()), seed, clear)
-        import leafy as LF                         # 29 Nov: leaf-by-leaf bushes and flower clumps
-        R.scatter(layer, cls, list(grass), 0.03, lambda r: LF.bush(r.randint(26, 40), r.randint(20, 28), r.choice((LF.DUSK, LF.DUSK, LF.TEAL)), r.randrange(999), r.choice((None, None, 'berries', 'blossom'))), seed + 1, clear)
-        R.scatter(layer, cls, list(grass), 0.05, lambda r: LF.flowers(r.randrange(999)), seed + 7, clear)
-        R.scatter(layer, cls, list(grass), 0.04, lambda r: S.fern(BUSH, r.random()), seed + 2, clear)
+        from settlers import sprite
+        R.scatter(layer, cls, list(grass), 0.025, lambda r: sprite(r.choice(('daisies','bells'))), seed + 7, clear)
+        R.scatter(layer, cls, list(grass), 0.024, lambda r: S.fern(BUSH, r.random()), seed + 2, clear)
     R.scatter(layer, cls, [9], 0.05, lambda r: S.rock(r.randint(12, 26), r.randint(8, 16), ROCK, r.random()), seed + 5)
 
 LAST_CLS = None
@@ -192,6 +197,12 @@ def walk_grid(cls, plan_grid):
                 pick = 8
             else:
                 pick = max(walk)[1] if nwalk * 2 >= sub.size else max(solid)[1]
+            # Godot's _feet is at (8, 12) world px, i.e. (12, 18)
+            # in the painting. A curved bank can leave the tile centre
+            # dry but put both boots in the river or over the chasm.
+            foot = cls[ty * 24 + 18, tx * 24 + 12]
+            if int(pick) in R.WALK and int(foot) in (7, 8, 13, 15):
+                pick = foot
             row.append(R.INV.get(int(pick), plan_grid[ty][tx]))
         out.append(row)
     return out
@@ -201,6 +212,9 @@ def save(canvas, name, tile_grid, layer=None):
     import os
     os.makedirs(OUT, exist_ok=True)
     canvas.convert('RGB').save(OUT + name + '.png', optimize=True)
+    if name in ('everlight_falls', 'upper_lake', 'timber_reach', 'nightfall_seams'):
+        mask = river.current_mask(canvas, LAST_CLS, village=name=='everlight_falls')
+        mask.save(OUT + name + '_water.png', optimize=True)
     if layer is not None and getattr(layer, 'top', None) is not None:
         layer.top.save(OUT + name + '_top.png', optimize=True)
     if LAST_CLS is not None:
