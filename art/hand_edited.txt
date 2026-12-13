@@ -4616,3 +4616,13 @@ lunar/anim/sensor_panel.png
 lunar/anim/spectrometer.png
 lunar/anim/steam_vent.png
 lunar/plankton_vat.png
+
+# Echo Landing round 3, 124-127
+lunar/anim/suit_locker_broken.png
+lunar/anim/tape_archive.png
+lunar/anim/terminal.png
+lunar/anim/terminal_n.png
+lunar/anim/test_rig.png
+lunar/anim/treadmill.png
+lunar/anim/wall_screen.png
+lunar/anim/washer.png
