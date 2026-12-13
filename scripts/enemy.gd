@@ -125,6 +125,10 @@ func reset() -> void:
 	alive = true
 	hp = int(_info["hp"])
 	position = home
+	_walked = 0.0
+	_anim = 0.0
+	offset = _base_offset
+	frame_coords = Vector2i(_dir, 0)
 	_aggro = false
 	_vel = Vector2.ZERO
 	modulate = Color.WHITE
@@ -206,18 +210,24 @@ func tick(delta: float) -> void:
 				_wander = Vector2.from_angle(randf() * TAU) * speed * 0.5
 		move = _wander
 
+	var previous := position
 	if _host_time > 0.0:
 		# co-op guest: go where the host has it, not where this game would send it
 		_host_time -= delta
 		var gap: Vector2 = _host_at - position
 		if gap.length() > 96.0:
 			position = _host_at
+			previous = position   # a network correction is not a stride
 			move = Vector2.ZERO
 		else:
 			move = gap.normalized() * minf(maxf(speed, gap.length() * 8.0), gap.length() / maxf(delta, 0.001))
 			position += move * delta
 	else:
 		_step(move * delta)
+	# A wall can cancel one or both axes. Footfalls and the facing of a
+	# sliding creature follow the distance actually travelled.
+	if not _fly and delta > 0.0:
+		move = (position - previous) / delta
 	if VOICES.has(kind):
 		var sees: bool = dist < sight
 		_voice_wait -= delta
@@ -251,7 +261,7 @@ func tick(delta: float) -> void:
 			_dir = 2 if move.x < 0.0 else 3
 		else:
 			_dir = 1 if move.y < 0.0 else 0
-		_walked += move.length() * delta
+		_walked += position.distance_to(previous)
 		frame_coords = Vector2i(_dir, WalkCycle.pose(WalkCycle.phase(_walked), 5))
 	else:
 		frame_coords = Vector2i(_dir, 0)

@@ -1235,3 +1235,24 @@ wreck.png
 # Echo Landing round 3, 117-118
 prologue/rock_fg_a.png
 prologue/rock_fg_b.png
+
+# Echo Landing round 3, 112-115
+enemy_bug.png
+enemy_cinder_hound.png
+enemy_echo_bat.png
+enemy_ember_swarm.png
+enemy_glass_beetle.png
+enemy_gloamhound.png
+enemy_hollow_stalker.png
+enemy_lens_drone.png
+enemy_lizard.png
+enemy_mirage.png
+enemy_sentinel.png
+enemy_shade_crawler.png
+enemy_shard_mite.png
+enemy_slag_spitter.png
+enemy_spore_crawler.png
+enemy_sun_skimmer.png
+enemy_vent_crab.png
+story/bug_march.png
+story/crawler_march.png
