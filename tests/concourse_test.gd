@@ -2,7 +2,27 @@ extends SceneTree
 const Map = preload("res://scripts/map_data.gd")
 func _initialize() -> void:
 	call_deferred("run")
+
+func _check_porch_paving() -> void:
+	# The spoke's edge used to wipe every porch to a single brown colour.
+	var floor_image: Image = load("res://art/lunar/floor_main.png").get_image()
+	var steps := {"N": Vector2i.UP, "S": Vector2i.DOWN, "W": Vector2i.LEFT, "E": Vector2i.RIGHT}
+	var checked := 0
+	for e in Map.ENTRANCES:
+		if e[0] != "main" or Map.AREAS.main.floor[e[2]][e[1]] != "p":
+			continue
+		var tile: Vector2i = Vector2i(e[1], e[2]) + steps[e[6]] * 2
+		var colours := {}
+		for y in 24:
+			for x in 24:
+				colours[floor_image.get_pixelv(tile * 24 + Vector2i(x, y))] = true
+		assert(colours.size() > 1, "Missing porch paving outside " + str(e[7]))
+		checked += 1
+	assert(checked > 0)
+	print("Checked tiled porches at ", checked, " concourse doors.")
+
 func run() -> void:
+	_check_porch_paving()
 	assert(Map.CONCOURSE_FRONTS.size()==18)
 	var scene = load("res://main.tscn").instantiate()
 	root.add_child(scene)

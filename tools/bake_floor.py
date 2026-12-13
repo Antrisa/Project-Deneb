@@ -264,7 +264,9 @@ def bake(rows, art_dir, style="new", strip=128):
             seed = noise_at(Xn // span, Yn // span)
             variant = (seed >= 75).astype(int) + (seed >= 88)
             color = tiles[kind, variant, Yn % span, Xn % span].astype(np.float32) / 255.0
-        edge_band = on_route & (route > 36) & (octr >= 170) & ~(fore > 0)
+        # A porch inherits the paving, but it can be many tiles from a spoke.
+        # A distance to the spoke cannot describe the porch's outside edge.
+        edge_band = on_route & (route > 36) & (octr >= 170) & ~(fore > 0) & ~porch
         color = np.where(edge_band[..., None], np.where((route > 38)[..., None], hexc("a99579"), hexc("f1dfbc")), color)
         b = (wp > 0.39) & (wp < 0.61) & (route > 44)
         color = np.where(b[..., None], np.where((pocket < 0.49)[..., None], hexc("928d7a"), hexc("e6d6b6")), color)
