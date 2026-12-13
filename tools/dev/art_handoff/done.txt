@@ -1346,3 +1346,17 @@ lunar/anim/front_furn_1.png
 lunar/anim/front_furn_2.png
 lunar/anim/front_library_1.png
 lunar/anim/front_library_2.png
+
+# Echo Landing round 3, 119-122
+lunar/anim/banner_pole.png
+lunar/anim/front_medbay_1.png
+lunar/anim/front_medbay_2.png
+lunar/anim/front_mess_1.png
+lunar/anim/front_mess_2.png
+lunar/anim/front_weaver_1.png
+lunar/anim/front_weaver_2.png
+lunar/anim/hologame.png
+lunar/anim/holy_banner.png
+lunar/anim/hopper.png
+lunar/anim/lab_door.png
+lunar/anim/mag_clamp.png
