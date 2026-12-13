@@ -3504,17 +3504,29 @@ func _target_point(t: Dictionary, from: Vector2) -> Vector2:
 func _nearest_thing():
 	var best = null
 	var best_d := 99999.0
+	var keeper = null
+	var keeper_d := INF
 	var ppos: Vector2 = player.position
 	var from: Vector2 = ppos + Vector2(0, -4)
+	var facing: Vector2 = player.facing()
 	for t in things:
 		if not _usable(t):
 			continue
 		var pos := _target_point(t, from)
 		var radius: float = t["radius"]
 		var d: float = from.distance_to(pos)
-		if d <= radius and d < best_d:
+		if d > radius:
+			continue
+		if d < best_d:
 			best = t
 			best_d = d
+		if t.kind == "person" and d < keeper_d and facing.dot((pos - from).normalized()) >= 0.8 and _in_shop(str(t.who)):
+			keeper = t
+			keeper_d = d
+	# At the bar the stools behind you are closer than Rusk across the
+	# counter. Face the keeper to trade or turn back to take the seat.
+	if keeper != null and best.kind == "seat" and facing.dot(_target_point(best, from) - from) <= 0:
+		return keeper
 	return best
 
 
