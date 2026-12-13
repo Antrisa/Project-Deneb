@@ -4089,3 +4089,60 @@ lunar/hotel/warm_deck_mix.png
 lunar/lounge_sky/frame.png
 lunar/hotel/exposed_steel_mix.png
 lunar/hotel/fountain_ripples.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/promenade/fountain_walk.png
+lunar/promenade/fountain_walk_grip.png
+lunar/promenade/fountain_walk_plate.png
+lunar/promenade/games_slab.png
+lunar/promenade/games_slab_course_marks.png
+lunar/promenade/games_slab_pegs.png
+lunar/promenade/ring_sage.png
+lunar/promenade/ring_sage_brass_dash.png
+lunar/promenade/ring_sage_replacement.png
+lunar/residential/bath_ceramic_mix.png
+lunar/residential/red_carpet_mix.png
+lunar/residential/slate_deck_mix.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+mess_hall/door_interior.png
+mess_hall/service_shuttle.png
+museum/bone_dice.png
+museum/bone_star_map.png
+museum/captain_log.png
+museum/captain_signet.png
+museum/convoy_charm.png
+museum/crawler_fossil.png
+museum/duellist_bell.png
+museum/garden_seeds.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+museum/glass_shard.png
+museum/gold_tooth.png
+museum/hull_plate.png
+museum/mineral_anorthosite.png
+museum/mineral_armalcolite.png
+museum/mineral_basalt_glass.png
+museum/mineral_crater_garnet.png
+museum/mineral_dawn_opal.png
+museum/mineral_fire_opal.png
+museum/mineral_gloam_pearl.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+museum/mineral_ilmenite.png
+museum/mineral_lunar_agate.png
+museum/mineral_moon_olivine.png
+museum/mineral_moon_opal.png
+museum/mineral_orange_glass.png
+museum/mineral_quartz.png
+museum/mineral_regolith_jasper.png
+museum/mineral_selenite_rose.png
+museum/mineral_spinel.png
+museum/mineral_sun_garnet.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+museum/mineral_sunstone.png
+museum/mineral_thermal_quartz.png
+museum/mineral_tranquillityite.png
+museum/mineral_void_sapphire.png
+museum/pilgrim_bell.png
+museum/pirate_cutlass.png
+museum/prayer_bell.png
+museum/rabble_flag.png
+museum/signal_codebook.png
+museum/star_compass.png
