@@ -1388,3 +1388,11 @@ lunar/anim/test_rig.png
 lunar/anim/treadmill.png
 lunar/anim/wall_screen.png
 lunar/anim/washer.png
+
+# Echo Landing round 3, 127-127
+lunar/anim/furnace.png
+lunar/anim/launch_console.png
+lunar/anim/ore_crusher.png
+lunar/anim/pump.png
+lunar/anim/slag_bin.png
+lunar/anim/sorting_machine.png
