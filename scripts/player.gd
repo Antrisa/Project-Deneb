@@ -46,6 +46,7 @@ var _tool_time := 0.0
 # Tool textures have their grip at the centre. Each pose supplies a native hand position.
 var _held: Sprite2D
 var _held_kind := ""
+var _gather_only := false
 var _held_time := 0.0
 var _held_facing := 0
 var _held_length := 0.42
@@ -410,9 +411,10 @@ func tool_action(tool_id: String, kind: String, beam_to: Vector2 = Vector2.INF) 
 	return true
 
 
-func show_pickup(picture: Texture2D) -> void:
+func show_pickup(picture: Texture2D, gather_only := false) -> void:
 	if picture != null:
-		_start_held(picture, "pickup", 0.62)
+		_gather_only = gather_only
+		_start_held(picture, "pickup", 0.29 if gather_only else 0.62)
 
 
 # Send the release with the pickup actions. Position packets arrive less
@@ -464,7 +466,11 @@ func _chop_frame() -> int:
 func _held_pose() -> int:
 	if _held_kind == "chop":
 		return CHOP_POSES[_chop_frame()]
-	return Poses.tool_row(_held_kind, 1.0 - _held_time / _held_length, _action_body.vframes if _action_body.texture != null else 0)
+	var progress := 1.0 - _held_time / _held_length
+	if _held_kind == "pickup" and _gather_only:
+		# Reach and gather only. Every harvested item has its own flight.
+		progress *= 0.42
+	return Poses.tool_row(_held_kind, progress, _action_body.vframes if _action_body.texture != null else 0)
 
 
 func _animate_held() -> void:

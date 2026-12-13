@@ -73,7 +73,7 @@ const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons
 # What a guest whose kept hangar is older than these starts with, rather than a copy of the host's.
 const SHIP_FRESH := {"weapon_stock": [], "space_quests": {}, "space_quests_done": [], "ship_power": {}, "drone_stock": [], "ship_drones": {}}
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
-	"put_away_pickup", "splash", "set_overhead", "aim_blaster"]
+	"put_away_pickup", "scatter", "splash", "set_overhead", "aim_blaster"]
 
 signal status(text: String)
 
@@ -663,7 +663,9 @@ func _my_block() -> Dictionary:
 		own[what] = world.get(what)
 	own["own_flags"] = world.own_flags()         # the perks and keepsakes residents have given you
 	world.me.own = own
-	return world.me.to_dict()
+	var block: Dictionary = world.me.to_dict()
+	block["items"] = world.harvest_drops.saved_pack(block.items)
+	return block
 
 
 # ---------------------------------------------------------------- bedtime

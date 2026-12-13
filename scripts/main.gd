@@ -361,6 +361,8 @@ var skill_xp: Dictionary = {}      # skill id -> experience (scripts/skill_data.
 var skill_perks: Dictionary = {}   # skill id -> [level-5 perk, level-10 perk] chosen (saved under skills/perks; 30 Nov)
 var gift_known: Dictionary = {}    # who -> {"love": [item ids you've seen them love], ...} (saved under gifts/known)
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
+const HarvestDrops = preload("res://scripts/harvest_drops.gd")
+var harvest_drops: HarvestDrops
 var top_fx: Node2D                 # animated overlays over the characters (screens)
 var anim: Array = []               # [sprite, area name, frames per second, starting frame]
 var holos: Array = []              # Sara's hologram sprites (they flicker)
@@ -1171,6 +1173,12 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 	var fig = ps.avatar
 	if fig == null:
 		return
+	if what == "scatter":
+		if args.size() == 5 and args[0] == current_area and args[4] == day and _with_me(ps) \
+				and args[1] is Vector2 and args[1].is_finite() and args[2] is Vector2 and args[2].is_finite() \
+				and args[3] is Dictionary and args[3].size() <= 4:
+			harvest_drops.scatter(self, args[1], args[2], args[3], ps.id)
+		return
 	fig._dir = clampi(dir, 0, 3)
 	match what:
 		"eat":
@@ -1180,7 +1188,7 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 		"aim_blaster":
 			fig.aim_blaster(args[0], int(args[1]))
 		"pickup":
-			fig.show_pickup(_held_item_picture(str(args[0])))
+			fig.show_pickup(_held_item_picture(str(args[0])), args.size() > 1 and bool(args[1]))
 		"set_overhead":
 			var held := str(args[0])
 			fig.set_overhead(held, _held_item_picture(held) if held != "" and ItemData.ITEMS.has(held) else null)
@@ -1437,6 +1445,9 @@ func _ready() -> void:
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
+	harvest_drops = HarvestDrops.new()
+	harvest_drops.y_sort_enabled = true
+	actors.add_child(harvest_drops)
 
 	_canopy.shader = preload("res://shaders/everlight_canopy.gdshader")
 	_tree_canopy.shader = _canopy.shader
@@ -2214,6 +2225,8 @@ func _player_tile() -> Vector2i:
 
 
 func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
+	if current_area != area_name:
+		harvest_drops.collect_remaining(self)
 	if seated: _stand_from_seat()
 	if fishing != null and fishing.active():
 		fishing.stop()
@@ -7031,7 +7044,6 @@ func apply_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int
 	_tree_sound(hitter, "tree_fall", randf_range(0.95, 1.05))
 	if not mine:
 		return
-	var t: Dictionary = e["thing"]
 	var kind: String = str(e["kind"])
 	var wood_item: String = str(TREE_WOOD.get(kind, "hardwood"))
 	var wood: int = randi_range(3, 5) + (1 if _skill_extra("foraging") else 0)
@@ -7042,18 +7054,24 @@ func apply_tree_hit(index: int, hits: int, need: int, away: Vector2, hitter: int
 			_toast("Corvin would want to see this wood. He might draw up plans for it.")
 	if has_perk("forester"):
 		wood = int(ceil(wood * 1.25))
-	_give(wood_item, wood)
-	add_skill_xp("foraging", SkillData.XP["tree"])
-	var got: Array = ["+%d %s" % [wood, _item_name(wood_item)]]
+	var rewards := {wood_item: wood}
 	if randf() < 0.5:
-		_give("resin", 1)
-		got.append("+1 %s" % _item_name("resin"))
+		rewards["resin"] = 1
 	var sapling: String = str(TREE_SAPLINGS.get(kind, ""))
 	if sapling != "" and randf() < TREE_SAPLING_CHANCE:
-		_give(sapling, 1)
-		got.append("+1 %s" % _item_name(sapling))
-	_pop_item(wood_item, Vector2(t["pos"]) + Vector2(0, -12))
-	_toast("  ".join(got))
+		rewards[sapling] = 1
+	# A remote hit confirmation can arrive after the hitter walked out.
+	if current_area == e.area:
+		_scatter_harvest(_feet(e.tile), away, rewards)
+	else:
+		for item in rewards:
+			_give(item, rewards[item])
+	add_skill_xp("foraging", SkillData.XP["tree"])
+
+
+func _scatter_harvest(at: Vector2, away: Vector2, rewards: Dictionary) -> void:
+	harvest_drops.scatter(self, at, away, rewards)
+	player_did("scatter", [current_area, at, away, rewards, day], int(player._dir))
 
 
 # The result reaches each peer once. Use the game's normal distance falloff for a partner's axe.
@@ -10471,6 +10489,7 @@ func _process(delta: float) -> void:
 		g.modulate.a = glow_a
 	_animate()
 	_update_pops(delta)
+	harvest_drops.tick(self, delta, not (paused or travelling or garden_busy or me.sleeping))
 	_animate_props()
 	rusk_wall_signs.refresh(self)
 	_crystals_tick()
@@ -10702,6 +10721,7 @@ func _money(amount: int, source: String) -> void:
 # The day is over (you slept, or passed out): show the recap, then start tomorrow.
 # Into bed. In co-op the day ends once both players are in bed (scripts/net.gd).
 func _try_sleep() -> void:
+	harvest_drops.collect_remaining(self)
 	if link != null and link.together():
 		link.going_to_bed()
 	else:
@@ -10712,6 +10732,7 @@ func _end_day() -> void:
 	if link != null and link.is_guest():
 		return                         # the host ends the day and sends the morning
 	sfx("sleep")
+	harvest_drops.collect_remaining(self)
 	_collect_shipping()
 	hotel.night_pay()                  # Friday to Sunday nights: the hotel's guests pay (scripts/hotel.gd)
 	var lines: Array = []
@@ -11739,7 +11760,7 @@ func _save_game() -> void:
 	cfg.set_value("game", "day", day)
 	cfg.set_value("game", "credits", credits)
 	cfg.set_value("game", "repair_stage", repair_stage)
-	cfg.set_value("game", "items", items)
+	cfg.set_value("game", "items", harvest_drops.saved_pack(items))
 	cfg.set_value("game", "slots", slots)
 	cfg.set_value("game", "selected", selected)
 	cfg.set_value("game", "weapon", weapon)
@@ -13761,23 +13782,28 @@ func _try_harvest() -> bool:
 		_toast("Not ready yet: %d more watered day%s" % [int(c["days"]) - int(t["age"]), "" if int(c["days"]) - int(t["age"]) == 1 else "s"])
 		return true
 	var got: String = str(c["item"])
-	player.face(Vector2(tile.x * TILE + 8, tile.y * TILE + 12))
+	var n := 2 if _skill_extra("farming") else 1
+	_last_quality_got = ItemData.with_quality(got, roll_quality(skill_level("farming")))
+	var rewards := {_last_quality_got: n}
+	if has_perk("seed_saver") and randf() < 0.25:
+		for sd in ItemData.ITEMS:
+			if str(ItemData.ITEMS[sd].get("crop", "")) == got:
+				rewards[sd] = 1
+				break
+	var multiple := n > 1 or rewards.size() > 1
+	player.face(_feet(tile))
 	if got == "moon_wheat":
 		story_flags["moon_wheat_harvested"] = true
 		player.tool_action("scythe", "scythe")
 	else:
-		player.show_pickup(_held_item_picture(got))
-		player_did("pickup", [got], int(player._dir))
-	var n := 2 if _skill_extra("farming") else 1
-	_last_quality_got = ItemData.with_quality(got, roll_quality(skill_level("farming")))    # silver and gold (10 Dec)
-	_give(_last_quality_got, n)
-	if has_perk("seed_saver") and randf() < 0.25:
-		for sd in ItemData.ITEMS:
-			if str(ItemData.ITEMS[sd].get("crop", "")) == got:
-				_give(str(sd), 1)        # Seed saver: a seed back
-				break
+		player.show_pickup(_held_item_picture(got), multiple)
+		player_did("pickup", [got, multiple], int(player._dir))
 	sfx("harvest")
-	_toast("+%d %s" % [n, _item_name(_last_quality_got)])
+	if multiple:
+		_scatter_harvest(_feet(tile), Vector2.ZERO, rewards)
+	else:
+		_give(_last_quality_got, 1)
+		_toast("+1 %s" % _item_name(_last_quality_got))
 	add_skill_xp("farming", SkillData.XP["harvest"])
 	if int(c["regrow"]) > 0:
 		t["age"] = int(c["days"]) - int(c["regrow"])   # fruits again after a few more watered days
