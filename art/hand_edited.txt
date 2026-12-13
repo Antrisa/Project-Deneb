@@ -4016,3 +4016,36 @@ lunar/lab_bench.png
 lunar/lesson_board.png
 lunar/library_shelf.png
 lunar/loom.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/manufacturing_hub.png
+lunar/med_bed.png
+lunar/med_cabinet.png
+lunar/med_scanner.png
+lunar/menu_board.png
+lunar/mess_table.png
+lunar/pellet_crates.png
+lunar/plastic_moulder.png
+lunar/potted_plant_steel.png
+lunar/precursor_cache.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/protein_synthesizer.png
+lunar/reading_table.png
+lunar/recycler.png
+lunar/robot_frame.png
+lunar/rock_chips.png
+lunar/schematic_table.png
+lunar/school_desk.png
+lunar/scrap_bin.png
+lunar/serving_counter.png
+lunar/sheeted_chair.png
+# ChatGPT art brought in by tools/dev/art_handoff/all_import.py
+lunar/side_counter.png
+lunar/silk_curtains.png
+lunar/sun_lamp.png
+lunar/sun_way.png
+lunar/sun_waystone.png
+lunar/supply_counter.png
+lunar/tiki_counter.png
+lunar/toy_rocket.png
+lunar/treasure_chest.png
+lunar/wallpapers.png
