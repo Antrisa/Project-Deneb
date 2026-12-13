@@ -29,7 +29,7 @@ Talk to him at work (outside his workshop door) for **Tobbin's furniture** (`scr
 | Potted plant | 50 | |
 | Small fern | 35 | |
 | Berry rug | 110 | |
-| Real wood plank | 60 | after his 4 (`tobbin_wood` in `shops.gd unlocked`); worth 40 at the crate |
+| Real wood plank | 70 | After his four-heart event (`tobbin_wood`). Ships for 40, or 60 with Woodworker. |
 
 ## His 8's reward
 

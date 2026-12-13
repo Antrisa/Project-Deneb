@@ -112,11 +112,13 @@ func first_wood(s) -> void:
 			if s.dialogue._choosing(): s.dialogue._option_at=0
 			s.dialogue.advance()
 		await process_frame
-	check(s._flag("tobbin_first_wood") and s.shops._price(WOOD)==60 and s.mail_due.get(POST)==8,"Tobbin unlocks the 60-scrip plank and posts his letter.")
+	var price: int = s.shops._price(WOOD)
+	check(s._flag("tobbin_first_wood") and price == 70, "First Real Wood unlocks Tobbin's 70-scrip plank.")
+	check(s.mail_due.get(POST) == 8, "Tobbin posts his letter for the next morning.")
 	var n: int=s._count(WOOD)
 	var cash: int=s.credits
 	s.shops._buy(WOOD,1)
-	check(s._count(WOOD)==n+1 and s.credits==cash-60,"Buying a plank uses the existing shop item.")
+	check(s._count(WOOD) == n + 1 and s.credits == cash - price, "Buying one plank charges the displayed price.")
 	s.day+=1
 	s._deliver_mail()
 	s.read_letter(POST)
