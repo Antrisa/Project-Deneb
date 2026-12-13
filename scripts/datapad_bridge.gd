@@ -211,6 +211,9 @@ func sync(modal: bool) -> void:
 	# Cutscenes play without the HUD, as in Stardew (24 Nov): just the scene and the talk box.
 	var scene_on: bool = (world.cutscene != null and world.cutscene.running) \
 			or (world.hotel_builder != null and world.hotel_builder.open)     # (and building the hotel, 30 Nov)
+	# Location and ship progress belong to the original HUD layer.
+	world.hud_zone.visible = not scene_on
+	world.hud_goal.visible = not scene_on
 	if bool(pad.hud_hidden) != scene_on:
 		pad.hud_hidden = scene_on
 		pad.refresh()
@@ -586,7 +589,6 @@ func _crew() -> Array:
 # the resident's own head from their walking sheet, festivals (scripts/festival_data.gd), and the day's goings-on
 # (scripts/station_calendar.gd events_for: visitors, days off, what's in the sky). < and > turn the seasons.
 const StationCalendar = preload("res://scripts/station_calendar.gd")
-const Festivals = preload("res://scripts/festival_data.gd")
 const NpcDataRef = preload("res://scripts/npc_data.gd")
 var _cal_season := 0          # the season shown: 0 Spring .. 3 Winter
 var _cal_year := 0            # the year shown, from 0
@@ -649,15 +651,18 @@ func _cal_fill() -> void:
 				var key: String = _head_icon(who)
 				if key != "":
 					heads.append(key)
-		var fest: String = Festivals.on_day(day)
+		var fest: String = world.festival_on(day)
 		var sky := false
-		for line in StationCalendar.events_for(day):
+		for line in StationCalendar.events_for(day, fest):
 			if str(line).begins_with("18:00"):
 				continue                          # the community dinner is every day
 			if str(line).ends_with("Observation Lounge") or str(line).ends_with("Shuttle Bay"):
 				sky = true
 			lines.append(str(line))
-		days[date] = {"heads": heads, "festival": fest != "", "sky": sky, "lines": lines}
+		var gold: bool = world.holidays.gold_pennant(fest)
+		if gold:
+			lines.append("You earned the gold pennant.")
+		days[date] = {"heads": heads, "festival": fest != "", "gold": gold, "sky": sky, "lines": lines}
 	pad.calendar = {
 		"season": season_name, "year": _cal_year + 1, "first": (start - 1) % 7, "length": length,
 		"today": (today - start + 1) if (today >= start and today < start + length) else 0, "days": days,

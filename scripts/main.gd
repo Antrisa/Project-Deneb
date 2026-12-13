@@ -94,6 +94,8 @@ var _blaster_armed := false        # the fire button went down on a shot, and is
 var leech_kills := 0               # creatures beaten while wearing the Leech ring
 var tide_pools: Array = []         # floor 45's pools on the floor you're on: {"at", "sprite"}
 const FestivalData = preload("res://scripts/festival_data.gd")   # Landing Day and the festivals to come (29 Nov)
+var holidays := preload("res://scripts/holiday_play.gd").new(self)
+var _fest_setup_seen := -1
 const TidelightVisits = preload("res://scripts/tidelight_visits.gd")   # residents' days out at Everlight (11 Dec)
 var fest_state := ""               # today's festival: "" (not yet), "on" (you're at it), "over" (done or left), "missed"
 var fest_pot := ""                 # what you put in Landing Day's pot today ("" nothing yet)
@@ -2631,7 +2633,12 @@ func _snap_residents() -> void:
 		r.snap(minutes)
 	_festival_people()
 	if hotel != null and hotel.people != null:
-		hotel.people.refresh()           # the hotel's guests, at their stops for the time (30 Nov)
+		# Their regular dining and lounge stops can coincide with a
+		# guest of honour. Keep bookings, pause only the walking extras.
+		if fest_state == "on":
+			hotel.people.clear()
+		else:
+			hotel.people.refresh()
 
 
 # A resident's day: their usual one (MapData.SCHEDULES), or the last of their MapData.SCHEDULE_DAYS that fits
@@ -2649,7 +2656,7 @@ func _day_schedule(who: String) -> Array:
 # Station residents at Everlight Falls today (11 Dec, Z: Ginger Island-style days off): some of those with the
 # day off, once the Warden has gone home, never on a festival day (TidelightVisits.visitors).
 func tidelight_visitors() -> Array:
-	if not _flag(TidelightVisits.FLAG) or FestivalData.on_day(day) != "":
+	if not _flag(TidelightVisits.FLAG) or festival_today() != "":
 		return []
 	return TidelightVisits.visitors(day, Callable(self, "_can_visit_tidelight"))
 
@@ -3084,10 +3091,10 @@ func _morning_news() -> void:
 		match day - ana_found_day:
 			1: news = "S.A.R.A.: Ana is awake in the Medbay. Garrick has posted himself by the door."
 			3: news = "S.A.R.A.: Ana has moved into East Home 3. Garrick is not happy about it."
-	if news == "" and not _fest().is_empty():
-		news = str(_fest()["news"])
 	if news != "":
 		_toast(news)
+	if not _fest().is_empty():
+		_toast(str(_fest()["news"]))
 
 
 # S.A.R.A.'s 8, Concierge: talk to her at any of her pads and she sends you to another (the datapad's Shop page
@@ -3833,7 +3840,9 @@ func _interact(t: Dictionary) -> void:
 		hotel.people.talk(int(t["guest"]))     # a hotel guest: how their stay is going (scripts/hotel_guests.gd)
 	elif kind == "person":
 		var sleeper = _resident_named(str(t["who"]))
-		if sleeper != null and sleeper._settled and sleeper._act == "sleep":
+		if _at_festival_with(str(t["who"])):
+			_talk(t["who"]) # A food entry stays in hand when talking to a judge.
+		elif sleeper != null and sleeper._settled and sleeper._act == "sleep":
 			_toast("%s is asleep." % t["who"])
 		elif not _try_gift(str(t["who"])):
 			var name_of_spouse := str(t["who"])
@@ -4016,6 +4025,12 @@ func _talk(who: String) -> void:
 			_give("ration", 1)
 			_toast("Jasper  +%d friendship, and he hands you a ration pack" % TALK_POINTS)
 
+	if _at_festival_with(who):
+		if not st["met"]:
+			st["met"] = true
+			st["intro_due"] = true
+		_festival_talk(who)
+		return
 	if not st["met"]:
 		st["met"] = true
 		# The first-meeting lines are spoken at work ("This is my bar", "Welcome to the library"). Met
@@ -4455,6 +4470,11 @@ func _after_debug_boarding(_result: String, _hull_left: int) -> void:
 
 
 func _launch_console() -> void:
+	if fest_state == "on":
+		# The tourney occupies the launch pad. A flight normally ends
+		# the day, so don't let it skip the closing or trap the clock.
+		_toast("Launch control is reserved for %s. Speak to %s to finish." % [_fest().name, _fest().host])
+		return
 	if repair_stage < REPAIRS.size():
 		_say("Launch control", ["The launch doors won't open for a ship that can't fly.", "Tikka is still repairing yours."])
 	elif ship_hull <= 0:
@@ -9722,9 +9742,12 @@ func _debug_flat_works() -> void:
 # repaired the hot springs, so the plankton recipes are learnt and Merrow's letter comes in the morning.
 func _debug_next_festival() -> void:
 	for d in range(day + 1, day + 400):
-		var id: String = FestivalData.on_day(d)
+		var id: String = festival_on(d)
 		if id != "":
 			day = d - 1
+			var invitation: String = str(FestivalData.FESTIVALS[id].get("invite", ""))
+			if invitation != "":
+				send_mail(invitation, 1, true)
 			_toast("Debug: sleeping through to %s" % str(FestivalData.FESTIVALS[id]["name"]))
 			_end_day()
 			return
@@ -10874,6 +10897,8 @@ func talked_today_count() -> int:
 # the second as the objective (scripts/datapad_bridge.gd _jobs), so the second line is the next step, kept short.
 func journal() -> Array:
 	var out: Array = []
+	if fest_state == "on" and _fest().has("activity"):
+		out.append([_fest().name, [holidays.progress(), "Talk to %s to finish." % _fest().host], false])
 	out.append_array(_story_journal())
 	out.append_array(_space_journal())
 	# getting off the moon
@@ -11047,6 +11072,7 @@ func _bundles_finished(cid: String) -> int:
 
 
 func _next_day() -> void:
+	story_flags.erase("holiday_done_%d" % day)
 	_grow_crops()
 	day += 1
 	# Loose fruit and timber last until morning, including on other maps.
@@ -11060,6 +11086,8 @@ func _next_day() -> void:
 	_festival_dress(false)
 	fest_state = ""
 	fest_pot = ""
+	_fest_main_due = ""
+	holidays.clear()
 	_run_sprinklers()
 	_spouse_morning()
 	player.set_carrying(false)
@@ -11143,11 +11171,19 @@ func _next_day() -> void:
 
 # Today's festival, or {}.
 func _fest() -> Dictionary:
-	return FestivalData.FESTIVALS.get(FestivalData.on_day(day), {})
+	# A save made after a mid-day repair may reopen on the same morning.
+	if fest_state == "" and _flag("holiday_done_%d" % day):
+		return {}
+	return FestivalData.FESTIVALS.get(festival_today(), {})
+
+
+func festival_on(when: int) -> String:
+	var heated := station_fixed.has("ponds") or (when > day and station_due.has("ponds"))
+	return FestivalData.on_day(when, hotel != null and hotel.stage > 0, heated)
 
 
 func festival_today() -> String:
-	return FestivalData.on_day(day)
+	return festival_on(day)
 
 
 # The song while one's on and you're at it ("" otherwise): scripts/music_director.gd.
@@ -11161,13 +11197,16 @@ func festival_song() -> String:
 # Before it starts (and before you're too late for it): everyone is in its sector, setting up, out of sight.
 func _festival_setting_up() -> bool:
 	var f := _fest()
-	return not f.is_empty() and fest_state == "" and minutes < float(f["last_entry"])
+	if f.is_empty() or fest_state != "" or minutes >= float(f["last_entry"]):
+		return false
+	# Keep the transit sector and shops available during an evening event's day shift.
+	return minutes >= float(f["opens"]) - 90.0 if int(f["opens"]) >= 960 else true
 
 
 # The way into area_name is shut: its festival is today and hasn't opened yet.
 func _festival_closed(area_name: String) -> bool:
 	var f := _fest()
-	return not f.is_empty() and fest_state == "" and str(f["area"]) == area_name and minutes < float(f["opens"])
+	return _festival_setting_up() and str(f["area"]) == area_name and minutes < float(f["opens"])
 
 
 func _festival_turned_back() -> void:
@@ -11212,6 +11251,12 @@ func _step_off_pad(tile: Vector2i) -> void:
 # Each frame: still not there by the last entry, so it goes on without you and everyone goes back to their day.
 func _festival_tick() -> void:
 	var f := _fest()
+	if _festival_setting_up() and day != _fest_setup_seen:
+		_fest_setup_seen = day
+		if int(f["opens"]) >= 960:
+			_snap_residents()
+			if minutes < float(f["opens"]):
+				_festival_turned_back()
 	if not f.is_empty() and fest_state == "" and minutes >= float(f["last_entry"]):
 		fest_state = "missed"
 		_snap_residents()
@@ -11228,6 +11273,7 @@ func _festival_start() -> void:
 	var f := _fest()
 	fest_state = "on"
 	fest_pot = ""
+	holidays.begin(f)
 	sfx("fest_open")
 	_festival_dress(true)
 	_snap_residents()
@@ -11246,7 +11292,13 @@ func _festival_people() -> void:
 		return
 	var spots: Dictionary = f["spots"]
 	for r in residents:
-		if r.away or not spots.has(r.who):
+		if r.away:
+			continue
+		if not spots.has(r.who):
+			# A normal supper shift must not cover a seated holiday guest.
+			if fest_state == "on" and r.area == str(f.area):
+				r.away = true
+				r.snap(minutes)
 			continue
 		if fest_state == "on":
 			var sp: Array = spots[r.who]
@@ -11295,9 +11347,17 @@ func _festival_dress(on: bool) -> void:
 			th["picture"] = sprite
 			things.append(th)
 		_fest_nodes.append([sprite, th, tiles, area])
+	holidays.dress(_fest_nodes)
 
 
 # While one's on, in its sector: everyone's line for the day, and the host's question. False otherwise.
+func _at_festival_with(who: String) -> bool:
+	if fest_state != "on":
+		return false
+	var f := _fest()
+	return str(f.get("area", "")) == current_area and f.get("spots", {}).has(who)
+
+
 func _festival_talk(who: String) -> bool:
 	var f := _fest()
 	if f.is_empty() or fest_state != "on" or current_area != str(f["area"]):
@@ -11305,6 +11365,8 @@ func _festival_talk(who: String) -> bool:
 	var lines: Array = f["lines"].get(who, ["[happy] Happy %s!" % f["name"]])
 	if who == str(f["host"]):
 		_festival_ask_main(lines)
+	elif holidays.talk(who, lines):
+		return true
 	else:
 		_say(who, lines)
 	return true
@@ -11313,6 +11375,9 @@ func _festival_talk(who: String) -> bool:
 func _festival_ask_main(lines: Array = []) -> void:
 	var f := _fest()
 	var said: Array = lines.duplicate()
+	var progress: String = holidays.progress()
+	if progress != "":
+		said.append(progress)
 	said.append(str(f["ask"]))
 	if link != null and link.together():
 		# co-op: the main event starts for both of you at once (festival_main_from)
@@ -11386,6 +11451,9 @@ func _festival_use(t: Dictionary) -> void:
 	if str(t.get("what", "")) == "bell":
 		_festival_ask_main()
 		return
+	if f.has("activity"):
+		holidays.use(str(t["what"]))
+		return
 	var pot_name: String = str(t["name"])
 	if fest_pot != "":
 		var said: Array = ["Your %s is in there, going slowly round with everyone else's. One thing each, Saffi says." % _item_name(fest_pot).to_lower()]
@@ -11407,9 +11475,10 @@ func _potluck_food(item: String) -> bool:
 
 
 func _festival_add(item: String) -> void:
-	if fest_pot != "" or _count(item) <= 0:
+	if fest_state != "on" or festival_today() != "landing_day" or fest_pot != "" or not _potluck_food(item):
 		return
-	_give(item, -1)
+	if not take_stack(item, 1):
+		return
 	fest_pot = item
 	sfx("water_pour")
 	_toast("Your %s goes into Saffi's pot." % _item_name(item).to_lower())
@@ -11477,13 +11546,15 @@ func _festival_scene_done(id: String) -> void:
 	if id == str(f.get("arrive", "")):
 		_toast("%s: the clock stands still while you're here. Talk to %s when you're ready." % [f["name"], f["host"]])
 	elif id == str(f.get("main", "")):
+		if f.has("activity"):
+			holidays.finish(f)
 		var grade: Array = pot_grade() if f.get("use", {}).values().has("pot") else FestivalData.POT_NONE
 		for r in residents:
 			if not r.away and f["spots"].has(r.who) and int(grade[1]) > 0:
 				_add_friendship(r.who, int(grade[1]))
 		story_flags["fest_" + festival_today()] = true          # you've been to it once (next year's lines)
 		if str(f.get("mail", "")) != "":
-			send_mail(str(f["mail"]))                          # the next morning (tests/check_mail.py)
+			send_mail(str(f["mail"]), 1, f.has("activity"))                          # the next morning (tests/check_mail.py)
 		for pid in _fest_partners():
 			bond_add(int(pid), "fest")                         # co-op: a festival together (the host's game counts it)
 		_festival_end()
@@ -11702,6 +11773,8 @@ func _derby_end() -> void:
 func _festival_end() -> void:
 	var f := _fest()
 	fest_state = "over"
+	story_flags["holiday_done_%d" % day] = true
+	holidays.clear()
 	if derby_on and not derby_done:
 		derby_done = true              # you walked out of the derby: your partner's game doesn't wait for you
 		_derby_tell()
@@ -11753,7 +11826,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := [Wellspring.REST, "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := [Wellspring.REST, "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -11798,6 +11871,9 @@ func _deliver_mail() -> int:
 		send_mail("el_ilvessa_welcome", 0, true)
 		send_mail("el_corvin_wares", 2, true)
 		send_mail("el_wren_map", 4, true)
+	var tomorrow: Dictionary = FestivalData.FESTIVALS.get(festival_on(day + 1), {})
+	if tomorrow.has("invite"):
+		send_mail(str(tomorrow.invite), 0, true)
 	if FestivalData.on_day(day + 1) == "fishing_derby" and events_seen.has("tidelight_arrival"):
 		send_mail("derby_invite", 0, true)        # Moro: the derby is tomorrow (once you've been to Everlight)
 	if _sea_open() and not _flag("fishing_taught"):
@@ -14738,6 +14814,14 @@ var forage_sprites := {}              # "x,y" -> its Sprite2D on the ground
 
 
 func _shuttle_to(area: String) -> void:
+	# Both shuttle stops can host festivals (Founders' Fair and the
+	# Fishing Derby). The shuttle skips the normal door handler.
+	if fest_state == "on" and current_area == _fest().area and area != current_area:
+		_festival_leave_ask(Callable(self, "_shuttle_to").bind(area))
+		return
+	if _festival_closed(area):
+		_festival_turned_back()
+		return
 	sfx("launch")
 	get_tree().create_timer(1.6).timeout.connect(func(): sfx("shuttle_land", 1.0, -3.0))     # and it sets down (29 Nov)
 	minutes = minf(minutes + 20.0, DAY_END - 1.0)

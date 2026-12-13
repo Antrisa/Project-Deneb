@@ -9,7 +9,6 @@ extends SceneTree
 #   are home again before bed.
 const MapData = preload("res://scripts/map_data.gd")
 const NpcData = preload("res://scripts/npc_data.gd")
-const FestivalData = preload("res://scripts/festival_data.gd")
 const Visits = preload("res://scripts/tidelight_visits.gd")
 const STEP := 0.025
 var failures: Array[String] = []
@@ -85,7 +84,7 @@ func run() -> void:
 		total += group.size()
 		var weekday: int = (d - 1) % 7
 		check(group.size() <= Visits.MAX_A_DAY, "day %d: at most %d go (%d)" % [d, Visits.MAX_A_DAY, group.size()])
-		if FestivalData.on_day(d) != "":
+		if world.festival_on(d) != "":
 			check(group.is_empty(), "day %d: nobody goes on a festival day" % d)
 		for who in group:
 			check(NpcData.DAYS_OFF.get(who, []).has(weekday), "day %d: %s has the day off" % [d, who])

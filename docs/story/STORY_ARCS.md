@@ -564,18 +564,19 @@ The water officer who was right about the ocean, and gave it to the one who kept
 
 ## 6. Holidays and calendar events
 
-Landing Day is built (29 Nov): the festival system works like Stardew's, and the rest are outlines. How it works,
-and Landing Day itself: [`FESTIVALS.md`](FESTIVALS.md) (`scripts/festival_data.gd`).
+All nine events in the original outline and the Fishing Derby now run in game.
+See [the calendar](FESTIVALS.md) for entry hours, activities and the two possible Winter 21 venues.
 
 | Day | Event | Notes |
 |---|---|---|
 | Spring 20 | **Landing Day** (station) | **In game.** The Concourse is shut until 9:00 while everyone sets up; arrive by 2:00. Saffi's potluck in Garrick's dented helmet (put in one thing to eat: how filling it is decides the pot), ringing the transport's bell (brought down from Reception), and S.A.R.A.'s fountain photo. Saffi's letter comes on Spring 19, the photo the morning after. |
-| Spring 24 | Grand Hotel Inspection | Needs the hotel open (it opens after Ivan's fall, decided 23 Nov). Ties to Jasper & Evarra 8 and Stu. |
+| Spring 24 | Hotel Open Day | Rehearse service with Jasper and Evarra after the hotel opens. The Merrow Line's official inspection runs on the hotel's own anniversary. |
+| Summer 14 | Fishing Derby | Moro hosts at the stream bar in Everlight Falls. |
 | Summer 22 | Midsummer Star-Gaze | Observation Lounge; a wish with a friend or partner. The one partner beat in the calendar. |
 | Summer 29 | **Chivalry & Forge Tourney** (Junta) | Shuttle Bay; Ix'ali 6 can set it up. |
 | Autumn 21 | Station Potluck Cook-Off | Judged by Rusk, Maren and Jasper. |
 | Autumn 25 | **Founders' Fair** (Collective) | A stall from each Collective people. |
-| Winter 21 | Deep-Core Soak | Hot springs and Job's gumbo; before the Harbinger, an aurora watch in the lounge. |
+| Winter 21 | Deep-Core Soak | Job serves gumbo at the East Bathhouse after the spring repair. Until then he hosts an aurora watch in the lounge. |
 | Winter 26 | **Terran Yule Tide** (Empire) | Lights, gifts, a midwinter feast; toasts by S.A.R.A., Owen and Garrick. |
 | Winter 31 | Winter Lights | Everyone under the domes and in the lounge. |
 

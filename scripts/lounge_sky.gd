@@ -73,6 +73,7 @@ const SILL := [
 ]
 var clock: Node
 var elapsed := 0.0
+var show_time := 0.0
 
 static func sky_for(day: int) -> String:
 	return EVENTS.get(posmod(maxi(day, 1) - 1, 28) + 1, "clear")
@@ -121,5 +122,10 @@ func _process(delta: float) -> void:
 	# a heart-event scene can ask for its own sky (scripts/cutscene.gd "sky"); otherwise the day's
 	var wanted: String = str(clock.get("sky_override")) if clock.get("sky_override") != null else ""
 	var sky: String = wanted if EVENT_IDS.has(wanted) else sky_for(int(clock.get("day")))
+	# A closing ceremony shows the evening sky even if you arrived at
+	# opening time. The station clock itself stays paused until the end.
+	var show: bool = wanted != "" and clock.get("fest_state") == "on"
+	show_time = show_time + delta if show else 0.0
+	shader.set_shader_parameter("show_time", show_time)
 	shader.set_shader_parameter("event", int(EVENT_IDS.get(sky, 0)))
 	shader.set_shader_parameter("clock_time", elapsed)

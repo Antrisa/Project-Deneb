@@ -1,37 +1,45 @@
 # Festivals
 
-**Decided with Zachary, 29 Nov:** "do we need to do holidays" ... "yah like stardew where you cant enter whatever
-sector they are taking part in before the festival starts." Landing Day is the first one built; the others in
-[STORY_ARCS.md section 6](STORY_ARCS.md) are outlines that will use the same system. Each holiday is a gathering
-scene plus one small activity.
+Players can attend ten dates a year. Winter 21 has two possible venues. Hotel Open Day
+starts once S.A.R.A. has put the player in charge. The Merrow Line's Grand
+Inspection still follows the hotel's first year of business. Only the official
+weekend inspection can change accreditation or pay.
 
-Code: `scripts/festival_data.gd` (the data), `scripts/main.gd` (the festivals section), the scenes in
-`scripts/story_scenes.gd`. Checked by `tests/check_heart_events.py` (spots, props, lines, scenes) and
-`tests/check_mail.py` (the letters). None of this has been run in Godot yet.
+## What to bring
 
-## How a festival day works (Stardew's rules)
+The middle column gives the opening and the **last entry**. Get inside before
+the second time. The final column gives the time on the station clock when you
+leave or finish. A talk with the host starts the closing scene only if you agree.
 
-1. **The day before**, a letter comes (first year only; letters come once). On the day, the morning toast says
-   what's on, and the station calendar shows it instead of the community dinner.
-2. **Before it opens**, the festival's sector is shut. Everyone on the station is there setting up, out of
-   sight, so shops elsewhere are unattended too. Every way in turns you back with a toast ("Landing Day: the
-   Concourse is being decorated. It opens at 9:00 am."): the walkways from the Spaceport and the East Complex,
-   the lifts up from Engineering and down from the Survey Level, and S.A.R.A.'s pad. Heart events and story
-   scenes wait until the festival is done or missed.
-3. **Walk in between opening and last entry** and it starts: the set dressing goes up, everyone is at their
-   spot, and the arrival scene plays. **The clock stands still** while you're there.
-4. **At the festival**, everyone has a line for the day (the first talk still counts for friendship). The
-   shops off the sector are shut ("Everyone's out here"). There's one activity. Everyone stays at their spot
-   until the main event, so right-click each of them to talk. **They are solid** (30 Nov, `0f12dfd`): you walk
-   round them. Before that you could walk straight through the whole crowd (Zachary's playtest), because a
-   resident placed for a scene didn't block their tile the way one in their daily routine does.
-5. **Talk to the host** (or use the bell) and say you're ready: the main event plays. When it ends, the
-   festival is over, the clock jumps to its end time and everyone goes home.
-6. **Walking out early** (a walkway, a lift, S.A.R.A.) asks first: leaving ends the festival, and you arrive
-   at its end time, as in Stardew.
-7. **Not there by last entry**: it goes on without you and everyone goes back to their usual day.
+| Day and place | Entry window | Host and activity | End |
+|---|---|---|---|
+| Spring 20 · Concourse | 09:00–14:00 | Saffi. Hold one edible item for the helmet pot. | 22:00 |
+| Spring 24 · Hotel | 10:00–15:00 | Evarra. Match a key, bedding and breakfast to three guest requests. | 18:00 |
+| Summer 14 · Everlight Falls | 09:00–15:00 | Moro. Join the Fishing Derby by the stream bar. | 21:00 |
+| Summer 22 · Observation Lounge | 18:00–21:00 | Tar'Besh. Invite someone to watch the shower with you and set a wish at the orrery. A partner or spouse has a different scene. | 23:00 |
+| Summer 29 · Shuttle Bay | 10:00–15:00 | Ix'ali. Make a badge at the furnace, press and cooling bath. The pattern rotates every three years. | 19:00 |
+| Autumn 21 · Mess Hall | 11:00–15:00 | Rusk. Enter a single portion of food and choose a garnish. Three judges have different tastes. | 19:00 |
+| Autumn 25 · West Terminal | 09:00–14:00 | Sesska. Collect five stamps on a strip of cloth in any order. | 18:00 |
+| Winter 21 · East Bathhouse or Observation Lounge | 16:00–20:20 | Job. Pick a seasoning for the gumbo. Repair the hot springs to meet at the bathhouse. Until then, watch the aurora upstairs. | 22:30 |
+| Winter 26 · Mess Hall | 16:00–20:30 | Owen. Talk to the children and work out which name belongs on each parcel. | 22:50 |
+| Winter 31 · Concourse | 18:00–22:00 | Quill. Light the three lamps in your own order and watch the fountain answer. | 23:50 |
 
-## With two players (30 Nov, `0f12dfd`; 2 Dec, `0973301` and `8431e22`; not run in Godot)
+The eight new dates allow spectators. Check the journal for your progress or
+ask the host. Guests remember the activity through friendship. A full score
+earns 30 points with the people attending, or 25 for making a wish plus 40
+with your invited companion. A full score turns the event pennant gold on your calendar. At midsummer,
+invite someone and set a wish to earn it. The pennant and wish belong to
+your character and take no inventory space. Leaving before the closing scene gives no
+activity bonus. Food that has already been served stays on the table.
+
+## A festival day
+
+1. The calendar and the morning announcement give the location. Invitations and follow-up mail arrive once per event. Activities and conversations can be repeated each year.
+2. A morning venue closes for setup at dawn. Evening venues close 90 minutes before opening so daytime trips can continue. The people helping set up leave their usual posts. Other story scenes wait.
+3. Walk inside during the entry window to join. The station clock stops. Walk around the guests and use the interact key or right-click a guest or activity. The first conversation of the day still earns the usual friendship.
+4. Talk to the host to finish. The two original festivals also have a bell. To leave early, take a normal exit and confirm. If you miss last entry, the residents resume their schedules.
+
+## With two players (30 Nov, `0f12dfd`; 2 Dec, `0973301` and `8431e22`)
 
 From Zachary and Loki's playtest of Landing Day: "i rang the bell and did the soup, but loki did not get the
 cutscene and had to ring the bell himself." And on 2 Dec: both players appeared in each other's scenes and
@@ -57,6 +65,11 @@ walked through each other, and the pot "wasn't really co-op".
 - **The clock** is the host's, as on any day: it stands still for both while the host is at the festival, and
   jumps to the end time for both when the host's festival ends.
 - Code: `main.gd _festival_main`, `festival_main_from`, `person_in_way`; `net.gd _fest_main`.
+
+The newer activities keep separate entries, choices and friendship for each
+player. Ringing in a close waits for the other player's open dialogue to finish.
+A player who stays away misses it. The first cook-off and Winter Lights were
+tested on two Godot clients connected over loopback.
 
 ## Landing Day (Spring 20)
 
@@ -100,14 +113,18 @@ forty in Garrick's helmet (from [SAFFI.md](characters/SAFFI.md)).
 - **Art:** the helmet pot (with steam) and the bell are Claude's stand-ins (`tools/dev/festival_art.py`); bunting
   and the framed photo are wanted. All on the Art Fix List.
 
-## Adding the next festival
+## Data and checks
 
-Add an entry to `FESTIVALS` in `scripts/festival_data.gd` (day, sector, hours, host, props, spots, lines) and its
-two scenes to `scripts/story_scenes.gd`, then run `python3 tests/check_heart_events.py`. Main.gd needs nothing
-new unless the activity is new (Landing Day's pot is the "pot" use; a new kind of prop needs a branch in
-`_festival_use`).
+The calendar, guest marks and props live in `scripts/festival_data.gd`.
+`scripts/main.gd` runs the doors, clock, mail and shared start. The eight new
+dates use `scripts/holiday_scenes.gd` for the script and `scripts/holiday_play.gd`
+for the activities. `tools/dev/holiday_art.py` rebuilds their pixel props.
 
-## Testing
+Run `python tests/check_heart_events.py` and `python tests/check_mail.py` for
+the script and letter checks. After a Godot import, run
+`godot --headless --script res://tests/holiday_test.gd`. It uses a disposable
+save and checks two years of arrivals and closings, both winter venues,
+keyboard and mouse access, repeat rewards, locked doors, retries and exits.
 
 Ctrl+F2 (debug builds, 30 Nov; Zachary: "control f2 to reach next holiday"): sleeps through to the morning of the
 next festival (`main.gd _debug_next_festival`); its letter turns up that morning, and its sector is shut as usual. Ctrl+F3 plays Refugee

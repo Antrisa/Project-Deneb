@@ -256,6 +256,10 @@ func _box_on_top() -> bool:
 		return false
 	if world.cutscene != null and world.cutscene.running and world.cutscene.board_up():
 		return world.cutscene.board_box_top    # a picture panel: where the scene says (the prologue: top)
+	# The shower, aurora and comet play in the glass at the top. The
+	# holiday scenes leave the seats at the bottom clear for the captions.
+	if world.current_area == "lounge" and world.fest_state == "on" and world.cutscene != null and world.cutscene.running:
+		return false
 	var people: Array = []
 	if world.player != null:
 		people.append(world.player)

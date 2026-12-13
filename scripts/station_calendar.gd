@@ -80,10 +80,10 @@ func select_day(day: int) -> void:
 	selected_day = day
 	_refresh()
 
-static func events_for(day: int) -> Array[String]:
+static func events_for(day: int, scheduled: String = "-") -> Array[String]:
 	var events: Array[String] = ["18:00 - community dinner, mess hall"]
 	var festivals = preload("res://scripts/festival_data.gd")
-	var fest: String = festivals.on_day(day)
+	var fest: String = festivals.on_day(day) if scheduled == "-" else scheduled
 	if fest != "":
 		events.clear()                          # a festival day: no dinner, everyone's at it (29 Nov)
 		events.append(festivals.label(fest))

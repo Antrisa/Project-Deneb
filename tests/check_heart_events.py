@@ -66,10 +66,13 @@ SCENES = he.get('SCENES', {})   # story scenes that aren't heart events (your fi
 _story = gd_consts(ROOT / 'scripts/story_scenes.gd')
 assert 'SCENES' in _story, "scripts/story_scenes.gd: SCENES didn't parse (write paths out in full, no consts in it)"
 SCENES = dict(SCENES, **_story['SCENES'])   # the main story (24 Nov): the prologue, the Custodians
+_seasonal = gd_consts(ROOT / 'scripts/holiday_scenes.gd')['SCENES']
+assert not SCENES.keys() & _seasonal.keys()
+SCENES.update(_seasonal)
 EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 EMOTES = {"surprise", "question", "love", "joy", "sad", "frustrated", "hello", "ready", "no", "wait", "help", "follow", "cute"}
 TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful"}
-STEPS = {"silk_spider", "say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
+STEPS = {"holiday", "silk_spider", "say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
          "if", "moogli_prop", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "paper_lanterns", "fx", "sara", "crystal",
          "camera_offset", "give", "mail", "board", "bsprite", "bmove", "bmoves", "bfade", "flash", "wsit", "wsprite", "wmove", "wfade",
          "music", "ambient", "score", "score_cue", "score_wait", "score_end", "say_timed"}
@@ -479,7 +482,10 @@ SEASON_DAYS = {"Spring": 28, "Summer": 31, "Autumn": 31, "Winter": 31}   # scrip
 _fest_days = {}
 for fid, f in FEST['FESTIVALS'].items():
     key = (f['season'], f['date'])
-    if key in _fest_days: bad(fid, "falls on the same day as %s" % _fest_days[key])
+    if key in _fest_days:
+        other = _fest_days[key]
+        if {other, fid} != {"deep_soak", "aurora_watch"} or {f.get("needs"), FEST["FESTIVALS"][other].get("needs")} != {"cold", "ponds"}:
+            bad(fid, "falls on the same day as %s" % other)
     _fest_days[key] = fid
     if f['season'] not in SEASON_DAYS or not 1 <= f['date'] <= SEASON_DAYS[f['season']]:
         bad(fid, "no day %s %r" % (f['season'], f['date']))

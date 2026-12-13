@@ -1098,6 +1098,169 @@ const LETTERS := {
 		],
 		"sign": "Owen",
 	},
+	# The rest of the station year.
+	"hotel_open_day_eve": {
+		"from": "Evarra",
+		"title": "Three small tests",
+		"body": [
+			"Tomorrow is Hotel Open Day. Everyone gets to play guest. I need somebody to try the keys, the linen and the breakfast service.",
+			"Come to the lobby between ten and three. Leave the rooms as they are. I'm bringing everything else.",
+		],
+		"sign": "Evarra",
+	},
+	"hotel_open_day_after": {
+		"from": "Evarra",
+		"title": "The last key",
+		"body": [
+			"I ran into Quill on the way to the lift this morning. He wanted to know who made the beds.",
+			"He slept right through a docking. I've put that on the noticeboard for housekeeping.",
+		],
+		"sign": "Evarra",
+	},
+	"midsummer_eve": {
+		"from": "Tar'Besh",
+		"title": "One falling star",
+		"body": [
+			"At six tomorrow evening the lounge lights will go down. Come before nine.",
+			"Ask a neighbour to stand with you, then turn the little brass model by the telescope to choose a wish. There is plenty of sky for one, too.",
+		],
+		"sign": "Tar'Besh",
+	},
+	"midsummer_after": {
+		"from": "Tar'Besh",
+		"title": "In the margin",
+		"body": [
+			"There is a second mark beside the little star on Pip's chart now. He asked to borrow the pencil on the way out.",
+			"I have put the chart back in its drawer. We shall see how many marks it has next year.",
+		],
+		"sign": "Tar'Besh",
+	},
+	"forge_tourney_eve": {
+		"from": "Ix'ali",
+		"title": "Copper and water",
+		"body": [
+			"Try the forge tomorrow in the Shuttle Bay. Ten until three for entries. The press makes a brass badge, small enough to sew on a collar.",
+			"We'll supply the metal. I'll tell you the pattern when you arrive.",
+		],
+		"sign": "Ix'ali",
+	},
+	"forge_tourney_after": {
+		"from": "Ix'ali",
+		"title": "A clean edge",
+		"body": [
+			"A dozen badges on my bench this morning, all made with the same die. I could tell who had made every one.",
+			"Tikka says she needs her press back. She can wait another hour.",
+		],
+		"sign": "Ix'ali",
+	},
+	"cook_off_eve": {
+		"from": "Rusk",
+		"title": "Three spoons",
+		"body": [
+			"Bring one edible entry to the Mess Hall tomorrow, eleven till three. Hold it at the tasting table and pick a finishing touch.",
+			"Maren wants something fresh. Jasper wants something filling. I like a kick. We're all hungry.",
+		],
+		"sign": "Rusk",
+	},
+	"cook_off_after": {
+		"from": "Maren",
+		"title": "After the tasting",
+		"body": [
+			"The judges agreed on one thing. Whoever thought of putting little cards beside the dishes deserves a medal.",
+			"Rusk is keeping his. He says the handwriting makes it look official.",
+		],
+		"sign": "Maren",
+		"gift": {"ration": 2},
+	},
+	"founders_fair_eve": {
+		"from": "Sesska",
+		"title": "A travelling cloth",
+		"body": [
+			"The Founders' Fair is tomorrow in the West Terminal. Come through between nine and two.",
+			"Find the five stalls beyond customs. Each will stamp a little of its story onto a strip of cloth. Come back to me to see it woven in.",
+		],
+		"sign": "Sesska",
+	},
+	"founders_fair_after": {
+		"from": "Sesska",
+		"title": "The selvedge",
+		"body": [
+			"Your strip is sewn in beside the stamp of a woman who arrived this morning. She took a picture to show the people back home.",
+			"The cloth is too long for my loom now. Tikka has a plan involving two doorways.",
+		],
+		"sign": "Sesska",
+	},
+	"deep_soak_eve": {
+		"from": "Job",
+		"title": "Steam rising",
+		"body": [
+			"The deep pipes are hot again. We're borrowing the East Bathhouse tomorrow from four. Be there before eight twenty.",
+			"I've got the gumbo, the bowls and three unlabeled tins. Help me finish it.",
+		],
+		"sign": "Job",
+	},
+	"deep_soak_after": {
+		"from": "Job",
+		"title": "Second helping",
+		"body": [
+			"Went back for the pot this morning. It was scrubbed clean, right down to the copper. Whoever did that is getting the first bowl next winter.",
+		],
+		"sign": "Job",
+	},
+	"aurora_watch_eve": {
+		"from": "Job",
+		"title": "Up to the glass",
+		"body": [
+			"The deep pipes are still cold so we'll have the gumbo upstairs. Meet us in the Observation Lounge tomorrow between four and eight twenty.",
+			"The forecast says we'll have lights. I'm bringing three unlabeled tins. Help me finish the pot.",
+		],
+		"sign": "Job",
+	},
+	"aurora_watch_after": {
+		"from": "Job",
+		"title": "Green in the glass",
+		"body": [
+			"I thought the green would be the first thing I'd remember this morning. It was the sound of everyone putting down their spoons at exactly the same time.",
+		],
+		"sign": "Job",
+	},
+	"yule_tide_eve": {
+		"from": "Owen",
+		"title": "No labels",
+		"body": [
+			"The Terran feast starts tomorrow at four. Come to the Mess Hall before half past eight.",
+			"I've lost the names for the three children's gifts. Ask each of them for a clue, then look under the tree. No shopping required.",
+		],
+		"sign": "Owen",
+	},
+	"yule_tide_after": {
+		"from": "Owen",
+		"title": "A thank you note",
+		"body": [
+			"Three small signature marks sit at the bottom of this note. One is a drawing of a boat.",
+			"The children insisted that I include a biscuit. The biscuit did very well until just after breakfast.",
+		],
+		"sign": "Owen",
+		"gift": {"croissant": 1},
+	},
+	"winter_lights_eve": {
+		"from": "Quill",
+		"title": "Last light",
+		"body": [
+			"Tomorrow is the last day of the year. Come to the Concourse fountain between six and ten in the evening.",
+			"Look for three tall lamps in blue, gold and rose. Light the one you want to remember first. We'll send the signal together.",
+		],
+		"sign": "Quill",
+	},
+	"winter_lights_after": {
+		"from": "Quill",
+		"title": "Spring light",
+		"body": [
+			"The sun came in through the blinds this morning. I was still seeing last night's lights when I closed my eyes.",
+			"There was already a line at the lift. Somebody was carrying seed trays. Happy spring, {name}.",
+		],
+		"sign": "Quill",
+	},
 }
 
 const DATED := {"welcome": 1, "sara_storage": 3, "landing_day": 19}

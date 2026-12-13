@@ -83,6 +83,7 @@ extends Node
 # story: scripts/story_scenes.gd), which main.gd starts itself.
 
 const HeartEvents = preload("res://scripts/heart_events.gd")
+const HolidayScenes = preload("res://scripts/holiday_scenes.gd")
 const StoryScenes = preload("res://scripts/story_scenes.gd")
 const SceneFx = preload("res://scripts/scene_fx.gd")
 const DIRS := {"d": 0, "u": 1, "l": 2, "r": 3}
@@ -245,7 +246,7 @@ func play(id: String) -> void:
 
 static func has_scene(id: String) -> bool:
 	# "wedding": built for whoever you're marrying (main.gd wedding_scene); "date": tonight's date (date_scene)
-	return id == "wedding" or id == "date" or HeartEvents.EVENTS.has(id) or HeartEvents.SCENES.has(id) or StoryScenes.SCENES.has(id)
+	return id == "wedding" or id == "date" or HeartEvents.EVENTS.has(id) or HeartEvents.SCENES.has(id) or StoryScenes.SCENES.has(id) or HolidayScenes.SCENES.has(id)
 
 
 static func scene_def(id: String) -> Dictionary:
@@ -253,7 +254,7 @@ static func scene_def(id: String) -> Dictionary:
 		return HeartEvents.EVENTS[id]
 	if HeartEvents.SCENES.has(id):
 		return HeartEvents.SCENES[id]
-	return StoryScenes.SCENES.get(id, {})
+	return StoryScenes.SCENES.get(id, HolidayScenes.SCENES.get(id, {}))
 
 
 func _run(steps: Array) -> void:
@@ -292,6 +293,9 @@ func _step(s: Array) -> void:
 				return
 			var label: String = str(s[3]) if s.size() > 3 else who
 			await _say(label, s[2], who)
+		"holiday":
+			# Resolve the optional companion and this player's contribution on this client.
+			await _run(world.holidays.interlude(str(s[1])))
 		"place":
 			_place(str(s[1]), int(s[2]), int(s[3]), str(s[4]))
 		"met":

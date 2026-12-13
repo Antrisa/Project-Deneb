@@ -3,8 +3,9 @@ shader_type canvas_item;
 // the stars and the gas giant stay where they are, the giant's cloud belts drift and its storm turns
 // slowly, the sun crosses the sky with the time of day and sets behind the giant in the evening, and
 // shooting stars and the day's sky event (scripts/lounge_sky.gd) come and go. TEXTURE is the window
-// frame, drawn over the view. Pixel for pixel the same as tools/dev/lounge_sky_preview.py.
+// frame, drawn over the view. tools/dev/lounge_sky_preview.py previews the daily sky.
 
+uniform float show_time = 0.0; // elapsed time in a festival closing, zero on ordinary days
 uniform float minute = 720.0;   // the station clock, minutes after midnight (runs past 1440 till 02:00)
 uniform int event = 0;          // 0 clear, 1 eclipse, 2 gas cloud, 3 meteors, 4 transit, 5 aurora, 6 comet, 7 storm
 uniform float clock_time = 0.0; // seconds, for twinkling, drifting and shooting stars
@@ -15,9 +16,11 @@ const float GIANT_R = 36.0;
 // PI is built into Godot 4.6's shading language; defining it again stopped this shader compiling (25 Nov)
 
 varying vec4 tint;
+varying float skylight_y;
 
 void vertex() {
 	tint = COLOR;
+	skylight_y = VERTEX.y;
 }
 
 // Hashes without sin(), which goes ragged on some graphics cards for large numbers.
@@ -81,7 +84,8 @@ vec3 sun_at(float m, bool eclipse) {
 void fragment() {
 	vec2 p = floor(UV * SIZE);
 	float t = clock_time;
-	float m = minute;
+	bool show = show_time > 0.0;
+	float m = show ? max(minute, 1260.0) : minute;
 	// sky: darker rows at the top
 	float row = clamp(p.y, 3.0, 59.0);
 	vec3 col = row < 12.0 ? rgb(10.0, 15.0, 34.0) : row < 27.0 ? rgb(13.0, 21.0, 44.0) : row < 42.0 ? rgb(17.0, 28.0, 54.0) : row < 57.0 ? rgb(22.0, 35.0, 63.0) : rgb(26.0, 40.0, 69.0);
@@ -111,8 +115,29 @@ void fragment() {
 			if (abs(p.x - lx - 6.0 * sin(p.y * 0.7 + beat)) < 0.8 && p.y > 6.0 && p.y < 40.0) col = rgb(220.0, 250.0, 255.0);
 		}
 	}
-	if (event == 6) {   // a comet, fixed, its tail shimmering
-		vec2 d = p - vec2(690.0, 22.0);
+	if (show && event == 5) {
+		// Two curtains, lit from the lower edge. Limit the brightest
+		// highlights to a few sparse ridges above the pole.
+		for (int band = 0; band < 2; band++) {
+			float x = p.x + float(band) * 71.0 + t * 2.0;
+			float low = 26.0 + 6.0 * sin(x * .04 + t * .26) + 3.0 * sin(x * .085 - t * .54) + 12.0 * float(band);
+			float strength = 0.65 + 0.23 * sin(x * .19 + t) + 0.12 * sin(x * 2.4);
+			float height = low - p.y;
+			float falloff = clamp(1.0 - height / 23.0, 0.0, 1.0);
+			float flare = height >= 0.0 ? falloff * falloff : clamp(1.0 + height * .5, 0.0, 1.0);
+			col += (band == 0 ? rgb(95.0, 68.0, 179.0) : rgb(37.0, 201.0, 173.0)) * floor(8.0 * flare * strength) / 8.0;
+		}
+	}
+	if (event == 6) {   // keep the double tail in the central panes for the New Year close-up
+		// Flatten the view of the sky across adjacent pieces of glass:
+		// UV.y on its own follows the sloping sill.
+		vec2 d = (show ? vec2(p.x, floor(skylight_y)) : p) - (show ? vec2(533.0 - min(27.0, show_time * 3.0), 35.0) : vec2(690.0, 22.0));
+		if (show) {
+			float glow = floor(6.0 * clamp(1.0 - length(d) / 8.0, 0.0, 1.0)) / 6.0;
+			col += rgb(68.0, 169.0, 244.0) * glow;
+			if (d.x > 0.0 && d.x < 61.0 && abs(d.y + d.x * .13) < .9 + d.x * .03)
+				col += rgb(248.0, 188.0, 121.0) * (1.0 - d.x / 61.0);
+		}
 		float across = d.y - d.x * 0.12;
 		if (d.x > 0.0 && d.x < 70.0 && abs(across) < 1.0 + d.x * 0.06) {
 			float fade = clamp(1.0 - d.x / 70.0, 0.0, 1.0) * (0.7 + 0.3 * sin(d.x * 0.5 - t * 2.0));
@@ -173,23 +198,37 @@ void fragment() {
 		if (dot(dm, dm) < 9.0) col = (dm.x < -1.0 && dm.y < -1.0) ? rgb(120.0, 115.0, 125.0) : rgb(60.0, 58.0, 70.0);
 	}
 	// shooting stars: now and then all day, more at night, showers on meteor days
-	float period = event == 3 ? 1.6 : (night > 0.5 ? 7.0 : 14.0);
+	// Four parallel trails reach the skylight before Pip counts them.
+	bool shower = event == 3 && show;
+	float period = shower ? 0.88 : (event == 3 ? 1.6 : (night > 0.5 ? 7.0 : 14.0));
+	if (shower) t = show_time;
 	int layers = event == 3 ? 2 : 1;
 	for (int layer = 0; layer < 2; layer++) {
 		if (layer >= layers) break;
 		float fl = float(layer);
 		float slot = floor(t / period + fl * 0.5);
 		float ph = fract(t / period + fl * 0.5);
+		if (shower && fl == 1.0 && slot < 1.0) continue;
 		bool go = hash1(slot * 91.7 + fl * 13.0) < (event == 3 ? 0.9 : 0.6);
-		if (go && ph < 0.3) {
+		if ((go || shower) && ph < (shower ? 0.92 : 0.3)) {
 			vec2 start = vec2(40.0 + 820.0 * hash1(slot * 12.3 + fl), 4.0 + 16.0 * hash1(slot * 45.1 + fl));
 			float dirx = hash1(slot * 7.7 + 3.0) < 0.5 ? -1.0 : 1.0;
-			float prog = ph / 0.3 * 40.0;
-			vec2 a = p - (start + vec2(dirx * prog, prog * 0.45));
+			if (shower) {
+				start.x = 357.0 + mod(slot * 143.0 + fl * 74.0, 238.0);
+				start.y += 18.0;
+				dirx = -1.0;
+				ph *= 0.3 / 0.92;
+			}
+			float prog = ph / 0.3 * (shower ? 62.0 : 40.0);
+			vec2 a = (shower ? vec2(p.x, floor(skylight_y)) : p) - (start + vec2(dirx * prog, prog * 0.45));
+			if (shower && dot(a, a) < 30.0) {
+				col += rgb(99.0, 170.0, 247.0) * .17;
+				if ((abs(a.x) < .7 && abs(a.y) < 3.5) || (abs(a.y) < .7 && abs(a.x) < 3.5)) col = rgb(255.0, 249.0, 203.0);
+			}
 			float along = -(a.x * dirx + a.y * 0.45) / sqrt(1.2025);
 			float across = abs(a.x * 0.45 - a.y * dirx) / sqrt(1.2025);
-			if (along >= 0.0 && along < 12.0 && across < 0.7) {
-				col += rgb(220.0, 235.0, 255.0) * clamp(1.0 - along / 12.0, 0.0, 1.0) * clamp(1.0 - (ph / 0.3 - 0.7) / 0.3, 0.0, 1.0);
+			if (along >= 0.0 && along < (shower ? 29.0 : 12.0) && across < (shower ? 1.1 : 0.7)) {
+				col += rgb(220.0, 235.0, 255.0) * clamp(1.0 - along / (shower ? 29.0 : 12.0), 0.0, 1.0) * clamp(1.0 - (ph / 0.3 - 0.7) / 0.3, 0.0, 1.0);
 			}
 		}
 	}

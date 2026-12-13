@@ -109,6 +109,8 @@ for m in re.finditer(r'const \w+_MAIL := \{(.*?)\}\n', main, re.S):
             sent.setdefault(lid, []).append('main.gd table')
 # a festival's letter, sent the morning after its main event (scripts/festival_data.gd "mail")
 for fid, fest in gd_consts(ROOT / 'scripts/festival_data.gd').get('FESTIVALS', {}).items():
+    if fest.get('invite'):
+        sent.setdefault(fest['invite'], []).append('invitation %s' % fid)
     if fest.get('mail'):
         sent.setdefault(fest['mail'], []).append('festival %s' % fid)
 

@@ -439,7 +439,7 @@ func refresh() -> void:
 			"Shipping": _shipping()
 			"Controls": _controls_page()
 			"Perk": _perk_page()
-	if _toast != "" and page != "Dialogue" and _overlay=="":
+	if _toast != "" and not hud_hidden and page != "Dialogue" and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
 		_rect((768-tw)/2,353,tw,20,DARK)
 		_txt((768-tw)/2+13,355,_toast,"label",IVORY)
@@ -1593,12 +1593,13 @@ func _calendar() -> void:
 		if info.get("festival",false):                  # a pennant on a pole
 			var fx:=x+7
 			var fy:=y+ch-24
+			var cloth:=["#ffd376","#d18536","#8d4826"] if info.get("gold",false) else ["#c9788a","#a8586c","#7e3f52"]
 			_rect(fx-1,fy,1,20,"#8a7766")
 			_rect(fx,fy,1,20,"#5b4a3e")
 			_rect(fx-2,fy+19,5,1,"#5b4a3e")
 			for k in 8:
 				var run:=14-int(abs(k-3.5)*3.5)
-				_rect(fx+1,fy+1+k,run,1,"#c9788a" if k<2 else ("#a8586c" if k<6 else "#7e3f52"))
+				_rect(fx+1,fy+1+k,run,1,cloth[0] if k<2 else (cloth[1] if k<6 else cloth[2]))
 		var heads:Array=info.get("heads",[])
 		for h in heads.size():                           # whoever's birthday it is, a face in the corner
 			var hx:=x+CAL_W-28-h*25
