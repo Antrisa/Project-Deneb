@@ -60,7 +60,7 @@ const PERKS := {
 const PERK := {
 	"grower": ["Grower", "Crops ship for 10% more."],
 	"gardener": ["Gardener", "A further 10% chance of an extra crop at harvest."],
-	"artisan": ["Artisan", "Wine, flour and cooked dishes ship for 40% more."],
+	"artisan": ["Artisan", "Processed crops, flour and cooked dishes ship for 40% more."],
 	"merchant": ["Market gardener", "Crops ship for another 15% (25% in all)."],
 	"green_thumb": ["Green thumb", "Another 15% chance of an extra crop at harvest."],
 	"seed_saver": ["Seed saver", "A quarter of harvests give a seed back."],

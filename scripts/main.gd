@@ -129,9 +129,9 @@ const COVERED_REPAIRS := [
 
 # Ship repairs, in order. Tikka does them for credits and parts (crafted from the menu).
 const REPAIRS := [
-	{"name": "hull patches", "cost": 100, "needs": {"hull_plate": 2}},
+	{"name": "hull patches", "cost": 80, "needs": {"hull_plate": 2}},
 	{"name": "fold drive coils", "cost": 150, "needs": {"coil_wire": 3}},
-	{"name": "nav core", "cost": 120, "needs": {"hull_plate": 1, "coil_wire": 2}},
+	{"name": "nav core", "cost": 110, "needs": {"hull_plate": 1, "coil_wire": 2}},
 ]
 const SLOT_COUNT := 24             # inventory slots; the first 8 are the hotbar
 
@@ -182,15 +182,15 @@ const EL_BOARD := [
 
 # Bulletin board requests, one per day in rotation.
 const BOARD := [
-	{"who": "Tikka", "item": "copper_bar", "n": 2, "pay": 50, "text": "WANTED: 2 copper bars for rewiring. 50 cr. - Tikka",
+	{"who": "Tikka", "item": "copper_bar", "n": 2, "pay": 80, "text": "WANTED: 2 copper bars for rewiring. 80 cr. - Tikka",
 			"thanks": "[love] Copper! Real copper! Do you know what I have been using? Do not ask what I have been using."},
-	{"who": "Freya", "item": "iron_bar", "n": 1, "pay": 25, "text": "Need 1 iron bar for a pump bracket. 25 cr. - Freya",
+	{"who": "Freya", "item": "iron_bar", "n": 1, "pay": 34, "text": "Need 1 iron bar for a pump bracket. 34 cr. - Freya",
 			"thanks": "[happy] Perfect. Pump four is going to hate this. Thanks, {name}."},
 	{"who": "Jasper", "item": "copper_ore", "n": 3, "pay": 30, "text": "Copper ore, 3 pieces. I am told it makes a superior saucepan. 30 cr. - Jasper",
 			"thanks": "[love] Magnifique! Tikka will beat these into a pan, and then we will see who laughs at ration pack six."},
-	{"who": "Zaas", "item": "iron_ore", "n": 4, "pay": 35, "text": "REQUIRED: 4 iron ore, for sounding weights. 35 cr. - Capt. Zaas",
+	{"who": "Zaas", "item": "iron_ore", "n": 4, "pay": 40, "text": "REQUIRED: 4 iron ore, for sounding weights. 40 cr. - Capt. Zaas",
 			"thanks": "[happy] Splendid. With these I can measure the depth of the ocean, the very moment we have one."},
-	{"who": "Evarra", "item": "iron_bar", "n": 2, "pay": 45, "text": "2 iron bars for a trellis in the agri dome, please. 45 cr. - Evarra",
+	{"who": "Evarra", "item": "iron_bar", "n": 2, "pay": 64, "text": "2 iron bars for a trellis in the agri dome, please. 64 cr. - Evarra",
 			"thanks": "[love] Thank you. The beans will have something to climb now. I'll save you the first ones."},
 ]
 const WEEKDAYS := ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -7154,8 +7154,8 @@ func _can_cut(t: Dictionary) -> bool:
 		return false
 	if _laser_tier() < int(NEEDS_TIER.get(str(node["item"]), 1)):
 		sfx("deny")
-		_toast("Too hard for this laser. A titanium laser would cut it (Manufacturing Hub)." if int(NEEDS_TIER.get(str(node["item"]), 1)) >= 3
-				else "Too hard for the basic laser. Steel would cut it: see the Crafting page.")
+		_toast("The rock needs a titanium tool. Ask Tikka in Engineering." if int(NEEDS_TIER.get(str(node["item"]), 1)) >= 3
+				else "The rock needs a steel tool. Ask Tikka in Engineering.")
 		return false
 	if int(node["hits"]) <= 0:
 		sfx("deny")
@@ -8725,7 +8725,7 @@ func _job_quest_talk() -> void:
 			_toast("Job's request done  +40 cr")
 			_say("Job", [
 				"[happy] Well look at that. Clean cuts, too. Here, 40 credits, and you keep the ore, cher.",
-				"Smelter's up in ore processing, engineering level, far left. Hold your ore and load a furnace: four ore cooks down to one bar, give it an hour. Bram buys bars.",
+				"Two furnaces in ore processing, far left in Engineering. Hold four ore and load one. Copper takes 40 minutes, iron an hour. Tikka buys bars.",
 				"Once you poured your first, go see Vzz'ket down at the gate. There's old tunnels north of here I want opened, and you ain't goin' in bare-handed.",
 			])
 		else:
@@ -8747,7 +8747,7 @@ func _job_quest_talk() -> void:
 		else:
 			_say("Job", ["Way up's at the top of the dig, north wall. Thin them critters out some. You got %d of %d." % [tunnel_kills, TUNNEL_GOAL]])
 	else:
-		_say("Job", ["Smelter's in ore processing, engineering level, far left. Four ore, one bar, and it takes a while. Then go see Vzz'ket at the gate."])
+		_say("Job", ["Smelter's in ore processing, engineering level, far left. Four ore, one bar. Then go see Vzz'ket at the gate."])
 
 
 func _take_laser() -> void:
@@ -13133,14 +13133,30 @@ func _farm_use(use: String, item: String) -> void:
 	if use == "water" and current_area == "springfarm" and _spring_water(tile):
 		_refill_can({"pos": _feet(tile)})
 		return
+	# Work out the useful portion of a line or square first. A half-full
+	# can should reach the dry end of a row, even beside a sprinkler.
+	var tier: int = int(ItemData.ITEMS[item].get("tier", 1))
+	var work: Array[Vector2i] = []
+	for wt in _farm_tiles(tile, tier):
+		if use == "hoe":
+			if not plots.has(wt) and farmable(wt):
+				work.append(wt)
+		elif use == "water" and plots.has(wt):
+			var cell: Dictionary = plots[wt]
+			if not cell.get("sprinkler", false) and not cell.get("bed", false) and int(cell.get("watered", -1)) != day:
+				work.append(wt)
+	if work.is_empty():
+		return
 	if use == "water" and can_water <= 0:
 		sfx("deny")
 		_toast("The can is empty. Refill at a tap or the Wellspring stream.")
 		return
 	swing_cd = 0.4
-	var tier: int = int(ItemData.ITEMS[item].get("tier", 1))
-	if not _farm_energy({1: FARM_ENERGY, 2: 1, 3: 2, 4: 3}.get(tier, FARM_ENERGY)): return
-	var work: Array = _farm_tiles(tile, tier)
+	var energy_cost: int = {1: FARM_ENERGY, 2: 1, 3: 2, 4: 3}.get(tier, FARM_ENERGY)
+	var count := mini(can_water, work.size()) if use == "water" else work.size()
+	if tier > 2:
+		energy_cost = mini(energy_cost, count)
+	if not _farm_energy(energy_cost): return
 	player.face(Vector2(tile.x * TILE + 8, tile.y * TILE + 12))
 	var animated: bool = player.tool_action(_tool_art(item), "hoe" if use == "hoe" else "water")
 	if not animated:
@@ -13149,15 +13165,13 @@ func _farm_use(use: String, item: String) -> void:
 		sfx("tool_swing", randf_range(0.95, 1.05), -6.0)
 		sfx("hoe_dig", randf_range(0.92, 1.08))
 		for wt in work:
-			if farmable(wt) and not plots.has(wt):
-				plots[wt] = {"crop": "", "age": 0, "watered": -1}
+			plots[wt] = {"crop": "", "age": 0, "watered": -1}
 	elif use == "water":
 		for wt in work:
 			if can_water <= 0:
 				break
 			can_water -= 1
-			if plots.has(wt):
-				plots[wt]["watered"] = day
+			plots[wt]["watered"] = day
 		if can_water == 0:
 			_toast("That was the last of the water. Try a tap or the Wellspring stream.")
 		sfx("water_pour")

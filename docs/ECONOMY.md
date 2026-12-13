@@ -1,0 +1,57 @@
+# Station scrip and production
+
+The current prices live in [shop_data.gd](../scripts/shop_data.gd). The [recipe book](../scripts/item_data.gd) lists the inputs, batch sizes and station requirements. For bookings and meals, see [A weekend at Echo Landing](HOTEL.md).
+
+## Getting started
+
+* Bram and Jasper bring two self-watering beds, 15 potato seeds and 10 wheat seeds. A crop advances for each watered day. Planted on the first morning, the wheat can be harvested on day four and potatoes on day five.
+* Job lends a mining tool. His first ore request pays 40 scrip and you keep the ore. The two public furnaces in Engineering take four ore per iron or copper bar. Copper finishes in 40 game minutes and iron in 60. For steel, load two iron bars and one carbon.
+* For the ship, craft three hull plates and five coils from nine iron bars and ten copper bars. Tikka takes the parts in stages, charging 80, 150 and 110 scrip. Keep 40 scrip aside if ten wheat plots need replanting.
+* The crate pays at bedtime and applies shipping perks. A specialist offers the base value immediately. Bram's counter pays 80% for most goods. Only raw crops settled by the crate count toward the straw hat. The first hat is free at 100 units. Milling, cooking, pickling, fulfilling orders and feeding guests earn no hat progress.
+* The board offers a bonus over base prices once a day. Raising the delivery quantity above the request has no benefit.
+
+## What to build
+
+After meeting the Sovereign in the Sanctum, the Mineral Soil Base offering takes 15 silica sand, 10 ice and five copper bars. Gather supplies in the caverns or buy sand from Tikka and ice from Rusk for a combined 340 scrip. The recipe arrives overnight. Place a sprinkler on a free soil square with dug tiles north, south, east and west.
+
+The can skips wet tiles, sprinklers and hydro beds. A nearly empty can only spends water on dry plots. Upgraded tools still work their full row or square when there's enough water. A second pass over a finished patch spends no energy.
+
+| Upgrade | Steel | Titanium | Precursor |
+| --- | ---: | ---: | ---: |
+| Hoe | 300 + 2 bars | 1,200 + 3 bars | 3,500 + 3 alloys |
+| Watering can | 380 + 3 bars | 1,450 + 4 bars | 4,200 + 4 alloys |
+| Mining tool | 450 + 4 bars | 1,500 + 4 bars and a circuit board | 5,000 + 5 alloys |
+
+Craft a chest from one iron bar and six stone. A manufacturing hub needs three iron bars, two copper bars and two bricks. Stand beside it to make preserve jars with three glass panes, two iron bars and a copper bar. Jars take two days. For hotel construction, each pair of bricks now makes four wall sections.
+
+## Selling or cooking
+
+* On the Crafting page, grind one moon wheat into one sack of flour. Plain grain ships for 15 and flour for 20 before perks. High-grade wheat can be worth more as grain. A crop recipe takes plain stock first.
+* A grilled fish ships for 60, or 84 with Artisan. A plain cave trout ships for 30, so grilling a catch doubles its base value. Buying one at Moro's for 96 just to grill and resell loses scrip. An expensive catch can be worth more raw.
+* Croissants need flour and two milk powders. Fish meunière takes one fish, a moon leek, flour and milk powder. Existing recipe unlocks remain valid. Recheck the hotel pantry if either is on the menu.
+* Compare the hotel's checkout estimate with the value of the actual pantry stock on the **Income** tab. For two rooms and six mess hall stews in the trade test, the hotel earns 1,240 scrip against 550 in shipping value. The 690 difference excludes construction.
+
+## Repeatable checks
+
+Run from the imported project root with Godot 4.6.1.
+
+```
+godot --headless --script res://tests/economy_test.gd
+godot --headless --script res://tests/first_seasons_test.gd
+```
+
+The market test walks all vendor tabs and rotating kiosk stock. It repeatedly applies batch recipes, cooking and machine conversions until the cheapest shop-funded cost stops changing. It checks the result against the crate with eight combinations of shipping perks, including two mineral rings. The comparison ignores labor, machine time, recipe fees and unlock costs, so it also catches a loop that would only pay back after many repetitions. Time-limited requests, stays, random rewards and growing plants are separate activities.
+
+The two-season test begins with the welcome scene and uses the real wallet, mine, furnace, gear upgrades, farm actions, shipping crate, Sovereign donations and overnight simulation. It accelerates movement, interaction timing, store access and machine waits. It does not give the player money, crops, materials or completed quests. A scripted route helps compare tuning across changes. It cannot predict how long a person exploring the station will take.
+
+| Checkpoint | Day on this route |
+| --- | ---: |
+| Repair the ship with enough cash for ten wheat seeds | 6 |
+| Upgrade watering can and hoe | 11 and 14 |
+| Settle the first hundred raw crop shipments | 17 |
+| Offer the mineral bundle and install irrigation | 18 and 19 |
+| Install manufacturing hub and preserve jars | 19 |
+| Offer the harvest bundle and plant three fruit trees | 31 and 32 |
+| Pick fruit, then harvest again | 54 and 58 |
+
+Spring lasts 28 days and summer 31. This path finishes day 59 with 465 raw crops shipped out of 502 units harvested. Different crop choices, skill rolls and reinvestment plans will change the totals.

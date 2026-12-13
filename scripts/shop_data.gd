@@ -26,25 +26,25 @@ const VALUE := {
 	# creature drops (Sesska)
 	"chitin": 6, "hide": 10,
 	# crops and cooking (Jasper)
-	"crater_potato": 24, "moon_wheat": 12, "star_tomato": 35, "flour": 10, "milk_powder": 3,
+	"crater_potato": 24, "moon_wheat": 15, "star_tomato": 35, "flour": 20, "milk_powder": 3,
 	# the orchard's fruit (10 Dec economy pass: it had no worth, so it shipped for nothing; a tree fruits every 4 days)
 	"moon_peach": 55, "star_apple": 60, "sun_fig": 75,
 	# the fermenting barrel and the preserve jars (10 Dec): Rusk buys the drinks, Jasper the jellies and pickles
-	"moon_peach_wine": 165, "moon_peach_jelly": 125, "star_apple_cider": 180, "star_apple_jelly": 135, "sun_fig_wine": 225, "sun_fig_jelly": 165, "crater_potato_juice": 54, "pickled_crater_potato": 63, "dust_carrot_juice": 45, "pickled_dust_carrot": 55, "void_onion_juice": 63, "pickled_void_onion": 71, "moon_leek_juice": 90, "pickled_moon_leek": 95, "sky_bean_juice": 63, "pickled_sky_bean": 71, "star_aubergine_juice": 124, "pickled_star_aubergine": 125, "ion_pepper_juice": 86, "pickled_ion_pepper": 91, "star_tomato_juice": 79, "pickled_star_tomato": 85, "moon_ale": 60,
+	"moon_peach_wine": 165, "moon_peach_jelly": 125, "star_apple_cider": 180, "star_apple_jelly": 135, "sun_fig_wine": 225, "sun_fig_jelly": 165, "crater_potato_juice": 54, "pickled_crater_potato": 63, "dust_carrot_juice": 50, "pickled_dust_carrot": 59, "void_onion_juice": 68, "pickled_void_onion": 75, "moon_leek_juice": 90, "pickled_moon_leek": 95, "sky_bean_juice": 63, "pickled_sky_bean": 71, "star_aubergine_juice": 124, "pickled_star_aubergine": 125, "ion_pepper_juice": 86, "pickled_ion_pepper": 91, "star_tomato_juice": 79, "pickled_star_tomato": 85, "moon_ale": 60,
 	# the dehydrator (11 Dec): five in, one out, worth 7.5x one + 25 as in Stardew
 	"dried_moon_peach": 437, "dried_star_apple": 475, "dried_sun_fig": 587, "dried_ion_pepper": 310,
 	"moon_wheat_bread": 32, "crater_potato_mash": 46, "star_tomato_soup": 68, "mess_hall_stew": 105, "station_breakfast": 90,
 	# the hotel kitchen (29 Nov): the new vegetables, synth protein from the protein synthesizer, and the French dishes
-	"void_onion": 28, "moon_leek": 40, "dust_carrot": 20, "sky_bean": 28, "star_aubergine": 55, "ion_pepper": 38,   # spread out, 10 Dec: dearer seeds and longer growth pay more
-	"synth_protein": 70, "croissant": 35, "french_onion_soup": 85, "quiche_aux_poireaux": 80, "ratatouille": 175,
+	"void_onion": 30, "moon_leek": 40, "dust_carrot": 22, "sky_bean": 28, "star_aubergine": 55, "ion_pepper": 38,   # spread out, 10 Dec: dearer seeds and longer growth pay more
+	"synth_protein": 82, "croissant": 35, "french_onion_soup": 85, "quiche_aux_poireaux": 80, "ratatouille": 175,
 	"creme_brulee": 105, "cassoulet": 170, "bouillabaisse": 190, "space_bourguignon": 260,
 	# Moro's fish (until there's fishing) and Rusk's cooking wine
 	"cave_trout": 30, "thermal_crayfish": 40, "cooking_wine": 12,
 	# the seasonal fish and Moro's fish dishes (30 Nov), and the fish tank
 	"lily_sunfish": 25, "frostfin_dace": 40, "glow_tetra": 45, "rime_sculpin": 80, "amber_darter": 40,
 	"dusk_salmon": 140, "sunscale_pike": 130, "rimefin_cisco": 75,
-	"smoked_trout": 140, "perch_chowder": 170, "carp_cakes": 130, "plank_salmon": 240, "pike_pie": 260,
-	"grilled_fish": 110, "fish_meuniere": 200, "crayfish_boil": 260, "lantern_eel_sushi": 380, "king_crab_feast": 620, "fish_tank": 260, "oath_crest": 500, "shed_scale": 20, "derby_trophy": 400,
+	"smoked_trout": 85, "perch_chowder": 115, "carp_cakes": 85, "plank_salmon": 150, "pike_pie": 155,
+	"grilled_fish": 60, "fish_meuniere": 150, "crayfish_boil": 260, "lantern_eel_sushi": 380, "king_crab_feast": 620, "fish_tank": 260, "oath_crest": 500, "shed_scale": 20, "derby_trophy": 400,
 	# ice (Rusk); Ilsa's vine, from Rusk's 8 (23 Nov): grapes (Jasper buys them), and the wine Rusk's cask makes from
 	# them (nobody buys it at full value but the shipping crate: Bram's cousins on the trade lanes)
 	"ice": 6, "nebula_grape": 45, "nebula_wine": 350,
@@ -56,11 +56,11 @@ const VALUE := {
 	# Tobbin's planks (after his 4); nobody buys them back but Bram and the crate
 	"real_wood": 40,
 	# Everlight Falls (29 Nov): its wood, forage and Nightfall's drops (Okko and Corvin)
-	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 38, "ember_aster": 15,
+	"hardwood": 12, "resin": 15, "duskwood_sapling": 25, "glow_moss": 10, "sun_lily": 38, "ember_aster": 22,
 	"bio_plankton": 18, "shade_silk": 20,
 	# Corvin's goods (30 Nov): what they fetch if you sell them on
 	"dusk_table": 120, "dusk_chair": 50, "dusk_bed": 180, "dusk_wardrobe": 160, "dusk_bench": 80, "lantern_post": 70,
-	"moss_lamp": 90, "crystal_lamp": 140, "ward_lamp": 150, "flower_frame": 70, "silk_curtains": 160,
+	"moss_lamp": 90, "crystal_lamp": 140, "ward_lamp": 150, "flower_frame": 96, "silk_curtains": 160,
 	"everlight_painting": 180, "firefly_jar": 50, "wind_chime": 90, "nightwood_carving": 480, "glowmoth_case": 360,
 	"singing_crystal": 560, "gloam_pearl": 600, "sun_lily_seeds": 12, "ember_aster_seeds": 16,
 	# the gloak (4 Dec): rarer than duskwood, only past Nightfall's root gate
@@ -120,25 +120,26 @@ const BUYS := {
 # "later" is for things whose system isn't built yet (they stay hidden).
 # Recipes are "recipe:<dish>": buying one teaches it (shops.gd known_recipes) instead of giving an item.
 const STOCK := {
-	"Bram": [["crater_potato_seeds", 8, ""], ["moon_wheat_seeds", 4, ""], ["star_tomato_seeds", 70, ""],
+	"Bram": [["crater_potato_seeds", 8, ""], ["moon_wheat_seeds", 4, ""], ["star_tomato_seeds", 55, ""],
 		# the hotel kitchen's vegetables (29 Nov)
 		["dust_carrot_seeds", 7, ""], ["void_onion_seeds", 10, ""], ["moon_leek_seeds", 14, ""],
-		["sky_bean_seeds", 50, ""], ["ion_pepper_seeds", 65, ""], ["star_aubergine_seeds", 80, ""],
-		["ration", 15, ""], ["hydro_bed", 350, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
-	"Tikka": [["iron_ore", 10, ""], ["copper_ore", 15, ""], ["gold_ore", 60, "flown"],   # ore for sale, like a blacksmith (Zachary, 10 Dec)
-		["iron_bar", 30, ""], ["copper_bar", 45, ""], ["carbon", 15, ""], ["steel_bar", 80, ""],
-		["hull_plate", 105, ""], ["coil_wire", 105, ""], ["circuit_board", 160, "flown"], ["lithium_cell", 90, "flown"],
+		["sky_bean_seeds", 42, ""], ["ion_pepper_seeds", 60, ""], ["star_aubergine_seeds", 72, ""],
+		["ration", 15, ""], ["hydro_bed", 280, ""], ["fishing_rod", 400, "fishing"], ["bait", 6, "fishing"]],
+	"Tikka": [["iron_ore", 9, ""], ["copper_ore", 10, ""], ["gold_ore", 46, "flown"],   # ore for sale, like a blacksmith (Zachary, 10 Dec)
+		["iron_bar", 39, ""], ["copper_bar", 48, ""], ["carbon", 15, ""], ["steel_bar", 98, ""],
+		["silica_sand", 12, ""],
+		["hull_plate", 125, ""], ["coil_wire", 110, ""], ["circuit_board", 160, "flown"], ["lithium_cell", 90, "flown"],
 		["blaster_pack", 60, "blaster"]],
 	"Rusk": [["house_tea", 15, ""], ["iced_moon_tea", 20, ""], ["ginger_brew", 28, ""], ["spacer_fizz", 35, ""],
-		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""],
+		["night_watch", 40, ""], ["anchor_tonic", 45, ""], ["captains_reserve", 80, ""], ["cooking_wine", 30, ""], ["ice", 16, ""],
 		# (11 Dec: they waited on "later" for good) the cordial once the garden dome's herbs grow again, the float once
 		# the hotel kitchen's freezer makes ice cream
 		["garden_cordial", 50, "garden_dome"], ["comet_float", 60, "hotel_kitchen"]],
 	"Jasper": [["ration", 12, ""], ["moon_wheat_bread", 48, ""], ["crater_potato_mash", 69, ""],
 		["star_tomato_soup", 100, ""], ["station_breakfast", 135, ""], ["mess_hall_stew", 155, ""],
-		["flour", 25, ""], ["milk_powder", 8, ""],
-		["recipe:moon_wheat_bread", 100, ""], ["recipe:crater_potato_mash", 120, ""], ["recipe:station_breakfast", 140, ""],
-		["recipe:mess_hall_stew", 150, ""], ["recipe:star_tomato_soup", 180, ""],
+		["flour", 35, ""], ["milk_powder", 8, ""],
+		["recipe:moon_wheat_bread", 70, ""], ["recipe:crater_potato_mash", 120, ""], ["recipe:station_breakfast", 140, ""],
+		["recipe:mess_hall_stew", 125, ""], ["recipe:star_tomato_soup", 180, ""],
 		# the hotel's bigger kitchen: French cooking (Zachary: "beuf borgingion best dish in the game")
 		["recipe:croissant", 200, "hotel_kitchen"], ["recipe:french_onion_soup", 220, "hotel_kitchen"],
 		["recipe:quiche_aux_poireaux", 240, "hotel_kitchen"], ["recipe:ratatouille", 260, "hotel_kitchen"],
@@ -159,7 +160,7 @@ const STOCK := {
 	# ready-made, at about two and a half times what it costs to craft; real-wood planks after his 4
 	"Tobbin": [["guest_bed", 120, ""], ["fine_guest_bed", 300, ""], ["guest_armchair", 90, ""], ["guest_dresser", 160, ""],
 		["guest_wardrobe", 230, ""], ["guest_desk", 160, ""], ["bedside_lamp", 75, ""], ["guest_bookshelf", 180, ""],
-		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 60, "tobbin_wood"],
+		["potted_plant", 50, ""], ["small_fern", 35, ""], ["berry_rug", 110, ""], ["real_wood", 70, "tobbin_wood"],
 		# his wood furniture line (30 Nov): once Okko's duskwood reaches the station (the Warden's Kindling bundle),
 		# Tobbin makes Everlight's duskwood pieces too, and sells the wood itself
 		["dusk_table", 260, "timber"], ["dusk_chair", 110, "timber"], ["dusk_bench", 180, "timber"],
@@ -171,8 +172,8 @@ const STOCK := {
 	"Okko": [["axe", 250, ""], ["steel_axe", 900, ""], ["hardwood", 30, ""], ["duskwood_sapling", 60, ""]],
 	# Corvin (30 Nov, Zachary: "sounds right"): plans that teach Everlight furniture, lights and decor; a few pieces
 	# ready-made; Everlight's flower seeds; and one rare piece from Nightfall, a different one each week
-	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 45, ""],
-		["sun_lily_seeds", 30, ""], ["ember_aster_seeds", 40, ""],
+	"Corvin": [["duskwood_sapling", 80, ""], ["resin", 35, ""], ["glow_moss", 25, ""], ["sun_lily", 60, ""],
+		["sun_lily_seeds", 18, ""], ["ember_aster_seeds", 34, ""],
 		["plan:plan_dusk_dining", 250, ""], ["plan:plan_dusk_storage", 300, ""], ["plan:plan_dusk_bed", 350, ""],
 		["plan:plan_lantern_post", 150, ""], ["plan:plan_moss_lamp", 200, ""], ["plan:plan_crystal_lamp", 400, ""],
 		["plan:plan_flower_frame", 150, ""], ["plan:plan_ward_lamp", 500, "ward"], ["plan:plan_silk_curtains", 300, "hunt"],
@@ -185,7 +186,7 @@ const STOCK := {
 	# rods and bait (30 Nov, Zachary: "morro sells better poles and bait"); the crystal rod after the ward lamps
 	"Moro": [["fishing_rod", 300, ""], ["duskwood_rod", 1500, ""], ["crystal_rod", 4500, "ward"], ["bait", 4, ""],
 		["glow_bait", 15, ""], ["house_tea", 15, ""], ["iced_moon_tea", 20, ""],
-		["cave_trout", 75, ""], ["thermal_crayfish", 100, ""],
+		["cave_trout", 96, ""], ["thermal_crayfish", 120, ""],
 		# his fish recipes and a fish tank for the hotel (30 Nov)
 		["recipe:grilled_fish", 100, ""], ["recipe:smoked_trout", 150, ""], ["recipe:carp_cakes", 150, ""],
 		["recipe:perch_chowder", 200, ""], ["recipe:crayfish_boil", 250, ""], ["recipe:pike_pie", 300, ""],
@@ -206,7 +207,7 @@ const KIOSK_CRATE := [
 	["geode", 30, ""],
 	["star_tomato_seeds", 80, ""], ["sky_bean_seeds", 55, ""], ["ion_pepper_seeds", 75, ""], ["star_aubergine_seeds", 90, ""],
 	["hardwood", 30, "everlight"], ["resin", 35, "everlight"], ["glow_moss", 25, "everlight"],
-	["sun_lily_seeds", 30, "everlight"], ["ember_aster_seeds", 40, "everlight"], ["duskwood_sapling", 80, "everlight"],
+	["sun_lily_seeds", 18, "everlight"], ["ember_aster_seeds", 34, "everlight"], ["duskwood_sapling", 80, "everlight"],
 	["glow_bait", 15, "everlight"], ["firefly_jar", 120, "everlight"],
 ]
 const KIOSK_DAILY := 5
@@ -267,16 +268,16 @@ const TITLES := {
 # your tools to the next level". basic -> steel -> titanium -> Precursor. [tool you have, what it becomes, scrip,
 # materials]. Tikka takes the old tool and hands back the new one straight away, in the same hotbar slot.
 const UPGRADES := [
-	["laser", "steel_laser", 500, {"steel_bar": 5}],
-	["steel_laser", "titanium_laser", 1500, {"titanium_bar": 5, "circuit_board": 1}],
+	["laser", "steel_laser", 450, {"steel_bar": 4}],
+	["steel_laser", "titanium_laser", 1500, {"titanium_bar": 4, "circuit_board": 1}],
 	# Precursor grade (10 Dec, Zachary): Precursor alloy, poured from Precursor ore (the deep caverns, and more in the Glare)
 	["titanium_laser", "precursor_laser", 5000, {"precursor_alloy": 5}],
-	["hoe", "steel_hoe", 500, {"steel_bar": 5}],
-	["steel_hoe", "titanium_hoe", 1500, {"titanium_bar": 5}],
-	["titanium_hoe", "precursor_hoe", 5000, {"precursor_alloy": 5}],
-	["watering_can", "steel_can", 500, {"steel_bar": 5}],
-	["steel_can", "titanium_can", 1500, {"titanium_bar": 5}],
-	["titanium_can", "precursor_can", 5000, {"precursor_alloy": 5}],
+	["hoe", "steel_hoe", 300, {"steel_bar": 2}],
+	["steel_hoe", "titanium_hoe", 1200, {"titanium_bar": 3}],
+	["titanium_hoe", "precursor_hoe", 3500, {"precursor_alloy": 3}],
+	["watering_can", "steel_can", 380, {"steel_bar": 3}],
+	["steel_can", "titanium_can", 1450, {"titanium_bar": 4}],
+	["titanium_can", "precursor_can", 4200, {"precursor_alloy": 4}],
 	# the blaster from floor 40's cache (2 Dec; Zachary: "upgrades later at tikk'as for increase dmg and ammo"): each
 	# step raises its damage and the shots in a pack together (ItemData "damage", "shots")
 	["blaster", "titanium_blaster", 1500, {"titanium_bar": 5, "circuit_board": 1}],
@@ -317,7 +318,7 @@ const COOKING := [
 	{"makes": "station_breakfast", "needs": {"moon_wheat_bread": 1, "crater_potato": 1, "milk_powder": 1}},
 	# The hotel's French dishes (29 Nov; Jasper sells the recipes once the hotel is open), no garlic. The meat is synth
 	# protein from the protein synthesizer; the fish are Moro's; the wine is Rusk's.
-	{"makes": "croissant", "needs": {"flour": 1, "milk_powder": 1}},
+	{"makes": "croissant", "needs": {"flour": 1, "milk_powder": 2}},
 	{"makes": "french_onion_soup", "needs": {"void_onion": 1, "moon_wheat_bread": 1}},
 	{"makes": "quiche_aux_poireaux", "needs": {"moon_leek": 1, "flour": 1, "milk_powder": 1}},
 	{"makes": "ratatouille", "needs": {"star_aubergine": 1, "ion_pepper": 1, "star_tomato": 1}},
@@ -334,7 +335,7 @@ const COOKING := [
 	# 10 Dec: more fish for the hotel. Grilled fish and the meuniere take any fish; the sushi, the crab feast and the
 	# crayfish boil want their own catch, which gives the rarer fish a use beyond selling.
 	{"makes": "grilled_fish", "needs": {"any_fish": 1}},
-	{"makes": "fish_meuniere", "needs": {"any_fish": 1, "flour": 1, "milk_powder": 1}},
+	{"makes": "fish_meuniere", "needs": {"any_fish": 1, "moon_leek": 1, "flour": 1, "milk_powder": 1}},
 	{"makes": "crayfish_boil", "needs": {"thermal_crayfish": 2, "crater_potato": 1, "dust_carrot": 1}},
 	{"makes": "lantern_eel_sushi", "needs": {"lantern_eel": 1, "moon_wheat": 1}},
 	{"makes": "king_crab_feast", "needs": {"abyssal_king_crab": 1, "void_onion": 1, "milk_powder": 1}},
