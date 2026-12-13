@@ -176,38 +176,45 @@ func _move(delta: float) -> void:
 		_sync_thing()
 		return
 
-	var next: Vector2i = _path[0]
-	# Something set down in the way (a decoration): it breaks, or is knocked over (main.gd resident_bump, 30 Nov)
-	if next != _bumped:
-		_bumped = next
-		world.resident_bump(area, next)
-	# keep to their own lane on the way, and step onto the very middle of the last tile
-	var dest: Vector2 = _spot(next) + (_lane if _path.size() > 1 else Vector2.ZERO)
-	var step: float = SPEED * delta
-	var heading: Vector2 = dest - position
-	if heading.length() > 0.5:
-		if absf(heading.x) > absf(heading.y):
-			_dir = 2 if heading.x < 0.0 else 3
+	# Use the rest of a frame's travel on the next tile. Throwing the
+	# fraction away at every corner made long trips depend on frame rate.
+	var step := SPEED * delta
+	var remaining := step
+	while remaining > 0.0 and not _path.is_empty():
+		var next: Vector2i = _path[0]
+		# Something set down in the way (a decoration): it breaks, or is knocked over (main.gd resident_bump, 30 Nov)
+		if next != _bumped:
+			_bumped = next
+			world.resident_bump(area, next)
+		# keep to their own lane on the way, and step onto the very middle of the last tile
+		var dest: Vector2 = _spot(next) + (_lane if _path.size() > 1 else Vector2.ZERO)
+		var heading: Vector2 = dest - position
+		var length := heading.length()
+		if length > 0.5:
+			if absf(heading.x) > absf(heading.y):
+				_dir = 2 if heading.x < 0.0 else 3
+			else:
+				_dir = 1 if heading.y < 0.0 else 0
+		if length <= remaining:
+			remaining -= length
+			position = dest
+			tile = next
+			_path.remove_at(0)
+			# Stepped onto a lift, airlock or ramp pad: carry on in the next area.
+			var pads: Dictionary = world.warps[area]
+			var lamp: Array = world.lamp_hop(area, tile, _target_area) if world.has_method("lamp_hop") else []
+			if pads.has(tile) or not lamp.is_empty():
+				var d: Array = pads[tile] if lamp.is_empty() else lamp
+				area = d[0]
+				tile = Vector2i(int(d[1]), int(d[2]))
+				position = _spot(tile)
+				_plan()
 		else:
-			_dir = 1 if heading.y < 0.0 else 0
-	if position.distance_to(dest) <= step:
-		position = dest
-		tile = next
-		_path.remove_at(0)
-		# Stepped onto a lift, airlock or ramp pad: carry on in the next area.
-		var pads: Dictionary = world.warps[area]
-		var lamp: Array = world.lamp_hop(area, tile, _target_area) if world.has_method("lamp_hop") else []
-		if pads.has(tile) or not lamp.is_empty():
-			var d: Array = pads[tile] if lamp.is_empty() else lamp
-			area = d[0]
-			tile = Vector2i(int(d[1]), int(d[2]))
-			position = _spot(tile)
-			_plan()
-	else:
-		position = position.move_toward(dest, step)
+			position = position.move_toward(dest, remaining)
+			remaining = 0.0
 
-	# Only the distance walked on this tile counts. A lift can move the actor across maps.
-	var distance := minf(heading.length(), step)
+	# A lift can change maps, but only the steps taken count toward the gait.
+	var distance := step - remaining
 	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
 	var row := WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows) if distance > 0.0 else 0
 	frame_coords = Vector2i(_dir, row)

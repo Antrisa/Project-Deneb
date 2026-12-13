@@ -114,7 +114,8 @@ func _move(delta: float) -> void:
 		super._scene_stand(false)
 	var had_path := not _path.is_empty()
 	super._move(delta)
-	if _hauling and had_path and not _settled and _walk_distance > 0.0:
+	# Distance wraps to zero on contact. Keep the suitcase in that frame too.
+	if _hauling and had_path and not _settled:
 		var track := track_for("luggage_walk", _dir)
 		_show_drawing(animation_frames().get_frame_texture(track, WalkCycle.phase(_walk_distance)) as AtlasTexture, _dir)
 

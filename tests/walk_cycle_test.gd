@@ -41,9 +41,43 @@ func _initialize() -> void:
 	call_deferred("run")
 
 
+func check_commute(world: WalkWorld) -> void:
+	# Half a second down the corridor and around a corner, at very
+	# different frame rates. Stopping short on every tile used to add up.
+	for hz in [10, 30, 60, 120]:
+		var walker := Resident.new()
+		walker.setup(world, "Freya", load("res://art/npc_freya.png"), [], {})
+		world.add_child(walker)
+		walker.area = "test"
+		walker._lane = Vector2.ZERO
+		walker.position = walker._spot(Vector2i.ZERO)
+		walker._path = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)]
+		for tick in (hz / 2):
+			walker._move(1.0 / hz)
+		var expected := walker._spot(Vector2i(1, 0)) + Vector2(0, 8)
+		check(walker.position.distance_to(expected) < 0.001, "Corner at %d Hz" % hz)
+		check(absf(walker._walk_distance - 24.0) < 0.001, "Stride at %d Hz" % hz)
+		walker.free()
+
+	var stu := preload("res://scripts/stu_resident.gd").new()
+	stu.setup(world, "Stu", stu.DRIFTER_WALK, [], {})
+	world.add_child(stu)
+	stu.area = "test"
+	stu._lane = Vector2.ZERO
+	stu.position = stu._spot(Vector2i.ZERO)
+	stu._path = [Vector2i(1,0), Vector2i(2,0), Vector2i(3,0)]
+	stu._hauling = true
+	for i in 4:
+		stu._move(1.0 / 6.0)
+		check(stu.texture.resource_path.ends_with("/luggage_walk.png"), "Suitcase visible at step %d" % i)
+	check(is_zero_approx(stu._walk_distance), "Reached Stu's loop boundary")
+	stu.free()
+
+
 func run() -> void:
 	var world := WalkWorld.new()
 	root.add_child(world)
+	check_commute(world)
 	var player := Player.new()
 	player.world = world
 	world.add_child(player)
