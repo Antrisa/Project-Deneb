@@ -23,10 +23,11 @@ class GDScriptLiterals(ast.NodeTransformer):
 
 
 def gd_consts(path):
-    """The const values of a GDScript file whose consts are plain data (JSON-like literals)."""
+    """Read literal constants and static initializers, including ItemData's base items."""
     out = {}
-    src = path.read_text()
-    for m in re.finditer(r'^const (\w+)(?:\s*:=|\s*=)\s*', src, flags=re.M):
+    src = path.read_text(encoding='utf-8')
+    declaration = r'^(?:const|static var) (\w+)(?:[ \t]*:[ \t]*\w+)?[ \t]*:?=[ \t]*'
+    for m in re.finditer(declaration, src, flags=re.M):
         start = m.end()
         depth, i, in_str, esc = 0, start, False, False
         while i < len(src):
@@ -54,7 +55,7 @@ def gd_consts(path):
 
 
 md = gd_consts(ROOT / 'scripts/map_data.gd')
-ITEMS = gd_consts(ROOT / 'scripts/item_data.gd').get('ITEMS', {})
+ITEMS = gd_consts(ROOT / 'scripts/item_data.gd')['ITEMS']
 LETTERS = gd_consts(ROOT / 'scripts/mail_data.gd').get('LETTERS', {})
 he = gd_consts(ROOT / 'scripts/heart_events.gd')
 A, SOLID, OPEN = md['AREAS'], md['SOLID_FLOOR'], md['OPEN_OBJ']

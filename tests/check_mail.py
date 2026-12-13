@@ -27,7 +27,7 @@ gd_consts = _defs['gd_consts']
 
 mail = gd_consts(ROOT / 'scripts/mail_data.gd')
 LETTERS, DATED = mail.get('LETTERS', {}), mail.get('DATED', {})
-ITEMS = gd_consts(ROOT / 'scripts/item_data.gd').get('ITEMS', {})
+ITEMS = gd_consts(ROOT / 'scripts/item_data.gd')['ITEMS']
 FONTS = gd_consts(ROOT / 'datapad/art.gd')['FONTS']
 heart = gd_consts(ROOT / 'scripts/heart_events.gd')
 
@@ -93,13 +93,17 @@ for ev_id, ev in heart['EVENTS'].items():
     for s in steps_of(ev.get('steps', [])):
         if s[0] == 'mail':
             sent.setdefault(s[1], []).append(ev_id)
-for m in re.finditer(r'send_mail\("([^"]+)"(?! \+)', (ROOT / 'scripts/main.gd').read_text()):
+main = (ROOT / 'scripts/main.gd').read_text(encoding='utf-8')
+for m in re.finditer(r'send_mail\("([^"]+)"(?! \+)', main):
     sent.setdefault(m.group(1), []).append('main.gd')
+# _lexicon_mail(source, letter) queues each shard letter once, by its second argument.
+for m in re.finditer(r'_lexicon_mail\("[^"]+",\s*"([^"]+)"\)', main):
+    sent.setdefault(m.group(1), []).append('main.gd lexicon')
 # the Custodian statues (main.gd _custodian_rewards: send_mail("statue_" + cid)), one per Custodian
 for cid in re.findall(r'^\t"(\w+)": \{', (ROOT / 'scripts/custodian_data.gd').read_text(), re.M):
     sent.setdefault('statue_' + cid, []).append('main.gd custodian statues')
 # letters listed in a main.gd table that _deliver_mail sends from (const ..._MAIL := {...}; Everlight's friends)
-for m in re.finditer(r'const \w+_MAIL := \{(.*?)\}\n', (ROOT / 'scripts/main.gd').read_text(), re.S):
+for m in re.finditer(r'const \w+_MAIL := \{(.*?)\}\n', main, re.S):
     for lid in re.findall(r'"(\w+)"', m.group(1)):
         if lid in LETTERS:
             sent.setdefault(lid, []).append('main.gd table')
