@@ -4555,3 +4555,21 @@ lunar/lounge_sky/clear.png
 prologue/approach.png
 prologue/jump_streaks.png
 ui/title_art.png
+
+# Echo Landing round 3, 119-122
+lunar/anim/arc_smelter.png
+lunar/anim/arcade.png
+lunar/anim/barricade.png
+lunar/anim/beacon_mast.png
+lunar/anim/brazier.png
+lunar/anim/console.png
+lunar/anim/customs_desk.png
+lunar/anim/departures_board.png
+lunar/anim/drinking_fountain.png
+lunar/anim/festival_pot.png
+lunar/anim/fireplace.png
+lunar/anim/glow_fungus.png
+lunar/anim/holo_dais.png
+lunar/anim/launch_door.png
+lunar/arc_smelter.png
+lunar/festival_pot.png
