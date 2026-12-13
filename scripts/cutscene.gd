@@ -179,6 +179,10 @@ func play(id: String) -> void:
 		var at: Array = event.get("player", [1, 1, "d"])
 		world._go_to(area, Vector2i(int(at[0]), int(at[1])), false)
 		world._event_area = world.current_area
+	# Release the whole cast's everyday spots before looking for clear floor.
+	# Someone already at work must not block their own mark (or a castmate's).
+	for c in event.get("cast", []):
+		_actor(str(c[0]))
 	if event.has("player"):
 		var p: Array = event["player"]
 		world.player.position = world._feet(_stand(Vector2i(int(p[0]), int(p[1]))))
@@ -590,16 +594,15 @@ func _standable(t: Vector2i) -> bool:
 
 
 func _place(who: String, x: int, y: int, dir: String) -> void:
-	var t := _stand(Vector2i(x, y))
 	if who == "player":
 		world.scene_stand_player()
-		world.player.position = world._feet(t)
+		world.player.position = world._feet(_stand(Vector2i(x, y)))
 		world.player.scene_face(int(DIRS.get(dir, 0)))
 		world.scene_sit_player()
 		return
 	var r = _actor(who)
 	if r != null:
-		r.scene_place(world.current_area, t, int(DIRS.get(dir, 0)))
+		r.scene_place(world.current_area, _stand(Vector2i(x, y)), int(DIRS.get(dir, 0)))
 
 
 func _face(who: String, toward: String) -> void:

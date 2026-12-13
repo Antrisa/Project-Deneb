@@ -90,6 +90,26 @@ func check_layers() -> void:
 	check(world._placed_at(tile) == "" and world._thing_at(at) == null, "Ghost piece after pickup")
 
 
+# Staff should be visible and reachable from the customer side, through
+# a complete work loop, including the morning the two cooks share the aisle.
+func check_counters() -> void:
+	world.day = 8
+	world.minutes = 455
+	world._snap_residents()
+	for entry in [["Jasper", "mess", 23, 8], ["Evarra", "mess", 28, 8], ["Maren", "medbay", 13, 9]]:
+		var r = world._resident_named(entry[0])
+		var tile := Vector2i(entry[2], entry[3])
+		world._go_to(entry[1], tile, false)
+		check(r.visible and r._settled and r._act == "work", entry[0] + " missing from counter")
+		check(not world.player._blocked(world.player.position), entry[0] + " customer side blocked")
+		check(world._in_reach(r.thing), entry[0] + " out of reach")
+		for frame in 4:
+			r._idle(1.0 / 3.0)
+			for height in [17, 21]:
+				var hit = world._thing_at(r.position - Vector2(0, height))
+				check(is_same(hit, r.thing), "%s hidden behind counter, frame %d" % [entry[0], frame])
+
+
 # A costume or guest in the foreground can intercept a click even if the
 # festival's spot coordinates are all distinct. Check after the crowd arrives.
 func check_festival(today: int, entry: Vector2i) -> void:
@@ -204,6 +224,7 @@ func run() -> void:
 				picked = true
 				break
 	check(picked, "No forage probed")
+	check_counters()
 	world.artie_found_day = 1
 	world.ana_found_day = 1
 	check_festival(20, Vector2i(115,106))

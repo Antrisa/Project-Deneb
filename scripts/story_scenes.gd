@@ -653,7 +653,7 @@ const SCENES := {
 		# up out of the gate in single file, fleeing something that has cracked below floor 20: the sea pressing on
 		# the stone, and the Harbinger, who apologises (only you hear him). Lines by Claude.
 		"area": "mine", "player": [14, 28, "l"],
-		"cast": [["Job", 12, 23, "d"], ["Vzz'ket", 8, 29, "r", "guard r"]],
+		"cast": [["Job", 12, 23, "d"], ["Vzz'ket", 10, 29, "r", "guard r"]],
 		"steps": [
 			["wait", 0.5],
 			["say", "", ["No picks ringing, no carts. Job and Vzz'ket stand by the cavern gate, watching the dark."]],

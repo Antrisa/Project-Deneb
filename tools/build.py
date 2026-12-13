@@ -2693,7 +2693,7 @@ SCHEDULES_RAW = {
             ("17:35", "main", 135, 72, 26, "u", "eat"), ("19:15", *HOME_SPOTS["Kit"], 26, "d", "idle")],
     "Ix'ali": [("06:30", "main", 153, 70, 26, "d", "work"), ("17:35", "main", 126, 70, 26, "d", "eat"), ("19:15", "mine", 11, 28, 26, "l", "work"),
                ("22:00", *HOME_SPOTS["Ix'ali"], 26, "d", "idle")],
-    "Maren": [("06:30", "main", 141, 52, 26, "d", "work"), ("17:35", "main", 135, 75, 26, "d", "eat"), ("19:15", "main", 141, 52, 26, "d", "work"),
+    "Maren": [("06:30", "main", 141, 52, 36, "d", "work"), ("17:35", "main", 135, 75, 26, "d", "eat"), ("19:15", "main", 141, 52, 36, "d", "work"),
               ("21:30", *HOME_SPOTS["Maren"], 26, "d", "idle")],
     "Quill": [("06:00", "main", 136, 53, 26, "d", "work"), ("17:35", "main", 141, 75, 26, "d", "eat"), ("19:15", "main", 124, 50, 26, "u", "idle"),
               ("22:00", *HOME_SPOTS["Quill"], 26, "d", "idle")],
@@ -2703,9 +2703,10 @@ SCHEDULES_RAW = {
             ("17:35", "main", 140, 75, 26, "d", "eat"), ("19:15", "main", 93, 67, 26, "d", "idle"), ("20:30", *HOME_SPOTS["Pip"], 26, "d", "idle")],
     "Sesska": [("06:00", "main", 149, 52, 36, "d", "work"), ("17:30", "main", 136, 70, 26, "d", "eat"), ("19:15", "main", 36, 68, 26, "l", "idle"),
                ("21:30", *HOME_SPOTS["Sesska"], 26, "l", "idle")],
-    "Jasper": [("06:00", "main", 137, 67, 36, "d", "work"), ("14:30", "common!", 39, 11, 26, "d", "idle"), ("16:30", "main", 137, 67, 36, "d", "work"),
+    # Allow conversation from the far side of the glass case while the cooks work.
+    "Jasper": [("06:00", "main", 137, 67, 48, "d", "work"), ("14:30", "common!", 39, 11, 26, "d", "idle"), ("16:30", "main", 137, 67, 48, "d", "work"),
                ("21:30", *HOME_SPOTS["Jasper"], 26, "d", "idle")],
-    "Evarra": [("06:00", "main", 142, 67, 36, "d", "work"), ("09:30", "east", 48, 17, 26, "u", "work"), ("13:00", "main", 142, 67, 36, "d", "work"),
+    "Evarra": [("06:00", "main", 142, 67, 48, "d", "work"), ("09:30", "east", 48, 17, 26, "u", "work"), ("13:00", "main", 142, 67, 48, "d", "work"),
                ("20:30", *HOME_SPOTS["Evarra"], 26, "d", "idle")],
     "Bram": [("07:00", "main", 26, 68, 36, "l", "work"), ("17:35", "main", 125, 70, 26, "d", "eat"), ("19:15", *HOME_SPOTS["Bram at the bar"], 26, "u", "idle"),
              ("22:00", *HOME_SPOTS["Bram"], 26, "d", "idle")],
@@ -2949,9 +2950,9 @@ SCHEDULE_DAYS_RAW = {
     "Jasper": [
         # Wednesday afternoons (25 Nov): he teaches a cooking class at the community centre's tea corner
         {"when": {"days": [2]}, "stops": [
-            ("06:00", "mess", 21, 4, 36, "d", "work", "cook"), ("14:30", "main", 95, 71, 26, "d", "idle", "relax"),
-            ("15:00", "common!", 15, 13, 26, "u", "idle", "cook"), ("17:00", "mess", 21, 4, 36, "d", "work", "cook"), ("18:40", "mess", 25, 7, 26, "d", "eat", "eat"),
-            ("19:15", "mess", 21, 4, 36, "d", "work", "cook"), ("21:30", *HOME_SPOTS["Jasper"], 26, "d", "idle", "rest")]},
+            ("06:00", "mess", 21, 4, 48, "d", "work", "cook"), ("14:30", "main", 95, 71, 26, "d", "idle", "relax"),
+            ("15:00", "common!", 15, 13, 26, "u", "idle", "cook"), ("17:00", "mess", 21, 4, 48, "d", "work", "cook"), ("18:40", "mess", 25, 7, 26, "d", "eat", "eat"),
+            ("19:15", "mess", 21, 4, 48, "d", "work", "cook"), ("21:30", *HOME_SPOTS["Jasper"], 26, "d", "idle", "rest")]},
         {"when": {"days": [1]}, "stops": [
             ("08:30", "mess", 25, 7, 26, "d", "eat", "eat"), ("10:00", "east", 50, 17, 26, "u", "idle", "relax"),
             ("12:30", "library", 5, 11, 26, "u", "idle", "rest"), ("14:30", "common!", 39, 11, 26, "d", "idle", "relax"),
@@ -3092,7 +3093,7 @@ SCHEDULE_DAYS_RAW = {
             ("11:00", "main", 153, 70, 26, "d", "work", "polish"), ("17:35", "main", 126, 70, 26, "d", "eat", "eat"),
             ("19:15", "mine", 11, 28, 26, "l", "work", "spar"), ("22:00", *HOME_SPOTS["Ix'ali"], 26, "d", "idle", "rest")]},
         {"when": {"days": [1, 3]}, "stops": [
-            ("08:30", "mess", 10, 7, 26, "d", "eat", "eat"), ("10:00", "museum", 53, 29, 26, "u", "idle", "rest"),
+            ("08:30", "mess", 10, 7, 26, "d", "eat", "eat"), ("10:00", "museum", 53, 28, 26, "u", "idle", "rest"),
             ("12:30", "mess", 10, 7, 26, "d", "eat", "eat"), ("14:00", "bram", 3, 6, 26, "r", "idle", "rest"),
             ("17:35", "mess", 10, 7, 26, "d", "eat", "eat"), ("19:15", "mine", 11, 28, 26, "l", "work", "spar"),
             ("22:00", "flatIxali", 5, 5, 26, "d", "idle", "rest")]},
@@ -3478,7 +3479,7 @@ SCHEDULE_DAYS_RAW = {
             ("19:15", "main", 34, 68, 26, "d", "work", "tinker"), ("20:00", "common!", 40, 6, 26, "r", "idle", "dance"),
             ("22:00", *HOME_SPOTS["Tikka"], 26, "r", "idle", "rest")]},
         {"when": {"days": [5]}, "stops": [
-            ("07:00", "bay", 8, 31, 26, "d", "work", "console"), ("17:30", "mess", 19, 7, 26, "d", "eat", "eat"),
+            ("07:00", "bay", 8, 30, 26, "d", "work", "console"), ("17:30", "mess", 19, 7, 26, "d", "eat", "eat"),
             ("19:15", "promenade", 80, 127, 26, "d", "work", "tinker"), ("21:30", *HOME_SPOTS["Tikka"], 26, "r", "idle", "rest")]},
         {"when": {"days": [6], "not": ["tikka_sundays_off"]}, "stops": [
             ("09:00", "mess", 19, 7, 26, "d", "eat", "eat"), ("10:30", "eng", 63, 35, 26, "u", "idle", "console"),

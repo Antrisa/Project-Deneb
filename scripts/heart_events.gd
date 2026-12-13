@@ -725,7 +725,7 @@ const EVENTS := {
 		"area": "mess", "windows": [[[0, 3, 4], "06:00", "08:30"]],
 		"flags": ["moon_wheat_harvested"], "seen": ["jasper_4"],
 		"player": [16, 19, "u"],
-		"cast": [["Jasper", 24, 5, "u", "cook u"], ["Evarra", 28, 6, "d", "mix d"]],
+		"cast": [["Jasper", 24, 5, "u", "cook u"], ["Evarra", 28, 5, "d", "mix d"]],
 		"steps": [
 			["wait", 0.6], ["sfx", "click"],
 			["say", "", ["The tables are still dark. The kitchen smells like nothing on this moon has ever smelled."]],
@@ -1523,18 +1523,18 @@ const EVENTS := {
 		"area": "museum", "windows": [[[1, 3], "10:00", "12:30"]],
 		"seen": ["ixali_2"],
 		"player": [50, 33, "u"],
-		"cast": [["Ix'ali", 53, 28, "r", "study_shard r"], ["Tar'Besh", 55, 28, "l", "inspect_alloy l"]],
+		"cast": [["Ix'ali", 54, 28, "r", "study_shard r"], ["Tar'Besh", 55, 28, "l", "inspect_alloy l"]],
 		"steps": [
 			["wait", 0.5],
 			["say", "", ["In the Precursor gallery, Ix'ali and Tar'Besh lean over a shard of ancient Sky-Weaver alloy, so close their crests nearly touch."]],
 			["say", "Tar'Besh", ["Careful, armourer. That shard has outlived three empires. It can outlive your enthusiasm."]],
 			["face", "Ix'ali", "player"], ["emote", "Ix'ali", "joy"],
-			["walk", "Ix'ali", 53, 29], ["face", "Ix'ali", "player"], ["face", "player", "Ix'ali"],
+			["walk", "Ix'ali", 54, 29], ["face", "Ix'ali", "player"], ["face", "player", "Ix'ali"],
 			["pose", "Ix'ali", "laugh"],
 			["say", "Ix'ali", ["[happy] You came! Look at this. No, closer. Look."]],
 			["pose", "Ix'ali", ""],
 			["emote", "player", "joy"],
-			["walk", "player", 54, 29], ["face", "player", "u"], ["face", "Ix'ali", "r"],
+			["walk", "player", 55, 30], ["face", "player", "u"], ["face", "Ix'ali", "r"],
 			["pose", "Ix'ali", "talk"],
 			["say", "Ix'ali", ["The Sky-Weavers folded lunar titanium over and over, hundreds of times. Thin as cloth. It bends instead of breaking. It drinks the blow."]],
 			["pose", "Ix'ali", ""], ["pose", "Tar'Besh", ""], ["face", "Tar'Besh", "Ix'ali"],
@@ -2241,7 +2241,7 @@ const EVENTS := {
 		"seen": ["ana_0"],
 		"player": [16, 19, "u"],
 		"cast": [["Ana", 6, 14, "d", "eat d"], ["Freya", 22, 14, "d", "eat d"], ["Job", 21, 16, "u", "eat u"],
-			["Stu", 22, 16, "u", "eat u"], ["Garrick", 16, 16, "u", "eat u"], ["Jasper", 25, 6, "d", "cook d"]],
+			["Stu", 22, 16, "u", "eat u"], ["Garrick", 16, 16, "u", "eat u"], ["Jasper", 25, 5, "d", "cook d"]],
 		"steps": [
 			["wait", 0.5],
 			["pose", "Job", "laugh"], ["pose", "Stu", "laugh"], ["sfx", "click"],
@@ -2757,7 +2757,7 @@ const EVENTS := {
 		"steps": [
 			["wait", 0.5],
 			["say", "", ["Lunchtime on the plaza. A queue has formed at S.A.R.A.'s pad, and everyone in it is talking at once."]],
-			["walk", "player", 122, 93], ["face", "player", "u"],
+			["walk", "player", 122, 94], ["face", "player", "u"],
 			["emote", "Rusk", "frustrated"],
 			["pose", "Rusk", "talk"],
 			["say", "Rusk", ["Ice machine's down again. My bar's warm. Warm, S.A.R.A.!"]],
@@ -2839,7 +2839,7 @@ const EVENTS := {
 			["say", "Sara", ["[happy] Could we... go somewhere? Anywhere. Somewhere I don't have a camera."], "S.A.R.A."],
 			["pose", "Freya", "wave"], ["emote", "Freya", "joy"], ["emote", "Tikka", "love"],
 			["fade", 1.0, 0.6],
-			["go", "main", 115, 99, "u"],
+			["go", "main", 114, 99, "u"],
 			["sara", "place", 116, 98],
 			["fade", 0.0, 0.6],
 			["say", "", ["The plaza fountain in the evening. Nobody looks twice at a hologram walking beside you. She looks at everything."]],
@@ -4130,7 +4130,7 @@ const EVENTS := {
 		"area": "mess", "windows": [[[6], "12:15", "13:30"]],
 		"player": [16, 20, "u"],
 		"cast": [["Bram", 11, 9, "d", "eat d"], ["Tobbin", 6, 14, "d", "eat d"], ["Freya", 21, 14, "d", "eat d"],
-			["Job", 26, 14, "d", "eat d"], ["Jasper", 23, 6, "d", "cook d"]],
+			["Job", 26, 14, "d", "eat d"], ["Jasper", 23, 5, "d", "cook d"]],
 		"steps": [
 			["wait", 0.6],
 			["say", "", ["Sunday lunch, and the mess hall is full. Bram eats alone at his usual table, his ledger open beside the soup, doing sums with his spoon."]],
@@ -4251,7 +4251,7 @@ const EVENTS := {
 		"area": "main", "windows": [[[0, 1, 2, 3, 4, 5], "19:30", "21:15"]],
 		"seen": ["tikka_2"],
 		"player": [83, 128, "l"],
-		"cast": [["Tikka", 76, 130, "d", "repair_bench d"], ["Saffi", 78, 130, "l", "hold_kettle l"], ["Owen", 79, 130, "l"], ["Pip", 80, 130, "l"],
+		"cast": [["Tikka", 76, 129, "d", "repair_bench d"], ["Saffi", 78, 130, "l", "hold_kettle l"], ["Owen", 79, 130, "l"], ["Pip", 80, 130, "l"],
 			["Freya", 95, 129, "l"]],
 		"steps": [
 			["wait", 0.6],
@@ -4335,7 +4335,7 @@ const EVENTS := {
 			["say", "Tikka", ["...Checking the fuel lines."]],
 			["say", "Freya", ["On a Sunday."]],
 			["say", "Tikka", ["They're fuel lines on Sundays too."]],
-			["walk", "player", 9, 14], ["face", "player", "u"],
+			["walk", "player", 8, 14], ["face", "player", "u"],
 			["pose", "Freya", "talk"],
 			["say", "Freya", ["[happy] You come in every Sunday. Everybody knows. I figured that's just what engineers do. So I've been coming in too.",
 				"Third Sunday running! I didn't tell you. I wanted it to be a surprise."]],
@@ -6447,7 +6447,7 @@ const EVENTS := {
 		# the museum, at the scorched hull plate every settler signed: Kit's handprint, and the first night, when she
 		# made soup for forty in a dented helmet. Letter: hers, the next morning
 		"area": "museum", "seen": ["saffi_4"], "windows": [[[1, 2, 3, 4, 5], "14:00", "16:30"]],
-		"player": [48, 13, "u"],
+		"player": [50, 13, "u"],
 		"cast": [["Saffi", 52, 10, "u", "watch u"]],
 		"steps": [
 			["wait", 0.6],
@@ -6785,7 +6785,7 @@ const EVENTS := {
 		# first and kept him by his camp stove. Being brave together counts double. Letter: theirs
 		"area": "mine", "seen": ["guard_4"], "windows": [[null, "18:45", "20:15"]],
 		"player": [12, 30, "l"],
-		"cast": [["Kit", 6, 28, "d", "blanket_cup d"], ["Vzz'ket", 8, 28, "l", "guard_kit l"], ["Garrick", 13, 29, "l"], ["Saffi", 13, 31, "l"]],
+		"cast": [["Kit", 6, 28, "d", "blanket_cup d"], ["Vzz'ket", 7, 28, "l", "guard_kit l"], ["Garrick", 13, 29, "l"], ["Saffi", 13, 31, "l"]],
 		"steps": [
 			["wait", 0.4],
 			["say", "", ["Kit didn't come home for dinner. Saffi tried the fountain; Garrick tried every airlock. It was Vzz'ket's comm that found him: the cavern gate."]],
@@ -6805,6 +6805,7 @@ const EVENTS := {
 					["say", "Kit", ["[sad] ...I did want to come home. I didn't know how to stop being brave."]],
 					["friendship", "Garrick", 30], ["friendship", "Kit", 30]]},
 				{"text": "Let Garrick hold him first. Talk later.", "friendship": 30, "steps": [
+					["walk", "Vzz'ket", 8, 27], ["face", "Vzz'ket", "Kit"],
 					["walk", "Garrick", 7, 28], ["face", "Garrick", "Kit"],
 					["say", "", ["Garrick picks Kit up, blanket and all, and doesn't say anything for a long time."]],
 					["friendship", "Garrick", 30]]},

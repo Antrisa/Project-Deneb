@@ -178,16 +178,36 @@ func run() -> void:
 	quit()
 
 
+# Check the foreground as drawn, since a prop can extend above its blocked
+# tile. The canopy at Bram's stall and the lamp at the gate both did this.
+func _check_foreground(s, actor, height: float) -> void:
+	var at: Vector2 = actor.position - Vector2(0, height)
+	for entry in s.area_sprites:
+		if entry[1] != s.current_area:
+			continue
+		var prop = entry[0]
+		if prop is Sprite2D and prop.get_parent() == s.actors and prop.position.y > actor.position.y:
+			assert(not s._on_picture(prop, at), "%s obscured by %s" % [s.cutscene.event_id, prop.texture.resource_path])
+
+
 # Click through a scene: the first answer at every choice, every line typed out and then moved on from.
 func _click_through(s) -> void:
 	var started := Time.get_ticks_msec()
 	while s.cutscene.running and Time.get_ticks_msec() - started < 120000:
 		if s.dialogue.active:
-			if s.cutscene.event_id == "nightwatch_8" and s.current_area == "mine":
-				var cast: Dictionary = s.cutscene._actors
-				if cast.has("Rusk") and cast.has("Ix'ali") and cast.Rusk.visible:
-					# The floodlight at x=11 used to obscure both actors at the toast.
-					assert(cast.Rusk.tile.x != cast["Ix'ali"].tile.x and cast["Ix'ali"].tile.x != 11)
+			var cast: Dictionary = s.cutscene._actors
+			match s.cutscene.event_id:
+				"bram_4":
+					_check_foreground(s, cast.Bram, 20.0)
+				"tikka_6", "saffi_6":
+					_check_foreground(s, s.player, 20.0)
+				"ixali_4", "ixali_6":
+					_check_foreground(s, cast["Ix'ali"], 17.0)
+				"nightwatch_8":
+					if cast.has("Rusk") and cast.has("Ix'ali") and cast.Rusk.visible:
+						assert(cast.Rusk.tile.x != cast["Ix'ali"].tile.x)
+						_check_foreground(s, cast["Ix'ali"], 17.0)
+						_check_foreground(s, cast.Rusk, 20.0)
 			s.dialogue.advance()      # finish typing the line
 			s.dialogue.advance()      # and go on to the next (or take the first answer listed)
 		await process_frame

@@ -124,7 +124,9 @@ def build(g):
     N('hazard_sign', 65.5, 10, 'Sign: keep clear of the belt', None)
     # the gallery: work lights along both sides, loose boulders in the bays
     for fx in (12, 24, 36, 48):
-        N('work_light', fx, 21.5, 'Work light', None); N('work_light', fx, 30.5, 'Work light', None)
+        N('work_light', fx, 21.5, 'Work light', None)
+        # Keep the first tripod to the right of the cavern gate cast and the sparring spot.
+        N('work_light', 16 if fx == 12 else fx, 30.5, 'Work light', None)
     N('ore_cart', 36, 22.5, 'Ore cart', None); N('ore_cart', 20, 30.5, 'Ore cart', None)
     # Zaas's survey room: crystal samples, an analyzer, a console and a map of the deep
     N('crystal_cluster', 6.5, 38, 'Crystal samples', 'inspect', 'Inspect'); N('crystal_cluster', 15.5, 38, 'Crystal samples', None)

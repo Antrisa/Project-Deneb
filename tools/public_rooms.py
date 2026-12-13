@@ -41,8 +41,10 @@ ROOM_SHIFT = {"mess": (2, 2), "common": (12, 11), "bram": (2, 2), "weaver": (2, 
 RESPOT = {("library", 7, 9): (8, 12), ("library", 9, 9): (10, 12), ("library", 11, 10): (12, 12),
           ("library", 8, 8): (16, 9), ("library", 8, 10): (15, 13), ("library", 5, 11): (4, 13),
           ("library", 6, 11): (5, 13), ("library", 12, 12): (14, 13),
+          # Keep the cooks in the back half of the aisle, above the tall glass food covers.
+          ("mess", 21, 4): (23, 5), ("mess", 26, 4): (28, 5),
           # the medbay (25 Nov): Maren at her desk, Artie and Ana on the end of their beds, where you wake
-          ("medbay", 7, 4): (14, 7), ("medbay", 2, 3): (4, 4), ("medbay", 6, 3): (9, 4), ("medbay", 3, 3): (7, 5),
+          ("medbay", 7, 4): (13, 7), ("medbay", 2, 3): (4, 4), ("medbay", 6, 3): (9, 4), ("medbay", 3, 3): (7, 5),
           # the fabrication shop (29 Nov): Tikka at her bench of an evening, Sesska keeping her company
           ("fab", 5, 5): (8, 5), ("fab", 7, 5): (10, 5)}
 SIZES.update({'serving_counter': (3, 2, 1), 'mess_table': (2, 1, 1), 'menu_board': (2, 3, 1),
