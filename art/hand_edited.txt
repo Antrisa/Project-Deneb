@@ -4538,3 +4538,8 @@ story/warden_crystal.png
 
 # Neutral Zone Summit
 story/summit_table.png
+
+# Echo Landing round 3, 116-116
+station_map.png
+ui/ship/icons_systems.png
+ui/ship/pod_tabs.png

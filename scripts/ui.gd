@@ -487,26 +487,30 @@ func _draw_map() -> void:
 
 
 func _draw_friends() -> void:
+	# All 35 residents, including the Everlight arrivals, fit above the help line.
+	var rows := ceili(NpcData.PEOPLE.size() / 4.0)
+	var pitch := mini(16, 132 / rows)
+	var icon := float(pitch - 2)
 	var i := 0
 	for who in NpcData.PEOPLE:
 		if not world.persons.has(who):
 			continue
 		var st: Dictionary = world.persons[who]
-		var x: float = 12.0 + (i / 8) * 100.0
-		var y: float = 30.0 + (i % 8) * 17.0
+		var x: float = 15.0 + (i / rows) * 73.0
+		var y: float = 32.0 + (i % rows) * pitch
 		var portrait: Texture2D = st["portrait"]
 		var side: float = portrait.get_height()      # each picture is square; the first is neutral
-		draw_texture_rect_region(portrait, Rect2(x, y, 15, 15), Rect2(0, 0, side, side))
-		draw_rect(Rect2(x - 0.5, y - 0.5, 16, 16), EDGE, false, 1.0)
+		draw_texture_rect_region(portrait, Rect2(x, y, icon, icon), Rect2(0, 0, side, side))
+		draw_rect(Rect2(x - 0.5, y - 0.5, icon + 1, icon + 1), EDGE, false, 1.0)
 		var met: bool = st["met"]
 		var shown_name: String = who if met else "???"
-		_txt(Vector2(x + 19, y + 6), shown_name, Color.WHITE if met else DIM, 7)
+		_txt(Vector2(x + 16, y + 6), shown_name, Color.WHITE if met else DIM, 7)
 		var points: int = st["friendship"]
 		var hearts: int = mini(10, points / HEART_POINTS)
 		for h in 10:
-			draw_texture_rect_region(_hearts_tex, Rect2(x + 19 + h * 6.5, y + 9, 6, 5), Rect2(0.0 if h < hearts else _hearts_tex.get_width() / 2.0, 0, _hearts_tex.get_width() / 2.0, _hearts_tex.get_height()))
+			draw_texture_rect_region(_hearts_tex, Rect2(x + 16 + h * 5.5, y + 8, 5, 4.5), Rect2(0.0 if h < hearts else _hearts_tex.get_width() / 2.0, 0, _hearts_tex.get_width() / 2.0, _hearts_tex.get_height()))
 		if st["talked_today"]:
-			draw_rect(Rect2(x + 11, y + 1, 3, 3), Color("7ee07a"))      # green dot: talked to today
+			draw_rect(Rect2(x + icon - 4, y + 1, 3, 3), Color("7ee07a"))      # green dot: talked to today
 		i += 1
 
 

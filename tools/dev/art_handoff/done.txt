@@ -1293,3 +1293,14 @@ story/harbinger_crystal.png
 story/shepherd_crystal.png
 story/sovereign_crystal.png
 story/warden_crystal.png
+
+# Echo Landing round 3, 116-116
+hearts.png
+station_map.png
+ui/ship/icons_systems.png
+ui/ship/pod_tabs.png
+ui_dialogue.png
+ui_panel.png
+ui_portrait_frame.png
+ui_slot.png
+ui_tab.png

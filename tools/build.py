@@ -3910,7 +3910,7 @@ print("all people, things and warps reachable;", len(seen), "walkable tiles;", _
 # Every area drawn small on one picture. MAP_LAYOUT says where each area sits: [x, y, pixels per tile].
 MAP_LAYOUT = {"west": [0, 30, 0.5], "main": [60, 24, 1.0 / 3.0], "east": [142, 38, 0.27], "top": [80, 0, 0.75], "eng": [84, 90, 0.48], "mine": [34, 90, 0.5],
               "tunnels": [0, 92, 0.5]}
-MAP_TITLES = [["Survey Level", 123, 9], ["Spaceport District", 0, 28], ["Main Level", 104, 28], ["East Complex", 144, 36], ["Engineering", 146, 104], ["Mine", 36, 88], ["Tunnels", 0, 90]]
+MAP_TITLES = [["Survey Level", 123, 9], ["Spaceport District", 0, 28], ["Main Level", 121, 68], ["East Complex", 144, 36], ["Engineering", 146, 104], ["Mine", 36, 88], ["Tunnels", 0, 90]]
 MAP_MARKS = [
     [1, PLAYER_HOME_DOOR[0], PLAYER_HOME_DOOR[1][0], PLAYER_HOME_DOOR[1][1] + 1, "Your apartment"], [2, "west", 19, 40, "Airlock to the landing pad"], [3, "west", 42, 40, "Reception"],
     [4, "agri", 55, 23, "Your agri dome"], [5, "agri", 86, 64, "Hot springs & fish ponds"], [6, "agri", 24, 64, "Your workshop"],
