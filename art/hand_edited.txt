@@ -4443,3 +4443,17 @@ tools/watering_can_titanium/south.png
 tools/watering_can_titanium/west.png
 weapon_precursor_spear.png
 weapon_precursor_sword.png
+
+# Echo Landing round 3, 104-108
+items/honey_lavender_brioche.png
+items/madeleines.png
+items/pain_au_chocolat.png
+items/salade_nicoise.png
+items/starlight_souffle.png
+items/tarte_tatin.png
+items/vichyssoise.png
+items/xeno_salve.png
+
+# Echo Landing round 3, 118-118
+story/young_starborn_calm.png
+story/young_starborn_wild.png
