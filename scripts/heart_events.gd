@@ -3894,7 +3894,7 @@ const EVENTS := {
 		# the Friday Open-Mic at the gate, and Vzz'ket's true story under the new sign.
 		"area": "mine", "windows": [[null, "21:00", "23:30"]],
 		"player": [14, 24, "l"],
-		"cast": [["Vzz'ket", 8, 27, "r", "guard r"], ["Ix'ali", 11, 28, "l", "spar l"], ["Rusk", 16, 28, "l"]],
+		"cast": [["Vzz'ket", 8, 27, "r", "guard r"], ["Ix'ali", 10, 28, "l", "spar l"], ["Rusk", 16, 28, "l"]],
 		"steps": [
 			["hide", "Rusk"],
 			["wait", 0.6],
@@ -3908,7 +3908,7 @@ const EVENTS := {
 			["say", "Vzz'ket", ["They will hold a brood until morning. Then I will have words with it."]],
 			["sfx", "hit"], ["wait", 0.3], ["sfx", "hit"],
 			["show", "Rusk"], ["sfx", "step"],
-			["walk", "Rusk", 11, 27], ["face", "Rusk", "Vzz'ket"], ["pose", "Rusk", "raise_reserve"],
+			["walk", "Rusk", 12, 27], ["face", "Rusk", "Vzz'ket"], ["pose", "Rusk", "raise_reserve"],
 			["say", "Rusk", ["[happy] Gentlemen! Lady! A toast. One of the last bottles of my Secret Reserve.",
 				"I've been saving it for something worth saving it for. This is it."]],
 			["pose", "Rusk", ""], ["face", "Rusk", "Vzz'ket"],

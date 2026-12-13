@@ -183,6 +183,11 @@ func _click_through(s) -> void:
 	var started := Time.get_ticks_msec()
 	while s.cutscene.running and Time.get_ticks_msec() - started < 120000:
 		if s.dialogue.active:
+			if s.cutscene.event_id == "nightwatch_8" and s.current_area == "mine":
+				var cast: Dictionary = s.cutscene._actors
+				if cast.has("Rusk") and cast.has("Ix'ali") and cast.Rusk.visible:
+					# The floodlight at x=11 used to obscure both actors at the toast.
+					assert(cast.Rusk.tile.x != cast["Ix'ali"].tile.x and cast["Ix'ali"].tile.x != 11)
 			s.dialogue.advance()      # finish typing the line
 			s.dialogue.advance()      # and go on to the next (or take the first answer listed)
 		await process_frame

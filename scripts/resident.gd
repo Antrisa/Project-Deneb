@@ -387,29 +387,31 @@ func scene_walk_to(t: Vector2i) -> void:
 
 
 func scene_step(delta: float) -> bool:
+	var step := SPEED * delta
+	var remaining := step
+	while remaining > 0.0 and not _scene_path.is_empty():
+		var next: Vector2i = _scene_path[0]
+		var dest := _spot(next)
+		var heading := dest - position
+		var length := heading.length()
+		if length > 0.5:
+			if absf(heading.x) > absf(heading.y):
+				_dir = 2 if heading.x < 0.0 else 3
+			else:
+				_dir = 1 if heading.y < 0.0 else 0
+		if length <= remaining + 0.001:
+			position = dest
+			tile = _scene_path.pop_front()
+			remaining = maxf(0.0, remaining - length)
+		else:
+			position = position.move_toward(dest, remaining)
+			remaining = 0.0
+	_walk_distance = fmod(_walk_distance + (step - remaining), WalkCycle.STRIDE)
 	if _scene_path.is_empty():
 		frame_coords = Vector2i(_dir, 0)
-		return true
-	var next: Vector2i = _scene_path[0]
-	var dest: Vector2 = _spot(next)
-	var step: float = SPEED * delta
-	var heading: Vector2 = dest - position
-	if heading.length() > 0.5:
-		if absf(heading.x) > absf(heading.y):
-			_dir = 2 if heading.x < 0.0 else 3
-		else:
-			_dir = 1 if heading.y < 0.0 else 0
-	if position.distance_to(dest) <= step:
-		position = dest
-		tile = next
-		_scene_path.remove_at(0)
+		_sit_if_seat(null, 0, 1, "")
 	else:
-		position = position.move_toward(dest, step)
-	var distance := minf(heading.length(), step)
-	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
-	frame_coords = Vector2i(_dir, WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows) if distance > 0.0 else 0)
-	if _scene_path.is_empty():
-		_sit_if_seat(null, 0, 1, "")     # walked onto a seat: sit down on it
+		frame_coords = Vector2i(_dir, WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows))
 	_sync_thing()
 	return _scene_path.is_empty()
 

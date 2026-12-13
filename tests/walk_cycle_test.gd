@@ -74,10 +74,45 @@ func check_commute(world: WalkWorld) -> void:
 	stu.free()
 
 
+func check_scene_walk(world: WalkWorld) -> void:
+	# Both sides of a paired walk must round the bend and arrive together,
+	# including the frame where they plant their feet and start a dialogue.
+	for hz in [10, 30, 60, 120, 144]:
+		var player := Player.new()
+		player.world = world
+		world.add_child(player)
+		player.set_process(false)
+		var npc := Resident.new()
+		npc.setup(world, "Freya", load("res://art/npc_freya.png"), [], {})
+		world.add_child(npc)
+		npc.area = "test"
+		npc.position = npc._spot(Vector2i.ZERO)
+		player.position = npc.position + Vector2(0, 32)
+		npc._scene_path = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)]
+		var points := []
+		for tile in npc._scene_path:
+			points.append(npc._spot(tile) + Vector2(0, 32))
+		var delta: float = 1.0 / hz
+		for i in hz:
+			var arrived := player.scene_step(points, delta)
+			var together := npc.scene_step(delta)
+			check(arrived == together and arrived == (i == hz - 1), "Paired arrival at %d Hz, tick %d" % [hz, i])
+			check(player.position.distance_to(npc.position + Vector2(0, 32)) < 0.002, "Side by side at %d Hz" % hz)
+			if i == hz / 2 - 1:
+				check(absf(player._walk_distance - 24.0) < 0.001, "Unbroken scene stride at %d Hz" % hz)
+		player.scene_halt()
+		check(npc.tile == Vector2i(2, 1) and points.is_empty(), "Paired walk complete")
+		check(npc.frame_coords == Vector2i(3, 0) and player._sprite.frame_coords == npc.frame_coords, "Both standing at the end of the scene walk")
+		npc.free()
+		player.free()
+	world.footsteps = 0
+
+
 func run() -> void:
 	var world := WalkWorld.new()
 	root.add_child(world)
 	check_commute(world)
+	check_scene_walk(world)
 	var player := Player.new()
 	player.world = world
 	world.add_child(player)

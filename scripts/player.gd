@@ -997,28 +997,35 @@ func scene_face(dir: int) -> void:
 	_sprite.frame_coords = Vector2i(_dir, 0)
 
 
-# Walk one frame's worth toward a point, with the walking animation and footsteps. True on arrival.
-# One frame of a scene walk toward the next point of the path. Reaching a point doesn't stop the walk cycle (25 Nov):
-# the path is a point per tile, and stopping at each one started the cycle over every tile, so only its first
-# half (one leg, one arm) ever played. The scene calls scene_halt() when the whole path is walked.
-func scene_step(target: Vector2, delta: float) -> bool:
-	var heading: Vector2 = target - position
-	if heading.length() <= 0.5:
-		position = target
-		return true
-	if absf(heading.x) > absf(heading.y):
-		_dir = 2 if heading.x < 0.0 else 3
-	else:
-		_dir = 1 if heading.y < 0.0 else 0
-	var start := position
-	position = position.move_toward(target, WALK_SPEED * delta)    # the residents' pace
-	_walk_distance = fmod(_walk_distance + start.distance_to(position), WalkCycle.STRIDE)
-	var beat := WalkCycle.phase(_walk_distance)
-	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(beat, _sprite.vframes))
-	if beat != _last_phase and beat % 2 == 0:
-		world.sfx(world.step_sound(), randf_range(0.94, 1.06), -11.0)   # the same footsteps as walking about
-	_last_phase = beat
-	return false
+# Consume a frame of the whole path at resident pace. Waiting for the next
+# frame to acknowledge each tile made the player drift behind their partner.
+func scene_step(points: Array, delta: float) -> bool:
+	var step := WALK_SPEED * delta
+	var remaining := step
+	while remaining > 0.0 and not points.is_empty():
+		var target: Vector2 = points[0]
+		var heading := target - position
+		var length := heading.length()
+		if length > 0.5:
+			if absf(heading.x) > absf(heading.y):
+				_dir = 2 if heading.x < 0.0 else 3
+			else:
+				_dir = 1 if heading.y < 0.0 else 0
+		if length <= remaining + 0.001:
+			position = target
+			points.pop_front()
+			remaining = maxf(0.0, remaining - length)
+		else:
+			position = position.move_toward(target, remaining)
+			remaining = 0.0
+	if step > remaining:
+		_walk_distance = fmod(_walk_distance + (step - remaining), WalkCycle.STRIDE)
+		var beat := WalkCycle.phase(_walk_distance)
+		_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(beat, _sprite.vframes))
+		if beat != _last_phase and beat % 2 == 0:
+			world.sfx(world.step_sound(), randf_range(0.94, 1.06), -11.0)
+		_last_phase = beat
+	return points.is_empty()
 
 
 # ---------------------------------------------------------------- co-op (scripts/net.gd)

@@ -656,20 +656,15 @@ func _process(delta: float) -> void:
 		for w in _walkers:
 			if w[0] == "player":
 				var points: Array = w[2]
-				if points.is_empty() or world.player.scene_step(points[0], delta):
-					if not points.is_empty():
-						points.remove_at(0)
-					if points.is_empty():
-						world.player.scene_walking = false
-						world.player.scene_halt()      # the whole path walked: stand still
-						world.scene_sit_player()       # walked onto a chair: sit in it (24 Nov)
-						done.append(w)
+				if world.player.scene_step(points, delta):
+					world.player.scene_walking = false
+					world.player.scene_halt()
+					world.scene_sit_player()
+					done.append(w)
 			elif w[1].scene_step(delta):
 				done.append(w)
 		for w in done:
 			_walkers.erase(w)
-			if w[0] == "player":
-				world.player.scene_walking = false
 		if _walkers.is_empty():
 			_walk_done.emit()
 	if _shake_time > 0.0:
