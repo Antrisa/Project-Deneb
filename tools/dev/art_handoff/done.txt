@@ -1204,3 +1204,34 @@ icon:perks:pioneer_stabilizer
 # Echo Landing round 3, 118-118
 story/young_starborn_calm.png
 story/young_starborn_wild.png
+
+# Echo Landing round 3, 109-111
+carbon.png
+copper_ore.png
+fx_console.png
+fx_water.png
+gold_ore.png
+iron_ore.png
+quartz.png
+stone.png
+stone_canyons_2.png
+stone_flats_0.png
+stone_flats_1.png
+stone_flats_2.png
+stone_lush_0.png
+stone_lush_1.png
+stone_lush_2.png
+stone_rock_1.png
+stone_rock_2.png
+stone_steam_0.png
+stone_steam_1.png
+stone_steam_2.png
+sulphur.png
+sun_cache.png
+thermal_quartz.png
+titanium_ore.png
+wreck.png
+
+# Echo Landing round 3, 117-118
+prologue/rock_fg_a.png
+prologue/rock_fg_b.png

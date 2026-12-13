@@ -4457,3 +4457,24 @@ items/xeno_salve.png
 # Echo Landing round 3, 118-118
 story/young_starborn_calm.png
 story/young_starborn_wild.png
+
+# Echo Landing round 3, 109-111
+stone_canyons_2.png
+stone_flats_0.png
+stone_flats_1.png
+stone_flats_2.png
+stone_lush_0.png
+stone_lush_1.png
+stone_lush_2.png
+stone_rock_1.png
+stone_rock_2.png
+stone_steam_0.png
+stone_steam_1.png
+stone_steam_2.png
+sulphur.png
+sun_cache.png
+thermal_quartz.png
+
+# Echo Landing round 3, 117-118
+prologue/rock_fg_a.png
+prologue/rock_fg_b.png
