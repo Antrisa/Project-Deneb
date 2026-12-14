@@ -27,6 +27,12 @@ extends RefCounted
 const RETIRED := ["sara_ponds"]
 
 const LETTERS := {
+	"job_soundings": {
+		"from": "Job", "title": "Got a minute to listen?",
+		"body": ["You were down on twenty-five when the pen started moving. Hadn't put a drop of ink on paper in sixty years. Now I've changed the roll twice.",
+			"Meet me at the survey console, in the blue room down in the southwest corner of the mine. Vzz'ket's got a reader with three fire opals in it. They're yours if we can get a chart out of the thing."],
+		"sign": "Job"
+	},
 	"welcome": {
 		"from": "S.A.R.A.",
 		"title": "Welcome home",

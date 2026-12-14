@@ -12,6 +12,8 @@ signal dialogue_advanced
 signal recap_closed
 signal journal_tracked(index: int)
 signal repair_pinned(key: String)
+signal sounding_note(notch: int)
+signal sounding_recorded(level: int)
 signal emote_selected(id: String)
 signal equipment_changed(slots: Dictionary)
 signal armour_visibility_changed(hidden: bool)
@@ -66,6 +68,7 @@ var skill_index := 0
 var custodians: Array = []     # the Custodians you've found and their bundles (main.gd reliquary_list, by the bridge)
 var relic_index := 0
 var relic_detail := -1
+var sounder = preload("res://datapad/sounding_panel.gd").new()
 var fish_log: Array = []                 # the Fish page (30 Nov): [id, name, caught, where, when, fight, desc]
 var fish_index := 0
 var lore_log: Array = []                 # the Lore page (10 Dec): [id, title, found, where, text]
@@ -265,7 +268,7 @@ func add_item_definition(id: String, name_text: String, category: String, kind: 
 
 func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
-	if key != "HUD" and key!="Relics" and key!="Fish" and key!="Lore" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk","Controls"]:
+	if key != "HUD" and key!="Relics" and key!="Soundings" and key!="Fish" and key!="Lore" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk","Controls"]:
 		return
 	_overlay=""
 	_pressed_item=""
@@ -388,6 +391,7 @@ func notify_player(message: String) -> void:
 
 func _process(delta: float) -> void:
 	if page=="Relics": _reliquary_tick(delta)
+	if page=="Soundings": sounder.tick(self, delta)
 	if page=="Shop": _geode_tick(delta)
 	if page=="Recap": _recap_tick(delta)
 	if _toast_seconds > 0:
@@ -420,6 +424,8 @@ func refresh() -> void:
 		if page == "Dialogue": _dialog()
 		if page == "Pause": _pause_menu()
 		if page == "Emotes": _emotes()
+	elif page=="Soundings":
+		sounder.draw(self)
 	elif page=="Relics":
 		_reliquary()             # the Custodians' own screen, not the datapad's (30 Nov)
 	else:
@@ -443,7 +449,7 @@ func refresh() -> void:
 			"Shipping": _shipping()
 			"Controls": _controls_page()
 			"Perk": _perk_page()
-	if _toast != "" and not hud_hidden and page != "Dialogue" and _overlay=="":
+	if _toast != "" and not hud_hidden and page not in ["Dialogue", "Soundings"] and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
 		_rect((768-tw)/2,353,tw,20,DARK)
 		_txt((768-tw)/2+13,355,_toast,"label",IVORY)
@@ -1979,6 +1985,7 @@ func _back() -> void:
 		return
 	match page:
 		"Map": show_page(_map_parent);_map_parent="HUD"
+		"Soundings": sounder.back(self)
 		"Relics":
 			if relic_detail >= 0:
 				relic_detail = -1
@@ -2148,6 +2155,8 @@ func _activate(id: String) -> void:
 						relic_detail = j
 		"pin_repair":
 			repair_pinned.emit(arg)
+		"plate":
+			sounder.action(self, arg)
 		"bundle": bundle_index+=1 if arg=="next" else -1
 		"skill_pages":skill_index=clampi((floori(skill_index/4.0)+(1 if arg=="next" else -1))*4,0,skills.size()-1)
 		"perkoffer":
@@ -2496,7 +2505,7 @@ func _input(event: InputEvent) -> void:
 		if page=="HUD" and event.keycode in [KEY_ENTER,KEY_SPACE] and not hud_use_shortcut:return
 		match event.keycode:
 			KEY_TAB:
-				if _overlay!="" or page in ["Dialogue","Shop","Storage","Recap","Shipping","Perk"]: _back()
+				if _overlay!="" or page in ["Soundings","Dialogue","Shop","Storage","Recap","Shipping","Perk"]: _back()
 				else: show_page("Inventory" if page=="HUD" else "HUD")
 			KEY_ESCAPE: _back()
 			KEY_V:
@@ -2523,6 +2532,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_BACK:
 				if page=="HUD":show_page("Inventory")
 				elif _overlay!="":_close_overlay()
+				elif page=="Soundings":_back()
 				elif page in TABS or page=="Relics":show_page("HUD")
 				else:handled=false
 			JOY_BUTTON_Y:

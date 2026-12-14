@@ -83,6 +83,7 @@ extends Node
 # story: scripts/story_scenes.gd), which main.gd starts itself.
 
 const HeartEvents = preload("res://scripts/heart_events.gd")
+const PrecursorScenes = preload("res://scripts/precursor_scenes.gd")
 const HolidayScenes = preload("res://scripts/holiday_scenes.gd")
 const StoryScenes = preload("res://scripts/story_scenes.gd")
 const SceneFx = preload("res://scripts/scene_fx.gd")
@@ -246,7 +247,7 @@ func play(id: String) -> void:
 
 static func has_scene(id: String) -> bool:
 	# "wedding": built for whoever you're marrying (main.gd wedding_scene); "date": tonight's date (date_scene)
-	return id == "wedding" or id == "date" or HeartEvents.EVENTS.has(id) or HeartEvents.SCENES.has(id) or StoryScenes.SCENES.has(id) or HolidayScenes.SCENES.has(id)
+	return id == "wedding" or id == "date" or HeartEvents.EVENTS.has(id) or HeartEvents.SCENES.has(id) or StoryScenes.SCENES.has(id) or HolidayScenes.SCENES.has(id) or PrecursorScenes.SCENES.has(id)
 
 
 static func scene_def(id: String) -> Dictionary:
@@ -254,6 +255,8 @@ static func scene_def(id: String) -> Dictionary:
 		return HeartEvents.EVENTS[id]
 	if HeartEvents.SCENES.has(id):
 		return HeartEvents.SCENES[id]
+	if PrecursorScenes.SCENES.has(id):
+		return PrecursorScenes.SCENES[id]
 	return StoryScenes.SCENES.get(id, HolidayScenes.SCENES.get(id, {}))
 
 

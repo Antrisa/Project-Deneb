@@ -31,6 +31,16 @@ Craft a chest from one iron bar and six stone. A manufacturing hub needs three i
 * Croissants need flour and two milk powders. Fish meunière takes one fish, a moon leek, flour and milk powder. Existing recipe unlocks remain valid. Recheck the hotel pantry if either is on the menu.
 * Compare the hotel's checkout estimate with the value of the actual pantry stock on the **Income** tab. For two rooms and six mess hall stews in the trade test, the hotel earns 1,240 scrip against 550 in shipping value. The 690 difference excludes construction.
 
+## The mine survey
+
+The Harbinger and Shepherd need three fire opals and two void sapphires between them. On 48 generated descents through floors 1–44, the median cavern held 36 geode nodes before skill bonuses. For comparison, 20,000 trials at Job’s geode counter without Thrifty took a median of 87 openings to see both sets of gems. One in ten trials took over 155. Counting nodes assumes the farmer finds and mines every one. Market trades, the Nest and other finds can make up the difference.
+
+Meeting the Harbinger opens **Taking Soundings** at the survey console in the blue room in the southwest of the mine. Ride the lift to 10, 20 and 30 in any order. Use the brass drum beside each Navy cache, swap plates until every number matches the next, then record. The gold suggestion highlights a useful pair. Take all three traces back to Job for the three opals.
+
+After meeting the Shepherd, the fourth pen wakes up. Bring the floor 40 recording to Job for two sapphires. Both payments are once per farmer, including on existing saves. Neither desk visit spends materials or replaces a repair. Save the stones for offerings or use them as you like. Opening the crate, or having looted it long ago, has no effect on the recorder.
+
+Run `tests/soundings_test.gd` with Godot to check all 80 map and floor combinations, all 870 plate arrangements, both warning signs, both paper copies, lift stops and payments across a save and reload.
+
 ## Repeatable checks
 
 Run from the imported project root with Godot 4.6.1.

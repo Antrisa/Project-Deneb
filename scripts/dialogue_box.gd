@@ -383,6 +383,10 @@ func _input(event: InputEvent) -> void:
 		moved = true
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k: int = (event as InputEventKey).physical_keycode
+		if k == KEY_0 and _options.size() == 10:
+			get_viewport().set_input_as_handled()
+			_pick(9)
+			return
 		if k >= KEY_1 and k < KEY_1 + mini(_options.size(), 9):
 			get_viewport().set_input_as_handled()
 			_pick(k - KEY_1)

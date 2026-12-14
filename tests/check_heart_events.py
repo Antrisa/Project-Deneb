@@ -69,6 +69,9 @@ SCENES = dict(SCENES, **_story['SCENES'])   # the main story (24 Nov): the prolo
 _seasonal = gd_consts(ROOT / 'scripts/holiday_scenes.gd')['SCENES']
 assert not SCENES.keys() & _seasonal.keys()
 SCENES.update(_seasonal)
+_investigations = gd_consts(ROOT / 'scripts/precursor_scenes.gd')['SCENES']
+assert not SCENES.keys() & _investigations.keys()
+SCENES.update(_investigations)
 EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 EMOTES = {"surprise", "question", "love", "joy", "sad", "frustrated", "hello", "ready", "no", "wait", "help", "follow", "cute"}
 TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful"}

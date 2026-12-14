@@ -61,6 +61,7 @@ const UpgradesScript = preload("res://scripts/ship_upgrades.gd")
 var station_calendar
 
 const CreatorScript = preload("res://scripts/creator.gd")
+var soundings = preload("res://scripts/soundings.gd").new()
 const RelicGuide = preload("res://scripts/relic_guide.gd")
 const Offerings = preload("res://scripts/offerings.gd")
 const CustodianData = preload("res://scripts/custodian_data.gd")
@@ -1231,6 +1232,7 @@ func shared_value_set(what: String) -> void:
 			_sync_station()
 		"custodians_found", "bundles_done":
 			_sync_cradles()
+			soundings.refresh(self)
 		"forage_taken":
 			_sync_forage()
 		"museum_gifts":
@@ -1558,6 +1560,7 @@ func _ready() -> void:
 	if link.guest_pending():
 		link.take_guest_seat()          # the save's player is the host; you play your own character in it
 	refresh_gear_stats()
+	soundings.setup(self)
 	_sync_station()
 	_sync_cradles()
 	_sync_forage()
@@ -2262,6 +2265,8 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	for en in enemies:
 		en.visible = en.alive and en.area == area_name
 	moogli_art.refresh(self)
+	if area_name in ["mine", "eng"]:
+		soundings.refresh_marks(self)
 	player.position = _feet(tile)
 	# (the mess hall's old window strip above the map went with its rebuild, 24 Nov: its windows are in the wall now)
 	player.set_limits(map_pixel_size(), 0)
@@ -2949,9 +2954,13 @@ func _heart_event_done(id: String) -> void:
 		if _arrived("Artie"):
 			send_mail("tarbesh_artie")       # Tar'Besh tells Artie what the vision showed (1 Dec)
 		_save_game()
+	elif id.begins_with("sounding_") or id == "harbinger_found":
+		soundings.refresh(self)
+		_save_game()
 	elif id == "shepherd_found":
 		if not custodians_found.has("shepherd"):
 			custodians_found.append("shepherd")
+		soundings.refresh(self)
 		_save_game()
 		_back_to_map()
 	elif id == "storm_ends":
@@ -3795,6 +3804,14 @@ func _interact(t: Dictionary) -> void:
 		_read_el_board()
 	elif current_area == "bay" and t.name == "Crew board":
 		_crew_board()
+	elif current_area == "eng" and t.name == "Kitchenette" and _flag("field_night_copy"):
+		soundings.read_copy(self)
+	elif current_area == "mine" and t.name == "Flooded stair":
+		soundings.read_stair(self)
+	elif kind == "recorder":
+		soundings.examine(self, int(t.floor))
+	elif current_area == "mine" and kind == "look" and t.name == "Survey console":
+		soundings.at_desk(self)
 	elif current_area == "mine" and kind == "look" and str(t["name"]) == "Ore hopper":
 		_rig_hopper()
 	elif current_area == "bay" and kind == "look" and t.name == "Covered fighter" and flights >= 2:
@@ -10281,6 +10298,9 @@ func _on_picture(sprite: Sprite2D, at: Vector2, glass := Rect2()) -> bool:
 
 
 func _thing_at(at: Vector2):
+	var trace: Dictionary = soundings.at_point(self, at)
+	if not trace.is_empty():
+		return trace
 	if _on_picture(bram_hours_card, at):
 		return bram_market_target
 	var wall_sign := rusk_wall_signs.at_point(current_area, at)
@@ -10707,7 +10727,7 @@ func _process(delta: float) -> void:
 				player.position += Vector2(0, 24)
 				_toast("Job: \"Not up there bare-handed, cher. See Vzz'ket first.\"")
 				sfx("deny")
-			elif dest_area == "lake" and not (_flag("blast") or leviathan_slain):
+			elif dest_area == "lake" and not _sea_open():
 				# The old flooded stair stays sealed until the Harbinger's blast opens the sea (24 Nov; it was the
 				# Leviathan before): step back up.
 				player.position += Vector2(0, -24)
@@ -10903,6 +10923,9 @@ func journal() -> Array:
 	if fest_state == "on" and _fest().has("activity"):
 		out.append([_fest().name, [holidays.progress(), "Talk to %s to finish." % _fest().host], false])
 	out.append_array(_story_journal())
+	var sounding: Array = soundings.journal(self)
+	if not sounding.is_empty():
+		out.append(sounding)
 	out.append_array(_space_journal())
 	# getting off the moon
 	if repair_stage < REPAIRS.size():
@@ -14413,6 +14436,8 @@ func _bundle(key: String) -> Dictionary:
 # The night's work: every bundle finished yesterday fixes its part of the station. Returns the bundles fixed.
 func _custodian_rewards() -> Array:
 	Offerings.reconcile(self)
+	if soundings.chapter(self) == soundings.FIRST:
+		send_mail("job_soundings", 0)
 	var fixed: Array = []
 	for key in bundles_due:
 		if bundles_done.has(key):
@@ -15102,11 +15127,35 @@ func _cavern_gate() -> void:
 		return
 	_vzzket_gesture("unbolt_gate")
 	if cav_lift > 0:
-		_say("Cavern gate", ["Vzz'ket unbolts the barricade. The old cage lift still runs.", "Take the lift down to floor %d?" % cav_lift],
-				Callable(self, "_enter_cavern").bind(cav_lift), "Floor %d" % cav_lift, Callable(self, "_enter_cavern").bind(1), "Floor 1")
+		# Keep the deepest landing first. Earlier stops matter even after the
+		# sea opens, for the survey, the Harbinger and missed Navy caches.
+		var stops := []
+		var answers := []
+		for n in range(40, 0, -5):
+			if n > cav_lift:
+				continue
+			stops.append(n)
+			var label := "Floor %d" % n
+			if n == HARBINGER_FLOOR and custodians_found.has("harbinger") and not custodian_complete("harbinger"):
+				label += "  ·  The Harbinger"
+			elif TREASURE.has(n):
+				if soundings.ready(self, n) and not soundings.recorded(self, n):
+					label += "  ·  Tide recorder"
+				elif not _flag("treasure_%d" % n):
+					label += "  ·  Navy cache"
+			answers.append(label)
+		stops.append(1)
+		answers.append("Floor 1")
+		answers.append("Stay here")
+		_say_choice("Cavern gate", ["Which landing?"], answers, _choose_landing.bind(stops), "", stops.size())
 	else:
 		_say("Cavern gate", ["Vzz'ket unbolts the barricade. A ladder drops away into the dark.", "Climb down into the Caverns?"],
 				Callable(self, "_enter_cavern").bind(1), "Climb down")
+
+
+func _choose_landing(pick: int, stops: Array) -> void:
+	if pick >= 0 and pick < stops.size():
+		_enter_cavern(int(stops[pick]))
 
 
 # After his letter (scripts/mail_data.gd "vzzket_caverns"): Vzz'ket says what is under the gate, then opens it.
@@ -15415,6 +15464,7 @@ func _fill_treasure(key: String, info: Dictionary, n: int) -> void:
 	if glare:
 		_toast("Shade, and quiet. A Precursor cache stands by the waystone." if not open else "Shade, and quiet. The Precursor cache stands open.")
 		return
+	soundings.place(self, key, info, n, chest, shaft)
 	_toast("A quiet floor. An old Navy survey cache sits by the ladder." if not open else "A quiet floor. The old Navy cache stands open.")
 
 

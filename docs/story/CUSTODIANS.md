@@ -19,6 +19,12 @@ The Precursors, whom the Zaa'sh call the **Sky-Weavers** and some human scholars
 7. Each Custodian found outside the Sanctum is carried there once its bundles are done.
 8. **The vision.** With all six together in the Sanctum, they share a vision with you, Tar'Besh and S.A.R.A. (the first time those two hear them): more about the Starborn, and how life can come in many forms.
 
+## Job’s survey
+
+After the first meeting on floor 25, Job asks for three traces. Look for his letter the next morning or go straight to the survey console. The player hears something under the lift noise. Job and Vzz’ket can measure it. They use the chart to warn the night crew at the old stair below the copper bay. Choose luminous paint or a float bell, then inspect the result before and after the water drains. After meeting the Shepherd, Zaas helps interpret a fourth trace from floor 40. Keep a copy or pin one over the mugs in the Engineering break room.
+
+The [mine survey](../ECONOMY.md#the-mine-survey) is optional. It gives a reliable alternative to cracking geodes. The diagrams and the warning at the stair follow each farmer’s decisions in co-op. Both players see the same drum on the same floor, and can make their own recording.
+
 ## Finishing repairs
 
 Choose a bundle or star in Relics to see its sources and current counts. **Add to journal** follows one list at a time. Reopen it with **View in Relics**. List choices belong to the individual player, while offerings and repairs belong to the station. The host counts concurrent deliveries against the same remaining quantities and sends the guest a receipt.
