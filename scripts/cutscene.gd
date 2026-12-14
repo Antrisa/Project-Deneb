@@ -34,6 +34,7 @@ extends Node
 #                                      or comes back down onto its pad; it's back on the pad when the scene ends
 #   ["sky", event]                     the Observation Lounge's window shows that sky event ("meteors", "aurora",
 #                                      "comet"...; scripts/lounge_sky.gd) until the scene ends
+#   ["signal", mode]                  west observatory lamp, send or reply, waits for the six notes
 #   ["energy", -points]                a small cost for a wrong choice (a bee sting): takes that much energy
 #   ["silk_spider", "lower"/"lift"]    the curious spider travels along its roof thread
 #   ["fx", kind, x, y, spread]         bees, fireflies, steam, heartbeats, spray or bubbles drawn round that tile
@@ -350,7 +351,7 @@ func _step(s: Array) -> void:
 			_shake_time = float(s[1])
 			_shake_px = float(s[2])
 		"sfx":         # ["sfx", name] or ["sfx", name, pitch] (a lower pitch also plays it slower)
-			world.sfx(str(s[1]), float(s[2]) if s.size() > 2 else 1.0)
+			world.sfx(str(s[1]), float(s[2]) if s.size() > 2 else 1.0, float(s[3]) if s.size() > 3 else 0.0)
 		"clock":
 			world.minutes += float(s[1])
 		"choose":
@@ -399,6 +400,8 @@ func _step(s: Array) -> void:
 				_actor(str(s[1])).visible = op == "show"     # main.gd's _snap_residents shows them again afterwards
 		"ship":
 			await _ship(str(s[1]), float(s[2]) if s.size() > 2 else 2.5)
+		"signal":
+			await world.field_book.window.play(world, world.field_book.pitches(world), str(s[1]))
 		"sky":
 			world.sky_override = str(s[1])
 		"energy":

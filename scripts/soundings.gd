@@ -172,6 +172,9 @@ func at_desk(world) -> void:
 	var state := chapter(world)
 	match state:
 		FIRST, CHART, REPLY:
+			if world.fest_state == "on" or world._festival_setting_up():
+				world._say("Survey console", ["A note from Job. 'Away for the festival. I've left your traces here. Come back when the crew is home.'"])
+				return
 			world.cutscene.play(state)
 		"survey":
 			(

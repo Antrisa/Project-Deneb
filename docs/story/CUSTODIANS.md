@@ -19,6 +19,27 @@ The Precursors, whom the Zaa'sh call the **Sky-Weavers** and some human scholars
 7. Each Custodian found outside the Sanctum is carried there once its bundles are done.
 8. **The vision.** With all six together in the Sanctum, they share a vision with you, Tar'Besh and S.A.R.A. (the first time those two hear them): more about the Starborn, and how life can come in many forms.
 
+## The field book
+
+After the first morning repair, Tar'Besh sends a letter. Open the book through **Quests → The field book** or the **Field book** button in Relics. The quest opens the first available lead. The Relics shortcut opens the selected Custodian. Each person in co-op keeps a separate copy. Old saves can visit all the objects that the station has unlocked, even after the main ending.
+
+| Custodian | When to look | Look for the enamel bookmark on |
+| --- | --- | --- |
+| Sovereign | First Sovereign repair | Seed rack by the Agri field |
+| Chancellor | First Chancellor repair | Departures board in the West Terminal |
+| Forgemaster | First Forgemaster repair | Welding rig in the Shuttle Bay |
+| Harbinger | After the blast opens the underground sea | Stove at the Underground Lake |
+| Shepherd | Once the storm ends | Star chart in the Observation Lounge |
+| Warden | First Warden repair | Village well in Everlight Falls |
+
+The crew puts the bookmarks away while setting up or taking part in a festival. Each short scene offers two interpretations. The picture, note and one line in the vision depend on the reading. The objects return to ordinary use after each scene. Job’s last recording adds a separate page with a playable trace.
+
+All eighteen repairs still lead to the vision, even with an empty book. If a partner saw it first, listen at the measurement log along the Sanctum’s south wall. The shared ending stays complete. The young one remembers how you introduced yourself. Tar'Besh remembers who you wanted to tell.
+
+With six translations and the vision, meet Tar'Besh at the window over the telescope in the west observatory on the Concourse. Choose what to send. The sky remembers the reply. Use the window again to hear the six notes and the answer. All of this is optional.
+
+Run `tests/field_book_test.gd` headlessly to check the two readings, the main ending with no translations, the catch-up recording, controller paths, save round trips and all 64 greetings.
+
 ## Job’s survey
 
 After the first meeting on floor 25, Job asks for three traces. Look for his letter the next morning or go straight to the survey console. The player hears something under the lift noise. Job and Vzz’ket can measure it. They use the chart to warn the night crew at the old stair below the copper bay. Choose luminous paint or a float bell, then inspect the result before and after the water drains. After meeting the Shepherd, Zaas helps interpret a fourth trace from floor 40. Keep a copy or pin one over the mugs in the Engineering break room.
@@ -175,9 +196,9 @@ Zachary: "relic quest start cutscene needs some work, and the map here needs red
 - Code: `tools/survey.py` (the layout, placed by tile), `scripts/map_data.gd` and `art/lunar/floor_sanctum.png`, `walls_sanctum.png`, `walls_sanctum_top.png` from a full run of `tools/build.py`; `custodian_data.gd` "spot", `main.gd CRADLES`.
 - **Still open:** the story has six Custodians, so three of the six cradles stay empty for good. Kept at six (as in the mock-up) unless Zachary wants three.
 
-## Still to do
+## Earlier planning notes (superseded where the current game differs)
 
-- **Tidelight's settlers:** the village is there but nobody is out yet ("keeping out of sight, for now"). Next: three or four villagers, the market and the beach bar as shops, and residents visiting on their days off, like Ginger Island.
+- **Everlight Falls** now has villagers, a market, a bar and the path to Wellspring Farm. The scripts still use the area key `tidelight`.
 - **A shuttle pilot** at Gate 2 (Eshu, if he's arrived), and the shuttle's own art (it's the covered fighter for now).
 - **The rewards that only set a flag:** the Tidelight market and beacon. (The Spaceport kiosks work since 11 Dec: one unattended shop, `shops.gd` "Kiosk", travel goods plus a daily crate of museum stones, seeds and, once you've been, Everlight's goods; `ShopData.KIOSK_*`. They add 0.05 to the hotel's things to do.)
 - **The dry dock's own art** in the Shuttle Bay (a gantry over the old cradle): for now it shows only at Freya's bench.

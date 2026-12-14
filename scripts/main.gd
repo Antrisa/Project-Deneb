@@ -61,6 +61,7 @@ const UpgradesScript = preload("res://scripts/ship_upgrades.gd")
 var station_calendar
 
 const CreatorScript = preload("res://scripts/creator.gd")
+var field_book = preload("res://scripts/field_book.gd").new()
 var soundings = preload("res://scripts/soundings.gd").new()
 const RelicGuide = preload("res://scripts/relic_guide.gd")
 const Offerings = preload("res://scripts/offerings.gd")
@@ -1231,6 +1232,7 @@ func shared_value_set(what: String) -> void:
 		"station_fixed":
 			_sync_station()
 		"custodians_found", "bundles_done":
+			field_book.refresh(self)
 			_sync_cradles()
 			soundings.refresh(self)
 		"forage_taken":
@@ -1561,6 +1563,7 @@ func _ready() -> void:
 		link.take_guest_seat()          # the save's player is the host; you play your own character in it
 	refresh_gear_stats()
 	soundings.setup(self)
+	field_book.setup(self)
 	_sync_station()
 	_sync_cradles()
 	_sync_forage()
@@ -2265,6 +2268,7 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	for en in enemies:
 		en.visible = en.alive and en.area == area_name
 	moogli_art.refresh(self)
+	field_book.refresh(self)
 	if area_name in ["mine", "eng"]:
 		soundings.refresh_marks(self)
 	player.position = _feet(tile)
@@ -2939,6 +2943,7 @@ func _heart_event_done(id: String) -> void:
 		return
 	if not events_seen.has(id):
 		events_seen.append(id)
+	field_book.refresh(self)
 	_festival_scene_done(id)
 	_snap_residents()
 	max_energy = _max_energy()      # Saffi's 8 makes the bar longer at once
@@ -2951,8 +2956,11 @@ func _heart_event_done(id: String) -> void:
 		_save_game()
 	elif id == "the_vision":
 		story_flags["vision_seen"] = true
+		field_book.refresh(self)
 		if _arrived("Artie"):
 			send_mail("tarbesh_artie")       # Tar'Besh tells Artie what the vision showed (1 Dec)
+		_save_game()
+	elif id.begins_with("translation_") or id == "violet_static":
 		_save_game()
 	elif id.begins_with("sounding_") or id == "harbinger_found":
 		soundings.refresh(self)
@@ -3745,6 +3753,8 @@ func _interact(t: Dictionary) -> void:
 	var kind: String = t["kind"]
 	sfx("click")
 	if travelling or garden_busy: return
+	if t.has("field_clip") and field_book.use(self, t):
+		return
 	if kind == "portal":
 		_enter_portal(t)
 	elif kind == "sealed" and not StationRepair.REPAIRS.has(str(t["repair"])):
@@ -10298,6 +10308,9 @@ func _on_picture(sprite: Sprite2D, at: Vector2, glass := Rect2()) -> bool:
 
 
 func _thing_at(at: Vector2):
+	var bookmark: Dictionary = field_book.at_point(self, at)
+	if not bookmark.is_empty():
+		return bookmark
 	var trace: Dictionary = soundings.at_point(self, at)
 	if not trace.is_empty():
 		return trace
@@ -10609,6 +10622,7 @@ func _process(delta: float) -> void:
 	_animate_props()
 	rusk_wall_signs.refresh(self)
 	_crystals_tick()
+	field_book.tick(self, delta)
 	_fest_tell()
 	_bond_tick(delta)
 	_machines_tick()
@@ -10923,6 +10937,9 @@ func journal() -> Array:
 	if fest_state == "on" and _fest().has("activity"):
 		out.append([_fest().name, [holidays.progress(), "Talk to %s to finish." % _fest().host], false])
 	out.append_array(_story_journal())
+	var pages: Array = field_book.journal(self)
+	if not pages.is_empty():
+		out.append(pages)
 	var sounding: Array = soundings.journal(self)
 	if not sounding.is_empty():
 		out.append(sounding)
@@ -12355,6 +12372,8 @@ func _spawn_concourse() -> void:
 	for corner in [Vector2i(112, 93), Vector2i(118, 93), Vector2i(112, 97), Vector2i(118, 97)]:
 		blocked["main"][corner] = true
 	var window = preload("res://scripts/lunar_observatory.gd").new()
+	field_book.window = window
+	window.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Anchor the twelve-tile panorama at its interaction point.
 	for t in MapData.THINGS:
 		if t[3] == "main" and t[0] == "observe" and t[1] == "Panoramic lunar window":
@@ -13527,6 +13546,8 @@ func flats_from_partner(changed: Dictionary, removed: Array) -> void:
 
 
 func flags_from_partner(changed: Dictionary) -> void:
+	if changed.has("vision_seen") or changed.has("blast") or changed.has("storm_ends"):
+		field_book.refresh(self)
 	if changed.has("crops_shipped"):
 		_check_straw_hat()
 	if partner != "" and partner != spouse and changed.has("married_" + _eid(partner)):
@@ -14453,6 +14474,9 @@ func _custodian_rewards() -> Array:
 	if not fixed.is_empty():
 		_sync_cradles()
 		send_mail("sara_mending", 0)     # the first time: S.A.R.A. notices her station mending itself
+	if not bundles_done.is_empty() and events_seen.has("custodians_wake"):
+		send_mail("tarbesh_book", 0)
+	field_book.refresh(self)
 	# A Custodian with every bundle done: Tar'Besh sends its statue (10 Dec). Checked every morning, so older saves
 	# get theirs too; send_mail never sends a letter twice.
 	for cid in CustodianData.ORDER:

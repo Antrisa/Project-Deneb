@@ -75,7 +75,7 @@ SCENES.update(_investigations)
 EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 EMOTES = {"surprise", "question", "love", "joy", "sad", "frustrated", "hello", "ready", "no", "wait", "help", "follow", "cute"}
 TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful"}
-STEPS = {"holiday", "silk_spider", "say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
+STEPS = {"signal", "holiday", "silk_spider", "say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
          "if", "moogli_prop", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "paper_lanterns", "fx", "sara", "crystal",
          "camera_offset", "give", "mail", "board", "bsprite", "bmove", "bmoves", "bfade", "flash", "wsit", "wsprite", "wmove", "wfade",
          "music", "ambient", "score", "score_cue", "score_wait", "score_end", "say_timed"}
@@ -333,6 +333,9 @@ def check_steps(ev_id, ev, steps, area=None, known=None):
             if s[1] not in SOUNDS: bad(ev_id, "no sound %r in audio/" % s[1])
             if len(s) > 2 and not (isinstance(s[2], (int, float)) and 0.25 <= s[2] <= 4):
                 bad(ev_id, "sfx: the pitch %r should be a number from 0.25 to 4" % (s[2],))
+        elif op == "signal":
+            if len(s) != 2 or s[1] not in ("send", "reply") or area != "main":
+                bad(ev_id, "signal needs the survey lamp on the Concourse and a direction")
         elif op == "ship":
             if s[1] not in ("lift", "land"): bad(ev_id, "ship: %r is neither lift nor land" % s[1])
             if area != "bay": bad(ev_id, "ship: your ship is only in the Shuttle Bay, not %r" % area)

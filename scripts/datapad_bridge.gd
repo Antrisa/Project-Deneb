@@ -163,6 +163,7 @@ func setup(game) -> bool:
 	pad.equipment_changed.connect(_on_equipment_changed)
 	pad.armour_visibility_changed.connect(_on_armour_visibility_changed)
 	if pad.has_signal("ui_sound"):
+		pad.field_note.connect(_on_field_note)
 		pad.ui_sound.connect(_on_ui_sound)
 	if pad.has_signal("calendar_turn"):
 		pad.calendar_turn.connect(_on_calendar_turn)
@@ -1030,6 +1031,9 @@ func _inventory_stats() -> void:
 
 
 func _on_menu_changed(page_name: String) -> void:
+	if page_name == "Field book":
+		pad.notebook.info = world.field_book.summary(world)
+		pad.refresh()
 	if page_name == "Map":
 		_sector_refresh()
 	if page_name == "Inventory":
@@ -1077,6 +1081,10 @@ func _on_menu_changed(page_name: String) -> void:
 # hotbar slots, choosing things in a list. Each a touch quieter than a page change, with a little pitch wobble.
 const UI_SOUND_DB := {"page_tick": -3.0, "inv_pick": -2.0, "inv_drop": -2.0, "hotbar": -4.0, "ui_select": -5.0, "click": -2.0,
 		"type_tick": -12.0, "coin": -5.0, "recipe_new": -3.0, "money_tally": -6.0}     # the day summary's tally (30 Nov)
+func _on_field_note(pitch: float) -> void:
+	world.sfx("relic_place", pitch, -5.0)
+
+
 func _on_ui_sound(sound_name: String) -> void:
 	world.sfx(sound_name, randf_range(0.97, 1.03), float(UI_SOUND_DB.get(sound_name, -3.0)))
 

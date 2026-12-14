@@ -27,6 +27,13 @@ extends RefCounted
 const RETIRED := ["sara_ponds"]
 
 const LETTERS := {
+	"tarbesh_book": {
+		"from": "Tar'Besh", "title": "Mind the ink",
+		"body": ["There is a second hand in my catalogue. It has copied a sign from the last repair. I keep the book locked in my desk. Nobody has the key but me.",
+			"Will you help me look for the others? Open the Field book in Relics. I have clipped little enamel markers to the places worth a look.",
+			"Try a word of your own for each one. I shall put it down exactly as you say it."],
+		"sign": "Tar'Besh"
+	},
 	"job_soundings": {
 		"from": "Job", "title": "Got a minute to listen?",
 		"body": ["You were down on twenty-five when the pen started moving. Hadn't put a drop of ink on paper in sixty years. Now I've changed the roll twice.",

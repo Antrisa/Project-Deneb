@@ -743,12 +743,15 @@ const SCENES := {
 			["say", "Sara", ["The crystals aren't inventing my repairs. They remember them.",
 				"Something down there knew how to build, long before the Navy dug a single tunnel."], "S.A.R.A."],
 			["sara", "head_tilt"],
-			["say", "Sara", ["Tar'Besh says you hear them. All I hear is the static. ...What do they sound like?"], "S.A.R.A."],
+			["if", {"flag": "vision_seen"}, [["say", "Sara", ["I heard them in the Sanctum. Before that, all I ever got was static. What did you hear, back at the beginning?"], "S.A.R.A."]],
+				[["say", "Sara", ["Tar'Besh says you hear them. All I hear is the static. ...What do they sound like?"], "S.A.R.A."]]],
 			["choose", [
 				{"text": "\"Like someone humming, very far away.\"", "steps": [
+					["flag", "field_voice_hum"],
 					["sara", "clasp_hands"],
 					["say", "Sara", ["[happy] Humming. Sixty years I've listened to fleets and distress calls. This is the first thing that ever sounded like singing."], "S.A.R.A."]]},
 				{"text": "\"Like a voice made of glass.\"", "steps": [
+					["flag", "field_voice_glass"],
 					["sara", "nod"],
 					["say", "Sara", ["Glass. That fits. Slow the static down far enough and it rings, like a bell under water."], "S.A.R.A."]]},
 			]],
@@ -757,7 +760,8 @@ const SCENES := {
 				"So I've muted every relay that points outward. Nobody hears it but me. And now you."], "S.A.R.A."],
 			["emote", "player", "ready"],
 			["sara", "greeting"],
-			["say", "Sara", ["[happy] Keep bringing them what they ask. I'll keep listening. That is rather the point of me."], "S.A.R.A."],
+			["if", {"flag": "vision_seen"}, [["say", "Sara", ["[happy] I'll keep the first recording. It's the nearest thing we've got to a baby picture."], "S.A.R.A."]],
+				[["say", "Sara", ["[happy] Keep bringing them what they ask. I'll keep listening. That is rather the point of me."], "S.A.R.A."]]],
 			["wait", 0.3],
 		],
 	},
@@ -770,6 +774,7 @@ const SCENES := {
 			["sara", "place", 27, 15],
 			["wait", 0.6],
 			["say", "Chancellor", ["[happy] Everyone's home! All six of us in one room. Oh, it's been SO long."], "The Chancellor of Hearths"],
+			["if", {"seen": "sounding_reply"}, [["say", "", ["For one beat you feel the little hesitation you saw on Job's fourth trace. Then the sound catches up with itself."]]]],
 			["say", "Sovereign", ["Archivist. Bring your friends close. We have something to show the three of you."], "The Sovereign of Hydro-Flora"],
 			["emote", "Tar'Besh", "surprise"],
 			["face", "Tar'Besh", "player"],
@@ -778,6 +783,8 @@ const SCENES := {
 			["emote", "Sara", "surprise"],
 			["say", "Sara", ["[surprised] So can I. Hello. I've been dusting your pedestals for eleven years."], "S.A.R.A."],
 			["say", "Chancellor", ["[happy] We noticed, dear. Thank you."], "The Chancellor of Hearths"],
+			["if", {"flag": "field_voice_hum"}, [["say", "Sara", ["[happy] You were right about the humming, {name}. It's much closer now."], "S.A.R.A."]],
+				[["if", {"flag": "field_voice_glass"}, [["say", "Sara", ["[happy] A voice made of glass. You told me that once. Oh, I hear it now."], "S.A.R.A."]]]]],
 			["emote", "player", "joy"],
 			["pose", "Tar'Besh", ""],
 			["sfx", "custodian_call", 1.0],
@@ -821,7 +828,7 @@ const SCENES := {
 			# The waking (7 Dec, Zachary: the end should come once all the bundles are done, "by finishing all the
 			# bundles it helps the newborn form consciousness and start learning to control itself, and all the
 			# custodians explain and mentor the newborn"). It used to be the last shot of the summit. Lines by Claude.
-			["say", "Forgemaster", ["And yesterday you finished the last of it. Every bundle, every mend. That was the last lesson it needed."],
+			["say", "Forgemaster", ["And now you have brought us all home. Every time you came back, it was there at your shoulder."],
 				"The Forgemaster of Keels"],
 			["say", "Chancellor", ["[surprised] Oh! Oh, it's stirring. Everyone hush. Hush!"], "The Chancellor of Hearths"],
 			["shake", 0.6, 1.4],
@@ -835,31 +842,120 @@ const SCENES := {
 			["say", "", ["Not Mother. Small. Warm.", "...But she is in you."], "The young one"],
 			["choose", [
 				{"text": "\"She gave me part of herself. I think it was so I'd find you.\"", "steps": [
+					["flag", "field_find"],
 					["say", "", ["Find me. ...You came. You and the six. Every day you came, and the stone got whole."], "The young one"]]},
 				{"text": "\"I'm sorry. She fell before she could get here.\"", "steps": [
+					["flag", "field_truth"],
 					["say", "", ["[sad] Fell. The dark place, under the stone. I sang to her. She did not sing back."], "The young one"],
 					["say", "Warden", ["[sad] No. But she heard you, I promise. Hearing you is what she held on for."], "The Warden of Solsetra"]]},
 				{"text": "\"Hello. I'm {name}.\"", "steps": [
+					["flag", "field_name"],
 					["say", "", ["{name}. ...{name}. A small sound. I will keep it."], "The young one"]]},
 			]],
 			["shake", 0.4, 1.0],
 			["say", "Shepherd", ["Now. You're thrashing, sweetheart. Every flash of yours is a fist against the sky."], "The Shepherd of Storms"],
 			["say", "", ["I do not know how to stop."], "The young one"],
-			# what each of the six teaches it
-			["say", "Shepherd", ["Then I'll show you. I sang an old one to sleep in a storm far worse than you.",
-				"Breathe in, and hold the light inside you. Don't throw it. Hold it."], "The Shepherd of Storms"],
+			# The six lessons take their wording from the player’s field book.
+			["if", {"seen": "translation_shepherd"}, [
+					["bsprite", "shepherd", "res://art/story/sign_shepherd.png", 24, 161, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
+					["bfade", "shepherd", 1.0, 0.44, "nowait"],
+					["if", {"flag": "field_shepherd_0"}, [
+							["sfx", "relic_place", 1.26, -7],
+							["say", "Shepherd", ["Then take a rest, as the Archivist taught me. Four beats. In, and hold the light inside you. I'll count."], "The Shepherd of Storms"]
+						],
+						[
+							["sfx", "relic_place", 1.41, -7],
+							["say", "Shepherd", ["Here. Come in a little below my voice, the way we did by the chart. Breathe in. Hold the light. There."], "The Shepherd of Storms"]
+						]]
+				],
+				[
+					["say", "Shepherd", ["Then I'll show you. I sang an old one to sleep in a storm far worse than you.", "Breathe in, and hold the light inside you. Don't throw it. Hold it."], "The Shepherd of Storms"]
+				]],
 			["flash", "8cc94a", 0.6],
-			["say", "Forgemaster", ["You watched us mend. A keel that's all strength and no shape is just a club.",
-				"Same with you. Put your strength where it holds something up."], "The Forgemaster of Keels"],
-			["say", "Harbinger", ["[sad] And when you break something, and you will, I broke a whole sea open, say sorry.",
-				"Then help mend it. That's all any of us can do."], "The Harbinger"],
-			["say", "Chancellor", ["[happy] And you'll want a home, lamb. Not a place: people. There are forty families under you.",
-				"Learn their lights. And don't rain on the gardens."], "The Chancellor of Hearths"],
-			["say", "Sovereign", ["Grow slowly. The best things do. A seed doesn't hurry, and neither should you."], "The Sovereign of Hydro-Flora"],
-			["say", "Warden", ["And one day, far from here, you'll find a small world where life is only beginning.",
-				"Tend it, the way she meant to tend this one. That is what you are for."], "The Warden of Solsetra"],
-			["say", "", ["Hold the light. Strength where it holds. Say sorry. Learn their lights. Slowly. Tend.", "...I will try."],
-				"The young one"],
+			["if", {"seen": "translation_forgemaster"}, [
+					["bsprite", "forgemaster", "res://art/story/sign_forgemaster.png", 86, 108, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
+					["bfade", "forgemaster", 1.0, 0.44, "nowait"],
+					["if", {"flag": "field_forgemaster_0"}, [
+							["sfx", "relic_place", 0.94, -7],
+							["say", "Forgemaster", ["Remember Tikka's comb? Give a little, where the heat is strongest. Put your strength where it holds something up."], "The Forgemaster of Keels"]
+						],
+						[
+							["sfx", "relic_place", 1.06, -7],
+							["say", "Forgemaster", ["Two narrow ribs held up a great weight in the bay. You and I can do the same. Here, give me half."], "The Forgemaster of Keels"]
+						]]
+				],
+				[
+					["say", "Forgemaster", ["You watched us mend. A keel that's all strength and no shape is just a club.", "Same with you. Put your strength where it holds something up."], "The Forgemaster of Keels"]
+				]],
+			["if", {"seen": "translation_harbinger"}, [
+					["bsprite", "harbinger", "res://art/story/sign_harbinger.png", 194, 94, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
+					["bfade", "harbinger", 1.0, 0.44, "nowait"],
+					["if", {"flag": "field_harbinger_0"}, [
+							["sfx", "relic_place", 1.12, -7],
+							["say", "Harbinger", ["[sad] I once had to apologise to a kettle. When you break something, start with sorry. Then stay and help."], "The Harbinger"]
+						],
+						[
+							["sfx", "relic_place", 1.26, -7],
+							["say", "Harbinger", ["I do go back to that lake every morning. You can always come back and check on the things you mend."], "The Harbinger"]
+						]]
+				],
+				[
+					["say", "Harbinger", ["[sad] And when you break something, and you will, I broke a whole sea open, say sorry.", "Then help mend it. That's all any of us can do."], "The Harbinger"]
+				]],
+			["if", {"seen": "translation_chancellor"}, [
+					["bsprite", "chancellor", "res://art/story/sign_chancellor.png", 278, 141, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
+					["bfade", "chancellor", 1.0, 0.44, "nowait"],
+					["if", {"flag": "field_chancellor_0"}, [
+							["sfx", "relic_place", 0.84, -7],
+							["say", "Chancellor", ["[happy] When you learn the lights of the forty families below you, leave one on a minute longer. Some of us have very short legs."], "The Chancellor of Hearths"]
+						],
+						[
+							["sfx", "relic_place", 0.94, -7],
+							["say", "Chancellor", ["[happy] There's a little boy down there who will hold your hand if you're worried. Look for his light. That's a good way to find a home."], "The Chancellor of Hearths"]
+						]]
+				],
+				[
+					["say", "Chancellor", ["[happy] And you'll want a home, lamb. Not a place: people. There are forty families under you.", "Learn their lights. And don't rain on the gardens."], "The Chancellor of Hearths"]
+				]],
+			["if", {"seen": "translation_sovereign"}, [
+					["bsprite", "sovereign", "res://art/story/sign_sovereign.png", 218, 197, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
+					["bfade", "sovereign", 1.0, 0.44, "nowait"],
+					["if", {"flag": "field_sovereign_0"}, [
+							["sfx", "relic_place", 0.75, -7],
+							["say", "Sovereign", ["Let the sky open, like the seam of a packet. You've room to stretch. Grow slowly."], "The Sovereign of Hydro-Flora"]
+						],
+						[
+							["sfx", "relic_place", 0.84, -7],
+							["say", "Sovereign", ["I watched a seedling find a way out of a fold in the paper. It took her the whole morning. You have time too."], "The Sovereign of Hydro-Flora"]
+						]]
+				],
+				[["say", "Sovereign", ["Grow slowly. The best things do. A seed doesn't hurry, and neither should you."], "The Sovereign of Hydro-Flora"]]],
+			["if", {"seen": "translation_warden"}, [
+					["bsprite", "warden", "res://art/story/sign_warden.png", 109, 215, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
+					["bfade", "warden", 1.0, 0.44, "nowait"],
+					["if", {"flag": "field_warden_0"}, [
+							["sfx", "relic_place", 1.5, -7],
+							["say", "Warden", ["One day you'll find a small world where life is beginning. Leave a little for the flowers, the way my people do."], "The Warden of Solsetra"]
+						],
+						[
+							["sfx", "relic_place", 1.68, -7],
+							["say", "Warden", ["One day you'll find a small world where life is beginning. Leave it ready for the next person. The way she did."], "The Warden of Solsetra"]
+						]]
+				],
+				[
+					["say", "Warden", ["And one day, far from here, you'll find a small world where life is only beginning.", "Tend it, the way she meant to tend this one. That is what you are for."], "The Warden of Solsetra"]
+				]],
+			["if", {"flag": "field_translated"}, [
+					["bsprite", "seventh", "res://art/story/seventh_light.png", 129, 143, {"frames": 16, "fps": 6, "add": true, "alpha": 0.0}],
+					["bfade", "seventh", 1.0, 0.44, "nowait"],
+					["sfx", "relic_place", 1.5, -8],
+					["wait", 0.65]
+				]],
+			["if", {"flag": "field_translated"}, [
+					["say", "", ["I know that light. I tried to write it down too."], "The young one"],
+					["say", "", ["Hold the light. I can try."], "The young one"]
+				],
+				[["say", "", ["Hold the light. Strength where it holds. Say sorry. Learn their lights. Slowly. Tend. ...I will try."], "The young one"]]],
 			["fade", 1.0, 0.8],
 			["board", "res://art/story/young_starborn_calm.png"],
 			["fade", 0.0, 1.6],
@@ -896,8 +992,10 @@ const SCENES := {
 			["say", "Tar'Besh", ["[happy] Well, Archivist? Shall we tell them?"]],
 			["choose", [
 				{"text": "\"Tell them everything.\"", "steps": [
+					["flag", "field_public"],
 					["say", "Tar'Besh", ["[happy] Then sit down, all of you. This will take a while. It is a very long catalogue."]]]},
 				{"text": "\"Not tonight. Let them watch.\"", "steps": [
+					["flag", "field_private"],
 					["say", "Tar'Besh", ["[happy] Yes. Some things you should see before you hear about them."]]]},
 			]],
 			["sara", "clasp_hands"],
