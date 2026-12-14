@@ -735,11 +735,12 @@ func _small_portrait(strip: Texture2D) -> Texture2D:
 
 func _sync_relics() -> void:
 	var relics: Array = world.reliquary_list()
-	if relics != _sent.get("relics"):
+	var shared: bool = world.link != null and world.link.together()
+	if relics != _sent.get("relics") or shared != pad.shared_bundles:
 		_sent["relics"] = relics
 		for c in relics:
 			_crystal_face(str(c.get("id", "")), str(c.get("voice", "")))
-		pad.set_relics(relics)
+		pad.set_relics(relics, shared)
 
 
 func _pin_repair(key: String) -> void:

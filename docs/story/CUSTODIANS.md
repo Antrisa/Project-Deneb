@@ -50,11 +50,13 @@ The [mine survey](../ECONOMY.md#the-mine-survey) is optional. It gives a reliabl
 
 Choose a bundle or star in Relics to see its sources and current counts. **Add to journal** follows one list at a time. Reopen it with **View in Relics**. List choices belong to the individual player, while offerings and repairs belong to the station. The host counts concurrent deliveries against the same remaining quantities and sends the guest a receipt.
 
+In co-op, the Reliquary shows both players’ progress on all eighteen bundles. **Your bag** counts only what you carry. Either player can finish a bundle the other started. The host counts the Warden’s Hunt and Job’s tunnel clearances once per creature, including when both players contribute at the same time. Each player keeps their own Field Book choices.
+
 The nine local repairs work independently. All three travellers accept materials in any order. The Blasting Core, the Lullaby and the Ward each wait for the other two bundles belonging to that traveller. **Set aside** means the supplies are already paid. The moment the last requirement is handed in, the ending plays or the last post lights. Sleep to finish the repairs. Report the Hunt at the Warden's crystal even if the counts are already full.
 
 If an earlier save has already cleared the storm and the Shepherd is missing supplies, visit her violet crystal on the right in the Sanctum. Tidelight stays on the map. No need to repay the Lullaby. An early paid bundle saved before its farewell waits for the other supplies.
 
-Run `godot --headless --script res://tests/offerings_test.gd` in a disposable user directory. The test covers every ordering and overnight split, old saves, the real storm, blast and ward handoffs, grade selection and controller navigation.
+Run `godot --headless --script res://tests/offerings_test.gd` in a disposable user directory. The test covers every ordering and overnight split, old saves, the real storm, blast and ward handoffs, grade selection, shared contributions, repeat credits, and the mouse and controller controls on repair cards.
 
 ## The six Custodians and what they fix
 

@@ -25,6 +25,9 @@ const BLOCK_EVERY := 3.0
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
 const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled"]
+# The host records shared progress from individual contributions and
+# broadcasts the totals. Two whole snapshots can overwrite simultaneous work.
+const HOST_TOTALS := ["relic_given", "bundles_due", "bundles_done", "hunt_kills", "tunnel_kills"]
 # Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
 # caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
 # guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
@@ -563,7 +566,7 @@ func _send_changes() -> void:
 			_changes.rpc_id(id, what, changed, removed)
 		_last[what] = now.duplicate(true)
 	for what in VALUES:
-		if is_guest() and what in ["relic_given", "bundles_due", "bundles_done"]:
+		if is_guest() and what in HOST_TOTALS:
 			continue
 		var value: Variant = _shared(what)
 		var text := var_to_str(value)
@@ -584,8 +587,10 @@ func _credits(delta: int) -> void:
 func _value(what: String, value: Variant) -> void:
 	if not VALUES.has(what):
 		return
-	if is_host() and what in ["relic_given", "bundles_due", "bundles_done"]:
-		return   # offerings are committed at one end
+	if is_host() and what in HOST_TOTALS:
+		return   # Never replace the station's totals with a guest snapshot.
+	if what == "tunnel_kills" and world.tunnel_kills < world.TUNNEL_GOAL and int(value) >= world.TUNNEL_GOAL:
+		world._tunnels_cleared()
 	if what == "custodians_found" and value is Array:
 		var discoveries: int = value.size()
 		for cid in world.custodians_found:

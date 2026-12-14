@@ -1297,8 +1297,10 @@ func enemy_was_hit(en, amount: int, push: Vector2) -> void:
 # Your partner hit a creature on their game.
 func partner_hit_enemy(id: String, amount: int, push: Vector2) -> void:
 	var en = _enemy_by_id(id)
-	if en != null:
+	if en != null and en.alive:
 		en.hurt_by_partner(amount, push)
+		if not en.alive:
+			_count_shared_progress(en)
 
 
 # A creature's health as your partner's game has it (0: beaten), when you arrive part-way through the day.
@@ -10134,13 +10136,26 @@ func enemy_died(en) -> void:
 			_toast("The Leech ring hums. (+%d health)" % LEECH_HEAL)
 	if en.kind == "leviathan":
 		_leviathan_slain()
+	_count_shared_progress(en)
+
+
+# Nightfall and the tunnels share static creature IDs. Only the host tallies
+# each transition from alive to gone, whether it started here or on a guest.
+# Drops and experience still belong to the player who earned them.
+func _count_shared_progress(en) -> void:
+	if link != null and link.is_guest():
+		return
 	if HUNT_KINDS.has(en.kind):
-		hunt_kills[en.kind] = int(hunt_kills.get(en.kind, 0)) + 1      # the Warden's Hunt (29 Nov)
+		hunt_kills[en.kind] = int(hunt_kills.get(en.kind, 0)) + 1
 	if en.area == "tunnels" and job_quest == 4:
 		tunnel_kills += 1
 		if tunnel_kills == TUNNEL_GOAL:
-			sfx("quest")
-			_toast("The tunnels are quieter. Tell Job.")
+			_tunnels_cleared()
+
+
+func _tunnels_cleared() -> void:
+	sfx("quest")
+	_toast("The tunnels are quieter. Tell Job.")
 
 
 func hurt_player(amount: int, from: Vector2) -> void:

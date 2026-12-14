@@ -49,6 +49,62 @@ func all_orders() -> void:
 	print("All 144 combinations of order and nights tried")
 
 
+func shared_ledger() -> void:
+	context = "two donors"
+	var first := {"carbon": 4, "chitin": 6}
+	var second := {"carbon": 10, "moon_olivine": 2}
+	# Both players see an empty bundle before either confirms it.
+	var offer := Ledger.plan(g, "sovereign", "starter", first)
+	var stale := Ledger.plan(g, "sovereign", "starter", second)
+	var part := Ledger.accept(g, "sovereign", "starter", first, offer.takes)
+	check(part.finished.is_empty() and g.relic_given["sovereign/starter/carbon"] == 4, "partial credit")
+	var rest := Ledger.accept(g, "sovereign", "starter", second, stale.takes)
+	check(rest.finished == ["starter"] and second == {"carbon": 4, "moon_olivine": 1}, "paid the balance")
+	check(g.bundles_due == ["sovereign/starter"], "one shared completion")
+	var retry := Ledger.accept(g, "sovereign", "starter", second, stale.takes)
+	check(retry.takes.is_empty() and retry.finished.is_empty(), "no duplicate donation")
+	g.bundles_due.clear()
+	g.relic_given.clear()
+
+
+func shared_counts() -> void:
+	context = "two observers"
+	var crawlers := []
+	var tunnels := []
+	for en in g.enemies:
+		if en.kind == "shade_crawler":
+			crawlers.append(en)
+		if en.area == "tunnels":
+			tunnels.append(en)
+	check(crawlers.size() >= 3 and not tunnels.is_empty(), "static creatures present")
+	if crawlers.size() < 3 or tunnels.is_empty():
+		return
+	var stage: int = g.job_quest
+	var net = g.NetScript
+	net.mode = "host"
+	var first: String = g.enemy_id(crawlers[0])
+	g.partner_hit_enemy(first, crawlers[0].hp, Vector2.ZERO)
+	g.partner_hit_enemy(first, 1, Vector2.ZERO)
+	check(g.hunt_kills.get("shade_crawler") == 1, "one shared creature counts once")
+	g._count_shared_progress(crawlers[1])
+	g.link._value("hunt_kills", {"shade_crawler": 1})
+	check(g.hunt_kills.get("shade_crawler") == 2, "late snapshot cannot erase a contribution")
+	g.job_quest = 4
+	g.partner_hit_enemy(g.enemy_id(tunnels[0]), tunnels[0].hp, Vector2.ZERO)
+	g.link._value("tunnel_kills", 0)
+	check(g.tunnel_kills == 1, "Job counts the guest's contribution")
+	net.mode = "guest"
+	g._count_shared_progress(crawlers[2])
+	check(g.hunt_kills.get("shade_crawler") == 2, "no second tally on guest")
+	g.link._value("hunt_kills", {"shade_crawler": 3})
+	check(g.hunt_kills.get("shade_crawler") == 3, "host updates the guest")
+	net.mode = ""
+	g.job_quest = stage
+	g.hunt_kills.clear()
+	g.tunnel_kills = 0
+	g._reset_enemies()
+
+
 func stock(key: String) -> void:
 	var b: Dictionary = g._bundle(key)
 	for item in b.items:
@@ -225,6 +281,13 @@ func guide() -> void:
 			check(can_focus(pad, "relicbundle/" + str(b)), "controller bundle " + key)
 			push_pad(pad, JOY_BUTTON_A)
 			check(pad.relic_detail == b, "opened card")
+			var targets := ["book/relic", "pin_repair/" + key]
+			for hit in pad.hits:
+				if hit[0] in targets:
+					var center := Vector2(hit[1] + hit[3] * 0.5, hit[2] + hit[4] * 0.5)
+					check(pad._at(pad._layout * center) == hit[0], "click visible button " + hit[0])
+					targets.erase(hit[0])
+			check(targets.is_empty(), "book and pin available")
 			for row in bundle.items:
 				check(row.size() > 5 and not row[5].is_empty(), "source " + key)
 				check(pad._width(row[5], "label") <= 457, "source clipped " + str(row[0]))
@@ -255,6 +318,8 @@ func run() -> void:
 	Engine.time_scale = 5.0
 	await start()
 	all_orders()
+	shared_ledger()
+	shared_counts()
 	await crop_grades()
 	await storm()
 	await legacy()

@@ -69,6 +69,7 @@ var skill_index := 0
 var custodians: Array = []     # the Custodians you've found and their bundles (main.gd reliquary_list, by the bridge)
 var relic_index := 0
 var relic_detail := -1
+var shared_bundles := false
 var notebook = preload("res://datapad/field_panel.gd").new()
 var sounder = preload("res://datapad/sounding_panel.gd").new()
 var fish_log: Array = []                 # the Fish page (30 Nov): [id, name, caught, where, when, fight, desc]
@@ -454,7 +455,7 @@ func refresh() -> void:
 			"Shipping": _shipping()
 			"Controls": _controls_page()
 			"Perk": _perk_page()
-	if _toast != "" and not hud_hidden and page not in ["Dialogue", "Soundings", "Field book"] and _overlay=="":
+	if _toast != "" and not hud_hidden and page not in ["Dialogue", "Soundings", "Field book", "Relics"] and _overlay=="":
 		var tw := mini(500,_width(_toast,"label")+26)
 		_rect((768-tw)/2,353,tw,20,DARK)
 		_txt((768-tw)/2+13,355,_toast,"label",IVORY)
@@ -1200,7 +1201,8 @@ func _relic_page() -> void:
 	_btn("bundle/prev",332,346,83,21,"Previous",false,bundle_index>0)
 	_btn("bundle/next",615,346,84,21,"Next",false,bundle_index+1<bundles.size())
 
-func set_relics(list: Array) -> void:
+func set_relics(list: Array, shared := false) -> void:
+	shared_bundles = shared
 	custodians=list.duplicate(true)
 	if page=="Relics":refresh()
 
@@ -3409,13 +3411,19 @@ func _reliquary() -> void:
 		var gx := 244.0 + i * 12.0
 		for s in 3:
 			_line(gx + [0, 5, 10][g.randi() % 3], 26 + [0, 6, 12][g.randi() % 3], gx + [0, 5, 10][g.randi() % 3], 26 + [0, 6, 12][g.randi() % 3], "#9b7ae0a0", 1.2)
-	_txt(33, 50, "WHAT THE CUSTODIANS ASK OF YOU", "micro", REL_GOLD)
+	var subtitle := "BOTH PLAYERS SHARE THESE BUNDLES" if shared_bundles else "WHAT THE CUSTODIANS ASK OF YOU"
+	_txt(33, 50, subtitle, "micro", REL_GOLD)
 	_btn("back", 680, 392, 58, 19, "Back" if relic_detail >= 0 else "Close")
 	if custodians.is_empty():
 		_wrap(40, 90, 300, "Nothing here yet. Tar'Besh, at the museum on the Survey Level, wants to see you.", "body", REL_SOFT, 16)
 		return
 	relic_index = clampi(relic_index, 0, custodians.size() - 1)
-	_btn("book/relic",567,24,167,25,"Field book",true)
+	# Leave the journal button its own space when a repair is selected.
+	var book_label := "My field book" if shared_bundles else "Field book"
+	if relic_detail >= 0:
+		_btn("book/relic", 444, 24, 122, 25, book_label, true)
+	else:
+		_btn("book/relic", 567, 24, 167, 25, book_label, true)
 	# the Custodians, down the left
 	for i in maxi(custodian_total, custodians.size()):
 		var y := 70.0 + i * 52.0
@@ -3558,13 +3566,14 @@ func _repair_card(cur: Dictionary, b: Dictionary) -> void:
 			_star4(237, cy, 8, tint)
 		_txt(265, cy - 17, str(item[0]), "strong", REL_INK)
 		var amount := "%s  %d / %d" % ["DONE" if full else ("BEATEN" if id == "" else "GIVEN"), int(item[2]), int(item[1])]
-		if not full and id != "": amount += "     IN BAG  %d" % int(item[3])
+		if not full and id != "":
+			amount += ("     YOUR BAG  %d" if shared_bundles else "     IN BAG  %d") % int(item[3])
 		_txt(720 - _width(amount, "micro"), cy - 13, amount, "micro", tint)
 		if item.size() > 5:
 			_txt(265, cy + 2, _clip(str(item[5]), 457, "label"), "label", REL_SOFT)
 	if b.get("state", "") in ["open", "held"] and b.has("key"):
 		var pinned := bool(b.get("pinned", false))
-		_btn("pin_repair/" + str(b.key), 577, 25, 151, 25, "Remove from journal" if pinned else "Add to journal", true)
+		_btn("pin_repair/" + str(b.key), 576, 24, 158, 25, "Remove from journal" if pinned else "Add to journal", true)
 		var tip := "In your journal until it's handed in." if pinned else "You can keep one supply list in your journal."
 		if not holds.is_empty(): tip = "You can still bring supplies in any order."
 		_txt(208, 394, tip, "label", REL_SOFT)
