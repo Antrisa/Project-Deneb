@@ -343,6 +343,7 @@ var welcomed := false             # Bram and Jasper's first-morning scene outsid
 var travelling := false
 var portals := {}
 var door_locks := {}
+var door_approaches := {}  # area -> approach tile -> portal key, for the location readout
 var overview := false
 var review_stop := -1
 var seated := false
@@ -2485,6 +2486,13 @@ func _zone_name() -> String:
 	var data: Dictionary = MapData.AREAS[current_area]
 	var zones: Array = data["zones"]
 	var tile: Vector2i = _player_tile()
+	# On the enamel or the threshold, identify a recessed entrance without
+	# mounting a floating sign on the wall. Read lock state live after repairs.
+	if door_approaches.has(current_area):
+		var key: String = door_approaches[current_area].get(tile, "")
+		if key != "":
+			var title_text: String = portals[key].title
+			return title_text + " (locked)" if door_locks.get(key, false) else title_text
 	for z in zones:
 		if tile.x >= int(z[1]) and tile.x <= int(z[3]) and tile.y >= int(z[2]) and tile.y <= int(z[4]):
 			var zone: String = z[0]
@@ -12452,6 +12460,16 @@ func _spawn_concourse() -> void:
 		var key := _portal_key(e[0],Vector2i(e[1],e[2]))
 		portals[key] = door
 		door_locks[key] = bool(e[8])
+		if marker != null:
+			if not door_approaches.has(e[0]):
+				door_approaches[e[0]] = {}
+			var forward: Vector2i = StationRefit.STEP[e[6]]
+			var across := Vector2i(-forward.y, forward.x)
+			var deck: Dictionary = door_approaches[e[0]]
+			for depth in [1, 2]:
+				var center: Vector2i = Vector2i(e[1], e[2]) + forward * depth
+				for offset in [-1, 0, 1]:
+					deck[center + across * offset] = key
 		things.append({"kind":"portal","name":e[7],"hint":"Right-click to open" if door.kind != "lift" else "Right-click to ride", "area":e[0],"pos":Vector2(e[1]*16+8,e[2]*16+8),"radius":44.0,"who":"","entry":e,"key":key,"marker":marker})
 	for e in MapData.INNER_DOORS:
 		var inner = preload("res://scripts/inner_door.gd").new()
@@ -13114,7 +13132,7 @@ func _enter_portal(t: Dictionary) -> void:
 		return
 	if door_locks.get(key,false):
 		if str(t.entry[3]) == "aptCoop":
-			_toast("Player 2's apartment: kept for a second player (co-op comes later)")
+			_toast("Player 2's apartment opens when you host or join a co-op game.")
 		else:
 			_toast("Locked — access is not available yet")
 		sfx("door_locked")

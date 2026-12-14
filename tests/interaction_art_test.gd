@@ -62,16 +62,18 @@ func probe(target: Dictionary) -> void:
 
 
 func check_layers() -> void:
-	var tile := Vector2i(28, 30)
+	# Leave the storage fixtures at the eastern door clear of the 3 x 2 rug.
+	var tile := Vector2i(26, 30)
 	world._go_to("agri", tile + Vector2i(0, 2), false)
 	# Put the floor down last to exercise both rendering and picking order.
 	var keys := []
 	for item in ["storage_chest", "berry_rug", "gloak_boards"]:
-		check(world.place_blocked(item, tile) == "", "Could not place " + item)
+		var reason: String = world.place_blocked(item, tile)
+		check(reason == "", "Could not place %s at %s: %s" % [item, tile, reason])
 		var key: String = world.place_piece(item, tile)
 		check(not keys.has(key), "Same origin overwrote another piece")
 		keys.append(key)
-	check(keys.front() == "agri:28:30", "Existing chest addresses must stay valid")
+	check(keys.front() == "agri:26:30", "Existing chest addresses must stay valid")
 	world.chests[keys.front()] = {"stone": 7}
 	world._save_game()
 	world.queue_free()

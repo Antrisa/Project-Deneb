@@ -219,6 +219,17 @@ func play(old: bool) -> void:
 		g._enter_cavern(40)
 		g._leave_caverns()
 	check(q.chapter(g) == q.FIRST, "invitation")
+	# Job leaves a note while the Cook-off is being set up. It must not
+	# spend the player's first choice or consume the scene on older saves.
+	var saved_day: int = g.day
+	var saved_minutes: float = g.minutes
+	g.day = 80
+	g.minutes = 815.0
+	check(g._festival_setting_up(), "Cook-off setup")
+	await desk()
+	check(q.chapter(g) == q.FIRST and not g.events_seen.has(q.FIRST), "invitation held during setup")
+	g.day = saved_day
+	g.minutes = saved_minutes
 	await desk([int(old)])
 	check(q.chapter(g) == "survey", "accepted")
 	g._cavern_gate()

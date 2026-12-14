@@ -255,7 +255,13 @@ func story_test() -> void:
 	check(hearts.zaas_6.flags.has("leviathan_slain") and count_cues(hearts.zaas_6.steps,["flag","merrow_deep"])==1 and count_cues(hearts.zaas_6.steps,["mail","merrow_plaque",1])==1,"sea naming retains its story gate and mail")
 	check(count_cues(hearts.zaas_8.steps,["perk","deep_sea_sonar_lure","New: the Deep-Sea Sonar Lure (deep-water fish bite sooner and more often)"])==1,"one sonar lure unlock")
 	check(count_cues(hearts.job_4.steps,["mail","zaas_hydrophones",1])==1 and count_cues(hearts.job_4.steps,["pose","Zaas","hold_crate"])==2,"different crate rescues preserve one letter")
-	check(count_cues(stories.leviathan_quiet.cast,["Zaas",72,45,"d","quiet_pipes d"])==1,"kneels with hydrophone at the sealed springs")
+	# The north entrance moves with the springs. Zaas listens on the tile just above it.
+	var springs := Vector2i(-1, -1)
+	for gate in Map.INNER_DOORS:
+		if gate[0] == "agri" and gate[5] == "S" and gate[6] == "repair:ponds":
+			springs = Vector2i(gate[1], gate[2])
+	check(springs.x >= 0 and stories.leviathan_quiet.area == "agri", "sealed springs door")
+	check(count_cues(stories.leviathan_quiet.cast,["Zaas",springs.x,springs.y - 1,"d","quiet_pipes d"])==1,"kneels with hydrophone at the sealed springs")
 	check(count_cues(stories.leviathan_quiet.steps,["pose","Zaas","offer_earpiece"])==2 and not stories.leviathan_heard.has("cast"),"radio-only encounter and both post-fight lines")
 	check(count_cues(stories.landing_day_main.steps,["pose","Zaas","salute"])==1,"captain salutes for the group photo")
 

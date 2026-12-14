@@ -46,9 +46,22 @@ func check_porch(t: Dictionary) -> void:
 			var expected := game._feet(path + STEP[entry[6]]) - Vector2(0, 4)
 			check(mark.global_position.is_equal_approx(expected), label + " symbol on approach")
 			check(not game.player._blocked(mark.global_position + Vector2(0, 4)), label + " clear floor below symbol")
+			var locked: bool = game.door_locks[t.key]
+			var caption: String = t.name + (" (locked)" if locked else "")
+			check(game._zone_name() == caption, label + " destination at door")
 			game.player.position = mark.global_position + Vector2(0, 4)
+			check(game._zone_name() == caption, label + " destination on symbol")
+			game.door_locks[t.key] = not locked
+			check(game._zone_name() == t.name + ("" if locked else " (locked)"), label + " live lock change")
+			game.door_locks[t.key] = locked
 			nearest = game._nearest_thing()
 			check(nearest != null and nearest.get("key","") == t.key, label + " keyboard on symbol")
+			# Some forecourts already share the name of their destination.
+			# The lock badge should still disappear one step off the inlay.
+			game.door_locks[t.key] = true
+			game.player.position = game._feet(at + STEP[entry[6]] * 3)
+			check(not game._zone_name().ends_with(" (locked)"), label + " leaves symbol")
+			game.door_locks[t.key] = locked
 			game.player.position = game._feet(path)
 			var hit = game._thing_at(mark.global_position)
 			check(hit != null and hit.get("key","") == t.key, label + " floor symbol opens correct door")

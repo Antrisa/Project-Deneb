@@ -27,7 +27,7 @@ The 13 inset decks are Agri, East, Spaceport, Survey, Engineering, the hotel, sh
 
 ## Doors and saves
 
-South-facing fronts carry their names on the building. Side entrances and north-facing exits use a floor emblem two tiles into the room. `scripts/lunar_marker.gd` selects one of the twelve symbols in `art/lunar/course_inlays.png`. The prompt supplies the name. Right-click the opening or emblem, or stand on the emblem and press Enter. Leave both the symbol and its approach clear when placing furniture. Forty-eight public doorways use 46 image strips, with one pair of shared strips at the baths.
+South-facing fronts carry their names on the building. Side entrances and north-facing exits use a floor emblem two tiles into the room. `scripts/lunar_marker.gd` selects one of the twelve symbols in `art/lunar/course_inlays.png`. Step onto the emblem or its landing to see the destination and any lock in the location readout. Stepping away restores the district name. Right-click the opening or emblem, or stand on the emblem and press Enter. Leave both the symbol and its approach clear when placing furniture. Forty-eight public doorways use 46 image strips, with one pair of shared strips at the baths.
 
 `scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. It keeps valid pieces in place. For a displaced item it checks reachable space in the same area, avoiding protected landings, planted ground and sealed rooms. Chest contents and active jobs move with their owner. If there is no room anywhere on the deck the item, contents and any paid batch return to the bag. The first load displays a notice for changed placements. The next normal save records the layout version.
 
