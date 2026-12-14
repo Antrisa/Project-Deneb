@@ -61,6 +61,8 @@ const UpgradesScript = preload("res://scripts/ship_upgrades.gd")
 var station_calendar
 
 const CreatorScript = preload("res://scripts/creator.gd")
+const RelicGuide = preload("res://scripts/relic_guide.gd")
+const Offerings = preload("res://scripts/offerings.gd")
 const CustodianData = preload("res://scripts/custodian_data.gd")
 const TitleScript = preload("res://scripts/title_screen.gd")
 const BridgeScript = preload("res://scripts/datapad_bridge.gd")
@@ -2958,6 +2960,7 @@ func _heart_event_done(id: String) -> void:
 		for cid in ["sovereign", "chancellor", "forgemaster"]:
 			if not custodians_found.has(cid):
 				custodians_found.append(cid)
+		_sync_cradles()
 		_save_game()
 	elif id == "wedding":
 		_marry()
@@ -3920,8 +3923,8 @@ func _interact(t: Dictionary) -> void:
 		shops.open("Kiosk")         # the Spaceport kiosks, lit by the Chancellor's Hearth & Lighting bundle (11 Dec)
 	elif kind == "look" and str(t["name"]) == "Ward lamp" and _in_everlight():
 		_ward_lamp()
-	elif kind == "look" and str(t["name"]) in ["Precursor crystal", "Empty crystal cradle"] and _custodian_here() != "":
-		_custodian_crystal(_custodian_here())
+	elif kind == "look" and str(t["name"]) in ["Precursor crystal", "Empty crystal cradle"] and _custodian_here(t) != "":
+		_custodian_crystal(_custodian_here(t))
 	elif kind == "look":
 		var thing_name: String = t["name"]
 		var lines: Array = NpcData.LOOKS.get(thing_name, ["Nothing much to see."])
@@ -10983,13 +10986,20 @@ func _story_journal() -> Array:
 			"S.A.R.A. says Tar'Besh wants to see you at his museum, on the Survey Level.",
 			"Take the north lift from the Concourse."], false])
 		return out
+	var pinned := RelicGuide.pinned(self)
+	if not pinned.is_empty():
+		out.append(pinned)
 	var sanctum := 0
+	var tonight := 0
 	for cid in ["sovereign", "chancellor", "forgemaster"]:
-		sanctum += _bundles_finished(cid)
+		for b in CustodianData.CUSTODIANS[cid].bundles:
+			match bundle_state(cid, b.id):
+				"done": sanctum += 1
+				"due": tonight += 1
 	if sanctum < 9:
 		out.append(["The Custodians", [
-			"Three crystals in the Sanctum, behind the museum, mend the station for what they ask. Their lists are on the Relics page.",
-			"Bundles finished: %d of 9" % sanctum], false])
+			"Behind the museum on the Survey Level, bring supplies to the three crystals. Choose a bundle in Relics to see where to find each item.",
+			"%d of 9 mended · %d tonight" % [sanctum, tonight]], false])
 	else:
 		out.append(["The Custodians", ["The Sovereign, the Chancellor and the Forgemaster have all they asked for."], true])
 	# the Harbinger, in the stone
@@ -11000,8 +11010,8 @@ func _story_journal() -> Array:
 				else "The caverns first: they're under the mine"], false])
 	elif not custodian_complete("harbinger"):
 		out.append(["The Harbinger", [
-			"His crystal is in the wall of cavern floor %d, near the ladder. His last bundle sets off the blast." % HARBINGER_FLOOR,
-			"Bundles finished: %d of 3" % _bundles_finished("harbinger")], false])
+			"His crystal is near the ladder on floor %d. The charge, containment and core must all be ready before the blast." % HARBINGER_FLOOR,
+			_repair_progress("harbinger")], false])
 	else:
 		out.append(["The Harbinger", ["His blast opened the sea beneath the caverns."], true])
 	# the Shepherd, in the storm
@@ -11011,20 +11021,21 @@ func _story_journal() -> Array:
 			"Fly to the Great Storm" if _flag("storm_plating") else "Storm plating first: the Forgemaster's third bundle"], false])
 	elif not custodian_complete("shepherd"):
 		out.append(["The Shepherd of Storms", [
-			"The storm is a dying Starborn, and the Shepherd tends her. Bring its bundles to the Great Storm.",
-			"Bundles finished: %d of 3" % _bundles_finished("shepherd")], false])
+			"The sky has cleared. Take the remaining supplies to the violet crystal on the right in the Precursor Sanctum." if _flag("storm_ends")
+				else "Return to the Great Storm on the outer ring of Collective space. The Shepherd needs a frame and lattice to carry her song.",
+			_repair_progress("shepherd")], false])
 	else:
 		out.append(["The Shepherd of Storms", ["The storm is over, and the world it hid is on your jump map."], true])
 	# the Warden, on a world that never sees its night
 	if custodian_complete("shepherd") or _flag("storm_ends"):
 		if not custodians_found.has("warden"):
-			out.append(["A world without night", [
-				"Tidelight, the world the storm hid, never sees its night. Something waits in its forest.",
+			out.append(["Between day and night", [
+				"Beyond Everlight Falls, where the last band of summer gives way to darkness, something waits in Nightfall Forest.",
 				"Land on Tidelight" + (", or take the shuttle at Gate 2" if _flag("gates") else "")], false])
 		elif not custodian_complete("warden"):
 			out.append(["The Warden of Solsetra", [
-				"Its crystal stands in the clearing at the far east of Tidelight's forest.",
-				"Bundles finished: %d of 3" % _bundles_finished("warden")], false])
+				"Take supplies and report the Hunt in the Warden's Hollow at the far end of Nightfall Forest.",
+				_repair_progress("warden")], false])
 		else:
 			out.append(["The Warden of Solsetra", ["The Warden has gone home to the others, in the Sanctum."], true])
 	# Refugee Night (scripts/story_scenes.gd)
@@ -11060,6 +11071,23 @@ func _story_journal() -> Array:
 	if not epilogue.is_empty():
 		out.append(epilogue)
 	return out
+
+
+func _repair_progress(cid: String) -> String:
+	var done := 0
+	var tonight := 0
+	var held := false
+	for b in CustodianData.CUSTODIANS[cid].bundles:
+		match bundle_state(cid, b.id):
+			"done": done += 1
+			"due": tonight += 1
+			_: held = held or Offerings.held(self, cid, b)
+	var note := "%d of 3 mended · %d tonight" % [done, tonight]
+	if held:
+		note += " · 1 set aside"
+	if done + tonight == 3:
+		note += ". Sleep to finish the repairs."
+	return note
 
 
 # How many of a Custodian's three bundles are finished (fixed already, or due to be fixed tonight).
@@ -11826,7 +11854,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := [Wellspring.REST, "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := [Wellspring.REST, "field_", "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -12128,6 +12156,7 @@ func _load_game() -> void:
 	bundles_done = saved_bdone if saved_bdone is Array else []
 	var saved_kills = cfg.get_value("custodians", "kills", {})
 	hunt_kills = saved_kills if saved_kills is Dictionary else {}
+	Offerings.reconcile(self)
 	var saved_forage = cfg.get_value("tidelight", "forage", {})
 	forage_taken = saved_forage if saved_forage is Dictionary else {}
 	var saved_fixed = cfg.get_value("station", "fixed", [])
@@ -14224,7 +14253,7 @@ func _custodians_due() -> bool:
 
 
 # The Custodian whose crystal is nearest you here, if you've met it ("" if none).
-func _custodian_here() -> String:
+func _custodian_here(target: Dictionary = {}) -> String:
 	var here: Vector2i = _player_tile()
 	var best := ""
 	var best_d := 99
@@ -14233,6 +14262,13 @@ func _custodian_here() -> String:
 		if str(home[0]) != current_area:
 			continue
 		var spot: Vector2i = home[1]
+		# The interaction system has already tested reach. A click on an
+		# empty pedestal shouldn't speak through one of its neighbours.
+		if not target.is_empty():
+			var foot := Vector2(spot * TILE) + Vector2(16, 40)
+			if current_area != "sanctum" or foot.is_equal_approx(target.pos):
+				return str(cid)
+			continue
 		var d: int = absi(spot.x - here.x) + absi(spot.y - here.y)
 		if str(home[0]) == "sanctum":
 			# A Sanctum pedestal is two tiles wide and three tall and its spot is its top-left tile. You come up
@@ -14349,89 +14385,21 @@ func custodian_complete(cid: String) -> bool:
 
 
 func _custodian_crystal(cid: String) -> void:
-	var c: Dictionary = CustodianData.CUSTODIANS[cid]
-	var voice: String = c["voice"]
-	if custodian_complete(cid):
-		_say(str(c["name"]), c["done"], Callable(), "", Callable(), "Not now", voice)
-		return
-	var waiting := true
-	for b in c["bundles"]:
-		if bundle_state(cid, str(b["id"])) == "open":
-			waiting = false
-	if waiting:
-		_say(str(c["name"]), ["Sleep, Archivist. By morning, the work will be done."], Callable(), "", Callable(), "Not now", voice)
-		return
-	if cid == "shepherd":                  # she's out in the storm, at a jump stop: no datapad to open there
-		_say(str(c["name"]), c["hello"], Callable(self, "_give_custodian").bind(cid), "Give what I have", Callable(), "Not now", voice)
-		return
-	_say_choice(str(c["name"]), c["hello"], ["Give what I have", "Show me your list", "Not now"],
-		Callable(self, "_crystal_answer").bind(cid), voice, 2)
+	Offerings.visit(self, cid)
 
 
-# At a Custodian's crystal: give, see its list (Zachary, 30 Nov: "where is the new relic quest screen thing"), or leave.
-func _crystal_answer(pick: int, cid: String) -> void:
-	if pick == 0:
-		_give_custodian(cid)
-	elif pick == 1:
-		_open_relics()
-
-
-# Everything in your pack that this Custodian's open bundles still need goes in. A bundle that's now full is due:
-# it's fixed tonight (_custodian_rewards).
-func _give_custodian(cid: String) -> void:
-	var c: Dictionary = CustodianData.CUSTODIANS[cid]
-	var gave := 0
-	var finished: Array = []
-	for b in c["bundles"]:
-		var bid: String = b["id"]
-		if bundle_state(cid, bid) != "open":
-			continue
-		for item in b["items"]:
-			var key := "%s/%s/%s" % [cid, bid, str(item)]
-			var need: int = int(b["items"][item]) - int(relic_given.get(key, 0))
-			var n: int = mini(need, _count(str(item)))
-			if n > 0:
-				_give(str(item), -n)
-				relic_given[key] = int(relic_given.get(key, 0)) + n
-				gave += n
-		if b.has("kills") and _bundle_filled(cid, b):
-			gave += 1                        # a Hunt that's done counts as something given
-		if _bundle_filled(cid, b):
-			bundles_due.append(bundle_key(cid, bid))
-			finished.append(str(b["name"]))
-			if str(b["fixes"]) == "warden_home":
-				get_tree().create_timer(0.5).timeout.connect(func(): sfx("ward_light"))   # the last ward post catches (29 Nov)
-	var voice: String = c["voice"]
-	if gave == 0:
-		sfx("deny")
-		if cid == "shepherd":
-			_say(str(c["name"]), ["You carry nothing I need yet. My list is on your datapad, under Relics."], Callable(), "", Callable(), "Not now", voice)
-			_say_then(Callable(self, "_back_to_map"))
-		else:
-			_say(str(c["name"]), ["You carry nothing I need yet. My list is on your datapad, under Relics."],
-				Callable(self, "_open_relics"), "Show me", Callable(), "Not now", voice)
+func _give_custodian(cid: String, only := "", flying := false, approved: Dictionary = {}) -> void:
+	# Test and script calls without a preview use this bag at this instant.
+	if approved.is_empty():
+		approved = Offerings.plan(self, cid, only, items).takes
+	if link != null and link.is_guest() and link.together():
+		link.request_offering(cid, only, flying, approved)
 		return
-	sfx("relic_place")                           # a star lights in their constellation (30 Nov)
-	if not finished.is_empty():
-		get_tree().create_timer(0.7).timeout.connect(func(): sfx("constellation_done"))
-	var lines: Array = (c["thanks"] as Array).duplicate()
-	var blast: bool = cid == "harbinger" and bundles_due.has(bundle_key(cid, "core"))
-	for f in finished:
-		if blast and str(f) == "Blasting Core":
-			continue
-		lines.append("[happy] That's the %s complete. Sleep, and in the morning you'll see." % str(f))
-	if blast:
-		lines.append("[happy] That's everything. Oh, this is exciting. Stand back. Further. A little further than that.")
-	_say(str(c["name"]), lines, Callable(), "", Callable(), "Not now", voice)
-	if blast:
-		_say_then(Callable(self, "_harbinger_blast"))
-	elif cid == "shepherd":
-		# out in the storm: the lullaby plays at once if that was the last of it; otherwise back to the map
-		if bundles_due.has(bundle_key(cid, "lullaby")):
-			_say_then(Callable(self, "_storm_lullaby"))
-		else:
-			_say_then(Callable(self, "_back_to_map"))
-	_save_game()
+	var result: Dictionary = Offerings.accept(self, cid, only, items, approved)
+	_sync_slots()
+	Offerings.receipt(self, cid, result, flying)
+	if not result.takes.is_empty() or not result.finished.is_empty():
+		_save_game()
 
 
 func _bundle(key: String) -> Dictionary:
@@ -14444,11 +14412,13 @@ func _bundle(key: String) -> Dictionary:
 
 # The night's work: every bundle finished yesterday fixes its part of the station. Returns the bundles fixed.
 func _custodian_rewards() -> Array:
+	Offerings.reconcile(self)
 	var fixed: Array = []
 	for key in bundles_due:
 		if bundles_done.has(key):
 			continue
 		bundles_done.append(key)
+		story_flags.erase(RelicGuide.PIN + str(key))
 		var b: Dictionary = _bundle(str(key))
 		if b.is_empty():
 			continue
@@ -14456,6 +14426,7 @@ func _custodian_rewards() -> Array:
 		fixed.append(b.merged({"_cid": str(key).get_slice("/", 0)}))     # (whose, for the morning's heart toast)
 	bundles_due.clear()
 	if not fixed.is_empty():
+		_sync_cradles()
 		send_mail("sara_mending", 0)     # the first time: S.A.R.A. notices her station mending itself
 	# A Custodian with every bundle done: Tar'Besh sends its statue (10 Dec). Checked every morning, so older saves
 	# get theirs too; send_mail never sends a letter twice.
@@ -14523,26 +14494,7 @@ func _custodian_fix(what: String) -> void:
 
 # For the datapad's Relics page: every Custodian you've found, its bundles, what each needs and has had.
 func reliquary_list() -> Array:
-	var out: Array = []
-	for cid in CustodianData.ORDER:
-		if not custodians_found.has(cid):
-			continue
-		var c: Dictionary = CustodianData.CUSTODIANS[cid]
-		var bundles: Array = []
-		for b in c["bundles"]:
-			var items: Array = []
-			for item in b["items"]:
-				var given: int = int(relic_given.get("%s/%s/%s" % [cid, str(b["id"]), str(item)], 0))
-				var nm: String = str(ItemData.ITEMS[item]["name"]) if ItemData.ITEMS.has(item) else str(item)
-				items.append([nm, int(b["items"][item]), given, _count(str(item)), str(item)])   # the item id last (its picture)
-			for kind in b.get("kills", {}):
-				var nm2: String = str(MOB_NAMES.get(kind, [kind, kind])[1]).capitalize() + " beaten"
-				items.append([nm2, int(b["kills"][kind]), mini(int(hunt_kills.get(kind, 0)), int(b["kills"][kind])), 0, ""])
-			bundles.append({"name": b["name"], "items": items, "reward": b["reward"], "state": bundle_state(str(cid), str(b["id"]))})
-		# id, voice and its first words: the Reliquary screen shows its crystal and what it says (30 Nov)
-		out.append({"name": c["name"], "wing": c["wing"], "bundles": bundles, "complete": custodian_complete(str(cid)),
-			"id": str(cid), "voice": str(c.get("voice", "")), "hello": str((c.get("hello", [""]) as Array)[0]) if not (c.get("hello", []) as Array).is_empty() else ""})
-	return out
+	return RelicGuide.cards(self)
 
 
 # The Harbinger (24 Nov): a crystal in the wall of cavern floor 25, whichever layout the floor gets. The first time
@@ -14607,18 +14559,27 @@ func _place_harbinger(key: String) -> void:
 # Where a Custodian's crystal is now: the Sanctum cradle once one found elsewhere is complete.
 func _custodian_home(cid: String) -> Array:
 	var c: Dictionary = CustodianData.CUSTODIANS[cid]
-	if CRADLES.has(cid) and custodian_complete(cid):
+	if CRADLES.has(cid) and (custodian_complete(cid) or Offerings.returning(self, cid)):
 		return ["sanctum", CRADLES[cid]]
 	if cid == "harbinger":
-		return [current_area if cav_floor == HARBINGER_FLOOR else "", harbinger_spot]
+		return [cav_key if cav_floor == HARBINGER_FLOOR else "", harbinger_spot]
 	return [str(c["home"]), Vector2i(int(c["spot"][0]), int(c["spot"][1]))]
 
 
 # The Sanctum's empty cradles fill as the far Custodians come home (their crystals tinted their colour).
 func _sync_cradles() -> void:
+	for t in things:
+		if t.area != "sanctum" or not t.name in ["Precursor crystal", "Empty crystal cradle"]:
+			continue
+		for cid in custodians_found:
+			var home := _custodian_home(str(cid))
+			if home[0] == "sanctum" and (Vector2(home[1] * TILE) + Vector2(16, 40)).is_equal_approx(t.pos):
+				t.name = "Precursor crystal"
+				t.hint = "Speak"
+				break
 	for cid in CRADLES:
 		var sp: Sprite2D = cradle_sprites.get(CRADLES[cid])
-		if sp == null or sp.get_meta("filled", false) or not custodian_complete(str(cid)):
+		if sp == null or sp.get_meta("filled", false) or not (custodian_complete(str(cid)) or Offerings.returning(self, cid)):
 			continue
 		sp.set_meta("filled", true)
 		if ResourceLoader.exists(CRYSTAL_ART % [cid, ""]):
@@ -14742,9 +14703,19 @@ func _crystals_tick() -> void:
 
 
 # The Custodians' lists: the datapad's Relics page (the crystal's "Show me your list").
-func _open_relics() -> void:
+func _open_relics(cid := "") -> void:
 	if datapad == null or datapad.pad == null:
 		return
+	datapad._sync_relics()
+	if cid != "":
+		var index := 0
+		for found in CustodianData.ORDER:
+			if found == cid:
+				datapad.pad.relic_index = index
+				break
+			if custodians_found.has(found):
+				index += 1
+	datapad.pad.relic_detail = -1
 	datapad.pad._relic_parent = "HUD"      # Close puts the datapad away, as it was when you asked
 	datapad.open_page("Relics")
 
@@ -14779,8 +14750,7 @@ func _storm_arrive() -> void:
 		ship_event.close()
 		cutscene.play("shepherd_found")
 		return
-	_say("The Shepherd of Storms", CustodianData.CUSTODIANS["shepherd"]["hello"], Callable(self, "_give_custodian").bind("shepherd"),
-		"Give what I have", Callable(self, "_back_to_map"), "Not now", "Shepherd")
+	Offerings.visit(self, "shepherd", true)
 
 
 func _storm_lullaby() -> void:

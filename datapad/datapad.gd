@@ -11,6 +11,7 @@ signal setting_changed(setting: String, enabled: bool)
 signal dialogue_advanced
 signal recap_closed
 signal journal_tracked(index: int)
+signal repair_pinned(key: String)
 signal emote_selected(id: String)
 signal equipment_changed(slots: Dictionary)
 signal armour_visibility_changed(hidden: bool)
@@ -64,6 +65,7 @@ var skills: Array = Sample.SKILLS.duplicate(true)
 var skill_index := 0
 var custodians: Array = []     # the Custodians you've found and their bundles (main.gd reliquary_list, by the bridge)
 var relic_index := 0
+var relic_detail := -1
 var fish_log: Array = []                 # the Fish page (30 Nov): [id, name, caught, where, when, fight, desc]
 var fish_index := 0
 var lore_log: Array = []                 # the Lore page (10 Dec): [id, title, found, where, text]
@@ -269,7 +271,9 @@ func show_page(key: String) -> void:
 	_pressed_item=""
 	_held=-1
 	if key!="Shop": geode_finds=[]
-	if page=="Relics" and key!="Relics": _relic_mark_seen()     # the stars you've seen full stop flaring
+	if page=="Relics" and key!="Relics":
+		relic_detail = -1
+		_relic_mark_seen()     # the stars you've seen full stop flaring
 	if key=="Relics" and page!="Relics": _rel_t=0.0
 	page = key
 	_focus_id = ""
@@ -1454,7 +1458,9 @@ func _journal() -> void:
 		_txt(398,325,str(info.place),"label",MUTED)
 	if not _job_done(j):
 		_btn("track",382,345,140,24,"Untrack" if tracked==job_index else "Track",true)
-	if _quest_place(j)>=0:_btn("quest_map",530,345,160,24,"View on map")
+	if info.has("repair"):
+		_btn("job_repair/"+str(info.repair),530,345,160,24,"View in Relics")
+	elif _quest_place(j)>=0:_btn("quest_map",530,345,160,24,"View on map")
 
 func _job_done(job: Array) -> bool:
 	var info:Dictionary=job[5] if job.size()>5 and job[5] is Dictionary else {}
@@ -1973,7 +1979,14 @@ func _back() -> void:
 		return
 	match page:
 		"Map": show_page(_map_parent);_map_parent="HUD"
-		"Relics": show_page(_relic_parent)
+		"Relics":
+			if relic_detail >= 0:
+				relic_detail = -1
+				_focus_id = ""
+				_hover_id = ""
+				refresh()
+			else:
+				show_page(_relic_parent)
 		"Controls": show_page("System")
 		"Fish": show_page(_fish_parent)
 		"Lore": show_page(_lore_parent)
@@ -2117,7 +2130,24 @@ func _activate(id: String) -> void:
 			return
 		"gear": _open_overlay("gear",arg);return
 		"skill": skill_index=arg.to_int()
-		"relic": relic_index=arg.to_int();bundle_index=0
+		"relic":
+			relic_index = arg.to_int()
+			relic_detail = -1
+			bundle_index = 0
+		"relicstar", "relicbundle":
+			relic_detail = arg.get_slice(":", 0).to_int()
+			_focus_id = ""
+			_hover_id = ""
+		"job_repair":
+			_relic_parent = "Journal"
+			show_page("Relics")
+			for i in custodians.size():
+				for j in custodians[i].bundles.size():
+					if custodians[i].bundles[j].get("key", "") == arg:
+						relic_index = i
+						relic_detail = j
+		"pin_repair":
+			repair_pinned.emit(arg)
 		"bundle": bundle_index+=1 if arg=="next" else -1
 		"skill_pages":skill_index=clampi((floori(skill_index/4.0)+(1 if arg=="next" else -1))*4,0,skills.size()-1)
 		"perkoffer":
@@ -2127,7 +2157,7 @@ func _activate(id: String) -> void:
 			if not perk_offer_data.is_empty():
 				perk_chosen.emit(str(perk_offer_data.get("skill","")),arg)
 			return
-		"skillrow","skillpip","relicstar","relicbundle": pass
+		"skillrow","skillpip": pass
 		"relic_pages":
 			relic_index=clampi((floori(relic_index/4.0)+(1 if arg=="next" else -1))*4,0,custodians.size()-1)
 			bundle_index=0
@@ -2356,7 +2386,7 @@ func _press_sound(what: String, arg: String) -> String:
 		"shipslot","shipundo","shipall": return ""     # the game plays the crate's own sound
 		"hotrow": return "hotbar"
 		"perkpick","perkoffer": return ""
-		"skillrow","skillpip","relicstar","relicbundle": return ""
+		"skillrow","skillpip": return ""
 		"qty": return "" if arg=="go" else "click"
 	return "ui_select"
 
@@ -3355,11 +3385,11 @@ func _reliquary() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = 5
 	for i in 16:
-		var gx := 222.0 + i * 12.0
+		var gx := 244.0 + i * 12.0
 		for s in 3:
 			_line(gx + [0, 5, 10][g.randi() % 3], 26 + [0, 6, 12][g.randi() % 3], gx + [0, 5, 10][g.randi() % 3], 26 + [0, 6, 12][g.randi() % 3], "#9b7ae0a0", 1.2)
 	_txt(33, 50, "WHAT THE CUSTODIANS ASK OF YOU", "micro", REL_GOLD)
-	_btn("back", 680, 392, 58, 19, "Close")
+	_btn("back", 680, 392, 58, 19, "Back" if relic_detail >= 0 else "Close")
 	if custodians.is_empty():
 		_wrap(40, 90, 300, "Nothing here yet. Tar'Besh, at the museum on the Survey Level, wants to see you.", "body", REL_SOFT, 16)
 		return
@@ -3396,6 +3426,10 @@ func _reliquary() -> void:
 	for bd in cur.bundles:
 		if str(bd.get("state", "open")) == "done": mended += 1
 	_txt(265, 91, "%s   -   %d OF %d MENDED" % [str(cur.wing).to_upper(), mended, cur.bundles.size()], "micro", REL_GOLD)
+	if relic_detail >= 0 and relic_detail < cur.bundles.size():
+		_repair_card(cur, cur.bundles[relic_detail])
+		return
+	_txt(209, 395, "Select a bundle or star for sources and a shopping list.", "label", REL_SOFT)
 	var hello := str(cur.get("hello", ""))
 	if hello != "":
 		var hl := _wrap_lines("\"" + hello + "\"", 460, "label")
@@ -3418,7 +3452,10 @@ func _reliquary() -> void:
 		var tl := _wrap_lines(str(b.name), int(pw - 20), "strong")
 		for li in mini(2, tl.size()): _txt(x0 + 11, y0 + 7 + li * 17, str(tl[li]), "strong", "#ffffff")
 		var ty := y0 + 9 + mini(2, tl.size()) * 17
-		_txt(x0 + 11, ty, "MENDED" if finished else ("MENDED TONIGHT" if due else "IT MENDS"), "micro", REL_GOLD if finished or due else "#a690e0")
+		var state := "MENDED" if finished else ("MENDS TONIGHT" if due else "IT MENDS")
+		if b.get("state","") == "held": state = "SET ASIDE"
+		if b.get("pinned",false): state = "IN JOURNAL" if state == "IT MENDS" else state + "  +"
+		_txt(x0 + 11, ty, state, "micro", "#a690e0" if state == "IT MENDS" else REL_GOLD)
 		var rl := _wrap_lines(str(b.reward), int(pw - 22), "label")
 		for li in mini(2, rl.size()):
 			var rline := str(rl[li])
@@ -3469,12 +3506,59 @@ func _reliquary() -> void:
 			_txt(p.x - _width(cnt, "micro") / 2.0, p.y + 28, cnt, "micro", REL_PALE if lit2 else REL_DIM)
 			_hit("relicstar/%d:%d" % [bi, s], p.x - 16, p.y - 16, 32, 32)
 
+# A selected constellation opens a readable list on the same page. All
+# sources and counts are available without a hover, including on a gamepad.
+func _repair_card(cur: Dictionary, b: Dictionary) -> void:
+	_txt(265, 109, str(cur.get("site", "")), "label", REL_PALE)
+	_poly(_octa(208, 138, 736, 384, 11), "#1c1240ee")
+	_loop_line(_octa(208, 138, 736, 384, 11), "#8864c7", 1.0)
+	_txt(222, 146, str(b.name), "strong", REL_INK)
+	var status: String = {"open":"IN PROGRESS", "done":"MENDED", "due":"MENDS TONIGHT", "held":"SET ASIDE"}.get(b.get("state", ""), "")
+	_txt(722 - _width(status, "micro"), 149, status, "micro", REL_GOLD)
+	var title := str(b.reward)
+	var holds := str(b.get("requires", ""))
+	if not holds.is_empty():
+		title = ("Set aside until " if b.state == "held" else "Also needs ") + holds + "."
+	_wrap(222, 167, 500, title, "label", REL_SOFT, 14)
+	var h := int(178 / maxi(1, b.items.size()))
+	for i in b.items.size():
+		var item: Array = b.items[i]
+		var y: int = 199 + h * i
+		var id := str(item[4])
+		var full := int(item[2]) >= int(item[1])
+		var tint := REL_GOLD if full else "#b8a4ff"
+		_line(220, y, 724, y, "#4a3374", 1.0)
+		var cy := y + int(h / 2)
+		_star4(237, cy, 16, _alpha(tint, 0.33))
+		if id != "" and (catalog.has(id) or extra_textures.has(id)):
+			_img(id, 225, cy - 12, 24, 24)
+		else:
+			_star4(237, cy, 8, tint)
+		_txt(265, cy - 17, str(item[0]), "strong", REL_INK)
+		var amount := "%s  %d / %d" % ["DONE" if full else ("BEATEN" if id == "" else "GIVEN"), int(item[2]), int(item[1])]
+		if not full and id != "": amount += "     IN BAG  %d" % int(item[3])
+		_txt(720 - _width(amount, "micro"), cy - 13, amount, "micro", tint)
+		if item.size() > 5:
+			_txt(265, cy + 2, _clip(str(item[5]), 457, "label"), "label", REL_SOFT)
+	if b.get("state", "") in ["open", "held"] and b.has("key"):
+		var pinned := bool(b.get("pinned", false))
+		_btn("pin_repair/" + str(b.key), 577, 25, 151, 25, "Remove from journal" if pinned else "Add to journal", true)
+		var tip := "In your journal until it's handed in." if pinned else "You can keep one supply list in your journal."
+		if not holds.is_empty(): tip = "You can still bring supplies in any order."
+		_txt(208, 394, tip, "label", REL_SOFT)
+	else:
+		_txt(208, 394, "This repair is complete." if b.get("state", "") == "done" else "Sleep to finish this repair.", "label", REL_SOFT)
+
+
 func _relic_bundle_tip(bi: int) -> void:
 	if custodians.is_empty(): return
 	var cur: Dictionary = custodians[clampi(relic_index, 0, custodians.size() - 1)]
 	if bi < 0 or bi >= cur.bundles.size(): return
 	var b: Dictionary = cur.bundles[bi]
-	_tip([["title", str(b.name)], ["sub", "WHAT IT MENDS"], ["text", str(b.reward), TIP_TEXT]], 240)
+	var rows: Array = [["title", str(b.name)], ["sub", "WHAT IT MENDS"], ["text", str(b.reward), TIP_TEXT]]
+	if b.get("requires", "") != "":
+		rows.append(["text", "Waits for " + str(b.requires) + ".", TIP_DIM])
+	_tip(rows, 246)
 
 func _relic_star_tip(bi: int, s: int) -> void:
 	if custodians.is_empty(): return
@@ -3488,9 +3572,11 @@ func _relic_star_tip(bi: int, s: int) -> void:
 	var rows: Array = [["title", str(it[0])], ["sub", str(cur.bundles[bi].name).to_upper()], ["rule"],
 		["pair", "GIVEN", "%d of %d" % [given, need], TIP_GOOD if given >= need else TIP_TEXT]]
 	if given < need:
-		rows.append(["pair", "YOU HAVE", str(int(it[3])), TIP_GOOD if int(it[3]) >= need - given else TIP_TEXT])
-		rows.append(["text", "Give it at the Custodian's crystal.", TIP_DIM])
-	_tip(rows, 220)
+		if str(it[4]) != "":
+			rows.append(["pair", "IN BAG", str(int(it[3])), TIP_GOOD if int(it[3]) >= need - given else TIP_TEXT])
+		if it.size() > 5:
+			rows.append(["text", str(it[5]), TIP_DIM])
+	_tip(rows, 238)
 
 
 # ---------------------------------------------------------------- the Map page's cards (30 Nov)

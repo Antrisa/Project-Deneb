@@ -83,7 +83,7 @@ const QUEST_GIVER := {
 	"Tar'Besh's museum": ["Tar'Besh", "Town square"], "The Custodians": ["Tar'Besh", "Town square"],
 	"In the stone": ["Tar'Besh", "Mine"], "The Harbinger": ["Harbinger", "Mine"],
 	"In the storm": ["Tar'Besh", "Engineering"], "The Shepherd of Storms": ["Shepherd", "Engineering"],
-	"A world without night": ["Tar'Besh", "Spaceport"], "The Warden of Solsetra": ["Warden", "Spaceport"],
+	"Between day and night": ["Tar'Besh", "Spaceport"], "The Warden of Solsetra": ["Warden", "Spaceport"],
 	"The sunward waystone": ["Garo", "Spaceport"], "The Glare": ["Garo", "Spaceport"],     # (9 Dec; the shuttle to Tidelight)
 	"All six": ["Tar'Besh", "Town square"],
 	"Refugee Night": ["Sara", "Spaceport"], "The Secret of Annex 4": ["Owen", "Town square"],
@@ -146,6 +146,7 @@ func setup(game) -> bool:
 	_layer.add_child(pad)
 	pad.item_used.connect(_on_item_used)
 	pad.craft_requested.connect(_on_craft)
+	pad.repair_pinned.connect(_pin_repair)
 	pad.hotbar_changed.connect(_on_hotbar_changed)
 	pad.menu_changed.connect(_on_menu_changed)
 	pad.recap_closed.connect(_on_recap_closed)
@@ -262,13 +263,9 @@ func sync(modal: bool) -> void:
 		pad.recipes = _recipes()
 		if str(pad.page) == "Crafting":
 			changed = true
-	# The Relics page: the Custodians' bundles (main.gd reliquary_list, 24 Nov)
-	var relics: Array = world.reliquary_list()
-	for c in relics:
-		_crystal_face(str(c.get("id", "")), str(c.get("voice", "")))
-	if relics != _sent.get("relics"):
-		_sent["relics"] = relics
-		pad.set_relics(relics)
+	# While open, notice the other player's contributions too.
+	if pad.page == "Relics":
+		_sync_relics()
 	var perks: Array = _perks()
 	if perks != _sent.get("perks"):
 		_sent["perks"] = perks
@@ -735,6 +732,23 @@ func _small_portrait(strip: Texture2D) -> Texture2D:
 	return ImageTexture.create_from_image(framed)
 
 
+func _sync_relics() -> void:
+	var relics: Array = world.reliquary_list()
+	if relics != _sent.get("relics"):
+		_sent["relics"] = relics
+		for c in relics:
+			_crystal_face(str(c.get("id", "")), str(c.get("voice", "")))
+		pad.set_relics(relics)
+
+
+func _pin_repair(key: String) -> void:
+	world.RelicGuide.pin(world, key)
+	_sync_relics()
+	if world._flag(world.RelicGuide.PIN + key):
+		pad.job_index = 0
+	world._save_game()
+
+
 # The journal (main.gd journal(): [title, [lines], done]) as the datapad's requests.
 func _jobs() -> Array:
 	var out: Array = []
@@ -743,9 +757,14 @@ func _jobs() -> Array:
 		var lines: Array = entry[1]
 		var done: bool = entry[2]
 		var who: Array = QUEST_GIVER.get(title, world.space_quest_giver(title))     # space quests (2 Dec) name their own
+		var info: Dictionary = entry[3] if entry.size() > 3 and entry[3] is Dictionary else {}
+		if info.has("giver"):
+			who = [info.giver, info.place]
+		elif title == "The Shepherd of Storms" and world._flag("storm_ends"):
+			who = ["Shepherd", "Precursor Sanctum"]
 		_giver_face(str(who[0]))
 		var objective: String = "Done" if done else str(lines[1] if lines.size() > 1 else lines[0])
-		out.append([title, who[0], str(lines[0]), objective, "", {"place": who[1], "lines": lines, "done": done}])
+		out.append([title, who[0], str(lines[0]), objective, "", {"place": who[1], "lines": lines, "done": done}.merged(info)])
 	return out
 
 
@@ -1025,7 +1044,14 @@ func _on_menu_changed(page_name: String) -> void:
 		pad.skills = _skills()
 		pad.refresh()
 	if page_name in ["Journal", "Inventory", "Fish"]:
+		# A pinned bundle, or a job finishing, can change every row index.
+		var followed := str(pad.jobs[pad.tracked][0]) if pad.tracked >= 0 and pad.tracked < pad.jobs.size() else ""
+		pad.tracked = -1
 		pad.jobs = _jobs()        # the Quests page counts what you carry now (30 Nov: it showed 0 of 3 ore you had)
+		for i in pad.jobs.size():
+			if pad.jobs[i][0] == followed and not pad._job_done(pad.jobs[i]):
+				pad.tracked = i
+				break
 		if page_name == "Journal":
 			pad.refresh()
 	if page_name in ["Lore", "Inventory", "Fish"]:
@@ -1039,6 +1065,7 @@ func _on_menu_changed(page_name: String) -> void:
 			set_player_picture(world.player.front_sheet())
 		pad.refresh()
 	if page_name == "Relics":
+		_sync_relics()
 		world.sfx("reliquary_open", 1.0, -2.0)        # the Reliquary's own shimmer (30 Nov)
 	if page_name == "Journal":
 		world.sfx("page_turn", randf_range(0.96, 1.04), -2.0)      # the journal opens like a book

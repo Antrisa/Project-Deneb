@@ -481,7 +481,7 @@ func _process(delta: float) -> void:
 			if scr != null:
 				for id in _others():
 					_cursor.rpc_id(id, scr.mouse)
-	if mode == "guest":
+	if mode == "guest" and offering_pending.is_empty():
 		_block_t -= delta
 		if _block_t <= 0.0:
 			_block_t = BLOCK_EVERY
@@ -563,6 +563,8 @@ func _send_changes() -> void:
 			_changes.rpc_id(id, what, changed, removed)
 		_last[what] = now.duplicate(true)
 	for what in VALUES:
+		if is_guest() and what in ["relic_given", "bundles_due", "bundles_done"]:
+			continue
 		var value: Variant = _shared(what)
 		var text := var_to_str(value)
 		if text != str(_last_values.get(what, "")):
@@ -582,6 +584,17 @@ func _credits(delta: int) -> void:
 func _value(what: String, value: Variant) -> void:
 	if not VALUES.has(what):
 		return
+	if is_host() and what in ["relic_given", "bundles_due", "bundles_done"]:
+		return   # offerings are committed at one end
+	if what == "custodians_found" and value is Array:
+		var discoveries: int = value.size()
+		for cid in world.custodians_found:
+			if not value.has(cid):
+				value.append(cid)
+		if value.size() > discoveries:
+			# Echo the union if we found different crystals at the same time.
+			for id in _others():
+				_value.rpc_id(id, what, value)
 	if what.contains("."):
 		var holder = world.get(what.get_slice(".", 0))
 		if holder != null:
@@ -1212,6 +1225,54 @@ func _sound(sound_name: String, pitch: float, volume_db: float) -> void:
 func in_partner_call() -> bool:
 	var id: int = multiplayer.get_remote_sender_id()
 	return id != 0 and id != multiplayer.get_unique_id()
+
+
+# Two players can confirm at the same crystal on the same frame. Commit
+# against one ledger and send the guest an itemised receipt. Keep ordinary
+# inventory packets behind it so a disconnect cannot restore spent supplies.
+const Offerings = preload("res://scripts/offerings.gd")
+var offering_pending := {}
+
+
+func request_offering(cid: String, only: String, flying: bool, approved: Dictionary) -> void:
+	if not offering_pending.is_empty():
+		return
+	offering_pending = {"cid": cid, "flying": flying}
+	_send_changes()
+	_offer.rpc_id(1, cid, only, approved, _my_block())
+	_wait_for_crystal()
+
+
+func _wait_for_crystal() -> void:
+	if not offering_pending.is_empty():
+		world._say("", ["The crystal hums under your hand..."])
+		world._say_then(_wait_for_crystal)
+
+
+@rpc("any_peer", "reliable")
+func _offer(cid: String, only: String, approved: Dictionary, block: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
+		return
+	var bag: Dictionary = block.get("items", {})
+	var result := Offerings.accept(world, cid, only, bag, approved)
+	world.players[id].from_dict(block)
+	_send_changes()
+	if not result.takes.is_empty() or not result.finished.is_empty():
+		world._save_game()
+	_offered.rpc_id(id, result)
+
+
+@rpc("authority", "reliable")
+func _offered(result: Dictionary) -> void:
+	if offering_pending.is_empty():
+		return
+	for item in result.takes:
+		world.take_stack(item, result.takes[item])
+	var pending_offer := offering_pending
+	offering_pending = {}
+	Offerings.receipt(world, pending_offer.cid, result, pending_offer.flying)
+	_block.rpc_id(1, _my_block())
 
 
 # Only the host opens Wellspring. Include the farmer's current bag so a
