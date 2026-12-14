@@ -44,7 +44,7 @@ for area, (inside, outside) in pairs.items():
 
 maps = table("AREAS")
 wet_count = 0
-for key in ("agri", "east", "west"):
+for key in ("agri", "east", "west", "bathhouse"):
     floor = np.array([list(row) for row in maps[key]["floor"]])
     mask = np.asarray(Image.open(ART / f"watermask_{key}.png"))
     assert mask.shape == (t * floor.shape[0], t * floor.shape[1])
@@ -63,17 +63,25 @@ for key in ("agri", "east", "west"):
             assert blocks[y, x, 1:15].min() == 0 and blocks[y, x, 1:15].max() == 255
 
 porches = set()
-for src, x, y, dst, _, _, direction, *_ in table("ENTRANCES"):
+decks = set(table("INSET_DECKS")) | {"main"}
+public = [e for e in table("ENTRANCES") if e[0] in decks]
+for src, x, y, dst, _, _, direction, *_ in public:
     path = ART / "entrances" / f"{src}_{dst}.png"
-    if not path.exists():
-        continue
+    assert path.is_file(), (src, dst, "missing door art")
     porches.add(path)
     pixels = np.asarray(Image.open(path).convert("RGBA"))[:, :, 3]
     assert pixels.shape == (228, 480)
     w, h = {"N": (38, 12), "S": (36, 50), "W": (18, 40), "E": (18, 40)}[direction]
     assert not pixels[:, 432:436].any()
     assert np.all(pixels[:h, 436 : 436 + w] == 255), path
-assert len(porches) == 37 and porches == set((ART / "entrances").glob("*.png"))
+# Two doors in each direction share the matching bathhouse frame.
+assert len(public) == 48 and len(porches) == 46
+assert porches == set((ART / "entrances").glob("*.png"))
+inlays = np.asarray(Image.open(ART / "course_inlays.png").convert("RGBA"))
+assert inlays.shape == (36, 48 * 12, 4)
+symbols = np.hsplit(inlays, 12)
+assert len({block.tobytes() for block in symbols}) == 12
+assert all((block[:, :, 3] > 0).any() and not block[0, 0, 3] for block in symbols)
 print(
     f"1024 station neighbour patterns, {wet_count} water tiles, four docks and {len(porches)} covered entrance sprites"
 )

@@ -6,7 +6,9 @@ All measurements are native pixels. The right hand strip of each atlas
 holds a copy of its closed leaves for the animation in lunar_portal.gd.
 """
 
+import itertools
 from pathlib import Path
+
 from PIL import Image
 
 if __package__:
@@ -20,16 +22,36 @@ ROOT = Path(__file__).resolve().parents[2]
 LUNAR = ROOT / "art/lunar"
 OUT = LUNAR / "entrances"
 W, H, C, LEAF = 432, 228, 216, 436
-BERRY = ramp("28213a 41203e 5c3052 7e395e 9e4165 b75274 d16981 e38b96 ffadb0 ffd4be fff4d4")
-CREAM = ramp("2c263a 494052 685764 816f74 9a8581 b39b86 c8b196 e1caa1 efd9ae fcebbe fff9d9")
-NAVY = ramp("13182e 1e2138 2d304d 393e60 414f6b 4d607d 667e96 819bae 9ab5c1 c1d3d3 ebede0")
-INKED = ramp("12172d 1a2342 212f54 2f406c 365384 426b98 5286a6 70a6bb 87c7cd a5ebde e4fff1")
-GREEN = ramp("172035 192d43 1b4053 225368 206876 2a8184 389c94 5bb8a4 74dbb5 b9f6ce e9fff1")
-RED = ramp("292036 50273c 6d2d3d 8c393d a8493f c35c43 d7764e e38c56 fba567 ffc682 ffe7b1")
-GOLD = ramp("2c1f34 4d2834 763738 9b5134 bb6f38 d59040 efaa4f f8c668 ffde88 ffe7a9 fff4d4")
-ICE = ramp("111a31 192a4e 1c3d61 22517a 316b97 3985a6 46a9bf 60ccd5 8ee9e1 a8fff1 ecfffc")
-GLASS = ramp("141a35 212849 23395a 2c5275 3d6a8f 538da9 65a7be 86bcc4 add7d3 c4f3dc eeffea")
-AMBER = ramp("2d1f37 522c43 783949 a64e47 c86a47 e1864b f9af56 f6c866 fadc80 ffe9b2 fff6d1")
+BERRY = ramp(
+    "28213a 41203e 5c3052 7e395e 9e4165 b75274 d16981 e38b96 ffadb0 ffd4be fff4d4"
+)
+CREAM = ramp(
+    "2c263a 494052 685764 816f74 9a8581 b39b86 c8b196 e1caa1 efd9ae fcebbe fff9d9"
+)
+NAVY = ramp(
+    "13182e 1e2138 2d304d 393e60 414f6b 4d607d 667e96 819bae 9ab5c1 c1d3d3 ebede0"
+)
+INKED = ramp(
+    "12172d 1a2342 212f54 2f406c 365384 426b98 5286a6 70a6bb 87c7cd a5ebde e4fff1"
+)
+GREEN = ramp(
+    "172035 192d43 1b4053 225368 206876 2a8184 389c94 5bb8a4 74dbb5 b9f6ce e9fff1"
+)
+RED = ramp(
+    "292036 50273c 6d2d3d 8c393d a8493f c35c43 d7764e e38c56 fba567 ffc682 ffe7b1"
+)
+GOLD = ramp(
+    "2c1f34 4d2834 763738 9b5134 bb6f38 d59040 efaa4f f8c668 ffde88 ffe7a9 fff4d4"
+)
+ICE = ramp(
+    "111a31 192a4e 1c3d61 22517a 316b97 3985a6 46a9bf 60ccd5 8ee9e1 a8fff1 ecfffc"
+)
+GLASS = ramp(
+    "141a35 212849 23395a 2c5275 3d6a8f 538da9 65a7be 86bcc4 add7d3 c4f3dc eeffea"
+)
+AMBER = ramp(
+    "2d1f37 522c43 783949 a64e47 c86a47 e1864b f9af56 f6c866 fadc80 ffe9b2 fff6d1"
+)
 PC = CREAM
 
 
@@ -64,7 +86,13 @@ def bev(a, l, t, r, b, p=PC, k=7, cut=2, detail=1):
             for i in range((r - l) * (b - t) // 90):
                 x = a.r.randint(l + 3, r - 5)
                 y = a.r.randint(t + 3, b - 4)
-                a.line(x, y, min(x + a.r.randint(0, 3), r - 4), y, p[k + a.r.choice((-1, 1))])
+                a.line(
+                    x,
+                    y,
+                    min(x + a.r.randint(0, 3), r - 4),
+                    y,
+                    p[k + a.r.choice((-1, 1))],
+                )
 
 
 def strip(a, l, t, r, b, c=ICE):
@@ -228,7 +256,11 @@ def panels(a, l, t, r, b, p=CREAM, sz=24, dpt=22):
 
 def canopy(a, l, t, r, b, p, trim, glazing=False):
     # A service cap receding across the complete length of a pressure bay.
-    a.poly([(l, t + 14), (l + 14, t), (r - 14, t), (r, t + 14), (r, b), (l, b)], NAVY[2], NAVY[0])
+    a.poly(
+        [(l, t + 14), (l + 14, t), (r - 14, t), (r, t + 14), (r, b), (l, b)],
+        NAVY[2],
+        NAVY[0],
+    )
     panels(a, l + 12, t + 4, r - 12, b - 4, p, 32, 24)
     for s in (l, r - 12):
         bev(a, s, t + 14, s + 12, b, trim, 6, 3)
@@ -239,15 +271,25 @@ def canopy(a, l, t, r, b, p, trim, glazing=False):
             bev(a, x, t + 9, x + 29, b - 10, INKED, 4, 3, 0)
             for i in (1, 6):
                 for k in range(min(14, b - t - 25)):
-                    a.line(x + 5 + i + k, b - 15 - k, x + 5 + i + k, b - 14 - k, INKED[6])
+                    a.line(
+                        x + 5 + i + k, b - 15 - k, x + 5 + i + k, b - 14 - k, INKED[6]
+                    )
             a.line(x + 4, t + 13, x + 24, t + 13, GLASS[7])
 
 
 # Different enamels for the hull and for each occupied part of a hall.
-PLUM = ramp("181932 251f44 362851 44315f 594076 79518b 986299 b379a3 da99ac f7c5c6 ffefcd")
-SAGE = ramp("112b37 1f3540 274557 315c66 417575 599488 73aa8a 91c198 b6dba2 dcecb8 fbffd8")
-TILE = ramp("251f35 35334c 47465c 545873 66728b 798e9f 8ea9b4 aac3c6 cad7d3 e1e5dc ffedd7")
-COPPER = ramp("251932 3b2736 572f34 773b3b 994f39 b9613b cf783e e4944c f4b366 ffd68e fff4c4")
+PLUM = ramp(
+    "181932 251f44 362851 44315f 594076 79518b 986299 b379a3 da99ac f7c5c6 ffefcd"
+)
+SAGE = ramp(
+    "112b37 1f3540 274557 315c66 417575 599488 73aa8a 91c198 b6dba2 dcecb8 fbffd8"
+)
+TILE = ramp(
+    "251f35 35334c 47465c 545873 66728b 798e9f 8ea9b4 aac3c6 cad7d3 e1e5dc ffedd7"
+)
+COPPER = ramp(
+    "251932 3b2736 572f34 773b3b 994f39 b9613b cf783e e4944c f4b366 ffd68e fff4c4"
+)
 ROOFS = {
     "library": INKED,
     "weaver": BERRY,
@@ -329,9 +371,23 @@ def seam(a, zones):
             if zones.get((x + dx, y + dy)) == name:
                 continue
             if dx == -1 or dy == -1:
-                p = [NAVY[1], NAVY[3], DECK[name][8], DECK[name][6], DECK[name][5], NAVY[2]]
+                p = [
+                    NAVY[1],
+                    NAVY[3],
+                    DECK[name][8],
+                    DECK[name][6],
+                    DECK[name][5],
+                    NAVY[2],
+                ]
             else:
-                p = [NAVY[1], NAVY[2], DECK[name][4], DECK[name][5], DECK[name][7], NAVY[2]]
+                p = [
+                    NAVY[1],
+                    NAVY[2],
+                    DECK[name][4],
+                    DECK[name][5],
+                    DECK[name][7],
+                    NAVY[2],
+                ]
             for i, c in enumerate(p):
                 if dx:
                     u = l + i if dx < 0 else r - i
@@ -385,7 +441,11 @@ def rim(a):
             for i, (n, reach) in enumerate(PROFILE):
                 x = cx + sx * (reach * 24 + 12)
                 y2 = cy + sy * (n + 1) * 24
-                u = cx + sx * (PROFILE[i + 1][1] * 24 + 12) if i < len(PROFILE) - 1 else cx
+                u = (
+                    cx + sx * (PROFILE[i + 1][1] * 24 + 12)
+                    if i < len(PROFILE) - 1
+                    else cx
+                )
                 run(x, y, x, y2)
                 if x < cx and 76 * 24 < y2 < cy:
                     continue
@@ -422,11 +482,14 @@ def rim(a):
         (42, 85),
         (46, 85),
     ]
-    for (x, y), (u, v) in zip(edge, edge[1:]):
-        segments.append((min(x, u) * 24, min(y, v) * 24, max(x, u) * 24, max(y, v) * 24))
+    for (x, y), (u, v) in itertools.pairwise(edge):
+        segments.append(
+            (min(x, u) * 24, min(y, v) * 24, max(x, u) * 24, max(y, v) * 24)
+        )
     # Omit caps on the one-tile returns, where they would overlap.
     joints.extend(
-        (edge[i][0] * 24, edge[i][1] * 24) for i in (0, 1, 4, 6, 7, 9, 12, 14, 16, 17, 19, 22, 23)
+        (edge[i][0] * 24, edge[i][1] * 24)
+        for i in (0, 1, 4, 6, 7, 9, 12, 14, 16, 17, 19, 22, 23)
     )
     segments.append((46 * 24, 85 * 24, 46 * 24, cy - 174))
     joints.append((46 * 24, cy - 174))
@@ -447,7 +510,7 @@ def rim(a):
     for x, y, u, v in segments:
         length = max(u - x, v - y)
 
-        def rect(lo, hi, half, ink):
+        def rect(lo, hi, half, ink, x=x, y=y, u=u, v=v):
             if x == u:
                 a.box(x - half, y + lo, u + half, y + hi, ink)
             else:
@@ -583,11 +646,28 @@ def wing(a, l, r, b, depth, name):
         panels(a, l + 3, t + 4, r - 3, b - 9, tint, 30, 38)
         rail = t + 18
         if width >= 40 and b - t >= 49:
-            if width >= 60 and name in ("library", "bar", "bram", "common", "mess", "aptEmpty", "armoury"):
+            if width >= 60 and name in (
+                "library",
+                "bar",
+                "bram",
+                "common",
+                "mess",
+                "aptEmpty",
+                "armoury",
+            ):
                 win = min(b - t - 38, 41)
                 mid = (l + r) // 2
                 if win > 17:
-                    display(a, mid, rail, width - 30, win, p, GLASS if cold else AMBER, name == "library")
+                    display(
+                        a,
+                        mid,
+                        rail,
+                        width - 30,
+                        win,
+                        p,
+                        GLASS if cold else AMBER,
+                        name == "library",
+                    )
             else:
                 slit(a, l + 11, rail, r - 11, rail + 13)
                 strip(a, l + 12, rail + 16, r - 12, rail + 20, ICE if cold else AMBER)
@@ -717,7 +797,7 @@ def pressure_glass(a):
 def pressure_walls(rows, cuts):
     """Work from the actual edge runs. The back lip alone can cover a
     traveller on a tile north of the roof. Never cover the door approach."""
-    from station_layout import cells, PLANS
+    from station_layout import PLANS, cells
 
     zones = {cell: name for name in PLANS for cell in cells(name)}
     tw, th = len(rows[0]), len(rows)
@@ -840,7 +920,9 @@ def pressure_walls(rows, cuts):
         (97, 142),
         (149, 116),
     ]:
-        if not all(solid(xx, yy) for xx in range(x - 7, x + 8) for yy in range(y - 9, y)):
+        if not all(
+            solid(xx, yy) for xx in range(x - 7, x + 8) for yy in range(y - 9, y)
+        ):
             continue
         cx = x * 24 + 12
         t = (y - 9) * 24 - 4
@@ -924,11 +1006,17 @@ def freight(a, l, t):
         for i in range(10):
             u = l + 23 + i * 11
             a.poly(
-                [(u, v + 13), (u + 6, v + 4), (u + 11, v + 4), (u + 5, v + 13)], GOLD[7 if i % 3 else 6]
+                [(u, v + 13), (u + 6, v + 4), (u + 11, v + 4), (u + 5, v + 13)],
+                GOLD[7 if i % 3 else 6],
             )
     for y in range(t + 27, t + 141, 10):
         conduit(a, l + 22, l + 141, y, NAVY, 30)
-    for u, v, m in [(27, 51, GLASS), (77, 33, COPPER), (85, 84, GREEN), (35, 103, GOLD)]:
+    for u, v, m in [
+        (27, 51, GLASS),
+        (77, 33, COPPER),
+        (85, 84, GREEN),
+        (35, 103, GOLD),
+    ]:
         parcel(a, l + u, t + v, m)
     for v in (t + 7, t + 164):
         strip(a, x - 15, v, x + 15, v + 4, AMBER)
@@ -956,12 +1044,14 @@ def chart(a, l, t):
         v = t + a.r.randint(14, 73)
         a.dot(u, v, a.r.choice([PLUM[6], INKED[5], ICE[7], PLUM[8]]))
     pts = [(76, 60), (91, 34), (111, 52), (144, 46), (159, 62), (154, 31), (132, 24)]
-    for (x, y), (u, v) in zip(pts, pts[1:]):
+    for (x, y), (u, v) in itertools.pairwise(pts):
         a.line(l + x, t + y, l + u, t + v, INKED[6])
     for i, (x, y) in enumerate(pts):
         stars(a, l + x, t + y, 2 + i % 3, GOLD if i == 4 else ICE)
     for radius, c in [(24, PLUM[3]), (21, GOLD[5]), (20, GOLD[8]), (17, GOLD[9])]:
-        a.d.ellipse((l + 45 - radius, t + 43 - radius, l + 45 + radius, t + 43 + radius), fill=c)
+        a.d.ellipse(
+            (l + 45 - radius, t + 43 - radius, l + 45 + radius, t + 43 + radius), fill=c
+        )
     a.d.ellipse((l + 36, t + 17, l + 72, t + 53), fill=INKED[1])
     for x, y, radius in [(59, 37, 5), (66, 56, 2), (23, 23, 2), (84, 18, 1)]:
         stars(a, l + x, t + y, radius, AMBER)
@@ -983,7 +1073,9 @@ def air_unit(a, l, t, w, p, n=2):
         if i % 2 == 0:
             y = t + 35
             for radius, k in [(19, 1), (18, 6), (15, 3), (13, 1)]:
-                a.d.ellipse((x - radius, y - radius, x + radius, y + radius), fill=NAVY[k])
+                a.d.ellipse(
+                    (x - radius, y - radius, x + radius, y + radius), fill=NAVY[k]
+                )
             for off in range(0, 360, 72):
                 a.d.pieslice((x - 12, y - 12, x + 12, y + 12), off, off + 43, NAVY[5])
             a.d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=PC[6], outline=NAVY[1])
@@ -1060,6 +1152,7 @@ SOUTH = {
     "main_top": ("SURVEY", INKED, ICE),
     "top_lounge": ("LOUNGE", BERRY, ICE),
     "west_agri": ("AGRI", GREEN, ICE),
+    "hotel_west": ("SPACEPORT", BERRY, AMBER),
     "eng_main": ("CONCOURSE", INKED, ICE),
     "agri_aptPlayer": ("HOME 1", GREEN, ICE),
     "agri_aptCoop": ("HOME 2", RED, GOLD),
@@ -1068,6 +1161,11 @@ NORTH = {
     "main_eng": ("ENGINEERING", RED, GOLD),
     "west_hotel": ("HOTEL", BERRY, AMBER),
     "top_main": ("CONCOURSE", INKED, ICE),
+    "agri_west": ("", GREEN, ICE),
+    "common_main": ("", COPPER, ICE),
+    "mess_main": ("", RED, AMBER),
+    "lounge_top": ("", GLASS, ICE),
+    "bathhouse_east": ("", GREEN, ICE),
 }
 SIDE = {
     "main_bram": ("BRAM'S", GOLD, 1),
@@ -1076,9 +1174,27 @@ SIDE = {
     "east_bathhouse": ("BATHS", GREEN, 1),
     "eng_bay": ("BAY", GOLD, 1),
     "museum_sanctum": ("SEAL", BERRY, -1),
+    "museum_top": ("", GLASS, 1),
+    "sanctum_museum": ("", PLUM, 1),
+    "bay_eng": ("", RED, -1),
 }
-for number, palette in enumerate([INKED, BERRY, GREEN, NAVY, RED, GLASS, GOLD, GREEN], 1):
-    SIDE[f"east_home{number}"] = (f"{number:02d}", palette, -1 if number in (1, 2, 7, 8) else 1)
+# Door tiles double as route targets. Their number determines the home on the other side.
+TERRACES = (
+    (28, 32, BERRY),
+    (39, 32, COPPER),
+    (75, 60, GLASS),
+    (39, 60, INKED),
+    (74, 32, ICE),
+    (85, 32, GLASS),
+    (28, 60, GOLD),
+    (17, 60, GREEN),
+)
+for number, (_, _, palette) in enumerate(TERRACES, 1):
+    SOUTH[f"east_home{number}"] = (
+        f"FLAT {number:02d}",
+        palette,
+        ICE if number in (2, 3, 5, 8) else GOLD,
+    )
 
 
 def logo(a, x, y, key, light):
@@ -1108,7 +1224,13 @@ def logo(a, x, y, key, light):
             a.line(x - 7, y + 12, x + 7, y + 12, light[6], 2)
             for u in (-6, 0, 6):
                 for i in range(7):
-                    a.line(x + u + (i // 2) % 2, y - 8 + i, x + u + 1 + (i // 2) % 2, y - 8 + i, col)
+                    a.line(
+                        x + u + (i // 2) % 2,
+                        y - 8 + i,
+                        x + u + 1 + (i // 2) % 2,
+                        y - 8 + i,
+                        col,
+                    )
     elif key == "medbay":
         # Caduceus colours translated into the doctor’s teal and white.
         for w, h in ((4, 14), (14, 4)):
@@ -1132,27 +1254,53 @@ def logo(a, x, y, key, light):
             a.line(x - 7, y - 6 + j * 5, x + 7, y - 6 + j * 5, light[7], 2)
     elif key == "fab":
         a.d.ellipse((x - 10, y - 10, x + 10, y + 10), fill=light[7], outline=GOLD[2])
-        for u, v in ((0, 12), (0, -12), (12, 0), (-12, 0), (8, -8), (8, 8), (-8, 8), (-8, -8)):
+        for u, v in (
+            (0, 12),
+            (0, -12),
+            (12, 0),
+            (-12, 0),
+            (8, -8),
+            (8, 8),
+            (-8, 8),
+            (-8, -8),
+        ):
             a.box(x + u - 2, y + v - 2, x + u + 2, y + v + 2, light[8])
         a.d.ellipse((x - 6, y - 6, x + 6, y + 6), fill=NAVY[2], outline=light[10])
     elif key == "furn":
         for j in range(3):
-            bev(a, x - 12 + j * 2, y - 12 + j * 8, x + 9 + j * 2, y - 5 + j * 8, AMBER, 7, 1, 0)
+            bev(
+                a,
+                x - 12 + j * 2,
+                y - 12 + j * 8,
+                x + 9 + j * 2,
+                y - 5 + j * 8,
+                AMBER,
+                7,
+                1,
+                0,
+            )
             a.line(x - 8 + j * 2, y - 9 + j * 8, x + 2 + j, y - 9 + j * 8, COPPER[5])
     elif key.startswith("apt"):
         tag(
             a,
             x,
             y - 7,
-            {"aptCoop": "02", "aptPlayer": "01", "aptMoog": "M", "aptDoc": "F", "aptEmpty": "C"}.get(
-                key, key[-1]
-            ),
+            {
+                "aptCoop": "02",
+                "aptPlayer": "01",
+                "aptMoog": "M",
+                "aptDoc": "F",
+                "aptEmpty": "C",
+            }.get(key, key[-1]),
             2,
             light,
         )
     elif key == "agri":
         for s in (-1, 1):
-            a.poly([(x, y + 7), (x + s * 12, y), (x + s * 14, y - 11), (x + s * 3, y - 6)], light[7])
+            a.poly(
+                [(x, y + 7), (x + s * 12, y), (x + s * 14, y - 11), (x + s * 3, y - 6)],
+                light[7],
+            )
             a.line(x, y + 6, x + s * 8, y - 4, light[10])
         a.line(x, y + 2, x, y + 12, col, 2)
     else:
@@ -1176,7 +1324,13 @@ def case(a, x, b, key, w, trim, side):
         for u in (-18, 18):
             bev(a, x + u - 12, b - 69, x + u + 11, b - 41, NAVY, 3, 2)
             for width, height in ((2, 7), (7, 2)):
-                a.box(x + u - width, b - 56 - height, x + u + width, b - 56 + height, GREEN[10])
+                a.box(
+                    x + u - width,
+                    b - 56 - height,
+                    x + u + width,
+                    b - 56 + height,
+                    GREEN[10],
+                )
             strip(a, x + u - 6, b - 46, x + u + 5, b - 43, ICE)
     elif key in ("armoury", "fab", "aptSec"):
         for j in range(3):
@@ -1187,7 +1341,16 @@ def case(a, x, b, key, w, trim, side):
     elif key == "furn":
         for j in range(5):
             v = b - 42 - j * 5
-            bev(a, x - 27 + (j % 2) * 7, v, x + 28 - (1 - j % 2) * 6, v + 5, COPPER, 6 + j % 3, 1)
+            bev(
+                a,
+                x - 27 + (j % 2) * 7,
+                v,
+                x + 28 - (1 - j % 2) * 6,
+                v + 5,
+                COPPER,
+                6 + j % 3,
+                1,
+            )
             a.line(x - 9 + j, v + 2, x + 9 - j, v + 2, GOLD[4])
     elif key == "weaver":
         for i in range(6):
@@ -1211,7 +1374,9 @@ def case(a, x, b, key, w, trim, side):
                 xx = u + a.r.randint(-5, 5)
                 a.line(xx, b - 40, u + v - 2, b - a.r.randint(46, 63), GREEN[4], 2)
                 a.d.ellipse(
-                    (xx - 3, b - 54, xx + 4, b - 47), fill=GREEN[a.r.randint(5, 8)], outline=GREEN[2]
+                    (xx - 3, b - 54, xx + 4, b - 47),
+                    fill=GREEN[a.r.randint(5, 8)],
+                    outline=GREEN[2],
                 )
             a.box(u - 4, b - 44, u + 4, b - 39, RED[4], RED[1])
             a.line(u - 5, b - 44, u + 5, b - 44, GOLD[8], 2)
@@ -1292,7 +1457,15 @@ def valance(a, x, t, w, trim, key):
     l = x - w // 2
     r = x + w // 2
     for i, u in enumerate(range(l, r, 8)):
-        p = trim if i % 2 == 0 else PC if key == "mess" else GOLD if key == "weaver" else SAGE
+        p = (
+            trim
+            if i % 2 == 0
+            else PC
+            if key == "mess"
+            else GOLD
+            if key == "weaver"
+            else SAGE
+        )
         k = min(8, r - u)
         a.box(u, t, u + k, t + 9, p[6], p[2])
         a.box(u + 1, t + 3, u + k - 1, t + 8, p[7])
@@ -1364,6 +1537,8 @@ def fins(a, x, t, trim, light, key):
 
 
 def south(a, key, caption, trim, light):
+    if key.startswith("home"):
+        key = "apt" + key[4:]
     if key in ("aptCoop", "aptPlayer"):
         return terrace(a, key, caption, trim, light)
     if key == "agri":
@@ -1408,11 +1583,11 @@ def south(a, key, caption, trim, light):
 def north(a, key, caption, trim, light):
     # Viewed from the public side of a north-facing pressure hatch.
     # The jambs stand either side of a clear throat. No shop window faces
-    # away from a visitor. Signage is on the inner machinery housing.
+    # away from a visitor. The floor inlay carries the destination.
     x = C
     b = 48
     h = 105 if key == "hotel" else 77
-    d = 106
+    d = 96
     l = x - h
     r = x + h
     bev(a, l, b, r, d, trim, 4, 12)
@@ -1423,11 +1598,11 @@ def north(a, key, caption, trim, light):
         slit(a, u - 6, b + 14, u + 6, b + 49)
         strip(a, u - 4, d - 33, u + 4, d - 13, light)
         u = x + side * 41
-        bev(a, u - 13, b - 23, u + 13, b + 58, trim, 6, 5)
+        bev(a, u - 13, b - 23, u + 13, b + 48, trim, 6, 5)
         bev(a, u - 10, b - 17, u + 10, b + 24, PC, 6, 4)
         strip(a, u - 6, b - 13, u + 6, b - 5, light)
         slit(a, u - 8, b + 4, u + 8, b + 21)
-    bev(a, x - 30, b - 20, x + 30, b + 54, NAVY, 3, 6)
+    bev(a, x - 30, b - 20, x + 30, b + 48, NAVY, 3, 6)
     for j in [-16, -10, -4, 17, 23]:
         bev(a, x - 22, b + j, x + 22, b + j + 5, PC, 7, 1, 0)
     for u in [x - 26, x + 25]:
@@ -1438,7 +1613,11 @@ def north(a, key, caption, trim, light):
         bev(a, LEAF + j, 0, LEAF + j + 18, 11, trim, 6, 1, 0)
         a.line(LEAF + j + 3, 4, LEAF + j + 15, 4, light[8])
         a.line(LEAF + j + 4, 7, LEAF + j + 14, 7, NAVY[3])
-    lettering(a, x, b + 43, caption, trim, light, 1 if len(caption) > 7 else 2)
+    # Folded metal sill on the far side. The hatch has no front elevation.
+    bev(a, x - 24, b + 34, x + 24, b + 47, trim, 4, 3, 0)
+    for u in range(x - 18, x + 20, 6):
+        a.line(u - 2, b + 37, u + 1, b + 44, NAVY[1], 3)
+        a.line(u, b + 37, u + 3, b + 44, trim[7])
 
 
 def side(a, key, caption, trim, s):
@@ -1448,8 +1627,10 @@ def side(a, key, caption, trim, s):
     b = 120
     home = key.startswith("home")
     big = key in ("bram", "bar")
-    thin = key in ("bay", "sanctum")
-    width = 151 if big else 82 if home else 29 if thin else 99 if key == "bathhouse" else 111
+    thin = key in ("bay", "sanctum", "eng", "top") or (key == "museum" and s == 1)
+    width = (
+        151 if big else 82 if home else 29 if thin else 69 if key == "bathhouse" else 77
+    )
     light = AMBER if trim in (BERRY, GOLD, RED) else ICE
 
     def span(dist, w):
@@ -1482,7 +1663,16 @@ def side(a, key, caption, trim, s):
         for dx in (-13, 10):
             v = u + dx
             bev(a, v - 10, t + 7, v + 9, t + 34, PC, 6, 3)
-            bev(a, v - 8, t + 9, v + 7, t + 31, AMBER if int(key[-1]) % 2 else GLASS, 5, 2)
+            bev(
+                a,
+                v - 8,
+                t + 9,
+                v + 7,
+                t + 31,
+                AMBER if int(key[-1]) % 2 else GLASS,
+                5,
+                2,
+            )
             a.line(v - 7, t + 20, v + 5, t + 20, NAVY[3])
             a.line(v - 4, t + 17, v + 1, t + 12, PC[9])
         strip(a, u - 15, bot - 13, u + 14, bot - 9, light)
@@ -1493,11 +1683,17 @@ def side(a, key, caption, trim, s):
         slit(a, l + 8, t + 6, r - 8, t + 21)
         strip(a, l + 16, bot - 13, r - 16, bot - 9, light)
     if thin:
-        bev(a, u - 7, b - 34, u + 7, b + 11, NAVY, 2, 2)
-        for j, c in enumerate(caption):
-            tag(a, u, b - 30 + j * 10, c, 1, light)
+        slit(a, u - 6, b - 26, u + 6, b + 8)
+    elif big:
+        # A service conduit in the shop's colour ties the hatch to its roof.
+        for j in range(2):
+            conduit(a, l + 8, r - 8, b - 24 + j * 11, trim, 20)
+        for v in [-20, 20]:
+            bev(a, u + v - 4, b - 26, u + v + 4, b - 4, trim, 6, 2)
     else:
-        lettering(a, u, b - 9, caption, trim, light, 2 if big or home else 1)
+        bev(a, l + 5, t + 28, r - 5, bot - 21, trim, 4, 2)
+        for j in range(3):
+            slit(a, l + 9, t + 32 + j * 12, r - 9, t + 39 + j * 12)
     # Landing and recessed vertical pocket.
     l, r = span(-16, 35)
     bev(a, l, b - 40, r, b + 22, NAVY, 3, 5)
@@ -1517,8 +1713,174 @@ def side(a, key, caption, trim, s):
     strip(a, LEAF + 2, 18, LEAF + 15, 22, light)
 
 
+# The public corridors inherit the colour and emblem of their destination.
+# These are flush inlays seen from above. Only front elevations carry text.
+MARKS = (
+    ("main", GREEN, ICE),
+    ("bram", COPPER, GOLD),
+    ("bar", BERRY, AMBER),
+    ("museum", GREEN, GOLD),
+    ("bathhouse", GREEN, ICE),
+    ("bay", COPPER, GOLD),
+    ("sanctum", PLUM, ICE),
+    ("eng", RED, AMBER),
+    ("hotel", BERRY, GOLD),
+    ("top", INKED, ICE),
+    ("east", GREEN, ICE),
+    ("west", TILE, GOLD),
+)
+
+
+def inlay(a, x, y, key, trim, light):
+    # Individual ceramic pieces and a shadow on the lower bevel. A slim
+    # rim and the same footprint let the eye recognise them down a hall.
+    for width, depth, corner, colour in [
+        (19, 15, 5, NAVY[1]),
+        (18, 14, 5, trim[8]),
+        (17, 13, 5, trim[3]),
+        (15, 12, 4, trim[6]),
+        (14, 11, 4, INKED[1]),
+        (13, 10, 4, NAVY[2]),
+    ]:
+        for j in range(-depth, depth + 1):
+            half = width - max(0, abs(j) + corner - depth)
+            a.line(x - half, y + j, x + half, y + j, colour)
+    for side in (-1, 1):
+        a.line(x + side * 16, y - 3, x + side * 16, y + 3, light[8])
+        a.line(x + side * 16, y - 1, x + side * 16, y + 1, light[10])
+    lit, mid, lo = light[10], light[8], light[5]
+    if key == "main":
+        for dx, dy in ((0, -8), (-8, 0), (0, 8), (8, 0)):
+            a.poly(
+                [(x, y), (x + dx, y + dy), (x + (dx - dy) // 3, y + (dy + dx) // 3)],
+                lit,
+            )
+            a.poly(
+                [(x, y), (x + dx, y + dy), (x + (dx + dy) // 3, y + (dy - dx) // 3)], lo
+            )
+        a.box(x - 1, y - 1, x + 1, y + 1, GOLD[8])
+    elif key == "bram":
+        a.box(x - 9, y, x + 9, y + 6, COPPER[6], mid)
+        for i in (-6, -3, 3, 6):
+            a.line(x + i, y + 1, x + i, y + 5, COPPER[3])
+        a.line(x, y - 1, x, y + 5, lit)
+        for s in [-1, 1]:
+            a.poly(
+                [
+                    (x, y - 1),
+                    (x + 2 * s, y - 5),
+                    (x + 7 * s, y - 6),
+                    (x + 5 * s, y - 2),
+                ],
+                GREEN[7],
+            )
+            a.line(x + 2 * s, y - 3, x + 6 * s, y - 5, GREEN[9])
+    elif key == "bar":
+        a.d.ellipse((x - 9, y - 7, x + 4, y + 6), fill=mid)
+        a.d.ellipse((x - 4, y - 8, x + 7, y + 3), fill=NAVY[2])
+        a.line(x - 7, y + 3, x - 4, y + 5, lit)
+        stars(a, x + 6, y - 2, 3, ICE)
+    elif key == "museum":
+        a.poly([(x - 10, y - 3), (x, y - 8), (x + 10, y - 3)], mid)
+        a.line(x - 8, y - 2, x + 8, y - 2, lit)
+        for dx in (-6, 0, 6):
+            a.box(x + dx - 1, y, x + dx + 1, y + 4, mid)
+            a.line(x + dx - 1, y, x + dx - 1, y + 4, lit)
+        a.box(x - 9, y + 6, x + 9, y + 7, mid)
+        a.dot(x, y - 5, COPPER[2])
+    elif key == "bathhouse":
+        for s in (-1, 1):
+            for j in range(5):
+                a.line(
+                    x - 8 + 4 * j,
+                    y + 4 + s * 2,
+                    x - 5 + 4 * j,
+                    y + 4 + s * 2 - j % 2,
+                    mid,
+                    2,
+                )
+        for dx in (-6, 0, 6):
+            u = x + dx
+            a.line(u, y, u + 2, y - 2, mid, 2)
+            a.line(u + 2, y - 2, u, y - 5, lit, 2)
+            a.dot(u + 1, y - 6, lo)
+    elif key in ("bay", "west"):
+        a.poly(
+            [
+                (x, y - 8),
+                (x + 3, y - 3),
+                (x + 10, y + 4),
+                (x + 3, y + 3),
+                (x + 2, y + 6),
+                (x - 2, y + 6),
+                (x - 3, y + 3),
+                (x - 10, y + 4),
+                (x - 3, y - 3),
+            ],
+            mid,
+        )
+        a.line(x, y - 6, x, y + 3, lit, 2)
+        a.box(x - 2, y - 1, x + 2, y + 1, INKED[5])
+        a.line(x - 2, y + 7, x + 2, y + 7, ICE[7])
+    elif key == "sanctum":
+        for pts, colour in [
+            ([(0, -9), (6, -2), (0, 9)], mid),
+            ([(0, -9), (-6, -2), (0, 9)], PLUM[7]),
+            ([(0, -9), (3, -2), (-3, -2)], lit),
+        ]:
+            a.poly([(x + u, y + v) for u, v in pts], colour)
+        for side in (-1, 1):
+            stars(a, x + side * 9, y, 1, GOLD)
+    elif key == "eng":
+        a.d.ellipse((x - 6, y - 6, x + 6, y + 6), fill=mid)
+        for u, v in (
+            (0, 7),
+            (0, -7),
+            (7, 0),
+            (-7, 0),
+            (5, 5),
+            (5, -5),
+            (-5, 5),
+            (-5, -5),
+        ):
+            a.box(x + u - 1, y + v - 1, x + u + 1, y + v + 1, mid)
+        a.d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=INKED[1], outline=lit)
+    elif key == "hotel":
+        a.d.ellipse((x - 10, y - 5, x, y + 5), outline=mid, width=3)
+        a.box(x - 2, y - 1, x + 9, y + 1, lit)
+        a.box(x + 7, y + 1, x + 9, y + 5, mid)
+        a.box(x + 3, y + 1, x + 4, y + 3, mid)
+    elif key == "top":
+        a.d.ellipse((x - 6, y - 6, x + 6, y + 6), fill=ICE[5], outline=mid)
+        a.line(x - 10, y + 4, x + 10, y - 4, GOLD[6], 2)
+        a.line(x - 6, y + 2, x + 3, y - 2, GOLD[10])
+        stars(a, x + 8, y + 4, 1, ICE)
+    elif key == "east":
+        for s in [-1, 1]:
+            a.poly(
+                [
+                    (x, y + 5),
+                    (x + s * 7, y + 2),
+                    (x + s * 9, y - 5),
+                    (x + s * 2, y - 3),
+                ],
+                GREEN[7],
+            )
+            a.line(x, y + 5, x + s * 6, y - 2, lit)
+        a.line(x, y + 2, x, y + 7, mid)
+        stars(a, x, y - 6, 1, GOLD)
+
+
+def build_inlays():
+    a = Joiner(48 * len(MARKS), 36, 305)
+    for i, (name, pigment, glow) in enumerate(MARKS):
+        inlay(a, 24 + 48 * i, 18, name, pigment, glow)
+    a.im.save(LUNAR / "course_inlays.png")
+
+
 def build():
     OUT.mkdir(exist_ok=True, parents=True)
+    build_inlays()
     for faces, fn in [(SOUTH, south), (SIDE, side), (NORTH, north)]:
         for name, spec in faces.items():
             a = Joiner(480, H, sum((i + 1) * ord(c) for i, c in enumerate(name)))

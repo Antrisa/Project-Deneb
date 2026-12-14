@@ -7,16 +7,41 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 * `tools/concourse.py` uses these blocks to lay out the collision grid, district connections, places of interest and walkable lanes. The visitor side of each entrance needs a clear landing. Fourteen main doors face south. The two recessed side doors belong to Rusk and Bram.
 * `tools/bake_floor.py` uses the same layout for the deck and walls. `tools/station_edges.py` paints the tile boundaries, spring banks and shadows. The visible rail is part of the walls. Space behind it comes from `scripts/lunar_ground.gd`.
 * Run `python tools/dev/station_fronts.py` from the project root to rebuild the sliding doors and their frame artwork. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
-* If you change the layout, regenerate the map and baked floors with `python tools/build.py` in a disposable checkout. This tool rebuilds other parts of the game as well. Review the output and bring over the relevant floor, walls, masks and map data together. Import the changed assets in Godot before running tests.
+* If you change the layout, regenerate the map and baked floors with `python tools/build.py .` in a disposable checkout. This tool rebuilds other parts of the game as well. Review the output and bring over the relevant floor, walls, masks and map data together. Import the changed assets in Godot before running tests.
+
+## Public decks
+
+`tools/station_districts.py` draws the stepped pressure shells, walls, windows, service bays, decking and water masks. `tools/station_rooms.py` moves the matching fixtures, interaction points, warp targets and resident stops. `tools/build.py` assembles these after the room definitions and before writing the schedules and map. Regenerate from the root of a disposable copy with the following commands. The game loads the checked-in pictures directly.
+
+```sh
+python tools/dev/station_fronts.py
+python tools/build.py .
+```
+
+The 13 inset decks are Agri, East, Spaceport, Survey, Engineering, the hotel, shuttle bay, observation lounge, museum, Sanctum, bathhouse, common room and mess hall. Their wall caps sit within their structural footprint. The mine head uses an extension of the rock bake for rails and girders. Keep its original collision rules. On the concourse leave a spare row for the projecting roof edges.
+
+* On Agri the field walk runs between the two porches. Storage opens from the workshop or the west edge of the field. Keep the bulkhead between the workshop and Home 2 closed. Storage and the spring pools each have two repair locks.
+* On Survey the projector stays on the chart. The two viewing windows flank the lounge. The museum opens west of the projector. The lab shutter stays closed.
+* In East the eight residence doors open south. Each bathhouse door has its own return point. Keep the two exits in the same order as their outside entrances.
+* The restored shipwright’s suite contains a workbench, logbooks and hull plans. Its lock follows the Forgemaster’s gantry repair. The hotel keeps its two guest building zones and its original east wing unlock.
+
+## Doors and saves
+
+South-facing fronts carry their names on the building. Side entrances and north-facing exits use a floor emblem two tiles into the room. `scripts/lunar_marker.gd` selects one of the twelve symbols in `art/lunar/course_inlays.png`. The prompt supplies the name. Right-click the opening or emblem, or stand on the emblem and press Enter. Leave both the symbol and its approach clear when placing furniture. Forty-eight public doorways use 46 image strips, with one pair of shared strips at the baths.
+
+`scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. It keeps valid pieces in place. For a displaced item it checks reachable space in the same area, avoiding protected landings, planted ground and sealed rooms. Chest contents and active jobs move with their owner. If there is no room anywhere on the deck the item, contents and any paid batch return to the bag. The first load displays a notice for changed placements. The next normal save records the layout version.
 
 ## Routes
 
-The station is a four-direction grid. `scripts/deck_walk.gd` builds a candidate for a resident trip on the main deck. It favors the middle of a street, then checks for pairs of clear straight runs. The game rechecks each proposed footstep against the live room. A festival, placed object or other obstruction can cause the regular path search to take over. Scripted trips with a zero walker ID use the regular search. Changes to a locked threshold also need a migration in the save loader.
+The station is a four-direction grid. `scripts/deck_walk.gd` builds a candidate for a resident trip on the concourse or a public deck listed in `INSET_DECKS`. It favors the middle of a street, then checks for pairs of clear straight runs. The game rechecks each proposed footstep against the live room. A festival, placed object or other obstruction can cause the regular path search to take over. Scripted trips with a zero walker ID use the regular search. Changes to a locked threshold also need a migration in the save loader.
 
 ## Checks
 
 Run `python tests/check_station_surfaces.py` and `python tests/check_terrain_tiles.py`. Under Godot, run each of the following with `godot --headless --script res://tests/NAME.gd` in a test profile.
 
-* `station_porch_test` walks the short passages, checks the East pools and exercises the station doors.
+* `station_porch_test` walks the shortcuts and East pools. It checks moving shutters, mouse targets, keyboard prompts, locks and return points for all 48 public doors.
+* `station_refit_test` loads an older layout with stocked storage, a running furnace and a hive. It checks the old locks, protects multi-tile transfers and reloads the result.
+* `deck_access_test` checks the closed rooms, applies repairs and walks the connected floor using the player footprint. It checks interaction targets and sits down and stands up at every public seat.
+* `hotel_capacity_test` builds and operates both guest wings. `holiday_test` covers the seasonal gatherings.
 * `station_routes_test` checks all ordered pairs of the 20 concourse stops, blocked paths and older locks.
 * `concourse_test` and `resident_routes_test` exercise the wider schedule and room connections.

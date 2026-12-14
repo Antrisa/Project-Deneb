@@ -34,6 +34,24 @@ func check_porch(t: Dictionary) -> void:
 	check(game.player.position == game._feet(path), label + " return point")
 	check(not game.player._blocked(game._feet(path)), label + " blocked on approach")
 	check(game._in_reach(t), label + " reachable")
+	game.player.face(game._feet(at))
+	var nearest = game._nearest_thing()
+	check(nearest != null and nearest.get("key","") == t.key, label + " keyboard at landing")
+	if door.facing == "S":
+		check(t.marker == null, label + " has a front elevation")
+	else:
+		var mark: Sprite2D = t.marker
+		check(mark != null and mark.visible and mark.get_parent() == game.ground_fx, label + " floor symbol")
+		if mark != null:
+			var expected := game._feet(path + STEP[entry[6]]) - Vector2(0, 4)
+			check(mark.global_position.is_equal_approx(expected), label + " symbol on approach")
+			check(not game.player._blocked(mark.global_position + Vector2(0, 4)), label + " clear floor below symbol")
+			game.player.position = mark.global_position + Vector2(0, 4)
+			nearest = game._nearest_thing()
+			check(nearest != null and nearest.get("key","") == t.key, label + " keyboard on symbol")
+			game.player.position = game._feet(path)
+			var hit = game._thing_at(mark.global_position)
+			check(hit != null and hit.get("key","") == t.key, label + " floor symbol opens correct door")
 	var zones := [Vector2(208,91), Vector2(216,99), Vector2(224,126)]
 	if door.facing == "S":
 		zones = [Vector2(199,130), Vector2(233,178), Vector2(216,100), Vector2(216,188)]
@@ -206,11 +224,11 @@ func run() -> void:
 	var total := 0
 	Engine.time_scale = 12.0
 	for t in game.things.duplicate():
-		if t.kind == "portal" and game.portals[t.key].porch != null:
+		if t.kind == "portal" and (t.area == "main" or t.area in game.MapData.INSET_DECKS):
 			await check_porch(t)
 			total += 1
 	Engine.time_scale = 1.0
-	check(total == 38, "Covered doors counted " + str(total))
+	check(total == 48, "Covered doors counted " + str(total))
 	check_shortcuts()
 	check_observatory()
 	check_docks()

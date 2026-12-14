@@ -77,9 +77,10 @@ func _draw() -> void:
 		draw_texture_rect(light, Rect2(6, 0.5, 4, 2), false)
 	else:
 		# The panel rises into the housing. Only its visible portion is drawn.
-		# Fills the gap in the wall's top exactly: the full width of the wall, down to where the next wall's
-		# top starts (4 units short of the door's tiles).
-		var gap := size_px.y - 4.0
+		# The newer hull plates meet at tile boundaries. In the flats
+		# the next wall still projects four units over the door's base.
+		var inset := area in preload("res://scripts/map_data.gd").INSET_DECKS
+		var gap := size_px.y if inset else size_px.y - 4.0
 		var room := gap - 4.0
 		var shown := roundf(room * (1.0 - opening))
 		if shown > 0.0:

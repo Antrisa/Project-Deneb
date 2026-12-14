@@ -1374,8 +1374,8 @@ const SCENES := {
 	# _heart_event_done). It takes the place of her letter "The springs are quiet" (mail_data.gd RETIRED).
 	"leviathan_quiet": {
 		"who": "Zaas", "hearts": 0, "title": "The Sea Is Quiet",
-		"area": "agri", "player": [71, 43, "d"],
-		"cast": [["Zaas", 72, 45, "d", "quiet_pipes d"], ["Merrow", 70, 45, "d"]],
+		"area": "agri", "player": [87, 43, "d"],
+		"cast": [["Zaas", 88, 45, "d", "quiet_pipes d"], ["Merrow", 86, 45, "d"]],
 		"steps": [
 			["wait", 0.5],
 			["say", "", ["Water ticks in the pipes behind the sealed springs dome. Zaas kneels at its door with his hydrophone pressed to the steel,",
@@ -1389,7 +1389,7 @@ const SCENES := {
 				["pose", "Zaas", "offer_earpiece"], ["say", "Zaas", ["[happy] Listen, {name}. Only tide, under all that rock. Nothing else breathing down there. Just a sea."]],
 			]],
 			["sfx", "sara_holo"],
-			["sara", "place", 73, 45],
+			["sara", "place", 89, 45],
 			["sara", "greeting"],
 			["say", "Sara", ["I sent a drone down the spring pipes at four this morning, all the way to the shore. Nothing moved but the water."], "S.A.R.A."],
 			["sara", "clasp_hands"],

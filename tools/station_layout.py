@@ -149,8 +149,7 @@ def spans():
         [
             (66, 67, 159, 161),
             (68, 69, 158, 165),
-            (70, 72, 157, 168),
-            (73, 74, 157, 170),
+            (70, 74, 157, 170),
             (75, 80, 157, 173),
             (81, 81, 157, 172),
             (82, 82, 157, 171),
@@ -360,6 +359,9 @@ def ground(rect):
     way(118, 143, 123, 145)
     way(126, 143, 134, 145)
     rect(135, 122, 140, 124, "a")
+    # The hull meets the family roof here. A single floor row between
+    # two caps leaves visible ground with no room to step onto it.
+    rect(169, 69, 170, 69, "#")
     for boxes in PLANS.values():
         for l, t, r, b in boxes:
             rect(l, t, r, b, "#")

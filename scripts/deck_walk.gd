@@ -1,14 +1,21 @@
 extends RefCounted
-## Candidate walks on the pressure deck, on the same grid as the player.
-## The grid is immutable except while allowing an actual destination pad.
-## The caller checks dynamic blockers against the live room before use.
+## Cardinal routes on the same station grid as the player.
+## Cache each deck once. Reserve placed furniture just for the search,
+## including when smoothing corners across a guest suite.
 
 const Map = preload("res://scripts/map_data.gd")
 var deck := AStarGrid2D.new()
 
 
-func _init() -> void:
-	var room: Dictionary = Map.AREAS.main
+# A pressure bulkhead on the promenade projects one tile above its
+# footprint. Narrow openings with another wall to the north stay open.
+static func under_cap(rows: Array, x: int, y: int) -> bool:
+	return y+1 < rows.size() and rows[y+1][x] in "#Wwz" \
+		and (y == 0 or not rows[y-1][x] in "#Wwz")
+
+
+func _init(area: String = "main") -> void:
+	var room: Dictionary = Map.AREAS[area]
 	var rows: Array = room.floor
 	var width: int = rows[0].length()
 	deck.region = Rect2i(0,0,width,rows.size())
@@ -20,10 +27,7 @@ func _init() -> void:
 		var floor_row: String = rows[y]
 		var objects: String = room.obj[y]
 		for x in width:
-			# A pressure bulkhead stands one tile above its structural
-			# footprint. Keep both feet clear of the overhanging artwork.
-			var under_roof: bool = y+1 < rows.size() and rows[y+1][x] in "#Wwz" \
-				and (y == 0 or not rows[y-1][x] in "#Wwz")
+			var under_roof: bool = area == "main" and under_cap(rows, x, y)
 			if under_roof or Map.SOLID_FLOOR.contains(floor_row[x]) or (objects[x] != " " and not Map.OPEN_OBJ.contains(objects[x])):
 				deck.set_point_solid(Vector2i(x,y))
 	for w in room.warps:
@@ -139,7 +143,21 @@ func _choose(path: Array[Vector2i], walker: int) -> Array:
 	return best
 
 
-func route(from: Vector2i, goals: Array, walker: int) -> Array:
+func route(from: Vector2i, goals: Array, walker: int, furnishings: Dictionary = {}) -> Array:
+	# Don't permanently wall off a square when the player picks a piece
+	# back up, or open a structural wall when clearing the temporary mask.
+	var changed: Array[Vector2i] = []
+	for t: Vector2i in furnishings:
+		if deck.is_in_boundsv(t) and not deck.is_point_solid(t):
+			deck.set_point_solid(t)
+			changed.append(t)
+	var result := _find(from, goals, walker)
+	for t in changed:
+		deck.set_point_solid(t, false)
+	return result
+
+
+func _find(from: Vector2i, goals: Array, walker: int) -> Array:
 	if not deck.is_in_boundsv(from):
 		return []
 	var chosen: Array[Vector2i] = []

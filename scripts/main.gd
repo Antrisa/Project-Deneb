@@ -1603,7 +1603,8 @@ func _ready() -> void:
 
 func _on_title_play() -> void:
 	title = null
-	_toast("Day %d" % day)
+	_toast(station_notice if station_notice != "" else "Day %d" % day)
+	station_notice = ""
 
 
 # ---------------------------------------------------------------- input
@@ -2202,7 +2203,9 @@ func person_in_way(p: Vector2, from: Vector2) -> bool:
 # floor tile just north of a wall is covered by it. The player keeps off it (scripts/player.gd _blocked),
 # except where it is a way through: a lift or ramp pad, a doorway, or a one-tile gap with wall above too.
 func wall_face_at(p: Vector2) -> bool:
-	if _outdoors():
+	# These pressure walls end inside the hull. All the visible floor up
+	# to the trim is walkable, including the banks of the pools.
+	if _outdoors() or current_area in MapData.INSET_DECKS:
 		return false
 	var floor_rows: Array = MapData.AREAS[current_area]["floor"]
 	var tx := int(floor(p.x / TILE))
@@ -2212,10 +2215,6 @@ func wall_face_at(p: Vector2) -> bool:
 	var frow: String = floor_rows[ty]
 	var below: String = floor_rows[ty + 1]
 	if tx < 0 or tx >= frow.length() or tx >= below.length():
-		return false
-	# Pools are solid underfoot, but have no wall overhanging their north
-	# bank. Keep the visible bank usable for walking, casting and refills.
-	if current_area in ["east", "agri", "west"] and below[tx] in "OY":
 		return false
 	if MapData.SOLID_FLOOR.contains(frow[tx]) or not MapData.SOLID_FLOOR.contains(below[tx]):
 		return false
@@ -2315,7 +2314,7 @@ func _add_fx() -> void:
 			var orow: String = obj_rows[y]
 			for x in frow.length():
 				var fch: String = frow[x]
-				if FX_FLOOR.has(fch) and not (area_name in ["hotel", "agri", "east"] and fch == "O"):
+				if FX_FLOOR.has(fch) and not (area_name in ["hotel", "agri", "east", "bathhouse"] and fch == "O"):
 					_add_fx_sprite(FX_FLOOR[fch], area_name, x, y)
 				var och: String = orow[x]
 				if FX_OBJ.has(och):
@@ -3305,13 +3304,14 @@ const PATH_BLOCK := 5
 const PATH_GREED := 1.5      # how hard the search leans toward the goal: much faster, routes still near-shortest
 
 
-var _deck_walk := preload("res://scripts/deck_walk.gd").new()
+const DeckWalk := preload("res://scripts/deck_walk.gd")
+var _deck_walk := {}
 
 
 func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0) -> Array:
-	# The station has long straight blocks. On this deck a step across
-	# an aisle should not be cheaper than staying on the same street.
-	var avenue := area_name == "main" and walker != 0
+	# Prefer a continuous run along a street or across an aisle. The
+	# fallback below still handles moving obstacles and scripted walks.
+	var avenue := walker != 0 and (area_name == "main" or area_name in MapData.INSET_DECKS)
 	var turn_cost := 3.2 if avenue else PATH_TURN
 	var taste := 0.13 if avenue else PATH_TASTE
 	var greed := 1.15 if avenue else PATH_GREED
@@ -3323,7 +3323,9 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 	if avenue:
 		# The static pressure deck is searched by the engine. Furniture,
 		# festivals or placed machines can change the current route.
-		var candidate := _deck_walk.route(from, goals, walker)
+		if not _deck_walk.has(area_name):
+			_deck_walk[area_name] = DeckWalk.new(area_name)
+		var candidate: Array = _deck_walk[area_name].route(from, goals, walker, placed_solid.get(area_name, {}))
 		var clear := not candidate.is_empty()
 		for tile in candidate:
 			if not _npc_walkable(area_name, tile, goal_set):
@@ -3369,6 +3371,11 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 			order += 1
 			_heap_push(heap, [ng + greed * _path_guess(nb, goals), order, next])
 	if found == null:
+		# A route can exist after a weighted search hits its work budget,
+		# especially across a furnished hotel. Retry without preferences
+		# before treating the destination as unreachable.
+		if walker != 0 and seen >= 40000:
+			return find_path(area_name, from, goals)
 		return []
 	var path: Array = []
 	var at: Vector3i = found
@@ -3506,6 +3513,11 @@ func _usable(t: Dictionary) -> bool:
 	if t["area"] != current_area:
 		return false
 	var kind: String = t["kind"]
+	if current_area == "bay":
+		if t.name == "Shipwright's Suite":
+			return not _flag("suite_restored")
+		if t.name in ["Old shipwright's bench", "Shipwright's logbooks", "Hull blueprints"]:
+			return _flag("suite_restored")
 	if kind == "spring_gate":
 		return not _flag(Wellspring.OPEN) and not wellspring.awaiting_repair
 	if kind == "pickup" or kind == "drop":
@@ -3529,6 +3541,7 @@ func _target_point(t: Dictionary, from: Vector2) -> Vector2:
 
 
 func _nearest_thing():
+	var marked_door = null
 	var best = null
 	var best_d := 99999.0
 	var keeper = null
@@ -3547,9 +3560,15 @@ func _nearest_thing():
 		if d < best_d:
 			best = t
 			best_d = d
+		if t.kind == "portal" and _on_picture(t.get("marker"), from):
+			marked_door = t
 		if t.kind == "person" and d < keeper_d and facing.dot((pos - from).normalized()) >= 0.8 and _in_shop(str(t.who)):
 			keeper = t
 			keeper_d = d
+	# Standing on an inlay should give Enter the same destination as
+	# clicking it, even inside a wider location description (the baths).
+	if marked_door != null and best.kind == "look" and not best.has("picture"):
+		return marked_door
 	# At the bar the stools behind you are closer than Rusk across the
 	# counter. Face the keeper to trade or turn back to take the seat.
 	if keeper != null and best.kind == "seat" and facing.dot(_target_point(best, from) - from) <= 0:
@@ -3808,6 +3827,18 @@ func _interact(t: Dictionary) -> void:
 		pass
 	elif current_area == "museum" and kind == "look" and str(t["name"]) in ["Aquarium panel", "Aquarium wall"]:
 		_offer_fish(str(t["name"]))
+	elif current_area == "bay" and kind == "look" and t.name == "Shipwright's Suite":
+		_say(t.name, ["The track has buckled. A strip of tape in Freya’s handwriting reads 'Hull & Gantry Alloy. Ask the Forgemaster in the Sanctum.'"])
+	elif current_area == "bay" and kind == "look" and t.name == "Shipwright's logbooks":
+		sfx("page_turn")
+		_say(t.name, ["The columns run from date to vessel, vessel to fault, fault to hours. At the bottom of each sheet somebody has ruled a little box for a drawing.",
+			"On the last page, a child in a helmet stands on tiptoe at this bench. Below it, in pencil, 'Freya. First rivet. Counts as half a shift.'"])
+	elif current_area == "bay" and kind == "look" and t.name == "Hull blueprints":
+		if _flag("shipyard") and repair_stage >= REPAIRS.size():
+			ship_upgrades.open_at("bench")
+		else:
+			_say(t.name, ["Tikka has pinned a tracing of the new dry dock over the old one. There’s a blank space exactly the size of a drive core.",
+				"Restore your ship and bring the FTL Drive Core supplies to the Forgemaster to fit the new upgrades."])
 	elif current_area == "bay" and kind == "repair" and t.name == "Freya's workbench" and repair_stage >= REPAIRS.size():
 		ship_upgrades.open_at("bench")
 	elif current_area == "el_ilvessa" and t.name == "Village notice board":
@@ -7359,6 +7390,9 @@ const BASE_PLACEABLE := {
 var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE).merged(HomeStyle.FLOORS)
 const BUILD_AREAS := ["agri", "hotel", "springfarm", "el_farmshed"]
 const STATION_REACH := 40.0         # how near a station you must stand to use its recipes (world units)
+const StationRefit := preload("res://scripts/station_refit.gd")
+var station_thresholds: Dictionary = StationRefit.thresholds()
+var station_notice := ""
 var placed: Array = []              # [{"item", "area", "x", "y"}], saved
 var chests := {}                    # "area:x:y" -> {item: count}, saved
 var placed_nodes := {}              # _placed_key -> {"sprite", "thing", "tiles"}
@@ -7437,6 +7471,10 @@ func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 	for dy in size.y:
 		for dx in size.x:
 			var tt := t0 + Vector2i(dx, dy)
+			if station_thresholds.get(current_area, {}).has(tt):
+				return "Keep the doorway clear"
+			if current_area == "main" and layer != "hung" and wall_face_at(_feet(tt)):
+				return "Keep the wall clear"
 			if current_area == "hotel" and in_sealed_wing(tt):
 				return "The east wing is sealed. The Chancellor of Hearths can open it"
 			var on_tile: Array = under.get(tt, [])
@@ -10352,9 +10390,13 @@ func _thing_at(at: Vector2):
 		var pos: Vector2 = t["pos"]
 		var radius: float = t["radius"]
 		if radius >= 40.0:
+			# A visible door or its inlay takes priority over a nearby
+			# description circle. Keep actors and furniture in front.
+			if t.kind == "portal" and (portals[t.key].points_at_entrance(at) or _on_picture(t.get("marker"), at)):
+				fallback = t
+				continue
 			if at.distance_to(pos) > radius * 0.6:
-				if t.kind != "portal" or not portals[t.key].points_at_entrance(at):
-					continue
+				continue
 		elif absf(at.x - pos.x) > 9.0 or at.y - pos.y < -26.0 or at.y - pos.y > 8.0:
 			continue
 		if t.kind in ["person", "guest"]:
@@ -12055,6 +12097,7 @@ func _save_game() -> void:
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
 	cfg.set_value("farm", "spring_tiles", spring_plots)
+	cfg.set_value("home", "deck_version", StationRefit.VERSION)
 	cfg.set_value("home", "placed", placed)
 	cfg.set_value("home", "chests", chests)
 	cfg.set_value("home", "machines", machines)
@@ -12263,7 +12306,10 @@ func _load_game() -> void:
 		for e in saved_placed:
 			if e is Dictionary and PLACEABLE.has(str(e.get("item", ""))) and MapData.AREAS.has(str(e.get("area", ""))):
 				placed.append(e)
-				_spawn_placed(e)
+		if int(cfg.get_value("home", "deck_version", 0)) < StationRefit.VERSION:
+			station_notice = StationRefit.new().settle(self)
+		for e in placed:
+			_spawn_placed(e)
 	var saved_owned = cfg.get_value("ships", "owned", ["starter"])
 	ships_owned = saved_owned if saved_owned is Array and not (saved_owned as Array).is_empty() else ["starter"]
 	active_ship = str(cfg.get_value("ships", "active", "starter"))
@@ -12346,14 +12392,7 @@ func _load_game() -> void:
 	sync_fields()
 	var saved_locks = cfg.get_value("access", "doors", {})
 	if saved_locks is Dictionary:
-		# The armoury moved to the east workshop bay when its entrance
-		# turned south. Carry a prior quest lock across to that threshold.
-		var former := "main:128:122"
-		var current := "main:149:116"
-		if saved_locks.has(former):
-			if not saved_locks.has(current):
-				saved_locks[current] = saved_locks[former]
-			saved_locks.erase(former)
+		StationRefit.restore_locks(saved_locks)
 		for key in saved_locks:
 			door_locks[key] = bool(saved_locks[key])
 			if portals.has(key): portals[key].locked = bool(saved_locks[key])
@@ -12403,17 +12442,17 @@ func _spawn_concourse() -> void:
 		door.visible = false
 		actors.add_child(door)
 		area_sprites.append([door,e[0]])
-		if false and door.facing != "S":   # wayfinding squares by side doors read as glitches (Zachary, 17 Nov); off until there is real art
-			var marker = preload("res://scripts/lunar_marker.gd").new()
-			marker.setup(e,facade)
-			marker.position += Vector2(0,-40) if door.facing == "N" else Vector2(-24 if door.facing == "W" else 24,-8)
+		var marker: Sprite2D
+		if preload("res://scripts/lunar_marker.gd").serves(e):
+			marker = preload("res://scripts/lunar_marker.gd").new()
+			marker.setup(e)
 			marker.visible = false
 			ground_fx.add_child(marker)
 			area_sprites.append([marker,e[0]])
 		var key := _portal_key(e[0],Vector2i(e[1],e[2]))
 		portals[key] = door
 		door_locks[key] = bool(e[8])
-		things.append({"kind":"portal","name":e[7],"hint":"Right-click to open" if door.kind != "lift" else "Right-click to ride", "area":e[0],"pos":Vector2(e[1]*16+8,e[2]*16+8),"radius":44.0,"who":"","entry":e,"key":key})
+		things.append({"kind":"portal","name":e[7],"hint":"Right-click to open" if door.kind != "lift" else "Right-click to ride", "area":e[0],"pos":Vector2(e[1]*16+8,e[2]*16+8),"radius":44.0,"who":"","entry":e,"key":key,"marker":marker})
 	for e in MapData.INNER_DOORS:
 		var inner = preload("res://scripts/inner_door.gd").new()
 		inner.setup(e)
@@ -16109,6 +16148,8 @@ func _bedroom_locked(owners: String) -> bool:
 # A sliding door is locked if it's a bedroom you aren't welcome in yet, or a door S.A.R.A. sealed on a broken
 # dome she hasn't repaired (owner "repair:<id>").
 func _inner_locked(who_owns: String) -> bool:
+	if who_owns == "suite_restored":
+		return not _flag("suite_restored")
 	if who_owns.begins_with("repair:"):
 		return not station_fixed.has(who_owns.substr(7))
 	return _bedroom_locked(who_owns)
@@ -16122,14 +16163,21 @@ func _update_inner_doors(delta: float) -> void:
 		d.locked = _inner_locked(d.room_owner)
 		var player_near: bool = player.position.distance_to(c) < reach
 		var want: bool = player_near and not d.locked
-		for r in residents:
-			if r.area == current_area and r.position.distance_to(c) < reach: want = true
-		for w in hotel.people.walkers:           # and the hotel's guests (30 Nov)
-			var g = w["r"]
-			if is_instance_valid(g) and g.area == current_area and g.position.distance_to(c) < reach: want = true
+		# People can step into their bedrooms. An unrepaired pressure door
+		# stays sealed even when a resident walks past on the public side.
+		if not d.locked or (d.room_owner != "suite_restored" and not d.room_owner.begins_with("repair:")):
+			for r in residents:
+				if r.area == current_area and r.position.distance_to(c) < reach:
+					want = true
+			for w in hotel.people.walkers:
+				var guest = w["r"]
+				if is_instance_valid(guest) and guest.area == current_area and guest.position.distance_to(c) < reach:
+					want = true
 		if player_near and d.locked and not d.has_meta("warned"):
 			d.set_meta("warned", true)
-			if d.room_owner.begins_with("repair:"):
+			if d.room_owner == "suite_restored":
+				_toast("Shipwright's Suite sealed · Bring Hull & Gantry Alloy to the Forgemaster")
+			elif d.room_owner.begins_with("repair:"):
 				var rep: Dictionary = StationRepair.REPAIRS.get(d.room_owner.substr(7), {})
 				_toast("Sealed: %s. Right-click it: S.A.R.A. can repair it." % str(rep.get("name", "broken")).to_lower())
 			else:

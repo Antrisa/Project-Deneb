@@ -404,7 +404,7 @@ def rebuild(g):
         ('tree_tub',92,88,'Concourse tree'),('planter_long',93,88,'Plaza planter'),
         ('banner_pole',101,75,'Promenade banner'),('tree_tub',135,104,'Concourse tree'),
         ('planter_long',131,104,'Plaza planter'),('planter_long',165,68,'Plaza planter'),
-        ('tree_tub',169,68,'Concourse tree'),('lamp_post',166,122,'Deck lamp'),
+        ('tree_tub',167,62,'Concourse tree'),('lamp_post',166,122,'Deck lamp'),
         ('tree_tub',73,114,'Concourse tree'),('plants',70,114,'Resident garden'),
         ('drinking_fountain',100,149,'Drinking fountain')]:
         soft(name,x,y,title)

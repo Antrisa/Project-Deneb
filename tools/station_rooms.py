@@ -1,0 +1,330 @@
+"""Room coordinates shared by graphics, player interaction and resident routes.
+
+The original room builders still supply their furniture definitions, beds,
+guest-room boundaries and machinery. Move gameplay fixtures with their hit
+targets. New furniture is sorted by its feet just like earlier station art.
+"""
+
+import survey
+from dev.station_fronts import TERRACES
+
+
+def connect(g):
+    def portal(room, dest, x, y, face="S"):
+        step = 1 if face == "S" else -1
+        # The entrance record and the NPC warp target the same physical door.
+        for i, entry in enumerate(g["ENTRANCES"]):
+            row = list(entry)
+            if row[0] == room and row[3] == dest:
+                row[1:3] = x, y
+                row[6] = face
+            elif row[0] == dest and row[3] == room:
+                row[4:6] = x, y + step
+            else:
+                continue
+            g["ENTRANCES"][i] = row
+        for key in (room, dest):
+            a = g["A"][key]
+            for i, warp in enumerate(a.warps):
+                xx, yy, target, u, v = warp
+                if key == room and target == dest:
+                    a.warps[i] = (x, y, target, u, v)
+                if key == dest and target == room:
+                    a.warps[i] = (xx, yy, target, x, y + step)
+
+    for n, (x, y, _) in enumerate(TERRACES, 1):
+        portal("east", "home" + str(n), x, y)
+    portal("top", "lounge", 23, 7)
+    portal("hotel", "west", 60, 6)
+    portal("agri", "west", 55, 81, "N")
+    g["INNER_DOORS"].append(["bay", 35, 28, 1, 2, "E", "suite_restored", "suite"])
+    for d in g["INNER_DOORS"]:
+        if d[0] == "agri" and d[6] == "repair:ponds" and d[5] == "S":
+            d[1] = 88
+    # The new upper and western shelves belong to the sealed storage
+    # dome too. Repair effects and placement recovery use this same box.
+    storage = [6, 16, 33, 43]
+    g["SEALED_ROOMS"]["storage"] = ["agri", *storage]
+    g["A"]["agri"].zones = [
+        [z[0], *storage] if z[0] == "Storage dome" else z for z in g["A"]["agri"].zones
+    ]
+    g["A"]["top"].zones = [
+        ["Lift lobby", 18, 39, 28, 45],
+        ["Memory bank", 11, 36, 17, 41],
+        ["Survey archive", 29, 36, 37, 44],
+        ["S.A.R.A.'s core", 6, 7, 40, 45],
+    ]
+
+
+def core(g):
+    # All off-centre equipment lives in the observation niches or the
+    # instrument galleries. Keep S.A.R.A.'s projector and sealed lab fixed.
+    rooms = g["A"]["top"]
+    props = g["AREA_PROPS"]["top"]
+    spots = {
+        "wall_screen": [(15, 10), (28, 10)],
+        "tape_archive": [(30, 36)],
+        "sensor_panel": [(34, 36)],
+        "memory_core": [
+            (7, 26),
+            (10, 26),
+            (13, 26),
+            (32, 26),
+            (35, 26),
+            (38, 26),
+            (12, 36),
+            (15, 36),
+        ],
+        "console": [(14, 14), (31, 14), (16, 28), (29, 28)],
+        "concierge_desk": [(15, 32)],
+        "paris_pictures": [(29, 32)],
+        "flowers": [(9, 12)],
+        "plants": [(35, 12), (18, 39), (26, 39)],
+        "cargo": [(35, 42), (32, 42)],
+    }
+    rooms.obj = [[" "] * rooms.w for _ in range(rooms.h)]
+    targets = {(t[1], *t[4]): t for t in g["THINGS"] if t[3] == "top"}
+    for p in props:
+        n, x, y, w, h, title = p[:6]
+        if n in spots:
+            target = targets.get((title, x * 16 + 8 * w, (y + h) * 16 - 8))
+            x, y = spots[n].pop(0)
+            p[1:3] = x, y
+            if target:
+                target[4] = [x * 16 + 8 * w, (y + h) * 16 - 8]
+        solid = survey.SIZES[n][2]
+        for j in range(y + h - solid, y + h):
+            for i in range(x, x + w):
+                assert rooms.obj[j][i] == " " and rooms.floor[j][i] in g["WALK"], (
+                    n,
+                    i,
+                    j,
+                )
+                rooms.obj[j][i] = "x"
+
+
+BAY_GLASS = ((8, 18), (30, 43))
+
+
+def shipwright(g):
+    room = g["A"]["bay"]
+    # The sky renderer reads these window runs out of the solid wall face.
+    for left, right in BAY_GLASS:
+        room.floor[5][left:right] = ["w"] * (right - left)
+    props = g["AREA_PROPS"]["bay"]
+    props[:] = [p for p in props if p[0] != "lab_door" or p[5] != "Shipwright's Suite"]
+    for y in (28, 29, 30):
+        room.obj[y][35] = " "
+    room.floor[30][35] = "#"
+    for t in g["THINGS"]:
+        if t[3] == "bay" and t[1] == "Shipwright's Suite":
+            t[4] = [568, 464]
+    for name, kind, hint in [
+        ("Old shipwright's bench", "craft", "Craft"),
+        ("Shipwright's logbooks", "look", "Read"),
+        ("Hull blueprints", "look", "Study"),
+    ]:
+        _, x, y, w, h, *_ = next(p for p in props if p[5] == name)
+        g["THINGS"].append(
+            [kind, name, hint, "bay", [x * 16 + 8 * w, (y + h) * 16 - 8], 28]
+        )
+
+
+def align_fixtures(g, key):
+    # Fit shelves against the new wall and leave a route around each end.
+    # Origins in the source rooms precede the final wall-face conversion.
+    moves = {
+        "bathhouse": [("locker", 19, 2, 19, 1, 1), ("locker", 19, 15, 19, 14, 1)],
+        "museum": [("flowers", 31, 6, 31, 8, 2)],
+        "mine": [("work_light", 3, 29, 2, 29, 1)],
+        "bay": [("workbench", 40, 26, 40, 27, 1)],
+    }
+    for kind, x, y, u, v, depth in moves.get(key, ()):
+        area = g["A"][key]
+        p = next(p for p in g["AREA_PROPS"][key] if p[:3] == [kind, x, y])
+        _, _, _, w, h, name = p[:6]
+        for i, j in rectangles(x, y + h - depth, w, depth):
+            assert area.obj[j][i] == "x", (key, name, i, j)
+            area.obj[j][i] = " "
+        for i, j in rectangles(u, v + h - depth, w, depth):
+            assert area.floor[j][i] in g["WALK"] and area.obj[j][i] == " ", (
+                key,
+                name,
+                i,
+                j,
+            )
+            area.obj[j][i] = "x"
+        for t in g["THINGS"]:
+            if (
+                t[3] == key
+                and t[1] == name
+                and t[4] == [x * 16 + 8 * w, (y + h) * 16 - 8]
+            ):
+                t[4] = [u * 16 + 8 * w, (v + h) * 16 - 8]
+        p[1:3] = u, v
+
+
+def dress(g, d):
+    align_fixtures(g, d.key)
+    if d.key == "top":
+        core(g)
+    if d.key == "bay":
+        shipwright(g)
+    furnish(g, d)
+
+
+# Width and height in tiles. Wall shelves block only their base. Keep low
+# ground plants soft, and leave the table chairs available to seated guests.
+FURNISHINGS = {
+    "tree_tub": (1, 3),
+    "park_tree": (2, 4),
+    "plants": (3, 2),
+    "supply_counter": (2, 2),
+    "lab_bench": (2, 2),
+    "barrel_stack": (2, 2),
+    "pallet": (2, 2),
+    "parts_rack": (3, 3),
+    "hydroponics": (3, 3),
+    "planter_long": (4, 2),
+    "cargo": (2, 2),
+    "gloak_planter": (1, 2),
+    "tool_cart": (2, 2),
+    "lumber_rack": (3, 3),
+    "water_tank": (2, 2),
+    "bench_s": (2, 2),
+    "bench_n": (2, 2),
+    "bollard_light": (1, 2),
+    "potted_plant_steel": (1, 2),
+    "crystal_lamp": (1, 2),
+    "luggage_cart": (2, 2),
+    "potted_plant": (1, 2),
+    "fruit_tree": (2, 3),
+    "fern": (1, 1),
+    "boulder": (2, 2),
+    "lumen_fern": (1, 2),
+    "flowers": (4, 3),
+    "cafe_table": (2, 2),
+    "lamp_post": (1, 4),
+    "ingot_stack": (2, 2),
+    "storage_shelf": (3, 4),
+    "console": (2, 2),
+    "coolant_tank": (3, 4),
+    "chair_e": (1, 2),
+    "chair_w": (1, 2),
+    "sofa": (2, 2),
+    "bar_table": (1, 2),
+    "bar_stool": (1, 2),
+    "armchair": (1, 2),
+    "holy_banner": (1, 3),
+    "sensor_panel": (2, 3),
+}
+SEATING = {
+    "bench_s": "Bench [S]",
+    "bench_n": "Bench [N]",
+    "chair_e": "Dining chair [E]",
+    "chair_w": "Dining chair [W]",
+    "sofa": "Sofa",
+    "bar_stool": "Bar stool",
+    "armchair": "Armchair",
+}
+
+
+def rectangles(x, y, w, h):
+    return {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
+
+
+def furnish(g, d):
+    key = d.key
+    a = g["A"][key]
+    props = g["AREA_PROPS"][key]
+    # Keep all door approaches and their destination tiles usable after
+    # a return trip. Do not put any furniture over an NPC's standing place.
+    avoid = set()
+    for x, y, *_ in a.warps:
+        avoid.update(rectangles(x - 1, y - 1, 3, 3))
+    for door in g["INNER_DOORS"]:
+        where, x, y, w, h, *_ = door
+        if key == where:
+            avoid.update(rectangles(x - 1, y - 1, w + 2, h + 2))
+
+    def stops(rows):
+        for entry in rows:
+            if entry[1] == key:
+                avoid.add((entry[2], entry[3]))
+
+    for table in ("SCHEDULES", "SCHEDULES_ALT"):
+        for rows in g[table].values():
+            stops(rows)
+    for days in g["SCHEDULE_DAYS"].values():
+        for _, rows in days:
+            stops(rows)
+    for p in g["PEOPLE"]:
+        if p[1] == key:
+            avoid.update(rectangles(p[2] - 1, p[3] - 1, 3, 3))
+    for p in g["THINGS"]:
+        if p[3] == key:
+            avoid.add(tuple(c // 16 for c in p[4]))
+    occupied = set()
+    for _, x, y, w, h, *_ in props:
+        occupied.update(rectangles(x, y, w, h))
+    # Space for home projects, seasonal gatherings, arrival queues and the
+    # public portion of the theatre. The two hotel wings stay player-owned.
+    if key == "agri":
+        avoid.update(rectangles(16, 55, 8, 9))
+        avoid.update(rectangles(45, 60, 22, 7))
+    if key == "hotel":
+        avoid.update(rectangles(4, 56, 112, 32))
+        avoid.update(rectangles(56, 9, 9, 46))
+    if key == "bay":
+        avoid.update(rectangles(10, 26, 4, 6))
+    if key == "west":
+        avoid.update(rectangles(17, 38, 95, 5))
+        avoid.update(rectangles(69, 4, 5, 73))
+    if key == "east":
+        avoid.update(rectangles(1, 44, 190, 5))
+        avoid.update(rectangles(54, 36, 5, 21))
+        avoid.update(rectangles(136, 8, 4, 76))
+    for name, x, bottom in d.props:
+        x, y = round(x), round(bottom) - 1
+        w, h = FURNISHINGS[name]
+        cells = rectangles(x, y, w, 1)
+        space = rectangles(x, y - h + 1, w, h)
+        if space & occupied or cells & avoid:
+            continue
+        if any(
+            i < 1
+            or j < 1
+            or i >= a.w - 1
+            or j >= a.h - 1
+            or a.floor[j][i] not in g["WALK"]
+            or a.obj[j][i] != " "
+            for i, j in cells
+        ):
+            continue
+        if key == "agri" and any(a.floor[j][i] == "a" for i, j in cells):
+            continue
+        if (
+            key == "east"
+            and name in ["park_tree", "fruit_tree", "fern", "lumen_fern", "boulder"]
+            and any(a.floor[j][i] != "s" for i, j in cells)
+        ):
+            continue
+        # Every additional seat needs a reachable open floor tile along it.
+        if name in SEATING:
+            step = -1 if name == "bench_n" else 1
+            clear = rectangles(x, y + step, w, 1)
+            if any(
+                a.floor[j][i] not in g["WALK"] or a.obj[j][i] != " " for i, j in clear
+            ):
+                continue
+            avoid.update(clear)
+        occupied.update(space)
+        title = SEATING.get(name, name.replace("_", " ").capitalize())
+        props.append([name, x, y - h + 1, w, h, title])
+        if name not in ("fern", "lumen_fern", "chair_e", "chair_w"):
+            for i, j in cells:
+                a.obj[j][i] = "x"
+        if name in SEATING:
+            g["THINGS"].append(
+                ["seat", title, "Sit", key, [x * 16 + 8 * w, (y + 1) * 16 - 8], 25]
+            )
