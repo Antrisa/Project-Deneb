@@ -14,6 +14,15 @@ local function open(name, frames)
   local spr = assert(app.open(path), "Missing " .. path)
   assert(spr.width == width and spr.height == height and spr.colorMode == ColorMode.RGB
          and #spr.frames == frames, "Check size, colour mode and animation length in " .. name)
+  local loop = name == "player" and {1, 4} or {1, 4, 4, 3, 2, 2, 4}
+  local start = 1
+  assert(#spr.tags == #loop * 4, "Missing animation tag in " .. name)
+  for i, tag in ipairs(spr.tags) do
+    local finish = start + loop[(i - 1) % #loop + 1] - 1
+    assert(tag.fromFrame.frameNumber == start and tag.toFrame.frameNumber == finish,
+           "Check the frame range for " .. tag.name)
+    start = finish + 1
+  end
   return spr
 end
 
