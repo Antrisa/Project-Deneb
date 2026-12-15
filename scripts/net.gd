@@ -695,7 +695,7 @@ func going_to_bed() -> void:
 	world.me.sleeping = true
 	if mode == "guest":
 		_send_changes()              # anything just changed reaches the host before the day can end
-		_sleeping.rpc_id(1, _my_block())
+		_sleeping.rpc_id(1, _my_block(), int(world.day))
 		world._toast("Waiting for your partner to go to bed ...")
 	else:
 		if not host_sleep_check():
@@ -703,9 +703,9 @@ func going_to_bed() -> void:
 
 
 @rpc("any_peer", "reliable")
-func _sleeping(block: Dictionary) -> void:
+func _sleeping(block: Dictionary, night: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if mode != "host" or not world.players.has(id):
+	if mode != "host" or not ready_peers.has(id) or night != int(world.day) or not world.players.has(id) or world.players[id].sleeping:
 		return
 	world.players[id].from_dict(block)
 	world.players[id].sleeping = true
@@ -713,13 +713,19 @@ func _sleeping(block: Dictionary) -> void:
 		world._toast("Your partner has gone to bed.")
 
 
-# Host: ends the day once everyone is in bed. True if it did.
-func host_sleep_check() -> bool:
-	if mode != "host":
-		return false
-	for id in world.players:
-		if not world.players[id].sleeping:
+# A connected guest still counts during scene loads, when ready_peers is empty.
+func crew_asleep() -> bool:
+	if mode != "host" or world.players.size() < 2:
+		return true
+	for ps in world.players.values():
+		if not ps.sleeping:
 			return false
+	return true
+
+
+func host_sleep_check() -> bool:
+	if mode != "host" or not world.me.sleeping or not crew_asleep():
+		return false
 	world._end_day()
 	return true
 

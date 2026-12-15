@@ -558,7 +558,10 @@ var fixed := {}                    # area name -> {Vector2i tile: true} (things 
 var beds := {}
 const BED_PROPS := ["bed", "bed_double", "bed_double_steel", "bed_cabin"]
 const BED_SLEEPER_Y := 7.0          # your feet this far above the bed's bottom edge: eyes mid-pillow, covers to the shoulders
-var bed_prompted := false           # asked "Sleep?" since you got into your bed
+var bed_prompted := false
+# Personal save flags, including on a guest's character block. Apartment
+# expansions can move a pillow overnight, so keep the base flat, never a tile.
+const REST_FLATS := {"aptPlayer": "slept_in_aptPlayer", "aptCoop": "slept_in_aptCoop"}
 var ore_nodes: Array = []          # ore veins: {item, hits, sprite}
 var ui                             # hotbar and menu (scripts/ui.gd)
 var ledger := {}                   # where today's credits came from and went: source -> amount
@@ -1746,6 +1749,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		link.chat.open()
 		get_viewport().set_input_as_handled()
 		return
+	if me.sleeping:
+		return
 	if fishing != null and fishing.active() and not (dialogue.active or ui.open):
 		if fishing.handle_input(event):     # the line is out: the keys and buttons are the rod's
 			get_viewport().set_input_as_handled()
@@ -2249,6 +2254,7 @@ func _player_tile() -> Vector2i:
 
 func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	if current_area != area_name:
+		bed_prompted = false
 		harvest_drops.change_area(area_name)
 	if seated: _stand_from_seat()
 	if fishing != null and fishing.active():
@@ -2459,29 +2465,54 @@ func _home() -> Array:
 	return [str(MapData.START[0]), "Your bed"]
 
 
+func _rest_area() -> String:
+	if _flag(Wellspring.REST) and _flag(Wellspring.OPEN):
+		return Wellspring.HOUSE
+	for flat in REST_FLATS:
+		if _flag(REST_FLATS[flat]):
+			return flat_key(flat)
+	return flat_key(str(_home()[0]))
+
+
+func _sleep_bed(area: String) -> Array:
+	var base := flat_base(area)
+	var label: String
+	if area == Wellspring.HOUSE and _flag(Wellspring.OPEN):
+		label = Wellspring.BED
+	elif REST_FLATS.has(base):
+		label = "Player 2's bed" if base == "aptCoop" else "Your bed"
+	else:
+		return []
+	for prop in MapData.AREA_PROPS.get(area, []):
+		if prop[0] in BED_PROPS and str(prop[5]) == label:
+			return prop
+	return []
+
+
+# Line up with the pillows before asking. Entering from either side and
+# interacting from the aisle put you under the same blanket.
+func _tuck_in(prop: Array) -> void:
+	if prop.is_empty():
+		return
+	var width := int(prop[3])
+	var t := Vector2i(int(prop[1]) + width / 2, int(prop[2]) + int(prop[4]) - 1)
+	var slot = bed_slot(current_area, t)
+	if slot == null:
+		return
+	if width >= 2 and (paired() or players.size() > 1):
+		var side := 7.0 if width == 2 else 11.0
+		slot.x += side if link != null and link.is_guest() else -side
+	player.position = slot
+	player.scene_face(0)
+	player._stop_walking()
+	bed_prompted = true
+
+
 func _go_home(dawn: bool = false) -> void:
-	# A stay changes the next morning, not a flat, spouse or rescue destination.
-	var staying := dawn and _flag(Wellspring.REST) and _flag(Wellspring.OPEN)
-	var start: Array = [Wellspring.HOUSE, 9, 11] if staying else MapData.START
-	var area_name: String = Wellspring.HOUSE if staying else flat_key(str(_home()[0]))
-	var title: String = Wellspring.BED if staying else str(_home()[1])
-	_go_to(area_name, Vector2i(int(start[1]), int(start[2])), false)
-	# You wake in your own bed, under the covers, facing the room.
-	for p in MapData.AREA_PROPS.get(area_name, []):
-		if p[0] in BED_PROPS and str(p[5]) == title:
-			var t := Vector2i(int(p[1]), int(p[2]) + int(p[4]) - 1)
-			var side := 0.0
-			if (paired() or (staying and link != null and link.together())) and int(p[3]) >= 2:       # two to the bed: the host on the left, the guest on the right
-				var guest: bool = link != null and link.is_guest()
-				if guest:
-					t.x += int(p[3]) - 1
-				side = 6.0 if guest else -6.0
-			var slot = bed_slot(area_name, t)
-			if slot != null:
-				player.position = slot + Vector2(side, 0.0)
-				player._dir = 0
-				bed_prompted = true     # no "Sleep?" until you have got out and back in
-			break
+	var area := _rest_area() if dawn else flat_key(str(_home()[0]))
+	var start: Array = [Wellspring.HOUSE, 9, 11] if area == Wellspring.HOUSE else MapData.START
+	_go_to(area, Vector2i(int(start[1]), int(start[2])), false)
+	_tuck_in(_sleep_bed(area))
 
 
 func _zone_name() -> String:
@@ -2992,7 +3023,10 @@ func _heart_event_done(id: String) -> void:
 		_marry()
 	elif id == "refugee_night":
 		story_flags["refugee_day"] = day        # the Halfway leaves on a later morning (_refugee_morning_due)
-		_end_day()                             # you help until the small hours, then home to bed (under the fade)
+		# A personal scene can't send the other player to tomorrow.
+		if players.size() == 1:
+			_clear_rest()
+			_end_day()
 	elif id == "refugee_morning":
 		send_mail("refugee_letter", 7)         # Captain Venn writes from Collective space
 		_save_game()
@@ -9819,6 +9853,9 @@ func _debug_flat_works() -> void:
 # Custodians finished (again, if you've seen it); the morning scene is there the next day. Ctrl+F5: S.A.R.A. has
 # repaired the hot springs, so the plankton recipes are learnt and Merrow's letter comes in the morning.
 func _debug_next_festival() -> void:
+	if players.size() > 1:
+		_toast("Day skip is only available in single player.")
+		return
 	for d in range(day + 1, day + 400):
 		var id: String = festival_on(d)
 		if id != "":
@@ -10701,7 +10738,7 @@ func _process(delta: float) -> void:
 		paused = cutscene != null and cutscene.running
 	# Co-op (29 Nov): your menus, talks and walks between places stop you; the station's clock, the shops and
 	# the residents stop only when every player is busy (_all_busy). Alone, that's the same as before.
-	var here_busy: bool = paused or travelling or garden_busy
+	var here_busy: bool = paused or travelling or garden_busy or me.sleeping
 	me.busy = here_busy
 	me.pos = player.position
 	var world_still: bool = _all_busy()
@@ -10828,6 +10865,8 @@ func _process(delta: float) -> void:
 		toast_time -= delta
 		if toast_time <= 0.0:
 			hud_toast.text = ""
+	if me.sleeping and toast_time <= 0.0:
+		_toast("In bed. Waiting for your partner to sleep...")
 
 	# No "[E] ..." prompt on screen (Zachary, 23 Nov): you right-click things to use them.
 	hud_hint.text = ""
@@ -10896,7 +10935,21 @@ func _pass_out() -> void:
 	if link != null and link.is_guest():
 		return                         # the host's 1:00 am ends the day for both
 	_night_fold()
-	story_flags.erase(Wellspring.REST)
+	var already_in_bed: bool = me.sleeping
+	if not already_in_bed:
+		_clear_rest()
+	# At the curfew only crew still awake pass out. Never move a sleeper
+	# to a different flat or charge them for their partner staying up.
+	for ps in players.values():
+		if ps != me and not ps.sleeping:
+			var flags: Array = ps.own.get("own_flags", [])
+			flags.erase(Wellspring.REST)
+			for flag in REST_FLATS.values():
+				flags.erase(flag)
+		ps.sleeping = true
+	if already_in_bed:
+		_end_day()
+		return
 	sfx("pass_out")
 	var lost: int = mini(credits / 10, 100)
 	_money(-(lost), "Dropped when you passed out")
@@ -10920,26 +10973,42 @@ func _money(amount: int, source: String) -> void:
 # The day is over (you slept, or passed out): show the recap, then start tomorrow.
 # Into bed. In co-op the day ends once both players are in bed (scripts/net.gd).
 func _offer_sleep() -> void:
+	var bed := _sleep_bed(current_area)
+	if me.sleeping or bed.is_empty():
+		return
+	_tuck_in(bed)
 	if current_area == Wellspring.HOUSE:
 		_say(Wellspring.BED, ["Stay the night and wake up here on Everlight?"], _try_sleep, "Sleep")
 	else:
-		_say("Your bunk", ["Sleep until morning?"], _try_sleep, "Sleep")
+		_say("Bunk", ["Sleep here until morning?"], _try_sleep, "Sleep")
+
+
+func _clear_rest() -> void:
+	story_flags.erase(Wellspring.REST)
+	for flag in REST_FLATS.values():
+		story_flags.erase(flag)
 
 
 func _try_sleep() -> void:
+	if me.sleeping:
+		return
+	_clear_rest()
+	var base := flat_base(current_area)
 	if current_area == Wellspring.HOUSE and _flag(Wellspring.OPEN):
 		story_flags[Wellspring.REST] = true
-	else:
-		story_flags.erase(Wellspring.REST)
-	if link != null and link.together():
+	elif REST_FLATS.has(base):
+		story_flags[REST_FLATS[base]] = true
+	if link != null and (link.is_guest() or (link.is_host() and players.size() > 1)):
 		link.going_to_bed()
 	else:
 		_end_day()
 
 
 func _end_day() -> void:
-	if link != null and link.is_guest():
-		return                         # the host ends the day and sends the morning
+	# The last ready message can arrive while a peer is still loading.
+	# Check the whole crew here as well as in the ordinary bedtime path.
+	if link != null and (link.is_guest() or not link.crew_asleep()):
+		return
 	sfx("sleep")
 	_collect_shipping()
 	hotel.night_pay()                  # Friday to Sunday nights: the hotel's guests pay (scripts/hotel.gd)
@@ -11959,7 +12028,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := [Wellspring.REST, "field_", "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := [Wellspring.REST, "slept_in_apt", "field_", "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -12721,31 +12790,21 @@ func bed_slot(area_name: String, t: Vector2i, eye_row: int = 13, art_scale: floa
 	return slot + Vector2(0, BED_SLEEPER_Y - (eye_row - 3) * art_scale)
 
 
-# Your own bed: getting in asks whether to sleep (once each time you get in).
+# Walking under the covers offers sleep once per entry. Only the two
+# players' bunks and the restored farmhouse count, never a child's bed.
 func _check_bed() -> void:
-	var t: Vector2i = _player_tile()
-	var slot = bed_slot(current_area, t)
-	if slot == null:
+	var t := _player_tile()
+	if not beds.get(current_area, {}).has(t):
 		bed_prompted = false
 		return
-	if bed_prompted:
-		return
-	if not _is_own_bed(t):
-		return
-	bed_prompted = true
-	_offer_sleep()
+	if not bed_prompted and not me.sleeping and _is_own_bed(t):
+		_offer_sleep()
 
 
 func _is_own_bed(t: Vector2i) -> bool:
-	if current_area == Wellspring.HOUSE:
-		return _flag(Wellspring.OPEN) and beds[current_area].has(t)
-	if current_area != flat_key(str(_home()[0])):
-		return false
-	for p in MapData.AREA_PROPS.get(current_area, []):
-		if p[0] in BED_PROPS and str(p[5]) == str(_home()[1]):
-			if t.x >= int(p[1]) and t.x < int(p[1]) + int(p[3]) and t.y == int(p[2]) + int(p[4]) - 1:
-				return true
-	return false
+	var p := _sleep_bed(current_area)
+	return not p.is_empty() and t.x >= int(p[1]) and t.x < int(p[1]) + int(p[3]) \
+		and t.y == int(p[2]) + int(p[4]) - 1
 
 
 # Local clothes change on arrival. The station calendar still governs
