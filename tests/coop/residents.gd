@@ -39,7 +39,7 @@ func crossing(actor, direction: int):
 	check(actor.tile == end and actor.frame_coords == Vector2i(direction, 0), label + " arrival")
 	if direction >= 2 and ProfileWalk.two_legs(actor.who):
 		check(ProfileWalk.alternates(strip, direction), label + " two distinct supporting boots")
-	elif direction < 2 and actor.who in ["Ana", "Artie", "Freya", "Garrick", "Job", "Maren", "Owen", "Pip"]:
+	elif direction < 2 and actor.who in ["Ana", "Artie", "Freya", "Garrick", "Job", "Maren", "Owen", "Pip", "Jasper", "Kit", "Saffi", "Rusk", "Wren"]:
 		check(ProfileWalk.lifts(strip), label + " four distinct steps")
 	check(actor.scene_pose("wave"), label + " wave after walking")
 	var first: int = actor.frame
