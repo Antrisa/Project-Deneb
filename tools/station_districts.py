@@ -16,7 +16,7 @@ import bake_floor as bake
 import numpy as np
 import station_rooms
 import warm_shift
-from dev import lunar_view
+from dev import lunar_view, wall_panels
 from dev.station_fronts import (
     AMBER,
     BERRY,
@@ -43,8 +43,6 @@ from dev.station_fronts import (
     lettering,
     mixed,
     panels,
-    pier,
-    plate,
     ramp,
     slit,
     stars,
@@ -235,6 +233,15 @@ class Deck:
         for l, t, r, b in self.blocks:
             self.body[t : b + 1, l : r + 1] = True
         self.roof = self.body & ~self.floor
+        # Only fit equipment on a complete roof plate clear of the sill,
+        # pressure rails and the animated entrance above each landing.
+        self.service = ndi.binary_erosion(self.roof, np.ones((3, 3)))
+        for h in range(2, self.cap + 1):
+            self.service[:-h] &= ~self.floor[h:]
+        for room, x, y, _, _, _, facing, *_ in g["ENTRANCES"]:
+            if room == self.key:
+                rise = 10 if facing == "S" else 4
+                self.service[max(y - rise, 0) : y + 6, max(x - 5, 0) : x + 6] = False
         self.grid[~self.body] = "~"
         self.grid[self.roof] = "#"
         if self.key != "mine":
@@ -341,6 +348,32 @@ class Deck:
                     if xx + 10 < r:
                         strip(a, xx, y - 2, min(xx + 35, r - 4), y + 2, ICE)
 
+    def finish(self, pigment):
+        """Match the face, roof and plinth to the room on the other side."""
+        if self.key in ("bay", "eng"):
+            return "copper" if pigment in (COPPER, TERRA) else "works"
+        if self.key in ("top", "lounge"):
+            return "survey"
+        if self.key == "hotel":
+            return "cafe" if pigment == COPPER else "salon"
+        if self.key == "bathhouse":
+            return "pools" if pigment != COPPER else "copper"
+        if self.key == "sanctum":
+            return "sanctum"
+        if self.key == "mess":
+            return "cafe"
+        if pigment in (SAGE, GREEN):
+            return "garden"
+        if pigment in (BERRY, PLUM):
+            return "salon"
+        if pigment in (COPPER, TERRA, RED):
+            return "copper"
+        if pigment == AQUA:
+            return "pools"
+        if self.key in ("agri", "east", "common"):
+            return "quarters"
+        return "port"
+
     def build(self):
         a = self.art
         # A calm, dark field of connected roof plates around each chamber.
@@ -349,17 +382,14 @@ class Deck:
                 i = left
                 while i <= right:
                     pigment = self.trims[self.paint[y, i]]
-                    c = mixed(HULL, pigment, 26)
                     width = 2 if i % 2 == 0 and i < right else 1
-                    plate(
-                        a,
-                        i * 24,
-                        y * 24,
-                        width * 24,
-                        c,
-                        3 + int((i * 41 + y * 7) % 11 < 2),
-                        False,
+                    top = y & ~1
+                    paired = (
+                        width == 2
+                        and self.service[top : top + 2, i : i + 2].all()
+                        and self.paint[top, i] == self.paint[top + 1, i]
                     )
+                    wall_panels.plate(a.im, i * 24, y * 24, width, self.finish(pigment), paired)
                     i += width
         for j, mask in enumerate((self.body, self.body.T)):
             # Upright and flat pressure rails. Always turn on a square joint.
@@ -429,7 +459,9 @@ class Deck:
                         and pigment == self.trims[self.paint[y - 1, n + 1]]
                     ):
                         n += 1
-                    self.foyer(idx * 24, (n + 1) * 24 - 1, y * 24 - 1, height, pigment)
+                    wall_panels.face(
+                        a.im, idx * 24, y * 24, n + 1 - idx, height, self.finish(pigment)
+                    )
                     idx = n + 1
 
     def rise(self, x, y):
@@ -437,43 +469,6 @@ class Deck:
         while offset < min(y, self.cap) and self.roof[y - offset - 1, x]:
             offset += 1
         return offset
-
-    def foyer(self, l, r, b, height, pigment):
-        a = self.art
-        w = r - l + 1
-        t = b + 1 - (24 * height)
-        enamel = mixed(pigment, SMOKE, 40)
-        if height == 1:
-            bev(a, l, t, r, b, enamel, 5, 2)
-            if w >= 42:
-                strip(a, l + 13, t + 8, r - 13, t + 14, ICE)
-            return
-        t += 5
-        a.box(l, t, r, b, SMOKE[2])
-        for x in range(l, r + 1, 48):
-            u = min(x + 47, r)
-            tone = mixed(CREAM, pigment, 12)
-            bev(a, x, t + 5, u, b - 7, tone, 7, 3)
-            if u - x >= 40:
-                if (x // 48 + b // 24) % 5 == 2:
-                    slit(a, x + 9, t + 13, u - 9, t + 26)
-                    strip(a, x + 9, t + 28, u - 9, t + 32, ICE)
-                else:
-                    a.line(x + 6, b - 14, x + 15, b - 14, tone[5])
-                    a.line(x + 6, b - 13, x + 15, b - 13, tone[8])
-        bev(a, l, t - 4, r, t + 7, enamel, 5, 2)
-        a.line(l + 1, t + 6, r - 1, t + 6, pigment[8])
-        bev(a, l, b - 10, r, b, enamel, 4, 1)
-        a.line(l + 2, b - 8, r - 2, b - 8, pigment[7])
-        for x in [l, r - 5]:
-            bev(a, x, t - 3, x + 5, b, NAVY, 5, 1)
-        if w > 60:
-            for x in range(l + 12, r - 8, 144):
-                if height > 2:
-                    pier(a, x, t - 3, b, PC, enamel)
-                else:
-                    bev(a, x - 6, t - 1, x + 6, b - 2, enamel, 4, 3)
-                    strip(a, x - 3, t + 7, x + 3, t + 16, AMBER)
 
     def render(self, art_dir):
         art_dir = Path(art_dir)
@@ -641,6 +636,9 @@ def top(d):
     d.rect(17, 40, 19, 41, "p", AQUA)
     d.rect(27, 40, 29, 41, "f", GOLD)
     d.rect(23, 45, 23, 45, "p", WIN)
+    # Join both sides of the Survey landing to the archive stair.
+    d.stamp("p", AQUA, (18, 37, 18, 37), (19, 37, 19, 38))
+    d.rect(27, 37, 27, 38, "p", GOLD)
     d.blocks.extend(
         [(17, 1, 29, 7), (4, 14, 9, 28), (37, 15, 42, 30), (28, 32, 37, 35)]
     )
@@ -1189,6 +1187,9 @@ def east(d):
     d.rect(50, 38, 51, 41, "s", SAGE)
     d.rect(43, 29, 43, 31, "#")
     d.rect(54, 33, 58, 37, ".", GLASS)
+    # Continue the paving past the planter and around the laundry.
+    d.rect(85, 39, 85, 41, ".", GLASS)
+    d.rect(15, 42, 15, 42, "t", AQUA)
     d.prop("planter_long", 54.7, 44.7)
     d.prop("plants", 51, 9)
     for x in (23, 32):
@@ -1644,7 +1645,12 @@ def eng(d):
     d.rect(98, 19, 100, 21, "s", GOLD)
     d.rect(98, 14, 104, 14, "#", WIN)
     d.rect(101, 14, 101, 14, "s", GOLD)
-    d.rect(102, 25, 104, 26, "f", COPPER)
+    # A walkable aisle around the shelves in Stores.
+    d.stamp(
+        "f", COPPER, (102, 25, 104, 26), (104, 24, 104, 24),
+        (102, 27, 102, 27), (102, 34, 102, 34),
+    )
+    d.rect(101, 33, 101, 34, "g", WIN)
     d.blocks.extend(
         [(39, 7, 49, 23), (83, 54, 90, 62), (96, 8, 104, 14), (4, 19, 40, 42)]
     )

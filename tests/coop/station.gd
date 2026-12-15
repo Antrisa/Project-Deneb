@@ -104,6 +104,42 @@ func inner():
 	check(false, "storage entrance missing")
 
 
+func aisles():
+	# The two players cross the old partitions in opposite directions.
+	# Check the whole player's footprint as well as the destination tile.
+	var runs := [
+		["top", 17, 37, 20, 37],
+		["top", 18, 38, 20, 38],
+		["top", 27, 36, 27, 39],
+		["east", 85, 38, 85, 42],
+		["east", 15, 41, 15, 43],
+		["eng", 103, 24, 105, 24],
+		["eng", 101, 27, 103, 27],
+		["eng", 101, 32, 101, 35],
+		["eng", 101, 34, 103, 34],
+	]
+	for r in runs:
+		var a := Vector2i(r[1], r[2])
+		var b := Vector2i(r[3], r[4])
+		var start := a if host else b
+		var end := b if host else a
+		var label := "%s aisle %s to %s" % [r[0], start, end]
+		world._go_to(r[0], start, false)
+		check(not world.player._blocked(world.player.position), label + " clear start")
+		var action := "move_right" if host else "move_left"
+		if a.x == b.x:
+			action = "move_down" if host else "move_up"
+		world.player.frozen = false
+		Input.action_press(action)
+		for frame in 120:
+			world.player._move_player(1.0 / 60.0)
+			if world._player_tile() == end:
+				break
+		Input.action_release(action)
+		world.player._move_player(1.0 / 60.0)
+		check(world._player_tile() == end and not world.player._blocked(world.player.position), label)
+
+
 func run():
 	await connect_both()
 	world.minutes = 720
@@ -115,6 +151,7 @@ func run():
 			total += 1
 	check(total == 48, "all 48 public entrances in both directions")
 	await inner()
+	aisles()
 	for key in ["mine", "tunnels", "tidelight", "springfarm", "nightfall", "sunward"]:
 		check(world.area_nodes[key].lunar.surface == null, "local terrain retained in " + key)
 	Engine.time_scale = 1.0

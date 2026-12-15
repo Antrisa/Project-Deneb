@@ -142,25 +142,10 @@ func roof_zone(x: int,y: int) -> int:
 		return int(a/45.0)%8
 	return 8+int(fposmod(a+11.25,360.0)/22.5)%16
 # A two-by-two skylight set into the roof (x,y is its top-left roof tile).
-var skylight_art: Array = []
+const SKYLIGHT := preload("res://art/lunar/roof_skylight.png")
 func skylight(n: Node2D,x: int,y: int) -> void:
-	# Painted skylights (square: no round ones, Zachary 22 Nov); a drawn one if the picture is missing.
-	if skylight_art.is_empty():
-		for f in ["roof_skylight","roof_skylight_round"]:
-			if ResourceLoader.exists("res://art/lunar/%s.png" % f): skylight_art.append(load("res://art/lunar/%s.png" % f))
-	if not skylight_art.is_empty():
-		var tex: Texture2D = skylight_art[(x*7+y*3)%skylight_art.size()]
-		# 24 pixels a tile, so a 48-pixel skylight fills its two-by-two tiles (it was drawn at the old half size).
-		n.draw_texture_rect(tex,Rect2(x*16,y*16-16,tex.get_width()*16.0/24.0,tex.get_height()*16.0/24.0),false)
-		return
-	var r:=Rect2(x*16+2,y*16-16+2,28,28)
-	n.draw_rect(r.grow(1),Color("2f3b4a"))
-	n.draw_rect(r,Color("86bfc4"))
-	n.draw_rect(Rect2(r.position,Vector2(28,8)),Color("a9d8d6"))
-	n.draw_rect(Rect2(r.position+Vector2(4,18),Vector2(20,6)),Color("e9c98a"))
-	n.draw_rect(Rect2(r.position+Vector2(13,0),Vector2(2,28)),Color("4a596b"))
-	n.draw_rect(Rect2(r.position+Vector2(0,13),Vector2(28,2)),Color("4a596b"))
-	n.draw_rect(r,Color("5b6b7e"),false,1.0)
+	n.draw_texture_rect(SKYLIGHT, Rect2(x * 16, y * 16 - 16, 32, 32), false)
+
 func tile(n: Node2D, material: int,x: int,y: int) -> void:
 	var t: float = materials[material].get_width() / 2.0      # a material picture is 2x2 tiles, at any pixels per tile
 	n.draw_texture_rect_region(materials[material],Rect2(x*16,y*16,16,16),Rect2((x%2)*t,(y%2)*t,t,t))

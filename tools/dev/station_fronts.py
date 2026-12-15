@@ -139,15 +139,6 @@ def conduit(a, l, r, t, p, bands=26):
         bev(a, x - 2, t - 2, x + 3, t + 7, NAVY, 5, 1)
 
 
-def pier(a, x, t, b, p=PC, trim=NAVY):
-    bev(a, x - 11, t, x + 11, b, trim, 4, 4)
-    bev(a, x - 9, t + 3, x + 8, b - 12, p, 7, 4)
-    bev(a, x - 12, b - 16, x + 11, b, trim, 4, 2)
-    a.box(x - 8, b - 11, x + 7, b - 9, p[6])
-    strip(a, x - 4, t + 11, x + 4, t + 17, GOLD)
-    slit(a, x - 6, b - 33, x + 5, b - 20)
-
-
 def panels(a, l, t, r, b, p=CREAM, sz=24, dpt=22):
     a.box(l, t, r, b, NAVY[1])
     for y in range(t, b, dpt):
@@ -172,24 +163,6 @@ TILE = ramp(
 COPPER = ramp(
     "251932 3b2736 572f34 773b3b 994f39 b9613b cf783e e4944c f4b366 ffd68e fff4c4"
 )
-ROOFS = {
-    "library": INKED,
-    "weaver": BERRY,
-    "common": GREEN,
-    "mess": RED,
-    "aptA": SAGE,
-    "aptB": COPPER,
-    "aptDoc": GLASS,
-    "aptSec": INKED,
-    "aptEmpty": GREEN,
-    "aptMoog": PLUM,
-    "armoury": TILE,
-    "furn": COPPER,
-    "bram": GOLD,
-    "bar": PLUM,
-    "fab": COPPER,
-    "medbay": GREEN,
-}
 
 
 def mixed(base, colour, tint):
@@ -199,91 +172,7 @@ def mixed(base, colour, tint):
     ]
 
 
-# Blue shadows remain in all the local enamels. The shop fronts get
-# the full pigment. Service decks are further from the concourse lights.
 HULL = mixed(NAVY, TILE, 15)
-DECK = {
-    name: mixed(HULL, p, 53 if name in ("bram", "fab", "furn", "mess", "aptB") else 69)
-    for name, p in ROOFS.items()
-}
-
-
-def plate(a, x, y, w, tone, k, public):
-    # A split maintenance hatch every other course. Pair adjacent short
-    # rows into broad flush plates, leaving a single dark expansion seam.
-    bottom = y + 23
-    end = x + w - 1
-    a.box(x, y, end, bottom, tone[k])
-    if (y // 24) % 2 == 0:
-        a.line(x, y, end, y, tone[k - 2])
-        a.line(x + 1, y + 1, end - 1, y + 1, tone[k + 1])
-        a.line(x + 3, y + 1, x + min(w - 4, 16), y + 1, tone[k + 2])
-    else:
-        a.line(x + 1, bottom, end, bottom, tone[k - 1])
-    a.line(x, y, x, bottom, tone[k - 2])
-    a.line(x + 1, y + 2, x + 1, bottom - 1, tone[k + 1])
-    a.line(end, y + 1, end, bottom - 1, tone[k - 1])
-    for u in (x + 4, end - 4):
-        t = y + (4 if (y // 24) % 2 == 0 else 18)
-        a.line(u, t, u + 1, t, tone[2])
-        a.dot(u, t + 1, tone[k + 1])
-    if a.r.random() < (0.095 if public else 0.065):
-        slit(a, x + 6, y + 6, end - 6, y + 17)
-    elif w > 29 and a.r.random() < 0.13:
-        x0 = x + 7
-        a.line(x0, y + 12, x0 + 10, y + 12, tone[k - 1], 2)
-        a.line(x0, y + 10, x0 + 7, y + 10, tone[k + 1])
-        a.line(x0 + 5, y + 15, x0 + 14, y + 15, tone[k + 1])
-        a.line(x0 + 16, y + 15, x0 + 18, y + 15, tone[k + 1])
-    for _ in range(a.r.randrange(2, 6)):
-        v = a.r.randint(y + 3, y + 20)
-        u = a.r.randint(x + 3, end - 6)
-        a.line(u, v, u + a.r.randrange(1, 4), v, tone[k + a.r.choice((-1, 1))])
-
-
-def seam(a, zones):
-    # A continuous folded metal rail tracks the tile steps around each
-    # pressure block. All four sides are inset into their owner's roof.
-    for (x, y), name in zones.items():
-        l = x * 24
-        t = y * 24 - 24
-        r = l + 23
-        b = t + 23
-        for dx, dy in [(0, -1), (1, 0), (0, 1), (-1, 0)]:
-            if zones.get((x + dx, y + dy)) == name:
-                continue
-            if dx == -1 or dy == -1:
-                p = [
-                    NAVY[1],
-                    NAVY[3],
-                    DECK[name][8],
-                    DECK[name][6],
-                    DECK[name][5],
-                    NAVY[2],
-                ]
-            else:
-                p = [
-                    NAVY[1],
-                    NAVY[2],
-                    DECK[name][4],
-                    DECK[name][5],
-                    DECK[name][7],
-                    NAVY[2],
-                ]
-            for i, c in enumerate(p):
-                if dx:
-                    u = l + i if dx < 0 else r - i
-                    a.line(u, t, u, b, c)
-                else:
-                    v = t + i if dy < 0 else b - i
-                    a.line(l, v, r, v, c)
-            if (x + y) % 4 == 1:
-                if dx:
-                    u = l if dx < 0 else r - 5
-                    bev(a, u, t + 8, u + 5, t + 15, NAVY, 5, 1, 0)
-                else:
-                    v = t if dy < 0 else b - 5
-                    bev(a, l + 8, v, l + 15, v + 5, NAVY, 5, 1, 0)
 
 
 def rim(a):
@@ -523,6 +412,7 @@ def pressure_walls(rows, cuts):
     """Work from the actual edge runs. The back lip alone can cover a
     traveller on a tile north of the roof. Never cover the door approach."""
     from station_layout import PLANS, cells
+    from dev import wall_panels
 
     zones = {cell: name for name in PLANS for cell in cells(name)}
     tw, th = len(rows[0]), len(rows)
@@ -545,25 +435,17 @@ def pressure_walls(rows, cuts):
                 yield start * 24, x * 24 - 1
                 start = None
 
-    # A single continuous deck behind the fronts. Vary the widths of
-    # inspection plates but keep all the expansion joints on a grid.
+    # Each wing is an Aseprite drawing in its own right, backed by a
+    # continuous dark shell. Put the overhanging portion in the cap mask.
     for y in range(1, th):
         t = y * 24 - 24
         for l, r in spans(y, solid):
             a.box(l, t, r, t + 47, NAVY[1])
             x = l
             while x <= r:
-                w = min(r - x + 1, 48 if x % 48 == 0 else 24)
-                name = zones.get((x // 24, y), "")
-                if w == 48 and zones.get((x // 24 + 1, y), "") != name:
-                    w = 24
-                tone = DECK.get(name, HULL)
-                k = 4 if name else 3
-                # Keep the two halves of large plates at the same light level.
-                if (19 * (x // 48) + 31 * (t // 48)) % 13 < 2:
-                    k += 1
-                plate(a, x, t, w, tone, k, bool(name))
-                x += w
+                w = 2 if x % 48 == 0 and x + 47 <= r else 1
+                wall_panels.plate(a.im, x, t, w, "port", paired=False)
+                x += w * 24
             for x in (l, r - 5):
                 a.box(x, t, x + 5, t + 23, NAVY[1])
                 a.line(x + 1, t, x + 1, t + 23, NAVY[6])
@@ -573,7 +455,6 @@ def pressure_walls(rows, cuts):
             bev(a, l, t, r, t + 9, NAVY, 5, 2)
             for x in range(l + 10, r - 30, 96):
                 strip(a, x, t + 3, x + 20, t + 6, ICE)
-    seam(a, zones)
     # Continuous three-course faces along the hull. The line can step
     # without gaps, including where a long wall turns into a short wing.
     for y in range(1, th - 1):
@@ -592,40 +473,9 @@ def pressure_walls(rows, cuts):
             if rows[y + 1][l // 24] == "~":
                 for x in range(l, r + 1, 24):
                     for v in range(t, b, 24):
-                        plate(a, x, v, 24, HULL, 3, False)
+                        wall_panels.plate(a.im, x, v, 1, "port", paired=False)
                 continue
-            if dz == 1:
-                bev(a, l, t, r, b, NAVY, 5, 3)
-                continue
-            x = l
-            while x <= r:
-                w = min(r - x + 1, 48)
-                tone = DECK.get(zones.get((x // 24, y), ""), PC)
-                bev(a, x, t + 8, x + w - 1, b - 7, tone, a.r.choice([6, 7, 7, 7]), 3)
-                if w >= 40:
-                    if (x // 48 + y) % 4 == 0:
-                        slit(a, x + 8, t + 20, x + w - 8, t + 33)
-                        strip(a, x + 9, t + 38, x + w - 9, t + 42, ICE)
-                    else:
-                        a.line(x + 6, b - 17, x + 14, b - 17, PC[5])
-                        a.line(x + 6, b - 16, x + 14, b - 16, PC[8])
-                        a.line(x + 9, b - 20, x + 14, b - 20, PC[5])
-                x += w
-            bev(a, l, t, r, t + 10, NAVY, 5, 2)
-            a.line(l + 2, t + 9, r - 2, t + 9, GOLD[7])
-            bev(a, l, b - 10, r, b, INKED, 4, 2)
-            a.line(l + 2, b - 8, r - 3, b - 8, NAVY[6])
-            if run >= 4:
-                for x in range(l + 11, r - 9, 144):
-                    bev(a, x - 9, t - 8, x + 9, b, INKED, 4, 4)
-                    bev(a, x - 7, t - 3, x + 7, b - 13, PC, 7, 3)
-                    strip(a, x - 3, t + 7, x + 3, t + 14, AMBER)
-                    slit(a, x - 5, b - 26, x + 5, b - 14)
-                    if x + 134 < r:
-                        conduit(a, x + 22, x + 111, t - 16, NAVY, 37)
-            for x in [l, r - 4]:
-                a.box(x, t, x + 4, b, NAVY[2])
-                a.line(x + 1, t + 3, x + 1, b - 4, NAVY[6])
+            wall_panels.face(a.im, l, b + 1, run, dz, "port")
     rim(a)
     pressure_glass(a)
     # The Aseprite decks and moving entrances use the same final palette.

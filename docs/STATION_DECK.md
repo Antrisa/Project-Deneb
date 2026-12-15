@@ -27,6 +27,12 @@ The 13 inset decks are Agri, East, Spaceport, Survey, Engineering, the hotel, sh
 * In East the eight residence doors open south. Each bathhouse door has its own return point. Keep the two exits in the same order as their outside entrances.
 * The restored shipwright’s suite contains a workbench, logbooks and hull plans. Its lock follows the Forgemaster’s gantry repair. The hotel keeps its two guest building zones and its original east wing unlock.
 
+## Pressure walls
+
+Export the [wall drawings](../artwork/README.md#pressure-walls) before rebuilding. Both the concourse and the other public decks use `tools/dev/wall_panels.py` to fit courses between the returns. `Deck.finish` picks the materials for the room. Large hatches need two complete roof rows clear of the bulkhead, rail and moving door. For a new deck, reserve that space in `Deck.repack` before letting the renderer choose a hatch.
+
+The walk grid supplies the wall edges. Keep it connected when joining floors at different levels. A small island of wall behind a chair or an equipment cabinet will still catch a player. The surface test checks the whole set of public decks for these stubs.
+
 ## Paving
 
 Export the [surface drawings](../artwork/README.md#moon-base-surfaces) before rebuilding. Each new floor material repeats at a pitch of 192 native pixels. `tools/bake_floor.py` registers the fields to the same origin, including where the bake splits a large deck into strips. The borders follow the neighbouring tiles. Carpeting, grates and the main walking surfaces each have a distinct seam.
@@ -51,7 +57,7 @@ The station is a four-direction grid. `scripts/deck_walk.gd` builds a candidate 
 
 Run `python tests/check_station_surfaces.py` and `python tests/check_terrain_tiles.py`. Under Godot, run each of the following with `godot --headless --script res://tests/NAME.gd` in a test profile.
 
-* `python tests/coop/run_pair.py station --godot godot` takes both players through each public entrance with the other watching. It checks for the lunar surface on both sides of the door, the eight frames in the hotel water loop and the status lights, including the second apartment. Seeing another player leave moves the sliding panels without changing the observer's collision.
+* `python tests/coop/run_pair.py station --godot godot` takes both players through each public entrance with the other watching. It checks for the lunar surface on both sides of the door, the eight frames in the hotel water loop and the status lights, including the second apartment. Seeing another player leave moves the sliding panels without changing the observer's collision. Both players also cross the aisles at Survey, the laundry, the East garden and Engineering stores in opposite directions.
 * `station_porch_test` walks the shortcuts and East pools. It checks moving shutters, mouse targets, keyboard prompts, locks and return points for all 48 public doors.
 * `station_refit_test` loads an older layout with stocked storage, a running furnace and a hive. It checks the old locks, protects multi-tile transfers and reloads the result. It also loads version 1 with an active machine behind a side door.
 * `deck_access_test` checks the closed rooms, applies repairs and walks the connected floor using the player footprint. It checks interaction targets and sits down and stands up at every public seat.

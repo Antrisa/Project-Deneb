@@ -1,8 +1,8 @@
-"""Roof pieces drawn as lit shapes (Zachary, 24 Nov: the code redraws were "low quality and not detailed or shaded").
-Every shape writes a surface normal, a height and a colour ramp per pixel; one light from the upper left then picks
-each pixel's tone, casts shadows across lower surfaces, adds a shine on metal and glass, and the outline goes on last.
-That gives every bolt, leaf and pipe bend its own light and dark side instead of flat fills.
-    python3 tools/dev/prop_art/lit_props.py art/lunar     -> the 11 roof_*.png pieces"""
+"""Legacy roof-lighting studies and utilities for other prop studies.
+
+Use a scratch directory for comparisons. Production roof fittings are in
+artwork/station/walls/fittings.aseprite. Export with tools/dev/aseprite/export_walls.lua.
+"""
 import sys, os, math
 import numpy as np
 from PIL import Image

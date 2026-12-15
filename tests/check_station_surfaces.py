@@ -7,11 +7,13 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage as ndi
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art" / "lunar"
 sys.path.insert(0, str(ROOT / "tools"))
 import station_edges as edges
+from dev import wall_panels
 
 
 def table(key):
@@ -74,11 +76,27 @@ for key in ("agri", "east", "west", "bathhouse"):
             assert floor[y, x] == "Y"
             assert blocks[y, x, 1:15].min() == 0 and blocks[y, x, 1:15].max() == 255
 
+# Sills, jambs and plates must fill the course at every height and
+# width. A hole would show the lunar surface inside the pressure hull.
+finishes = "port quarters copper works garden pools salon survey cafe sanctum".split()
+for finish in finishes:
+    assert wall_panels.sheet(finish).getchannel("A").getextrema() == (255, 255)
+    for width in range(1, 22):
+        run = Image.new("RGBA", (t * width, t * 6))
+        for base, rise in [(3, 3), (5, 2), (6, 1)]:
+            wall_panels.face(run, 0, t * base, width, rise, finish)
+        assert run.getchannel("A").getextrema() == (255, 255), (finish, width)
+
 porches = set()
 decks = set(table("INSET_DECKS")) | {"main"}
 outside = 0
 for key in decks:
     cells = np.array([list(row) for row in maps[key]["floor"]])
+    # Stray columns left after merging two rooms can sit behind
+    # furniture. Reject disconnected stubs in the actual walk grid.
+    walls, _ = ndi.label(np.isin(cells, list("#Wwz")))
+    sizes = np.bincount(walls.ravel())[1:]
+    assert np.all(sizes >= 5), (key, "orphaned wall", sizes[sizes < 5])
     with Image.open(ART / f"floor_{key}.png") as picture:
         check_paving(key, picture)
         centers = np.asarray(picture.getchannel("A"))[t // 2 :: t, t // 2 :: t]

@@ -105,3 +105,15 @@ Use `--script-param name=impacts` before `--script` to export just one drawing. 
 * In the hotel, the [lounge rug](station/surfaces/tapestry.aseprite) and [crescent pool](station/surfaces/basin.aseprite) are static. The [water](station/surfaces/jet.aseprite) has eight 100 ms frames. Keep the spillways registered to the pool's centre. Godot plays the horizontal strip over the floor.
 
 Rebuild the [station decks](../docs/STATION_DECK.md#drawing-and-rebuilding) to see changes to the static drawings in the game. During the bake they receive the same colour treatment as the walls. The animated water loads directly.
+
+## Pressure walls
+
+Open [casing](station/walls/casing.aseprite) in Aseprite. Its ten tagged frames share three wall heights (72, 48 and 24 pixels) above a pair of 24-pixel roof courses. The 12-pixel pieces close the two ends of each run. Keep the base of each course aligned across all columns. The wall bake draws at native size from the PNGs beside the source file.
+
+The eleven tagged frames in [fittings](station/walls/fittings.aseprite) share a top left origin. Use the original crop for each part. Keep a skylight within 48 × 48 pixels, including reflections and mounting feet.
+
+```sh
+aseprite --batch --noinapp --script tools/dev/aseprite/export_walls.lua
+```
+
+Rebuild the [pressure walls](../docs/STATION_DECK.md#pressure-walls) after changing the casing. Godot loads the individual fittings directly.
