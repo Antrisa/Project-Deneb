@@ -2717,8 +2717,9 @@ SCHEDULES_RAW = {
     "Freya": [("06:00", "bay", 9, 12, 26, "u", "work"), ("11:00", "bay", 23, 19, 26, "u", "work"), ("12:30", "main", 140, 70, 26, "d", "eat"),
               ("13:30", "bay", 23, 19, 26, "u", "work"), ("16:30", "eng", 75, 19, 26, "u", "work"), ("17:30", "main", 140, 70, 26, "d", "eat"),
               ("19:15", *HOME_SPOTS["Freya at the bar"], 26, "u", "idle"), ("21:30", *HOME_SPOTS["Freya"], 26, "d", "idle")],
-    "Job": [("06:30", "mine", 55, 22, 26, "u", "work"), ("12:00", "main", 120, 70, 26, "d", "eat"), ("13:30", "mine", 55, 22, 26, "u", "work"),
-            ("17:15", "main", 120, 70, 26, "d", "eat"), ("19:15", *HOME_SPOTS["Job at the bar"], 26, "u", "idle"), ("22:00", *HOME_SPOTS["Job"], 26, "d", "idle")],
+    # A packed lunch at the mine bench keeps the round trip to the mess for supper.
+    "Job": [("06:30", "mine", 55, 22, 26, "u", "work"), ("12:00", "mine", 56, 29, 26, "d", "eat"), ("12:45", "mine", 55, 22, 26, "u", "work"),
+            ("17:45", "main", 120, 70, 26, "d", "eat"), ("19:15", *HOME_SPOTS["Job at the bar"], 26, "u", "idle"), ("22:00", *HOME_SPOTS["Job"], 26, "d", "idle")],
     "Zaas": [("07:00", "mine", 9, 40, 26, "u", "work"), ("12:15", "main", 126, 75, 26, "d", "eat"), ("13:45", "mine", 9, 40, 26, "u", "work"),
              ("17:05", "main", 126, 75, 26, "d", "eat"), ("19:15", "lounge", 37, 9, 26, "u", "idle"), ("23:00", *HOME_SPOTS["Zaas"], 26, "d", "idle")],
     "Tar'Besh": [("06:00", "museum", 55, 28, 26, "u", "work"), ("17:35", "main", 131, 75, 26, "d", "eat"), ("19:15", "lounge", 24, 14, 26, "u", "idle"),
@@ -3005,9 +3006,8 @@ SCHEDULE_DAYS_RAW = {
     # at the hot springs; once the Leviathan is dead and the lake is open, Sunday is fishing at the old camp.
     "Job": [
         {"when": {"days": [0, 1, 2, 3, 4]}, "stops": [
-            ("06:30", "mine", 55, 22, 26, "u", "work", "mine"), ("12:00", "main", 120, 70, 26, "d", "eat", "eat"),
-            ("13:30", "mine", 55, 22, 26, "u", "work", "mine"), ("15:45", "eng", 43, 64, 26, "d", "idle", "rest"),
-            ("17:15", "main", 120, 70, 26, "d", "eat", "eat"), ("19:15", *HOME_SPOTS["Job at the bar"], 26, "u", "idle", "drink"),
+            ("06:30", "mine", 55, 22, 26, "u", "work", "mine"), ("12:00", "mine", 56, 29, 26, "d", "eat", "eat"),
+            ("12:45", "mine", 55, 22, 26, "u", "work", "mine"), ("17:45", "main", 120, 70, 26, "d", "eat", "eat"), ("19:15", *HOME_SPOTS["Job at the bar"], 26, "u", "idle", "drink"),
             ("22:00", *HOME_SPOTS["Job"], 26, "d", "idle", "rest")]},
         {"when": {"days": [5]}, "stops": [
             ("09:00", "main", 120, 70, 26, "d", "eat", "eat"), ("10:30", "bram", 5, 6, 26, "r", "idle", "rest"),

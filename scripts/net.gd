@@ -100,7 +100,8 @@ var _last_values := {}           # VALUES as last sent or received: name -> its 
 var _last_pos := Vector2.ZERO    # where your figure was at the last update (to tell whether you're walking)
 var _watching := false
 var _seated := false             # guest: playing on the host's station (after the reload), not still at the title
-var remote_floors := {}          # cavern floor -> {"key", "seed", "broken", "shaft_at", "dead"} from the other player
+var remote_floors := {}          # last shared roll and changes on each visited floor
+var _peer_floor := 0             # reliable arrival/departure, independent of motion packets
 
 
 func _ready() -> void:
@@ -288,6 +289,7 @@ func _guest_gone(id: int) -> void:
 		world.coop_saved[ps.uuid] = ps.to_dict()
 	world.remove_player(id)
 	ready_peers.erase(id)
+	reset_floors()
 	if coop_run:
 		world._toast("You fly on alone.")
 	_drop_run()
@@ -421,6 +423,9 @@ func _ready_now(look: Dictionary) -> void:
 	print("[coop] guest %d is in" % id)
 	_set_look(id, look)
 	_day_so_far.rpc_id(id, world.static_node_hits(), world.static_enemy_hp())
+	# A guest can join while the host is already on a solo floor.
+	if world.cav_floors.has(world.me.cav_floor):
+		floor_changed(world.cav_floors[world.me.cav_floor])
 	world._toast("Your co-op partner has arrived.")
 
 
@@ -642,15 +647,51 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 
 # ---------------------------------------------------------------- cavern floors
 
+# A session has one host and one guest. Both know the guest ID even
+# before the first floor packet. The pair gets a fresh set each morning.
+func expedition_seed(n: int) -> int:
+	var guest_id: int = multiplayer.get_unique_id() if is_guest() else int(ready_peers.keys()[0])
+	var previous: Dictionary = remote_floors.get(n, {})
+	return hash([guest_id, int(world.day), n, int(previous.get("seed", -1))])
+
+
+func expedition_layout(n: int, layouts: Array) -> String:
+	# Shuffle once per band without consuming the gameplay RNG. Going down
+	# adjacent floors never repeats a map, even when players arrived separately.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = expedition_seed(0) ^ hash(layouts[0])
+	var order := layouts.duplicate()
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	# Keep odd/even floors distinct on return trips. Stepping out together
+	# and coming back changes both the layout and the contents.
+	var last := order.find(remote_floors.get(n, {}).get("key", ""))
+	var index := n if last < 0 else last + 2
+	return str(order[index % order.size()])
+
+
 # The other player's floor n, if they're on it now ({} if not): its map and seed, so this game makes the same floor.
 func partner_floor(n: int) -> Dictionary:
-	if not together() or not remote_floors.has(n):
-		return {}
-	for id in world.players:
-		var ps = world.players[id]
-		if ps != world.me and int(ps.remote_cav) == n:
-			return remote_floors[n]
-	return {}
+	return remote_floors.get(n, {}) if together() and _peer_floor == n else {}
+
+
+func reset_floors() -> void:
+	remote_floors.clear()
+	_peer_floor = 0
+
+
+func leave_floor(n: int) -> void:
+	if together():
+		_left_floor.rpc(n)
+
+
+@rpc("any_peer", "reliable")
+func _left_floor(n: int) -> void:
+	if n == _peer_floor:
+		_peer_floor = 0
 
 
 func floor_changed(rec: Dictionary) -> void:
@@ -667,6 +708,17 @@ func floor_changed(rec: Dictionary) -> void:
 @rpc("any_peer", "reliable")
 func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vector2i, dead: Array, hits: Dictionary) -> void:
 	var info := {"key": key, "seed": floor_seed, "broken": broken, "shaft_at": shaft_at, "dead": dead, "hits": hits}
+	_peer_floor = n
+	var local: Dictionary = world.cav_floors.get(n, {})
+	if not local.is_empty() and (local.seed != floor_seed or local.key != key):
+		# Crossing on the ladder as a floor empties, or joining an existing
+		# solo floor. Never apply one layout's changes to the other layout.
+		if is_host():
+			floor_changed(local)
+			return
+		remote_floors[n] = info
+		world._enter_cavern(n)
+		return
 	remote_floors[n] = info
 	world.apply_partner_floor(n, info)
 

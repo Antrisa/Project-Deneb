@@ -800,12 +800,12 @@ func _move_player(delta: float) -> void:
 	var speed: float = base * speed_mult * trail_mult * gear_mult
 	var step: Vector2 = dir * speed * delta
 	var next_x: Vector2 = position + Vector2(step.x, 0)
-	if not _blocked(next_x, faces):
+	if not _blocked(next_x, faces, step.x != 0.0):
 		position = next_x
 	else:
 		dir.x = 0.0
 	var next_y: Vector2 = position + Vector2(0, step.y)
-	if not _blocked(next_y, faces):
+	if not _blocked(next_y, faces, step.y != 0.0):
 		position = next_y
 	else:
 		dir.y = 0.0
@@ -901,10 +901,12 @@ func _refresh_body_pose() -> void:
 
 # faces: also keep off the tile in front of a wall below you, where the wall's picture is drawn (it
 # stands a tile tall above its own tile), so you don't walk on top of the walls on a room's south side.
-func _blocked(p: Vector2, faces: bool = true) -> bool:
+func _blocked(p: Vector2, faces: bool = true, moving: bool = false) -> bool:
 	for off in [Vector2(-5, -6), Vector2(5, -6), Vector2(-5, 0), Vector2(5, 0)]:
 		var corner: Vector2 = p + off
 		if world.solid_at(corner):
+			if moving and world.has_method("touched_barrier"):
+				world.touched_barrier(corner)
 			return true
 		if faces and world.has_method("wall_face_at") and world.wall_face_at(corner):
 			return true

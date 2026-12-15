@@ -324,7 +324,11 @@ var repairs_said_day := -1
 var mail_waiting: Array = []       # letters in the box you haven't read yet, oldest first
 var mail_days: Dictionary = {}     # every letter that has come: id -> the day it came, in the order they came
 var mail_due: Dictionary = {}      # letters on their way: id -> the morning they come
-var caverns_open := false          # Vzz'ket has talked you through the caverns and opened the gate (after his letter)
+var mine_access := preload("res://scripts/mine_access.gd").new()
+var caverns_open := false:
+	set(value):
+		caverns_open = value
+		mine_access.refresh(value)  # includes the partner's clearance and existing saves
 var shipping: Dictionary = {}      # the shipping crate on your front porch: item -> how many; Bram empties it overnight
 var museum_gifts: Dictionary = {}  # museum case (index into MapData.MUSEUM_SLOTS, as a string) -> relic item id
 var ana_found_day := -1            # the day you pulled Ana out of her ship (the Wave 2 arrival counts from it)
@@ -2122,6 +2126,11 @@ func wall_at(p: Vector2) -> bool:
 	return MapData.SOLID_FLOOR.contains(frow[tx])
 
 
+func touched_barrier(corner: Vector2) -> void:
+	if current_area == "mine":
+		mine_access.touch(self, mine_access.restriction(self, Vector2i((corner / TILE).floor())))
+
+
 func solid_at(p: Vector2) -> bool:
 	if family_props.blocks(current_area, Vector2i((p / TILE).floor())):
 		return true
@@ -2134,6 +2143,10 @@ func solid_at(p: Vector2) -> bool:
 	var frow: String = floor_rows[ty]
 	if tx < 0 or tx >= frow.length():
 		return true
+	if current_area == "mine":
+		var cell := Vector2i(tx, ty)
+		if cell == mine_access.LUNCH_SEAT or mine_access.restriction(self, cell) != "":
+			return true
 	if current_area == "tidelight" and Wellspring.GATE.has_point(Vector2i(tx, ty)) and not _flag(Wellspring.OPEN):
 		return true
 	if moogli_art.blocks(current_area, Vector2i(tx, ty)):
@@ -2292,6 +2305,8 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	field_book.refresh(self)
 	if area_name in ["mine", "eng"]:
 		soundings.refresh_marks(self)
+	if area_name == "mine":
+		tile = mine_access.arrival(self, tile)
 	player.position = _feet(tile)
 	# (the mess hall's old window strip above the map went with its rebuild, 24 Nov: its windows are in the wall now)
 	player.set_limits(map_pixel_size(), 0)
@@ -2565,6 +2580,10 @@ func _spawn_things() -> void:
 			"kind": item[0], "name": item[1], "hint": item[2], "area": item[3],
 			"pos": Vector2(float(pos[0]), float(pos[1])), "radius": float(item[5]), "who": "",
 		})
+		if item[0] == "cav_gate":
+			mine_access.target = things.back()
+			mine_access.target.bounds = Rect2(2 * TILE, 24 * TILE, 4 * TILE, 4 * TILE)
+			mine_access.refresh(caverns_open)
 
 	# The hotel kitchen's pantry shelves (29 Nov): with the cold store, the pantry the guests' lunch is cooked from
 	# (scripts/hotel.gd PANTRY). The map has the shelves but no thing for them.
@@ -3325,6 +3344,11 @@ func _npc_walkable(area_name: String, t: Vector2i, goal_set: Dictionary) -> bool
 	if t.x < 0 or t.x >= frow.length():
 		return false
 	var fch: String = frow[t.x]
+	if area_name == "mine":
+		if not caverns_open and mine_access.FENCE.has_point(t):
+			return false
+		if t == mine_access.LUNCH_SEAT and not goal_set.has(t):
+			return false
 	if MapData.SOLID_FLOOR.contains(fch) or _log_blocks(area_name, t):
 		return false
 	# Residents only get into a bed to sleep in it, never to cut across it.
@@ -3944,6 +3968,9 @@ func _interact(t: Dictionary) -> void:
 	elif kind == "inspect":
 		_say(t["name"], [_inspection(t["name"])])
 	elif kind == "seat":
+		if current_area == "mine" and t.name == "Bench" and blocked["mine"].has(mine_access.LUNCH_SEAT):
+			_toast("Job is having lunch")
+			return
 		if not _activity_near(t.pos,18.0,[]).is_empty():
 			_toast("Someone is using that seat")
 			return
@@ -4183,10 +4210,13 @@ func _talk(who: String) -> void:
 		_tikka_repair()
 	elif who == "Job" and (job_quest <= 2 or job_quest == 4):
 		_job_quest_talk()
-	elif who == "Vzz'ket" and job_quest == 3:
+	elif who == "Vzz'ket" and job_quest >= 3 and weapon == "":
 		_vzzket_weapon()
 	elif who == "Vzz'ket" and job_quest >= 5 and not caverns_open:
-		_cavern_gate()
+		if mine_access.at_post(self):
+			_cavern_gate()
+		else:
+			_say("Vzz'ket", ["Meet me at the barricade when I'm back on duty."])
 	elif who == "Sara" and repairs_said_day != day and _repair_to_mention() != "":
 		_sara_repairs(_repair_to_mention())
 	elif who == "Rusk" and _rusk_cask_talk():
@@ -8931,6 +8961,10 @@ func _vzzket_gesture(action: String) -> void:
 
 func _vzzket_weapon() -> void:
 	_vzzket_gesture("show_choices")
+	if job_quest > 3:
+		_say("Vzz'ket", ["Your partner already came by. I put a set aside for you too. Which one?"],
+				Callable(self, "_choose_weapon").bind("spear"), "Spear", Callable(self, "_choose_weapon").bind("sword"), "Sword")
+		return
 	_say("Vzz'ket", [
 		"[angry] Job wants the north tunnels opened. Bugs and rock lizards. Small, but they bite. You will not go unarmed.",
 		"These are old Zaa'sh arms. The spear stabs, far and narrow. The sword swings, near and wide. Choose.",
@@ -8941,9 +8975,12 @@ func _choose_weapon(kind: String) -> void:
 	_vzzket_gesture("lend_spear" if kind == "spear" else "lend_sword")
 	weapon = kind
 	_give(kind, 1)
-	job_quest = 4
+	job_quest = maxi(4, job_quest)
 	sfx("tool_upgrade")
 	_toast("Got: Zaa'sh %s" % kind)
+	if job_quest >= 5:
+		_say("Vzz'ket", ["The north tunnels are clear. Keep this close in the dark."])
+		return
 	_say("Vzz'ket", ["[sad] It was my clutch-brother's. Bring it back clean.",
 			"The way up is at the top of the main dig. Clear out six of them, then tell Job.",
 			"(Select it on your hotbar and press Space or click to swing. A ration pack from Jasper mends you.)"])
@@ -10868,17 +10905,9 @@ func _process(delta: float) -> void:
 				# walking out of the festival: Stardew asks first, and leaving ends it
 				_step_off_pad(tile)
 				_festival_leave_ask(Callable(self, "_go_to").bind(dest_area, Vector2i(int(dest[1]), int(dest[2]))))
-			elif dest_area == "tunnels" and weapon == "":
-				# Not without a weapon: step back down.
-				player.position += Vector2(0, 24)
-				_toast("Job: \"Not up there bare-handed, cher. See Vzz'ket first.\"")
-				sfx("deny")
-			elif dest_area == "lake" and not _sea_open():
-				# The old flooded stair stays sealed until the Harbinger's blast opens the sea (24 Nov; it was the
-				# Leviathan before): step back up.
-				player.position += Vector2(0, -24)
-				_toast("Sealed: the old stair to the flooded galleries. Rock and old water behind it. Something has to break first.")
-				sfx("deny")
+			elif current_area == "mine" and mine_access.restriction(self, tile) != "":
+				# Also handle a legacy save already on the pad. Never push the player.
+				mine_access.touch(self, mine_access.restriction(self, tile))
 			else:
 				_go_to(dest_area, Vector2i(int(dest[1]), int(dest[2])))
 		_check_bed()
@@ -12636,6 +12665,8 @@ func _spawn_concourse() -> void:
 # sprite for picking, independent of nudges, animation frames and the seat sort offset.
 func _spawn_fixture(p: Array, area_name: String, targets: Dictionary) -> void:
 	var sprite := _spawn_prop(p, area_name)
+	if area_name == "mine" and p[0] == "shaft_mouth":
+		mine_access.mount(self, sprite)
 	var w := int(p[3])
 	var bottom := int(p[2]) + int(p[4])
 	var anchor := Vector2(int(p[1]) * TILE + w * 8, bottom * TILE - 8)
@@ -15289,9 +15320,7 @@ func _radar_ping(below: int) -> void:
 		if not leviathan_slain:
 			_toast("S.A.R.A.: below you is the Leviathan. Something that big doesn't need a motion sensor.")
 		return
-	# the floor below is made from a seed chosen now (your partner's, if they're already down there)
-	var theirs: Dictionary = link.partner_floor(below) if link != null else {}
-	var next_seed: int = int(theirs["seed"]) if not theirs.is_empty() else (int(cav_next["seed"]) if int(cav_next.get("floor", -1)) == below else randi())
+	var next_seed := _floor_seed(below)
 	cav_next = {"floor": below, "seed": next_seed, "kinds": _cav_mob_kinds(below, next_seed)}
 	var counts := {}
 	for k in cav_next["kinds"]:
@@ -15307,7 +15336,10 @@ func _radar_ping(below: int) -> void:
 
 
 func _cavern_gate() -> void:
-	if job_quest < 5:
+	if not caverns_open and not mine_access.at_post(self):
+		mine_access.notice(self)
+		return
+	if not caverns_open and job_quest < 5:
 		_say("Vzz'ket", ["[angry] The caverns stay shut. Job wants the north tunnels cleared first.", "Clear them. Then we will see what you are."])
 		return
 	if not caverns_open:
@@ -15319,7 +15351,6 @@ func _cavern_gate() -> void:
 		else:
 			_vzzket_caverns_talk()
 		return
-	_vzzket_gesture("unbolt_gate")
 	if cav_lift > 0:
 		# Keep the deepest landing first. Earlier stops matter even after the
 		# sea opens, for the survey, the Harbinger and missed Navy caches.
@@ -15343,7 +15374,7 @@ func _cavern_gate() -> void:
 		answers.append("Stay here")
 		_say_choice("Cavern gate", ["Which landing?"], answers, _choose_landing.bind(stops), "", stops.size())
 	else:
-		_say("Cavern gate", ["Vzz'ket unbolts the barricade. A ladder drops away into the dark.", "Climb down into the Caverns?"],
+		_say("Cavern gate", ["Beyond the open gate, a ladder drops away into the dark.", "Climb down into the Caverns?"],
 				Callable(self, "_enter_cavern").bind(1), "Climb down")
 
 
@@ -15369,10 +15400,45 @@ func _vzzket_caverns_talk() -> void:
 
 
 func _open_caverns() -> void:
+	if mine_access.at_post(self):
+		_vzzket_gesture("unbolt_gate")
 	caverns_open = true
 	sfx("quest")
 	_toast("The Caverns are open")
 	_cavern_gate()
+
+
+# Roll the same expedition on both machines before the first pose packet
+# arrives. In solo games keep the radar's prediction and re-roll on return.
+func _floor_seed(n: int) -> int:
+	if link != null and link.together():
+		var occupied: Dictionary = link.partner_floor(n)
+		if not occupied.is_empty():
+			return int(occupied.seed)
+		return link.expedition_seed(n)
+	return int(cav_next.seed) if int(cav_next.get("floor", -1)) == n else randi()
+
+
+func _new_floor(n: int, layouts: Array, final_key: String, partner: Dictionary) -> void:
+	var rec := NO_FLOOR.duplicate(true)
+	rec.n = n
+	rec.seed = _floor_seed(n)
+	rec.key = final_key
+	if not partner.is_empty():
+		rec.key = str(partner.key)
+	elif not layouts.is_empty():
+		if link != null and link.together():
+			rec.key = link.expedition_layout(n, layouts)
+		else:
+			var keys := layouts.duplicate()
+			for other in cav_floors.values():
+				keys.erase(other.key)
+			if keys.size() > 1:
+				keys.erase(actor.last_cav_key)
+			rec.key = keys.pick_random()
+	if int(cav_next.get("floor", -1)) == n:
+		cav_next = {}
+	cav_floors[n] = rec
 
 
 func _enter_cavern(n: int) -> void:
@@ -15387,27 +15453,7 @@ func _enter_cavern(n: int) -> void:
 	var fresh: bool = not cav_floors.has(n)
 	var partner: Dictionary = link.partner_floor(n) if link != null else {}
 	if fresh:
-		var pick := "cav_45"
-		if not partner.is_empty():
-			pick = str(partner["key"])               # your co-op partner is on this floor: the same floor
-		elif n < last:
-			var keys: Array = (data["bands"][band] as Array).duplicate()
-			for other in cav_floors.values():              # a map can hold only one floor at a time
-				keys.erase(other["key"])
-			if keys.size() > 1:                            # never the same layout twice running
-				keys.erase(actor.last_cav_key)
-			pick = keys[randi() % keys.size()]
-		var rec := NO_FLOOR.duplicate(true)
-		rec["n"] = n
-		rec["key"] = pick
-		if not partner.is_empty():
-			rec["seed"] = int(partner["seed"])
-		elif int(cav_next.get("floor", -1)) == n and cav_next.has("seed"):
-			rec["seed"] = int(cav_next["seed"])       # the one the radar looked at
-			cav_next = {}
-		else:
-			rec["seed"] = randi()
-		cav_floors[n] = rec
+		_new_floor(n, data["bands"][band] if n < last else [], "cav_45", partner)
 	cav_floor = n
 	cav_floors[n]["who"].append(actor.id)
 	var key: String = cav_key
@@ -15445,7 +15491,7 @@ func _enter_cavern(n: int) -> void:
 		randomize()
 		if not partner.is_empty():
 			apply_partner_floor(n, partner)
-		elif link != null:
+		if link != null:
 			link.floor_changed(cav_floors[n])
 		_radar_ping(n + 1)
 	else:
@@ -15855,27 +15901,7 @@ func _enter_glare(n: int) -> void:
 	var fresh: bool = not cav_floors.has(n)
 	var partner: Dictionary = link.partner_floor(n) if link != null else {}
 	if fresh:
-		var pick: String = str(data["heart"])
-		if not partner.is_empty():
-			pick = str(partner["key"])               # your co-op partner is on this leg: the same leg
-		elif n < last:
-			var keys: Array = (data["bands"][band] as Array).duplicate()
-			for other in cav_floors.values():              # a map can hold only one leg at a time
-				keys.erase(other["key"])
-			if keys.size() > 1:                            # never the same layout twice running
-				keys.erase(actor.last_cav_key)
-			pick = keys[randi() % keys.size()]
-		var rec := NO_FLOOR.duplicate(true)
-		rec["n"] = n
-		rec["key"] = pick
-		if not partner.is_empty():
-			rec["seed"] = int(partner["seed"])
-		elif int(cav_next.get("floor", -1)) == n and cav_next.has("seed"):
-			rec["seed"] = int(cav_next["seed"])       # the one the radar looked at
-			cav_next = {}
-		else:
-			rec["seed"] = randi()
-		cav_floors[n] = rec
+		_new_floor(n, data["bands"][band] if n < last else [], str(data["heart"]), partner)
 	cav_floor = n
 	cav_floors[n]["who"].append(actor.id)
 	var key: String = cav_key
@@ -15905,7 +15931,7 @@ func _enter_glare(n: int) -> void:
 		randomize()
 		if not partner.is_empty():
 			apply_partner_floor(n, partner)
-		elif link != null:
+		if link != null:
 			link.floor_changed(cav_floors[n])
 		_radar_ping(n + 1)
 	else:
@@ -16177,6 +16203,8 @@ func _clear_cavern() -> void:
 	if not cav_floors.has(n):
 		return
 	var rec: Dictionary = cav_floors[n]
+	if link != null and actor == me:
+		link.leave_floor(n)
 	rec["who"].erase(actor.id)
 	if rec["who"].is_empty():
 		_drop_floor(rec)
@@ -16185,6 +16213,8 @@ func _clear_cavern() -> void:
 # Overnight: every floor goes, and nobody is in the caverns.
 func _clear_all_floors() -> void:
 	cutting = null
+	if link != null:
+		link.reset_floors()
 	for id in players:
 		players[id].cav_floor = 0
 	for n in cav_floors.keys():

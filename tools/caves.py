@@ -116,6 +116,7 @@ def build(g):
     for fy in (30.5, 34): N('locker', 63.5, fy, 'Miners\' lockers', 'look' if fy == 30.5 else None, 'Look')
     N('parts_rack', 57.5, 34.5, 'Tool crib', 'look', 'Look'); N('tool_cart', 52, 22.5, 'Tool cart', None)
     N('drinking_fountain', 60, 22.5, 'Water cooler', None); N('bench_s', 57, 29.5, 'Bench', 'seat', 'Sit')
+    m.obj[29][56] = ' '  # the left seat is Job's lunch stop
     N('hazard_sign', 64, 21.5, 'Sign: hard hats past this point', None)
     # the loading spot: ore bins, the hopper onto the belt, an analyzer, carts
     N('hopper', 61.5, 7.5, 'Ore hopper', 'look', 'Look')
@@ -132,11 +133,15 @@ def build(g):
     N('crystal_cluster', 6.5, 38, 'Crystal samples', 'inspect', 'Inspect'); N('crystal_cluster', 15.5, 38, 'Crystal samples', None)
     N('ore_analyzer', 15.5, 44, 'Survey analyzer', 'look', 'Look'); N('console', 9, 44.5, 'Survey console', 'look', 'Look')
     N('star_chart', 11, 36.5, 'Map of the deep caverns', 'look', 'Look'); N('storage_shelf', 5.5, 43, 'Sample shelves', None)
-    # the cavern gate: barricaded until the Caverns open
-    P('barricade', 2, 24, 'Barricade', None)
-    m.thing('cav_gate', 'Cavern gate', 'Go down into the Caverns', 4.5, 26, 40)
+    # Shaft at the west end of the tracks. The north and south rails and the
+    # open pit are fixed. The sliding fence across x=5 follows the story flag.
+    m.props.append(['shaft_mouth', 2, 22, 4, 7, 'Cavern gate'])
+    fill(m.obj, 2, 23, 5, 23, 'x')
+    fill(m.obj, 2, 28, 5, 28, 'x')
+    fill(m.obj, 2, 24, 3, 27, 'x')
+    m.thing('cav_gate', 'Cavern gate', 'Check the cavern gate', 5, 25.5, 26)
     N('work_light', 4, 22, 'Work light', None); N('work_light', 4, 31, 'Work light', None)
-    N('hazard_sign', 7.5, 22.5, 'Sign: caverns closed', None)
+    N('hazard_sign', 7.5, 22.5, 'Warning: open shaft', None)
     # the old flooded stair down to the underground lake: sealed (main.gd) until the Leviathan is dead
     N('hazard_sign', LAKE_STAIR[1] + 2.5, 45.5, 'Sign: flooded stair, sealed', None)
     N('work_light', LAKE_STAIR[0] - 2, 45, 'Work light', None)
@@ -146,12 +151,12 @@ def build(g):
     from residences import free_spot
     mat = N('prayer_mat', 6.5, 30.5, "Vzz'ket's bedroll", 'look', 'Look')
     N('brazier', 8.5, 30.5, 'Camp stove', 'look', 'Look'); N('footlocker', 6, 21.5, "Vzz'ket's kit chest", 'look', 'Look')
-    N('cargo', 3.5, 29.5, 'Ration crates', None)
+    N('cargo', 4, 29.5, 'Ration crates', None)
     # (23 Nov) the camp made up properly, for his 6 and 8: his hunting banner on one side of the gate and his spear
     # rack on the other. Stand-ins until the camp has its own art (Art Fix List: a lean-to, a fire pit, a sitting
     # log, the rack; there's no room for a seat by the stove until then)
     SIZES.setdefault('banner_pole', (1, 2, 1))
-    N('holy_banner', 2.5, 27.5, "Vzz'ket's hunting banner", 'look', 'Look')
+    N('holy_banner', 6.5, 29.5, "Vzz'ket's hunting banner", 'look', 'Look')
     P('banner_pole', 2, 21, 'Spear rack', 'look', 'Look')
     g.setdefault('HOME_SPOTS', {})["Vzz'ket"] = ('mine',) + free_spot(m, mat[0] + 1, mat[1] + .5, set(), set())
     # the conveyor from the hopper out to Engineering, painted into the floor along the loading spot's north side
