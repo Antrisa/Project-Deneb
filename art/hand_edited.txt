@@ -4626,3 +4626,20 @@ lunar/anim/test_rig.png
 lunar/anim/treadmill.png
 lunar/anim/wall_screen.png
 lunar/anim/washer.png
+
+# Aseprite inventory
+items/any_fish.png
+items/dust_carrot_juice.png
+items/ion_pepper_juice.png
+items/moon_leek_juice.png
+items/pickled_dust_carrot.png
+items/pickled_ion_pepper.png
+items/pickled_moon_leek.png
+items/pickled_sky_bean.png
+items/pickled_star_aubergine.png
+items/pickled_star_tomato.png
+items/pickled_void_onion.png
+items/sky_bean_juice.png
+items/star_aubergine_juice.png
+items/star_tomato_juice.png
+items/void_onion_juice.png

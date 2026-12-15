@@ -57,3 +57,17 @@ python tests/coop/run_pair.py wardrobe --godot godot
 ```
 
 The action tags play in chronological order for each facing. The exporter converts these to the row numbers in [player_poses.gd](../scripts/player_poses.gd). If the grip changes, check the corresponding palm and head offsets in that file. The game creates the moving aim sheet by drawing the brace pose over the selected legs. Keep the [two starter references](../docs/player_turnaround_24x48.png) independent of the exported fallback sheets.
+
+## Inventory
+
+Open a file in [inventory](inventory) in Aseprite. Each frame is an independent 24 × 24 icon. Its tag gives the numeric atlas slot and the item ID. Keep both parts intact when rearranging frames. Stack the background, shape, trim, details and lighting and keep the final pixels fully opaque or fully transparent. The game adds silver and gold stars in the lower left. Check the silhouette there as well as on a light background and a dark one.
+
+From the repository root the following exports three collections, rebuilds the Godot import cache and checks both inventories.
+
+```sh
+aseprite --batch --noinapp --script-param name=harvest,cellar,catch --script tools/dev/aseprite/export_inventory.lua
+godot --headless --import
+python tests/coop/run_pair.py inventory --godot godot
+```
+
+Omit the name parameter to rebuild every collection. A partial export preserves the other slots in `art/items.png`. Commit the source documents, the atlas, and the changed individual PNGs in `art/items/`. Keep new entries in sync with `scripts/item_data.gd` and `art/hand_edited.txt`. The aquarium also uses the fish icons, facing down and left, with the exception of the two front-facing crustaceans.

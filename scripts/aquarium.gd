@@ -44,8 +44,8 @@ const FISH := {
 	"rimefin_cisco": [15, 0.3, 14.0, "swim", false],
 }
 const DEFAULT := [16, 0.5, 10.0, "swim", false]
-# Icons that aren't drawn head down-left: the trout swims level already; the crayfish and the crab face you.
-const TILT := {"cave_trout": 0.0, "thermal_crayfish": 0.0, "abyssal_king_crab": 0.0, "rime_sculpin": 0.0}
+# Only the crustaceans face the glass. All the fish have their tails up-right.
+const TILT := {"thermal_crayfish": 0.0, "abyssal_king_crab": 0.0}
 const GLOW := Color(0.75, 1.0, 0.85, 0.09)
 
 var world                                   # main.gd: its items_tex and the hour
