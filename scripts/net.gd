@@ -1761,21 +1761,21 @@ func _spill(key: String, records: Dictionary, at: Vector2) -> void:
 # one on the frame of the host's own pickup, cannot grant it twice.
 func request_stack(ticket: int, day: int) -> void:
 	_outstanding += 1
-	_claim_stack.rpc_id(1, ticket, day)
+	# Pose packets are intentionally lossy. Keep the contact point with
+	# the reliable request even when the player has just changed area.
+	_claim_stack.rpc_id(1, ticket, day, world.current_area, world.player.position)
 
 
 @rpc("any_peer", "reliable")
-func _claim_stack(ticket: int, day: int) -> void:
+func _claim_stack(ticket: int, day: int, area: String, feet: Vector2) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
 		return
 	var row: Dictionary = world.spills.goods.get(ticket, {})
 	var granted: bool = not row.is_empty() and day == world.day and row.day == day
 	if granted:
-		var ps = world.players[id]
-		# Allow a couple of pose packets for a moving partner. On a late
-		# packet the stack stays on the ground and the guest can try again.
-		if ps.area != row.area or ps.pos.distance_to(row.at) > world.HarvestDrops.RANGE + 40.0:
+		# Include the short pull to a moving farmer after the stack lifts.
+		if area != row.area or not feet.is_finite() or feet.distance_to(row.at) > world.HarvestDrops.RANGE + 40.0:
 			_stack_retry.rpc_id(id, ticket)
 			return
 		world.spills.resolve(world, ticket, false)

@@ -154,7 +154,25 @@ func machine(finished: bool):
 		expected.iron_bar = 2
 		expected.carbon = 1
 	await bump(expected, not finished)
+	if not finished:
+		# Start too far away. The failed claim must leave the goods intact.
+		if not host:
+			world.player.position = world._feet(TILE + Vector2i.DOWN * 10)
+			world.link._pose_t = 10.
+			var ticket = world.spills.goods.keys()[0]
+			world.spills.waiting[ticket] = true
+			world.link.request_stack(ticket, world.day)
+			await until(func(): return world.link._outstanding == 0, "claim resolved")
+			check(not world.spills.waiting.has(ticket), "rejected pickup can be tried again")
+		await barrier("distant")
+		check(world.spills.goods.size() == 3, "no pickup outside reach")
+		# The next pickup happens while ordinary movement packets are delayed.
+		if host:
+			world.players[other_id].area = "aptCoop"
+		await barrier("delayed")
 	await collect(expected, "host" if finished else "guest")
+	if not host:
+		world.link._pose_t = 0.
 
 
 func crops():
