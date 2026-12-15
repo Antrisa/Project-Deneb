@@ -2,6 +2,22 @@
 
 Open these files in Aseprite at 100% or an integer zoom. Godot imports the PNGs in `art/`. The `.gdignore` here keeps the editable source outside the resource scan.
 
+## Residents
+
+The [resident documents](crew/residents/) are named for their in-game sheet. Each has one tag per action and direction. The canvas is 36 × 48 so there is room for a tool or a carried parcel. Walking keys occupy the centre 24 pixels. Check the hands against the foreground layer and keep moving figures grounded at y = 45. The game uses different layer and sprite arrangements for walking, story scenes and work.
+
+* Scrub a tag in Aseprite to check a single gesture. Keep its frame count and duration in sync with the corresponding `art/<resident>/clips.json`.
+* Run the exporter for just the edited names or omit the name parameter to export all documents. It regenerates the actor's action clips, the packed movement and event sheets, and any extra strips referenced by the game. Commit the source and exported PNGs together.
+* Finish the Godot import before starting tests. The co-op test runs two local clients with temporary saves. The full roster check exercises both schedule and story playback.
+
+```sh
+aseprite --batch --noinapp --script-param name=job,maren,maren_weekend,maren_winter --script tools/dev/aseprite/export_residents.lua
+godot --headless --import
+godot --headless --script res://tests/roster_with_zaas.gd -- --require-all
+godot --headless --script res://tests/resident_roster_integration.gd
+python tests/coop/run_pair.py residents --godot godot
+```
+
 ## Player
 
 * In [player.aseprite](crew/player.aseprite), each facing has one standing pose and four walking drawings. Loop the tagged walk to see two contacts and two passing steps. The sole of the planted boot sits at y = 45 on a 24 × 48 canvas.

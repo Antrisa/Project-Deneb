@@ -31,6 +31,30 @@ static func alternates(row: Image, facing: int) -> bool:
 	return support[0] > support[1] and support[2] > support[3] and support[1] < support[3]
 
 
+# Compare the lower legs when moving north or south. Each boot takes
+# the weight over two beats as the other moves through its swing.
+static func lifts(row: Image) -> bool:
+	var shapes := []
+	for beat in 4:
+		var foot := row.get_region(Rect2i(24 * beat, 37, 24, 11))
+		var shape := PackedByteArray()
+		var sole := []
+		for y in 11:
+			for x in 24:
+				var filled := foot.get_pixel(x, y).a > 0.5
+				shape.append(int(filled))
+				if filled and y == 8:
+					sole.append(x)
+				if filled and y > 8:
+					return false
+		if sole.is_empty() or shape in shapes:
+			return false
+		if (beat < 2 and sole.front() < 12) or (beat >= 2 and sole.back() >= 12):
+			return false
+		shapes.append(shape)
+	return true
+
+
 static func atlas(img: Image, facing: int) -> bool:
 	var strip := Image.create_empty(96, 48, false, Image.FORMAT_RGBA8)
 	for beat in 4:
