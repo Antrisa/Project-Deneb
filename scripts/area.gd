@@ -35,6 +35,9 @@ func setup(area_data: Dictionary, tex: Texture2D, is_overhead: bool = false) -> 
 # ocean), a sprite over the baked floor runs shaders/water_surface.gdshader inside it. The outline leaves out the
 # walls and the docks, so it only moves the water itself.
 func _add_water() -> void:
+	if lunar.key == "hotel":
+		_add_hotel_fountain()
+		return
 	var path := "res://art/lunar/watermask_%s.png" % lunar.key
 	if not ResourceLoader.exists(path):
 		return
@@ -54,6 +57,28 @@ func _add_water() -> void:
 	mat.set_shader_parameter("art_size", Vector2(mask.get_width(), mask.get_height()))
 	s.material = mat
 	add_child(s)
+
+
+# The basin is part of the baked floor. Only the falling water and its
+# reflections move. It belongs below all guests, luggage and furniture.
+func _add_hotel_fountain() -> void:
+	var strip: Texture2D = load("res://art/lunar/surfaces/jet.png")
+	var side := strip.get_height()
+	var frames := SpriteFrames.new()
+	frames.set_animation_speed(&"default", 10.0)
+	for i in range(strip.get_width() / side):
+		var frame := AtlasTexture.new()
+		frame.atlas = strip
+		frame.region = Rect2(i * side, 0, side, side)
+		frames.add_frame(&"default", frame)
+	var falls := AnimatedSprite2D.new()
+	falls.name = "Fountain"
+	falls.sprite_frames = frames
+	falls.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	falls.position = Vector2(60, 21.5) * TILE
+	falls.scale = Vector2.ONE * (TILE / 24.0)
+	add_child(falls)
+	falls.play()
 
 
 # Wallpaper (4 Dec; scripts/home_style_data.gd): in the players' quarters, a sprite over the baked walls draws each

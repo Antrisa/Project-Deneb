@@ -16,6 +16,12 @@ func check_ground(key: String) -> void:
 	var art := Rect2(surface.extent.position * surface.scale, surface.extent.size * surface.scale)
 	check(surface.DUST and surface.BASINS and art.encloses(bounds), key + " full ground")
 	check(surface.area_key == key and surface.rows == grid, key + " matching footprint")
+	if key == "hotel":
+		var spray := node.get_node_or_null("Fountain") as AnimatedSprite2D
+		check(spray != null and spray.is_visible_in_tree() and spray.is_playing(), "hotel water flows")
+		if spray:
+			check(spray.position == Vector2(60, 21.5) * 16, "centred over the hotel pool")
+			check(spray.sprite_frames.get_frame_count(&"default") == 8, "full fountain loop")
 
 
 func visit(t: Dictionary, index: int):

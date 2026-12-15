@@ -17,12 +17,16 @@ GARDEN = (10, 7, 5, 4, 3, 2, 2, 1, 1, 1)
 POOL = (9, 6, 5, 4, 3, 2, 1, 1, 1)
 
 
-def bevel(cells, pixels, key):
+def bevel(cells, pixels, key, table=None):
     """Paint both the inside and outside corner of each continuous run."""
     if key == "main":
         eligible = (0, 1, 2, 4, 5)
     else:
-        eligible = tuple(map(ord, {"east": "s.ajhOY", "agri": "asuOY", "west": "p.fhuY"}[key]))
+        kinds = set({"east": "s.ajhOY", "agri": "asuOY", "west": "p.fhuY"}.get(key, ""))
+        for symbol, (name, _) in (table or {}).items():
+            if isinstance(name, str) and name.startswith("surfaces/"):
+                kinds.add(symbol)
+        eligible = tuple(map(ord, kinds))
     types = cells.copy()
     if key == "east":
         types[cells == ord("j")] = ord("s")
@@ -38,10 +42,10 @@ def bevel(cells, pixels, key):
             change = use & (v == u) & (v == q) & (v != types) & np.isin(v, eligible)
             for y, x in zip(*np.nonzero(change)):
                 pair = (types[y, x], v[y, x])
-                profile = (2, 1) if key == "main" else PANEL
+                profile = (2, 1) if key == "main" else (3, 2, 1) if table else PANEL
                 if any(m in natural for m in pair):
                     profile = GARDEN
-                if ord("Y") in pair or ord("O") in pair:
+                if key in ("west", "agri", "east", "bathhouse") and (ord("Y") in pair or ord("O") in pair):
                     profile = POOL
                 x0, y0 = x * T, y * T
                 for i, n in enumerate(profile):
@@ -175,22 +179,40 @@ def stepping_stones(img, cells):
         img[cy + h - 1, x - 2, :3] = grass[2]
 
 
-def inlay(img, ch, cloth, paving):
-    """A narrow folded border on the carpets at the terminal."""
-    edge = ch == ord(cloth)
-    base = np.isin(ch, list(map(ord, paving)))
-    if not edge.any() or not base.any():
-        return
-    for width, col in [
-        (5, (124, 96, 80)),
-        (4, (216, 184, 128)),
-        (3, (251, 222, 158)),
-        (2, (159, 124, 84)),
-        (1, (82, 68, 65)),
-    ]:
-        img[edge & expand(base, width), :3] = col
-    penumbra = base & expand(edge, 2)
-    img[penumbra, :3] = img[penumbra, :3] * 0.85
+def joins(img, ch, table):
+    """Lay trim on a union of materials. Adjacent courses share a sill.
+    Walls, water and planted ground have their own borders.
+    """
+    route, fabric, dark_fabric, floor, grille = range(1, 6)
+    surfaces = {"walk": route, "crossing": route, "wine": fabric,
+                "ocean": dark_fabric, "grate": grille}
+    codes = np.zeros(256, dtype=np.uint8)
+    for symbol, (name, _) in table.items():
+        if isinstance(name, str) and name.startswith("surfaces/"):
+            codes[ord(symbol)] = surfaces.get(name.split("/")[1], floor)
+    kind = codes[ch]
+
+    def trim(group, strokes, shadow):
+        inside = kind == group
+        if not inside.any():
+            return
+        adjacent = (kind != 0) & ~inside
+        band = inside & expand(adjacent, len(strokes))
+        if not band.any():
+            return
+        # Distance to the next material, in square native pixels. Paint
+        # the actual turn so that the diagonal neighbours meet cleanly.
+        for width, colour in enumerate(strokes[::-1]):
+            r = len(strokes) - width
+            img[band if width == 0 else inside & expand(adjacent, r), :3] = colour
+        if shadow > 0:
+            mask = (kind == floor) & expand(inside, shadow)
+            img[mask, :3] = img[mask, :3] * 0.83
+
+    trim(route, [(94, 73, 74), (187, 141, 92), (226, 186, 123)], 2)
+    trim(grille, [(37, 42, 60), (89, 102, 117)], 1)
+    trim(fabric, [(69, 38, 62), (118, 64, 72), (206, 154, 101), (96, 55, 64)], 2)
+    trim(dark_fabric, [(31, 32, 54), (66, 78, 95), (202, 159, 110), (40, 45, 68)], 2)
 
 
 def pools(img, ch, key, rng):
@@ -309,9 +331,6 @@ def finish(img, ch, cells, key, art_dir):
     if key == "east":
         lawn(img, ch, rng)
         stepping_stones(img, cells)
-    elif key == "west":
-        inlay(img, ch, "f", ".p")
-        inlay(img, ch, "h", "u")
     mask = pools(img, ch, key, rng)
     if key == "east":
         decks(img, cells, mask)

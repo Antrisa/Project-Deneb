@@ -110,6 +110,8 @@ class Deck:
         self.cap = 3
         self.full = False
         self.deco = []
+        self.courses = []
+        self.mosaics = []
 
     def material(self, k, path=None):
         if path:
@@ -243,6 +245,14 @@ class Deck:
             area.floor = sim.tolist()
         station_rooms.dress(g, self)
 
+    def cover(self, choices, finish, *runs):
+        """Carry a finish across adjacent floor kinds without moving a tile.
+
+        Explicit source kinds leave the rim, pools and planted ground alone.
+        """
+        for box in runs:
+            self.courses.append((list(choices), finish, box))
+
     def pave(self, art_dir):
         k = self.key
         a = self.art
@@ -253,7 +263,15 @@ class Deck:
         if un:
             raise KeyError((k, un))
         print("  Materials", k, flush=True)
-        im = bake.bake_area(k, ["".join(row) for row in self.grid], str(art_dir))
+        plan = self.grid.copy()
+        for choices, finish, (l, t, r, b) in self.courses:
+            patch = plan[t : b + 1, l : r + 1]
+            patch[np.isin(patch, choices)] = finish
+        im = bake.bake_area(k, ["".join(row) for row in plan], str(art_dir))
+        for name, cx, cy in self.mosaics:
+            with Image.open(art_dir / "surfaces" / f"{name}.png") as tile:
+                pos = (round(24 * cx) - tile.width // 2, round(24 * cy) - tile.height // 2)
+                im.alpha_composite(tile.convert("RGBA"), pos)
         if k == "agri":
             import station_edges as joins
 
@@ -580,12 +598,12 @@ def top(d):
     # the original hologram dais. A second loop serves the public galleries.
     d.hull = 3
     for c, material in [
-        ("b", "promenade/fountain_walk"),
-        ("r", "hotel/navy_mix"),
-        ("p", "arrivals/terminal"),
-        ("c", "promenade/ring_sage"),
-        ("i", "promenade/plaza_hex"),
-        ("t", "hotel/dining_mineral_mix"),
+        ("b", "surfaces/walk"),
+        ("r", "surfaces/ocean"),
+        ("p", "surfaces/crossing"),
+        ("c", "surfaces/arcade"),
+        ("i", "surfaces/commons"),
+        ("t", "surfaces/terracotta"),
     ]:
         d.material(c, material)
     d.room(14, 8, 32, 36, "r", WIN, 4)
@@ -662,8 +680,7 @@ def top(d):
                     xx, yy = pairs[k - 1]
                     a.line(cx + x, cy + y, cx + xx, cy + yy, c)
 
-        band(146, [HULL[1], GLASS[5], ICE[5], HULL[2]], 52)
-        band(135, [WIN[3], ICE[6]], 49)
+        band(136, [HULL[1], GLASS[5], ICE[5], HULL[2]], 52)
         band(97, [HULL[2], GOLD[5], GOLD[7], HULL[2]], 39)
         band(69, [GLASS[4], ICE[6]], 39)
         for i in range(32):
@@ -698,8 +715,6 @@ def top(d):
             runners(a, 33, y, 39, y, GLASS)
         for x, p in [(7, AQUA), (32, VIOLET)]:
             runners(a, x, 29.12, x + 8, 29.12, p)
-        for x, y in ((23.5, 10.5), (23.5, 33.5), (23.5, 41.1)):
-            scope(a, x, y, 0.88, 0.88, GOLD)
         for x, n in ((8, 6), (33, 6)):
             panorama(a, x, 8, n, 144 if x == 33 else 0)
         # A sealed hatch at the far end is a vertical slot in a broad
@@ -718,6 +733,13 @@ def top(d):
         for x, y in ((11, 34), (34, 34)):
             sunlight(a, x * 24, y * 24, 2, GLASS)
 
+    # One uninterrupted velvet field under the star chart. Keep the eye
+    # lines to the lounge and archive clear between the banks of equipment.
+    d.cover("i", "r", (21, 13, 25, 14), (18, 15, 28, 15), (17, 16, 29, 17),
+            (14, 19, 32, 23), (18, 26, 28, 28))
+    d.cover("i", "p", (12, 25, 16, 25), (30, 25, 34, 25))
+    d.cover("i", "r", (17, 25, 17, 25), (29, 25, 29, 25))
+    d.mosaics.extend(("tracer", 23.5, y) for y in (10.5, 33.5, 41.1))
     d.deco.append(chart)
 
 
@@ -728,11 +750,11 @@ def agri(d):
     d.cap = 3
     d.keep += "a"
     d.material("c", "ea_grass")
-    d.material("F", "hotel/warm_deck_mix")
-    d.material("v", "promenade/fountain_walk")
-    d.material("u", "arrivals/terminal")
-    d.material("b", "hotel/navy_mix")
-    d.material("f", "hotel/dining_mineral_mix")
+    d.material("F", "surfaces/oak")
+    d.material("v", "surfaces/walk")
+    d.material("u", "surfaces/crossing")
+    d.material("b", "surfaces/ocean")
+    d.material("f", "surfaces/terracotta")
     d.stamp(
         "u",
         AQUA,
@@ -851,8 +873,9 @@ def agri(d):
     for x, y in [(15, 28), (30, 32), (14, 65), (29, 67), (80, 65), (75, 69), (98, 62)]:
         d.prop("bollard_light", x, y)
 
+    d.mosaics.append(("sprig", 55.5, 64.5))
+
     def sundries(a):
-        scope(a, 55.5, 64.5, 1.7, 1.7, SAGE)
         for x in [53.2, 57.8]:
             runners(a, x, 42, x, 56, GREEN)
             runners(a, x, 72, x, 79, GREEN)
@@ -905,11 +928,11 @@ def agri(d):
 def west(d):
     d.cap = 3
     d.hull = 4
-    d.material("b", "hotel/navy_mix")
-    d.material("r", "promenade/fountain_walk")
-    d.material("c", "arrivals/terminal")
-    d.material("j", "hotel/warm_deck_mix")
-    d.material("i", "promenade/plaza_hex")
+    d.material("b", "surfaces/ocean")
+    d.material("r", "surfaces/walk")
+    d.material("c", "surfaces/crossing")
+    d.material("j", "surfaces/oak")
+    d.material("i", "surfaces/commons")
     d.stamp("u", GLASS, (53, 11, 58, 18), (69, 4, 73, 78), (89, 38, 111, 42))
     d.room(51, 2, 64, 12, "h", GLASS, 2)
     d.room(22, 19, 37, 61, ".", COPPER, 3)
@@ -1048,12 +1071,8 @@ def west(d):
                     v = (y + 1) * 24 + 6 * (i % 2)
                     a.line(u, v, u + 23, v, ICE[6])
                     a.line(u + 5, v + 2, u + 27, v + 2, ICE[4])
-        scope(a, 71.5, 40.5, 3.3, 3.3, AMBER)
-        for dx, dy in [(-1, -1), (-1, 1), (1, 1), (1, -1)]:
-            stars(
-                a, round((71.5 + dx * 2.7) * 24), round((40.5 + dy * 2.7) * 24), 6, ICE
-            )
 
+    d.mosaics.append(("astrolabe", 71.5, 40.5))
     d.deco.append(traffic)
     for s, x, y, p in [
         ("ARRIVALS", 30, 17.75, COPPER),
@@ -1068,10 +1087,10 @@ def west(d):
 def east(d):
     d.hull = 4
     d.cap = 3
-    d.material("d", "promenade/ring_sage")
-    d.material("r", "promenade/fountain_walk")
-    d.material("n", "hotel/navy_mix")
-    d.material("v", "arrivals/terminal")
+    d.material("d", "surfaces/arcade")
+    d.material("r", "surfaces/walk")
+    d.material("n", "surfaces/ocean")
+    d.material("v", "surfaces/crossing")
     # Laundry and greenhouse, two narrow side courts and a broad crossing.
     d.room(3, 25, 21, 41, "t", AQUA, 3)
     d.rect(10, 39, 14, 46, "v", AQUA)
@@ -1324,7 +1343,7 @@ def east(d):
             runners(a, x, 32.25, x, 36.5, GOLD)
         # The terrace strips also supply both sides of the latch. Leave
         # the wall behind each bath lobby clear for the moving door frame.
-        for y in (43.25, 49.75):
+        for y in (45.2, 49.8):
             runners(a, 1, y, 34, y, ICE)
             runners(a, 87, y, 111, y, ICE)
         for x, y in [(136, 45), (139, 48)]:
@@ -1341,6 +1360,11 @@ def east(d):
             if y != 51:
                 air_unit(a, x * 24, y * 24, 87, WIN)
 
+    # The central path lines up with the parks. Bring the broad sills
+    # down to both exercise wings. Avoid short runs into the carpet.
+    d.cover("uv", ".", (16, 43, 37, 44), (77, 43, 90, 44))
+    d.cover(".", "u", (16, 45, 34, 49), (81, 45, 90, 49))
+    d.cover("v", ".", (77, 45, 80, 45))
     d.deco.append(houses)
     for text, x, y, p in [
         ("LAUNDRY", 12, 23.4, AQUA),
@@ -1355,12 +1379,12 @@ def east(d):
 def hotel(d):
     d.hull = 3
     d.cap = 2
-    d.material("r", "arrivals/carpet")
-    d.material("v", "promenade/fountain_walk")
-    d.material("g", "hotel/dining_mineral_mix")
-    d.material("n", "hotel/navy_mix")
-    d.material("a", "arrivals/carpet_blue")
-    d.material("c", "promenade/garden_stone")
+    d.material("r", "surfaces/wine")
+    d.material("v", "surfaces/walk")
+    d.material("g", "surfaces/terracotta")
+    d.material("n", "surfaces/ocean")
+    d.material("a", "surfaces/ocean")
+    d.material("c", "surfaces/garden")
     d.blocks.extend(
         [(31, 41, 41, 56), (55, 61, 64, 89), (10, 7, 19, 14), (102, 7, 110, 14)]
     )
@@ -1495,12 +1519,14 @@ def hotel(d):
             sunlight(a, left, 24 * 49, 2, GOLD)
         for y in [66, 74, 82]:
             air_unit(a, 24 * 58, 24 * y, 98, VIOLET)
-        for left in (50, 67):
-            for y in [25.4, 28.5]:
-                scope(a, left, y, 0.6, 0.5, AMBER)
         for y in [43.5, 48.5]:
             scope(a, 60.5, y, 0.65, 0.65, AMBER)
 
+    # Tuck the two runners under the crescent basin. The walk grid still
+    # has the same shallow water cells and the same entrance approaches.
+    d.cover("iu", "r", (57, 7, 62, 17), (57, 25, 62, 34),
+            (45, 20, 53, 20), (66, 20, 75, 24))
+    d.cover("r", "i", (45, 25, 53, 25), (66, 25, 75, 25))
     d.deco.append(foyer)
     for text, x, y, p in [
         ("DINING", 27, 9.15, COPPER),
@@ -1558,12 +1584,12 @@ def chain(a, pts, p, bands=40):
 def eng(d):
     d.hull = 4
     d.cap = 3
-    d.material("c", "arrivals/terminal")
-    d.material("n", "hotel/navy_mix")
-    d.material("r", "promenade/ring_sage")
-    d.material("z", "eng_floor_tech")
-    d.material("s", "promenade/fountain_walk")
-    d.material("g", "eng_floor_grate")
+    d.material("c", "surfaces/crossing")
+    d.material("n", "surfaces/ocean")
+    d.material("r", "surfaces/arcade")
+    d.material("z", "surfaces/coolant")
+    d.material("s", "surfaces/walk")
+    d.material("g", "surfaces/grate")
     # Restage the works around a clear circuit. Long sight lines down
     # either side of the machine, without an angled approach to the bay.
     d.room(6, 7, 38, 32, "o", COPPER, 5, 2)
@@ -1751,8 +1777,8 @@ def eng(d):
 def bay(d):
     d.hull = 3
     d.cap = 3
-    d.material("g", "eng_floor_grate")
-    d.material("v", "arrivals/terminal")
+    d.material("g", "surfaces/grate")
+    d.material("v", "surfaces/crossing")
     d.room(4, 6, 46, 24, "u", WIN, 3, 1)
     d.room(4, 27, 13, 34, "f", AQUA, 1)
     d.room(36, 27, 46, 34, "f", GREEN, 1)
@@ -1820,9 +1846,9 @@ def bay(d):
 def lounge(d):
     d.hull = 5
     d.cap = 3
-    d.material("n", "hotel/navy_mix")
-    d.material("t", "promenade/ring_sage")
-    d.material("a", "promenade/fountain_walk")
+    d.material("n", "surfaces/ocean")
+    d.material("t", "surfaces/arcade")
+    d.material("a", "surfaces/walk")
     ribs = [
         (9, 5, 16),
         (14, 6, 11),
@@ -1883,8 +1909,6 @@ def lounge(d):
                 a.line(
                     x * 24 + 3, 24 * y - 3 + i, (x + n) * 24 - 4, y * 24 - 3 + i, col
                 )
-        for x, y in [(21.5, 16.35), (37.5, 13.5), (53.5, 16.35)]:
-            scope(a, x, y, 1.17, 1.17, INKED)
         for x in (23, 41):
             for y in (12.1, 14.87):
                 runners(a, x + 0.05, y, x + 10.8, y, GOLD)
@@ -1896,6 +1920,8 @@ def lounge(d):
             for y in (25.7,):
                 runners(a, x, y, x + 8.6, y, ICE)
 
+    for x, y in [(21.5, 16.35), (37.5, 13.5), (53.5, 16.35)]:
+        d.mosaics.append(("mariner", x, y))
     d.deco.append(glazing)
     for x in [10, 63]:
         d.prop("tree_tub", x, 25)
@@ -1910,12 +1936,12 @@ def lounge(d):
 def museum(d):
     d.cap = 3
     d.hull = 4
-    d.material("r", "arrivals/carpet")
-    d.material("t", "hotel/navy_mix")
-    d.material("a", "promenade/fountain_walk")
-    d.material("u", "hotel/warm_deck_mix")
-    d.material("p", "hotel/dining_mineral_mix")
-    d.material("b", "promenade/ring_sage")
+    d.material("r", "surfaces/wine")
+    d.material("t", "surfaces/ocean")
+    d.material("a", "surfaces/walk")
+    d.material("u", "surfaces/oak")
+    d.material("p", "surfaces/terracotta")
+    d.material("b", "surfaces/arcade")
     d.room(4, 4, 60, 38, "h", GLASS, 5)
     d.rect(20, 8, 44, 34, "p", GOLD)
     d.room(6, 6, 22, 16, "b", GREEN, 2)
@@ -1964,11 +1990,6 @@ def museum(d):
         for x in (7.3, 44.3):
             for y in (11.07, 12.9, 32.05, 32.96):
                 runners(a, x, y, x + 14, y, GOLD)
-        for x in (13.5, 52.5):
-            scope(a, x, 21.5, 1.65, 1.75, GLASS)
-        for x in (18.5, 47.5):
-            for y in (17.9, 25.1):
-                scope(a, x, y, 0.8, 0.85, COPPER)
         for x in (28.5, 37.5):
             for y in (17.7, 23.15):
                 scope(a, x, y, 0.8, 0.85, AMBER)
@@ -1977,6 +1998,7 @@ def museum(d):
         for x in (18, 25, 37):
             air_unit(a, x * 24, 39 * 24, 91, INKED)
 
+    d.mosaics.extend(("mariner", x, 21.5) for x in (13.5, 52.5))
     d.deco.append(gallery)
     for x, pig in [(8, GREEN), (54, COPPER)]:
         d.prop("tree_tub", x, 19)
@@ -1999,10 +2021,10 @@ def sanctum(d):
     # marigold light. Each pair of vacant sockets shares one return line.
     d.cap = 3
     d.hull = 3
-    d.material("t", "hotel/navy_mix")
-    d.material("c", "promenade/plaza_hex")
-    d.material("a", "promenade/garden_stone")
-    d.material("r", "hotel/dining_mineral_mix")
+    d.material("t", "surfaces/ocean")
+    d.material("c", "surfaces/commons")
+    d.material("a", "surfaces/garden")
+    d.material("r", "surfaces/terracotta")
     d.room(8, 4, 41, 34, "i", VIOLET, 6)
     d.room(11, 6, 38, 31, "s", VIOLET, 5)
     d.room(13, 16, 36, 30, "i", PLUM, 2, 4)
@@ -2085,12 +2107,12 @@ def bathhouse(d):
     d.cap = 3
     d.hull = 3
     d.full = True
-    d.material("t", "residential/bath_ceramic_mix")
-    d.material("o", "hotel/warm_deck_mix")
-    d.material("c", "promenade/fountain_walk")
-    d.material("n", "hotel/navy_mix")
-    d.material("b", "promenade/ring_sage")
-    d.material("g", "eng_floor_grate")
+    d.material("t", "surfaces/porcelain")
+    d.material("o", "surfaces/oak")
+    d.material("c", "surfaces/walk")
+    d.material("n", "surfaces/ocean")
+    d.material("b", "surfaces/arcade")
+    d.material("g", "surfaces/grate")
     d.material("Y", "agri/water")
     d.material("O", "agri/water")
     d.room(3, 3, 15, 28, "o", COPPER, 2, 2)
@@ -2126,7 +2148,6 @@ def bathhouse(d):
     def bather(a):
         for x in (8.07, 10.9):
             runners(a, x, 17.1, x, 25.8, COPPER)
-        scope(a, 9.5, 22.65, 1.25, 1.12, AQUA)
         for x in (6, 11):
             sunlight(a, x * 24, 8, 2, GLASS)
         for x in (33, 40):
@@ -2135,6 +2156,7 @@ def bathhouse(d):
         for x in [33, 40]:
             air_unit(a, x * 24, 29 * 24, 92, GLASS)
 
+    d.mosaics.append(("undertow", 9.5, 22.65))
     d.deco.append(bather)
     d.sign("BATHS", 9.35, 2, COPPER, AMBER)
     d.sign("COLD", 37, 1.85, GLASS, ICE, 2)
@@ -2163,16 +2185,16 @@ def common(d):
     for c, pat in zip(
         "ajhotk",
         (
-            "residential/slate_deck_mix",
-            "hotel/navy_mix",
-            "residential/red_carpet_mix",
-            "hotel/warm_deck_mix",
-            "hotel/dining_mineral_mix",
-            "hotel/subfloor_mix",
+            "surfaces/arcade",
+            "surfaces/ocean",
+            "surfaces/wine",
+            "surfaces/oak",
+            "surfaces/terracotta",
+            "surfaces/module",
         ),
     ):
         d.material(c, pat)
-    d.material("n", "promenade/fountain_walk")
+    d.material("n", "surfaces/walk")
     d.home(
         [
             ("a", WIN),
@@ -2204,7 +2226,6 @@ def common(d):
 
     def room(a):
         panorama(a, 20, 0, 9)
-        scope(a, 24.5, 19.5, 2.1, 2.05, GOLD)
         for x0, x1, y in [(20, 29, 15.25), (20, 29, 23.75)]:
             runners(a, x0, y, x1, y, GOLD)
         for x in (18.25, 30.75):
@@ -2212,6 +2233,7 @@ def common(d):
         for x in (3, 37):
             sunlight(a, x * 24, 28 * 24, 3, GLASS)
 
+    d.mosaics.append(("rosette", 24.5, 19.5))
     d.deco.append(room)
     d.sign("CHAPEL", 5.15, 18.4, VIOLET, ICE, 1)
     d.sign("MEETING", 38.87, 18.4, GLASS, AMBER, 1)
@@ -2221,11 +2243,11 @@ def mess(d):
     d.cap = 3
     d.hull = 3
     d.full = True
-    d.material("o", "hotel/warm_deck_mix")
-    d.material("k", "hotel/kitchen_ceramic_mix")
-    d.material("s", "hotel/dining_mineral_mix")
-    d.material("t", "promenade/ring_sage")
-    d.material("r", "residential/red_carpet_mix")
+    d.material("o", "surfaces/oak")
+    d.material("k", "surfaces/galley")
+    d.material("s", "surfaces/terracotta")
+    d.material("t", "surfaces/arcade")
+    d.material("r", "surfaces/wine")
     d.room(3, 3, 31, 20, "o", COPPER, 0, 1)
     d.rect(20, 3, 31, 6, "k", GREEN)
     d.stamp("s", WIN, (3, 3, 10, 6), (4, 7, 31, 8), (15, 18, 17, 20))
@@ -2245,9 +2267,6 @@ def mess(d):
             sunlight(a, x * 24, 21 * 24, 2, GLASS)
         for y in (7.1, 8.9):
             runners(a, 4, y, 31, y, AMBER)
-        for x in (7, 12, 17, 22, 27):
-            for y in (13.5,):
-                scope(a, x, y, 0.55, 0.41, GLASS)
 
     d.deco.append(kitchen)
     d.sign("GALLEY", 21.8, 0.95, GREEN, AMBER, 1)

@@ -98,4 +98,10 @@ Work in the [surface sources](station/surfaces) at 24 pixels per tile. The basal
 aseprite --batch --noinapp --script tools/dev/aseprite/export_surfaces.lua
 ```
 
-The game reads the exported PNGs in `art/lunar/surfaces`. Use `--script-param name=impacts` before `--script` to export one drawing.
+Use `--script-param name=impacts` before `--script` to export just one drawing. The exporter writes to `art/lunar/surfaces`. These are the floor sources for the public decks.
+
+* [Paving](station/surfaces/paving.aseprite), [industrial](station/surfaces/industrial.aseprite) and [linings](station/surfaces/linings.aseprite) hold 28 repeating fields. A frame spans eight tiles in each direction. Keep every pixel opaque and test the wrap on both axes. The frame tag supplies its filename.
+* [Wayfinding](station/surfaces/wayfinding.aseprite) holds six motifs in individual frames. Leave their backgrounds clear. The [brass course](station/surfaces/precinct.aseprite) fits beneath the concourse fountain.
+* In the hotel, the [lounge rug](station/surfaces/tapestry.aseprite) and [crescent pool](station/surfaces/basin.aseprite) are static. The [water](station/surfaces/jet.aseprite) has eight 100 ms frames. Keep the spillways registered to the pool's centre. Godot plays the horizontal strip over the floor.
+
+Rebuild the [station decks](../docs/STATION_DECK.md#drawing-and-rebuilding) to see changes to the static drawings in the game. During the bake they receive the same colour treatment as the walls. The animated water loads directly.

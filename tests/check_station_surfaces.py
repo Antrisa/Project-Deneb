@@ -20,6 +20,18 @@ def table(key):
     return decode(src.split("const " + key + " = ", 1)[1].split("\nconst ", 1)[0].strip())
 
 
+# Game tiles that formerly used the large pale confetti panels. Measure
+# the old flat fields per tile, so small highlights of the same RGB on a
+# bolt or a stair edge remain legal. The PNG has the final warm grade.
+def check_paving(key, picture):
+    pixels = np.asarray(picture.convert("RGBA")).view(np.uint32)
+    blocks = pixels.reshape(picture.height // t, t, picture.width // t, t)
+    for rgb, threshold in [("e8d3aa", 330), ("c9b196", 395)]:
+        colour = np.frombuffer(bytes.fromhex(rgb + "ff"), dtype=np.uint32)[0]
+        hits = (blocks == colour).sum((1, 3)) > threshold
+        assert not hits.any(), (key, "legacy paving", rgb, np.argwhere(hits)[:3])
+
+
 # Every orientation, including diagonal-only contacts, inverse corners,
 # straight narrow branches and solitary cells. The lane remains full-width.
 t = edges.T
@@ -68,6 +80,7 @@ outside = 0
 for key in decks:
     cells = np.array([list(row) for row in maps[key]["floor"]])
     with Image.open(ART / f"floor_{key}.png") as picture:
+        check_paving(key, picture)
         centers = np.asarray(picture.getchannel("A"))[t // 2 :: t, t // 2 :: t]
     # A star field baked into the deck would hide the regolith.
     assert not centers[cells == "~"].any(), key
@@ -83,6 +96,28 @@ for field, dim in [("basalt", (44, 32)), ("impacts", (50, 32))]:
             alpha = np.asarray(layer.getchannel("A")).reshape(4, 192, 5, 240)
             assert not alpha[:, [0, -1], :, :].any() and not alpha[:, :, :, [0, -1]].any()
             assert (alpha[:, 96, :, 120] == 255).all()
+fields = """
+    walk crossing court commons arcade garden patina spring marble
+    walnut oak maple terracotta ocean wine galley porcelain cabin
+    tread kiln coolant grate hangar apron module cement track court_mat
+""".split()
+patterns = set()
+for field in fields:
+    with Image.open(ART / "surfaces" / f"{field}.png") as layer:
+        assert layer.size == (8 * t, 8 * t), field
+        image = layer.convert("RGBA")
+        assert image.getchannel("A").getextrema() == (255, 255), field
+        patterns.add(image.tobytes())
+assert len(patterns) == len(fields)
+with Image.open(ART / "surfaces/jet.png") as water:
+    assert water.size == (8 * 7 * t, 7 * t)
+    animation = np.hsplit(np.asarray(water.convert("RGBA")), 8)
+    assert len({frame.tobytes() for frame in animation}) == len(animation)
+    for frame in animation:
+        alpha = frame[:, :, 3]
+        assert not alpha[[0, -1]].any() and not alpha[:, [0, -1]].any()
+        assert alpha.max() == 255
+print(f"{len(fields)} unique materials with no old paving, eight fountain frames")
 print(f"{outside} exterior tiles across {len(decks)} pressure shells")
 public = [e for e in table("ENTRANCES") if e[0] in decks]
 for src, x, y, dst, _, _, direction, *_ in public:

@@ -1,7 +1,7 @@
 """Bakes the promenade's floor picture (art/lunar/floor_main.png) ahead of time.
 
 The game used to work this out pixel by pixel in GDScript (scripts/lunar_paving.gd) the first time you
-entered the main level: about eleven million pixels, which is why loading the level took so long. The build now samples native 48px promenade textures.
+entered the main level: about eleven million pixels, which is why loading the level took so long. The build samples eight-tile fields painted at 24 pixels per tile.
 scripts/lunar_paving.gd is retained as a legacy fallback when the baked picture is missing.
 
     python3 tools/bake_floor.py .            # bake from scripts/map_data.gd
@@ -160,7 +160,7 @@ def promenade_tiles(chars):
     return kind
 
 
-def pave_promenade(chars, tiles, strip, structure):
+def pave_promenade(chars, tiles, strip, structure, art_dir):
     """Draw straight brass-capped walks over the tiled floor. Derive the
     inlay from the union so an open doorway has no extra seam or end cap."""
     from scipy import ndimage
@@ -173,19 +173,10 @@ def pave_promenade(chars, tiles, strip, structure):
     for y0 in range(0, height, strip):
         y, x = np.nonzero(kind[y0:y0+strip] >= 0)
         y += y0
-        seed = noise_at(x // (2*PX), y // (2*PX))
-        variant = (seed >= 75).astype(int) + (seed >= 88)
-        img[y,x,:3] = tiles[kind[y,x],variant,y % (2*PX),x % (2*PX)]
+        # Align the same 24-pixel grid through every turn and landing.
+        period = tiles.shape[1]
+        img[y,x,:3] = tiles[kind[y,x], y % period, x % period]
         img[y,x,3] = 255
-    # Satin deck panels on the outer residential streets, with a little
-    # of the familiar sea-green finish left in their enamel.
-    for y0 in range(0, height, strip):
-        y, x = np.nonzero(kind[y0:y0+strip] == 2)
-        y += y0
-        seed = noise_at(x // (2*PX), y // (2*PX))
-        variant = (seed >= 78).astype(int) + (seed >= 91)
-        metal = tiles[3,variant,y % (2*PX),x % (2*PX)]
-        img[y,x,:3] = np.rint(metal * .74 + img[y,x,:3] * .26).astype(np.uint8)
     # One dark seam, a sunlit coping and a short contact shadow. No
     # border where a material runs directly under the wall.
     for surface_id, seam, cap in [(1, '#a99579', '#f1dfbc'), (4, '#8f8a78', '#e6d6b6'),
@@ -233,6 +224,14 @@ def pave_promenade(chars, tiles, strip, structure):
     if surface.shape[0] >= 87 and surface.shape[1] >= 49 and surface[73, 26] == 5:
         from dev.lunar_view import parquet
         parquet(img, surface)
+    # A flush brass and enamel course follows the actual foot of the
+    # recycling fountain. Keep the moving water in the original prop.
+    if surface.shape[0] > 102 and surface.shape[1] > 123:
+        inlay = Image.open(os.path.join(art_dir, "surfaces", "precinct.png")).convert("RGBA")
+        x0 = 115 * PX + PX // 2 - inlay.width // 2
+        y0 = 95 * PX - inlay.height // 2
+        cover = img[y0:y0+inlay.height, x0:x0+inlay.width]
+        cover[:] = Image.alpha_composite(Image.fromarray(cover), inlay)
     # Border fill expands the deck *under* the walls. Take the actual
     # roof footprint for the light mask, or the shadow vanishes under it.
     walls = np.isin(structure, [ord(c) for c in "#Wzw"])
@@ -258,34 +257,31 @@ def in_polygon(px, py, pts):
     return inside
 
 
-PROMENADE_MATERIALS = (
-    ("plaza_hex", "plaza_hex_plug", "plaza_hex_repair"),
-    ("fountain_walk", "fountain_walk_grip", "fountain_walk_plate"),
-    ("ring_sage", "ring_sage_brass_dash", "ring_sage_replacement"),
-    ("station_deck", "station_deck_a", "station_deck_b"),
-    ("garden_stone", "garden_stone_moss", "garden_stone_mineral"),
-    ("games_slab", "games_slab_pegs", "games_slab_course_marks"),
-)
+# Indices match promenade_tiles. Entry 3 is reserved for the old station deck.
+PROMENADE_MATERIALS = ("commons", "walk", "arcade", "court", "garden", "patina")
+
+
+def surface(art_dir, name):
+    """Aseprite exports used by both sides of a sector transfer."""
+    path = os.path.join(art_dir, "surfaces", name + ".png")
+    with Image.open(path) as tile:
+        if tile.size != (8 * PX, 8 * PX):
+            raise ValueError(f"Expected an eight-tile field in {path}")
+        return np.asarray(tile.convert("RGB"))
 
 
 def bake(rows, art_dir, style="new", strip=128):
     if style == "v11":
         baker = Baker(art_dir)
     else:
-        tiles = np.array([
-            [np.asarray(Image.open(os.path.join(art_dir, "promenade", name + ".png")).convert("RGB"))
-             for name in family]
-            for family in PROMENADE_MATERIALS
-        ])
-        if tiles.shape != (6, 3, 2 * PX, 2 * PX, 3):
-            raise ValueError("Promenade materials must be 48x48 RGB tiles")
+        tiles = np.stack([surface(art_dir, name) for name in PROMENADE_MATERIALS])
     H, W = len(rows) * PX, len(rows[0]) * PX
     if style != "v11":
         structure = np.array([[ord(c) for c in row] for row in rows], dtype=np.int32)
         rows = wall_border_chars(rows)
     chars = np.array([[ord(c) for c in row] for row in rows], dtype=np.int32)
     if style != "v11":
-        return pave_promenade(chars, tiles, strip, structure)
+        return pave_promenade(chars, tiles, strip, structure, art_dir)
     # Archive preview, retained for comparisons against v11.
     img = np.zeros((H, W, 4), dtype=np.uint8)
     smooth = lambda t: t * t * (3 - 2 * t)
@@ -369,29 +365,29 @@ def rows_from_map_data(path):
 # Each floor character gets one of the six paving families (0 hex, 1 ivory, 2 sage, 3 decking, 4 stone,
 # 5 blue-grey slabs), optionally tinted.
 AREA_FLOORS = {
-    "top": {"i": (0, None), "f": (3, None), ".": (1, None), "D": (1, None)},
-    "lounge": {"u": (5, None)},
-    "museum": {"h": (4, None), ".": (1, None), "f": (3, None)},
-    "sanctum": {"s": (4, ("6f5a9a", 0.32)), "i": (0, ("8a6fc0", 0.30))},
-    "eng": {".": ("eng_floor_plate", None), "R": ("eng_floor_plate", ("6a5a4c", 0.20)), "i": ("eng_floor_plate", None), "U": ("eng_floor_plate", None),
-            "o": ("eng_floor_ore", None), "f": ("eng_floor_concrete", None), "t": ("eng_floor_tech", None), "h": ("eng_floor_lino", None),
-            "e": ("eng_floor_grate", None), "k": ("eng_floor_plate", ("6a3a2c", 0.45)), "q": (5, ("140e12", 0.88)),
-            "j": ("eng_floor_plate", ("4a4e58", 0.25)), "a": ("eng_floor_pad", None)},
-    "bay": {"u": ("eng_floor_hangar", None), "a": ("eng_floor_pad", None), "p": ("eng_floor_plate", None), "f": ("eng_floor_tech", None), "i": ("eng_floor_hangar", None)},
-    "west": {".": ("arrivals/terminal", None), "p": ("arrivals/plaza", None), "f": ("arrivals/carpet", None), "h": ("arrivals/carpet_blue", None), "u": ("arrivals/terminal", None),
-             "A": ("arrivals/plaza", None), "Q": ("sp_moon", None), "V": ("eng_floor_pad", None), "g": ("arrivals/glass", None), "Y": ("arrivals/basin", None)},
-    "agri": {"Q": ("agri/moon", None), "a": ("agri/soil", None), "h": ("eng_floor_concrete", None), "f": ("eng_floor_concrete", ("c8a070", 0.15)), "s": ("agri/spa", None),
-             "u": ("sp_terminal", None), "O": ("agri/water", ("70c8d0", 0.25)), "Y": ("agri/water", None)},
-    "east": {".": ("sp_plaza", None), "s": ("ea_grass", None), "h": ("ea_deck", None), "a": ("sp_soil", None), "f": ("ea_rubber", None),
-             "k": ("ea_court", None), "o": ("ea_deck", None), "t": ("ea_tile", None), "e": ("eng_floor_grate", None), "u": ("sp_terminal", None),
-             "A": ("sp_terminal", None), "Y": ("agri/water", None), "O": ("agri/water", ("70c8d0", 0.25)), "p": ("east/dock", None),
+    "top": {"i": ("surfaces/commons", None), "f": ("surfaces/maple", None), ".": (1, None), "D": (1, None)},
+    "lounge": {"u": ("surfaces/apron", None)},
+    "museum": {"h": ("surfaces/garden", None), ".": (1, None), "f": (3, None)},
+    "sanctum": {"s": ("surfaces/garden", ("6f5a9a", 0.32)), "i": ("surfaces/commons", ("8a6fc0", 0.30))},
+    "eng": {".": ("surfaces/tread", None), "R": ("surfaces/tread", ("6a5a4c", 0.20)), "i": ("surfaces/tread", None), "U": ("surfaces/tread", None),
+            "o": ("surfaces/kiln", None), "f": ("surfaces/arcade", None), "t": ("surfaces/coolant", None), "h": ("surfaces/cabin", None),
+            "e": ("surfaces/grate", None), "k": ("surfaces/tread", ("6a3a2c", 0.45)), "q": (5, ("140e12", 0.88)),
+            "j": ("surfaces/tread", ("4a4e58", 0.25)), "a": ("surfaces/apron", None)},
+    "bay": {"u": ("surfaces/hangar", None), "a": ("surfaces/apron", None), "p": ("surfaces/tread", None), "f": ("surfaces/coolant", None), "i": ("surfaces/hangar", None)},
+    "west": {".": ("surfaces/crossing", None), "p": ("surfaces/court", None), "f": ("surfaces/wine", None), "h": ("surfaces/ocean", None), "u": ("surfaces/crossing", None),
+             "A": ("surfaces/court", None), "Q": ("sp_moon", None), "V": ("surfaces/apron", None), "g": ("arrivals/glass", None), "Y": ("arrivals/basin", None)},
+    "agri": {"Q": ("agri/moon", None), "a": ("agri/soil", None), "h": ("eng_floor_concrete", None), "f": ("eng_floor_concrete", ("c8a070", 0.15)), "s": ("surfaces/spring", None),
+             "u": ("surfaces/crossing", None), "O": ("agri/water", ("70c8d0", 0.25)), "Y": ("agri/water", None)},
+    "east": {".": ("surfaces/court", None), "s": ("ea_grass", None), "h": ("surfaces/garden", None), "a": ("sp_soil", None), "f": ("surfaces/track", None),
+             "k": ("surfaces/court_mat", None), "o": ("surfaces/garden", None), "t": ("surfaces/patina", None), "e": ("surfaces/grate", None), "u": ("surfaces/crossing", None),
+             "A": ("surfaces/crossing", None), "Y": ("agri/water", None), "O": ("agri/water", ("70c8d0", 0.25)), "p": ("east/dock", None),
              "j": ("east/stones", None)},
     "hotel": {
-        "u": ("hotel/warm_deck_mix", None), "i": ("hotel/warm_deck_mix", None),
-        "O": ("sp_water", ("70c8d0", 0.25)), "p": ("hotel/dining_mineral_mix", None),
-        "k": ("hotel/kitchen_ceramic_mix", None), "h": ("hotel/warm_deck_mix", None),
-        "o": ("hotel/warm_deck_mix", None), "t": ("hotel/navy_mix", None),
-        "e": ("hotel/subfloor_mix", None),
+        "u": ("surfaces/oak", None), "i": ("surfaces/oak", None),
+        "O": ("sp_water", ("70c8d0", 0.25)), "p": ("surfaces/terracotta", None),
+        "k": ("surfaces/galley", None), "h": ("surfaces/oak", None),
+        "o": ("surfaces/oak", None), "t": ("surfaces/ocean", None),
+        "e": ("surfaces/module", None),
     },
 }
 
@@ -526,14 +522,23 @@ def bake_area(key, rows, art_dir, extras=None):
     Yn, Xn, y, x = _grid(H, W)
     ch = chars[Yn // PX, Xn // PX]
     garden = key in ("agri", "east", "west")
-    if garden:
+    public = any(isinstance(kind, str) and kind.startswith("surfaces/") for kind, _ in table.values())
+    if garden or public:
         import station_edges
-        station_edges.bevel(chars, ch, key)
+        station_edges.bevel(chars, ch, key, table)
     img = np.zeros((H, W, 4), dtype=np.uint8)
     def paint(c, m):
         kind, tint = table[c]
         ys, xs = Yn[m], Xn[m]
         if isinstance(kind, str):                                 # a sector material: art/lunar/<kind>.png, 2x2 tiles
+            if kind.startswith("surfaces/"):
+                sheet = surface(art_dir, kind.split("/")[1])
+                colour = sheet[ys % sheet.shape[0], xs % sheet.shape[1]]
+                if tint:
+                    colour = np.rint(colour * (1 - tint[1]) + 255 * hexc(tint[0]) * tint[1])
+                img[ys, xs, :3] = colour
+                img[ys, xs, 3] = 255
+                return
             tex = np.asarray(Image.open(os.path.join(art_dir, kind + ".png")).convert("RGB"), dtype=np.float32) / 255.0
             if kind.startswith("agri/"):
                 # Pick one complete two-tile swatch per map block, on the native grid.
@@ -564,6 +569,8 @@ def bake_area(key, rows, art_dir, extras=None):
         m = ch == ord(c)
         if m.any():
             paint(c, m)
+    if public:
+        station_edges.joins(img, ch, table)
     if garden:
         station_edges.finish(img, ch, np.array([[ord(c) for c in row] for row in plan]), key, art_dir)
     if key == "hotel":
@@ -643,60 +650,33 @@ def _hotel_finishes(img, art_dir):
     def texture(name):
         return np.asarray(Image.open(os.path.join(art_dir, "hotel", name + ".png")).convert("RGB"))
 
-    # The fountain coping covers the staircase at the edge of the water tiles: an octagon, eight facets of
-    # stone, like every other shape in the game (Zachary, 22 Nov: no circles).
-    radius = 5.6 * PX
-    cx, cy = 60 * PX, int(21.5 * PX)
-    extent = int(np.ceil(radius))
-    patch = img[cy-extent:cy+extent, cx-extent:cx+extent, :3]
-    yy, xx = np.indices(patch.shape[:2])
-    dx, dy = xx + .5 - extent, yy + .5 - extent
-    rr = np.maximum(np.maximum(np.abs(dx), np.abs(dy)), (np.abs(dx) + np.abs(dy)) / np.sqrt(2)) / PX
-    angle = np.arctan2(dy, dx)
-    wedge = np.floor((angle + np.pi + np.pi / 8) * 4 / np.pi).astype(int)
-    for index, name in enumerate(("mineral", "mineral_a", "mineral_b")):
-        stone = texture(name)
-        mask = (rr >= 3.04) & (rr < 5.15) & (wedge % 3 == index)
-        patch[mask] = stone[yy[mask] % stone.shape[0], xx[mask] % stone.shape[1]]
-    joints = np.abs(np.sin(4 * (angle - np.pi / 8))) * rr * PX / 4 < .9          # at the octagon's corners
-    patch[(rr >= 3.22) & (rr < 5.15) & joints] = (161, 152, 134)
-    water = texture("basin_water")
-    wet = rr < 3.04
-    patch[wet] = water[yy[wet] % water.shape[0], xx[wet] % water.shape[1]]
-    patch[(rr >= 3.04) & (rr < 3.16)] = (75, 102, 106)
-    patch[(rr >= 3.16) & (rr < 3.29)] = (192, 181, 152)
-    patch[(rr >= 5.10) & (rr < 5.18)] = (147, 135, 111)
-    # Ripples spreading from the middle, then an eight-sided plinth with a spout of water on it.
-    for r0, c0 in ((2.35, (96, 150, 150)), (1.75, (84, 136, 138))):
-        patch[(np.abs(rr - r0) < .05) & wet] = c0
-    plinth = rr < 1.05
-    stone_ = texture("mineral")
-    patch[plinth] = stone_[yy[plinth] % stone_.shape[0], xx[plinth] % stone_.shape[1]]
-    lit = plinth & (dy + dx < 0) & (rr > .82)
-    patch[lit] = np.clip(patch[lit].astype(int) + 28, 0, 255)
-    shade_ = plinth & (dy + dx > 0) & (rr > .82)
-    patch[shade_] = (patch[shade_] * .72).astype(np.uint8)
-    patch[(rr >= 1.05) & (rr < 1.2)] = (40, 70, 74)                         # its shadow line in the water
-    bowl = rr < .55
-    patch[bowl] = (78, 140, 146)
-    patch[rr < .28] = (176, 222, 220)                                         # the spout
-    patch[(rr < .14)] = (236, 250, 246)
+    # Set the wishing pool over the original water footprint. area.gd draws
+    # the animated spill at this same centre above the static stonework.
+    for name, tx, ty in [("basin", 60, 21.5), ("tapestry", 93.5, 22.5)]:
+        with Image.open(os.path.join(art_dir, "surfaces", name + ".png")) as inlay:
+            w, h = inlay.size
+            x = round(tx * PX) - w // 2
+            y = round(ty * PX) - h // 2
+            section = img[y:y+h, x:x+w]
+            block = Image.fromarray(section)
+            block.alpha_composite(inlay.convert("RGBA"))
+            section[:] = np.asarray(block)
 
-    for name, tx, ty, w, h, cut, edge in (
-        ("red_carpet_mix", 93.35, 21.7, 9.4, 5.5, .7, (102, 65, 62)),
-        ("hearth_slate_mix", 93.5, 12.1, 4.9, 2.44, .8, (122, 114, 94)),
-    ):
-        x0, x1 = round((tx-w)*PX), round((tx+w)*PX)
-        y0, y1 = round((ty-h)*PX), round((ty+h)*PX)
-        region = img[y0:y1, x0:x1]
-        y, x = np.mgrid[y0:y1, x0:x1]
-        fx = w*PX - np.abs(x + .5 - tx*PX)
-        fy = h*PX - np.abs(y + .5 - ty*PX)
-        depth = np.minimum(np.minimum(fx, fy), (fx + fy - cut*PX) / np.sqrt(2))
-        inside = (depth >= 0) & (region[..., 3] != 0)
-        tex = texture(name)
-        region[inside, :3] = tex[y[inside] % tex.shape[0], x[inside] % tex.shape[1]]
-        region[inside & (depth < 1.5), :3] = edge
+    # Marble nosing around the hearth. Keep the darker fireproof tiles
+    # immediately below the grate and stop at the wall.
+    x0, y0 = 88 * PX, 9 * PX
+    x1, y1 = 99 * PX, 15 * PX
+    region = img[y0:y1, x0:x1]
+    y, x = np.mgrid[y0:y1, x0:x1]
+    fx = 4.9 * PX - np.abs(x + .5 - 93.5 * PX)
+    fy = 2.44 * PX - np.abs(y + .5 - 12.1 * PX)
+    depth = np.minimum(np.minimum(fx, fy), (fx + fy - .8 * PX) / np.sqrt(2))
+    inside = (depth >= 0) & (region[..., 3] != 0)
+    for tex, keep in [(surface(art_dir, "marble"), inside),
+                      (texture("hearth_slate_mix"), inside & (depth > 7))]:
+        region[keep, :3] = tex[y[keep] % tex.shape[0], x[keep] % tex.shape[1]]
+    region[inside & ((depth < 1.5) | ((depth >= 6) & (depth < 8))), :3] = (59, 44, 62)
+    region[inside & (depth >= 2) & (depth < 3), :3] = (207, 153, 89)
     for index, name in enumerate(("service_panel_a", "service_panel", "service_panel_b")):
         tile = np.asarray(Image.fromarray(texture(name)).resize((36, 36), Image.Resampling.NEAREST))
         x, y = 51*PX + index*36, 47*PX
