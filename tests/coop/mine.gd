@@ -104,7 +104,12 @@ func run():
 		stair(Vector2i(34 + i, 47), "move_down", "Flooded stair")
 	world._go_to("mine", Vector2i(7, 26), false)
 	await until(func(): return other.area == "mine", "at the mine together")
+	var lamp = Vector2i(2, 29)
+	check(world.solid_at(world._feet(lamp)), "no pocket behind the shaft work light")
 	for y in range(24, 28):
+		var inner = Vector2i(4, y)
+		check(world.solid_at(world._feet(inner)), "sealed landing " + str(y))
+		check(not world._npc_walkable("mine", inner, {}), "no path behind fence " + str(y))
 		var t = Vector2i(5, y)
 		check(world.solid_at(world._feet(t)), "fence blocks lane " + str(y))
 		check(not world._npc_walkable("mine", t, {}), "guard cannot pass " + str(y))
@@ -169,6 +174,7 @@ func run():
 	check(gate.picture.texture == gate.OPEN and gate.front.texture == gate.OPEN, "open art")
 	for y in range(24, 28):
 		check(not world.solid_at(world._feet(Vector2i(5, y))), "open lane " + str(y))
+		check(world._npc_walkable("mine", Vector2i(4, y), {}), "landing now clear " + str(y))
 		world.player.position = world._feet(Vector2i(6, y))
 		walk("move_left", 38)
 		check(world._player_tile() == Vector2i(4, y), "walk through and stop at the pit")

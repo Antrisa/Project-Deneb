@@ -2914,7 +2914,7 @@ const AREAS = {
 		"  xx                                                                  ",
 		"  xx                                                                  ",
 		"  xxxx                                                                ",
-		"   xx x                                                  x            ",
+		"  xxx x                                                  x            ",
 		"  x     x      x   xx  x           x           x              xx      ",
 		"                                                   xx                 ",
 		"                                                                      ",

@@ -2,7 +2,9 @@ extends RefCounted
 
 ## Fixed railings and the ladder pit live in tools/caves.py. The last
 ## column slides open across the tracks when the crew gets clearance.
-const FENCE := Rect2i(5, 24, 1, 4)
+# The fence at x=5 also seals the one-tile landing at x=4. Nothing
+# should spawn or drop on the far side before the gate is opened.
+const FENCE := Rect2i(4, 24, 2, 4)
 const MOUTH := Rect2i(2, 23, 4, 6)
 const LOCKED := preload("res://art/lunar/shaft_fence.png")
 const OPEN := preload("res://art/lunar/shaft_mouth.png")
