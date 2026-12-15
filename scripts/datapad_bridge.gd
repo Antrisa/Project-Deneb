@@ -1188,7 +1188,7 @@ func _on_perk_chosen(skill: String, id: String) -> void:
 
 func _on_emote(id: String) -> void:
 	if world.player != null and world.player.has_method("show_emote"):
-		world.player.show_emote(StringName(id))
+		world.player.show_emote(StringName(id), true)
 
 
 func _on_discard(id: String, amount: int) -> void:

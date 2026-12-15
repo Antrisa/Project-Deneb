@@ -687,8 +687,10 @@ func front_sheet() -> Texture2D:
 
 # A bubble over the player's head (overhead_emotes/), picked on the datapad's emote page (V).
 var _emote = null
-func show_emote(id: StringName) -> void:
-	_tell("show_emote", [String(id)])
+func show_emote(id: StringName, from_wheel: bool = false) -> void:
+	_tell("show_emote", [String(id), from_wheel])
+	if from_wheel:
+		world.sfx("emote_" + String(id), 1.0, -4.0)
 	if _emote == null:
 		if not ResourceLoader.exists("res://overhead_emotes/overhead_emote.tscn"):
 			return

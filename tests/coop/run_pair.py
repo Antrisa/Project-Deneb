@@ -59,7 +59,9 @@ def run_pair(engine, scenario):
             passed = proc.returncode == 0 and "Total failures 0" in log and "ERROR:" not in log
             print(f"{scenario} / {role} / {log.count('PASS ')} checks / {'PASS' if passed else 'FAIL'}")
             if not passed:
-                print(log[-2400:])
+                errors = [line for line in log.splitlines() if "ERROR:" in line]
+                print("\n".join(errors[:10]))
+                print(log[-1000:])
             ok &= passed
         return 0 if ok else 1
 

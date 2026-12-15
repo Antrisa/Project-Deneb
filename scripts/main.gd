@@ -200,6 +200,10 @@ const BOARD := [
 			"thanks": "[love] Thank you. The beans will have something to climb now. I'll save you the first ones."},
 ]
 const WEEKDAYS := ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+const EMOTE_SOUNDS := [
+	"emote_surprise", "emote_question", "emote_love", "emote_joy", "emote_sad", "emote_frustrated",
+	"emote_hello", "emote_ready", "emote_no", "emote_wait", "emote_help", "emote_follow", "emote_cute"
+]
 const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "warp", "quest", "deny", "swing", "hit", "hurt", "die", "eat",
 	# 24 Nov: Zachary's recordings (Drive "Echo Landing Sounds") and made-up stand-ins (tools/dev/madeup_sounds.py)
 	"step_base", "step_deck", "step_soil", "step_carpet", "step_rock", "step_water", "door_slide", "door_locked", "ladder", "lift",
@@ -700,7 +704,13 @@ func _place_others(delta: float) -> void:
 		# walking through each other): your partner isn't shown while one plays on your game, and a partner who
 		# is in one isn't shown on yours. When it ends you're both back, walking round the same place.
 		ps.avatar.visible = _with_me(ps) and not bool(ps.in_scene) and not (cutscene != null and cutscene.running)
+		# Use the contact actually displayed on this screen. No extra packet
+		# per step, no sound for an area change or for the final interpolation.
+		var previous: int = ps.avatar._last_phase
 		ps.avatar.remote_follow(ps.pos, int(ps.dir), bool(ps.moving), delta)
+		var beat: int = ps.avatar._last_phase
+		if ps.avatar.visible and ps.moving and previous != beat and beat in [0, 2]:
+			partner_sound(ps, step_sound(), randf_range(0.94, 1.06), -11.0)
 
 
 # Your partner's game has started or finished a scene (scripts/net.gd _pose). You're told when it isn't one you're
@@ -1214,6 +1224,8 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 				actors.add_child(splash)
 		"show_emote":
 			fig.show_emote(StringName(str(args[0])))
+			if args.size() > 1 and bool(args[1]):
+				partner_sound(ps, "emote_" + str(args[0]), 1.0, -4.0)
 		"set_sitting":
 			# They step onto the seat as they sit down, and the seated picture is placed from where the figure
 			# stands. Their copy here was still where they'd stood (it only hears where they are ten times a
@@ -1302,7 +1314,8 @@ func partner_hit_enemy(id: String, amount: int, push: Vector2) -> void:
 	var en = _enemy_by_id(id)
 	if en != null and en.alive:
 		en.hurt_by_partner(amount, push)
-		if not en.alive:
+		if not en.alive and en.hp <= 0:
+			_defeat_feedback(en)
 			_count_shared_progress(en)
 
 
@@ -6493,11 +6506,11 @@ func _apply_volume(which: String) -> void:
 
 func _setup_sounds() -> void:
 	_setup_buses()
-	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS + ARCADE_SOUNDS:
+	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS + ARCADE_SOUNDS + EMOTE_SOUNDS:
 		var stream = _sound_stream(sound_name)
 		if stream == null:
 			continue                    # no file yet: sfx() of this name stays quiet
-		if SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name) or ARCADE_SOUNDS.has(sound_name):
+		if sound_name in ["step_base", "enemy_die"] or SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name) or ARCADE_SOUNDS.has(sound_name):
 			var pool: Array = []        # a few players, so quick repeats in a fight overlap
 			for k in 3:
 				var sp := AudioStreamPlayer.new()
@@ -6554,7 +6567,7 @@ func _toggle_music() -> void:
 
 # Co-op: the sounds your partner hears when they're where you are (Zachary, 30 Nov: "your partner's tool sounds
 # don't play on your side"). What you do with your hands and tools, and the doors you go through. Not menus, music,
-# footsteps or creatures (each game voices its own creatures).
+# creature voices (those follow the creature on each screen). Footsteps share the tool range.
 const HEARD_SOUNDS := ["zap", "swing", "tool_swing", "weapon_swing", "hoe_dig", "water_pour", "can_refill", "seed_plant",
 	"harvest", "item_pickup", "valve_spray", "rock_crack", "rock_break", "geode_crack", "ore_find", "craft", "chest_open",
 	"chest_close", "door_slide", "door_locked", "ladder", "lift", "eat", "drink", "furnace_load", "smelt", "cook",
@@ -6580,7 +6593,9 @@ func sfx(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0) -> void
 # Co-op: a sound your partner made (scripts/net.gd _sound). You hear it if they're where you are, quieter the
 # further off they are.
 func partner_sound(ps, sound_name: String, pitch: float, volume_db: float) -> void:
-	if not HEARD_SOUNDS.has(sound_name) or _in_space() or player == null or not _with_me(ps):
+	if not HEARD_SOUNDS.has(sound_name) and not EMOTE_SOUNDS.has(sound_name) and sound_name != step_sound():
+		return
+	if _in_space() or player == null or not _with_me(ps) or ps.in_scene or (cutscene != null and cutscene.running):
 		return
 	var far: float = (ps.pos as Vector2).distance_to(player.position) / float(TILE)
 	if far > HEARD_FAR:
@@ -10153,13 +10168,28 @@ func _blade_damage(kind: String) -> int:
 	return dmg
 
 
+# Both screens see the last pose and hear the local creature. A late join
+# only loads the health snapshot and must not replay an earlier defeat.
+func _defeat_feedback(en) -> void:
+	if en.area != current_area or (en.has_meta("cav_i") and not cav_enemies.has(en)):
+		return
+	var cry: String = en.voice_name("die") if en.has_method("voice_name") else ""
+	var tiles: float = player.position.distance_to(en.position) / TILE
+	if tiles <= HEARD_FAR:
+		var fade := clampf((tiles - HEARD_NEAR) / (HEARD_FAR - HEARD_NEAR), 0.0, 1.0)
+		_play_sound(cry if cry != "" else "enemy_die", randf_range(0.9, 1.1), -14.0 * fade)
+	if en is Sprite2D and en.texture != null:
+		var puff := preload("res://scripts/defeat_effect.gd").new()
+		puff.setup(self, en)
+		top_fx.add_child(puff)
+
+
 func enemy_died(en) -> void:
 	if en.has_meta("cav_i") and cav_enemies.has(en):
 		_floor_rec()["dead"].append(int(en.get_meta("cav_i")))
 		if link != null:
 			link.floor_changed(_floor_rec())
-	var cry: String = en.voice_name("die") if en.has_method("voice_name") else ""
-	sfx(cry if cry != "" else "enemy_die", randf_range(0.9, 1.1))     # Nightfall's creatures have their own (29 Nov)
+	_defeat_feedback(en)
 	var drop: String = en.drop_item()
 	var epos: Vector2 = en.position
 	_give(drop, 1)
@@ -15787,6 +15817,9 @@ func apply_partner_floor(n: int, info: Dictionary) -> void:
 		rec["dead"].append(i)
 		for en in rec["enemies"]:
 			if en.has_meta("cav_i") and int(en.get_meta("cav_i")) == int(i) and en.alive:
+				if int(me.cav_floor) == n:
+					_defeat_feedback(en)
+				en.hp = 0
 				en.alive = false
 				en.visible = false
 	actor = was
