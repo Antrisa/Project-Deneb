@@ -55,6 +55,43 @@ static func lifts(row: Image) -> bool:
 	return true
 
 
+# Each diagonal pair supports the body for two beats. Check the actual
+# visible contacts and the outline of the raised feet on all four keys.
+static func scuttles(row: Image, facing: int) -> bool:
+	var shapes := []
+	var contacts := []
+	for beat in 4:
+		var feet := row.get_region(Rect2i(beat * 24, 37, 24, 11))
+		if facing == 2:
+			feet.flip_x()
+		var shape := PackedByteArray()
+		var touching: Array[int] = []
+		for y in 11:
+			for x in 24:
+				var solid := feet.get_pixel(x, y).a > 0.5
+				shape.append(int(solid))
+				if solid and y == 8:
+					touching.append(x)
+				if solid and y > 8:
+					return false
+		if shape in shapes or touching.size() != 2:
+			return false
+		if touching[0] >= 12 or touching[1] < 12:
+			return false
+		shapes.append(shape)
+		contacts.append(Vector2i(touching[0], touching[1]))
+	if facing < 2:
+		for beat in 4:
+			# One inner foot and the opposite outer foot.
+			if (contacts[beat].x > 6) != (beat < 2) or (contacts[beat].y > 17) != (beat < 2):
+				return false
+		return true
+	for i in [0, 2]:
+		if contacts[i].x <= contacts[i + 1].x or contacts[i].y <= contacts[i + 1].y:
+			return false
+	return contacts[0] != contacts[2] and contacts[1] != contacts[3]
+
+
 static func atlas(img: Image, facing: int) -> bool:
 	var strip := Image.create_empty(96, 48, false, Image.FORMAT_RGBA8)
 	for beat in 4:

@@ -37,9 +37,11 @@ func crossing(actor, direction: int):
 			seen[beat] = true
 	check(clean and seen.size() == 4, label + " visible four-beat walk in travel order")
 	check(actor.tile == end and actor.frame_coords == Vector2i(direction, 0), label + " arrival")
-	if direction >= 2 and ProfileWalk.two_legs(actor.who):
+	if not ProfileWalk.two_legs(actor.who):
+		check(ProfileWalk.scuttles(strip, direction), label + " alternating diagonal pairs")
+	elif direction >= 2:
 		check(ProfileWalk.alternates(strip, direction), label + " two distinct supporting boots")
-	elif direction < 2 and actor.who in ["Ana", "Artie", "Freya", "Garrick", "Job", "Maren", "Owen", "Pip", "Jasper", "Kit", "Saffi", "Rusk", "Wren", "Bram", "Merrow", "Nub", "Stu", "Tobbin", "Corvin", "Evarra", "Ilvessa", "Quill", "Ix'ali", "Tar'Besh", "Tav'rin", "Vzz'ket", "Garo", "Moro", "Ooma", "Zaas"]:
+	else:
 		check(ProfileWalk.lifts(strip), label + " four distinct steps")
 	check(actor.scene_pose("wave"), label + " wave after walking")
 	var first: int = actor.frame
