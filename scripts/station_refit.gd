@@ -6,7 +6,8 @@ const Map := preload("res://scripts/map_data.gd")
 const DeckWalk := preload("res://scripts/deck_walk.gd")
 # v2 closes the tiles under transfer posts and behind two side hatches.
 # v3 clears overlaps between public fixtures and the new shop porches.
-const VERSION := 3
+# v4 moves the menu out of the shortcut across the mess hall terrace.
+const VERSION := 4
 const LOCKS := {
 	"main:128:122": "main:149:116",
 	"top:23:4": "top:23:7",

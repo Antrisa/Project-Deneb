@@ -3536,10 +3536,10 @@ const EVENTS := {
 		# keepsake for your quarters. From then on his nights and his Sundays are his own (tools/build.py)
 		"area": "mine", "windows": [[null, "06:00", "09:00"]],
 		"player": [14, 26, "l"],
-		"cast": [["Vzz'ket", 8, 27, "r", "guard r"], ["Tikka", 4, 23, "u", "fit_sensor u"]],
+		"cast": [["Vzz'ket", 8, 27, "r", "guard r"], ["Tikka", 4, 22, "d", "fit_sensor d"]],
 		"steps": [
 			["wait", 0.6],
-			["say", "", ["Morning at the cavern gate. Tikka is up on a crate, bolting a small grey box to the rock above the barricade.",
+			["say", "", ["Morning at the cavern gate. Tikka is bolting a small grey box to the railing above the stairs.",
 				"It has S.A.R.A.'s station seal on it. Vzz'ket watches it the way he watches the stair."]],
 			["walk", "player", 10, 27], ["face", "player", "l"],
 			["pose", "Vzz'ket", ""], ["face", "Vzz'ket", "player"],
@@ -3554,7 +3554,7 @@ const EVENTS := {
 			["sfx", "sara_holo"],
 			["pose", "Vzz'ket", "hear_sensor"], ["say", "Sara", ["[happy] And I'll wake you, Vzz'ket. Day or night. I don't sleep either, you know."], "S.A.R.A. (the sensors)"],
 			["face", "Vzz'ket", "l"], ["wait", 1.0],
-			["say", "Vzz'ket", ["A year ago I would have pulled that box off the wall.",
+			["say", "Vzz'ket", ["A year ago I would have pulled that box off the rail.",
 				"The cleric says a mind is a mind, whatever it is made of. ...Tzz'ar talked too much as well. He would have liked you, machine."]],
 			["say", "Sara", ["[happy] I'll take that."], "S.A.R.A. (the sensors)"],
 			["face", "Vzz'ket", "player"],

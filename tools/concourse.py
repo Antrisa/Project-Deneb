@@ -148,6 +148,8 @@ def rebuild(g):
     # The supply counter and the pressure door share one clear lane.
     # Keep the sign flush with the bulkhead so a traveller need not
     # zigzag between the two bollards and the delivery trolley.
+    # Cross the dining terrace straight from the residences to the east shop row.
+    clear.update((x,60) for x in range(138,157))
     clear.update((142,y) for y in range(74,93))
     clear.update((143,y) for y in range(84,93))
     def free(x,y):
@@ -290,12 +292,19 @@ def rebuild(g):
         local('terminal',door,6 if key in ('fab', 'medbay') else 2,2,
               {'mess':'Mess hall menu','common':'Community activities','fab':'Manufacturing work orders','medbay':'Medbay reception'}[key])
         sign(key,title,x+(2 if x>cx else -2),y+1)
-        board_row = 8 if key == 'common' else 6
-        for i_,choices in enumerate(() if key in ('medbay','fab') else (((-5,board_row),(-4,9)),((3,8),(4,5),(5,10),(-5,11)))):
+        if key == 'mess':
+            # Stand the menu against the east bulkhead, off the through aisle.
+            prop('front_mess_1', x+8, y+2, FRONT_TITLES[key][0])
+            pieces = {2: ((3,8),(4,5),(5,10),(-5,11))}
+        elif key == 'common':
+            pieces = {1: ((-5,8),(-4,9)), 2: ((3,8),(4,5),(5,10),(-5,11))}
+        else:
+            pieces = {}
+        for i_,choices in pieces.items():
             for (u,v) in choices:
-                try:local('front_%s_%d'%(key,i_+1),door,u,v,FRONT_TITLES[key][i_]);break
+                try:local('front_%s_%d'%(key,i_),door,u,v,FRONT_TITLES[key][i_-1]);break
                 except AssertionError:pass
-            else:print('note: no room in the %s forecourt for its shop piece %d'%(key,i_+1))
+            else:print('note: no room in the %s forecourt for its shop piece %d'%(key,i_))
         if key=='common':
             try:local('play_piece',door,-3,10,'Play corner')
             except AssertionError:print('note: no room for the play corner')

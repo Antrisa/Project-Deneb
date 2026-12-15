@@ -208,6 +208,9 @@ func _click_through(s) -> void:
 					_check_foreground(s, s.player, 20.0)
 				"ixali_4", "ixali_6":
 					_check_foreground(s, cast["Ix'ali"], 17.0)
+				"vzzket_8":
+					_check_foreground(s, cast.Tikka, 17.0)
+					_check_foreground(s, cast["Vzz'ket"], 17.0)
 				"nightwatch_8":
 					if cast.has("Rusk") and cast.has("Ix'ali") and cast.Rusk.visible:
 						assert(cast.Rusk.tile.x != cast["Ix'ali"].tile.x)

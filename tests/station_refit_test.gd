@@ -235,6 +235,29 @@ func check_public_fixtures() -> void:
 	await close_station()
 
 
+func check_mess_board() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("home", "deck_version", 3)
+	var keep := {"item": "potted_plant", "area": "main", "x": 158, "y": 62}
+	cfg.set_value("home", "placed", [
+		{"item": "storage_chest", "area": "main", "x": 159, "y": 58}, keep
+	])
+	cfg.set_value("home", "chests", {"main:159:58": CHEST.duplicate()})
+	check(cfg.save(path) == OK, "write prior terrace")
+	await load_station()
+	var chest: Dictionary = game.placed[0]
+	var stock: String = game._placed_key(chest)
+	check(game._fits_in(chest, "main") and game.placed[1] == keep, "only the obstructed chest moves")
+	check(stock != "main:159:58" and game.chests.get(stock) == CHEST, "stock moved clear of the menu")
+	check(not game.chests.has("main:159:58"), "old menu key retired")
+	var layout := game.placed.duplicate(true)
+	game._save_game()
+	await close_station()
+	await load_station()
+	check(game.station_notice.is_empty() and game.placed == layout, "terrace migration runs once")
+	await close_station()
+
+
 func run() -> void:
 	path = "user://refit_%d.cfg" % Time.get_ticks_usec()
 	fixture()
@@ -252,6 +275,7 @@ func run() -> void:
 	await close_station()
 	await check_door_posts()
 	await check_public_fixtures()
+	await check_mess_board()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Station refit ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))
