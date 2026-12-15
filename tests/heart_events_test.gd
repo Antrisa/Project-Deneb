@@ -208,6 +208,12 @@ func _click_through(s) -> void:
 					_check_foreground(s, s.player, 20.0)
 				"ixali_4", "ixali_6":
 					_check_foreground(s, cast["Ix'ali"], 17.0)
+				"guard_6":
+					# The hunting banner reaches up two tiles beyond its solid base.
+					_check_foreground(s, cast.Kit, 17.0)
+					_check_foreground(s, cast["Vzz'ket"], 17.0)
+					_check_foreground(s, cast.Garrick, 20.0)
+					_check_foreground(s, cast.Saffi, 20.0)
 				"vzzket_8":
 					_check_foreground(s, cast.Tikka, 17.0)
 					_check_foreground(s, cast["Vzz'ket"], 17.0)

@@ -6784,12 +6784,13 @@ const EVENTS := {
 		# the mine's cavern gate after dinner: Kit went to see a crawler so he wouldn't be scared. Vzz'ket found him
 		# first and kept him by his camp stove. Being brave together counts double. Letter: theirs
 		"area": "mine", "seen": ["guard_4"], "windows": [[null, "18:45", "20:15"]],
-		"player": [12, 30, "l"],
-		"cast": [["Kit", 6, 28, "d", "blanket_cup d"], ["Vzz'ket", 7, 28, "l", "guard_kit l"], ["Garrick", 13, 29, "l"], ["Saffi", 13, 31, "l"]],
+		# Each approach stays on its own row. The hunting banner covers (6, 28).
+		"player": [14, 29, "l"],
+		"cast": [["Kit", 7, 28, "d", "blanket_cup d"], ["Vzz'ket", 8, 28, "l", "guard_kit l"], ["Garrick", 13, 28, "l"], ["Saffi", 12, 30, "l"]],
 		"steps": [
 			["wait", 0.4],
 			["say", "", ["Kit didn't come home for dinner. Saffi tried the fountain; Garrick tried every airlock. It was Vzz'ket's comm that found him: the cavern gate."]],
-			["walks", [["player", 10, 29], ["Garrick", 9, 28], ["Saffi", 10, 30]]],
+			["walks", [["player", 11, 29], ["Garrick", 10, 28], ["Saffi", 10, 30]]],
 			["face", "player", "l"], ["face", "Garrick", "Kit"], ["face", "Saffi", "Kit"],
 			["say", "", ["Kit sits by Vzz'ket's camp stove with a blanket round him and a cup of something hot. Vzz'ket sits beside him, spear across his knees."]],
 			["face", "Kit", "Garrick"], ["emote", "Kit", "sad"], ["pose", "Kit", "blanket_cup"],
@@ -6805,8 +6806,8 @@ const EVENTS := {
 					["say", "Kit", ["[sad] ...I did want to come home. I didn't know how to stop being brave."]],
 					["friendship", "Garrick", 30], ["friendship", "Kit", 30]]},
 				{"text": "Let Garrick hold him first. Talk later.", "friendship": 30, "steps": [
-					["walk", "Vzz'ket", 8, 27], ["face", "Vzz'ket", "Kit"],
-					["walk", "Garrick", 7, 28], ["face", "Garrick", "Kit"],
+					["walk", "Vzz'ket", 9, 27], ["face", "Vzz'ket", "Kit"],
+					["walk", "Garrick", 8, 28], ["face", "Garrick", "Kit"],
 					["say", "", ["Garrick picks Kit up, blanket and all, and doesn't say anything for a long time."]],
 					["friendship", "Garrick", 30]]},
 				{"text": "He's fine. No harm done.", "steps": [
