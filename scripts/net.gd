@@ -22,6 +22,7 @@ const PORT := 24680
 const POSE_EVERY := preload("res://scripts/walk_cycle.gd").POSE_INTERVAL
 const SYNC_EVERY := 0.25
 const BLOCK_EVERY := 3.0
+const SCENE_LOAD_MS := 30000
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
 const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled"]
@@ -397,6 +398,19 @@ func _guest_gone(id: int) -> void:
 
 # ---------------------------------------------------------------- joining
 
+# A guest rebuilding the station can't poll ENet until the new scene is ready.
+# On a fast LAN even a six-second load can otherwise look like a lost peer.
+func _guest_loading(id: int, loading: bool) -> void:
+	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if transport == null or not multiplayer.get_peers().has(id):
+		return
+	var peer := transport.get_peer(id)
+	if peer != null and peer.is_active():
+		# Zero restores ENet's default for that parameter.
+		var grace := SCENE_LOAD_MS if loading else 0
+		peer.set_timeout(0, grace, grace)
+
+
 @rpc("any_peer", "reliable")
 func _hello(uuid: String) -> void:
 	if mode != "host":
@@ -417,6 +431,7 @@ func _hello(uuid: String) -> void:
 	world._save_game()
 	var text := FileAccess.get_file_as_string(world.save_path)
 	_watch()                         # from this save on, every change to what's shared is sent once they're in
+	_guest_loading(id, true)
 	_welcome.rpc_id(id, text, ps.to_dict())
 
 
@@ -517,6 +532,7 @@ func _ready_now(look: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode != "host" or not world.players.has(id):
 		return
+	_guest_loading(id, false)
 	ready_peers[id] = true
 	print("[coop] guest %d is in" % id)
 	_set_look(id, look)
@@ -911,6 +927,7 @@ func after_day_end(recap: Dictionary = {}) -> void:
 	for id in ready_peers.keys():
 		if world.players.has(id):
 			ready_peers.erase(id)             # until their game has reloaded with the new morning
+			_guest_loading(id, true)
 			_morning.rpc_id(id, text, world.players[id].to_dict(), recap)
 	_watch()
 
