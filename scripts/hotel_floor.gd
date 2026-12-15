@@ -14,6 +14,7 @@ var _ready := false
 
 func connected(world, walls: Dictionary) -> Dictionary:
 	var obstacles: Dictionary = world.placed_solid.get("hotel", {}).duplicate()
+	obstacles.merge(world.decor_solid.get("hotel", {}))
 	obstacles.merge(world.fixed.get("hotel", {}))
 	obstacles.merge(walls)
 	if _ready and obstacles == _solids:

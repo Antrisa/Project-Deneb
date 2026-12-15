@@ -174,6 +174,8 @@ func _request_final() -> void:
 
 
 func _submit_final() -> void:
+	if _outstanding > 0:
+		return
 	_send_changes()
 	_final_block.rpc_id(1, _my_block())
 
@@ -515,6 +517,9 @@ func _ready_now(look: Dictionary) -> void:
 	print("[coop] guest %d is in" % id)
 	_set_look(id, look)
 	_day_so_far.rpc_id(id, world.static_node_hits(), world.static_enemy_hp())
+	# Someone could have moved a chest or picked up a stack between the
+	# welcome snapshot and the guest finishing the scene load.
+	_worksites_now.rpc_id(id, world.placed, world.spills.goods)
 	# A guest can join while the host is already on a solo floor.
 	if world.cav_floors.has(world.me.cav_floor):
 		floor_changed(world.cav_floors[world.me.cav_floor])
@@ -728,6 +733,8 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	for k in removed:
 		d.erase(k)
 		_last[what].erase(k)
+	if what == "chests" and (changed.has(world.open_chest) or removed.has(world.open_chest)):
+		world.Stock.refresh(world, world.open_chest)
 	if what in ["farm", "spring_plots"]:
 		world.sync_fields("agri" if what == "farm" else "springfarm")
 	if what == "story_flags" and (changed.has("spring_farm_open") or removed.has("spring_farm_open")):
@@ -850,8 +857,9 @@ func _my_block() -> Dictionary:
 func going_to_bed() -> void:
 	world.me.sleeping = true
 	if mode == "guest":
-		_send_changes()              # anything just changed reaches the host before the day can end
-		_sleeping.rpc_id(1, _my_block(), int(world.day))
+		if _outstanding == 0:
+			_send_changes()          # anything just changed reaches the host before the day can end
+			_sleeping.rpc_id(1, _my_block(), int(world.day))
 		world._toast("Waiting for your partner to go to bed ...")
 	else:
 		if not host_sleep_check():
@@ -1591,9 +1599,45 @@ func _bolt(area: String, floor_n: int, at: Vector2, aim: Vector2) -> void:
 
 # ---------------------------------------------------------------- furniture and machines
 
+@rpc("authority", "reliable")
+func _worksites_now(pieces: Array, stacks: Dictionary) -> void:
+	var live := {}
+	for entry in pieces:
+		live[world._placed_key(entry)] = entry
+	for entry in world.placed.duplicate():
+		var key: String = world._placed_key(entry)
+		if live.get(key) != entry:
+			_picked_up(key)
+	for entry in pieces:
+		world.partner_placed(entry)
+	for ticket in world.spills.goods.keys():
+		if not stacks.has(ticket):
+			world.spills.resolve(world, ticket, false)
+	world.spills.receive(world, stacks)
+
+
+# Guest inventory acknowledgements must precede the last backpack at
+# bedtime or sign-out. A busy customer can be at the chest as it breaks.
+var _outstanding := 0
+
+
+func _acknowledge() -> void:
+	_outstanding = maxi(0, _outstanding - 1)
+	if _outstanding > 0:
+		return
+	if ending:
+		_submit_final()
+	elif world.me.sleeping:
+		_send_changes()
+		_sleeping.rpc_id(1, _my_block(), int(world.day))
+	else:
+		_block.rpc_id(1, _my_block())
+
+
 # Only the host commits a new footprint. The guest sets the item aside
 # until the host either records the piece or returns it to the pack.
 func request_build(e: Dictionary) -> void:
+	_outstanding += 1
 	_build_request.rpc_id(1, e)
 
 
@@ -1618,6 +1662,8 @@ func _build_result(item: String, accepted: bool) -> void:
 		world._toast("Your partner just used that space. You kept the %s." % world._item_name(item).to_lower())
 	else:
 		world._placement_sound(item)
+	_acknowledge()
+
 
 func send_placed(e: Dictionary) -> void:
 	if together():
@@ -1631,6 +1677,7 @@ func _placed(e: Dictionary) -> void:
 
 
 func request_pickup(key: String, stamp: int) -> void:
+	_outstanding += 1
 	_pickup_request.rpc_id(1, key, stamp)
 
 
@@ -1653,7 +1700,7 @@ func _pickup_request(key: String, stamp: int) -> void:
 @rpc("authority", "reliable")
 func _pickup_reply(item: String, problem: String) -> void:
 	world._pickup_result(item, problem)
-	_block.rpc_id(1, _my_block())
+	_acknowledge()
 
 
 func send_picked_up(key: String) -> void:
@@ -1670,7 +1717,95 @@ func _picked_up(key: String) -> void:
 		_last.get(what, {}).erase(key)
 
 
-# A decoration's state changed (a gate opened, a keepsake knocked over, a piece broken by a resident).
+# Chests and machines are serialized by the host. Deposits and ingredients
+# have already been set aside, so a refusal returns them to the guest.
+func request_stock(key: String, op: String, data: Dictionary) -> void:
+	_outstanding += 1
+	var e: Dictionary = world._decor_entry(key)
+	_stock_action.rpc_id(1, key, int(e.get("stamp", 0)), op, data)
+
+
+@rpc("any_peer", "reliable")
+func _stock_action(key: String, stamp: int, op: String, data: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id):
+		return
+	var result: Dictionary = world.Stock.transact(world, key, stamp, op, data)
+	_send_changes()
+	_stock_reply.rpc_id(id, key, op, data, result)
+
+
+@rpc("authority", "reliable")
+func _stock_reply(key: String, op: String, data: Dictionary, result: Dictionary) -> void:
+	world.Stock.receipt(world, key, op, data, result)
+	_acknowledge()
+
+
+func send_spill(key: String, records: Dictionary, at: Vector2) -> void:
+	if together() and is_host():
+		_spill.rpc(key, records, at)
+
+
+@rpc("authority", "reliable")
+func _spill(key: String, records: Dictionary, at: Vector2) -> void:
+	if world.placed_nodes.has(key):
+		world._decor_break_fx(key)
+		var th: Dictionary = world.placed_nodes[key].thing
+		if th.area == world.current_area:
+			world._toast("%s knocked loose. Pick it up before morning." % world._item_name(th.item))
+	_picked_up(key)
+	world.spills.receive(world, records, at)
+
+
+# Claim a whole stack or leave it in the world. A second request, including
+# one on the frame of the host's own pickup, cannot grant it twice.
+func request_stack(ticket: int, day: int) -> void:
+	_outstanding += 1
+	_claim_stack.rpc_id(1, ticket, day)
+
+
+@rpc("any_peer", "reliable")
+func _claim_stack(ticket: int, day: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
+		return
+	var row: Dictionary = world.spills.goods.get(ticket, {})
+	var granted: bool = not row.is_empty() and day == world.day and row.day == day
+	if granted:
+		var ps = world.players[id]
+		# Allow a couple of pose packets for a moving partner. On a late
+		# packet the stack stays on the ground and the guest can try again.
+		if ps.area != row.area or ps.pos.distance_to(row.at) > world.HarvestDrops.RANGE + 40.0:
+			_stack_retry.rpc_id(id, ticket)
+			return
+		world.spills.resolve(world, ticket, false)
+	_stack_reply.rpc_id(id, ticket, granted)
+
+
+@rpc("authority", "reliable")
+func _stack_retry(ticket: int) -> void:
+	world.spills.waiting.erase(ticket)
+	if world.spills.visuals.has(ticket):
+		world.spills.visuals[ticket].settle()
+	_acknowledge()
+
+
+@rpc("authority", "reliable")
+func _stack_reply(ticket: int, granted: bool) -> void:
+	world.spills.resolve(world, ticket, granted)
+	_acknowledge()
+
+
+func stack_taken(ticket: int) -> void:
+	_stack_taken.rpc(ticket)
+
+
+@rpc("authority", "reliable")
+func _stack_taken(ticket: int) -> void:
+	world.spills.resolve(world, ticket, false)
+
+
+# A decoration's state changed (a gate opened, a keepsake knocked over).
 func send_decor_state(key: String, state: Dictionary) -> void:
 	if together():
 		for id in _others():

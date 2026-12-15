@@ -253,6 +253,15 @@ func clear() -> void:
 	_chime = 0.0
 
 
+func collect_stack(world, item: String, amount: int, pitch_step := 0) -> void:
+	world._give(item, amount)
+	_receipt[item] = int(_receipt.get(item, 0)) + amount
+	_quiet = 0.19
+	if _chime <= 0.0:
+		world.sfx("item_pickup", 1.02 + 0.03 * mini(pitch_step, 5), -6.0)
+		_chime = 0.075
+
+
 func tick(world, delta: float, collect: bool) -> void:
 	_chime = maxf(0.0, _chime - delta)
 	for i in range(pieces.size() - 1, -1, -1):
@@ -272,12 +281,7 @@ func tick(world, delta: float, collect: bool) -> void:
 		if not p.advance(delta, feet, collect or p.peer != 0):
 			continue
 		if p.peer == 0:
-			world._give(p.id, 1)
-			_receipt[p.id] = int(_receipt.get(p.id, 0)) + 1
-			_quiet = 0.19
-			if _chime <= 0.0:
-				world.sfx("item_pickup", 1.02 + 0.03 * mini(i, 5), -6.0)
-				_chime = 0.075
+			collect_stack(world, p.id, 1, i)
 		_remove(i)
 	if _receipt.is_empty() or not collect:
 		return

@@ -382,6 +382,8 @@ var gift_known: Dictionary = {}    # who -> {"love": [item ids you've seen them 
 var ground_fx: Node2D              # animated overlays under the characters (fire, water, power core)
 const HarvestDrops = preload("res://scripts/harvest_drops.gd")
 var harvest_drops: HarvestDrops
+var spills := preload("res://scripts/spilled_goods.gd").new()
+const Stock = preload("res://scripts/workshop_stock.gd")
 var top_fx: Node2D                 # animated overlays over the characters (screens)
 var anim: Array = []               # [sprite, area name, frames per second, starting frame]
 var holos: Array = []              # Sara's hologram sprites (they flicker)
@@ -535,7 +537,7 @@ var bram_market_target: Dictionary
 
 var things: Array = []             # everything you can talk to or use
 var residents: Array = []          # residents who walk around on a schedule
-var placed_solid: Dictionary = {}  # area -> {tile: true} under what you've set down that can't be walked over
+var placed_solid: Dictionary = {}  # hotel architecture and furnishings that are part of the room layout
 var inner_doors: Array = []        # doors between rooms of one map (scripts/inner_door.gd)
 const FRIEND_PER_HEART := 100      # friendship points per heart (NPC Master 3.1, 22 Nov; was 10 here and 5 on the menu)
 const TALK_POINTS := 20            # the first talk each day
@@ -2286,6 +2288,7 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 	if current_area != area_name:
 		bed_prompted = false
 		harvest_drops.change_area(area_name)
+		spills.change_area(area_name)
 	if seated: _stand_from_seat()
 	if fishing != null and fishing.active():
 		fishing.stop()
@@ -3367,7 +3370,7 @@ func _npc_walkable(area_name: String, t: Vector2i, goal_set: Dictionary) -> bool
 	var fixed_here: Dictionary = fixed[area_name]
 	if fixed_here.has(t):
 		return false
-	# What you've set down (hotel walls, furniture, machines): residents and guests walk round it (30 Nov)
+	# Walk around permanent hotel rooms. Loose obstacles are handled at contact.
 	if placed_solid.get(area_name, {}).has(t):
 		return false
 	# Residents only step on a lift or airlock pad when they mean to use it.
@@ -3407,7 +3410,7 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 		return []
 	if avenue:
 		# The static pressure deck is searched by the engine. Furniture,
-		# festivals or placed machines can change the current route.
+		# festivals or hotel rooms can change the current route.
 		if not _deck_walk.has(area_name):
 			_deck_walk[area_name] = DeckWalk.new(area_name)
 		var candidate: Array = _deck_walk[area_name].route(from, goals, walker, placed_solid.get(area_name, {}))
@@ -7698,9 +7701,14 @@ func _spawn_placed(e: Dictionary) -> void:
 			tiles.append(tt)
 			if not spec.get("walk", false):      # hotel doors and rugs can be walked over
 				blocked[area][tt] = true
-				if not placed_solid.has(area):
-					placed_solid[area] = {}
-				placed_solid[area][tt] = true
+				if area == "hotel" and HotelScript.FURNITURE.has(e.item):
+					if not placed_solid.has(area):
+						placed_solid[area] = {}
+					placed_solid[area][tt] = true
+				else:
+					if not decor_solid.has(area):
+						decor_solid[area] = {}
+					decor_solid[area][tt] = _placed_key(e)
 	var th := {"kind": "placed", "name": str(spec["name"]), "hint": "Use", "area": area,
 		"pos": Vector2(x * TILE + w * 8, y * TILE + h * 8), "radius": 26.0 + 8.0 * (w - 1), "who": "", "key": _placed_key(e),
 		"item": str(e["item"])}
@@ -7837,6 +7845,8 @@ func _open_station() -> void:
 
 
 func _open_chest(key: String, title: String = "Storage chest") -> void:
+	if not placed_nodes.has(key) and key not in [HotelScript.PANTRY, HotelScript.DESK_STORE, Wellspring.CHEST]:
+		return
 	open_chest = key
 	sfx("chest_open")
 	if datapad != null:
@@ -7847,6 +7857,10 @@ func _open_chest(key: String, title: String = "Storage chest") -> void:
 
 # Takes a placed thing off the map: its picture, its tiles and its entry. (The item goes to whoever picked it up.)
 func _remove_placed(key: String, suspend := false) -> void:
+	if open_chest == key:
+		open_chest = ""
+		if datapad != null and datapad.pad.page == "Storage":
+			datapad.pad.show_page("HUD")
 	if not placed_nodes.has(key):
 		if not suspend:
 			placed = placed.filter(func(e): return _placed_key(e) != key)
@@ -7878,6 +7892,7 @@ func _remove_placed(key: String, suspend := false) -> void:
 		for tt in info["tiles"]:
 			blocked[area].erase(tt)
 			placed_solid.get(area, {}).erase(tt)
+			decor_solid.get(area, {}).erase(tt)
 	placed_nodes.erase(key)
 	if suspend:
 		return
@@ -7935,13 +7950,11 @@ func _pickup_result(item: String, problem: String) -> void:
 # fits, red doesn't). T turns seats, benches and the lounger first. Floors lie under everything and the rug under
 # furniture; wall pieces hang on the wall you face. Fences join their neighbours; gates open and shut. Right-click
 # reads one or picks it up; the laser frees it too.
-# Residents (Zachary: "like stardew where they break anything that's in their way so it doesn't break pathing,
-# but not floors") walk their routes as if pieces weren't there and break what they bump into; a one-of-a-kind
-# piece ("unique") is knocked over instead ("yah knocked onto floor") and waits for you to pick it up. In the
-# hotel, decorations count as furniture: residents and guests walk round them there.
+# Residents keep their routes. At contact, loose obstacles drop nearby.
+# A unique statue tips over instead. Guest rooms stay on the hotel floor plan.
 const DOWN := Vector2i(0, 1)
 var decor_facing := "down"           # which way the next seat or bench you set down faces (T turns it)
-var decor_solid := {}                # area -> {tile: placed key}: decorations a resident walking through would bump
+var decor_solid := {}                # area -> {tile: placed key} for loose obstacles on resident routes
 var _decor_ghost: Sprite2D = null
 var _decor_floors: Node2D = null     # floors, drawn first on the ground layer (under rugs, ripples and everyone)
 
@@ -8073,7 +8086,7 @@ func _decor_should_block(e: Dictionary) -> bool:
 			and not (bool(spec.get("gate", false)) and bool(e.get("open", false)))
 
 
-# A decoration blocks you (and, in the hotel, residents and guests); elsewhere residents walk on and bump it.
+# A closed gate or standing decoration blocks the player. Floors and open gates are safe.
 func _decor_set_blocking(key: String, on: bool) -> void:
 	var info: Dictionary = placed_nodes.get(key, {})
 	if info.is_empty() or bool(info["blocks"]) == on:
@@ -8082,18 +8095,12 @@ func _decor_set_blocking(key: String, on: bool) -> void:
 	var area: String = str(info["thing"]["area"])
 	if not decor_solid.has(area):
 		decor_solid[area] = {}
-	if not placed_solid.has(area):
-		placed_solid[area] = {}
 	for tt in info["tiles"]:
 		if on:
 			blocked[area][tt] = true
-			if area == "hotel":
-				placed_solid[area][tt] = true
-			else:
-				decor_solid[area][tt] = key
+			decor_solid[area][tt] = key
 		else:
 			blocked[area].erase(tt)
-			placed_solid[area].erase(tt)
 			decor_solid[area].erase(tt)
 
 
@@ -8196,21 +8203,16 @@ func _decor_state(key: String, state: Dictionary, send: bool = true) -> void:
 
 
 func partner_decor_state(key: String, state: Dictionary) -> void:
-	if state.has("broken"):
-		if placed_nodes.has(key):
-			_decor_break_fx(key)
-			_remove_decor(key)
-		return
 	_decor_state(key, state, false)
 
 
-# A resident about to step onto tile t here (scripts/resident.gd). A decoration in the way breaks, or is knocked
-# over if it's one of a kind. In co-op the host's game decides and tells the other.
+# Only the host changes the world at contact. Preserve one-off statues
+# as fallen scenery and scatter equipment and contents for either farmer.
 func resident_bump(area: String, t: Vector2i) -> void:
 	var key: String = str(decor_solid.get(area, {}).get(t, ""))
 	if key == "" or not placed_nodes.has(key):
 		return
-	if link != null and link.together() and not link.is_host():
+	if link != null and link.is_guest():
 		return
 	var item: String = str(placed_nodes[key]["thing"]["item"])
 	if bool(PLACEABLE[item].get("unique", false)):
@@ -8218,10 +8220,14 @@ func resident_bump(area: String, t: Vector2i) -> void:
 		if area == current_area:
 			sfx("relic_place", 0.7, -4.0)
 	else:
+		var stacks := Stock.pack(self, key, item)
 		_decor_break_fx(key)
-		_remove_decor(key)
+		_remove_placed(key)
+		var records := spills.scatter(self, area, t, stacks)
 		if link != null:
-			link.send_decor_state(key, {"broken": true})
+			link.send_spill(key, records, _feet(t))
+		if current_area == area:
+			_toast("%s knocked loose. Pick it up before morning." % _item_name(item))
 
 
 func _decor_break_fx(key: String) -> void:
@@ -8342,17 +8348,10 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 					("%d min" % mins) if mins < 60 else (("%dh %02dm" % [mins / 60, mins % 60]) if mins < 1440 \
 					else ("%d days %dh" % [mins / 1440, (mins % 1440) / 60]))])
 			return
-		var made: String = str(m["makes"])
-		var n: int = maxi(1, int(m.get("n", 1)))
+		if _request_stock(key, "finish", {"ready": m.ready}):
+			return
 		machines.erase(key)
-		_give(made, n)
-		sfx("machine_done")
-		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0) if synth else Color(1.0, 0.6, 0.25), 1.6)
-		_pop_item(made, at + Vector2(0, -22))
-		_toast("+%d %s  (%d)" % [n, _item_name(made), _count(made)])
-		if job_quest == 2 and kind == "furnace":
-			job_quest = 3
-			sfx("quest")
+		_receive_product(m.makes, maxi(1, int(m.get("n", 1))), kind, area, at)
 		_furnace_look(key)
 		return
 	var artisan: bool = kind in ["keg", "jar", "dry"]
@@ -8367,10 +8366,7 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 				else "Hold fruit or vegetables to fill it") if artisan else "Hold ore, stone, sand or salts to load the furnace"))
 		return
 	var r: Dictionary = table[in_hand]
-	var needs := {in_hand: int(r["n"])}
-	var also: Dictionary = r.get("also", {})
-	for id in also:
-		needs[id] = int(needs.get(id, 0)) + int(also[id])
+	var needs := Stock.recipe_inputs(in_hand, r)
 	if not _has_all(needs):
 		sfx("deny")
 		var parts: Array = []
@@ -8378,11 +8374,40 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 			parts.append("%d %s" % [int(needs[id]), _item_name(id).to_lower()])
 		_toast("%s needs %s" % [_item_name(str(r["makes"])), " + ".join(parts)])
 		return
-	for id in needs:
-		_give(id, -int(needs[id]))
-	# Tikka's 8 (Smelter Overclock): her regulators on every furnace, so everything smelts in half the time
-	var cook_mins: float = float(r["mins"]) * (0.5 if _flag("perk_smelter_overclock") and not synth and not artisan else 1.0)
-	machines[key] = {"makes": str(r["makes"]), "ready": clock_now() + cook_mins, "area": area, "pos": at, "kind": kind}
+	var paid := Stock.take(self, needs)
+	var faster := _flag("perk_smelter_overclock")
+	if _request_stock(key, "load", {"first": in_hand, "paid": paid, "faster": faster}):
+		return
+	var cook_mins := Stock.load_batch(self, key, area, at, kind, in_hand, paid, faster)
+	_batch_started(kind, at, str(r.makes), cook_mins)
+
+
+func _request_stock(key: String, op: String, data: Dictionary) -> bool:
+	if link != null and link.together() and link.is_guest() and placed_nodes.has(key):
+		link.request_stock(key, op, data)
+		return true
+	return false
+
+
+func _receive_product(made: String, n: int, kind: String, area: String, at: Vector2) -> void:
+	_give(made, n)
+	if area == current_area:
+		if kind == "hive":
+			sfx("item_pickup")
+			_flash(at + Vector2(0, -6), Color(1.0, 0.82, 0.35), 1.2)
+		else:
+			sfx("fish_splash" if kind == "vat" else "machine_done")
+			_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0) if kind in ["synth", "vat"] else Color(1.0, 0.6, 0.25), 1.6)
+		_pop_item(made, at + Vector2(0, -22))
+	_toast("+%d %s  (%d)" % [n, _item_name(made), _count(made)])
+	if job_quest == 2 and kind == "furnace":
+		job_quest = 3
+		sfx("quest")
+
+
+func _batch_started(kind: String, at: Vector2, made: String, cook_mins: float) -> void:
+	var synth := kind == "synth"
+	var artisan := kind in ["keg", "jar", "dry"]
 	if synth or artisan:
 		sfx("water_pour", 1.2 if synth else 0.9)
 		_flash(at + Vector2(0, 2), Color(0.5, 0.95, 1.0) if synth else Color(0.95, 0.75, 0.35), 1.0)
@@ -8391,8 +8416,7 @@ func _furnace_use(key: String, area: String, at: Vector2, kind: String = "furnac
 		_flash(at + Vector2(0, 2), Color(1.0, 0.55, 0.2), 1.2)
 	var time_text: String = ("%d min" % int(ceil(cook_mins))) if cook_mins < 60.0 else \
 			(("%d hours" % int(round(cook_mins / 60.0))) if cook_mins < 1440.0 else ("%d days" % int(round(cook_mins / 1440.0))))
-	_toast("%s %s, ready in %s" % ["Making" if synth or artisan else "Smelting", _item_name(str(r["makes"])).to_lower(), time_text])
-	_furnace_look(key)
+	_toast("%s %s, ready in %s" % ["Making" if synth or artisan else "Smelting", _item_name(made).to_lower(), time_text])
 
 
 # The plankton vat (29 Nov) needs nothing loaded: set down, it grows VAT_PLANKTON glow plankton by the next morning,
@@ -8414,12 +8438,9 @@ func _vat_use(key: String, area: String, at: Vector2) -> void:
 		_say("Plankton vat", ["Warm spring water, glowing faintly. The plankton will be ready to scoop out in the morning."],
 				Callable(self, "_pick_up").bind(key), "Pick it up")
 		return
-	var n: int = int(m.get("n", VAT_PLANKTON))
-	_give("bio_plankton", n)
-	sfx("fish_splash")
-	_flash(at + Vector2(0, 2), Color(0.55, 1.0, 0.5), 1.4)
-	_pop_item("bio_plankton", at + Vector2(0, -22))
-	_toast("+%d %s  (%d)" % [n, _item_name("bio_plankton"), _count("bio_plankton")])
+	if _request_stock(key, "finish", {"ready": m.ready}):
+		return
+	_receive_product("bio_plankton", int(m.get("n", VAT_PLANKTON)), "vat", area, at)
 	_vat_start(key, area, at)
 
 
@@ -8443,12 +8464,9 @@ func _hive_use(key: String, area: String, at: Vector2) -> void:
 				("in the morning" if days_left <= 1 else "in %d days" % days_left)],
 				Callable(self, "_pick_up").bind(key), "Pick it up")
 		return
-	var n: int = int(m.get("n", HIVE_HONEY))
-	_give("honey", n)
-	sfx("item_pickup")
-	_flash(at + Vector2(0, -6), Color(1.0, 0.82, 0.35), 1.2)
-	_pop_item("honey", at + Vector2(0, -22))
-	_toast("+%d %s  (%d)" % [n, _item_name("honey"), _count("honey")])
+	if _request_stock(key, "finish", {"ready": m.ready}):
+		return
+	_receive_product("honey", int(m.get("n", HIVE_HONEY)), "hive", area, at)
 	_hive_start(key, area, at)
 
 
@@ -8765,12 +8783,16 @@ func chest_move(key: String, item: String, to_chest: bool, amount: int = -1) -> 
 			n = mini(n, amount)
 		if not take_stack(item, n):
 			return
+		if _request_stock(key, "put", {"item": item, "n": n}):
+			return
 		c[item] = int(c.get(item, 0)) + n
 	else:
 		var n: int = int(c.get(item, 0))
 		if amount > 0:
 			n = mini(n, amount)
 		if n <= 0:
+			return
+		if _request_stock(key, "take", {"item": item, "n": n}):
 			return
 		c[item] = int(c[item]) - n
 		if int(c[item]) <= 0:
@@ -9748,8 +9770,9 @@ func _move_flat(base: String, was: String, key: String) -> void:
 			_give(str(e["item"]), 1)
 			for id in contents:
 				_give(id, int(contents[id]))
-			if not job.is_empty():
-				_give(str(job.makes), int(job.get("n",1)))
+			var returned := Stock.contents(job, clock_now())
+			for id in returned:
+				_give(id, int(returned[id]))
 			_toast("%s is back in your pack: there's no room for it in your quarters now." % str(PLACEABLE.get(str(e["item"]), {}).get("name", "It")))
 	for r in residents:
 		if str(r.area) == was:
@@ -10800,7 +10823,9 @@ func _process(delta: float) -> void:
 		g.modulate.a = glow_a
 	_animate()
 	_update_pops(delta)
-	harvest_drops.tick(self, delta, not (paused or travelling or garden_busy or me.sleeping))
+	var collecting: bool = not (paused or travelling or garden_busy or me.sleeping)
+	harvest_drops.tick(self, delta, collecting)
+	spills.tick(self, delta, collecting)
 	_animate_props()
 	rusk_wall_signs.refresh(self)
 	_crystals_tick()
@@ -11351,6 +11376,7 @@ func _next_day() -> void:
 	day += 1
 	# Loose fruit and timber last until morning, including on other maps.
 	harvest_drops.clear()
+	spills.clear()
 	for ps in players.values():
 		ps.own.erase("harvest_drops")
 	for block in coop_saved.values():
@@ -12202,6 +12228,7 @@ func _save_game() -> Error:
 	cfg.set_value("game", "repair_stage", repair_stage)
 	cfg.set_value("game", "items", items)
 	cfg.set_value("game", "harvest_drops", harvest_drops.snapshot())
+	cfg.set_value("home", "spills", spills.goods)
 	cfg.set_value("game", "slots", slots)
 	cfg.set_value("game", "selected", selected)
 	cfg.set_value("game", "weapon", weapon)
@@ -12334,6 +12361,8 @@ func _load_game() -> void:
 	coop_bond = saved_bond if saved_bond is Dictionary else {}
 	day = int(cfg.get_value("game", "day", 1))
 	harvest_drops.restore(self, cfg.get_value("game", "harvest_drops", []))
+	spills.clear()
+	spills.receive(self, cfg.get_value("home", "spills", {}))
 	credits = int(cfg.get_value("game", "credits", 0))
 	repair_stage = clampi(int(cfg.get_value("game", "repair_stage", 0)), 0, REPAIRS.size())
 	var saved_items = cfg.get_value("game", "items", {})
