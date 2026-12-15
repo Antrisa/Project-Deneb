@@ -73,13 +73,29 @@ func barrier(name: String):
 	await until(func(): return FileAccess.file_exists(fixtures.path_join(partner + name)), name)
 
 
-func connect_both():
+func connect_both(click_intro := false):
 	var args = OS.get_cmdline_user_args()
 	host = args[0] == "host"
 	var port = int(args[1])
 	# Personal clean save directories are supplied by the test runner.
 	check(change_scene_to_file("res://main.tscn") == OK, "start game")
 	await scene_changed
+	if click_intro:
+		var title = current_scene.title
+		await process_frame
+		if not host:
+			title._splash.finish()
+			await process_frame
+		for pressed in [true, false]:
+			var mouse = InputEventMouseButton.new()
+			mouse.button_index = MOUSE_BUTTON_LEFT
+			mouse.pressed = pressed
+			mouse.position = title._menu.actions[0].get_global_rect().get_center()
+			root.push_input(mouse, true)
+		await process_frame
+		check(title.open and title._splash == null and title._pack.looping, "one click skips intro")
+		check(title._menu.visible and title._menu.modulate.a > .99, "menu visible")
+		title._play()
 	game()
 	var sock = ENetMultiplayerPeer.new()
 	if host:

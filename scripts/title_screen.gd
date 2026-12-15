@@ -59,6 +59,8 @@ var _theme: AudioStreamPlayer
 var _title_layers: Array[TextureRect] = []
 var _time := 0.0                           # seconds since the opening started (the loop counts on from 26)
 var _skipped := false
+var start_at_menu := false
+var _starting := true
 
 
 func _ready() -> void:
@@ -148,7 +150,11 @@ func _build_intro() -> void:
 
 # The studio splash first (if its script is there), then the opening. Called once _ready has built the menu.
 func _start_splash() -> void:
-	if ResourceLoader.exists(SPLASH_SCRIPT):
+	_starting = false
+	if start_at_menu:
+		_start_opening()
+		_skip()
+	elif ResourceLoader.exists(SPLASH_SCRIPT):
 		_splash = load(SPLASH_SCRIPT).new()
 		_root.add_child(_splash)                # last, so it covers the menu too
 		_splash.finished.connect(_start_opening)
@@ -301,7 +307,7 @@ func _process(delta: float) -> void:
 	if _pack != null and _pack.is_inside_tree():
 		if not _pack_shown.visible and (_pack.video.stream_position > 0.0 or _pack.looping):
 			_pack_shown.visible = true
-		_time = _pack.t                    # the pack's clock (its video) times the menu's fade-in
+		_time = maxf(_pack.t, 24.7 if _skipped else 0.0) # The pack clock updates one frame after a skip.
 	if _refit > 0 and _dialog != null and _dialog.visible:
 		# a page has just changed: fit the panel to it again for a few frames, while its labels settle
 		_refit -= 1
@@ -352,11 +358,14 @@ func _input(event: InputEvent) -> void:
 	if not open:
 		return
 	# M turns the title music on or off, but not while you're typing in a box (the Co-op page's address).
-	# A key or click during the studio splash skips to the opening.
-	if _splash != null:
-		if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
+	# Consume the skip here, before even an invisible Play button can see it.
+	var skip: bool = (event is InputEventKey and event.pressed and not event.echo) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_START])
+	if _splash != null or _starting:
+		if skip:
 			get_viewport().set_input_as_handled()
-			_splash.finish()
+			_skip()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M \
 			and not (get_viewport().gui_get_focus_owner() is LineEdit):
@@ -366,7 +375,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# Until the title has faded in, a key or click skips the opening instead of pressing a button.
-	if _time < 24.7 and ((event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed)):
+	if _time < 24.7 and skip:
 		get_viewport().set_input_as_handled()
 		_skip()
 		return
@@ -392,7 +401,13 @@ func _on_click(event: InputEvent) -> void:
 func _skip() -> void:
 	if _skipped:
 		return
+	if _starting:
+		start_at_menu = true
+		return
+	if _splash != null:
+		_splash.finish()  # finished mounts the title pack synchronously
 	_skipped = true
+	_menu.modulate.a = 1.0
 	_time = maxf(_time, 24.7)
 	if _pack != null:
 		if _pack.is_inside_tree():
@@ -574,7 +589,7 @@ func _coop_message(text: String) -> void:
 func _open_quit() -> void:
 	_begin("Quit", "Quit Echo Landing?")
 	_button("Cancel", _back).grab_focus()
-	_button("Quit game", get_tree().quit)
+	_button("Exit to desktop", get_tree().quit)
 
 
 func _is_fullscreen() -> bool:

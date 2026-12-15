@@ -152,7 +152,8 @@ func setup(game) -> bool:
 	pad.recap_closed.connect(_on_recap_closed)
 	pad.emote_selected.connect(_on_emote)
 	pad.discard_requested.connect(_on_discard)
-	pad.quit_requested.connect(_on_quit)
+	pad.quit_requested.connect(_on_quit.bind(true))
+	pad.title_requested.connect(_on_quit.bind(false))
 	pad.slots_swapped.connect(_on_slots_swapped)
 	pad.ship_action.connect(_on_ship_action)
 	pad.volume_changed.connect(func(which: String, v: float) -> void: world.set_volume(which, v))
@@ -203,6 +204,8 @@ func open_page(page_name: String) -> void:
 func sync(modal: bool) -> void:
 	if pad == null:
 		return
+	if world.link != null:
+		pad.session_role = ("guest" if world.link.is_guest() else "host") if world.link.together() else ""
 	var page_open: bool = blocking()
 	if pad.straw_hat_target == 0 or pad.crops_shipped != world.crops_shipped() or pad.armour_hidden != world.armour_hidden():
 		pad.straw_hat_target = world.STRAW_HAT_TARGET
@@ -1200,9 +1203,8 @@ func _on_discard(id: String, amount: int) -> void:
 	pad.notify_player("Discarded %d %s" % [amount, str(info.get("name", id)).to_lower()])
 
 
-func _on_quit() -> void:
-	world._save_game()
-	get_tree().quit()
+func _on_quit(desktop: bool) -> void:
+	world.link.end_session(desktop)
 
 
 # The Reliquary's crystals (30 Nov): each Custodian's portrait cut to the crystal itself (art/portrait_<voice>.png is

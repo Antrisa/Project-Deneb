@@ -20,6 +20,7 @@ signal equipment_changed(slots: Dictionary)
 signal armour_visibility_changed(hidden: bool)
 signal discard_requested(item_id: String, amount: int)
 signal quit_requested
+signal title_requested
 signal resume_requested
 signal slots_swapped(a: int, b: int)
 signal storage_moved(item_id: String, to_chest: bool, amount: int)   # amount -1: the whole stack
@@ -207,6 +208,7 @@ var _font: Font
 var _font_bold: Font
 const EMOTES := ["surprise","question","love","joy","sad","frustrated","hello","ready","no","wait","help","follow","cute"]
 var _system_parent := "HUD"
+var session_role := ""
 # The station calendar (Echo Landing, 29 Nov), filled by scripts/datapad_bridge.gd open_calendar(): {"season",
 # "year", "first" (the weekday, 0 Monday, of its day 1), "length", "today" (today's date in it, or 0), "days": date
 # -> {"heads": [texture ids], "festival": bool, "sky": bool, "lines": [what's on]}}. Point at a day for its lines.
@@ -1537,7 +1539,8 @@ func _system() -> void:
 		_right(365,y2+3,"%d%%" % roundi(v*100.0),"label",MUTED)
 		vi+=1
 	_txt(69,318,"GAME SESSION","micro",MUTED)
-	_btn("quit",69,334,157,28,"Quit game")
+	_btn("title",69,334,144,28,"Return to title")
+	_btn("quit",221,334,144,28,"Exit to desktop")
 	# (30 Nov, Zachary: the list's page switch sat too low) the keys you use most here; all of them on their own page
 	_txt(402,140,"MOST USED","micro",MUTED)
 	var most:=[0,2,4,5,6,8,12]
@@ -1958,12 +1961,13 @@ func _pause_menu() -> void:
 	hits.clear()
 	_rect(_bounds.position.x,_bounds.position.y,_bounds.size.x,_bounds.size.y,"#20272290")
 	_img("case_pauseplate",265,132,238,168)
-	_img("i_mark",284,153,18,18,OCHRE)
-	_txt(309,154,"TERRAN DATAPAD","label",MUTED)
-	_txt(284,176,"Station menu","title")
-	_btn("resume",285,217,198,26,"Resume",true)
-	_btn("settings",285,250,96,24,"Settings")
-	_btn("relictab",387,250,96,24,"Relic tasks")
+	_img("i_mark",285,150,18,18,OCHRE)
+	_txt(311,147,"Station menu","mid")
+	_btn("resume",285,176,198,24,"Resume",true)
+	_btn("settings",285,204,96,23,"Settings")
+	_btn("relictab",387,204,96,23,"Relic tasks")
+	_btn("title",285,231,198,23,"Return to title")
+	_btn("quit",285,258,198,23,"Exit to desktop")
 
 func _emotes() -> void:
 	hits.clear()
@@ -2078,19 +2082,29 @@ func _overlay_draw() -> void:
 		_txt(291,208,"%d available"%available if available>0 else "Unequip first to discard.","body",MUTED)
 		_btn("modal/discard_one",229,266,145,27,"Discard one",true,available>0)
 		_btn("modal/discard_all",382,266,159,27,"Discard stack",false,available>1)
-	elif _overlay=="quit":
-		_txt(229,139,"Quit game?","mid")
-		_txt(229,197,"Leave this play session?","body")
-		_btn("modal/quit",390,266,151,27,"Quit game",true)
+	elif _overlay in ["title","quit"]:
+		var label := "Return to title" if _overlay=="title" else "Exit to desktop"
+		_txt(229,139,label+"?","mid")
+		_txt(229,182,"Save and end this session?","body")
+		if session_role=="host":
+			_txt(229,207,"Your partner will return to the title.","body",MUTED)
+		elif session_role=="guest":
+			_txt(229,207,"The host can keep playing.","body",MUTED)
+		elif _overlay=="title":
+			_txt(229,207,"Echo Landing will stay open.","body",MUTED)
+		else:
+			_txt(229,207,"Echo Landing will close.","body",MUTED)
+		_btn("modal/"+_overlay,373,266,168,27,label,true)
 
 func _modal_action(action:String) -> void:
 	match action:
 		"cancel":
 			_close_overlay()
-		"quit":
-			if _overlay=="quit":
+		"quit","title":
+			if _overlay==action:
 				_close_overlay()
-				quit_requested.emit()
+				if action=="title": title_requested.emit()
+				else: quit_requested.emit()
 		"prev","next":
 			_choice_page+=1 if action=="next" else -1
 			refresh()
@@ -2137,8 +2151,8 @@ func _activate(id: String) -> void:
 			_held=-1
 			if page=="Inventory" and catalog.has(item_selection):_open_overlay("trash",item_selection)
 			return
-		"quit":
-			if page=="System":_open_overlay("quit")
+		"quit","title":
+			if page in ["System","Pause"]:_open_overlay(pair[0])
 			return
 		"armour_visibility":
 			armour_hidden=not armour_hidden
@@ -2388,7 +2402,7 @@ func _activate(id: String) -> void:
 # Presses that open a page, use or craft something, or move things to a chest are left to the game, which plays
 # its own sound for those.
 const QUIET_PRESSES := ["open","resume","settings","emote","back","advance","use","craft","store","take","storeslot","storeall","shop",
-		"quest_map","trash","quit","gear","relictab"]
+		"quest_map","trash","quit","title","gear","relictab"]
 func _press_sound(what: String, arg: String) -> String:
 	if QUIET_PRESSES.has(what): return ""
 	if arg=="next" or arg=="prev": return "page_tick"

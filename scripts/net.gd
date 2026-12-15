@@ -82,6 +82,10 @@ signal status(text: String)
 
 # Kept across the guest's scene reloads.
 static var mode := ""            # "", "host" or "guest"
+static var return_to_title := false
+var ending := false
+var _desktop := false
+var _exit_timeout := 0
 static var pending := {}         # guest: the host's save and the guest's own things, to load after the reload
 static var farewell := ""        # a toast to show after a reload (the connection dropped)
 
@@ -141,6 +145,87 @@ func is_host() -> bool:
 # Someone is here to play with (the host has a guest whose game is loaded, or this is the guest).
 func together() -> bool:
 	return active() and ((is_guest() and _seated) or (is_host() and not ready_peers.is_empty()))
+
+
+# ---------------------------------------------------------------- leaving a session
+
+# The last inventory update may still be several seconds away. Use reliable
+# messages in order: world changes, private backpack, host save, confirmation.
+func end_session(desktop: bool) -> void:
+	if ending:
+		return
+	ending = true
+	_desktop = desktop
+	if not together():
+		_save_and_close()
+		return
+	_exit_timeout = Time.get_ticks_msec() + 10000
+	world._toast("Saving co-op progress…")
+	if is_guest():
+		_submit_final()
+	else:
+		_request_final.rpc()
+
+
+@rpc("authority", "reliable")
+func _request_final() -> void:
+	if is_guest() and not ending:
+		end_session(false)
+
+
+func _submit_final() -> void:
+	_send_changes()
+	_final_block.rpc_id(1, _my_block())
+
+
+@rpc("any_peer", "reliable")
+func _final_block(block: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
+		return
+	world.players[id].from_dict(block)
+	var saved: bool = world._save_game() == OK
+	_saved.rpc_id(id, saved)
+	if not saved:
+		_save_failed()
+
+
+@rpc("authority", "reliable")
+func _saved(ok: bool) -> void:
+	if not is_guest() or not ending:
+		return
+	if ok:
+		_close_session()
+	else:
+		_save_failed()
+
+
+func _save_failed() -> void:
+	ending = false
+	_exit_timeout = 0
+	world._toast("Couldn't save the session. Check your storage and try again.")
+
+
+func _save_and_close() -> void:
+	if not is_guest() and world._save_game() != OK:
+		_save_failed()
+		return
+	_close_session()
+
+
+func _close_session() -> void:
+	ending = true
+	_exit_timeout = 0
+	mode = ""
+	pending = {}
+	ready_peers.clear()
+	_drop_run()
+	_offline.call_deferred()
+	if _desktop:
+		get_tree().quit.call_deferred()
+	else:
+		return_to_title = true
+		get_tree().reload_current_scene.call_deferred()
 
 
 # ---------------------------------------------------------------- starting
@@ -260,6 +345,10 @@ func _on_failed() -> void:
 func _on_lost() -> void:
 	if mode != "guest":
 		return
+	if ending and _desktop:
+		_close_session()
+		return
+	return_to_title = true
 	_drop_run()
 	mode = ""
 	pending = {}
@@ -290,6 +379,9 @@ func _guest_gone(id: int) -> void:
 	world.remove_player(id)
 	ready_peers.erase(id)
 	reset_floors()
+	if ending:
+		_save_and_close()
+		return
 	if coop_run:
 		world._toast("You fly on alone.")
 	_drop_run()
@@ -461,6 +553,12 @@ func _others() -> Array:
 # ---------------------------------------------------------------- every frame
 
 func _process(delta: float) -> void:
+	if ending:
+		if _exit_timeout > 0 and Time.get_ticks_msec() >= _exit_timeout:
+			ending = false
+			_exit_timeout = 0
+			world._toast("No reply from your partner. Check the connection and try again.")
+		return
 	_chat_up()
 	if not together() or world == null:
 		return

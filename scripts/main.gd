@@ -1619,6 +1619,8 @@ func _ready() -> void:
 		return
 	# The title screen covers everything (the character screen included) until Play is pressed.
 	title = TitleScript.new()
+	title.start_at_menu = NetScript.return_to_title
+	NetScript.return_to_title = false
 	title.world = self
 	title.play_requested.connect(_on_title_play)
 	add_child(title)
@@ -1733,6 +1735,8 @@ func _size_window() -> void:
 	DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if link != null and link.ending:
+		return
 	if link != null and link.chatting():
 		return                     # co-op: you're typing a line (scripts/coop_chat.gd); every key is the text box's
 	if title != null and title.open:
@@ -10754,6 +10758,11 @@ func _toast(msg: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if link != null and link.ending:
+		player.frozen = true
+		if datapad != null:
+			datapad.pad.set_process_input(false)
+		return
 	if current_area == "aptSec":
 		family_props.refresh(self)
 	if current_area in ["aptMoog", "east"]:
@@ -12182,7 +12191,7 @@ func read_letter(id: String) -> void:
 # ---------------------------------------------------------------- saving
 # The game saves each morning. F9 wipes the save.
 
-func _save_game() -> void:
+func _save_game() -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("game", "day", day)
 	cfg.set_value("game", "credits", credits)
@@ -12308,7 +12317,7 @@ func _save_game() -> void:
 			coop_saved[players[id].uuid] = players[id].to_dict()
 	cfg.set_value("coop", "players", coop_saved)
 	cfg.set_value("coop", "bond", coop_bond)
-	cfg.save(save_path)
+	return cfg.save(save_path)
 
 
 func _load_game() -> void:
