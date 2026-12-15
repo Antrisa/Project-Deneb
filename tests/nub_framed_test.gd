@@ -31,6 +31,37 @@ func showing_picture(s) -> bool:
 	return tex!=null and tex.resource_path==DETAIL and tex.get_size()==Vector2(128,128)
 
 
+# Find the 11 x 8 frame by its nine-pixel rails and two sides. This
+# follows the gift in every pose without tying it to one skin palette.
+func framed_art(cell: Image) -> Rect2i:
+	for y in range(cell.get_height() - 7):
+		for x in range(cell.get_width() - 10):
+			var trim := cell.get_pixel(x + 1, y)
+			if trim.a == 0 or cell.get_pixel(x + 1, y + 7) != trim:
+				continue
+			var ok := true
+			for i in range(1, 10):
+				if cell.get_pixel(x + i, y) != trim or cell.get_pixel(x + i, y + 7) != trim:
+					ok = false
+					break
+			if not ok:
+				continue
+			for i in range(1, 6):
+				if cell.get_pixel(x, y + i) != trim or cell.get_pixel(x + 10, y + i) != trim:
+					ok = false
+					break
+			if ok:
+				var colors := {}
+				for dx in range(1, 10):
+					for dy in range(1, 7):
+						var c := cell.get_pixel(x + dx, y + dy)
+						if c.a > 0:
+							colors[c] = true
+				if colors.size() >= 6:
+					return Rect2i(x, y, 11, 8)
+	return Rect2i()
+
+
 # Measure the actual picture pixels against the player's current animation frame.
 func hand_visible(nub: Sprite2D, player_sprite: Sprite2D) -> bool:
 	var row: Image=nub.texture.get_image()
@@ -42,13 +73,21 @@ func hand_visible(nub: Sprite2D, player_sprite: Sprite2D) -> bool:
 	var known:=0
 	var native := nub.texture.resource_path == NATIVE_POSE
 	var height := row.get_height()/nub.vframes
+	var frame := Rect2i()
+	if native:
+		var size := Vector2i(w, height)
+		frame = framed_art(row.get_region(Rect2i(nub.frame_coords * size, size)))
+		if not frame.has_area(): return false
 	for y in height:
 		for x in w:
 			var atlas_x:=nub.frame_coords.x*w+x
 			var pixel:=row.get_pixel(atlas_x,nub.frame_coords.y*height+y)
 			if pixel.a<=0.0: continue
 			if native:
-				if pixel.to_html(false) not in ["81aaa2", "fce7c7", "e18571", "cfdecb", "53785a", "a45352"]: continue
+				if not frame.has_point(Vector2i(x,y)): continue
+				# The four clear corners show either clothing or background.
+				var p := Vector2i(x,y) - frame.position
+				if p.x in [0, 10] and p.y in [0, 7]: continue
 			elif pixel==stock.get_pixel(atlas_x,4*48+y): continue
 			known+=1
 			var nx:=w-1-x if nub.flip_h else x
@@ -57,7 +96,7 @@ func hand_visible(nub: Sprite2D, player_sprite: Sprite2D) -> bool:
 			if not Rect2i(Vector2i.ZERO,cell).has_point(loc): continue
 			if player_sprite.flip_h: loc.x=cell.x-1-loc.x
 			if body.get_pixelv(player_origin+loc).a>0.0: return false
-	return known>=30
+	return known == 84 if native else known >= 30
 
 
 func gift(s,reply: int) -> void:

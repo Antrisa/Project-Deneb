@@ -4643,3 +4643,5 @@ items/sky_bean_juice.png
 items/star_aubergine_juice.png
 items/star_tomato_juice.png
 items/void_onion_juice.png
+items/straw_hat.png
+items/codex.png
