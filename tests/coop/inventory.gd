@@ -57,8 +57,10 @@ func check_catalog():
 			"%s on datapad" % id
 		)
 		var path := "res://art/items/%s.png" % id
-		if FileAccess.file_exists(path):
-			check(same_art(art, Image.load_from_file(path)), "%s source matches atlas" % id)
+		check(
+			FileAccess.file_exists(path) and same_art(art, Image.load_from_file(path)),
+			"%s source matches atlas" % id
+		)
 
 
 func run():

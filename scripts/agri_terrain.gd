@@ -45,7 +45,7 @@ var art_tilled: Texture2D
 var art_wet: Texture2D
 var art_border: Texture2D
 var art_bed: Texture2D                     # art/farm/hydro_bed.png: a hydroponic bed set down on the soil
-var art_sprinkler: Texture2D               # art/items/sprinkler_basic.png: a sprinkler set down (24 Nov)
+var art_sprinkler: Texture2D
 var crop_art := {}
 var _at := Vector2.INF
 var _faded: Array[Sprite2D] = []
@@ -73,7 +73,7 @@ func setup(game: Node, rows: Array, area: String = "agri") -> void:
 		art_wet = _load("res://art/lunar/dome_soil_wet.png")
 	art_border = _load("res://art/farm/field_border.png")
 	art_bed = _load("res://art/farm/hydro_bed.png")
-	art_sprinkler = _load("res://art/items/sprinkler_basic.png")
+	art_sprinkler = _load("res://art/items/sprinkler.png")
 	visibility_changed.connect(_sync_visibility)
 
 func _load(path: String) -> Texture2D:

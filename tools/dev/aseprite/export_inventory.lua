@@ -13,7 +13,9 @@ if app.params.name then
   end
 else
   for _, path in ipairs(app.fs.listFiles(dir)) do
-    if app.fs.fileExtension(path) == "aseprite" then list[#list+1] = path end
+    if app.fs.fileExtension(path) == "aseprite" then
+      list[#list+1] = app.fs.joinPath(dir, app.fs.fileName(path))
+    end
   end
 end
 assert(#list > 0, "No inventory documents selected")
@@ -49,19 +51,26 @@ local function collect(path)
 end
 for _, path in ipairs(list) do collect(path) end
 
--- Preserve the other shelves in a partial export. Replacing the whole
--- rectangle clears any pixels outside the new item's outline.
-local existing = assert(Image{fromFile=atlasPath})
-assert(existing.height == side and existing.width % side == 0)
-local total = math.max(existing.width // side, highest + 1)
+-- A complete export works from source alone. A named export keeps untouched
+-- cells, including anything from later collections in the same atlas.
+local existing
+local total = highest + 1
+if app.params.name then
+  existing = assert(Image{fromFile=atlasPath}, "Run a full export first")
+  assert(existing.height == side and existing.width % side == 0)
+  total = math.max(total, existing.width // side)
+else
+  assert(count == total and total >= 448, "Missing inventory frames or collections")
+end
 local atlas = Image(side * total, side, ColorMode.RGB)
 for idx = 0, total - 1 do
   if not slots[idx] then
-    assert(idx * side < existing.width, "Unfilled slot " .. idx)
+    assert(existing and idx * side < existing.width, "Unfilled slot " .. idx)
     slots[idx] = Image(existing, Rectangle(side * idx, 0, side, side))
   end
   atlas:drawImage(slots[idx], Point(idx * side, 0))
 end
+app.fs.makeAllDirectories(root .. "/art/items")
 for id, idx in pairs(ids) do
   local path = root .. "/art/items/" .. id .. ".png"
   assert(slots[idx]:saveAs(path), path)

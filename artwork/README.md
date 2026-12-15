@@ -70,4 +70,4 @@ godot --headless --import
 python tests/coop/run_pair.py inventory --godot godot
 ```
 
-Omit the name parameter to rebuild every collection. A partial export preserves the other slots in `art/items.png`. Commit the source documents, the atlas, and the changed individual PNGs in `art/items/`. Keep new entries in sync with `scripts/item_data.gd` and `art/hand_edited.txt`. The aquarium also uses the fish icons, facing down and left, with the exception of the two front-facing crustaceans.
+Omit the name parameter to rebuild all 448 slots from the Aseprite files alone. The 70 quality variants use their base slot and get a star in game. A partial export preserves the other slots in `art/items.png`. Commit the source documents, the atlas, and the changed individual PNGs in `art/items/`. Keep new entries in sync with `scripts/item_data.gd` and `art/hand_edited.txt`. The decor generator checks slots 236–333 against the exported images before rebuilding its tables. The aquarium also uses the fish icons, facing down and left, with the exception of the two front-facing crustaceans.
