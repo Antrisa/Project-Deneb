@@ -14,9 +14,19 @@ var opening := 0.0:
 	set(value):
 		opening = clampf(value, 0.0, 1.0)
 		queue_redraw()
+# Local opening is the only movement permission. Someone else's
+# passage just animates the leaves for a player watching from the hall.
+var visitor_opening := 0.0:
+	set(value):
+		visitor_opening = clampf(value, 0.0, 1.0)
+		queue_redraw()
+var _passing: Tween
 var locked := false:
 	set(value):
 		locked = value
+		if value and _passing != null and _passing.is_valid():
+			_passing.kill()
+			visitor_opening = 0.0
 		queue_redraw()
 var n_height := 48.0
 var s_drop := 0.0          # south-facing doors set into the wall face: how far below the door tile's top the face ends       # north-facing doors: the wall's height on screen, from its top edge to the foot of its face
@@ -48,7 +58,9 @@ const LIGHT_OK := Color("81ffdd")
 const LIGHT_OFF := Color("f47869")
 
 func _porch_origin() -> Vector2:
-	var pivot := Vector2(216, 120)
+	# Side panels run from y 88 to 127. Their centre belongs on the
+	# landing centreline even when the frame is recessed into a wall.
+	var pivot := Vector2(216, 108)
 	if facing == "S":
 		pivot.y = 192
 	elif facing == "N":
@@ -74,7 +86,19 @@ func points_at_entrance(at: Vector2) -> bool:
 				return Rect2(174 if facing == "W" else 198, 74, 60, 75).has_point(local)
 			return Rect2(198, 74, 36, 75).has_point(local)
 
+func show_passage() -> void:
+	if locked or porch == null:
+		return
+	if _passing != null and _passing.is_valid():
+		_passing.kill()
+	_passing = create_tween()
+	_passing.tween_property(self, "visitor_opening", 1.0, 0.35 * (1.0 - visitor_opening))
+	_passing.tween_interval(0.25 if kind == "lift" else 0.47)
+	_passing.tween_property(self, "visitor_opening", 0.0, 0.35)
+
+
 func _draw_porch() -> void:
+	var slide := maxf(opening, visitor_opening)
 	draw_set_transform(_porch_origin(), 0.0, Vector2.ONE * ART_K)
 	draw_texture_rect_region(porch, PORCH_FRAME, PORCH_FRAME)
 	var indicator: Rect2
@@ -82,14 +106,14 @@ func _draw_porch() -> void:
 		var top := 130 if facing == "S" else 48
 		var width := 18 if facing == "S" else 19
 		var height := 50 if facing == "S" else 12
-		var shown := roundi(width * (1.0 - opening))
+		var shown := roundi(width * (1.0 - slide))
 		if shown > 0:
 			var size := Vector2(shown, height)
 			draw_texture_rect_region(porch, Rect2(Vector2(216 - width, top), size), Rect2(SHUTTER + Vector2(width - shown, 0), size))
 			draw_texture_rect_region(porch, Rect2(Vector2(216 + width - shown, top), size), Rect2(SHUTTER + Vector2(width, 0), size))
 		indicator = Rect2(204, top - 9, 24, 3) if facing == "S" else Rect2(173, 35, 8, 4)
 	else:
-		var shown := roundi(40 * (1.0 - opening))
+		var shown := roundi(40 * (1.0 - slide))
 		if shown > 0:
 			var size := Vector2(18, shown)
 			draw_texture_rect_region(porch, Rect2(Vector2(207, 88), size), Rect2(SHUTTER + Vector2(0, 40 - shown), size))

@@ -76,7 +76,7 @@ const SHIP_OWN := ["ship_hull", "fuel", "missiles", "drone_parts", "ship_weapons
 # What a guest whose kept hangar is older than these starts with, rather than a copy of the host's.
 const SHIP_FRESH := {"weapon_stock": [], "space_quests": {}, "space_quests_done": [], "ship_power": {}, "drone_stock": [], "ship_drones": {}}
 const ACTS := ["tool_action", "show_tool", "swing", "flash", "set_carrying", "show_emote", "set_sitting", "eat", "pickup",
-	"put_away_pickup", "scatter", "splash", "set_overhead", "aim_blaster"]
+	"put_away_pickup", "scatter", "shutter", "splash", "set_overhead", "aim_blaster"]
 
 signal status(text: String)
 
@@ -410,6 +410,9 @@ func _hello(uuid: String) -> void:
 	var ps = world.add_player(id)
 	ps.uuid = uuid
 	ps.from_dict(world.coop_saved.get(uuid, {}))
+	# Reconcile a restored solo save before sharing the door table.
+	# Otherwise a later lock change can re-seal the guest apartment.
+	world.unlock_coop_door()
 	world._save_game()
 	var text := FileAccess.get_file_as_string(world.save_path)
 	_watch()                         # from this save on, every change to what's shared is sent once they're in

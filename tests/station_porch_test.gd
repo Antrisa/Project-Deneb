@@ -70,6 +70,14 @@ func check_porch(t: Dictionary) -> void:
 		zones = [Vector2(199,130), Vector2(233,178), Vector2(216,100), Vector2(216,188)]
 	elif door.facing == "N":
 		zones = [Vector2(198,51), Vector2(216,54), Vector2(234,59)]
+	else:
+		var seam: Vector2 = door.to_global(door._porch_origin() + Vector2(216,108) * door.ART_K)
+		check(is_equal_approx(seam.y, at.y * 16 + 8.0), label + " side shutter centred on path")
+		var outside := 1 if door.facing == "E" else -1
+		var sill: float = seam.x + 12 * outside
+		var wall: bool = game.MapData.AREAS[t.area].floor[at.y-1][at.x] in "#WzZw"
+		var edge: float = at.x * 16 + 8 + (8 if wall else -8) * outside
+		check(is_equal_approx(sill, edge), label + " wall side of sill")
 	for f in [0.0, 0.5, 1.0]:
 		door.opening = f
 		check(game.solid_at(game._feet(at)) == (f < 0.95), label + " shutter at " + str(f))

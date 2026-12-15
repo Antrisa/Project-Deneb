@@ -731,7 +731,7 @@ func partner_scene(player_id: int, on: bool) -> void:
 func unlock_coop_door() -> void:
 	for t in things:
 		if str(t.get("kind", "")) == "portal" and str(t["entry"][3]) == "aptCoop":
-			door_locks[t["key"]] = false
+			set_door_locked(t.area, Vector2i(t.entry[1], t.entry[2]), false)
 
 
 # Is this other player where you are: the same area, and in the caverns the same floor? (Two floors can use the
@@ -1203,6 +1203,13 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 	var fig = ps.avatar
 	if fig == null:
 		return
+	if what == "shutter":
+		# Only the animation. Sound already travels through sfx(), and the
+		# observer still has to use the entrance themselves to leave this room.
+		if args.size() == 1 and args[0] is String and _with_me(ps) \
+				and args[0].begins_with(current_area + ":") and portals.has(args[0]):
+			portals[args[0]].show_passage()
+		return
 	if what == "scatter":
 		if args.size() == 5 and args[0] == current_area and args[4] == day and _with_me(ps) \
 				and args[1] is Vector2 and args[1].is_finite() and args[2] is Vector2 and args[2].is_finite() \
@@ -1249,6 +1256,10 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 # is drawn again.
 func shared_value_set(what: String) -> void:
 	match what:
+		"door_locks":
+			for key in door_locks:
+				if portals.has(key):
+					portals[key].locked = bool(door_locks[key])
 		"repair_stage":
 			wreck_sprite.frame = repair_stage
 		"station_fixed":
@@ -13315,6 +13326,8 @@ func _enter_portal(t: Dictionary) -> void:
 		return
 	var e: Array = t.entry
 	var door = portals[key]
+	if door.porch != null:
+		player_did("shutter", [key], player._dir)
 	sfx("lift" if e.size() > 7 and str(e[7]).to_lower().contains("lift") else "door_slide")
 	travelling = true
 	player.frozen = true
@@ -16378,6 +16391,11 @@ func _update_inner_doors(delta: float) -> void:
 		d.locked = _inner_locked(d.room_owner)
 		var player_near: bool = player.position.distance_to(c) < reach
 		var want: bool = player_near and not d.locked
+		if not want and not d.locked:
+			for ps in players.values():
+				if ps != me and _with_me(ps) and ps.pos.distance_to(c) < reach:
+					want = true
+					break
 		# People can step into their bedrooms. An unrepaired pressure door
 		# stays sealed even when a resident walks past on the public side.
 		if not d.locked or (d.room_owner != "suite_restored" and not d.room_owner.begins_with("repair:")):

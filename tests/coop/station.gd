@@ -1,0 +1,98 @@
+extends "res://tests/coop/session.gd"
+## Each player rides every public portal once while the other watches.
+## Use real entry tweens and network events, with the clock held at noon.
+
+const STEP := {"N": Vector2i.UP, "S": Vector2i.DOWN, "E": Vector2i.RIGHT, "W": Vector2i.LEFT}
+
+
+func visit(t: Dictionary, index: int):
+	var e: Array = t.entry
+	var at := Vector2i(e[1], e[2])
+	var lane: Vector2i = at + STEP[e[6]]
+	var label := "%s to %s at %s" % [t.area, e[3], at]
+	var door = world.portals[t.key]
+	var other = world.players[other_id]
+	world._go_to(t.area, lane, false)
+	world.player.face(world._feet(at))
+	await until(func(): return other.area == t.area and other.pos == world.player.position, label)
+	check(door.visible and door.porch != null, label + " in view")
+	check(world._in_reach(t) and not world.player._blocked(world.player.position), label + " approach")
+	var nearest = world._nearest_thing()
+	check(nearest != null and nearest.get("key", "") == t.key, label + " at threshold")
+	if e[3] == "aptCoop":
+		check(not world.door_locks[t.key] and not door.locked, "P2 home light changes on join")
+	# One player changes the seal. The other has to see the light and
+	# collide with the door. Waiting before the next change avoids racing.
+	await barrier("Lane%d" % index)
+	if host == (index % 2 == 0):
+		world.set_door_locked(t.area, at, true)
+	await until(func(): return world.door_locks[t.key] and door.locked, "red " + label)
+	await world._enter_portal(t)
+	check(world.current_area == t.area and not world.travelling, label + " sealed")
+	check(door.opening == 0.0 and door.visitor_opening == 0.0, label + " no false passage")
+	await barrier("Seal%d" % index)
+	if host != (index % 2 == 0):
+		world.set_door_locked(t.area, at, false)
+	await until(func(): return not world.door_locks[t.key] and not door.locked, "green " + label)
+	await barrier("Green%d" % index)
+	for first in [true, false]:
+		if host == first:
+			await world._enter_portal(t)
+			check(world.current_area == e[3], label + " arrived")
+			check(not world.player._blocked(world.player.position), label + " safe landing")
+			check(not world.player.frozen and door.opening == 0.0, label + " can walk")
+		else:
+			await until(func(): return door.visitor_opening > 0.1, "visible passage " + label, 6.0)
+			check(door.visible and door.opening == 0.0, label + " watched")
+			check(world.solid_at(world._feet(at)), label + " watcher cannot walk into wall")
+			await until(func(): return other.area == e[3], "partner through " + label)
+			await until(func(): return door.visitor_opening == 0.0, "shut " + label)
+			check(world.current_area == t.area and not world.travelling, label + " watcher stays")
+		await barrier("Through%d%s" % [index, first])
+		if first:
+			if host:
+				world._go_to(t.area, lane, false)
+			await until(func(): return other.area == t.area and other.pos == world.player.position, label)
+			await barrier("Return%d" % index)
+
+
+func inner():
+	var other = world.players[other_id]
+	for door in world.inner_doors:
+		if door.area != "agri" or door.room_owner != "repair:storage" or door.tiles.size() != 1:
+			continue
+		var near: Vector2i = door.tiles[0] + Vector2i.DOWN
+		var far: Vector2i = near + 4 * Vector2i.DOWN
+		for first in [true, false]:
+			world._go_to("agri", near if host == first else far, false)
+			var opposite = world._feet(far if host == first else near)
+			await until(func(): return other.area == "agri" and other.pos == opposite, "storage lane")
+			world.station_fixed.erase("storage")
+			world._update_inner_doors(.4)
+			check(door.locked and door.blocks(), "no one opens an unrepaired sliding door")
+			world.station_fixed.append("storage")
+			world._update_inner_doors(.4)
+			check(not door.locked and not door.blocks(), "both see the repaired door slide open")
+			await barrier("Storage%s" % first)
+			world._go_to("agri", far, false)
+			await until(func(): return other.pos == world._feet(far), "both stepped back")
+			world._update_inner_doors(.4)
+			check(door.blocks(), "door closes once both players leave")
+			await barrier("Closed%s" % first)
+		return
+	check(false, "storage entrance missing")
+
+
+func run():
+	await connect_both()
+	world.minutes = 720
+	Engine.time_scale = 3.0
+	var total := 0
+	for t in world.things.duplicate():
+		if t.kind == "portal" and (t.area == "main" or t.area in world.MapData.INSET_DECKS):
+			await visit(t, total)
+			total += 1
+	check(total == 48, "all 48 public entrances in both directions")
+	await inner()
+	Engine.time_scale = 1.0
+	await finish()

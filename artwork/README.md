@@ -71,3 +71,19 @@ python tests/coop/run_pair.py inventory --godot godot
 ```
 
 Omit the name parameter to rebuild all 448 slots from the Aseprite files alone. The 70 quality variants use their base slot and get a star in game. A partial export preserves the other slots in `art/items.png`. Commit the source documents, the atlas, and the changed individual PNGs in `art/items/`. Keep new entries in sync with `scripts/item_data.gd` and `art/hand_edited.txt`. The decor generator checks slots 236–333 against the exported images before rebuilding its tables. The aquarium also uses the fish icons, facing down and left, with the exception of the two front-facing crustaceans.
+
+## Station
+
+The [concourse blocks](station/blocks) fit their roofs, stepped wings, doors and windows together in one Aseprite document per address. Work at 24 pixels per tile. The door tile is centred on (384, 444). Retain the direction and map keys in the frame tag.
+
+* **Structure** lies on the occupied tiles. Its transparent silhouette follows the block specified by `tools/station_layout.py`. The bake checks the solid footprint and the one permitted row of rear overhang.
+* **Entrance** covers the frame and any projecting glass or trim. Hide the sliding panels to see inside.
+* **Sliding panels** must fill the aperture exactly. Godot separates the left and right halves or raises the side shutter, then draws the access light. Keep that socket clear.
+
+Export from the repository root. A partial export accepts comma-separated document names without extensions.
+
+```sh
+aseprite --batch --noinapp --script-param name=blocks/library,blocks/weaver --script tools/dev/aseprite/export_station.lua
+```
+
+Omit the name parameter to export all station documents. The script writes the game strips in `art/lunar/entrances` and the roof overlays in [decks](station/decks). Rebuild the wall layers after changing Structure. See [station assembly and playtests](../docs/STATION_DECK.md) for the full process.

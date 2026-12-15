@@ -570,194 +570,6 @@ def rim(a):
             strip(a, x - 3, 94 * 24, x + 3, 97 * 24, GOLD)
 
 
-def wall_returns(a, zones, solid):
-    """Fit the side wings to the last occupied tile in each column.
-
-    Follow the actual load bearing wall, including the occasional single
-    tile reveal. The same fascia connects the lift, apartments, shops and
-    chamfered ends. Never extend a lintel into the walking lane.
-    """
-    from station_layout import BAYS
-
-    # On columns with several decks use only the uninterrupted part of
-    # the wall. This keeps the canopy clear of the alley behind the shop.
-    courses = {}
-    for (x, y), name in zones.items():
-        if solid(x, y + 1):
-            continue
-        cx, cy, facing = BAYS[name]
-        if facing == "S" and abs(cx - x) < 7:
-            continue
-        depth = 1
-        while depth < 6 and zones.get((x, y - depth)) == name:
-            depth += 1
-        courses.setdefault((name, y, min(5, depth)), []).append(x)
-    for (name, y, depth), cells in sorted(courses.items()):
-        cells.sort()
-        start = cells[0]
-        for u, v in zip(cells, cells[1:] + [cells[-1] + 2]):
-            if v == u + 1:
-                continue
-            left, right = start * 24, u * 24 + 23
-            start = v
-            b = (y + 1) * 24 - 1
-            cx, cy, facing = BAYS[name]
-            if facing == "S" and y == cy - 1:
-                # Return the shared apron behind the outer door rib.
-                if left < cx * 24:
-                    right += 13
-                else:
-                    left -= 13
-            wing(a, left, right, b, depth, name)
-
-
-def wing(a, l, r, b, depth, name):
-    width = r - l + 1
-    p = ROOFS[name]
-    cold = name in ("medbay", "aptDoc", "aptSec", "armoury", "aptEmpty")
-    t = b - min(99, depth * 24 - 2)
-    cap = max(b - depth * 24 - 11, t - 44)
-    base = DECK[name]
-    # Stepped service deck. Even the narrow tips have a folded lip
-    # connected to the load-bearing jamb, not a square of flat wall.
-    a.box(l, cap, r, b, HULL[1])
-    if t - cap >= 20:
-        panels(a, l + 2, cap + 2, r - 2, t, base, 24, 32)
-        conduit(a, l + 1, r - 1, cap + 5, p, 36)
-        for u in (l + 2, r - 6):
-            bev(a, u, cap + 4, u + 4, t + 6, HULL, 5, 1, 0)
-        if t - cap > 32 and width > 36:
-            a.line(l + 10, t - 15, r - 10, t - 15, base[3])
-            a.line(l + 10, t - 14, r - 10, t - 14, base[6])
-    else:
-        bev(a, l, cap, r, t + 8, base, 6, 3)
-    tint = mixed(CREAM, p, 24 if cold else 14)
-    if width < 32 or depth < 2:
-        bev(a, l, t + 3, r, b - 2, base, 6, 2)
-        bev(a, l + 3, t + 7, r - 3, b - 12, tint, 7, 3)
-        if b - t > 41:
-            strip(a, l + 7, t + 15, r - 7, t + 21, AMBER if not cold else ICE)
-        if b - t > 72:
-            slit(a, l + 5, b - 38, r - 5, b - 21)
-            a.line(l + 8, t + 26, l + 8, b - 43, tint[9])
-    else:
-        # Cream enamel interlocks with the shared ivory hull along a
-        # stepped side. A recessed light shelf repeats the front windows.
-        panels(a, l + 3, t + 4, r - 3, b - 9, tint, 30, 38)
-        rail = t + 18
-        if width >= 40 and b - t >= 49:
-            if width >= 60 and name in (
-                "library",
-                "bar",
-                "bram",
-                "common",
-                "mess",
-                "aptEmpty",
-                "armoury",
-            ):
-                win = min(b - t - 38, 41)
-                mid = (l + r) // 2
-                if win > 17:
-                    display(
-                        a,
-                        mid,
-                        rail,
-                        width - 30,
-                        win,
-                        p,
-                        GLASS if cold else AMBER,
-                        name == "library",
-                    )
-            else:
-                slit(a, l + 11, rail, r - 11, rail + 13)
-                strip(a, l + 12, rail + 16, r - 12, rail + 20, ICE if cold else AMBER)
-        if b - t > 82:
-            bev(a, l + 4, b - 30, r - 4, b - 17, base, 4, 3)
-            a.line(l + 8, b - 26, r - 8, b - 26, base[7])
-        for u in (l, r - 8):
-            bev(a, u, t + 4, u + 8, b - 5, HULL, 4, 2)
-            bev(a, u + 2, t + 7, u + 6, b - 16, base, 6, 1, 0)
-    # Two lines that continue through the width of the storefront.
-    bev(a, l, t - 6, r, t + 6, p, 5, 2)
-    a.line(l + 2, t + 2, r - 2, t + 2, base[7])
-    a.line(l + 2, t + 4, r - 2, t + 4, PC[7])
-    bev(a, l, b - 13, r, b, base, 4, 2)
-    a.line(l + 3, b - 10, r - 3, b - 10, p[8])
-    if width > 50:
-        for x in (l + 6, r - 6):
-            a.line(x, b - 9, x, b - 4, base[2])
-            a.dot(x + 1, b - 7, base[8])
-
-
-def umbilicals(a):
-    """Tie the front assemblies into roof services, inside the decks."""
-
-    # Short vertical fixtures are shared across both pipes of a riser.
-    def riser(x, first, end, p):
-        if first + 12 >= end:
-            return
-        bev(a, x - 10, first, x + 10, end, HULL, 3, 3)
-        for u, m in ((x - 5, NAVY), (x + 2, p)):
-            for j, k in enumerate([2, 4, 6, 5, 3]):
-                a.line(u + j, first + 1, u + j, end - 2, m[k])
-        for y in range(first + 4, end - 3, 31):
-            bev(a, x - 9, y - 2, x + 9, y + 2, HULL, 6, 1, 0)
-            a.line(x - 5, y, x + 5, y, HULL[4])
-
-    for x, y, bottom, name in (
-        (81, 44, 48, "common"),
-        (149, 44, 48, "mess"),
-        (96, 38, 42, "aptB"),
-        (126, 35, 43, "aptA"),
-        (132, 37, 42, "aptA"),
-        (159, 71, 78, "aptDoc"),
-        (164, 73, 78, "aptDoc"),
-        (150, 104, 108, "armoury"),
-        (101, 57, 61, "library"),
-        (122, 57, 61, "weaver"),
-        (75, 124, 131, "fab"),
-        (80, 126, 131, "fab"),
-        (150, 125, 131, "medbay"),
-        (158, 122, 129, "medbay"),
-        (94, 132, 137, "aptMoog"),
-        (130, 131, 136, "aptEmpty"),
-        (98, 112, 115, "furn"),
-    ):
-        riser(x * 24 + 12, y * 24, bottom * 24, DECK[name])
-
-    # The corner crescents join their neighbour along an angled spine.
-    # The exposed piping stops at a union behind the equipment cabinet.
-    for x, y, u, v, name in (
-        (72, 51, 76, 49, "common"),
-        (82, 43, 91, 40, "common"),
-        (145, 42, 149, 45, "mess"),
-        (155, 49, 158, 51, "mess"),
-        (96, 36, 102, 39, "aptB"),
-        (122, 42, 130, 40, "aptA"),
-        (71, 125, 77, 129, "fab"),
-        (147, 126, 155, 129, "medbay"),
-        (130, 133, 137, 136, "aptEmpty"),
-        (94, 133, 98, 136, "aptMoog"),
-        (153, 108, 157, 111, "armoury"),
-        (93, 61, 97, 63, "library"),
-        (150, 81, 153, 78, "bram"),
-        (81, 111, 84, 111, "bar"),
-    ):
-        left, right = x * 24 + 8, u * 24 + 8
-        yy = y * 24 + 2
-        if v > y:
-            riser(right, yy, v * 24 + 8, DECK[name])
-        elif v < y:
-            riser(right, v * 24, yy + 13, DECK[name])
-        for j, p in ((0, NAVY), (8, DECK[name])):
-            conduit(a, left, right, yy + j, p, 44)
-        for i in (left, right):
-            bev(a, i - 10, yy - 5, i + 10, yy + 18, HULL, 4, 4)
-            bev(a, i - 6, yy - 2, i + 6, yy + 14, DECK[name], 6, 2)
-            a.line(i - 3, yy + 5, i + 3, yy + 5, INKED[2])
-            a.line(i - 3, yy + 7, i + 3, yy + 7, ICE[6])
-
-
 def pressure_glass(a):
     from .lunar_view import landscape
 
@@ -792,6 +604,37 @@ def pressure_glass(a):
         bev(a, u - 10, y + 2, u + 10, b - 10, PC, 7, 3)
         slit(a, u - 7, y + 7, u + 7, y + 25)
         strip(a, u - 3, y + 32, u + 3, b - 18, AMBER)
+
+
+def fit_blocks(surface, zones, solid):
+    """Register each drawing to the walk grid, including the overhanging back lip."""
+    from PIL import ImageDraw
+    from station_layout import BAYS
+
+    for key, (x, y, _) in BAYS.items():
+        origin = (24 * x + 12 - 384, 24 * y - 432)
+        path = ROOT / "artwork" / "station" / "decks" / (key + ".png")
+        with Image.open(path) as picture:
+            block = picture.convert("RGBA")
+        if block.size != (768, 648):
+            raise ValueError(f"Unexpected size for {key} pressure block")
+        # A rear cap may occupy the row above a block, just like the hull
+        # wall. No other pixel can extend onto the walk or into another bay.
+        mask = Image.new("L", block.size)
+        pen = ImageDraw.Draw(mask)
+        for (i, j), owner in zones.items():
+            if owner != key:
+                continue
+            if not solid(i, j):
+                raise ValueError(f"{key} occupies a path at {i},{j}")
+            left, top = 24 * i - origin[0], 24 * j - origin[1]
+            cap = top if solid(i, j - 1) else top - 24
+            if left < 0 or cap < 0 or left + 24 > block.width or top + 24 > block.height:
+                raise ValueError(f"{key} no longer fits the drawing")
+            pen.rectangle((left, cap, left + 23, top + 23), fill=255)
+        if block.getchannel("A").tobytes() != mask.tobytes():
+            raise ValueError(f"Update the {key} deck outline to match station_layout.py")
+        surface.paste(block, origin, mask)
 
 
 def pressure_walls(rows, cuts):
@@ -901,58 +744,19 @@ def pressure_walls(rows, cuts):
             for x in [l, r - 4]:
                 a.box(x, t, x + 4, b, NAVY[2])
                 a.line(x + 1, t + 3, x + 1, b - 4, NAVY[6])
-    umbilicals(a)
-    wall_returns(a, zones, solid)
-    # A recessed services spine runs into the raised header from the back
-    # of each room. Intake boxes, visible couplings and broken highlights
-    # continue across the eave. Kept inside the reserved nine tile depth.
-    for x, y in [
-        (102, 68),
-        (128, 68),
-        (80, 54),
-        (150, 54),
-        (97, 48),
-        (133, 48),
-        (80, 136),
-        (150, 136),
-        (102, 122),
-        (133, 142),
-        (97, 142),
-        (149, 116),
-    ]:
-        if not all(
-            solid(xx, yy) for xx in range(x - 7, x + 8) for yy in range(y - 9, y)
-        ):
-            continue
-        cx = x * 24 + 12
-        t = (y - 9) * 24 - 4
-        bev(a, cx - 169, t + 4, cx + 169, t + 61, NAVY, 3, 10)
-        for j in (13, 29):
-            conduit(a, cx - 154, cx + 154, t + j, NAVY if j == 13 else GOLD, 44)
-        for side in (-1, 1):
-            v = cx + side * 123
-            bev(a, v - 29, t + 1, v + 29, t + 55, NAVY, 5, 6)
-            slit(a, v - 21, t + 9, v + 21, t + 36)
-            strip(a, v - 16, t + 40, v + 15, t + 44, ICE)
-            for v in [cx + side * 47, cx + side * 72]:
-                bev(a, v - 10, t, v + 10, t + 56, NAVY, 4, 5)
-                bev(a, v - 7, t + 5, v + 7, t + 27, NAVY, 6, 2)
-                a.line(v - 5, t + 8, v - 5, t + 24, PC[8])
-        bev(a, cx - 33, t + 2, cx + 33, t + 48, INKED, 3, 3)
-        for j in range(3):
-            v = cx - 27 + j * 19
-            bev(a, v, t + 7, v + 16, t + 38, GLASS, 4, 3)
-            for k in (0, 6):
-                a.line(v + 3, t + 21 + k, v + 12, t + 12 + k, GLASS[6], 2)
-            strip(a, v + 2, t + 33, v + 14, t + 36, ICE)
-    installations(a)
     rim(a)
     pressure_glass(a)
+    # The Aseprite decks and moving entrances use the same final palette.
+    # Grade the underlying pressure shell once, before laying the decks.
+    import warm_shift
+
+    surface = warm_shift.warm(a.im)
+    fit_blocks(surface, zones, solid)
     for l, t, r, b in cuts:
         top.rectangle((int(l * 24), int(t * 24), int(r * 24) - 1, int(b * 24) - 1), 0)
     upper = Image.new("RGBA", a.im.size)
-    upper.paste(a.im, mask=caps)
-    return a.im, upper
+    upper.paste(surface, mask=caps)
+    return surface, upper
 
 
 def parcel(a, x, y, material, wide=44, height=35):
@@ -1883,6 +1687,9 @@ def build():
     build_inlays()
     for faces, fn in [(SOUTH, south), (SIDE, side), (NORTH, north)]:
         for name, spec in faces.items():
+            # Block fronts come from the same Aseprite drawing as the roof.
+            if name.startswith("main_") and name not in {"main_top", "main_eng"}:
+                continue
             a = Joiner(480, H, sum((i + 1) * ord(c) for i, c in enumerate(name)))
             fn(a, name.split("_")[1], *spec)
             assert not a.im.crop((W, 0, LEAF, H)).getbbox()
