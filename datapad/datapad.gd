@@ -414,8 +414,11 @@ func refresh() -> void:
 	var first := Vector2i(extent.position.floor())
 	var last := Vector2i(extent.end.ceil())
 	_bounds = Rect2i(first, (last - first).max(Vector2i.ONE))
-	# Echo Landing: compose at the screen's pixel size (art still enlarged with hard edges), so text is sharp.
-	_px = maxf(1.0, (get_viewport_transform() * get_global_transform() * _layout).get_scale().x)
+	# At a 640 x 360 viewport the 768 x 432 layout runs at 5/6 scale.
+	# Rasterize at the real pixel density so a 128 px face stays exactly 128 px.
+	_px = (get_viewport_transform() * get_global_transform() * _layout).get_scale().x
+	if _px <= 0.0:
+		_px = 1.0
 	var native := Vector2i((Vector2(_bounds.size) * _px).ceil())
 	if _target.size != native:
 		_target.size = native
@@ -1861,17 +1864,17 @@ func _talk_height() -> int:
 	return maxi(h, _talk_face_box() + 28 if str(talk.get("portrait","")) != "" else 70)
 func _talk_text_w() -> int:
 	return TALK_W - (_talk_face_box() + 38 if str(talk.get("portrait","")) != "" else 34)
-# Use whole screen pixels for each source pixel. Reserve the original 192 px
-# frame until a texture is present, then read the actual cel size from its height.
+# Reserve one native portrait cel before the texture arrives. Single-picture
+# props can be smaller, so use their actual height once loaded.
 const TALK_FACE_MAX := 160.0
+const TALK_FACE_NATIVE := 128.0
+func _talk_face_side() -> float:
+	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
+	return TALK_FACE_NATIVE if pic == null else float(pic.get_height())
 func _talk_face_scale() -> int:
-	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 192.0 if pic == null else float(pic.get_height())
-	return maxi(1, floori(TALK_FACE_MAX * _px / ph))
+	return maxi(1, floori(TALK_FACE_MAX * _px / _talk_face_side()))
 func _talk_face_size() -> float:
-	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 192.0 if pic == null else float(pic.get_height())
-	return _talk_face_scale() * ph / _px
+	return _talk_face_scale() * _talk_face_side() / _px
 func _talk_face_box() -> int:
 	return int(ceil(_talk_face_size())) + 8
 # A UI coordinate moved onto the nearest screen pixel, so a picture drawn there lines up with the screen's grid.

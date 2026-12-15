@@ -11,20 +11,20 @@ func draw_command(pad, key: String) -> Array:
 	return []
 
 
-func watch(who: String, label: String, path: String) -> void:
+func watch(who: String, label: String, path: String, face_of := "") -> void:
 	var box = world.dialogue
 	var pad = box._pad
 	var lines := []
 	for mood in MOODS:
 		lines.append("[%s] Hello." % mood)
-	world._say(who, lines)
+	world._say(who, lines, Callable(), "", Callable(), "", face_of)
 	var face: Texture2D = box._portrait_tex
 	check(face != null and face.resource_path == path, label + " strip")
 	if face == null:
 		box._close()
 		return
 	var side := face.get_height()
-	check(face.get_width() == 7 * side, label + " seven cells")
+	check(side == 128 and face.get_width() == MOODS.size() * side, label + " seven native cells")
 	for i in MOODS.size():
 		var part := draw_command(pad, "talk_portrait")
 		check(box.active and box._current == "Hello." and part.size() == 11 and
@@ -43,8 +43,15 @@ func landing(summer: bool, key: String):
 	var other_zone := "main" if summer else "springfarm"
 	await until(func(): return world.players[other_id].area == other_zone, "separate areas " + key)
 	await barrier(key)
+	check_contacts("summer" if summer else "spring")
+	await barrier(key + "read")
+
+
+func check_contacts(here: String) -> void:
 	var pad = world.datapad.pad
-	var here := "summer" if summer else "spring"
+	var root_path := "res://art/"
+	if here in ["summer", "winter"]:
+		root_path += here + "/"
 	check(world._portrait_climate() == here, "climate " + here)
 	for who in world.persons:
 		world.persons[who].met = true
@@ -68,19 +75,33 @@ func landing(summer: bool, key: String):
 	pad.show_page("HUD")
 	for who in world.persons:
 		var id := str(world.persons[who].id)
-		var root_path := "res://art/summer/" if summer else "res://art/"
 		var path := root_path + "portrait_" + id + ".png"
+		check(world.persons[who].portrait.resource_path == path, here + " file photo " + who)
 		var actor = world._resident_named(who)
-		if actor != null and actor.area == zone and not actor.away and actor.has_method("outfit_portrait"):
+		if actor != null and actor.area == world.current_area and not actor.away and actor.has_method("outfit_portrait"):
 			var outfit: Texture2D = actor.outfit_portrait()
 			if outfit != null:
 				path = outfit.resource_path
 		watch(who, here + " " + who, path)
-	await barrier(key + "read")
+	# Ship calls use the lookup for speakers outside the crew roster.
+	watch("Ivan", here + " Ivan", root_path + "portrait_ivan.png")
+
+
+func calendar() -> void:
+	world._go_to("main", Vector2i(73, 73), false)
+	var today: int = world.day
+	var seasons := {29: "summer", 60: "autumn", 91: "winter"}
+	for day in seasons:
+		world.day = day
+		world._apply_portrait_season()
+		check_contacts(seasons[day])
+	world.day = today
+	world._apply_portrait_season()
 
 
 func wardrobe():
 	world._go_to("main", Vector2i(73, 73), false)
+	watch("Sara", "solid", "res://art/portrait_sara_solid.png", "sara_solid")
 	var ana = world._resident_named("Ana")
 	ana.away = false
 	ana.area = "main"
@@ -111,5 +132,6 @@ func run():
 	await connect_both()
 	await landing(host, "VisitA")
 	await landing(not host, "VisitB")
+	calendar()
 	await wardrobe()
 	await finish()

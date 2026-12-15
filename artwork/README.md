@@ -2,6 +2,32 @@
 
 Open these files in Aseprite at 100% or an integer zoom. Godot imports the PNGs in `art/`. The `.gdignore` here keeps the editable source outside the resource scan.
 
+## Dialogue portraits
+
+Open a [portrait document](portraits/) in Aseprite. Each speaker has a native 128 × 128 canvas and a palette. The filenames use the game IDs, including `tally` for Eshu. Identical cels on a layer are linked across expressions and outfits. Unlink a cel before changing it for just one frame.
+
+Each outfit tag contains seven poses in dialogue order. Keep them in the order **neutral, happy, sad, surprised, love, angry, shocked**. The dialogue tag `[bashful]` selects the love pose. Keep the background transparent, the shoulders on the bottom edge and the top and sides clear. Use opaque pixels on the native grid.
+
+| Aseprite tag | Export destination | Use |
+| --- | --- | --- |
+| Spring | `art/portrait_<id>.png` | Spring and autumn |
+| Summer | `art/summer/portrait_<id>.png` | Summer and Everlight's summer areas |
+| Winter | `art/winter/portrait_<id>.png` | Winter |
+| Chernog | `art/portrait_ana_chernog.png` | Ana in flight gear |
+| Weekend | `art/portrait_maren_weekend.png` | Maren off duty |
+| Solid | `art/portrait_sara_solid.png` | Sara's alternate form |
+
+Run from the project root. Omit the name parameter to rebuild every portrait. Add `--script-param out=path/to/preview` to write the strips to a separate folder for review.
+
+```sh
+aseprite --batch --noinapp --script-param name=ana,wren --script tools/dev/aseprite/export_portraits.lua
+godot --headless --import
+godot --script res://tests/portrait_grid_test.gd
+python tests/coop/run_pair.py portraits --godot godot
+```
+
+The exporter validates all selected documents before writing the 896 × 128 strips. The grid test checks placement at four sizes and compares rendered pixels when running with graphics enabled. Commit the edited documents and their exported PNGs together. The legacy 192-pixel installer and the automatic hole filler predate these sources. Transparent openings in spectacles, hair and appendages are intentional.
+
 ## Residents
 
 The [resident documents](crew/residents/) are named for their in-game sheet. Each has one tag per action and direction. The canvas is 36 × 48 so there is room for a tool or a carried parcel. Walking keys occupy the centre 24 pixels. Check the hands against the foreground layer and keep moving figures grounded at y = 45. The game uses different layer and sprite arrangements for walking, story scenes and work.
