@@ -143,7 +143,7 @@ const SLOT_COUNT := 24             # inventory slots; the first 8 are the hotbar
 
 # What things sell for, who buys them and what the shops stock: scripts/shop_data.gd (23 Nov).
 const MAX_HP := 100                # health points (11 Dec, Z: "change health from 10 to somthing like 100"; was 10 hearts)
-const WEAPON_DAMAGE := 2
+const WEAPON_DAMAGE := ItemData.BASE_MELEE_DAMAGE
 const TUNNEL_GOAL := 6             # creatures Job asks you to clear out of the north tunnels
 const MAX_ENERGY := 270            # Stardew-style energy: cuts cost it, food tops it up, sleep refills it
 const CUT_ENERGY := 2              # energy per laser cut
@@ -13422,9 +13422,17 @@ func crop_stage(t: Dictionary) -> int:
 	return mini(int(c["stages"]) - 1, int(t["age"]) * int(c["stages"]) / days)
 
 
-# Like Stardew, the hoe and the can always swing (and cost their energy), whatever they hit; only a dug field
-# tile changes. Seeds go in only where they can grow, and otherwise nothing happens. (Zachary, 21 Nov: "just let
-# the action play".) The equipped tool follows the hands through its action poses.
+# Render the same gesture for a practice swing and a real use of the tool.
+func _swing_farm_tool(item: String, tile: Vector2i, use: String) -> bool:
+	player.face(_feet(tile))
+	var animated: bool = player.tool_action(_tool_art(item), use)
+	if not animated:
+		player.show_tool(_item_icon(item))
+	if use == "hoe":
+		sfx("tool_swing", randf_range(0.95, 1.05), -6.0)
+	return animated
+
+
 func _farm_use(use: String, item: String) -> void:
 	var plots := plots_in(current_area)
 	var tile: Vector2i = farm_target()
@@ -13470,6 +13478,11 @@ func _farm_use(use: String, item: String) -> void:
 			if not cell.get("sprinkler", false) and not cell.get("bed", false) and int(cell.get("watered", -1)) != day:
 				work.append(wt)
 	if work.is_empty():
+		# A practice swing works on hard ground too. No dirt, stamina
+		# charge, or fake digging sound, and both games see the action.
+		if use == "hoe" and not on_field:
+			swing_cd = 0.4
+			_swing_farm_tool(item, tile, use)
 		return
 	if use == "water" and can_water <= 0:
 		sfx("deny")
@@ -13481,12 +13494,8 @@ func _farm_use(use: String, item: String) -> void:
 	if tier > 2:
 		energy_cost = mini(energy_cost, count)
 	if not _farm_energy(energy_cost): return
-	player.face(Vector2(tile.x * TILE + 8, tile.y * TILE + 12))
-	var animated: bool = player.tool_action(_tool_art(item), "hoe" if use == "hoe" else "water")
-	if not animated:
-		player.show_tool(_item_icon(item))
+	var animated := _swing_farm_tool(item, tile, use)
 	if use == "hoe":
-		sfx("tool_swing", randf_range(0.95, 1.05), -6.0)
 		sfx("hoe_dig", randf_range(0.92, 1.08))
 		for wt in work:
 			plots[wt] = {"crop": "", "age": 0, "watered": -1}

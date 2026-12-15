@@ -38,7 +38,6 @@ var _walk_distance := 0.0
 var _dir := 0            # column in the sprite sheet
 var _last_phase := -1
 var _slash: Sprite2D
-var _slash_time := 0.0
 var _beam: Line2D
 var _beam_time := 0.0
 var _tool: Sprite2D
@@ -560,12 +559,11 @@ func swing(kind: String) -> void:
 	_weapon.flip_v = _attack_dir.x < 0.0
 	_weapon.visible = true
 	_behind(_weapon, _dir == 1)
-	# The streak of the blow.
+	# The crescent opens to the right in the sheet. Turn its bright
+	# outer edge away from the player. The straight streak already points out.
 	_slash.frame = 1 if spear else 0
-	_slash.position = HAND + _attack_dir * (24.0 if spear else 15.0)
+	_slash.flip_h = not spear
 	_slash.rotation = _attack_dir.angle()
-	_slash.visible = true
-	_slash_time = 0.16
 	_animate_attack()
 
 
@@ -596,6 +594,9 @@ func _animate_attack() -> void:
 			sweep = -sweep
 		_weapon.position = hand
 		_weapon.rotation = _attack_dir.angle() + sweep
+	var thrust := _attack_kind.ends_with("spear")
+	_slash.visible = k >= (0.3 if thrust else 0.25) and k < 0.75
+	_slash.position = _weapon.position + _attack_dir * (22.0 if thrust else 15.0)
 	_sprite.position = Vector2(-8, -30)
 	_refresh_body_pose()
 
@@ -718,10 +719,6 @@ func _process(delta: float) -> void:
 	if remote and _remote_laser_time > 0.0:
 		_remote_laser_time -= delta
 		_fire_laser(_remote_laser[0], int(_remote_laser[1]), str(_remote_laser[2]))
-	if _slash_time > 0.0:
-		_slash_time -= delta
-		if _slash_time <= 0.0:
-			_slash.visible = false
 	if _attack_time > 0.0:
 		_attack_time -= delta
 		_animate_attack()
