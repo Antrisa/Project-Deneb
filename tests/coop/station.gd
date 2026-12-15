@@ -104,6 +104,32 @@ func inner():
 	check(false, "storage entrance missing")
 
 
+func directories():
+	var count := 0
+	for p in world.MapData.CONCOURSE_PROPS:
+		if not p[0].begins_with("directory_"):
+			continue
+		var tile := Vector2i(p[1], p[2] + p[4] - 1)
+		var label: String = p[5]
+		# Approach from the street. Bram's hatch is on the side wall.
+		var from := Vector2i.LEFT if p[0] == "directory_bram" else Vector2i.DOWN
+		world._go_to("main", tile + from, false)
+		world.player.face(world._feet(tile))
+		check(world.solid_at(world._feet(tile)), label + " directory has a base")
+		check(not world.player._blocked(world.player.position), label + " reading spot")
+		var nearest = world._nearest_thing()
+		var matched: bool = nearest != null and nearest.kind == "sign" and nearest.name == label
+		check(matched, label + " has its own Read prompt")
+		if matched:
+			world._interact(nearest)
+			check(world.dialogue.active and world.dialogue._current == label, label + " readable")
+			world.dialogue.advance()
+			world.dialogue.advance()
+			check(not world.dialogue.active, label + " close panel")
+		count += 1
+	check(count == 9, "one directory per shop with a Read prompt")
+
+
 func aisles():
 	# The two players cross the old partitions in opposite directions.
 	# Check the whole player's footprint as well as the destination tile.
@@ -152,6 +178,7 @@ func run():
 	check(total == 48, "all 48 public entrances in both directions")
 	await inner()
 	aisles()
+	directories()
 	for key in ["mine", "tunnels", "tidelight", "springfarm", "nightfall", "sunward"]:
 		check(world.area_nodes[key].lunar.surface == null, "local terrain retained in " + key)
 	Engine.time_scale = 1.0

@@ -3708,6 +3708,17 @@ const SEATS := {
 }
 
 
+# The same round stool is used on both sides of a table. Counter stools
+# without a facing keep the north-facing pose.
+func _seat_facing(p: Array) -> int:
+	if p[0] == "bar_stool":
+		if p[5].ends_with("[E]"):
+			return 3
+		if p[5].ends_with("[W]"):
+			return 2
+	return int(SEATS[p[0]][0])
+
+
 # The seat whose seat row is this tile (24 Nov): a resident whose stop, or cutscene spot, is on it sits there
 # (resident.gd). The hip slot nearest the tile's middle, the way the sitter faces, whether the seat's back hides
 # their legs, and where they sort, worked out the same way as _sit_on does for the player. Empty if no seat.
@@ -3741,7 +3752,7 @@ func seat_for(area_name: String, t: Vector2i) -> Dictionary:
 			if hip == Vector2.INF or absf(at.x - middle_x) < absf(hip.x - middle_x):
 				hip = at
 		var sort_y: float = bottom - (SEAT_SORT if kind == "game_chair" or kind == "bar_stool" or kind.begins_with("chair_") or kind.begins_with("bench_") else 0.0)
-		out = {"kind": kind, "hip": hip, "dir": int(info[0]), "behind": int(info[2]) == SEAT_BEHIND, "sort_y": sort_y}
+		out = {"kind": kind, "hip": hip, "dir": _seat_facing(p), "behind": int(info[2]) == SEAT_BEHIND, "sort_y": sort_y}
 		break
 	_seat_cache[key] = out
 	return out
@@ -3809,7 +3820,7 @@ func _sit_on(t: Dictionary) -> void:
 	var sort_y: float = bottom - (SEAT_SORT if kind == "game_chair" or kind == "bar_stool" or kind.begins_with("chair_") or kind.begins_with("bench_") else 0.0)
 	var behind: bool = int(info[2]) == SEAT_BEHIND
 	player.position = Vector2(round(hip.x), sort_y + (-1.0 if behind else 1.0))
-	player.set_sitting(true, int(info[0]), hip)
+	player.set_sitting(true, _seat_facing(p), hip)
 
 
 # A single-place seat whose picture already exists in the scene or was set down by a player.

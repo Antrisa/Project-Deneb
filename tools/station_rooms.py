@@ -135,10 +135,37 @@ def align_fixtures(g, key):
     # Origins in the source rooms precede the final wall-face conversion.
     moves = {
         "bathhouse": [("locker", 19, 2, 19, 1, 1), ("locker", 19, 15, 19, 14, 1)],
-        "museum": [("flowers", 31, 6, 31, 8, 2)],
+        "museum": [
+            ("flowers", 31, 6, 31, 8, 2),
+            ("terminal", 42, 33, 44, 33, 1),
+            ("books", 41, 44, 43, 41, 1),
+        ],
+        "east": [("lamp_post", 133, 40, 135, 40, 1)],
+        "eng": [
+            ("cargo", 8, 49, 12, 49, 1),
+            ("terminal", 104, 30, 102, 30, 1),
+            ("barrel_stack", 106, 29, 106, 28, 1),
+        ],
+        "sanctum": [("precursor_mural", 30, 27, 32, 27, 1)],
+        "hotel": [
+            ("sofa", 87, 17, 88, 17, 1),
+            ("armchair", 85, 24, 88, 23, 1),
+            ("armchair", 100, 24, 97, 23, 1),
+            ("cafe_table", 92, 23, 88, 20, 1),
+        ],
         "mine": [("work_light", 3, 29, 2, 29, 1)],
         "bay": [("workbench", 40, 26, 40, 27, 1)],
     }
+    if key == "hotel":
+        # The pub treats both stools as part of its three-tile table.
+        # Here each stool has its own seat. Reserve only the centre foot.
+        bar = next(p for p in g["AREA_PROPS"][key] if p[0] == "bar_table")
+        x, y, w, h = bar[1:5]
+        assert w == 3
+        for edge in (x, x + 2):
+            assert g["A"][key].obj[y + h - 1][edge] == "x"
+            g["A"][key].obj[y + h - 1][edge] = " "
+        bar[1], bar[3] = x + 1, 1
     for kind, x, y, u, v, depth in moves.get(key, ()):
         area = g["A"][key]
         p = next(p for p in g["AREA_PROPS"][key] if p[:3] == [kind, x, y])
@@ -320,6 +347,12 @@ def furnish(g, d):
             avoid.update(clear)
         occupied.update(space)
         title = SEATING.get(name, name.replace("_", " ").capitalize())
+        if name == "bar_stool":
+            table_right = any(
+                p[0] == "bar_table" and p[1] == x + 1 and p[2] + p[4] - 1 == y
+                for p in props
+            )
+            title += " [E]" if table_right else " [W]"
         props.append([name, x, y - h + 1, w, h, title])
         if name not in ("fern", "lumen_fern", "chair_e", "chair_w"):
             for i, j in cells:

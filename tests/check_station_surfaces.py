@@ -3,6 +3,8 @@
 import ast
 import json
 import sys
+from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +20,7 @@ from dev import wall_panels
 
 def table(key):
     src = (ROOT / "scripts/map_data.gd").read_text(encoding="utf8")
-    decode = json.loads if key == "ENTRANCES" else ast.literal_eval
+    decode = ast.literal_eval if key == "AREAS" else json.loads
     return decode(src.split("const " + key + " = ", 1)[1].split("\nconst ", 1)[0].strip())
 
 
@@ -32,6 +34,57 @@ def check_paving(key, picture):
         colour = np.frombuffer(bytes.fromhex(rgb + "ff"), dtype=np.uint32)[0]
         hits = (blocks == colour).sum((1, 3)) > threshold
         assert not hits.any(), (key, "legacy paving", rgb, np.argwhere(hits)[:3])
+
+
+# Check actual pixels, including the outermost movement of each loop.
+@lru_cache(maxsize=None)
+def artwork(name):
+    with Image.open(ART / f"{name}.png") as sheet:
+        mask = np.asarray(sheet.convert("RGBA"))[:, :, 3] >= 192
+    loop = ART / "anim" / f"{name}.png"
+    if loop.is_file():
+        with Image.open(loop) as strip:
+            size = mask.shape[1]
+            assert strip.width % size == 0 and strip.height == len(mask)
+            frames = np.hsplit(np.asarray(strip.convert("RGBA"))[:, :, 3], strip.width // size)
+            mask = np.logical_or(mask, np.maximum.reduce(frames) >= 192)
+    return mask
+
+
+def placed_picture(prop):
+    name, x, y, w, h = prop[:5]
+    mask = artwork(name)
+    left = round(x * t + (w * t - mask.shape[1]) / 2)
+    top = (y + h) * t - mask.shape[0]
+    if len(prop) > 6 and isinstance(prop[6], list):
+        left += prop[6][0]
+        top += prop[6][1]
+    return name, left, top, mask
+
+
+def check_spacing(key, fixtures):
+    for (name, x, y, a), (other, u, v, b) in combinations(fixtures, 2):
+        left, top = max(x, u), max(y, v)
+        right = min(x + a.shape[1], u + b.shape[1])
+        end = min(y + a.shape[0], v + b.shape[0])
+        if left >= right or top >= end:
+            continue
+        # Chairs tuck under a table. Leaves within a copse can overlap.
+        if (name, other) in {
+            ("table", "chair_e"),
+            ("table", "chair_w"),
+            ("mess_table", "chair_s"),
+            ("mess_table", "chair_n"),
+        }:
+            continue
+        if "park_tree" in (name, other) and {name, other} <= {"park_tree", "fern", "boulder"}:
+            continue
+        shared = a[top - y : end - y, left - x : right - x] & b[top - v : end - v, left - u : right - u]
+        # A little shared trim is fine. Hiding more than a tenth
+        # of the smaller sprite is a likely misplaced fixture.
+        assert 10 * shared.sum() <= min(a.sum(), b.sum()), (
+            key, name, other, "overlap at", left // t, top // t
+        )
 
 
 # Every orientation, including diagonal-only contacts, inverse corners,
@@ -89,6 +142,9 @@ for finish in finishes:
 
 porches = set()
 decks = set(table("INSET_DECKS")) | {"main"}
+props = table("AREA_PROPS")
+props["main"] = table("CONCOURSE_PROPS")
+fixtures = {key: [placed_picture(p) for p in props.get(key, ())] for key in decks}
 outside = 0
 for key in decks:
     cells = np.array([list(row) for row in maps[key]["floor"]])
@@ -163,6 +219,7 @@ for src, x, y, dst, _, _, direction, *_ in public:
     if direction in ("W", "E"):
         inset = 6 if solid(x, y - 1) else 30
         dx += inset if direction == "E" else -inset
+    fixtures[src].append((dst, x * t + t // 2 - dx, y * t + t // 2 - dy, pixels[:, :432] >= 192))
     for v in range(dy % t, 228, t):
         for u in range(dx % t, 432, t):
             if pixels[v, u] < 192:
@@ -173,6 +230,9 @@ for src, x, y, dst, _, _, direction, *_ in public:
             assert src == "main" and direction == "S" and solid(xx, yy + 1), (
                 src, dst, "open floor under door art", xx, yy
             )
+for key, items in fixtures.items():
+    check_spacing(key, items)
+print(f"{sum(map(len, fixtures.values()))} public fixtures and thresholds checked for clipping")
 # Two doors in each direction share the matching bathhouse frame.
 assert len(public) == 48 and len(porches) == 46
 assert porches == set((ART / "entrances").glob("*.png"))

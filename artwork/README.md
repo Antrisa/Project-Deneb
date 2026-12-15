@@ -117,3 +117,9 @@ aseprite --batch --noinapp --script tools/dev/aseprite/export_walls.lua
 ```
 
 Rebuild the [pressure walls](../docs/STATION_DECK.md#pressure-walls) after changing the casing. Godot loads the individual fittings directly.
+
+## Shop fittings
+
+The same exporter handles [nine directories](station/walls/directory.aseprite) and [eight shop displays](station/walls/display.aseprite). Add `--script-param name=display` before `--script` to export just the displays. Each display tag spans eight 72 × 48 frames. Godot uses the first frame for the still and the full strip for the loop. Keep the goods below the shop windows. The small cloth on the loom starts at (11, 19) in its frame. If you move it, update `scripts/sesska_silk.gd` and check Sesska's story scene.
+
+The directory base occupies the lower of two stacked tiles. Leave space above its light for the building name. An inset side door uses a floor inlay instead of an overhead name.

@@ -20,7 +20,8 @@ func verify_mounts(s) -> void:
 	var silk = s.sesska_silk
 	var loom: Sprite2D = silk.cloth.get_parent()
 	check(loom.texture.resource_path.ends_with("anim/front_weaver_1.png") and loom.hframes == 8, "The cloth uses the original eight-frame promenade loom.")
-	check(silk.cloth.position == loom.offset + Vector2(11,28) and silk.cloth.texture.get_size() == Vector2(48,20), "The cloth is fitted between the beater and roller.")
+	check(loom.texture.get_size() == Vector2(72 * 8,48), "Loom is two tiles high so it clears the window.")
+	check(silk.cloth.position == loom.offset + Vector2(11,19) and silk.cloth.texture.get_size() == Vector2(48,20), "The cloth is fitted between the beater and roller.")
 	var wall: Array = s.MapData.AREAS.tunnels.floor
 	for name in ["RoofWeb","CreviceWeb"]:
 		var web: Sprite2D = silk.get_node(name)

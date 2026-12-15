@@ -24,7 +24,7 @@ func mount_pattern(loom: Sprite2D) -> void:
 	cloth.centered = false
 	cloth.texture = CLOTH
 	# Between the warp posts, immediately below the beater and above the cloth roller.
-	cloth.position = loom.offset + Vector2(11, 28)
+	cloth.position = loom.offset + Vector2(11, 19)
 	cloth.hide()
 	loom.add_child(cloth)
 

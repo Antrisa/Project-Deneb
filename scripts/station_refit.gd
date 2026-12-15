@@ -5,7 +5,8 @@ extends RefCounted
 const Map := preload("res://scripts/map_data.gd")
 const DeckWalk := preload("res://scripts/deck_walk.gd")
 # v2 closes the tiles under transfer posts and behind two side hatches.
-const VERSION := 2
+# v3 clears overlaps between public fixtures and the new shop porches.
+const VERSION := 3
 const LOCKS := {
 	"main:128:122": "main:149:116",
 	"top:23:4": "top:23:7",
@@ -244,7 +245,7 @@ func settle(game: Node, previous_version := 0) -> String:
 			barriers[e.area] = {}
 		# Saves that already have the new deck only need a footprint check
 		# against the updated walls. Keep decorations on their chosen layers.
-		var fits_here: bool = world._fits_in(e, e.area) if previous_version == 1 else fits(e, position(e), false)
+		var fits_here: bool = world._fits_in(e, e.area) if previous_version >= 1 else fits(e, position(e), false)
 		if fits_here:
 			reserve(e)
 		else:

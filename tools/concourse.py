@@ -122,7 +122,7 @@ def rebuild(g):
            'waiting_seat':(3,2,1),'table':(3,2,1),'cafe_table':(2,2,1),'chess':(2,2,1),'hologame':(2,2,1),
            'chair_e':(1,2,0),'chair_w':(1,2,0),'chair_s':(1,2,0),'chair_n':(1,2,0),
            'flowers':(4,2,2),'plants':(3,2,1),'hydroponics':(3,2,1),'water_tank':(2,2,1),'books':(2,2,1),
-           'clothes':(3,2,1),'textiles':(3,2,1),'seed_rack':(2,2,1),'market_counter':(3,2,1),'cargo':(2,2,1),
+           'front_weaver_3':(3,2,1),'front_weaver_4':(3,2,1),'seed_rack':(2,2,1),'market_counter':(3,2,1),'cargo':(2,2,1),
            'trolley':(2,2,1),'workbench':(3,2,1),'medical':(2,3,1),'terminal':(1,2,1),'mailbox':(1,2,1),
            'telescope':(2,3,1),'market_canopy':(4,4,0),
            # Promenade Art Pack 5: back views, shop pieces, street furniture, garden and games extras
@@ -130,7 +130,7 @@ def rebuild(g):
            'market_counter_n':(3,2,1),'waiting_seat_n':(3,2,1),'waiting_seat_e':(1,3,2),'waiting_seat_w':(1,3,2),
            'lamp_post':(1,2,1),'tree_tub':(1,2,1),'bollard_light':(1,1,1),'bin':(1,1,1),'drinking_fountain':(1,2,1),
            'signpost':(1,2,1),'banner_pole':(1,2,1),'kiosk':(3,3,2),'planter_long':(4,2,1),'play_piece':(3,2,1),
-           'garden_tools':(2,2,1),'bird_bath':(1,2,1),'scoreboard':(2,3,1),'arcade':(1,3,1),'bar_table':(3,2,1),
+           'garden_tools':(2,2,1),'bird_bath':(1,2,1),'scoreboard':(2,3,1),'arcade':(1,3,1),'bar_table':(1,2,1),'bar_stool':(1,2,1),
            'garden_arch':(3,3,1)}
     for shop_ in ('bar','bram','library','weaver','furn','armoury','mess','common','medbay','fab'):
         SIZES['front_%s_1'%shop_]=SIZES['front_%s_2'%shop_]=(3,3,1)
@@ -202,6 +202,14 @@ def rebuild(g):
                     if fits(name,x0,y0):prop(name,x0,y0,title,kind,hint);return x0,y0
                 elif free(x0,y0):return x0,y0
         raise AssertionError(('no room beside door',door,name))
+    def sign(key, title, x, y):
+        # A lit directory at hand height, sorted with the furniture. It
+        # occupies just its base and keeps the same Read interaction.
+        assert free(x,y), ('sign',key,x,y)
+        props.append(['directory_' + key,x,y-1,1,2,title])
+        m.obj[y][x]='x'
+        thing('sign',title,'Read the sign',x,y,22)
+
     # Four benches flank the public square, each looking at the water.
     for bx,by in [(104,91),(126,91),(104,101),(126,101)]:bench_at(bx,by,(cx,cy),'Fountain seating')
     thing('board','Community board','Read requests',cx-1,cy+3,21)
@@ -253,14 +261,14 @@ def rebuild(g):
         door=(x,y,facing)
         assert facing == 'S', key
         if key=='mess':
-            for u,v in [(-5,3),(3,3),(-5,8),(-2,12)]:
+            for u,v in [(-5,3),(3,3),(-5,9),(-2,12)]:
                 tx,ty=local('table',door,u,v,'Dining table')
                 # the chairs are their own pictures, in the table's outer columns (Zachary, 21 Nov)
                 props.append(['chair_e',tx,ty,1,2,'Dining chair [E]']);props.append(['chair_w',tx+2,ty,1,2,'Dining chair [W]'])
                 thing('seat','Dining chair left','Sit',tx,ty+1,22);thing('seat','Dining chair right','Sit',tx+2,ty+1,22)
         elif key=='common':
             local('waiting_seat',door,-5,3,'Community sofa','seat','Sit');local('waiting_seat',door,3,3,'Community sofa','seat','Sit')
-            local('cafe_table',door,-5,8,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
+            local('cafe_table',door,-5,5,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
         elif key in ('medbay','fab'):
             # Leave the centre aisle clear between two banks of seats.
             east_=x>cx
@@ -277,13 +285,13 @@ def rebuild(g):
                 if not soft(nm,x0_,y0_,*t_) and not near_spot(nm,x0_+pw/2,y0_+ph-.5,*t_,reach=2):
                     print('note: no room in the %s forecourt for %s'%(key,nm))
         # The four main facilities use south-facing counters.
-        def cell(u,v):return (x-u if x>cx else x+u, y+v)
-        local('terminal',door,3,1,{'mess':'Mess hall menu','common':'Community activities','fab':'Manufacturing work orders','medbay':'Medbay reception'}[key])
-        spots=[(-3,0),(-6,0),(-5,0),(5,0),(6,0)] if key=='mess' else [(-2,0),(-3,1),(-4,2),(5,0),(6,0)]
-        sx,sy=cell(spots[0][0],spots[0][1]);assert free(sx,sy),('sign',key);m.obj[sy][sx]=str([sh[2] for sh in g['SHOPS']].index(key));thing('sign',title,'Read the sign',sx,sy,22)
-        for ch_,(u,dv) in zip(g['PORCH_OBJS'][key],spots[1:]):
-            ox,oy=cell(u,dv);assert free(ox,oy),('store front',key,u);m.obj[oy][ox]=ch_
-        for i_,choices in enumerate(() if key in ('medbay','fab') else (((-3,6),(-4,9)),((3,8),(4,5),(5,10),(-5,11)))):
+        # Stock is visible inside each window. Two usable kiosks mark the
+        # approach without scattering the former tiny stock tiles on it.
+        local('terminal',door,6 if key in ('fab', 'medbay') else 2,2,
+              {'mess':'Mess hall menu','common':'Community activities','fab':'Manufacturing work orders','medbay':'Medbay reception'}[key])
+        sign(key,title,x+(2 if x>cx else -2),y+1)
+        board_row = 8 if key == 'common' else 6
+        for i_,choices in enumerate(() if key in ('medbay','fab') else (((-5,board_row),(-4,9)),((3,8),(4,5),(5,10),(-5,11)))):
             for (u,v) in choices:
                 try:local('front_%s_%d'%(key,i_+1),door,u,v,FRONT_TITLES[key][i_]);break
                 except AssertionError:pass
@@ -304,11 +312,14 @@ def rebuild(g):
     # Each display sits at a jamb, outside the marked through lanes.
     # The little items from the former market stalls are now displayed
     # behind glass. Retain the actual signs and the interactive exhibits.
-    prop('clothes',122,68,'Textile display')
-    prop('textiles',131,68,'Finished garments')
-    prop('bar_table',93,101,'Tall bar table')
-    prop('bar_table',91,111,'Tall bar table')
-    order=[sh[2] for sh in g['SHOPS']]
+    prop('front_weaver_3',122,68,'Textile display')
+    prop('front_weaver_4',131,68,'Finished garments')
+    # At Rusk's, the table base and two usable stools share the
+    # original three-cell footprint. Leave the entrance lane untouched.
+    for tx,ty in [(94,101),(92,111)]:
+        prop('bar_table',tx,ty,'Tall bar table')
+        prop('bar_stool',tx-1,ty,'Bar stool [E]','seat','Sit')
+        prop('bar_stool',tx+1,ty,'Bar stool [W]','seat','Sit')
     for key,title,x,y,facing,w,h,kind in shops[4:]:
         door=(x,y,facing)
         for i,side in enumerate((-1,1)):
@@ -317,14 +328,16 @@ def rebuild(g):
                 prop(name,119 if i==0 else 134,67,FRONT_TITLES[key][i])
             elif key=='bram':
                 prop(name,134 if i==0 else 131,78 if i==0 else 81,FRONT_TITLES[key][i])
-            elif key=='bar' and i==0:
-                prop(name,93,103,FRONT_TITLES[key][i])
+            elif key=='bar':
+                if i==0:prop(name,93,103,FRONT_TITLES[key][i])
             else:
                 side_door=facing in 'EW'
                 beside(door,side,name,FRONT_TITLES[key][i],
-                       first_off=2 if side_door else 3 if key=='armoury' else 5)
-        x0,y0=(143,80) if key=='bram' else beside(door,-1,'',title,first_off=2)
-        m.obj[y0][x0]=str(order.index(key));thing('sign',title,'Read the sign',x0,y0,22)
+                       first_step=2 if key=='armoury' else 1,
+                       first_off=2 if side_door else 4 if key=='armoury' else 5)
+        if key!='bar':
+            x0,y0=(143,80) if key=='bram' else beside(door,-1,'',title,first_off=2)
+            sign(key,title,x0,y0)
     # Homes: a mail terminal on one side of the door and a planter on the other.
     for key,title,x,y,facing,w,h,kind in homes:
         door=(x,y,facing)
@@ -332,12 +345,23 @@ def rebuild(g):
         beside(door,-1,'plants','Resident garden')
     # Lighting follows the straight streets. Flank each intersection,
     # putting trees and seating into alcoves outside the travel lanes.
+    # Keep the west transfer lane, flower beds, reading shelf, games
+    # court and market counter clear. A missing socket leaves an aisle.
+    shifts = {
+        ('signpost', -1, 1, 45, 4): (41, 4),
+        ('signpost', 1, 1, 28, 21): (24, 23),
+        ('tree_tub', 1, 1, 32, 23): (41, 23),
+        ('lamp_post', 1, -1, 37, 6): (40, 6),
+        ('lamp_post', -1, -1, 44, 26): (54, 26),
+        ('bollard_light', -1, -1, 4, 23): None,
+        ('bollard_light', 1, -1, 27, 5): None,
+        ('banner_pole', -1, -1, 5, 23): None,
+        ('banner_pole', 1, 1, 5, 23): None,
+    }
     for dx in (-1,1):
         for dy in (-1,1):
             for name, title, pts in [
-                # The west security shoulder reaches the five-tile transfer
-                # lane. Keep its sign in the recess beside the through street.
-                ('signpost', 'Direction post', [(28,21),(41 if dx < 0 < dy else 45,4)]),
+                ('signpost', 'Direction post', [(28,21),(45,4)]),
                 ('lamp_post', 'Deck lamp', [(44,26),(37,6),(9,40)]),
                 ('bollard_light','Path light',[(22,4),(4,23),(27,5),(4,39)]),
                 ('tree_tub', 'Concourse tree', [(32,23),(42,32),(11,40)]),
@@ -345,6 +369,10 @@ def rebuild(g):
                 ('planter_long','Plaza planter',[(17,19),(17,6)]),
             ]:
                 for u,v in pts:
+                    socket = shifts.get((name, dx, dy, u, v), (u, v))
+                    if socket is None:
+                        continue
+                    u, v = socket
                     near_spot(name,cx+dx*u+.5,cy+dy*v+.5,title,
                               None if name=='bollard_light' else 'inspect',reach=2)
     for fx_,fy_ in ((109.5,104.5),(121.5,86.5)):
@@ -364,10 +392,10 @@ def rebuild(g):
         if placed_:break
     garden_ok=lambda xx,yy,w,h:all(m.floor[y2][x2]=='h' for y2 in range(yy,yy+h+1) for x2 in range(xx-1,xx+w+1))
     games_ok=lambda xx,yy,w,h:all(m.floor[yy+h-1][x2]=='u' for x2 in range(xx,xx+w))
-    near_spot('garden_tools',110.0,77.0,'Garden tool rack','inspect','Inspect',reach=3,ok=garden_ok)
+    prop('garden_tools',104,79,'Garden tool rack')
     near_spot('bird_bath',104.0,79.0,'Bird bath','inspect','Inspect',reach=3,ok=garden_ok)
     near_spot('scoreboard',128.0,111.0,'Games scoreboard','inspect','Inspect',reach=3,ok=games_ok)
-    near_spot('arcade',126.5,116.5,'Arcade cabinet','inspect','Inspect',reach=3,ok=games_ok)
+    near_spot('arcade',128.5,115.5,'Arcade cabinet','inspect','Inspect',reach=3,ok=games_ok)
     # The observation bay sits out beyond the rim. A sealed three-tile
     # passage leaves a band of open sky on both sides of the glass.
     # The viewport hangs from the sill at the first walkable row.
@@ -391,14 +419,14 @@ def rebuild(g):
         ('tree_tub',64,66,'Concourse tree'), ('tree_tub',70,66,'Concourse tree'),
         ('planter_long',66,65,'Plaza planter'), ('garden_tools',71,73,'Garden tool rack'),
         ('hydroponics',66,70,'Resident garden'), ('water_tank',63,73,'Water reservoir'),
-        ('flowers',66,74,'Community planting bed'), ('bird_bath',71,69,'Bird bath'),
+        ('flowers',66,74,'Community planting bed'), ('bird_bath',72,68,'Bird bath'),
         ('tree_tub',61,85,'Concourse tree'),('planter_long',62,85,'Plaza planter'),
         ('tree_tub',71,86,'Concourse tree'),('plants',72,86,'Resident garden'),
         ('plants',167,102,'Resident garden'), ('terminal',170,109,'Transit display'),
         ('tree_tub',170,104,'Concourse tree'), ('planter_long',166,111,'Plaza planter'),
         ('cafe_table',167,107,'Coffee table'),('drinking_fountain',165,109,'Drinking fountain'),
         ('trolley',158,125,'Delivery trolley'), ('cargo',159,127,'Parts crates'),
-        ('plants',100,147,'Resident garden'), ('plants',127,148,'Resident garden'),
+        ('plants',99,147,'Resident garden'), ('plants',127,148,'Resident garden'),
         ('tree_tub',105,148,'Concourse tree'),('lamp_post',124,148,'Deck lamp'),
         ('hydroponics',99,136,'Resident garden'),('tree_tub',110,134,'Concourse tree'),
         ('tree_tub',92,88,'Concourse tree'),('planter_long',93,88,'Plaza planter'),
@@ -441,17 +469,6 @@ def rebuild(g):
     g['ROOF_PROPS']=roof
     g['SOCIAL_SPOTS']=[['garden',108,74],['garden',107,78],['chess',121,112],['chess',124,112],['hologame',124,114],['hologame',124,117],['observe',30,78],['read',33,85],['browse',140,90],['restock',140,87]]
     m.obj[89][122]='E'
-    # Clear the two former tavern signs and their interaction targets.
-    post = next(p for p in props if p[0] == 'front_bar_2' and p[5] == "Rusk's mug sign")
-    props.remove(post)
-    for x in range(post[1], post[1] + post[3]):
-        m.obj[post[2] + post[4] - 1][x] = ' '
-    old_marker = next(t for t in things if t[0] == 'sign' and t[1] == "Rusk's bar")
-    mx, my = (int(v // 16) for v in old_marker[4])
-    m.obj[my][mx] = ' '
-    things.remove(old_marker)
-    target = next(t for t in things if t[3] == "main" and t[1] == "Rusk's mug sign")
-    things.remove(target)
     invisible=[[x,y] for y in range(m.h) for x in range(m.w) if m.obj[y][x]=='x']
     g.update(ROOF_LIGHTS=lights,CONCOURSE_PROPS=props,CONCOURSE_FRONTS=fronts,CONCOURSE_LABELS=[],CONCOURSE_HIDDEN=invisible,ENTRANCES=entries,
              MESS_OBJECTS=[],DOORS=doors,BUILDINGS=buildings,FRONTS=[],SIGNS=[],PORCH_MOUTHS=[(v[3],v[4]) for v in doors.values()])

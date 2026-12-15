@@ -199,6 +199,42 @@ func check_door_posts() -> void:
 	await close_station()
 
 
+func check_public_fixtures() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("home", "deck_version", 2)
+	# Both placements were clear on v2. The tool rack and the
+	# inventory terminal now occupy the left tiles of their footprints.
+	var keep := {"item": "storage_chest", "area": "agri", "x": 22, "y": 57}
+	cfg.set_value("home", "placed", [
+		{"item": "storage_chest", "area": "main", "x": 104, "y": 80},
+		{"item": "arc_smelter", "area": "eng", "x": 102, "y": 31},
+		keep
+	])
+	cfg.set_value("home", "chests", {"main:104:80": CHEST.duplicate(), "agri:22:57": {"duskwood": 12}})
+	cfg.set_value("home", "machines", {"eng:102:31": {
+		"area": "eng", "pos": Vector2(102 * 16 + 16, 31 * 16 + 8), "kind": "furnace", "makes": "iron_bar", "ready": 64200.5
+	}})
+	check(cfg.save(path) == OK, "write pre-furniture home")
+	await load_station()
+	check(game.placed.size() == 3 and game.placed[2] == keep, "leave valid storage in place")
+	var chest: Dictionary = game.placed[0]
+	var furnace: Dictionary = game.placed[1]
+	check(chest.area == "main" and game._fits_in(chest, chest.area), "clear aisle at book exchange")
+	check(furnace.area == "eng" and game._fits_in(furnace, furnace.area), "clear space by terminal")
+	var stock: String = game._placed_key(chest)
+	var job: String = game._placed_key(furnace)
+	check(stock != "main:104:80" and game.chests.get(stock) == CHEST, "stock follows storage")
+	check(job != "eng:102:31" and game.machines.get(job, {}).get("ready") == 64200.5, "paid job follows smelter")
+	check(game.machines[job].pos == game.placed_nodes[job].thing.pos, "position follows smelter")
+	check(not game.chests.has("main:104:80") and not game.machines.has("eng:102:31"), "old keys retired")
+	var layout := game.placed.duplicate(true)
+	game._save_game()
+	await close_station()
+	await load_station()
+	check(game.station_notice.is_empty() and game.placed == layout, "fixture migration runs once")
+	await close_station()
+
+
 func run() -> void:
 	path = "user://refit_%d.cfg" % Time.get_ticks_usec()
 	fixture()
@@ -215,6 +251,7 @@ func run() -> void:
 	verify()
 	await close_station()
 	await check_door_posts()
+	await check_public_fixtures()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Station refit ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))

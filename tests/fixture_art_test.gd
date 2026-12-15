@@ -12,7 +12,7 @@ const LOOPS := {
 		"front_bar_1", "front_bar_2", "front_bram_2", "front_common_2", "front_fab_1",
 		"front_fab_2", "front_furn_1", "front_furn_2", "front_library_1", "front_library_2",
 		"front_medbay_1", "front_medbay_2", "front_mess_1", "front_mess_2", "front_weaver_1",
-		"front_weaver_2", "furnace", "holo_dais", "hologame", "holy_banner", "hopper",
+		"front_weaver_2", "front_weaver_3", "front_weaver_4", "furnace", "holo_dais", "hologame", "holy_banner", "hopper",
 		"lab_door", "launch_console", "launch_door", "mag_clamp", "market_canopy",
 		"medical", "memory_core", "museum_centerpiece", "ore_analyzer", "ore_crusher",
 		"pipe_rack", "precursor_mural", "pump", "scoreboard", "sensor_panel", "slag_bin",

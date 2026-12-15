@@ -1464,7 +1464,7 @@ def hotel(d):
         (7, 53),
         (43, 36),
         (80, 32),
-        (100, 32),
+        (99, 32),
         (105, 23),
         (26, 54),
         (91, 55),
@@ -1475,18 +1475,20 @@ def hotel(d):
     ]:
         if d.grid[y - 1, x] not in "#e":
             d.prop("gloak_planter", x, y)
-    d.prop("sofa", 87, 23)
-    d.prop("plants", 83, 20)
+    # Two conversation corners. Keep the whole compass and the centre
+    # aisle from the fireplace to the bar clear.
+    d.prop("cafe_table", 97, 22)
+    d.prop("plants", 82, 20)
     d.prop("bench_n", 6, 29)
     d.prop("bench_s", 6, 36)
     d.prop("bench_n", 6, 43)
     d.prop("bench_s", 6, 50)
     d.prop("plants", 103, 20)
     d.prop("bar_table", 86, 31)
-    d.prop("bar_stool", 85, 31)
-    d.prop("bar_stool", 89, 31)
-    d.prop("armchair", 95, 28)
-    d.prop("armchair", 92, 28)
+    for x in (85, 87, 102, 104):
+        d.prop("bar_stool", x, 31)
+    d.prop("armchair", 95, 27)
+    d.prop("armchair", 91, 27)
     d.prop("planter_long", 100, 14)
     d.prop("planter_long", 85, 14)
 
