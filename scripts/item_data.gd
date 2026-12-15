@@ -314,7 +314,7 @@ static var ITEMS: Dictionary = {
 	"manufacturing_hub": {"name": "Manufacturing hub", "icon": 70, "use": "build",
 			"desc": "A workshop fabricator. Stand beside it to craft processing machines, motors, circuit boards and lenses."},
 	"storage_chest": {"name": "Storage chest", "icon": 71, "use": "build",
-			"desc": "A sturdy chest for your things. Set it down at home and open it to store and take items."},
+			"desc": "Set it on clear ground to store items. Leave room for people to pass."},
 	# Pip's 8 (Zachary, 24 Nov): a piece of furniture you set down at home (main.gd PLACEABLE "decor")
 	"toy_rocket": {"name": "Pip's toy rocket", "icon": 122, "use": "build",
 			"desc": "Tin nose, red body, coil-wire fins. On the side, in careful letters: CHECKED TWICE. Set it down at home."},
@@ -694,7 +694,7 @@ static var ITEMS: Dictionary = {
 	# Merrow's letter teaches both once S.A.R.A. repairs the hot springs (main.gd _next_day). The vat grows glow
 	# plankton by itself; the synthesizer makes it into synth protein (main.gd _vat_use, _furnace_use).
 	"plankton_vat": {"name": "Plankton vat", "icon": 179, "use": "build",
-			"desc": "A tank of warm spring water that grows glow plankton. Set it down in the Agri dome or the hotel, and collect 3 plankton each morning."},
+			"desc": "A tank of warm spring water that grows glow plankton. Set it on clear ground and collect 3 plankton each morning."},
 	"protein_synthesizer": {"name": "Protein synthesizer", "icon": 180, "use": "build",
 			"desc": "Set it down, hold glow plankton and use it: 3 plankton make a synth protein in 12 hours."},
 	# Zachary, 29 Nov: "protein synth just makes protein so we can add more meat dishes later": any dish with meat
@@ -909,7 +909,7 @@ static var ITEMS: Dictionary = {
 	# The siblings' bees (Jasper & Evarra's 6, Wildflower Honey): hives you set down at home make honey (main.gd
 	# _hive_use); Evarra's 6 and the siblings' 10 teach the honey dishes (ShopData.COOKING)
 	"bee_hive": {"name": "Bee hive", "icon": 413, "use": "build",
-			"desc": "A hive of the garden dome's bees. Set it down in your Agri complex, the garden dome or your hotel rooms: honey every 3 days."},
+			"desc": "A hive of the garden dome's bees. Set it on clear ground for honey every 3 days."},
 	# The fermenting barrel and the preserve jars (10 Dec, art/lunar/fermenter.png, preserver.png): artisan goods
 	# worth more than what goes in, as in Stardew (wine 3x the fruit, juice 2.25x, jelly and pickles 2x + 15).
 	"moon_peach_wine": {"name": "Moon-peach wine", "icon": 417, "use": "",

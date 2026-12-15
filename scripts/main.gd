@@ -1350,7 +1350,7 @@ func static_enemy_hp() -> Dictionary:
 
 # Co-op: your partner set something down at home, or picked it up.
 func partner_placed(e: Dictionary) -> void:
-	if not PLACEABLE.has(str(e.get("item", ""))) or placed_nodes.has(_placed_key(e)):
+	if not PLACEABLE.has(str(e.get("item", ""))) or not _decor_entry(_placed_key(e)).is_empty():
 		return
 	placed.append(e)
 	_spawn_placed(e)
@@ -6839,11 +6839,10 @@ func _use_tool() -> void:
 			# 30 Nov (Zachary): the laser frees something you set down (furniture, a wall, a machine) from the tile
 			# you're working, and it goes back in your pack, so you can move things about
 			var set_down := ""
-			if current_area in BUILD_AREAS or decor_area_ok(current_area):
-				if vein != null and vein.kind == "placed" and _in_reach(vein):
-					set_down = vein.key   # e.g. the raised back of a bench, over the tile behind it
-				else:
-					set_down = _placed_at(farm_target())
+			if vein != null and vein.kind == "placed" and _in_reach(vein):
+				set_down = vein.key   # e.g. the raised back of a bench, over the tile behind it
+			else:
+				set_down = _placed_at(farm_target())
 			if set_down != "":
 				_laser_pick_up(set_down, item)
 				return
@@ -7458,7 +7457,7 @@ func _mine(t: Dictionary) -> void:
 
 # ---------------------------------------------------------------- things you build at home (23 Nov)
 # A furnace (arc smelter), a manufacturing hub and storage chests are crafted, then set down from the hotbar (Space)
-# on the tile in front of you, in your Agri complex or your hotel rooms. They block their tiles, are saved, and
+# on clear ground in front of you. They block their tiles, are saved, and
 # can be picked up again (a chest only when empty, a furnace only when idle). At a hub the Crafting page makes the
 # hub's recipes (ItemData.RECIPES "station"). A furnace is a machine, Stardew-style: see _furnace_use.
 const BASE_PLACEABLE := {
@@ -7481,7 +7480,8 @@ const BASE_PLACEABLE := {
 }
 # Everything you can set down: BASE_PLACEABLE and the hotel's walls, doors and furniture (scripts/hotel.gd).
 var PLACEABLE: Dictionary = BASE_PLACEABLE.merged(HotelScript.FURNITURE).merged(DecorData.PLACEABLE).merged(HomeStyle.FLOORS)
-const BUILD_AREAS := ["agri", "hotel", "springfarm", "el_farmshed"]
+const Placement := preload("res://scripts/placement.gd")
+var arrival_tiles := Placement.arrivals()
 const STATION_REACH := 40.0         # how near a station you must stand to use its recipes (world units)
 const StationRefit := preload("res://scripts/station_refit.gd")
 var station_thresholds: Dictionary = StationRefit.thresholds()
@@ -7496,41 +7496,45 @@ func _placed_key(e: Dictionary) -> String:
 	# A chest, rug and floor can all start at the same tile. Keep the original
 	# address for solids so existing chests and machines keep their contents.
 	var key := "%s:%d:%d" % [str(e["area"]), int(e["x"]), int(e["y"])]
+	if e.has("depth"):
+		key += ":d%d" % int(e.depth)
 	var layer := _layer(str(e["item"]))
 	return key if layer == "solid" else key + ":" + layer
 
 
 func _build(item: String) -> void:
-	if item == "deputy_badge" and current_area == flat_key(my_flat()):
-		_build_decor(item)
-		return
-	if bool(PLACEABLE.get(item, {}).get("deco", false)) or (item == "heirloom_chair" and current_area == flat_key(my_flat())):
-		_build_decor(item)
-		return
-	var own_rocket := item == "toy_rocket" and current_area == flat_key(my_flat())
-	if item == "nub_drawing" and current_area == flat_key(my_flat()):
-		_build_decor(item)
-		return
-	var hive_here: bool = item == "bee_hive" and current_area == "east"     # bees belong in the garden dome too
-	if not current_area in BUILD_AREAS and not own_rocket and not hive_here:
-		sfx("deny")
-		_toast("Set Pip’s rocket down in your quarters, the Agri complex or your rooms in the hotel." if item == "toy_rocket" else "Set it up in Agri, the hotel, or at Wellspring Farm.")
+	if not PLACEABLE.has(item) or _own(item) < 1:
 		return
 	var spec: Dictionary = PLACEABLE[item]
-	var t0: Vector2i = farm_target()
-	var why: String = place_blocked(item, t0)
+	var t0 := farm_target()
+	var facing := _decor_facing_for(item)
+	var why := place_blocked(item, t0, facing)
 	if why != "":
 		sfx("deny")
 		_toast(why)
 		return
-	var key: String = place_piece(item, t0)
+	var entry := _new_piece(item, t0, {"f": facing} if facing != "" else {})
 	_give(item, -1)
+	if link != null and link.together() and link.is_guest():
+		link.request_build(entry)
+		return
+	_install(entry)
+	_placement_sound(item)
+
+
+func _placement_sound(item: String) -> void:
 	sfx("build_place", randf_range(0.95, 1.05))
-	_toast("%s set down. Right-click it to use it." % str(spec["name"]))
-	if item == "plankton_vat":
-		_vat_start(key, current_area, placed_nodes[key]["thing"]["pos"])
-	elif item == "bee_hive":
-		_hive_start(key, current_area, placed_nodes[key]["thing"]["pos"])
+	_toast("%s set down. Right-click it to use it." % str(PLACEABLE[item]["name"]))
+
+
+func _install(e: Dictionary) -> void:
+	_record_piece(e)
+	var key := _placed_key(e)
+	var at := Vector2(e.x * TILE + 8, e.y * TILE + 8)
+	if e.item == "plankton_vat":
+		_vat_start(key, e.area, at)
+	elif e.item == "bee_hive":
+		_hive_start(key, e.area, at)
 
 
 # Why a piece can't be set down here with its top-left tile on t0 ("" if it can): its tiles run right and down from
@@ -7541,14 +7545,13 @@ func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 	if not PLACEABLE.has(item):
 		return "That can't be set down"
 	var spec: Dictionary = PLACEABLE[item]
-	var deco: bool = bool(spec.get("deco", false)) or item == "heirloom_chair"
-	deco = deco or item == "deputy_badge"
-	deco = deco or item == "nub_drawing"
-	if deco or item == "toy_rocket":
-		var why_not: String = _decor_blocked(item, t0, facing)
-		if why_not != "":
-			return why_not
-	var size: Vector2i = piece_size(item, facing)
+	var size := piece_size(item, facing)
+	if bool(spec.get("hung", false)):
+		if not _map_solid(t0) or _map_solid(t0 + DOWN):
+			return "Hang it on a wall: face a wall and use it"
+	var problem := Placement.open_floor(self, item, t0, size)
+	if not problem.is_empty():
+		return problem
 	var here: Vector2i = _player_tile()
 	var under := {}
 	for key in placed_nodes:
@@ -7566,7 +7569,7 @@ func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 			var tt := t0 + Vector2i(dx, dy)
 			if station_thresholds.get(current_area, {}).has(tt):
 				return "Keep the doorway clear"
-			if current_area == "main" and layer != "hung" and wall_face_at(_feet(tt)):
+			if layer != "hung" and wall_face_at(_feet(tt)):
 				return "Keep the wall clear"
 			if current_area == "hotel" and in_sealed_wing(tt):
 				return "The east wing is sealed. The Chancellor of Hearths can open it"
@@ -7582,8 +7585,8 @@ func place_blocked(item: String, t0: Vector2i, facing: String = "") -> String:
 			if layer in ["rug", "floor"] and not on_tile.is_empty():
 				continue
 			# Keep both bridge approaches and the shed's work aisle usable.
-			if current_area == "springfarm" and not farmable(tt):
-				return "Use the planting soil or the shed. Leave the paths clear."
+			if current_area == "springfarm" and not _map_solid(tt) and MapData.AREAS.springfarm.floor[tt.y][tt.x] == "p":
+				return "Keep the bridges and fishing pier clear."
 			if current_area == "el_farmshed" and ((tt.x in [7, 8] and tt.y >= 5) or (tt.y == 6 and tt.x in range(2, 9))):
 				return "Keep the aisle to the bench and storage clear."
 			if (tt == here and layer == "solid") or plots_in(current_area).has(tt) or beds.get(current_area, {}).has(tt) \
@@ -7650,16 +7653,31 @@ func piece_size(item: String, facing: String = "") -> Vector2i:
 # Sets a piece down here (place_blocked said it fits), tells the other player, and returns its key. Taking the item
 # from wherever it came from is the caller's job.
 func place_piece(item: String, t0: Vector2i, extra: Dictionary = {}) -> String:
+	var e := _new_piece(item, t0, extra)
+	_record_piece(e)
+	return _placed_key(e)
+
+
+func _new_piece(item: String, t0: Vector2i, extra: Dictionary) -> Dictionary:
 	var e := {"item": item, "area": current_area, "x": t0.x, "y": t0.y}
+	if cav_floor > 0 and cav_key == current_area:
+		e.depth = cav_floor
 	e.merge(extra)
+	return e
+
+
+func _record_piece(e: Dictionary) -> void:
+	# A new piece on the same tiles must not inherit a delayed pickup.
+	e.stamp = Time.get_ticks_usec()
 	placed.append(e)
 	_spawn_placed(e)
 	if link != null:
 		link.send_placed(e)
-	return _placed_key(e)
 
 
 func _spawn_placed(e: Dictionary) -> void:
+	if not Placement.active(self, e) or placed_nodes.has(_placed_key(e)):
+		return
 	var spec: Dictionary = PLACEABLE[str(e["item"])]
 	if bool(spec.get("deco", false)):
 		_spawn_decor(e)
@@ -7722,7 +7740,7 @@ func _hotel_wall_looks(area: String) -> void:
 	var walls := {}
 	var doors := {}
 	for e in placed:
-		if str(e["area"]) != area:
+		if str(e["area"]) != area or not Placement.active(self, e):
 			continue
 		if str(e["item"]) == "hotel_wall":
 			walls[Vector2i(int(e["x"]), int(e["y"]))] = _placed_key(e)
@@ -7828,8 +7846,12 @@ func _open_chest(key: String, title: String = "Storage chest") -> void:
 
 
 # Takes a placed thing off the map: its picture, its tiles and its entry. (The item goes to whoever picked it up.)
-func _remove_placed(key: String) -> void:
+func _remove_placed(key: String, suspend := false) -> void:
 	if not placed_nodes.has(key):
+		if not suspend:
+			placed = placed.filter(func(e): return _placed_key(e) != key)
+			chests.erase(key)
+			machines.erase(key)
 		return
 	if seated_piece_key == key:
 		_stand_from_seat()
@@ -7837,7 +7859,7 @@ func _remove_placed(key: String) -> void:
 	var th: Dictionary = info["thing"]
 	var item: String = str(th["item"])
 	if bool(PLACEABLE.get(item, {}).get("deco", false)):
-		_remove_decor(key)
+		_remove_decor(key, suspend)
 		return
 	var sprite: Sprite2D = info["sprite"]
 	area_sprites = area_sprites.filter(func(pair): return pair[0] != sprite)
@@ -7857,41 +7879,58 @@ func _remove_placed(key: String) -> void:
 			blocked[area].erase(tt)
 			placed_solid.get(area, {}).erase(tt)
 	placed_nodes.erase(key)
+	if suspend:
+		return
 	placed = placed.filter(func(e): return _placed_key(e) != key)
 	chests.erase(key)
+	machines.erase(key)
 	if item == "hotel_wall" or item == "hotel_door":
 		_hotel_wall_looks(area)
+
+
+func _pickup_problem(key: String, item: String) -> String:
+	if item == "storage_chest" and not chest_items(key).is_empty():
+		return "Empty the chest first"
+	if machines.has(key):
+		var m: Dictionary = machines[key]
+		if clock_now() >= float(m.ready):
+			return "Take out what's inside first"
+		if str(m.get("kind", "")) not in ["vat", "hive"]:
+			return "Wait for the %s to finish, then take out what's inside" % _item_name(item).to_lower()
+	return ""
 
 
 func _pick_up(key: String) -> void:
 	if not placed_nodes.has(key):
 		return
-	var info: Dictionary = placed_nodes[key]
-	var th: Dictionary = info["thing"]
-	var item: String = str(th["item"])
-	if item == "storage_chest" and not chest_items(key).is_empty():
-		sfx("deny")
-		_toast("Empty the chest first")
+	var e := _decor_entry(key)
+	if e.is_empty():
 		return
-	if machines.has(key):
-		var m: Dictionary = machines[key]
-		if str(m.get("kind", "")) in ["vat", "hive"] and clock_now() < float(m["ready"]):
-			machines.erase(key)          # a vat's growing batch drains away with the water (a hive's bees start over)
-		else:
-			sfx("deny")
-			_toast("Take out what's inside first" if clock_now() >= float(m["ready"]) \
-					else "Wait for the %s to finish, then take out what's inside" % _item_name(item).to_lower())
-			return
+	var problem := _pickup_problem(key, str(e.item))
+	if problem != "":
+		_pickup_result("", problem)
+		return
+	if link != null and link.together() and link.is_guest():
+		link.request_pickup(key, int(e.get("stamp", 0)))
+		return
 	_remove_placed(key)
 	if link != null:
 		link.send_picked_up(key)
+	_pickup_result(e.item, "")
+
+
+func _pickup_result(item: String, problem: String) -> void:
+	if problem != "":
+		sfx("deny")
+		_toast(problem)
+		return
 	_give(item, 1)
 	sfx("item_pickup")
 	_toast("Picked up: %s" % _item_name(item))
 
 
 # ---------------------------------------------------------------- decorations (30 Nov; design: claude/echo-landing-decorations.md)
-# 98 pieces (scripts/decor_data.gd, art/decor/) you set down anywhere on the station but the combat floors, from
+# Station decorations (scripts/decor_data.gd, art/decor/), set down from
 # the hotbar (Space) on the tile in front of you, as Stardew does on the farm. A ghost shows where it goes (green
 # fits, red doesn't). T turns seats, benches and the lounger first. Floors lie under everything and the rug under
 # furniture; wall pieces hang on the wall you face. Fences join their neighbours; gates open and shut. Right-click
@@ -7900,16 +7939,11 @@ func _pick_up(key: String) -> void:
 # but not floors") walk their routes as if pieces weren't there and break what they bump into; a one-of-a-kind
 # piece ("unique") is knocked over instead ("yah knocked onto floor") and waits for you to pick it up. In the
 # hotel, decorations count as furniture: residents and guests walk round them there.
-const DECOR_OFF := ["mine", "tunnels", "crash_site", "nightfall", "warden", "nightfall2", "nightfall3", "nightfall4"]
 const DOWN := Vector2i(0, 1)
 var decor_facing := "down"           # which way the next seat or bench you set down faces (T turns it)
 var decor_solid := {}                # area -> {tile: placed key}: decorations a resident walking through would bump
 var _decor_ghost: Sprite2D = null
 var _decor_floors: Node2D = null     # floors, drawn first on the ground layer (under rugs, ripples and everyone)
-
-
-func decor_area_ok(area: String) -> bool:
-	return not (area in DECOR_OFF or area.begins_with("cav_") or area.begins_with("sun_"))
 
 
 # The map itself, ignoring what's been set down: a wall, rock or fixed object.
@@ -7930,57 +7964,6 @@ func _solid_in(area: String, t: Vector2i) -> bool:
 		return true
 	var och: String = str(data["obj"][t.y])[t.x]
 	return och != " " and not MapData.OPEN_OBJ.contains(och)
-
-
-# Why a decoration can't go here (the rules place_blocked adds for them), or "".
-func _decor_blocked(item: String, t0: Vector2i, facing: String) -> String:
-	if not decor_area_ok(current_area):
-		return "Not down here: it would only get knocked about"
-	var spec: Dictionary = PLACEABLE[item]
-	if bool(spec.get("hung", false)):
-		if not _map_solid(t0) or _map_solid(t0 + DOWN):
-			return "Hang it on a wall: face a wall and use it"
-		return ""
-	var size: Vector2i = piece_size(item, facing)
-	var near_doors := {}
-	for pad in warps.get(current_area, {}):
-		for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), DOWN, -DOWN]:
-			near_doors[pad + d] = true
-	for door in inner_doors:
-		if str(door.area) != current_area:
-			continue
-		for dt in door.tiles:
-			for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), DOWN, -DOWN]:
-				near_doors[dt + d] = true
-	var busy := {}                   # counters, terminals, beds, signs: anything the map put there to be used
-	for th in things:
-		if str(th.get("area", "")) == current_area and not str(th.get("kind", "")) in ["placed", "person"]:
-			var tp: Vector2 = th["pos"]
-			busy[Vector2i(floori(tp.x / TILE), floori(tp.y / TILE))] = true
-	var floor_like: bool = _layer(item) in ["floor", "rug"]
-	for dy in size.y:
-		for dx in size.x:
-			var tt := t0 + Vector2i(dx, dy)
-			if near_doors.has(tt) and not floor_like:
-				return "Keep doorways clear"
-			if busy.has(tt) and not floor_like:
-				return "Something's already there"
-	return ""
-
-
-func _build_decor(item: String) -> void:
-	var spec: Dictionary = PLACEABLE[item]
-	var facing: String = _decor_facing_for(item)
-	var t0: Vector2i = farm_target()
-	var why: String = place_blocked(item, t0, facing)
-	if why != "":
-		sfx("deny")
-		_toast(why)
-		return
-	place_piece(item, t0, {"f": facing} if facing != "" else {})
-	_give(item, -1)
-	sfx("build_place", randf_range(0.95, 1.05))
-	_toast("%s set down." % str(spec["name"]))
 
 
 # The facing a piece would be set down with ("" if it has none): the last one chosen with T, if it has it.
@@ -8131,7 +8114,7 @@ func _decor_fallen_look(sprite: Sprite2D, fw: int, fh: int) -> void:
 func _decor_fence_looks(area: String) -> void:
 	var at := {}
 	for e in placed:
-		if str(e["area"]) == area and bool(PLACEABLE.get(str(e["item"]), {}).get("fence", false)) and not bool(e.get("fallen", false)):
+		if str(e["area"]) == area and Placement.active(self, e) and bool(PLACEABLE.get(str(e["item"]), {}).get("fence", false)) and not bool(e.get("fallen", false)):
 			at[Vector2i(int(e["x"]), int(e["y"]))] = e
 	for t in at:
 		var e: Dictionary = at[t]
@@ -8142,7 +8125,7 @@ func _decor_fence_looks(area: String) -> void:
 			(info["sprite"] as Sprite2D).frame = int(east) + 2 * int(west)
 
 
-func _remove_decor(key: String) -> void:
+func _remove_decor(key: String, suspend := false) -> void:
 	var info: Dictionary = placed_nodes[key]
 	var th: Dictionary = info["thing"]
 	var area: String = str(th["area"])
@@ -8155,6 +8138,8 @@ func _remove_decor(key: String) -> void:
 	sprite.queue_free()
 	things.erase(th)
 	placed_nodes.erase(key)
+	if suspend:
+		return
 	placed = placed.filter(func(e): return _placed_key(e) != key)
 	if bool(PLACEABLE.get(item, {}).get("fence", false)):
 		_decor_fence_looks(area)
@@ -8196,7 +8181,10 @@ func _toggle_gate(key: String) -> void:
 # Changes a placed decoration's state (open, fallen) here and on the other player's screen.
 func _decor_state(key: String, state: Dictionary, send: bool = true) -> void:
 	var e: Dictionary = _decor_entry(key)
-	if e.is_empty() or not placed_nodes.has(key):
+	if e.is_empty():
+		return
+	if not placed_nodes.has(key):
+		e.merge(state, true)
 		return
 	var keep: Dictionary = e.duplicate()
 	keep.merge(state, true)
@@ -8250,7 +8238,7 @@ func _update_decor_ghost() -> void:
 	var item := ""
 	if selected >= 0 and selected < slots.size() and int(items.get(str(slots[selected]), 0)) > 0:
 		item = str(slots[selected])
-	var want: bool = item != "" and bool(PLACEABLE.get(item, {}).get("deco", false)) and decor_area_ok(current_area) \
+	var want: bool = PLACEABLE.has(item) \
 			and not (player.sitting or seated or me.sleeping or travelling or (cutscene != null and cutscene.running))
 	if not want:
 		if _decor_ghost != null:
@@ -8267,7 +8255,10 @@ func _update_decor_ghost() -> void:
 	var art: String = _decor_art(item, facing)
 	var frames: int = 4 if bool(spec.get("fence", false)) else (2 if bool(spec.get("gate", false)) else maxi(1, int(spec.get("anim", 1))))
 	var path := "res://art/%s%s.png" % [art, "_strip" if frames > 1 else ""]
+	if not spec.get("deco", false):
+		path = "res://art/lunar/%s.png" % art
 	if _decor_ghost.get_meta("path", "") != path:
+		_decor_ghost.hframes = 1
 		_decor_ghost.texture = load(path)
 		_decor_ghost.hframes = frames
 		_decor_ghost.frame = 0
@@ -8622,7 +8613,7 @@ func _machines_tick() -> void:
 			continue
 		var m: Dictionary = machines[key]
 		var p: Vector2 = m["pos"]
-		s.visible = str(m["area"]) == current_area
+		s.visible = str(m["area"]) == current_area and (not str(key).contains(":d") or placed_nodes.has(key))
 		s.position = p + Vector2(0, -36 + sin(Time.get_ticks_msec() / 260.0) * 1.5)
 
 
@@ -8679,7 +8670,7 @@ func _furnace_fire_tick(now: float) -> void:
 			var m: Dictionary = machines[key]
 			if str(m.get("kind", "furnace")) != "furnace":       # the synthesizer and the vat don't crackle
 				continue
-			if str(m["area"]) == current_area and now < float(m["ready"]):
+			if str(m["area"]) == current_area and (not str(key).contains(":d") or placed_nodes.has(key)) and now < float(m["ready"]):
 				near = minf(near, (player.position as Vector2).distance_to(m["pos"]))
 	var want := 0.0
 	if near < INF:
@@ -9735,17 +9726,30 @@ func _move_flat(base: String, was: String, key: String) -> void:
 			if flat_base(str(dest)) == base and str(dest) != key:
 				links[key] = links[dest]
 				links.erase(dest)
-	# what you've set down (decorations: nothing else can be built in a flat)
+	# The key includes the flat variant. Move its contents and timers with it.
 	for e in placed.duplicate():
 		if flat_base(str(e["area"])) != base or str(e["area"]) == key:
 			continue
-		_remove_placed(_placed_key(e))
+		var old := _placed_key(e)
+		var contents := chest_items(old)
+		var job: Dictionary = machines.get(old, {})
+		_remove_placed(old)
 		if _fits_in(e, key):
 			e["area"] = key
+			var address := _placed_key(e)
+			if not contents.is_empty():
+				chests[address] = contents
+			if not job.is_empty():
+				job.area = key
+				machines[address] = job
 			placed.append(e)
 			_spawn_placed(e)
 		elif base == my_flat():
 			_give(str(e["item"]), 1)
+			for id in contents:
+				_give(id, int(contents[id]))
+			if not job.is_empty():
+				_give(str(job.makes), int(job.get("n",1)))
 			_toast("%s is back in your pack: there's no room for it in your quarters now." % str(PLACEABLE.get(str(e["item"]), {}).get("name", "It")))
 	for r in residents:
 		if str(r.area) == was:
@@ -15433,8 +15437,13 @@ func _new_floor(n: int, layouts: Array, final_key: String, partner: Dictionary) 
 	rec.n = n
 	rec.seed = _floor_seed(n)
 	rec.key = final_key
+	var pinned := Placement.layout(self, n)
 	if not partner.is_empty():
 		rec.key = str(partner.key)
+		rec.reserved = partner.get("reserved", {})
+	elif not pinned.is_empty():
+		rec.key = pinned
+		rec.reserved = Placement.reserved(self, n)
 	elif not layouts.is_empty():
 		if link != null and link.together():
 			rec.key = link.expedition_layout(n, layouts)
@@ -15448,6 +15457,7 @@ func _new_floor(n: int, layouts: Array, final_key: String, partner: Dictionary) 
 	if int(cav_next.get("floor", -1)) == n:
 		cav_next = {}
 	cav_floors[n] = rec
+	Placement.mount(self, n)
 
 
 func _enter_cavern(n: int) -> void:
@@ -15523,9 +15533,12 @@ func _enter_cavern(n: int) -> void:
 # look open there even though a player's feet cannot get in.
 func _open_spots(key: String, info: Dictionary) -> Array:
 	var rows: Array = MapData.AREAS[key]["floor"]
+	var reserved: Dictionary = _floor_rec().get("reserved", {})
 	return info["spots"].filter(func(sp):
 		var x := int(sp[0])
 		var y := int(sp[1]) + 1
+		if reserved.has(Vector2i(x, y - 1)):
+			return false
 		if y >= rows.size() or x >= str(rows[y]).length():
 			return false
 		return not MapData.SOLID_FLOOR.contains(str(rows[y])[x]))
@@ -16231,6 +16244,7 @@ func _clear_all_floors() -> void:
 
 
 func _drop_floor(rec: Dictionary) -> void:
+	Placement.unmount(self, int(rec.n))
 	var key: String = rec["key"]
 	var sprites: Array = rec["sprites"]
 	area_sprites = area_sprites.filter(func(pair): return not sprites.has(pair[0]))

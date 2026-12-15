@@ -718,11 +718,16 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	if not SHARED.has(what):
 		return
 	var d: Dictionary = world.get(what)
+	# Only acknowledge the entries the sender actually changed. Replacing
+	# this whole snapshot can swallow a local edit to a different machine.
+	if not _last.has(what):
+		_last[what] = {}
 	for k in changed:
 		d[k] = changed[k]
+		_last[what][k] = changed[k].duplicate(true) if changed[k] is Dictionary or changed[k] is Array else changed[k]
 	for k in removed:
 		d.erase(k)
-	_last[what] = d.duplicate(true)
+		_last[what].erase(k)
 	if what in ["farm", "spring_plots"]:
 		world.sync_fields("agri" if what == "farm" else "springfarm")
 	if what == "story_flags" and (changed.has("spring_farm_open") or removed.has("spring_farm_open")):
@@ -798,14 +803,15 @@ func floor_changed(rec: Dictionary) -> void:
 	# (kept here too, so if you climb out and back while your partner is still down there, you get the floor as
 	# you both left it, your own cuts included)
 	remote_floors[int(rec["n"])] = {"key": str(rec["key"]), "seed": int(rec["seed"]), "broken": rec["broken"].duplicate(),
-		"shaft_at": rec["shaft_at"], "dead": rec["dead"].duplicate(), "hits": rec["hits"].duplicate()}
+		"shaft_at": rec["shaft_at"], "dead": rec["dead"].duplicate(), "hits": rec["hits"].duplicate(),
+		"reserved": rec.get("reserved", {})}
 	for id in _others():
-		_floor.rpc_id(id, int(rec["n"]), str(rec["key"]), int(rec["seed"]), rec["broken"], rec["shaft_at"], rec["dead"], rec["hits"])
+		_floor.rpc_id(id, int(rec["n"]), str(rec["key"]), int(rec["seed"]), rec["broken"], rec["shaft_at"], rec["dead"], rec["hits"], rec.get("reserved", {}))
 
 
 @rpc("any_peer", "reliable")
-func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vector2i, dead: Array, hits: Dictionary) -> void:
-	var info := {"key": key, "seed": floor_seed, "broken": broken, "shaft_at": shaft_at, "dead": dead, "hits": hits}
+func _floor(n: int, key: String, floor_seed: int, broken: Array, shaft_at: Vector2i, dead: Array, hits: Dictionary, reserved := {}) -> void:
+	var info := {"key": key, "seed": floor_seed, "broken": broken, "shaft_at": shaft_at, "dead": dead, "hits": hits, "reserved": reserved}
 	_peer_floor = n
 	var local: Dictionary = world.cav_floors.get(n, {})
 	if not local.is_empty() and (local.seed != floor_seed or local.key != key):
@@ -1583,7 +1589,35 @@ func _bolt(area: String, floor_n: int, at: Vector2, aim: Vector2) -> void:
 	world.partner_bolt(multiplayer.get_remote_sender_id(), area, floor_n, at, aim)
 
 
-# ---------------------------------------------------------------- furniture set down at home
+# ---------------------------------------------------------------- furniture and machines
+
+# Only the host commits a new footprint. The guest sets the item aside
+# until the host either records the piece or returns it to the pack.
+func request_build(e: Dictionary) -> void:
+	_build_request.rpc_id(1, e)
+
+
+@rpc("any_peer", "reliable")
+func _build_request(e: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id):
+		return
+	if not world.PLACEABLE.has(e.get("item", "")) or not world.area_nodes.has(e.get("area", "")):
+		return
+	var accepted: bool = not world.Placement.conflict(world, e)
+	if accepted:
+		world._install(e)
+	_build_result.rpc_id(id, str(e.item), accepted)
+
+
+@rpc("authority", "reliable")
+func _build_result(item: String, accepted: bool) -> void:
+	if not accepted:
+		world._give(item, 1)
+		world.sfx("deny")
+		world._toast("Your partner just used that space. You kept the %s." % world._item_name(item).to_lower())
+	else:
+		world._placement_sound(item)
 
 func send_placed(e: Dictionary) -> void:
 	if together():
@@ -1596,15 +1630,44 @@ func _placed(e: Dictionary) -> void:
 	world.partner_placed(e)
 
 
+func request_pickup(key: String, stamp: int) -> void:
+	_pickup_request.rpc_id(1, key, stamp)
+
+
+@rpc("any_peer", "reliable")
+func _pickup_request(key: String, stamp: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id):
+		return
+	var e: Dictionary = world._decor_entry(key)
+	if e.is_empty() or int(e.get("stamp", 0)) != stamp:
+		_pickup_reply.rpc_id(id, "", "It's already been moved")
+		return
+	var problem: String = world._pickup_problem(key, e.item)
+	if problem == "":
+		world._remove_placed(key)
+		send_picked_up(key)
+	_pickup_reply.rpc_id(id, e.item, problem)
+
+
+@rpc("authority", "reliable")
+func _pickup_reply(item: String, problem: String) -> void:
+	world._pickup_result(item, problem)
+	_block.rpc_id(1, _my_block())
+
+
 func send_picked_up(key: String) -> void:
 	if together():
 		for id in _others():
 			_picked_up.rpc_id(id, key)
 
 
-@rpc("any_peer", "reliable")
+@rpc("authority", "reliable")
 func _picked_up(key: String) -> void:
 	world.partner_picked_up(key)
+	# The host owns this removal. Never send it back as a guest edit.
+	for what in ["chests", "machines"]:
+		_last.get(what, {}).erase(key)
 
 
 # A decoration's state changed (a gate opened, a keepsake knocked over, a piece broken by a resident).
