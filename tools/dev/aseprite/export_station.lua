@@ -98,7 +98,7 @@ for _, name in ipairs(names) do
   assert(#spr.tags == #spr.frames, "Missing door tag in " .. path)
   spr:close()
 end
-if not app.params.name then assert(total == 16, "Expected all 16 concourse blocks") end
+if not app.params.name then assert(total == 46, "Expected all 46 entrance strips") end
 for key, image in pairs(blocks) do
   assert(image:saveAs(source .. "decks/" .. key .. ".png"))
 end

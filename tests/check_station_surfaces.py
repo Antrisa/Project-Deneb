@@ -74,6 +74,32 @@ for src, x, y, dst, _, _, direction, *_ in public:
     w, h = {"N": (38, 12), "S": (36, 50), "W": (18, 40), "E": (18, 40)}[direction]
     assert not pixels[:, 432:436].any()
     assert np.all(pixels[:h, 436 : 436 + w] == 255), path
+    # Register the actual frame pixels to the centre of every tile, including
+    # the second instance of each bath hatch. An opaque panel needs a wall
+    # behind it. The concourse alone has a raised back lip over a walk lane.
+    rows = maps[src]["floor"]
+    def solid(xx, yy):
+        return 0 <= yy < len(rows) and 0 <= xx < len(rows[yy]) and rows[yy][xx] in "#WzZwMN78"
+
+    dx, dy = 216, {"N": 48, "S": 192, "W": 108, "E": 108}[direction]
+    if direction == "S":
+        drop = 0
+        while solid(x - 1, y + drop) and solid(x + 1, y + drop):
+            drop += 1
+        dy -= t * drop
+    if direction in ("W", "E"):
+        inset = 6 if solid(x, y - 1) else 30
+        dx += inset if direction == "E" else -inset
+    for v in range(dy % t, 228, t):
+        for u in range(dx % t, 432, t):
+            if pixels[v, u] < 192:
+                continue
+            xx, yy = x + (u - dx) // t, y + (v - dy) // t
+            if (xx, yy) == (x, y) or solid(xx, yy):
+                continue
+            assert src == "main" and direction == "S" and solid(xx, yy + 1), (
+                src, dst, "open floor under door art", xx, yy
+            )
 # Two doors in each direction share the matching bathhouse frame.
 assert len(public) == 48 and len(porches) == 46
 assert porches == set((ART / "entrances").glob("*.png"))

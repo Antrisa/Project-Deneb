@@ -12509,8 +12509,9 @@ func _load_game() -> void:
 		for e in saved_placed:
 			if e is Dictionary and PLACEABLE.has(str(e.get("item", ""))) and MapData.AREAS.has(str(e.get("area", ""))):
 				placed.append(e)
-		if int(cfg.get_value("home", "deck_version", 0)) < StationRefit.VERSION:
-			station_notice = StationRefit.new().settle(self)
+		var previous_deck := int(cfg.get_value("home", "deck_version", 0))
+		if previous_deck < StationRefit.VERSION:
+			station_notice = StationRefit.new().settle(self, previous_deck)
 		for e in placed:
 			_spawn_placed(e)
 	var saved_owned = cfg.get_value("ships", "owned", ["starter"])

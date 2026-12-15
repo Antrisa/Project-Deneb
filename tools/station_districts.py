@@ -204,6 +204,13 @@ class Deck:
 
     def repack(self, g):
         self.repaint(self.keep)
+        # The near edge of a north-facing transfer has a working centre
+        # lane and two recessed posts. Keep the side lanes behind the posts
+        # out of the same walk grid that supplies placements and drops.
+        for room, x, y, _, _, _, facing, *_ in g["ENTRANCES"]:
+            if room == self.key and facing == "N":
+                for offset in (-2, -1, 1, 2):
+                    self.grid[y, x + offset] = "#"
         area = g["A"][self.key]
         for x, y, *_ in area.warps:
             assert self.grid[y, x] not in VOID, ("warp outside deck", self.key, x, y)
@@ -1152,6 +1159,8 @@ def east(d):
     d.rect(174, 11, 183, 16, "s", SAGE)
     d.rect(191, 46, 192, 47, ".", AQUA)
     d.rect(181, 63, 187, 65, ".", AQUA)
+    # Fill the recess behind the southern bath lobby right up to its sill.
+    d.rect(188, 62, 191, 66, "#")
     # Terrace takes the place of old side-view doors. The southern pair is offset
     # for an uninterrupted route between the court and air reclamation.
     flats = [(number, x, y, trim) for number, (x, y, trim) in enumerate(TERRACES, 1)]
@@ -1312,31 +1321,24 @@ def east(d):
             for x in [u + 1, u + 7, u + 13]:
                 sunlight(a, x * 24, 21 * 24 + 5, 3, GLASS if u > 40 else COPPER)
         for number, x, y, colour in flats:
-            # Canopy, roof vents and full doorway share one plinth.
+            # The terrace roof covers the front 157 pixels. Its paired
+            # feeds meet this rear plinth along one continuous seam.
             u = x * 24 + 12
             t = (y - 9) * 24
-            panels(a, u - 130, t + 8, u + 130, t + 94, mixed(HULL, colour, 51), 48, 32)
+            panels(a, u - 132, t, u + 131, t + 58, mixed(HULL, colour, 51), 44, 29)
             for j in (-1, 1):
                 l = u + 99 * j
-                bev(a, l - 23, t + 21, l + 23, t + 81, HULL, 5, 4)
-                slit(a, l - 17, t + 27, l + 17, t + 57)
-                strip(a, l - 13, t + 63, l + 13, t + 67, ICE)
-            conduit(a, u - 76, u + 76, t + 35, colour, 36)
-            conduit(a, u - 76, u + 76, t + 55, NAVY, 36)
+                bev(a, l - 23, t + 6, l + 23, t + 53, HULL, 5, 4)
+                slit(a, l - 17, t + 12, l + 17, t + 36)
+                strip(a, l - 13, t + 41, l + 13, t + 46, ICE)
+            conduit(a, u - 76, u + 76, t + 21, colour, 36)
+            conduit(a, u - 76, u + 76, t + 41, NAVY, 36)
             for j in (-61, 0, 61):
-                bev(a, u + j - 6, t + 28, u + j + 6, t + 83, NAVY, 5, 4)
+                bev(a, u + j - 6, t + 12, u + j + 6, t + 55, NAVY, 5, 4)
         for x in [37.25, 43.75, 69.25, 74.75]:
             runners(a, x, 32.25, x, 36.5, GOLD)
-        for x in [12, 23, 34, 70]:
-            sunlight(a, x * 24 + 19, 50 * 24 + 6, 2, GLASS)
-        # Two open side lobbies for the bath house.
-        for x, y in [(192, 46), (187, 64)]:
-            xx = x * 24
-            yy = y * 24
-            bev(a, xx + 26, yy - 81, xx + 83, yy + 81, HULL, 5, 4)
-            bev(a, xx + 33, yy - 70, xx + 77, yy + 72, GREEN, 6, 5)
-            slit(a, xx + 44, yy + 37, xx + 63, yy + 62)
-            strip(a, xx + 45, yy - 51, xx + 67, yy - 42, ICE)
+        # The terrace strips also supply both sides of the latch. Leave
+        # the wall behind each bath lobby clear for the moving door frame.
         for y in (43.25, 49.75):
             runners(a, 1, y, 34, y, ICE)
             runners(a, 87, y, 111, y, ICE)
@@ -2036,6 +2038,7 @@ def sanctum(d):
         d.rect(x, y + 1, x + 1, y + 2, "t", VIOLET)
     d.rect(23, 18, 26, 27, "s", GOLD)
     d.rect(39, 18, 40, 20, "s", PLUM)
+    d.rect(41, 17, 41, 21, "#")  # back of the museum hatch
 
     def grid(a):
         def rune(u, v, w, h, p=AMBER):

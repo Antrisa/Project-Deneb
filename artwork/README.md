@@ -80,6 +80,8 @@ The [concourse blocks](station/blocks) fit their roofs, stepped wings, doors and
 * **Entrance** covers the frame and any projecting glass or trim. Hide the sliding panels to see inside.
 * **Sliding panels** must fill the aperture exactly. Godot separates the left and right halves or raises the side shutter, then draws the access light. Keep that socket clear.
 
+The other 30 doorways use 432 × 228 frames. [Homes](station/homes.aseprite) contains the two Agri apartments. [Terraces](station/terraces.aseprite) holds the eight East homes in street order. [Transfers](station/transfers.aseprite) contains the other five south-facing entrances. The [side hatches](station/side.aseprite) and [north exits](station/north.aseprite) use inlaid floor symbols in the game. Keep one tag per frame and use the same Entrance and Sliding panels groups as the blocks. Their rear walls come from the deck bake.
+
 Export from the repository root. A partial export accepts comma-separated document names without extensions.
 
 ```sh

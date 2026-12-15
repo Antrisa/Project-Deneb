@@ -6,7 +6,7 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 
 * `tools/concourse.py` uses these blocks to lay out the collision grid, district connections, places of interest and walkable lanes. The visitor side of each entrance needs a clear landing. Fourteen main doors face south. The two recessed side doors belong to Rusk and Bram.
 * `tools/bake_floor.py` uses the same layout for the deck and walls. `tools/station_edges.py` paints the tile boundaries, spring banks and shadows. The visible rail is part of the walls. Space behind it comes from `scripts/lunar_ground.gd`.
-* Export the 16 concourse buildings with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. Use `python tools/dev/station_fronts.py` from the project root for the remaining transfers, inset decks and floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
+* Export all 46 entrance strips and the 16 concourse roof overlays with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. Use `python tools/dev/station_fronts.py` from the project root for the floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
 * If you change the layout, regenerate the map and baked floors with `python tools/build.py .` in a disposable checkout. This tool rebuilds other parts of the game as well. Review the output and bring over the relevant floor, walls, masks and map data together. Import the changed assets in Godot before running tests.
 
 ## Public decks
@@ -30,7 +30,7 @@ The 13 inset decks are Agri, East, Spaceport, Survey, Engineering, the hotel, sh
 
 South-facing fronts carry their names on the building. Side entrances and north-facing exits use a floor emblem two tiles into the room. `scripts/lunar_marker.gd` selects one of the twelve symbols in `art/lunar/course_inlays.png`. Step onto the emblem or its landing to see the destination and any lock in the location readout. Stepping away restores the district name. Right-click the opening or emblem, or stand on the emblem and press Enter. Leave both the symbol and its approach clear when placing furniture. Forty-eight public doorways use 46 image strips, with one pair of shared strips at the baths.
 
-`scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. It keeps valid pieces in place. For a displaced item it checks reachable space in the same area, avoiding protected landings, planted ground and sealed rooms. Chest contents and active jobs move with their owner. If there is no room anywhere on the deck the item, contents and any paid batch return to the bag. The first load displays a notice for changed placements. The next normal save records the layout version.
+`scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. Version 2 closes the footprint of the transfer posts and two recessed side doors. Saves already on version 1 keep their furniture wherever the entire footprint still fits. For a displaced item it checks reachable space in the same area, avoiding protected landings, planted ground and sealed rooms. Chest contents and active jobs move with their owner. If there is no room anywhere on the deck the item, contents and any paid batch return to the bag. The first load displays a notice for changed placements. The next normal save records the layout version.
 
 ## Routes
 
@@ -42,7 +42,7 @@ Run `python tests/check_station_surfaces.py` and `python tests/check_terrain_til
 
 * `python tests/coop/run_pair.py station --godot godot` takes both players through each public entrance with the other watching. It tests the status lights from both sides, including the second apartment. Seeing another player leave moves the sliding panels without changing the observer's collision.
 * `station_porch_test` walks the shortcuts and East pools. It checks moving shutters, mouse targets, keyboard prompts, locks and return points for all 48 public doors.
-* `station_refit_test` loads an older layout with stocked storage, a running furnace and a hive. It checks the old locks, protects multi-tile transfers and reloads the result.
+* `station_refit_test` loads an older layout with stocked storage, a running furnace and a hive. It checks the old locks, protects multi-tile transfers and reloads the result. It also loads version 1 with an active machine behind a side door.
 * `deck_access_test` checks the closed rooms, applies repairs and walks the connected floor using the player footprint. It checks interaction targets and sits down and stands up at every public seat.
 * `hotel_capacity_test` builds and operates both guest wings. `holiday_test` covers the seasonal gatherings.
 * `station_routes_test` checks all ordered pairs of the 20 concourse stops, blocked paths and older locks.

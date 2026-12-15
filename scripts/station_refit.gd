@@ -4,7 +4,8 @@ extends RefCounted
 ## a running machine keeps its original finish time.
 const Map := preload("res://scripts/map_data.gd")
 const DeckWalk := preload("res://scripts/deck_walk.gd")
-const VERSION := 1
+# v2 closes the tiles under transfer posts and behind two side hatches.
+const VERSION := 2
 const LOCKS := {
 	"main:128:122": "main:149:116",
 	"top:23:4": "top:23:7",
@@ -231,7 +232,7 @@ func move_piece(e: Dictionary) -> void:
 	moved += 1
 
 
-func settle(game: Node) -> String:
+func settle(game: Node, previous_version := 0) -> String:
 	world = game
 	reserved = world.station_thresholds.duplicate(true)
 	var changes: Array[Dictionary] = []
@@ -241,7 +242,10 @@ func settle(game: Node) -> String:
 		if not occupied.has(e.area):
 			occupied[e.area] = {}
 			barriers[e.area] = {}
-		if fits(e, position(e), false):
+		# Saves that already have the new deck only need a footprint check
+		# against the updated walls. Keep decorations on their chosen layers.
+		var fits_here: bool = world._fits_in(e, e.area) if previous_version == 1 else fits(e, position(e), false)
+		if fits_here:
 			reserve(e)
 		else:
 			changes.append(e)
@@ -249,6 +253,10 @@ func settle(game: Node) -> String:
 		return ""
 	# These keep-outs apply only when looking for new space. They should
 	# never evict a valid piece a player placed next to an old fixture.
+	for area in occupied:
+		for gate in world.warps[area]:
+			for step in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				reserved[area][gate + step] = true
 	for t in Map.THINGS:
 		if occupied.has(t[3]):
 			occupied[t[3]][Vector2i(t[4][0] / 16, t[4][1] / 16)] = true

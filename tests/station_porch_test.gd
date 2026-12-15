@@ -78,6 +78,19 @@ func check_porch(t: Dictionary) -> void:
 		var wall: bool = game.MapData.AREAS[t.area].floor[at.y-1][at.x] in "#WzZw"
 		var edge: float = at.x * 16 + 8 + (8 if wall else -8) * outside
 		check(is_equal_approx(sill, edge), label + " wall side of sill")
+	# Posts along the lower wall and the backs of side hatches should
+	# reject walking and placements even while the shutter is moving.
+	var posts := []
+	if door.facing == "N":
+		for dx in [-2, -1, 1, 2]:
+			posts.append(at + Vector2i(dx, 0))
+	elif door.facing in ["E", "W"]:
+		for dy in range(-2, 3):
+			posts.append(at - STEP[door.facing] + Vector2i(0, dy))
+	for tile in posts:
+		check(game.solid_at(game._feet(tile)), label + " solid post " + str(tile))
+		check(not game._npc_walkable(t.area, tile, {}), label + " routes around posts")
+		check(not game.place_blocked("storage_chest", tile).is_empty(), label + " cannot hide a chest")
 	for f in [0.0, 0.5, 1.0]:
 		door.opening = f
 		check(game.solid_at(game._feet(at)) == (f < 0.95), label + " shutter at " + str(f))

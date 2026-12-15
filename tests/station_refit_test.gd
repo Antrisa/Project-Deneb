@@ -162,6 +162,43 @@ func check_access() -> void:
 				check(game.station_thresholds[w[2]].has(Vector2i(w[3], w[4])), "protected arrival " + w[2])
 
 
+func check_door_posts() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("home", "deck_version", 1)
+	var keep := {"item": "storage_chest", "area": "agri", "x": 22, "y": 57}
+	cfg.set_value("home", "placed", [
+		{"item": "storage_chest", "area": "east", "x": 189, "y": 62},
+		{"item": "arc_smelter", "area": "sanctum", "x": 41, "y": 21},
+		{"item": "potted_plant", "area": "agri", "x": 53, "y": 81},
+		keep
+	])
+	cfg.set_value("home", "chests", {"east:189:62": CHEST.duplicate(), "agri:22:57": {"duskwood": 12}})
+	cfg.set_value("home", "machines", {"sanctum:41:21": {
+		"area": "sanctum", "pos": Vector2(672, 344), "kind": "furnace", "makes": "iron_bar", "ready": 37000.5
+	}})
+	check(cfg.save(path) == OK, "write pre-shutter home")
+	await load_station()
+	check(game.placed.size() == 4 and game.placed[3] == keep, "leave valid workshop storage alone")
+	for i in 3:
+		var e: Dictionary = game.placed[i]
+		var key := game._placed_key(e)
+		check(game._fits_in(e, e.area), "moved off the post " + key)
+		check(not game.station_thresholds[e.area].has(Refit.position(e)), "clear threshold " + key)
+		check(not game.warps[e.area].has(Refit.position(e)), "no warp " + key)
+		if i == 0:
+			check(game.chests.get(key) == CHEST, "stock on new key")
+		elif i == 1:
+			check(game.machines.get(key, {}).get("ready") == 37000.5, "batch keeps its due date")
+			check(game.machines.get(key, {}).get("pos") == game.placed_nodes[key].thing.pos, "batch location")
+	check(not game.chests.has("east:189:62") and not game.machines.has("sanctum:41:21"), "old keys retired")
+	var layout := game.placed.duplicate(true)
+	game._save_game()
+	await close_station()
+	await load_station()
+	check(game.station_notice.is_empty() and game.placed == layout, "post migration runs once")
+	await close_station()
+
+
 func run() -> void:
 	path = "user://refit_%d.cfg" % Time.get_ticks_usec()
 	fixture()
@@ -177,6 +214,7 @@ func run() -> void:
 	check(game.station_notice.is_empty() and game.placed == layout, "stable reload")
 	verify()
 	await close_station()
+	await check_door_posts()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Station refit ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))
