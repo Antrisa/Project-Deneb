@@ -19,6 +19,9 @@ func setup(main, person_name: String, tex: Texture2D, entries: Array, entry_thin
 func animation_frames() -> SpriteFrames:
 	return FLIGHT_FRAMES if _flight_gear else STATION_FRAMES
 
+func outfit_portrait() -> Texture2D:
+	return preload("res://art/portrait_ana_chernog.png") if _flight_gear else null
+
 func sleeping_eye_row() -> int:
 	return 21 if _facing < 2 else 20
 

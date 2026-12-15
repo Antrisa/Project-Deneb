@@ -2306,6 +2306,8 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 		area_nodes[current_area].visible = false
 		area_tops[current_area].visible = false
 	current_area = area_name
+	# An arrival scene can open dialogue before the next world tick.
+	_apply_portrait_season()
 	if area_name == "aptSec":
 		family_props.refresh(self)
 	area_nodes[area_name].visible = true
@@ -4113,6 +4115,17 @@ func _look_kestrel_photo() -> void:
 	_say("Kestrel", ["Ines is laughing in her flight jacket. Tam pulls a face behind her. A green nebula fills the freighter's window."])
 
 
+# A live encounter can have a different outfit from the seasonal file photo.
+# Keep the journal and off-site calls independent of the actor's costume.
+func _speaker_portrait(who: String) -> Texture2D:
+	var actor = _resident_named(who)
+	if actor != null and actor.area == current_area and not actor.away and actor.has_method("outfit_portrait"):
+		var costume: Texture2D = actor.outfit_portrait()
+		if costume != null:
+			return costume
+	return persons[who]["portrait"]
+
+
 # Opens the dialogue box, with a portrait and a voice when the speaker is a person.
 # on_yes makes the last line a question; on_no (optional) runs if the player declines.
 func _say(who: String, lines: Array, on_yes: Callable = Callable(), yes_text: String = "",
@@ -4123,7 +4136,7 @@ func _say(who: String, lines: Array, on_yes: Callable = Callable(), yes_text: St
 	var portrait: Texture2D = null
 	dialogue.voice_pitch = 1.0
 	if persons.has(face):
-		portrait = persons[face]["portrait"]
+		portrait = _speaker_portrait(face)
 		dialogue.voice_pitch = float(persons[face]["pitch"])
 	elif face != "" and ResourceLoader.exists("res://art/portrait_%s.png" % face.to_lower()):
 		portrait = load(portrait_path(face.to_lower()))
@@ -4143,7 +4156,7 @@ func _say_choice(who: String, lines: Array, options: Array, on_pick: Callable, f
 	var portrait: Texture2D = null
 	dialogue.voice_pitch = 1.0
 	if persons.has(face):
-		portrait = persons[face]["portrait"]
+		portrait = _speaker_portrait(face)
 		dialogue.voice_pitch = float(persons[face]["pitch"])
 	elif face != "" and ResourceLoader.exists("res://art/portrait_%s.png" % face.to_lower()):
 		portrait = load(portrait_path(face.to_lower()))

@@ -484,7 +484,14 @@ func _bevel(x:int,y:int,w:int,h:int,top_left:String,bottom_right:String) -> void
 	_rect(x+w-1,y+1,1,h-2,bottom_right)
 
 func _img(id,x,y,w,h,col="#ffffff") -> void:
-	if Art.TEXTURES.has(id) or extra_textures.has(id):
+	if extra_textures.has(id) and str(id).begins_with("p_"):
+		# Journal, shop, and resident frames differ in shape. Give the portrait
+		# the same number of screen pixels along both axes. Seat it on the sill.
+		var side := maxf(1.0, floorf(minf(w, h) * _px)) / _px
+		var left := _on_screen_grid(x + (w - side) / 2.0, _bounds.position.x)
+		var top := _on_screen_grid(y + h - side, _bounds.position.y)
+		commands.append(["i", id, left, top, side, side, col])
+	elif Art.TEXTURES.has(id) or extra_textures.has(id):
 		commands.append(["i",id,int(x),int(y),int(w),int(h),col])
 func _txt(x,y,s,font="body",col=INK) -> void: commands.append(["t",int(x),int(y),str(s),font,col])
 func _width(s: String,font: String) -> int:
@@ -1854,19 +1861,16 @@ func _talk_height() -> int:
 	return maxi(h, _talk_face_box() + 28 if str(talk.get("portrait","")) != "" else 70)
 func _talk_text_w() -> int:
 	return TALK_W - (_talk_face_box() + 38 if str(talk.get("portrait","")) != "" else 34)
-# The portrait is drawn at a whole number of screen pixels per art pixel (25 Nov), so the pixel art shows every
-# pixel the same size. Drawn at 72 UI pixels it came out 1.4 screen pixels per art pixel, and rows and columns of
-# the art doubled or dropped out, so the portraits didn't look like themselves.
-# 28 Nov, the 192x192 portraits: the biggest whole size up to 160 UI pixels (Zachary chose the big face, a
-# Stardew-sized portrait): 154 at 1080p and 4K (2x, 4x), 115 at 720p and 1440p (1x, 2x).
+# Give dialogue a whole number of screen pixels per Aseprite pixel. Each
+# resident has seven square 96 px cels. Story props can use other sizes.
 const TALK_FACE_MAX := 160.0
 func _talk_face_scale() -> int:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 192.0 if pic == null else float(pic.get_height())
+	var ph: float = 96.0 if pic == null else float(pic.get_height())
 	return maxi(1, floori(TALK_FACE_MAX * _px / ph))
 func _talk_face_size() -> float:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 192.0 if pic == null else float(pic.get_height())
+	var ph: float = 96.0 if pic == null else float(pic.get_height())
 	return _talk_face_scale() * ph / _px
 func _talk_face_box() -> int:
 	return int(ceil(_talk_face_size())) + 8

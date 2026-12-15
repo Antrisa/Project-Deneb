@@ -718,22 +718,16 @@ func portrait_key(who: String) -> String:
 	return ""
 
 
-# The neutral face from a portrait strip (square pictures side by side), in a frame shaped like the
-# resident file's 74x70 one. The face keeps all its pixels (22 Nov): shrinking it smoothly here and
-# enlarging it again on screen is what made the faces fuzzy, so the datapad now scales the full picture.
+# The same neutral cel appears in a square journal frame and wider shop and crew
+# frames. Preserve its true aspect here. The datapad fits it at the final size.
 func _small_portrait(strip: Texture2D) -> Texture2D:
 	var img: Image = strip.get_image()
 	if img == null:
 		return null
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	var side: int = img.get_height()
-	var face: Image = img.get_region(Rect2i(0, 0, side, side))
-	var margin: int = roundi(side * 2.0 / 70.0)
-	var framed := Image.create_empty(side + 2 * margin, side, false, Image.FORMAT_RGBA8)
-	framed.blit_rect(face, Rect2i(0, 0, side, side), Vector2i(margin, 0))
-	return ImageTexture.create_from_image(framed)
+	if img.is_compressed() and img.decompress() != OK:
+		return null
+	var side := img.get_height()
+	return ImageTexture.create_from_image(img.get_region(Rect2i(0, 0, side, side)))
 
 
 func _sync_relics() -> void:
@@ -1045,6 +1039,9 @@ func _on_menu_changed(page_name: String) -> void:
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:
 		pad.crew = _crew()
 		pad.known_gifts = _known_gifts()   # what you've learned of their tastes (main.gd gift_tastes_known)
+		if page_name == "Crew":
+			# show_page composes the page before asking for the latest residents.
+			pad.refresh()
 	if page_name == "System":
 		pad.volumes = world.volumes.duplicate()
 		pad.refresh()

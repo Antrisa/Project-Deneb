@@ -135,3 +135,15 @@ aseprite --batch --noinapp --script tools/dev/aseprite/export_interiors.lua
 ```
 
 Use `--script-param name=gloak` before `--script` for just the papers and floors. The other three sources supply the [room bake](../docs/STATION_DECK.md#room-interiors). Aseprite saves their plates alongside the editable files.
+
+## Dialogue portraits
+
+Open a [resident's source](portraits) in Aseprite. Each tagged outfit contains seven 96 × 96 frames. They appear in the order neutral, happy, sad, surprised, bashful, angry and shocked. The fifth frame responds to both `[love]` and `[bashful]`. The resident faces the speaker on the right. Keep the head on the same registration and let the bottom of the coat meet the canvas edge. In the timeline, unlink a cel before changing it for just one expression.
+
+```sh
+aseprite --batch --noinapp --script-param name=ana,job --script tools/dev/aseprite/export_portraits.lua
+```
+
+Omit the name parameter to rebuild the full set of Aseprite portraits. The exporter checks for room around the face, missing outfits, repeated expressions and overlapping tags. It exports one row per outfit to the corresponding game PNG. The name `base` covers spring and autumn. Summer applies year round on Everlight's twilight side. Ana can wear flight gear in conversation and Maren can wear her weekend clothes. A change of clothes during a scene leaves the seasonal picture on the datapad alone.
+
+Import in Godot, then run `python tests/coop/run_pair.py portraits --godot godot`. The two players visit the station and Everlight in opposite orders. The test checks the Crew list, the region and scale of each expression, a question with choices and the first conversation after arrival.

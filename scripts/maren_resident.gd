@@ -57,6 +57,13 @@ func setup(main, person_name: String, tex: Texture2D, entries: Array, entry_thin
 	super.setup(main, person_name, LEGACY[_outfit] if index >= 0 else tex, entries, entry_thing, activity_tex)
 	_load_event_tex()
 
+func outfit_portrait() -> Texture2D:
+	if _outfit == 1:
+		return preload("res://art/portrait_maren_weekend.png")
+	if _outfit == 0 and area == "medbay":
+		return preload("res://art/portrait_maren.png")
+	return null
+
 func _dress_for(destination: String) -> void:
 	if not _calendar_outfit or not ("day" in world):
 		return
