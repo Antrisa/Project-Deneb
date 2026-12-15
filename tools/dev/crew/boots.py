@@ -10,17 +10,17 @@ STAND, STEP_A, STEP_B, PASS_A, PASS_B = range(5)
 # from heel strike to mid-stance to push-off to a raised passing knee.
 # The far hip sits one pixel to the right in profile. In a passing pose
 # only the weight-bearing foot is flat, never two copies of that foot.
-NEAR = [(11, 11, 11, 45), (11, 14, 16, 45), (10, 9, 6, 44),
-        (11, 11, 10, 45), (12, 15, 12, 42)]
-FAR = [(13, 14, 14, 45), (12, 10, 8, 44), (13, 15, 17, 45),
-       (12, 14, 10, 42), (13, 13, 13, 45)]
+NEAR = [(11, 11, 11, 45), (11, 14, 16, 45), (11, 9, 7, 44),
+        (11, 11, 11, 45), (11, 15, 11, 42)]
+FAR = [(13, 14, 14, 45), (13, 10, 8, 44), (13, 15, 17, 45),
+       (13, 15, 10, 42), (13, 13, 13, 45)]
 
 # A separate toe, heel and three-quarter sole keep the boots readable at 1x.
 TOE = ["0ABA0.", "0BBA0.", "0BBA0.", "0BCBA0", "0ACCB0", "000000"]
 HEEL = ["0ABA0.", "0BBA0.", "0ABA0.", "0ABA00", "0ABAA0", "000000"]
 SIDE = ["0ABA0...", "0BBB0...", "0BCBA0..", "0ABCBA0.", "0ABBCCA0", "00000000"]
-ROLL = ["..0AA0.", ".0ABA0.", "0BCBB0.", "0ABBBA0", ".00BCA0", "...000."]
-LIFT = ["..0ABA0.", ".0BBA0..", "0BCBA0..", "0ABBCB0.", ".00BBCA0", "...0000."]
+ROLL = ["..0ABA0.", ".0BBB0..", "0BCBA0..", "0ABBB00.", ".00BCCA0", "...00000"]
+LIFT = ["..0ABB0.", ".0BCB0..", "0ABBB0..", "0ABCCA0.", ".00ABBA0", "...0000."]
 
 
 def shade(rows):
@@ -38,6 +38,9 @@ def shoe(f, style, x, bottom, side, back, far, passing, flip=False):
     else:
         rows = HEEL if back else TOE
         start = x - (3 if flip else 2)
+    if side and not far:
+        # A glint identifies the same ankle through lift, heel strike and push-off.
+        rows = [row.replace("B", "C", 1) if y in (1, 2) else row for y, row in enumerate(rows)]
     if style in (2, 3, 8):  # lighter flight boots
         rows = [s.translate(str.maketrans("ABC", "12q" if style != 8 else "12t")) for s in rows]
     if style == 6:
@@ -51,7 +54,8 @@ def leg(f, style, joints, side, back, far, beat, left=False):
     middle = min(ankle - 1, 37)
     if side and beat and ankle < 40:
         middle = 35 if beat in (PASS_A, PASS_B) else 36
-    # The nearer calf keeps its full width as it crosses the other leg.
+    # Both calves keep their weight as they trade places. The raised boot
+    # clears the planted heel even when the knees cross.
     centers = {}
     for y in range(32, ankle + 1):
         a, b = (hip, knee) if y < middle else (knee, boot)
@@ -59,7 +63,7 @@ def leg(f, style, joints, side, back, far, beat, left=False):
         x = round(a + (b - a) * t)
         centers[y] = x
         width = 6 if y <= middle and style not in (3, 5, 8) else 5
-        if side and beat and not far and y > middle:
+        if side and beat:
             width = 6
         if side and y < 36 and style not in (3, 8):
             width += 1
@@ -68,6 +72,8 @@ def leg(f, style, joints, side, back, far, beat, left=False):
         f.bar(at, y, width, "0")
         f.bar(at + 1, y, width - 2, lit)
         f.put(at + width - 2, y, "1" if far or y < 34 else "2")
+        if side and far and beat and y >= 35:
+            f.put(at + 1, y, "3")
         if not far and 34 <= y <= middle:
             f.put(at + 1, y, "4" if style != 8 else "3")
         if style == 4 and y >= middle:

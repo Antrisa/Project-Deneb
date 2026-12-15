@@ -93,7 +93,7 @@ const EAT_HOLD := 0.45       # held up
 const EAT_DROP := 0.15       # falling into the mouth
 const EAT_CHEW := 0.12       # mouth still open
 const EAT_GULP := 0.30       # mouth shut, a small nod as it goes down
-const EAT_HELD_Y := -31.0    # centre of the food held up between the hands
+const PALM_Y := (Poses.CARRY_Y - Poses.FOOT.y) * Poses.ART_SCALE
 const EAT_MOUTH := Vector2i(11, 19)
 var eating := false
 var _eat_time := 0.0
@@ -522,9 +522,7 @@ func _animate_held() -> void:
 			_held.rotation = sweep * (-side if _held_facing == 1 else side)
 		"pickup":
 			_held.visible = row == Poses.SHOW_ITEM
-			var grip := Vector2(12.0 if _held_facing < 2 else (10.0 if _held_facing == 2 else 13.0), 5.0)
-			_held.position = (grip - Vector2(Poses.FOOT)) * Poses.ART_SCALE
-			_held.position.y -= _held.texture.get_height() * _held.scale.y * 0.5
+			_held.position = _on_palms(_held.texture, _held.scale.y, _held_facing)
 		"laser":
 			if _beam.visible and _beam.get_point_count() == 2:
 				_beam.set_point_position(0, _held.position + LASER_EMITTER[_held_facing] * Poses.ART_SCALE)
@@ -601,8 +599,13 @@ func _animate_attack() -> void:
 	_refresh_body_pose()
 
 
-# Holds item up over the head in the carry pose ("" puts it away). picture is its held picture
-# (main.gd _held_item_picture); null with an item uses the ration's hand-drawn picture.
+# Use the bottom edge so even a short item meets the hands.
+func _on_palms(picture: Texture2D, size: float, dir: int) -> Vector2:
+	var lead := 0.0 if dir < 2 else (-Poses.ART_SCALE if dir == 2 else Poses.ART_SCALE)
+	return Vector2(lead, PALM_Y - picture.get_height() * size * 0.5)
+
+
+# Hold the selected item up. A blank id puts it away.
 func set_overhead(item: String, picture: Texture2D = null) -> void:
 	if item != overhead_item:
 		_tell("set_overhead", [item])
@@ -667,7 +670,7 @@ func play_eating(look: Dictionary, food: Texture2D = null) -> bool:
 func _animate_eating() -> void:
 	var t := _eat_time
 	var mouth := _eat_mouth.position + Vector2(1, 1) * Poses.ART_SCALE
-	var held := Vector2(0, EAT_HELD_Y)
+	var held := _on_palms(_eat_food.texture, _eat_size, 0) if _eat_food.texture != null else Vector2.ZERO
 	_eat_food.visible = _eat_food.texture != null and t < EAT_HOLD + EAT_DROP
 	# let go at the end of the hold: it falls, shrinking into the mouth
 	var k := clampf((t - EAT_HOLD) / EAT_DROP, 0.0, 1.0)
@@ -887,13 +890,13 @@ func _refresh_body_pose() -> void:
 		_overhead.visible = holding
 		if holding:
 			var lift := Poses.ART_SCALE if row in [1, 2] else 0.0
-			_overhead.position = Vector2(0.0, EAT_HELD_Y + lift)
+			_overhead.position = _on_palms(_overhead.texture, _overhead.scale.y, dir) + Vector2(0, lift)
 			_overhead.z_index = 0
 	if carrying and _crate != null:
 		# The two contact frames lower the hands by one native pixel.
 		var bob := Poses.ART_SCALE if row in [1, 2] else 0.0
 		_crate.position.x = -8.0
-		_crate.position.y = -42.0 + bob if can_pose else -44.0
+		_crate.position.y = PALM_Y - 16.0 + bob if can_pose else -44.0
 
 
 # faces: also keep off the tile in front of a wall below you, where the wall's picture is drawn (it

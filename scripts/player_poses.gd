@@ -15,6 +15,8 @@ const PREVIOUS_COUNT := 17
 const SIZE := Vector2i(24, 48)
 const FOOT := Vector2i(12, 45)
 const ART_SCALE := 2.0 / 3.0
+# Bottom of the held item in the standing frame. Contact poses bob by one pixel.
+const CARRY_Y := 11
 const LEGACY_ROWS := [0, 1, 2, 3, 4, 5, 6, 7, 7, 6, 7, 7, 7, 0, 5, 5, 5]
 
 # Head and hair displacement from the selected standing frame.
@@ -46,7 +48,7 @@ const PALM := [
 	[Vector2i(15, 28), Vector2i(8, 25), Vector2i(18, 26)], # sweep
 	[Vector2i(19, 30), Vector2i(4, 26), Vector2i(21, 29)], # follow
 	[Vector2i(14, 36), Vector2i(13, 31), Vector2i(20, 35)], # reach
-	[Vector2i(15, 4), Vector2i(14, 4), Vector2i(16, 4)], # show_item
+	[Vector2i(17, 11), Vector2i(17, 11), Vector2i(17, 11)], # show_item
 	[Vector2i(14, 29), Vector2i(12, 23), Vector2i(20, 28)], # brace
 	[Vector2i(13, 28), Vector2i(12, 26), Vector2i(18, 27)], # recoil
 	[Vector2i(13, 30), Vector2i(12, 26), Vector2i(16, 30)], # recover

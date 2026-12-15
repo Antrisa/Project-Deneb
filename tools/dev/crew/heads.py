@@ -5,7 +5,7 @@ and the relationship scenes. Move the whole head on the two contact beats.
 """
 from ink import Cell
 
-# Eyes are 3 pixels high. A single light pixel stays on the outside edge.
+# Eyes are three pixels high. In profile the iris leads and the white trails.
 FRONT = [
     "....00000000....",  # 10
     "...0bccccccb0...",
@@ -28,9 +28,9 @@ PROFILE = [
     "0bccdddddddc0",
     "0ccddddddddc0",
     "0cdddddd000d0",
-    "0ccdddddd7wd0",
-    "0b000cddd8wd0",
-    "00cdd0ddd8wd0",
+    "0ccddddddw7d0",
+    "0b000cdddw8d0",
+    "00cdd0dddw8d0",
     "00cfbcdddfdc0",
     ".00ccdddddcc0",
     "...00bcddd00.",

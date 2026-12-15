@@ -41,6 +41,15 @@ func check_body(maker, body: int) -> void:
 						hands[int(x >= 12)] += 1
 			check(hands[row-1] >= 6 and hands[2-row] == 0, "One rear hand on top %d, beat %d" % [top, row])
 	check(baseline.get_size() == Vector2i(96, 240), "Native frame size and five poses")
+	var eyes: Image = load("res://art/player/faces_mask.png").get_image()
+	for face in 10:
+		for pose in 5:
+			var y := (5 * face + pose) * 48 + 17 + int(pose in [1, 2])
+			for d in [2, 3]:
+				var lead := 6 if d == 2 else 17
+				var back := 7 if d == 2 else 16
+				var iris := eyes.get_pixel(d * 24 + lead, y)
+				check(iris.a > .9 and iris.b > .9 and eyes.get_pixel(d * 24 + back, y).a < .1, "Iris looks forward")
 	for top in 10:
 		look.tops = top
 		# Use each possible shirt/trouser combination, with every face represented on each shirt.

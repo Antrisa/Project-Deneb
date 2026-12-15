@@ -73,28 +73,24 @@ SIDE = {
 
 
 def overhead(style, view, row):
-    # An open arc around the face, leaving the eyes clear of the forearms.
+    # Elbows point out. Both forearms bend in under the lower corners
+    # of the item, keeping the player's eyes and fringe clear.
     h = int(row in (1, 2))
     body = torso(style, view, h)
     if view == 2 and style in (FLIGHT, COAT):
         body.paint(8, 23 + h, ["0nmmkk0", "0kmnnmmk0", "..00jjkm0"])
-    show = row == ROWS.index("SHOW_ITEM")
-    high = 4 + h
+    high = PALM["SHOW_ITEM"][view][1] + h
     if view == 2:
-        far = sleeve(style, (15, 24 + h), (16, 15 + h), (16, high), True)
-        # Keep the grasp above the crown. The arm passes behind the face.
-        far.box(12, 8 + h, 23, 21 + h, ".")
+        far = sleeve(style, (15, 25 + h), (20, 18 + h), (17, high), True)
+        far.box(12, 14 + h, 18, 21 + h, ".")
         far.paste(body)
-        arm = sleeve(style, (10, 24 + h), (7, 15 + h), (10 if show else 8, high))
+        arm = sleeve(style, (10, 25 + h), (6, 19 + h), (9, high))
         far.paste(arm)
         return far, arm
-    x = 8 if show else 6
-    if view == 1 and show:
-        x = 9
     arms = Cell()
     for left in (True, False):
-        hand = (x if left else 23 - x, high)
-        joint = (3 if left else 20, 14 + h)
+        hand = (6 if left else 17, high)
+        joint = (3 if left else 20, 19 + h)
         shoulder = (6 if left else 17, 25 + h)
         arms.paste(sleeve(style, shoulder, joint, hand, False, left))
     body.paste(arms)

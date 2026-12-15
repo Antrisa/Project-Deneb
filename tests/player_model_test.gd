@@ -173,7 +173,7 @@ func run() -> void:
 					var pose := working.get_region(Rect2i(d * 24, row * 48, 24, 48))
 					check(connected(pose), "Detached pixels, top %d direction %d action %d" % [style, d, row])
 					if row < Poses.GRIP or row == Poses.SHOW_ITEM:
-						var eye := Vector2i(7 if d == 2 else 16, 17)
+						var eye := Vector2i(6 if d == 2 else 17, 17)
 						if d >= 2:
 							var offset := Poses.head_offset(row, d)
 							var source_row := row if row < Poses.GRIP else 0
@@ -201,6 +201,15 @@ func run() -> void:
 			player.set_sheet(walk, actions)
 			for dir in 4:
 				player._dir = dir
+				player.set_overhead("fruit", fallback)
+				for beat in 5:
+					player._sprite.frame_coords = Vector2i(dir, beat)
+					player._refresh_body_pose()
+					var held_bottom := player._overhead.position.y + player._overhead.texture.get_height() * player._overhead.scale.y * 0.5
+					var palm := 11 + int(beat in [1, 2])
+					check(is_equal_approx(held_bottom, (palm - Poses.FOOT.y) * Poses.ART_SCALE), "Held item follows short lift")
+				player.set_overhead("")
+				player.scene_face(dir)
 				player.set_carrying(true)
 				check(player._action_body.visible and not player._sprite.visible and player._crate.visible, "Carrying uses posed model")
 				player._process(0.001)
@@ -232,7 +241,7 @@ func run() -> void:
 				player._process(0.35)
 				check(player._held.visible and player._action_body.frame_coords == Vector2i(dir, Poses.SHOW_ITEM), "Both hands lift the crop overhead")
 				var base_y := player._held.position.y + player._held.texture.get_height()*player._held.scale.y/2.0
-				check(is_equal_approx(base_y, (5 - Poses.FOOT.y) * Poses.ART_SCALE), "Crop rests on overhead hands")
+				check(is_equal_approx(base_y, (Poses.hand(Poses.SHOW_ITEM, dir).y - Poses.FOOT.y) * Poses.ART_SCALE), "Crop rests on overhead hands")
 				player._process(0.35)
 				check(player._sprite.visible and not player._held.visible, "Harvest returns to walking")
 				check(player.play_eating(look), "Eating starts")
