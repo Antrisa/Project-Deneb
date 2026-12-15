@@ -19,7 +19,7 @@ extends Node
 # chase whichever player is nearest; only the player on that screen gets bitten).
 
 const PORT := 24680
-const POSE_EVERY := 0.1
+const POSE_EVERY := preload("res://scripts/walk_cycle.gd").POSE_INTERVAL
 const SYNC_EVERY := 0.25
 const BLOCK_EVERY := 3.0
 const GUEST_SAVE := "user://coop_join.cfg"
@@ -457,7 +457,7 @@ func take_guest_seat() -> void:
 	var host_ps = world.me
 	# Before switching to the guest's gear, include the host's equipped top
 	# in the avatar look, just as send_look() does after a wardrobe change.
-	host_ps.appearance = world.worn_look()
+	host_ps.set_remote_look(world.worn_look())
 	host_ps.id = 1
 	var g = world.add_player(multiplayer.get_unique_id())
 	g.from_dict(pending.get("block", {}))
@@ -542,10 +542,7 @@ func _set_look(id: int, look: Dictionary) -> void:
 	if not world.players.has(id):
 		return
 	var ps = world.players[id]
-	ps.appearance = look.duplicate(true)
-	if ps.avatar != null:
-		ps.avatar.queue_free()
-		ps.avatar = null
+	ps.set_remote_look(look)
 	world._make_avatar(ps)
 
 
@@ -568,8 +565,10 @@ func _process(delta: float) -> void:
 	if not together() or world == null:
 		return
 	_pose_t -= delta
-	if _pose_t <= 0.0:
-		_pose_t = POSE_EVERY
+	if _pose_t <= 0.000001:
+		# Carry frame rounding into the next interval without sending a
+		# burst of samples after a scene load.
+		_pose_t = POSE_EVERY + maxf(-POSE_EVERY * 0.5, _pose_t)
 		var me = world.me
 		var here: Vector2 = world.player.position
 		var moving: bool = world.player.is_walking() and here.distance_to(_last_pos) > 0.3
@@ -599,7 +598,10 @@ func _process(delta: float) -> void:
 			_block.rpc_id(1, _my_block())
 
 
-@rpc("any_peer", "unreliable_ordered")
+# Small ten-Hz position samples have their own ordered stream. ENet
+# can drop the first seconds of unreliable motion during a heavy join.
+# Keep the steps independent of inventory, terrain and save transfers.
+@rpc("any_peer", "call_remote", "reliable", 1)
 # scene: a scene is playing on their game. A scene is each player's own, as in Stardew: your partner isn't in yours
 # and you aren't in theirs (main.gd _place_others), so nobody walks through anybody.
 func _pose(area: String, pos: Vector2, dir: int, moving: bool, busy: bool, cav: int, day: int, minutes: float,

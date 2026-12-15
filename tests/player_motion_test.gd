@@ -89,6 +89,37 @@ func check_aim_walk(p: Player) -> void:
 	p.remote = false
 
 
+func check_remote_stride(p: Player) -> void:
+	p.remote = true
+	for hz in [30, 60, 120]:
+		p.scene_halt()
+		p.position = Vector2.ZERO
+		var phases := []
+		for packet in 8:
+			# Five world units per packet, then a short gap. The foot
+			# must stay where the walk stopped until another sample arrives.
+			var goal := Vector2(5 * (packet + 1), 0)
+			for i in roundi(hz * 0.1):
+				p.remote_follow(goal, 3, true, 1.0 / hz)
+				var phase := p._sprite.frame_coords.y
+				if phases.is_empty() or phase != phases.back():
+					phases.append(phase)
+			assert(p.position.is_equal_approx(goal))
+			var phase := p._last_phase
+			p.remote_follow(goal, 3, true, 0.04)
+			assert(p._last_phase == phase)
+			assert(absf(p._walk_distance - fmod(goal.x, 32.0)) < 0.001)
+		assert(phases == [1, 3, 2, 4, 1, 3], str(phases))
+		for i in hz:
+			p.remote_follow(p.position, 3, true, 1.0 / hz)
+		assert(not p.is_walking() and p._sprite.frame_coords == Vector2i(3, 0))
+		p.remote_follow(Vector2(1010, 80), 1, true, 0.05)
+		assert(p.position == Vector2(1010, 80) and not p.is_walking())
+		p.remote_follow(p.position + Vector2(0, 3), 0, false, 0.1)
+		assert(not p.is_walking())
+	p.remote = false
+
+
 func check_remote_pickup(p: Player) -> void:
 	assert("put_away_pickup" in preload("res://scripts/net.gd").ACTS)
 	p.remote = true
@@ -142,6 +173,7 @@ func run() -> void:
 		check_tool_keys(p, d)
 	# Baked fallback and the player's chosen clothes.
 	check_aim_walk(p)
+	check_remote_stride(p)
 	check_remote_pickup(p)
 	var look := maker.defaults(1)
 	look.hair = 9

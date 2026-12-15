@@ -1213,7 +1213,7 @@ func partner_did(ps, what: String, args: Array, dir: int) -> void:
 	match what:
 		"eat":
 			if maker != null:
-				var look: Dictionary = shown_look(ps.appearance) if not ps.appearance.is_empty() else maker.defaults()
+				var look: Dictionary = shown_look(ps.avatar_look()) if not ps.appearance.is_empty() else maker.defaults()
 				fig.play_eating(look, _held_item_picture(str(args[0])))
 		"aim_blaster":
 			fig.aim_blaster(args[0], int(args[1]))
@@ -1362,18 +1362,17 @@ func partner_picked_up(key: String) -> void:
 	_remove_placed(key)
 
 
-# Make (or remove) another player's figure. Its look is their character screen choice.
+# Reuse the figure when equipment changes. A new node would lose the
+# walk phase, position, held item and any action currently on screen.
 func _make_avatar(ps) -> void:
-	if ps.avatar != null:
-		return
-	var fig = PlayerScript.new()
-	fig.world = self
-	fig.remote = true
-	actors.add_child(fig)
+	if ps.avatar == null:
+		ps.avatar = PlayerScript.new()
+		ps.avatar.world = self
+		ps.avatar.remote = true
+		actors.add_child(ps.avatar)
 	if maker != null:
-		var look: Dictionary = shown_look(ps.appearance) if not ps.appearance.is_empty() else maker.defaults()
-		fig.set_sheet(maker.sheet(look), maker.action_sheet(look))
-	ps.avatar = fig
+		var look: Dictionary = shown_look(ps.avatar_look()) if not ps.appearance.is_empty() else maker.defaults()
+		ps.avatar.set_sheet(maker.sheet(look), maker.action_sheet(look))
 
 
 func remove_player(player_id: int) -> void:

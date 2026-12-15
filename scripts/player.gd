@@ -35,6 +35,9 @@ var _water_arm: Sprite2D
 var _crate: Sprite2D
 var _cam: Camera2D
 var _walk_distance := 0.0
+var _follow_goal := Vector2.INF
+var _follow_speed := 0.0
+var _follow_pause := 0.0
 var _dir := 0            # column in the sprite sheet
 var _last_phase := -1
 var _slash: Sprite2D
@@ -228,7 +231,8 @@ func set_sheet(tex: Texture2D, actions: Texture2D = null) -> void:
 	_sprite.frame = 0
 	_sprite.texture = tex
 	_sprite.vframes = WalkCycle.rows(tex)
-	_sprite.frame_coords = Vector2i(_dir, 0)
+	var step := WalkCycle.pose(_last_phase, _sprite.vframes) if is_walking() else 0
+	_sprite.frame_coords = Vector2i(_dir, step)
 	var frame_w: float = tex.get_width() / 4.0
 	_sprite.scale = Vector2.ONE * (16.0 / frame_w)
 	_action_body.frame = 0
@@ -813,6 +817,12 @@ func _move_player(delta: float) -> void:
 	if position == start:
 		_stop_walking()
 		return
+	# A diagonal against a wall becomes a straight step. Face the
+	# open direction while sliding, even if the blocked input was stronger.
+	if dir.y == 0.0:
+		_dir = 2 if dir.x < 0.0 else 3
+	elif dir.x == 0.0:
+		_dir = 1 if dir.y < 0.0 else 0
 	# Advance by the unblocked part of this step. Subtracting map positions
 	# loses precision on large maps and puts footfalls a frame behind NPCs.
 	var distance := speed * delta * dir.length()
@@ -1067,30 +1077,42 @@ func is_walking() -> bool:
 	return _last_phase != -1
 
 
-# Another player's figure: follows where their game says they are (ten times a second), smoothly, and keeps the
-# walk cycle going for as long as they are walking. It used to hurry to each point and stop there, which started
-# the cycle over ten times a second, so only its first half ever played (Zachary, 29 Nov). A long way off (a lift,
-# a door, a new area) it just appears there.
+# Walk to each new sample at a steady speed. On a late packet, hold the
+# last drawing briefly. Advancing on a timer here would play footfalls
+# in place. After a longer stall return to the standing pose.
 func remote_follow(target: Vector2, dir: int, moving: bool, delta: float) -> void:
-	var start := position
-	var gap: float = position.distance_to(target)
-	if gap > 64.0:
+	var gap := position.distance_to(target)
+	var jump := gap > 64.0
+	if jump:
 		position = target
-		start = target
-	elif gap > 0.01:
-		# closes a tenth of the gap each hundredth of a second, never slower than a stroll: at a walk it trails
-		# about a third of a tile behind and never catches up between updates
-		position = position.move_toward(target, maxf(WALK_SPEED, gap * 10.0) * delta)
+		_follow_goal = target
+		_follow_speed = 0.0
+	elif target != _follow_goal or (_follow_speed == 0.0 and gap > 0.0):
+		_follow_goal = target
+		_follow_speed = gap / WalkCycle.POSE_INTERVAL
+	var start := position
+	if gap > 0.0 and not jump:
+		var reach := _follow_speed * delta
+		# Resolve sub-pixel rounding on the last frame of the sample.
+		position = target if gap <= reach + 0.001 else position.move_toward(target, reach)
 	if (_held_time > 0.0 and _held_kind != "pickup") or _attack_time > 0.0 or eating or sitting:
-		return                        # feet planted while they use a tool, swing, eat or sit
+		_stop_walking()
+		return
 	_dir = dir
-	var moved: float = start.distance_to(position)
-	if moving or moved > 0.05:
-		_walk_distance = fmod(_walk_distance + maxf(moved, SPEED * delta * 0.5), WalkCycle.STRIDE)
+	var moved := start.distance_to(position)
+	if moved > 0.0 and (moving or is_walking()):
+		_follow_pause = 0.0
+		_walk_distance = fmod(_walk_distance + moved, WalkCycle.STRIDE)
 		_last_phase = WalkCycle.phase(_walk_distance)
-		_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(_last_phase, _sprite.vframes))
+	elif moving and not jump and is_walking():
+		_follow_pause += delta
+		if _follow_pause > 2.0 * WalkCycle.POSE_INTERVAL:
+			_stop_walking()
+			return
 	else:
 		_stop_walking()
+		return
+	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(_last_phase, _sprite.vframes))
 
 
 # Another player's figure holds the mining laser on a vein: fired again every frame, as their own game does,

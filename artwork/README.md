@@ -1,0 +1,28 @@
+# Echo Landing source art
+
+Open these files in Aseprite at 100% or an integer zoom. Godot imports the PNGs in `art/`. The `.gdignore` here keeps the editable source outside the resource scan.
+
+## Player
+
+* In [player.aseprite](crew/player.aseprite), each facing has one standing pose and four walking drawings. Loop the tagged walk to see two contacts and two passing steps. The sole of the planted boot sits at y = 45 on a 24 × 48 canvas.
+* Show one layer per group to try a different outfit. Accessories and boots are optional. The layer numbers are save IDs plus one. Keep the number when renaming a layer. The exporter reads every choice, including hidden ones.
+* In [player_actions.aseprite](crew/player_actions.aseprite), switch **both** the Outfit and Forearm to the same number. Forearm pixels go in front of the hair. They also form the separate watering-can stencil. A north-facing arm stays behind the head. The guide layers show the default face, legs and hair. Godot supplies those layers from the chosen look.
+* The default palette contains the dye swatches defined in [inks.lua](../tools/dev/aseprite/inks.lua). Use the eyedropper on that garment to preserve its colour controls. Other colours stay fixed. Use opaque pixels at native resolution and keep cels inside the canvas.
+
+### Export
+
+Run from the project root, substituting the full paths of your Aseprite and Godot executables as needed. Keep the editor closed during the two imports.
+
+```sh
+aseprite --batch --noinapp --script tools/dev/aseprite/export_player.lua
+godot --headless --import
+godot --headless --script res://tools/dev/crew/bake.gd
+godot --headless --import
+godot --headless --script res://tests/player_art_test.gd
+godot --headless --script res://tests/player_model_test.gd
+godot --headless --script res://tests/player_motion_test.gd
+godot --headless --script res://tests/gear_and_shipping_test.gd
+python tests/coop/run_pair.py wardrobe --godot godot
+```
+
+The action tags play in chronological order for each facing. The exporter converts these to the row numbers in [player_poses.gd](../scripts/player_poses.gd). If the grip changes, check the corresponding palm and head offsets in that file. The game creates the moving aim sheet by drawing the brace pose over the selected legs. Keep the [two starter references](../docs/player_turnaround_24x48.png) independent of the exported fallback sheets.

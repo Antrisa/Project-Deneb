@@ -11,6 +11,7 @@ const Npcs = preload("res://scripts/npc_data.gd")
 class WalkWorld extends Node2D:
 	var wall := false
 	var right_wall := INF
+	var lower_wall := INF
 	var footsteps := 0
 	var pickups_ended := 0
 	var blocked := {"test": {}}
@@ -18,7 +19,7 @@ class WalkWorld extends Node2D:
 	var current_area := "test"
 
 	func solid_at(point: Vector2) -> bool:
-		return wall or point.x > right_wall
+		return wall or point.x > right_wall or point.y > lower_wall
 
 	func sfx(effect: String, _pitch: float, _volume: float) -> void:
 		if effect.begins_with("step"):
@@ -225,8 +226,14 @@ func run() -> void:
 	check(player.position.x == before.x and player.position.y > before.y, "Slide along the wall")
 	check(absf(player._walk_distance - player.position.distance_to(before)) < 0.001, "Slide uses only the free axis")
 	check(player._sprite.frame_coords.y == 1, "A blocked axis cannot advance the gait")
-	Input.action_release("move_down")
 	world.right_wall = INF
+	world.lower_wall = player.position.y + 1.0
+	before = player.position
+	player._process(9.0 / Player.SPEED)
+	check(player.position.x > before.x and player.position.y == before.y, "Slide under a horizontal wall")
+	check(player._sprite.frame_coords.x == 3, "Facing follows the open axis")
+	world.lower_wall = INF
+	Input.action_release("move_down")
 	player.scene_halt()
 	player.set_carrying(true)
 	player._process(0.01)

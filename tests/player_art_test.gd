@@ -50,6 +50,22 @@ func check_body(maker, body: int) -> void:
 				var back := 7 if d == 2 else 16
 				var iris := eyes.get_pixel(d * 24 + lead, y)
 				check(iris.a > .9 and iris.b > .9 and eyes.get_pixel(d * 24 + back, y).a < .1, "Iris looks forward")
+	# Check the composited result too. A hair cel or a crossing sleeve
+	# can cover the leading iris even when the skin mask is correct.
+	for cut in maker.choice_count("hair"):
+		var style: Dictionary = maker.defaults()
+		style.hair = cut
+		var face: Image = maker._tinted("faces", style)
+		var idle: Image = maker.sheet(style).get_image()
+		var carrying: Image = maker.action_sheet(style).get_image()
+		for d in [2, 3]:
+			for row in 5:
+				var x: int = d * 24 + (6 if d == 2 else 17)
+				var y := 48 * row + 17 + int(row in [1, 2])
+				for eye in [x, x + (1 if d == 2 else -1)]:
+					var actual := idle.get_pixel(eye, y)
+					check(actual == face.get_pixel(eye, y), "Hairstyle %s covers profile eye" % cut)
+					check(actual == carrying.get_pixel(eye, y), "Sleeve covers profile eye on style %s" % cut)
 	for top in 10:
 		look.tops = top
 		# Use each possible shirt/trouser combination, with every face represented on each shirt.

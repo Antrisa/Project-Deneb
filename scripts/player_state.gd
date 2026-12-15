@@ -18,6 +18,7 @@ var selected := 0              # the selected hotbar slot
 var weapon := ""               # "", "spear" or "sword"
 var hp := 100
 var energy := 270
+var remote_gear := {}          # visual overlays from the peer, independent of their saved look
 var appearance := {}           # the look chosen on the character screen (empty until chosen)
 var partner := ""              # who they're dating ("" for no one)
 var events_seen: Array = []    # heart events this player has seen
@@ -64,6 +65,23 @@ func to_dict() -> Dictionary:
 		"hp": hp, "hp_points": true, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
 		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate(), "worn_apart": worn_apart,
 		"ship": ship.duplicate(true), "own": own.duplicate(true)}
+
+
+# The locker saves a base look. The appearance message also carries the
+# current gear. A periodic bag snapshot must leave those overlays intact.
+func set_remote_look(look: Dictionary) -> void:
+	appearance = look.duplicate(true)
+	remote_gear.clear()
+	for key in look:
+		if str(key).begins_with("worn_"):
+			remote_gear[key] = appearance[key]
+			appearance.erase(key)
+
+
+func avatar_look() -> Dictionary:
+	var visible_look := appearance.duplicate()
+	visible_look.merge(remote_gear, true)
+	return visible_look
 
 
 func from_dict(d: Dictionary) -> void:

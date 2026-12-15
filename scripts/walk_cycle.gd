@@ -3,6 +3,7 @@ extends RefCounted
 # Row zero is the standing pose. Movement alternates contacts and passing poses.
 const POSES := [1, 3, 2, 4]
 const LEGACY_POSES := [1, 0, 2, 0]
+const POSE_INTERVAL := 0.1   # seconds between co-op position samples
 const UNITS_PER_PHASE := 8.0
 const STRIDE := UNITS_PER_PHASE * 4.0
 

@@ -16,7 +16,7 @@ func run():
 	await until(
 		func():
 			return (
-				other.appearance.get("worn_boots", "") == ("work_boots" if host else "survey_boots")
+				other.avatar_look().get("worn_boots", "") == ("work_boots" if host else "survey_boots")
 			),
 		"different boots arrived"
 	)
@@ -67,6 +67,30 @@ func run():
 					"item meets raised palms"
 				)
 	await barrier("carry")
+	var here = actor.position
+	if not host:
+		# Force the ordinary bag update across while the boots are visible.
+		world.me.energy = 141
+		world.link._block_t = 0.0
+	else:
+		await until(func(): return other.energy == 141, "guest inventory snapshot")
+	await barrier("snapshot")
+	check(not other.appearance.has("worn_boots"), "gear stays out of the saved base look")
+	check(
+		other.avatar_look().get("worn_boots") == ("work_boots" if host else "survey_boots"),
+		"equipped boots survive the inventory update"
+	)
+	world.set_armour_hidden(true)
+	await until(func(): return not other.avatar_look().has("worn_boots"), "partner hid armour")
+	check(
+		other.avatar == actor and actor.position == here and actor._overhead.visible,
+		"changing clothes keeps the same figure and held item"
+	)
+	await barrier("hidden")
+	world.set_armour_hidden(false)
+	await until(func(): return other.avatar_look().has("worn_boots"), "partner restored armour")
+	check(other.avatar == actor and actor._overhead.visible, "restoring equipment keeps carry pose")
+	await barrier("restored")
 	local.set_overhead("")
 	await until(func(): return actor.overhead_item == "", "partner put item away")
 	for d in [2, 3]:
