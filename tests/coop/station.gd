@@ -5,6 +5,19 @@ extends "res://tests/coop/session.gd"
 const STEP := {"N": Vector2i.UP, "S": Vector2i.DOWN, "E": Vector2i.RIGHT, "W": Vector2i.LEFT}
 
 
+func check_ground(key: String) -> void:
+	var node: Node2D = world.area_nodes[key]
+	var surface = node.lunar.surface
+	check(surface != null and surface.is_visible_in_tree(), key + " on the moon")
+	if surface == null:
+		return
+	var grid: Array = world.MapData.AREAS[key].floor
+	var bounds := Rect2(Vector2.ZERO, Vector2(grid[0].length(), grid.size()) * 16)
+	var art := Rect2(surface.extent.position * surface.scale, surface.extent.size * surface.scale)
+	check(surface.DUST and surface.BASINS and art.encloses(bounds), key + " full ground")
+	check(surface.area_key == key and surface.rows == grid, key + " matching footprint")
+
+
 func visit(t: Dictionary, index: int):
 	var e: Array = t.entry
 	var at := Vector2i(e[1], e[2])
@@ -15,6 +28,7 @@ func visit(t: Dictionary, index: int):
 	world._go_to(t.area, lane, false)
 	world.player.face(world._feet(at))
 	await until(func(): return other.area == t.area and other.pos == world.player.position, label)
+	check_ground(t.area)
 	check(door.visible and door.porch != null, label + " in view")
 	check(world._in_reach(t) and not world.player._blocked(world.player.position), label + " approach")
 	var nearest = world._nearest_thing()
@@ -39,6 +53,7 @@ func visit(t: Dictionary, index: int):
 		if host == first:
 			await world._enter_portal(t)
 			check(world.current_area == e[3], label + " arrived")
+			check_ground(e[3])
 			check(not world.player._blocked(world.player.position), label + " safe landing")
 			check(not world.player.frozen and door.opening == 0.0, label + " can walk")
 		else:
@@ -94,5 +109,7 @@ func run():
 			total += 1
 	check(total == 48, "all 48 public entrances in both directions")
 	await inner()
+	for key in ["mine", "tunnels", "tidelight", "springfarm", "nightfall", "sunward"]:
+		check(world.area_nodes[key].lunar.surface == null, "local terrain retained in " + key)
 	Engine.time_scale = 1.0
 	await finish()

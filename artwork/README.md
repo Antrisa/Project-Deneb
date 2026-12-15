@@ -89,3 +89,13 @@ aseprite --batch --noinapp --script-param name=blocks/library,blocks/weaver --sc
 ```
 
 Omit the name parameter to export all station documents. The script writes the game strips in `art/lunar/entrances` and the roof overlays in [decks](station/decks). Rebuild the wall layers after changing Structure. See [station assembly and playtests](../docs/STATION_DECK.md) for the full process.
+
+## Moon Base surfaces
+
+Work in the [surface sources](station/surfaces) at 24 pixels per tile. The basalt field wraps on both axes. The impact atlas has five columns and four rows, largest to smallest. Leave a transparent gutter around each 240 × 192 frame. The middle of every frame is the middle of the basin.
+
+```sh
+aseprite --batch --noinapp --script tools/dev/aseprite/export_surfaces.lua
+```
+
+The game reads the exported PNGs in `art/lunar/surfaces`. Use `--script-param name=impacts` before `--script` to export one drawing.

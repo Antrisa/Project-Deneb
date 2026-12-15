@@ -5,7 +5,7 @@
 The concourse spans a stepped pressure shell around the fountain. Keep changes to the profile, shoulders and door landings in `tools/station_layout.py`. The mirror of a quadrant describes the outer hull in whole tiles. The two lift approaches and two transfer corridors interrupt the rail. Leave the full width of these openings clear.
 
 * `tools/concourse.py` uses these blocks to lay out the collision grid, district connections, places of interest and walkable lanes. The visitor side of each entrance needs a clear landing. Fourteen main doors face south. The two recessed side doors belong to Rusk and Bram.
-* `tools/bake_floor.py` uses the same layout for the deck and walls. `tools/station_edges.py` paints the tile boundaries, spring banks and shadows. The visible rail is part of the walls. Space behind it comes from `scripts/lunar_ground.gd`.
+* `tools/bake_floor.py` uses the same layout for the deck and walls. `tools/station_edges.py` paints the tile boundaries, spring banks and shadows. The visible rail is part of the walls. The ground behind it comes from `scripts/lunar_surface.gd`.
 * Export all 46 entrance strips and the 16 concourse roof overlays with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. Use `python tools/dev/station_fronts.py` from the project root for the floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
 * If you change the layout, regenerate the map and baked floors with `python tools/build.py .` in a disposable checkout. This tool rebuilds other parts of the game as well. Review the output and bring over the relevant floor, walls, masks and map data together. Import the changed assets in Godot before running tests.
 
@@ -15,6 +15,7 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 
 ```sh
 aseprite --batch --noinapp --script tools/dev/aseprite/export_station.lua
+aseprite --batch --noinapp --script tools/dev/aseprite/export_surfaces.lua
 python tools/dev/station_fronts.py
 python tools/build.py .
 ```
@@ -25,6 +26,10 @@ The 13 inset decks are Agri, East, Spaceport, Survey, Engineering, the hotel, sh
 * On Survey the projector stays on the chart. The two viewing windows flank the lounge. The museum opens west of the projector. The lab shutter stays closed.
 * In East the eight residence doors open south. Each bathhouse door has its own return point. Keep the two exits in the same order as their outside entrances.
 * The restored shipwright’s suite contains a workbench, logbooks and hull plans. Its lock follows the Forgemaster’s gantry repair. The hotel keeps its two guest building zones and its original east wing unlock.
+
+## Lunar ground
+
+Export the [surface drawings](../artwork/README.md#moon-base-surfaces) whenever you change the rock, dust or crater art. Leave the area outside the hull transparent in the floor bake. `scripts/lunar_ground.gd` places one ground layer under the chunks of each habitat. `scripts/lunar_surface.gd` uses the deck name to scatter craters and keep both players' views in sync without consuming the gameplay random stream. The pressure rim casts a shadow using the visible wall texture. The observation windows keep their own changing skies. Caves and the Everlight maps keep their local backgrounds.
 
 ## Doors and saves
 
@@ -40,7 +45,7 @@ The station is a four-direction grid. `scripts/deck_walk.gd` builds a candidate 
 
 Run `python tests/check_station_surfaces.py` and `python tests/check_terrain_tiles.py`. Under Godot, run each of the following with `godot --headless --script res://tests/NAME.gd` in a test profile.
 
-* `python tests/coop/run_pair.py station --godot godot` takes both players through each public entrance with the other watching. It tests the status lights from both sides, including the second apartment. Seeing another player leave moves the sliding panels without changing the observer's collision.
+* `python tests/coop/run_pair.py station --godot godot` takes both players through each public entrance with the other watching. It checks for the lunar surface on both sides of the door and tests the status lights, including the second apartment. Seeing another player leave moves the sliding panels without changing the observer's collision.
 * `station_porch_test` walks the shortcuts and East pools. It checks moving shutters, mouse targets, keyboard prompts, locks and return points for all 48 public doors.
 * `station_refit_test` loads an older layout with stocked storage, a running furnace and a hive. It checks the old locks, protects multi-tile transfers and reloads the result. It also loads version 1 with an active machine behind a side door.
 * `deck_access_test` checks the closed rooms, applies repairs and walks the connected floor using the player footprint. It checks interaction targets and sits down and stands up at every public seat.

@@ -64,6 +64,26 @@ for key in ("agri", "east", "west", "bathhouse"):
 
 porches = set()
 decks = set(table("INSET_DECKS")) | {"main"}
+outside = 0
+for key in decks:
+    cells = np.array([list(row) for row in maps[key]["floor"]])
+    with Image.open(ART / f"floor_{key}.png") as picture:
+        centers = np.asarray(picture.getchannel("A"))[t // 2 :: t, t // 2 :: t]
+    # A star field baked into the deck would hide the regolith.
+    assert not centers[cells == "~"].any(), key
+    outside += (cells == "~").sum()
+assert outside > 0
+for field, dim in [("basalt", (44, 32)), ("impacts", (50, 32))]:
+    with Image.open(ART / "surfaces" / f"{field}.png") as layer:
+        assert layer.size == (dim[0] * t, dim[1] * t)
+        assert layer.convert("RGBA").getchannel("A").getextrema() == (
+            255 if field == "basalt" else 0, 255
+        )
+        if field == "impacts":
+            alpha = np.asarray(layer.getchannel("A")).reshape(4, 192, 5, 240)
+            assert not alpha[:, [0, -1], :, :].any() and not alpha[:, :, :, [0, -1]].any()
+            assert (alpha[:, 96, :, 120] == 255).all()
+print(f"{outside} exterior tiles across {len(decks)} pressure shells")
 public = [e for e in table("ENTRANCES") if e[0] in decks]
 for src, x, y, dst, _, _, direction, *_ in public:
     path = ART / "entrances" / f"{src}_{dst}.png"

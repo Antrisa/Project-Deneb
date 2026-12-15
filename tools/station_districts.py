@@ -243,22 +243,6 @@ class Deck:
             area.floor = sim.tolist()
         station_rooms.dress(g, self)
 
-    def base(self):
-        # Starlight behind the exposed structure.
-        a = self.art
-        a.box(0, 0, a.w - 1, a.h - 1, (8, 15, 34))
-        for _ in range(a.w * a.h // 2250):
-            u = a.r.randint(0, a.w - 1)
-            v = a.r.randint(0, a.h - 1)
-            if self.body[v // 24, u // 24]:
-                continue
-            c = a.r.choice([INKED[4], NAVY[5], NAVY[6], PLUM[5], INKED[7]])
-            if a.r.randrange(12) == 0:
-                a.line(u - 2, v, u + 2, v, c)
-                a.line(u, v - 2, u, v + 2, c)
-                c = CREAM[8]
-            a.dot(u, v, c)
-
     def pave(self, art_dir):
         k = self.key
         a = self.art
@@ -477,7 +461,8 @@ class Deck:
         art_dir = Path(art_dir)
         a = self.art = Joiner(self.w * 24, self.h * 24, 531 + len(self.key))
         if self.key != "mine":
-            self.base()
+            # Transparent outside the pressure shell. LunarSurface supplies
+            # the moon and casts the footprint shadow behind the floor.
             self.pave(art_dir)
             warm_shift.warm(a.im).save(art_dir / f"floor_{self.key}.png")
             a.im.paste((0, 0, 0, 0), (0, 0, a.w, a.h))

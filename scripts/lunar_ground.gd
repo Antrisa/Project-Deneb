@@ -1,5 +1,7 @@
 extends RefCounted
 # Separate tiled floor, structure, wall faces, shadows. All units are world pixels.
+const Surface := preload("res://scripts/lunar_surface.gd")
+var surface: Node2D
 var floor_art: Texture2D
 var materials: Array[Texture2D] = []
 func _init() -> void:
@@ -50,23 +52,14 @@ func prepare(rows: Array) -> void:
 func paint(n: Node2D, data: Dictionary) -> void:
 	var rows: Array = data.floor
 	paint_region(n,rows,Rect2i(0,0,rows[0].length(),rows.size()))
-# A thin backing under the pressure ring keeps the lunar material
-# out of space between the dome and the lift tubes.
-func moon_at(x: int, y: int) -> bool:
-	return key != "main" or Vector2i(x - 115, y - 95).length_squared() <= 69 * 69
+# Mount the two seamless fields once per surface area. The old rock swatch
+# is still useful for subterranean maps and tools that draw a single chunk.
+func add_ground(area: Node2D, rows: Array) -> void:
+	if Surface.exposed(key):
+		surface = Surface.new()
+		surface.setup(key, rows)
+		area.add_child(surface)
 
-func _star_field(n: Node2D, x: int, y: int) -> void:
-	# Static points anchored to world tiles. Stable through camera pans
-	# and chunk reloads, with no per-frame emitters or game RNG.
-	var seed := absi(hash(Vector2i(x, y)))
-	if seed % 5 != 0: return
-	var p := Vector2(x * 16 + 2 + (seed >> 8) % 12, y * 16 + 2 + (seed >> 14) % 12)
-	var star := Color("718cb4") if seed % 3 == 0 else Color("354a71")
-	if seed % 41 == 0:
-		n.draw_rect(Rect2(p - Vector2(0,2), Vector2(0.67,4.67)),star)
-		n.draw_rect(Rect2(p - Vector2(2,0), Vector2(4.67,0.67)),star)
-		star = Color("ffdab1")
-	n.draw_rect(Rect2(p, Vector2.ONE * (1.33 if seed % 9 == 0 else 0.67)),star)
 
 func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 	prepare(rows)
@@ -80,14 +73,12 @@ func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 	if walls_art == null:
 		n.draw_texture_rect_region(floor_art,area_px,src)
 	if walls_art != null:
-		# Moon under the outer walls too, where the smoothed wall leaves a tile's corner open.
-		for y in range(r.position.y,y1):
-			for x in range(r.position.x,x1):
-				var c: String = rows[y][x]
-				if (c == "~" or (c in "#Wzw" and _next_to_moon(rows,x,y))) and moon_at(x,y):
-					tile(n,3,x,y)
-				elif c == "~" and key == "main":
-					_star_field(n, x, y)
+		if surface == null:
+			for y in range(r.position.y,y1):
+				for x in range(r.position.x,x1):
+					var c: String = rows[y][x]
+					if c == "~" or (c in "#Wzw" and _next_to_moon(rows,x,y)):
+						tile(n,3,x,y)
 		n.draw_texture_rect_region(floor_art,area_px,src)
 		# The picture already has the roofs lifted into place, so each chunk draws exactly its own pixels.
 		var kw: float = walls_art.get_width() / float(rows[0].length() * 16)
@@ -100,7 +91,7 @@ func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 		for x in range(r.position.x,x1):
 			var ch: String = rows[y][x]
 			if ch == "~":
-				if moon_at(x,y):
+				if surface == null:
 					tile(n,3,x,y)
 				continue
 			if ch not in "#Wzw":

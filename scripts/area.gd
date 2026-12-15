@@ -25,6 +25,7 @@ func setup(area_data: Dictionary, tex: Texture2D, is_overhead: bool = false) -> 
 	overhead = is_overhead
 	cell = tex.get_width() / int(MapData.TILE_COLUMNS)
 	if MapData.LUNAR_AREAS.has(data["title"]) and not overhead:
+		lunar.add_ground(self, data["floor"])
 		_make_chunks()
 		_add_water()
 		_add_paper()
