@@ -2,7 +2,7 @@ extends SceneTree
 
 const ProfileWalk = preload("res://tests/profile_walk.gd")
 
-const NEW_STEPS = ["Ana", "Ana_chernog", "Artie", "Freya", "Garrick", "Job", "Maren", "Maren_weekend", "Maren_winter", "Owen", "Pip", "Jasper", "Kit", "Kit_cap", "Saffi", "Rusk", "Wren", "Wren_summer", "Wren_winter", "Bram", "Merrow", "Nub", "Stu", "Stu_uniform", "Tobbin", "Tobbin_summer", "Tobbin_winter", "Corvin", "Evarra", "Ilvessa", "Quill", "Ix'ali", "TarBesh", "Tavrin", "Tavrin_summer", "Tavrin_winter", "Vzzket", "Vzzket_summer", "Vzzket_winter"]
+const NEW_STEPS = ["Ana", "Ana_chernog", "Artie", "Freya", "Garrick", "Job", "Maren", "Maren_weekend", "Maren_winter", "Owen", "Pip", "Jasper", "Kit", "Kit_cap", "Saffi", "Rusk", "Wren", "Wren_summer", "Wren_winter", "Bram", "Merrow", "Nub", "Stu", "Stu_uniform", "Tobbin", "Tobbin_summer", "Tobbin_winter", "Corvin", "Evarra", "Ilvessa", "Quill", "Ix'ali", "TarBesh", "Tavrin", "Tavrin_summer", "Tavrin_winter", "Vzzket", "Vzzket_summer", "Vzzket_winter", "Garo", "Moro", "Ooma", "Zaas", "Zaas_summer", "Zaas_winter"]
 const Clock = preload("res://scripts/walk_cycle.gd")
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]
 const NAMES := ["Ana", "Artie", "Bram", "Corvin", "Eshu", "Evarra", "Freya", "Garo", "Garrick", "Ilvessa", "Ix'ali", "Jasper", "Job", "Kit", "Maren", "Merrow", "Moro", "Nub", "Okko", "Ooma", "Owen", "Pip", "Quill", "Rusk", "Saffi", "Sesska", "Stu", "Tar'Besh", "Tav'rin", "Tikka", "Tobbin", "Vzz'ket", "Wren", "Zaas"]

@@ -102,11 +102,11 @@ func check_design(actor) -> void:
 		check(same_drawing(left,cell(actor._walk_tex,Vector2i(3,row),24)),"both side profiles match")
 	for row in [1,2]:
 		var front:=cell(actor._walk_tex,Vector2i(0,row),24)
-		var toward:=7 if row==1 else 16
+		var toward:=6 if row==1 else 17
 		var toe:=15 if row==1 else 8
 		check(front.get_pixel(toward,36).is_equal_approx(Color.html("8bb8ac")) and front.get_pixel(toe,45).a>.99 and front.get_pixel(23-toe,45).a<.01,"front hand advances opposite the planted boot")
 		var side:=cell(actor._walk_tex,Vector2i(2,row),24)
-		check(side.get_pixel(18 if row==1 else 6,33).is_equal_approx(Color.html("8bb8ac")),"profile arm swings across the hip")
+		check(side.get_pixel(18 if row==1 else 6,34).is_equal_approx(Color.html("8bb8ac")),"profile arm swings across the hip")
 
 func check_motion(actor) -> void:
 	var origin_tile := Vector2i(24, 24)
@@ -123,7 +123,6 @@ func check_motion(actor) -> void:
 			var origin: Vector2 = actor.position
 			var used := []
 			var shown := Image.create_empty(96,48,false,Image.FORMAT_RGBA8)
-			var standing := cell(actor._walk_tex, Vector2i(facing,0),24)
 			for tick in 96:
 				var dt := (0.5 if tick == 0 else 1.0) / 96.0
 				if mode == "schedule":
@@ -139,12 +138,11 @@ func check_motion(actor) -> void:
 					var native := cell(load("res://art/zaas/walk.png"), Vector2i(phase,facing), 24)
 					check(same_drawing(current, native), "%s shows authored key %d" % [mode, phase])
 					shown.blit_rect(current, Rect2i(0,0,24,48), Vector2i(24*phase,0))
-					if phase in [1,3] and facing < 2:
-						var feet := Rect2i(0,37,24,11)
-						check(same_drawing(current.get_region(feet), standing.get_region(feet)), "both soles flat on %d" % (phase+1))
 			check(used == [1, 3, 2, 4], "alternating contacts and passing poses")
 			if facing >= 2:
 				check(ProfileWalk.alternates(shown, facing), "Zaas supports each step on a different leg")
+			else:
+				check(ProfileWalk.lifts(shown), "Zaas lifts each foot clear of the floor through the passing beats")
 			for band in [Rect2i(0,25,24,11), Rect2i(0,37,24,9)]:
 				var second := Rect2i(band.position+Vector2i(48,0),band.size)
 				check(not same_drawing(shown.get_region(band), shown.get_region(second)), "opposite arms and legs")
