@@ -86,24 +86,63 @@ def field(canvas, box):
     canvas.paste(pic, (ox, oy))
 
 
+def furrows(variant, wet, dome):
+    """Two strokes of a hoe. The shadows and raised crumbs continue across
+    east/west joins. Keep their position when a neighbour is watered."""
+    dry = ramp('753c27 8e4826 a4562a b06430 c17133 c97c38 d4893c e19a46 edab55 f1bb6b')
+    dark = ramp('402225 552a20 633220 753e23 834826 8f5129 9d5d2e b0713b c88a4a f8c980')
+    if dome:
+        dry = ramp('693224 7d3e27 91472a a25330 b36236 c16e3c cb7a43 d68a50 e19d5b ecb56e')
+        dark = ramp('382024 462425 502927 5c2f29 6a392c 754230 844d37 96573a ac7346 d49b5a')
+    palette = dark if wet else dry
+    rng = Random(57931 + variant)
+    # A light-facing shoulder, a dark cut and the crumbling lip below it.
+    # The shoulder fades in and out where packed earth hasn't turned over.
+    depth = (0, .5, 1, 1, 2.6, 1.9, -.6, -3.3, -2.3, -.8, -.5, 0)
+    shade = wash((T, T), 4, 234 + variant, 1.5) * 2.7 + wash((T, T), 2, 511 + variant) * 1.7
+    strength = wash((T, T), 3, 281 + variant, 1.5) * 1.12 + .94
+    surface = np.zeros((T, T), dtype=np.int32)
+    for row in (0, 12):
+        bump = 0
+        for x in range(T):
+            if x < 2 or x >= T - 2:
+                bump = 0
+            elif rng.random() < .36:
+                bump = rng.choice((-1, 0, 0, 1))
+            for dy in range(12):
+                y = row + dy
+                grain = rng.choice((-1, 0, 0, 0, 0, 0, 0, 1))
+                relief = depth[(dy + bump) % 12] * strength[y, x]
+                light = 4.8 + shade[y, x] + grain + relief
+                surface[y, x] = np.clip(int(light), 0, 8)
+        for _ in range(6):
+            x, y = rng.randint(1, 20), row + rng.choice((2, 5, 6, 6, 9))
+            size = rng.choice((1, 2, 2, 3, 3))
+            surface[y - 1, x:x + size] = rng.choice((6, 7, 8))
+            surface[y, x + 1:x + size + 1] = rng.choice((1, 2, 3))
+        if wet:
+            # A couple of small reflections where water pools in the trench.
+            x = 2 + (row + variant * 5) % 17
+            y = row + 6 + np.argmin(surface[row + 6:row + 9, x])
+            surface[y, x:x + 2] = 8
+            surface[y, x + 3] = 6
+            if variant == row // 12:
+                surface[y, x] = 9
+    return palette[surface], palette
+
+
 def dug(wet, dome=False):
     """A surface for each watering state. Four variations per join.
     N/E/S/W contribute 1/2/4/8, as in agri_terrain.gd. The outside rim
     lets the real dirt or grass show through, including at corners."""
-    dry = ramp('a96a2d b47231 bd7d35 c58639 c98b3b cc903f cf9542 d99c46 dfa74d ebb361')
-    dark = ramp('78492b 88542d 925f31 9c6536 a26934 a86e37 b17339 b8793e c58345 ca8b4f')
-    if dome:
-        # The Agri greenhouse uses darker compost under the dome lights.
-        dry = ramp('93582e 995f32 a96437 b16b39 b6723c be7741 c57e47 cd8951 d08f58 dc9e69')
-        dark = ramp('542c23 592e24 61332a 67392d 6b3b2d 6f3e30 774433 804b3a 8f543e 975c40')
-    palette = dark if wet else dry
+    variants = [furrows(i, wet, dome) for i in range(4)]
     sheet = Image.new('RGBA', (4 * T, 16 * T))
     corner = [8, 5, 3, 2, 1, 1, 1, 0, 0]
     for index in range(64):
         neighbours = index % 16
         rng = Random(1521 + index)
         shape = (T, T)
-        earth = wash(shape, 5, index + 211, 1.75) * 2.3 + wash(shape, 2, index + 1314) * 1.8
+        surface, palette = variants[index // 16]
         ripple = wash(shape, 4, index + 712) * 5.6 + wash(shape, 2, index + 61) * 2.9
         tile = np.zeros((T, T, 4), dtype=np.uint8)
         for y in range(T):
@@ -114,17 +153,12 @@ def dug(wet, dome=False):
                 distance = z + ripple[y, x] - .4 + rng.choice((-0.5, 0, 0, 0, 0.5))
                 if distance < -0.9:
                     continue
-                # Only muted flecks interrupt the fine warmth of the
-                # earth. Join edges have full coverage all the way out.
-                light = 4.8 + earth[y, x] + rng.choice((-1, 0, 0, 0, 0, 0, 1))
-                level = int(min(8, max(1, light)))
-                if distance < 2.2:
-                    level = min(9, level + rng.choice((0, 1, 2, 2)))
-                tile[y, x, :3] = palette[level]
+                # Let the end of a row crumble into the surrounding dirt.
+                tone = surface[y, x]
+                if distance < 2.6:
+                    weight = max(0, distance) / 2.6
+                    tone = np.rint(tone * weight + palette[rng.choice((3, 4, 5, 6))] * (1 - weight))
+                tile[y, x, :3] = tone
                 tile[y, x, 3] = [64, 133, 203, 255][min(3, max(0, int(distance + 0.9)))]
-        for i in range(rng.randrange(1, 5)):
-            x, y = rng.randint(3, T - 4), rng.randint(3, T - 4)
-            tile[y, x : x + rng.randint(1, 3), :3] = palette[rng.choice([1, 2, 3])]
-            tile[y - 1, x - 1 : x + 1, :3] = palette[7]
         sheet.paste(Image.fromarray(tile), (index % 4 * T, index // 4 * T))
     return sheet
