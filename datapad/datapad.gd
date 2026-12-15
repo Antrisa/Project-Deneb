@@ -1861,16 +1861,16 @@ func _talk_height() -> int:
 	return maxi(h, _talk_face_box() + 28 if str(talk.get("portrait","")) != "" else 70)
 func _talk_text_w() -> int:
 	return TALK_W - (_talk_face_box() + 38 if str(talk.get("portrait","")) != "" else 34)
-# Give dialogue a whole number of screen pixels per Aseprite pixel. Each
-# resident has seven square 96 px cels. Story props can use other sizes.
+# Use whole screen pixels for each source pixel. Reserve the original 192 px
+# frame until a texture is present, then read the actual cel size from its height.
 const TALK_FACE_MAX := 160.0
 func _talk_face_scale() -> int:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 96.0 if pic == null else float(pic.get_height())
+	var ph: float = 192.0 if pic == null else float(pic.get_height())
 	return maxi(1, floori(TALK_FACE_MAX * _px / ph))
 func _talk_face_size() -> float:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	var ph: float = 96.0 if pic == null else float(pic.get_height())
+	var ph: float = 192.0 if pic == null else float(pic.get_height())
 	return _talk_face_scale() * ph / _px
 func _talk_face_box() -> int:
 	return int(ceil(_talk_face_size())) + 8
