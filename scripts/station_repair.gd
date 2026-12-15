@@ -228,7 +228,9 @@ func _paint_repair(d: Rect2, id: String) -> void:
 		"locked":
 			s.button("", pay, "Not yet", false, "label", false)
 		_:
-			if world.can_pay_repair(id):
+			if world.link != null and world.link.repair_pending != "":
+				s.button("", pay, "Checking order...", false, "label", false)
+			elif world.can_pay_repair(id):
 				s.solid_button("pay", pay, ("Order it (%d)" if r.has("home") else "Pay S.A.R.A. (%d)") % int(r["cost"]))
 			else:
 				s.button("", pay, "Not enough yet", false, "label", false)

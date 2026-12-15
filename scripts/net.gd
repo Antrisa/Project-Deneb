@@ -27,7 +27,8 @@ const ID_PATH := "user://coop_id.cfg"
 const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled"]
 # The host records shared progress from individual contributions and
 # broadcasts the totals. Two whole snapshots can overwrite simultaneous work.
-const HOST_TOTALS := ["relic_given", "bundles_due", "bundles_done", "hunt_kills", "tunnel_kills", "home_paper"]
+const HOST_TOTALS := ["relic_given", "bundles_due", "bundles_done", "hunt_kills", "tunnel_kills", "home_paper",
+	"flat_works", "station_due"]
 # Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
 # caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
 # guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
@@ -594,7 +595,7 @@ func _process(delta: float) -> void:
 			if scr != null:
 				for id in _others():
 					_cursor.rpc_id(id, scr.mouse)
-	if mode == "guest" and offering_pending.is_empty():
+	if mode == "guest" and offering_pending.is_empty() and repair_pending == "":
 		_block_t -= delta
 		if _block_t <= 0.0:
 			_block_t = BLOCK_EVERY
@@ -1455,6 +1456,82 @@ func _offered(result: Dictionary) -> void:
 	_block.rpc_id(1, _my_block())
 
 
+func _guest_home(id: int) -> String:
+	var bond: Dictionary = world.coop_bond.get(world._bond_key(id), {})
+	return str(bond.get("flat", "aptPlayer")) if bond.get("pair", false) else "aptCoop"
+
+
+@rpc("any_peer", "reliable")
+func debug_finish_room() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if OS.is_debug_build() and is_host() and ready_peers.has(id) and world.players.has(id):
+		world.finish_room_tonight(_guest_home(id))
+
+
+# Two quarters can be ordered on the same tick. The host books each job
+# against the balance left by the last one. Hold the supplies and scrip on
+# the guest until the receipt, including when they go straight to bed.
+var repair_pending := ""
+var _repair_supplies := {}
+
+
+func request_repair(key: String, base: String) -> void:
+	if repair_pending != "":
+		return
+	repair_pending = key
+	_outstanding += 1
+	_send_changes()
+	_repair_order.rpc_id(1, key, base, int(world.day), _my_block())
+	_repair_supplies = world.take_repair_supplies(key)
+	var cost := int(world.StationRepair.REPAIRS[key].cost)
+	world._money(-cost, world.repair_account(key))
+	_last_credits -= cost  # This payment has its own receipt. Never echo it as a second debit.
+
+
+@rpc("any_peer", "reliable")
+func _repair_order(key: String, base: String, day: int, block: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
+		return
+	var ok := false
+	if world.day == day and world.StationRepair.REPAIRS.has(key) and _guest_home(id) == base:
+		var buyer = world.players[id]
+		buyer.from_dict(block)
+		ok = world.as_player(buyer, world.book_repair.bind(key, base, id))
+		if ok:
+			_last_credits -= int(world.StationRepair.REPAIRS[key].cost)
+			world._save_game()
+	_send_changes()
+	_repair_answer.rpc_id(id, key, ok)
+
+
+@rpc("authority", "reliable")
+func _repair_answer(key: String, ok: bool) -> void:
+	if key != repair_pending:
+		return
+	var status: String
+	if ok:
+		status = world.repair_booked(key)
+	else:
+		for item in _repair_supplies:
+			world._give(item, _repair_supplies[item])
+		var cost := int(world.StationRepair.REPAIRS[key].cost)
+		world._money(cost, world.repair_account(key))
+		_last_credits += cost
+		world.sfx("deny")
+		status = "The order changed. You kept your scrip and materials."
+		if world.repair_state(key) in ["due", "open"]:
+			status = "Already ordered. You kept your scrip and materials."
+	var page = world.repair_view
+	if page.open and page.showing == key:
+		page.message = status
+	else:
+		world._toast(str(world.StationRepair.REPAIRS[key].name) + " ordered." if ok else status)
+	repair_pending = ""
+	_repair_supplies.clear()
+	_acknowledge()
+
+
 # Updating one wall can't overwrite another player's simultaneous edit.
 # A refund belongs to the person who used the roll, even when sharing a flat.
 func request_paper(base: String, room: String, was: String, item: String) -> void:
@@ -1467,9 +1544,7 @@ func _paper_request(base: String, room: String, was: String, item: String) -> vo
 	var id := multiplayer.get_remote_sender_id()
 	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
 		return
-	var bond: Dictionary = world.coop_bond.get(world._bond_key(id), {})
-	var home := str(bond.get("flat", "aptPlayer")) if bond.get("pair", false) else "aptCoop"
-	var ok: bool = home == base and world.apply_paper(base, room, was, item)
+	var ok: bool = _guest_home(id) == base and world.apply_paper(base, room, was, item)
 	_send_changes()
 	_paper_reply.rpc_id(id, base, room, was, item, ok)
 

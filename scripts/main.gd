@@ -9426,9 +9426,9 @@ func _open_crafting() -> void:
 # overnight; the sealed doors open and the wreckage is gone in the morning.
 
 # "open" (repaired), "due" (paid for, opens tomorrow), "locked" (has to wait, e.g. for the Leviathan) or "ready".
-func repair_state(id: String) -> String:
+func repair_state(id: String, base := "") -> String:
 	if StationRepair.REPAIRS.get(id, {}).has("home"):
-		return _home_work_state(id)      # your quarters' works (home expansion, 3 Dec)
+		return _home_work_state(id, base if base != "" else my_flat())
 	if station_fixed.has(id):
 		return "open"
 	if station_due.has(id):
@@ -9440,9 +9440,49 @@ func repair_state(id: String) -> String:
 	return "ready"
 
 
-func can_pay_repair(id: String) -> bool:
+func can_pay_repair(id: String, base := "") -> bool:
 	var r: Dictionary = StationRepair.REPAIRS.get(id, {})
-	return not r.is_empty() and repair_state(id) == "ready" and credits >= int(r["cost"]) and _has_all(r["needs"])
+	return not r.is_empty() and repair_state(id, base) == "ready" and credits >= int(r["cost"]) and _has_all(r["needs"])
+
+
+func repair_account(id: String) -> String:
+	var r: Dictionary = StationRepair.REPAIRS[id]
+	return str(r.name) if r.has("home") else "Repairs: " + str(r.name).to_lower()
+
+
+# Set aside this player's materials until S.A.R.A. confirms the order.
+func take_repair_supplies(id: String) -> Dictionary:
+	var taken := {}
+	var needs: Dictionary = StationRepair.REPAIRS[id].needs
+	for item in needs:
+		ShopData.pool_take(items, item, int(needs[item]), taken)
+	_sync_slots()
+	return taken
+
+
+# Runs on the host (or in solo), with the buyer's bag and their actual home.
+func book_repair(id: String, base: String, payer := 0) -> bool:
+	if not can_pay_repair(id, base):
+		return false
+	var r: Dictionary = StationRepair.REPAIRS[id]
+	take_repair_supplies(id)
+	var cost := int(r.cost)
+	if payer != 0:
+		credits -= cost
+		partner_money(payer, -cost)
+	else:
+		_money(-cost, repair_account(id))
+	if r.has("home"):
+		flat_works[base] = {"level": flat_level(base), "building": int(r.home), "done": day + FLAT_DAYS}
+	else:
+		station_due.append(id)
+	return true
+
+
+func repair_booked(id: String) -> String:
+	sfx("repair_done")
+	return 'S.A.R.A.: "%s"' % str(StationRepair.REPAIRS[id].get("paid",
+			"Thank you. My drones start tonight. It will be open in the morning."))
 
 
 # The repairs page's Pay S.A.R.A.: takes the Scrip and materials and books her drones for tonight. Returns the
@@ -9461,19 +9501,17 @@ func pay_station_repair(id: String) -> String:
 		"locked":
 			sfx("deny")
 			return "S.A.R.A.: \"%s\"" % str(r.get("wait", "Not yet."))
-	if not can_pay_repair(id):
-		sfx("deny")
-		return "S.A.R.A.: \"Not yet. I need everything on the list.\""
-	if r.has("home"):
-		return _pay_home_work(id)
-	_money(-int(r["cost"]), "Repairs: " + str(r["name"]).to_lower())
-	var needs: Dictionary = r["needs"]
-	for item in needs:
-		_give(item, -int(needs[item]))
-	station_due.append(id)
-	sfx("repair_done")
-	_save_game()
-	return "S.A.R.A.: \"Thank you. My drones start tonight. It will be open in the morning.\""
+	if link != null and link.is_guest():
+		if link.repair_pending != "":
+			return "S.A.R.A. is checking your order."
+		if link.together() and can_pay_repair(id):
+			link.request_repair(id, my_flat())
+			return "S.A.R.A. is checking your order."
+	elif book_repair(id, my_flat()):
+		_save_game()
+		return repair_booked(id)
+	sfx("deny")
+	return 'S.A.R.A.: "Not yet. I need everything on the list."'
 
 
 # The night's work: what was paid for is repaired. Returns the ids repaired.
@@ -9910,9 +9948,8 @@ func _unspawn_prop(sprite: Sprite2D) -> void:
 
 # S.A.R.A.'s page: how one of the works stands for your flat. "open" (built), "due" (being built), "locked" (the
 # master bedroom first) or "ready".
-func _home_work_state(id: String) -> String:
+func _home_work_state(id: String, base: String) -> String:
 	var level: int = int(StationRepair.REPAIRS[id]["home"])
-	var base := my_flat()
 	if flat_level(base) >= level:
 		return "open"
 	if _flat_building(base) >= level:
@@ -9936,19 +9973,6 @@ func home_work_map(id: String) -> String:
 	var base := my_flat()
 	var stage: String = "m" + ("s" if _flat_resident_spouse(base) != "" else "") + ("c" if level >= 2 else "")
 	return str(MapData.FLAT_STAGES.get(base, {}).get(stage, base))
-
-
-func _pay_home_work(id: String) -> String:
-	var r: Dictionary = StationRepair.REPAIRS[id]
-	_money(-int(r["cost"]), "Your quarters: " + str(r["name"]).to_lower())
-	var needs: Dictionary = r["needs"]
-	for item in needs:
-		_give(item, -int(needs[item]))
-	var base := my_flat()
-	flat_works[base] = {"level": flat_level(base), "building": int(r["home"]), "done": day + FLAT_DAYS}
-	sfx("repair_done")
-	_save_game()
-	return "S.A.R.A.: \"%s\"" % str(r["paid"])
 
 
 # Something to show in "Your quarters" (S.A.R.A.'s talk): works still to order or under way, once the station is up
@@ -9985,10 +10009,16 @@ func _debug_flat_works() -> void:
 	if _flat_building(base) == 0:
 		_toast("Debug: nothing being built on your quarters (talk to S.A.R.A.: Your quarters)")
 		return
-	var w: Dictionary = (flat_works[base] as Dictionary).duplicate()
-	w["done"] = day + 1
-	flat_works[base] = w
+	if link != null and link.is_guest():
+		link.debug_finish_room.rpc_id(1)
+	else:
+		finish_room_tonight(base)
 	_toast("Debug: your quarters' works finish tonight. Sleep, and they're done in the morning")
+
+
+func finish_room_tonight(base: String) -> void:
+	if OS.is_debug_build() and _flat_building(base) != 0:
+		flat_works[base]["done"] = day + 1
 
 
 # F3 (editor and debug builds only): enough Scrip and materials for every station repair.
