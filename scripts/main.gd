@@ -9672,25 +9672,53 @@ func _hang_paper(item: String) -> void:
 		sfx("deny")
 		_toast("Step into a room to paper its walls")
 		return
+	var was := str(home_paper.get(base, {}).get(room, ""))
+	if item not in HomeStyle.PAPERS or _own(item) < 1:
+		return
+	# Set the new roll aside until the change is confirmed. Taking a
+	# matching paper down only returns the roll already on the wall.
+	if was != item:
+		_give(item, -1)
+	if link != null and link.is_guest() and link.together():
+		link.request_paper(base, room, was, item)
+	else:
+		paper_receipt(base, room, was, item, apply_paper(base, room, was, item))
+
+
+# Only the host writes the shared wall. If both tenants saw the same
+# old roll, only the first can remove it and collect it.
+func apply_paper(base: String, room: String, was: String, item: String) -> bool:
+	if not MapData.FLAT_STAGES.has(base) or not HomeStyle.ROOM_NAMES.has(room) or item not in HomeStyle.PAPERS:
+		return false
 	var rooms: Dictionary = (home_paper.get(base, {}) as Dictionary).duplicate()
-	var was: String = str(rooms.get(room, ""))
+	if str(rooms.get(room, "")) != was:
+		return false
+	if was == item:
+		rooms.erase(room)
+	else:
+		rooms[room] = item
+	home_paper[base] = rooms
+	_refresh_paper()
+	return true
+
+
+func paper_receipt(base: String, room: String, was: String, item: String, accepted: bool) -> void:
+	if not accepted:
+		if was != item:
+			_give(item, 1)
+		_toast("That wall has changed. Check the room and try again.")
+		return
+	if was != "":
+		_give(was, 1)
 	var where: String = _paper_room_name(base, room)
 	var paper_name: String = str(ItemData.ITEMS[item]["name"])
 	if was == item:
-		rooms.erase(room)
-		_give(item, 1)
 		_toast("You take the %s down in the %s. The roll's back in your bag." % [paper_name, where])
+	elif was != "":
+		_toast("%s up in the %s. The %s comes down and goes in your bag." % [paper_name, where, str(ItemData.ITEMS[was]["name"])])
 	else:
-		rooms[room] = item
-		_give(item, -1)
-		if was != "":
-			_give(was, 1)
-			_toast("%s up in the %s. The %s comes down and goes in your bag." % [paper_name, where, str(ItemData.ITEMS[was]["name"])])
-		else:
-			_toast("%s up in the %s. Use it here again to take it down." % [paper_name, where])
-	home_paper[base] = rooms
+		_toast("%s up in the %s. Use it here again to take it down." % [paper_name, where])
 	sfx("build_place", randf_range(0.95, 1.05))
-	_refresh_paper()
 
 
 # The resident who has married into a flat: the host's spouse lives in the first, a guest's in Player 2's. Both games

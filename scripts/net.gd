@@ -27,7 +27,7 @@ const ID_PATH := "user://coop_id.cfg"
 const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled"]
 # The host records shared progress from individual contributions and
 # broadcasts the totals. Two whole snapshots can overwrite simultaneous work.
-const HOST_TOTALS := ["relic_given", "bundles_due", "bundles_done", "hunt_kills", "tunnel_kills"]
+const HOST_TOTALS := ["relic_given", "bundles_due", "bundles_done", "hunt_kills", "tunnel_kills", "home_paper"]
 # Shared progress, sent whole whenever it changes on either game (the last change wins): quests and story, the
 # caverns' lift, the Custodians, the museum, station repairs, mail (shared for now), doors. Without these a
 # guest's progress was lost each morning, when their game takes the host's save again. (Ships aren't here: each
@@ -1453,6 +1453,31 @@ func _offered(result: Dictionary) -> void:
 	offering_pending = {}
 	Offerings.receipt(world, pending_offer.cid, result, pending_offer.flying)
 	_block.rpc_id(1, _my_block())
+
+
+# Updating one wall can't overwrite another player's simultaneous edit.
+# A refund belongs to the person who used the roll, even when sharing a flat.
+func request_paper(base: String, room: String, was: String, item: String) -> void:
+	_outstanding += 1
+	_paper_request.rpc_id(1, base, room, was, item)
+
+
+@rpc("any_peer", "reliable")
+func _paper_request(base: String, room: String, was: String, item: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not ready_peers.has(id) or not world.players.has(id):
+		return
+	var bond: Dictionary = world.coop_bond.get(world._bond_key(id), {})
+	var home := str(bond.get("flat", "aptPlayer")) if bond.get("pair", false) else "aptCoop"
+	var ok: bool = home == base and world.apply_paper(base, room, was, item)
+	_send_changes()
+	_paper_reply.rpc_id(id, base, room, was, item, ok)
+
+
+@rpc("authority", "reliable")
+func _paper_reply(base: String, room: String, was: String, item: String, ok: bool) -> void:
+	world.paper_receipt(base, room, was, item, ok)
+	_acknowledge()
 
 
 # Only the host opens Wellspring. Include the farmer's current bag so a
