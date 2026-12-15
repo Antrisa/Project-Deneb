@@ -36,7 +36,12 @@ md = open(os.path.join(ROOT, 'scripts', 'map_data.gd')).read()
 
 # ---------------------------------------------------------------- papers
 import gloak_home
-check([n for n, _ in gloak_home.PAPERS] == papers, 'PAPERS order differs from gloak_home.py: %s' % papers)
+check(list(gloak_home.PAPERS) == papers, 'PAPERS order differs from gloak_home.py: %s' % papers)
+exporter = open(os.path.join(ROOT, 'tools', 'dev', 'aseprite', 'export_interiors.lua'), encoding='utf8').read()
+ids = re.findall(r'"(\w+)"', re.search(r'local sheets = \{(.*?)\}', exporter, re.S).group(1))
+check(ids == papers + [name for name, _ in floors], 'Aseprite tags differ from room order')
+check(list(gloak_home.FLOORS) == ids[4:], 'floor order in preview')
+
 atlas = Image.open(os.path.join(ROOT, 'art', 'lunar', 'wallpapers.png'))
 check(atlas.size == (48 * len(papers), 48), 'wallpapers.png is %s, wants %s' % (atlas.size, (48 * len(papers), 48)))
 check(kinds == bake_floor.ROOM_KINDS, 'ROOM_KINDS: %s in home_style_data.gd, %s in bake_floor.py' % (kinds, bake_floor.ROOM_KINDS))

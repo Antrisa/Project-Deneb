@@ -4161,7 +4161,7 @@ print("promenade floor baked: art/lunar/floor_main.png")
 for key_ in bake_floor.AREA_FLOORS:
     if key_ in public_decks and key_ != "mine":
         continue
-    warm_shift.warm(bake_floor.bake_area(key_, ["".join(r_) for r_ in A[key_].floor], os.path.join(OUT, "art", "lunar"), FLOOR_EXTRAS.get(key_))).save(os.path.join(OUT, "art", "lunar", "floor_%s.png" % key_))
+    warm_shift.warm(bake_floor.bake_area(key_, ["".join(r_) for r_ in A[key_].floor], os.path.join(OUT, "art", "lunar"), FLOOR_EXTRAS.get(key_), AREA_PROPS.get(key_, ()))).save(os.path.join(OUT, "art", "lunar", "floor_%s.png" % key_))
     print("floor baked: art/lunar/floor_%s.png" % key_)
 # The lounge bake uses the quiet frame of the animated view.
 bake_floor.lounge_window_strip(A["lounge"].w, os.path.join(OUT, "art", "lunar")).save(os.path.join(OUT, "art", "lunar", "window_lounge.png"))
@@ -4181,7 +4181,8 @@ for key_ in ["main"] + list(bake_floor.AREA_FLOORS):
     win_ = os.path.join(OUT, "art", "lunar", "window_%s.png" % key_)
     # The concourse grades its base layer before fitting the authored blocks.
     walls_ = bake_floor.bake_walls(key_, A[key_].floor, os.path.join(OUT, "art", "lunar"),
-                                   bake_floor.Image.open(win_) if os.path.exists(win_) else None)
+                                   bake_floor.Image.open(win_) if os.path.exists(win_) else None,
+                                   props=AREA_PROPS.get(key_, ()))
     for suffix_, image_ in [("", walls_), ("_top", bake_floor.LAST_TOP)]:
         if key_ != "main":
             image_ = warm_shift.warm(image_)

@@ -49,6 +49,12 @@ South-facing fronts carry their names on the building. Side entrances and north-
 
 `scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. Version 2 closes the footprint of the transfer posts and two recessed side doors. Version 3 moves the public fixtures that obscured shop windows, controls and furniture. Saves from either earlier layout keep their furniture wherever the entire footprint still fits. For a displaced item it checks reachable space in the same area, avoiding protected landings, planted ground and sealed rooms. Chest contents and active jobs move with their owner. If there is no room anywhere on the deck the item, contents and any paid batch return to the bag. The first load displays a notice for changed placements. The next normal save records the layout version.
 
+## Room interiors
+
+The [room sources](../artwork/README.md#room-interiors) cover 35 interiors, including all ten layouts of the two player apartments. `tools/dev/interiors.py` chooses the wall finish, floor and rug for each room. It uses the positions of permanent fixtures to keep wall lamps and art clear of furniture, doorways and corners. Reserve the exterior face for the pressure frame. Both posts must stay clear of the moving shutter. The paper mask ends at the interior walls.
+
+Export the changed plates, then run `python tools/build.py .` in a disposable checkout. Review the matching `floor_`, `walls_`, `walls_*_top` and `wallmap_` images. Updated Gloak strips and floor tiles load directly. Run `python tests/check_interiors.py` and `python tests/check_wallpaper.py` in the game checkout. After the Godot import, test swapping wallpaper with a partner and check both players' inventories.
+
 ## Routes
 
 The station is a four-direction grid. `scripts/deck_walk.gd` builds a candidate for a resident trip on the concourse or a public deck listed in `INSET_DECKS`. It favors the middle of a street, then checks for pairs of clear straight runs. The game rechecks each proposed footstep against the live room. A festival, placed object or other obstruction can cause the regular path search to take over. Scripted trips with a zero walker ID use the regular search. Changes to a locked threshold also need a migration in the save loader.

@@ -123,3 +123,15 @@ Rebuild the [pressure walls](../docs/STATION_DECK.md#pressure-walls) after chang
 The same exporter handles [nine directories](station/walls/directory.aseprite) and [eight shop displays](station/walls/display.aseprite). Add `--script-param name=display` before `--script` to export just the displays. Each display tag spans eight 72 × 48 frames. Godot uses the first frame for the still and the full strip for the loop. Keep the goods below the shop windows. The small cloth on the loom starts at (11, 19) in its frame. If you move it, update `scripts/sesska_silk.gd` and check Sesska's story scene.
 
 The directory base occupies the lower of two stacked tiles. Leave space above its light for the building name. An inset side door uses a floor inlay instead of an overhead name.
+
+## Room interiors
+
+Open [cabins](station/rooms/cabins.aseprite) to edit a room finish. Each frame contains two courses of 24 px boards and a set of wall panels. Leave clear space around the small paintings and windows so the baker can place them between doorways. The matching [fittings](station/rooms/fittings.aseprite) frame has six small wall fixtures across the top and weatherproof plates along the bottom. Keep the two ends of each door support aligned.
+
+[The rugs](station/rooms/looms.aseprite) are each 7 by 5 tiles. [Gloak](station/rooms/gloak.aseprite) holds four wallpaper repeats at 48 by 48 px and four floor tiles at 24 by 24 px. Keep the tiles in the top left of their frames. The frame names select the wallpaper and floor IDs.
+
+```sh
+aseprite --batch --noinapp --script tools/dev/aseprite/export_interiors.lua
+```
+
+Use `--script-param name=gloak` before `--script` for just the papers and floors. The other three sources supply the [room bake](../docs/STATION_DECK.md#room-interiors). Aseprite saves their plates alongside the editable files.

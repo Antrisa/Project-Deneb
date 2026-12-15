@@ -512,9 +512,12 @@ def _soil_variety(img, ch, Xn, Yn):
         put(x, y, weed[1]); put(x + 1, y - 1, weed[1]); put(x + 1, y, weed[0]); put(x + 2, y, weed[1])
 
 
-def bake_area(key, rows, art_dir, extras=None):
+def bake_area(key, rows, art_dir, extras=None, props=()):
+    from dev import interiors
     baker = Baker(art_dir)
     table = AREA_FLOORS[key]
+    if interiors.design(key):
+        table = interiors.materials(key, table)
     plan = rows
     rows = wall_border_chars(rows)
     H, W = len(rows) * PX, len(rows[0]) * PX
@@ -573,6 +576,8 @@ def bake_area(key, rows, art_dir, extras=None):
         station_edges.joins(img, ch, table)
     if garden:
         station_edges.finish(img, ch, np.array([[ord(c) for c in row] for row in plan]), key, art_dir)
+    if interiors.design(key):
+        interiors.finish_floor(key, img, ch, props)
     if key == "hotel":
         _hotel_finishes(img, art_dir)
     if key.startswith("cav_") or key in ("mine", "tunnels", "lake"):
@@ -1057,7 +1062,8 @@ def wall_stubs(rows):
     return sorted(out)
 
 
-def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
+def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props=()):
+    from dev import interiors
     from scipy.ndimage import gaussian_filter
     global LAST_TOP, LAST_WALLMAP
     if key == "main":
@@ -1144,16 +1150,22 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     yy, xx = np.mgrid[0:H, 0:W]
     out = np.zeros((H, W, 4), dtype=np.float32)
     home = is_home(key)
-    cozy = home or key in COZY_EDGES or cave_edges(key) is not None              # warm shading: AO, room falloff, lamp light
+    room = interiors.design(key) is not None
+    cozy = room or home or key in COZY_EDGES or cave_edges(key) is not None              # warm shading: AO, room falloff, lamp light
     roof_name, wall_name = SECTOR_WALLS.get(key, ("home/roof", "home/wall") if home else ("material_1", "material_2"))
-    mat_roof = np.asarray(Image.open(os.path.join(art_dir, roof_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
-    mat_wall = np.asarray(Image.open(os.path.join(art_dir, wall_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
+    if not room:
+        mat_roof = np.asarray(Image.open(os.path.join(art_dir, roof_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
+        mat_wall = np.asarray(Image.open(os.path.join(art_dir, wall_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
     plain = key == "main" or key in SECTOR_WALLS or home                           # sector materials are used as painted, no tints
     varied_walls = key in ("main", "eng", "bay", "mine") or roof_name in ("lush/roof", "steam/roof", "home/roof", "promenade/roof", "hotel/cap_mix", "arrivals/roof", "east/roof", "agri/roof", "material_1", "mine_roof", "lake/roof", "sunrock/roof", "anchor/roof")
     # roof: the material, tinted by roof plate
     zone = ROOF_ZONE_FN[key](xx / float(PX), (yy + PX) / float(PX)) if key in ROOF_ZONE_FN else _roof_zone(key, xx // PX, (yy + PX) // PX)
     tint = np.stack([hexc(h) for h in (["ffffff"] * 4 if plain else ROOF_TINTS)])[zone % 4]
-    rc = _tex_lookup(mat_roof, yy + PX, xx) * tint
+    if room:
+        varied_walls = False
+        rc = interiors.caps(key, roof, yy, xx, DOOR_CUTS.get(key, []))
+    else:
+        rc = _tex_lookup(mat_roof, yy + PX, xx) * tint
     if varied_walls:
         indices = ((xx // (2*PX))*7 + ((yy+PX) // (2*PX))*3) % 11
         for index, suffix in ((3, "_a"), (8, "_b")):
@@ -1177,7 +1189,12 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     fty, ftx = by // PX, xx // PX
     wt = np.stack([hexc(h) for h in (["ffffff"] * 3 if plain else WALL_TINTS)])[np.abs(((ftx // 3) * 73856093) ^ (fty * 19349663)) % 3]
     # The wall texture is 2 tiles square and covers the 2-tile-tall face once top to bottom.
-    fc = mat_wall[(v * mat_wall.shape[0]) // (2 * PX), ((xx % (2 * PX)) * mat_wall.shape[1]) // (2 * PX)] * wt
+    if room:
+        fc, fittings, lamps = interiors.wall_details(
+            key, face, open_, chars, xx, v, by, props, ROOM_CUTS.get(key, []), DOOR_CUTS.get(key, [])
+        )
+    else:
+        fc = mat_wall[(v * mat_wall.shape[0]) // (2 * PX), ((xx % (2 * PX)) * mat_wall.shape[1]) // (2 * PX)] * wt
     if key == "hotel":
         # End-to-end wall modules follow the corridor; the unfinished wings show bare ribs.
         fc = mat_wall[v, xx % mat_wall.shape[1]]
@@ -1186,6 +1203,8 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
         fc[wing] = steel[v[wing], xx[wing] % steel.shape[1]]
     want_map = key.startswith(WALLPAPER_FLATS)                       # a wallpaper map too (4 Dec; only the flats: memory)
     deco_px = np.zeros((H, W), bool) if want_map else None           # pictures and lamps on the wall (wallpaper goes round them)
+    if room and want_map:
+        deco_px = fittings
     if varied_walls:
         indices = ((xx // (2*PX))*7 + (by // PX)*3) % 11
         for index, suffix in ((3, "_a"), (8, "_b")):
@@ -1227,7 +1246,7 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
     out[face, :3] = fc[face]
     out[Wl, 3] = 1.0
     # seams between roof plates
-    E = HOME_EDGES if home else COZY_EDGES.get(key) or cave_edges(key) or COOL_EDGES
+    E = interiors.EDGES if room else (HOME_EDGES if home else COZY_EDGES.get(key) or cave_edges(key) or COOL_EDGES)
     zr = left(zone.astype(np.int32)); seam_x = roof & left(roof) & (zone != zr)
     out[seam_x, :3] = hexc(E["seam"]); out[right(seam_x), :3] = np.where(right(roof)[right(seam_x)][:, None], hexc(E["seam_hi"]), out[right(seam_x), :3])
     zd = up(zone.astype(np.int32), 1); seam_y = roof & up(roof, 1) & (zone != zd)
@@ -1261,7 +1280,7 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet"):
             a = np.where(floor, np.clip(a, 0, .62), 0)
             out[floor, :3] = (0.22, 0.1, 0.08); out[floor, 3] = a[floor]
         # light pools: under the wall lamps (the _b wall variant), a warm glow on the floor
-        lamp = face & (((xx // (2*PX))*7 + (by // PX)*3) % 11 == 8)
+        lamp = lamps if room else face & (((xx // (2*PX))*7 + (by // PX)*3) % 11 == 8)
         foot_lamp = lamp & ~up(face, 1) & up(~Wl, 1)
         ly, lx = np.nonzero(foot_lamp)
         if len(lx):

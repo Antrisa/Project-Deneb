@@ -1,6 +1,6 @@
 extends RefCounted
 # Wallpaper for your quarters, and the gloak floors and paths (4 Dec 2026). Zachary, after the gloak furniture: "and
-# some themed wallpapers and floors/paths for it too". Art: tools/dev/everlight/gloak_home.py.
+# some themed wallpapers and floors/paths for it too". Drawings in artwork/station/rooms/gloak.aseprite.
 #
 # Wallpaper: use a roll in a room of your own quarters and its walls take the paper; use the same roll there again
 # to take it down (the roll comes back), or another to swap (the old roll comes back). Each room has its own paper,

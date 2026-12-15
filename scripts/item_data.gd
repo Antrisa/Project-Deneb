@@ -588,7 +588,7 @@ static var ITEMS: Dictionary = {
 			"desc": "A standing lamp on a gloak post, its shade the violet of the night side. Beauty +0.25."},
 	"gloak_planter": {"name": "Gloak planter", "icon": 348, "use": "build",
 			"desc": "A planter of gloak planks with a young gloak growing in it. Beauty +0.3."},
-	# gloak wallpapers, floors and paths (4 Dec; tools/dev/everlight/gloak_home.py, icons 349-356; scripts/home_style_data.gd).
+	# gloak wallpapers, floors and paths (4 Dec; artwork/station/rooms/gloak.aseprite, icons 349-356; scripts/home_style_data.gd).
 	# A roll papers one room of your quarters: use it standing in the room.
 	"gloak_panelling": {"name": "Gloak panelling", "icon": 349, "use": "paper",
 			"desc": "Gloak boards up to a silver-beaded rail, raised gloak panels below. Use it in a room of your quarters to line its walls."},
