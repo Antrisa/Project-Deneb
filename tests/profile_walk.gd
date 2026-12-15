@@ -92,9 +92,11 @@ static func scuttles(row: Image, facing: int) -> bool:
 	return contacts[0] != contacts[2] and contacts[1] != contacts[3]
 
 
-static func atlas(img: Image, facing: int) -> bool:
+static func atlas(img: Image, facing: int, four_legs := false) -> bool:
 	var strip := Image.create_empty(96, 48, false, Image.FORMAT_RGBA8)
 	for beat in 4:
 		var pose: int = [1, 3, 2, 4][beat]
 		strip.blit_rect(img, Rect2i(facing * 24, 48 * pose, 24, 48), Vector2i(beat * 24, 0))
-	return alternates(strip, facing)
+	if four_legs:
+		return scuttles(strip, facing)
+	return lifts(strip) if facing < 2 else alternates(strip, facing)

@@ -18,6 +18,21 @@ godot --headless --script res://tests/resident_roster_integration.gd
 python tests/coop/run_pair.py residents --godot godot
 ```
 
+## S.A.R.A. and the hotel
+
+* [S.A.R.A.](crew/sara.aseprite) is the figure at the dais, in portable story scenes and on pads around the station. Each of the 33 tags holds 24 keys. Keep the figure within the centre 40 pixels of the Projection layer. Her other layer, Summoned, can use the full 64 pixels for a map, cup or other projected object. The exporter doubles each native pixel for the projector's existing scale. Set both layers visible to preview them together.
+* [Her travel sheet](crew/sara_solid.aseprite) holds the four-direction solid model, the three-pose fallback projection and the matching gesture rows. Keep the label order in `art/npc_sara_solid_act_rows.txt`.
+* [Travellers](crew/travellers.aseprite) has all ten guest looks. Each tag has a single stationary pose followed by four walking keys. The first two digits are the guest's existing save ID. The final letter is the direction.
+
+```sh
+aseprite --batch --noinapp --script tools/dev/aseprite/export_sara.lua
+aseprite --batch --noinapp --script tools/dev/aseprite/export_travellers.lua
+godot --headless --import
+godot --headless --script res://sara/test_animations.gd
+godot --headless --script res://tests/walk_cycle_test.gd
+python tests/coop/run_pair.py travellers --godot godot
+```
+
 ## Player
 
 * In [player.aseprite](crew/player.aseprite), each facing has one standing pose and four walking drawings. Loop the tagged walk to see two contacts and two passing steps. The sole of the planted boot sits at y = 45 on a 24 × 48 canvas.

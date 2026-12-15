@@ -1,7 +1,7 @@
 extends Node
 # The hotel's guests, out walking (30 Nov 2026). Zachary: "what about seeing hotel guests in hotel and map, lets
 # generate 10 random sprites of random races to see them yes? they do not need portriats just text boxes".
-#   - Ten looks (art/guests/guest_01.png ... guest_10.png, tools/dev/guest_art.py): three humans and seven of the
+#   - Ten looks (art/guests/guest_01.png ... guest_10.png, artwork/crew/travellers.aseprite): three humans and seven of the
 #     other races. Each guest who checks in gets one (all ten before any repeats), a race to match and a name.
 #   - Up to SHOWN guests walk about (hotel.gd's plan: 10 round the hotel and about 5 elsewhere; any more are counted
 #     but not seen). They're residents in all but name (scripts/resident.gd): a day of stops, walking between them,

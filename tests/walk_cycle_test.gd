@@ -266,11 +266,12 @@ func run() -> void:
 				check(drawings.size() >= 3, "%s direction %d needs its own walk drawings" % [who, d])
 
 	for i in range(1, 11):
-		if i == 8:
-			continue  # the four-legged guest
 		var guest := load("res://art/guests/guest_%02d.png" % i) as Texture2D
-		for facing in [2, 3]:
-			check(ProfileWalk.atlas(guest.get_image(), facing), "guest %d alternates feet" % i)
+		for facing in 4:
+			check(ProfileWalk.atlas(guest.get_image(), facing, i == 8), "guest %d alternates feet, facing %d" % [i, facing])
+	var solid := load("res://art/npc_sara_solid.png") as Texture2D
+	for facing in 4:
+		check(ProfileWalk.atlas(solid.get_image(), facing), "S.A.R.A. alternates feet, facing %d" % facing)
 
 	var resident := Resident.new()
 	var entry := [[0, "test", 3, 0, 26, "r", "work", 0]]
