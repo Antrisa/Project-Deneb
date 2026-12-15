@@ -193,6 +193,7 @@ func _check_foreground(s, actor, height: float) -> void:
 # Click through a scene: the first answer at every choice, every line typed out and then moved on from.
 func _click_through(s) -> void:
 	var started := Time.get_ticks_msec()
+	var cake_served := false
 	while s.cutscene.running and Time.get_ticks_msec() - started < 120000:
 		if s.dialogue.active:
 			var cast: Dictionary = s.cutscene._actors
@@ -208,6 +209,22 @@ func _click_through(s) -> void:
 					_check_foreground(s, s.player, 20.0)
 				"ixali_4", "ixali_6":
 					_check_foreground(s, cast["Ix'ali"], 17.0)
+				"siblings_10":
+					var props: Dictionary = s.cutscene._world_sprites
+					var table: Sprite2D = props.supper
+					assert(table.hframes == 4 and table.z_index == 0 and table.get_rect().end.y == 0)
+					assert(cast.Jasper.position.y < table.position.y and table.position.y < s.player.position.y)
+					for who in cast:
+						_check_foreground(s, cast[who], 17.0)
+						assert(not s._on_picture(table, cast[who].position - Vector2(0, 17)), "The supper table hides " + who)
+					if props.has("starflower"):
+						var cake: Sprite2D = props.starflower
+						assert(cast.Evarra.tile == Vector2i(116, 99) and cake.hframes == 4)
+						var foot := cake.to_global(Vector2(cake.get_rect().get_center().x, cake.get_rect().end.y))
+						assert(s._on_picture(table, foot), "The cake sits on the table")
+						cake_served = true
+					else:
+						assert(not cake_served and cast.Evarra.tile != Vector2i(116, 99))
 				"guard_6":
 					# The hunting banner reaches up two tiles beyond its solid base.
 					_check_foreground(s, cast.Kit, 17.0)
@@ -225,3 +242,6 @@ func _click_through(s) -> void:
 			s.dialogue.advance()      # finish typing the line
 			s.dialogue.advance()      # and go on to the next (or take the first answer listed)
 		await process_frame
+	if s.cutscene.event_id == "siblings_10":
+		assert(cake_served and s.cutscene._world_sprites.is_empty())
+		assert(s.player._cam.offset == Vector2.ZERO, "The banquet returns the camera to the player")

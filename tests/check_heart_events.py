@@ -168,6 +168,10 @@ def check_sprite_opts(ev_id, op, path, opts):
             if "fps" in opts or "loop" in opts:
                 bad(ev_id, "a stride controls playback by distance and cannot use fps or loop")
             continue
+        if k == "grounded" and op == "wsprite":
+            if not isinstance(opts[k], bool) or "on_prop" in opts:
+                bad(ev_id, "grounded takes a boolean and cannot be combined with on_prop")
+            continue
         if k == "on_prop" and op == "wsprite":
             if not isinstance(opts[k], str) or not opts[k]:
                 bad(ev_id, "on_prop needs the furniture node name")

@@ -67,6 +67,7 @@ extends Node
 #   "shake" shakes the board too. ["board", "clear"] puts up an empty board: sprites over the map (the glyphs).
 # Sprites in the world (24 Nov: the crash site), placed by tile, at the map's art scale, over the props:
 #   ["wsprite", id, path, tx, ty, opts]  as "bsprite" (but no "scale"), its top-left at tile tx, ty (fractions fine)
+#   Use "grounded": true for freestanding furniture sorted with the cast by its bottom edge.
 #   ["wmove", id, tx, ty, seconds, ease]  ["wfade", id, alpha, seconds] (either can end "nowait": the scene goes on)
 #   For a walking party, use a strip of stand + four steps and "stride" world units per step in wsprite's opts.
 # Sound under the scene (24 Nov: "some random music plays over the whole thing"):
@@ -444,19 +445,17 @@ func _step(s: Array) -> void:
 			# ["wsprite", id, path, tile x, tile y, opts?]; ["wsprite", id, ""] takes it away
 			_world_sprite(str(s[1]), str(s[2]), float(s[3]) if s.size() > 3 else 0.0, float(s[4]) if s.size() > 4 else 0.0, s[5] if s.size() > 5 else {})
 		"wsit":
-			# Change the sort origin from the top of this scene prop to its feet, keeping its painted pixels still.
 			var chair: Sprite2D = _world_sprites.get(str(s[1]))
 			if chair != null:
-				var foot := Vector2(0, chair.get_rect().end.y)
-				chair.position += chair.transform.basis_xform(foot)
-				chair.offset -= foot
-				chair.z_index = 0
+				_ground_sprite(chair)
 				world.sit_on_chair_sprite(chair)
 		"wmove":
 			var wsp: Sprite2D = _world_sprites.get(str(s[1]))
 			if wsp != null:
 				var wt := create_tween()
-				var tw := wt.tween_property(wsp, "position", Vector2(float(s[2]) * 16.0, float(s[3]) * 16.0), maxf(0.01, float(s[4])))
+				var top := Vector2(float(s[2]), float(s[3])) * 16.0
+				var shift: Vector2 = wsp.get_meta(&"sort_offset", Vector2.ZERO)
+				var tw := wt.tween_property(wsp, "position", top + shift, maxf(0.01, float(s[4])))
 				if s.size() > 5 and str(s[5]) == "in":
 					tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 				elif s.size() > 5 and str(s[5]) == "out":
@@ -774,6 +773,19 @@ func _board_move(moves: Array, seconds: float, easing: String) -> void:
 		t.kill()
 
 
+# Move the sort origin to the feet without moving the painted pixels.
+# Keep the shift so a later wmove can still use top-left coordinates.
+func _ground_sprite(sp: Sprite2D) -> void:
+	if sp.has_meta(&"sort_offset"):
+		return
+	var foot := Vector2(0, sp.get_rect().end.y)
+	var shift := sp.transform.basis_xform(foot)
+	sp.position += shift
+	sp.offset -= foot
+	sp.z_index = 0
+	sp.set_meta(&"sort_offset", shift)
+
+
 func _world_sprite(id: String, path: String, tx: float, ty: float, opts: Dictionary) -> void:
 	if _world_sprites.has(id):
 		_world_sprites[id].queue_free()
@@ -800,7 +812,10 @@ func _world_sprite(id: String, path: String, tx: float, ty: float, opts: Diction
 	else:
 		sp.scale = Vector2.ONE * ART
 		sp.position = Vector2(tx * 16.0, ty * 16.0)
-		sp.z_index = 40                                  # over the props and people
+		if opts.get("grounded", false):
+			_ground_sprite(sp)
+		else:
+			sp.z_index = 40                              # over the props and people
 	_sprite_opts(sp, "w:" + id, opts)
 	if sp.hframes > 1 and float(opts.get("stride", 0.0)) > 0.0:
 		_board_anim.erase("w:" + id)

@@ -135,3 +135,14 @@ aseprite --batch --noinapp --script tools/dev/aseprite/export_interiors.lua
 ```
 
 Use `--script-param name=gloak` before `--script` for just the papers and floors. The other three sources supply the [room bake](../docs/STATION_DECK.md#room-interiors). Aseprite saves their plates alongside the editable files.
+
+## A Table for the Whole Sector
+
+The [banquet](story/family_table.aseprite) and [star-flower cake](story/starflower_cake.aseprite) each have four 200 ms frames. Export the full canvases as horizontal strips. The empty margin above the cloth gives the candle flames room to move, and the bottom edge sets the table's depth among the guests. Evarra brings the cake in separately.
+
+```sh
+aseprite --batch --noinapp artwork/story/family_table.aseprite --sheet-type horizontal --sheet art/story/family_table.png
+aseprite --batch --noinapp artwork/story/starflower_cake.aseprite --sheet-type horizontal --sheet art/story/starflower_cake.png
+godot --headless --import
+python tests/coop/run_pair.py banquet --godot godot
+```
