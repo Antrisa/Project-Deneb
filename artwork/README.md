@@ -28,6 +28,15 @@ python tests/coop/run_pair.py portraits --godot godot
 
 The exporter validates all selected documents before writing the strips. The grid test checks placement at four sizes and compares rendered pixels when running with graphics enabled. Commit the edited documents and their exported PNGs together. The legacy 192-pixel installer and the automatic hole filler predate these sources. Transparent openings in spectacles, hair and appendages are intentional.
 
+### Cutscene portraits
+
+Open [visitors](portraits/visitors/) for the three envoys and the Grand Inspector. Their one **Story** tag uses the same seven expressions as a resident. Run the same exporter with e.g. `--script-param name=hale,keshval,dacre,inspector`. The first argument after `say` selects the portrait. The optional last label stays on screen, so `Hale` can speak as `Commodore Hale`. Use the final `face_of` argument of `_say` for a call outside a cutscene.
+
+```sh
+aseprite --batch --noinapp --script tools/dev/aseprite/check_portrait_eyes.lua
+python tests/coop/run_pair.py story_portraits --godot godot
+```
+
 ### Living crystals
 
 Open the [signals](portraits/signals/) in Aseprite. The six Custodians and the Kindler use light and floating shards for emotion. The seven tags are **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked**. Each holds eight frames. Keep the timing in sync with `SIGNAL_SECONDS` in `scripts/dialogue_box.gd`. Leave the sky opaque and use the same 2 × 2 brush as the residents.

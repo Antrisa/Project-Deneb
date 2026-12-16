@@ -38,7 +38,9 @@ end
 
 local function check(name)
   assert(name:match("^[a-z]+$"), "Invalid portrait ID")
-  local doc = assert(app.open(source .. "/" .. name .. ".aseprite"), name)
+  local path = source .. "/" .. name .. ".aseprite"
+  if not app.fs.isFile(path) then path = source .. "/visitors/" .. name .. ".aseprite" end
+  local doc = assert(app.open(path), name)
   assert(doc.width == side and doc.height == side and doc.colorMode == ColorMode.RGB, name)
   local eyes
   for _, layer in ipairs(doc.layers) do
@@ -108,8 +110,10 @@ end
 if app.params.name then
   for name in app.params.name:gmatch("[^,]+") do check(name) end
 else
-  for _, path in ipairs(app.fs.listFiles(source)) do
-    if app.fs.fileExtension(path) == "aseprite" then check(app.fs.fileTitle(path)) end
+  for _, dir in ipairs({source, source .. "/visitors"}) do
+    for _, path in ipairs(app.fs.listFiles(dir)) do
+      if app.fs.fileExtension(path) == "aseprite" then check(app.fs.fileTitle(path)) end
+    end
   end
 end
 assert(count > 0, "No portraits checked")

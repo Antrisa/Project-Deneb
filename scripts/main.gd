@@ -10979,6 +10979,8 @@ func _process(delta: float) -> void:
 			cutscene.play("neutral_summit")
 		elif _leviathan_quiet_due():
 			cutscene.play("leviathan_quiet")
+		elif current_area == "hotel":
+			hotel.greet_inspector()
 	if not world_still:
 		if fest_state != "on":         # the clock stands still at a festival, as in Stardew
 			minutes += delta / SECONDS_PER_GAME_MINUTE

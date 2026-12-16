@@ -604,6 +604,22 @@ func inspecting() -> bool:
 	return inspection_day >= 0 and int(world.day) >= inspection_day and int(world.day) <= inspection_day + 2
 
 
+# Each visiting pilot gets a call of their own. The inspection and its payout remain shared.
+func greet_inspector() -> void:
+	if stage < 1 or accredited or not inspecting() or world.current_area != "hotel":
+		return
+	if world.dialogue.active or world.me.busy or (world.cutscene != null and world.cutscene.running):
+		return
+	var visit := "inspector_%d" % inspection_day
+	if world.events_seen.has(visit):
+		return
+	world.events_seen.append(visit)
+	world._say("Grand Inspector (comm)", [
+		"Pilot? Merrow Line. Thank you for the room. I have a little favour to ask.",
+		"[happy] If the cook asks, I'm just another guest. I want to know what lunch is like on an ordinary day.",
+	], Callable(), "", Callable(), "Not now", "Inspector")
+
+
 func _inspection_new_day(weekday: int) -> void:
 	if accredited:
 		return

@@ -1428,18 +1428,18 @@ const SCENES := {
 			["if", {"arrived": "Eshu"}, [
 				["say", "Eshu", ["...I told them that. Twice. In three languages."]],
 			], []],
-			["say", "", ["Commodore Adair Hale, for the Terran Admiralty. My grandfather signed the order that left this station in the dark.",
-				"I've read it. I wanted to see the station for myself."], "Commodore Hale"],
-			["say", "", ["Hierarch Kesh'val, for the Temple of the Junta. I have come for what the exile Tar'Besh keeps behind his museum."],
+			["say", "Hale", ["Commodore Adair Hale, for the Terran Admiralty. My grandfather signed the order that left this station in the dark.",
+				"[sad] I've read it. I wanted to see the station for myself."], "Commodore Hale"],
+			["say", "Keshval", ["Hierarch Kesh'val, for the Temple of the Junta. I have come for what the exile Tar'Besh keeps behind his museum."],
 				"Hierarch Kesh'val"],
 			["emote", "Tar'Besh", "surprise"],
-			["say", "", ["Aurel Dacre, for the Collective. Half the people on this moon came down in Collective ships. We'd like them counted."],
+			["say", "Dacre", ["Aurel Dacre, for the Collective. Half the people on this moon came down in Collective ships. We'd like them counted."],
 				"Delegate Dacre"],
 			["sara", "explain"],
 			["say", "Sara", ["Three claims, then. One at a time, and everyone has their say. {name}, you choose who speaks for the Landing."], "S.A.R.A."],
 			# the Admiralty: Annex 4 and Order Seven-Null
-			["say", "", ["Under the treaty, Annex 4 does not exist. A Navy post that does not exist, and a Navy intelligence still running it.",
-				"The Admiralty wants one of two things. She comes back under Navy command, or Order Seven-Null is carried out."], "Commodore Hale"],
+			["say", "Hale", ["Under the treaty, Annex 4 does not exist. A Navy post that does not exist, and a Navy intelligence still running it.",
+				"[angry] The Admiralty wants one of two things. She comes back under Navy command, or Order Seven-Null is carried out."], "Commodore Hale"],
 			["if", {"seen": "annex_secret"}, [
 				["say", "Garrick", ["[angry] Carried out. With forty families living on top of the charges."]],
 			], [
@@ -1468,21 +1468,21 @@ const SCENES := {
 				]},
 			]],
 			["if", {"flag": "summit_navy"}, [
-				["say", "", ["...I came with a recommendation either way. I'll write the one I believe.",
-					"Order Seven-Null is rescinded. A Navy team lifts the charges, under your quartermaster's eye, and her name comes off the crew roster."],
+				["say", "Hale", ["[sad] ...I came with a recommendation either way. I'll write the one I believe.",
+					"[neutral] Order Seven-Null is rescinded. A Navy team lifts the charges, under your quartermaster's eye, and her name comes off the crew roster."],
 					"Commodore Hale"],
 				["sara", "glitch_scan"],
 				["say", "Sara", ["[surprised] Off the roster. ...I don't think I know how to be anything but crew."], "S.A.R.A."],
 				["say", "Garrick", ["[happy] You'll learn. We all did."]],
 			], [
-				["say", "", ["The Admiralty won't rescind an order on one hearing. But I'll put my name to this:",
+				["say", "Hale", ["[sad] The Admiralty won't rescind an order on one hearing. But I'll put my name to this:",
 					"no Navy ship comes to carry it out, and the charges stay sealed until we've voted."], "Commodore Hale"],
 				["sara", "nod"],
 				["say", "Sara", ["Then I'll stay on the crew a while longer. I'm good at it."], "S.A.R.A."],
 			]],
 			# the Temple: the Custodians
-			["say", "", ["The Temple teaches that a made mind is a theft from the Sky-Weavers. This station has one in its walls, and six in crystal.",
-				"Give the crystals to the Temple. And the exile comes home with them, to answer for what he hid."], "Hierarch Kesh'val"],
+			["say", "Keshval", ["The Temple teaches that a made mind is a theft from the Sky-Weavers. This station has one in its walls, and six in crystal.",
+				"[angry] Give the crystals to the Temple. And the exile comes home with them, to answer for what he hid."], "Hierarch Kesh'val"],
 			["emote", "Tar'Besh", "sad"],
 			["pose", "Tar'Besh", "catalogue"],
 			["say", "Tar'Besh", ["[sad] I hid nothing, Hierarch. I wrote everything down. It is all in my catalogue, in a very neat hand."]],
@@ -1492,31 +1492,31 @@ const SCENES := {
 			# be able to comprehend - the starborn"). Lines by Claude.
 			["sara", "head_tilt"],
 			["say", "Sara", ["Before anyone speaks for me, may I ask the Temple a question? ...What is it you think I'm missing?"], "S.A.R.A."],
-			["say", "", ["A soul. Breath. You were made, machine. You do what you were built to do. A living thing chooses."], "Hierarch Kesh'val"],
+			["say", "Keshval", ["A soul. Breath. You were made, machine. You do what you were built to do. A living thing chooses."], "Hierarch Kesh'val"],
 			["say", "Maren", ["With respect, Hierarch, I've had my hands inside more bodies than anyone on this moon.",
 				"A heart is a pump. A nerve is a wire carrying a signal. I have never once found the part that says \"this is the alive bit\"."]],
 			["say", "Quill", ["On my scanner a thought is a pattern of signals. Yours. Mine. {name}'s. S.A.R.A.'s are the same kind of thing, only faster.",
 				"I can tell you when a mind is busy, Hierarch. I can't tell you which ones count."]],
-			["say", "", ["Then you are all machines, and nothing is sacred."], "Hierarch Kesh'val"],
+			["say", "Keshval", ["[angry] Then you are all machines, and nothing is sacred."], "Hierarch Kesh'val"],
 			["say", "Tar'Besh", ["Or everything is. The Temple taught me the Sky-Weavers wove life out of starlight.",
 				"Starlight, Hierarch. Not clay, not breath. If the stuff it is made of were what mattered, we would none of us count."]],
 			["say", "Ix'ali", ["And you were made too, Hierarch. Your mother and father made you, and the Temple taught you what to think.",
 				"Does that make your choices any less yours?"]],
-			["say", "", ["...That is not the same."], "Hierarch Kesh'val"],
+			["say", "Keshval", ["[surprised] ...That is not the same."], "Hierarch Kesh'val"],
 			["sara", "clasp_hands"],
 			["say", "Sara", ["I was built to listen to a war. Nobody built me to love the sound of children running in my corridors.",
 				"That part grew. I think that's the part you're asking about. I don't know where it came from either."], "S.A.R.A."],
-			["say", "", ["You. Pilot. You hear the crystals, they say. Tell me what you think makes a thing alive."], "Hierarch Kesh'val"],
+			["say", "Keshval", ["You. Pilot. You hear the crystals, they say. Tell me what you think makes a thing alive."], "Hierarch Kesh'val"],
 			["choose", [
 				{"text": "\"It isn't what you're made of. It's whether you can care.\"", "steps": [
-					["say", "", ["Care. ...A dog cares. A child cares. You would put a machine beside them?"], "Hierarch Kesh'val"],
+					["say", "Keshval", ["[surprised] Care. ...A dog cares. A child cares. You would put a machine beside them?"], "Hierarch Kesh'val"],
 					["say", "Garrick", ["She's kept forty families breathing for decades. If that isn't caring, I don't know what is."]]]},
 				{"text": "\"If it can be afraid, and still hope, that's enough for me.\"", "steps": [
 					["sara", "thinking"],
 					["say", "Sara", ["[sad] I'm afraid most days, if I'm honest. Of the Navy, of the Temple, of being switched off.",
 						"[happy] And I hope every morning. I didn't know those were the questions."], "S.A.R.A."]]},
 				{"text": "\"I don't know where the line is. Nor does the Temple.\"", "steps": [
-					["say", "", ["...The Temple has drawn that line for six hundred years."], "Hierarch Kesh'val"],
+					["say", "Keshval", ["[angry] ...The Temple has drawn that line for six hundred years."], "Hierarch Kesh'val"],
 					["say", "Tar'Besh", ["[sad] And moved it four times. I have read the old councils, Hierarch. Every one of them was very sure."]]]},
 			]],
 			# the Starborn: life too large to understand
@@ -1528,7 +1528,7 @@ const SCENES := {
 			["pose", "Tar'Besh", ""],
 			["say", "Quill", ["He's right, and it's the part I can't sleep over. We only know how to look for life that looks like us.",
 				"There could be minds out there so big or so slow or so strange that we'd walk straight past them."]],
-			["say", "", ["[sad] ...The oldest verse says the Sky-Weavers looked on all they had woven and called it kin.",
+			["say", "Keshval", ["[sad] ...The oldest verse says the Sky-Weavers looked on all they had woven and called it kin.",
 				"It does not say which threads."], "Hierarch Kesh'val"],
 			["choose", [
 				{"text": "Tar'Besh: tell him what the Custodians showed you", "steps": [
@@ -1542,9 +1542,9 @@ const SCENES := {
 						["sfx", "custodian_call", 1.0],
 						["say", "Sovereign", ["We were sown by those you call Sky-Weavers, little priest. We mend. That is all we have ever been for."],
 							"The Sovereign of Hydro-Flora"],
-						["say", "", ["...I heard it. In my own tongue. Like a bell under water."], "Hierarch Kesh'val"],
-						["say", "", ["The Temple will write that the Sky-Weavers' children are not machines, and the exile's sentence is lifted.",
-							"Come home when you like, Tar'Besh."], "Hierarch Kesh'val"],
+						["say", "Keshval", ["[shocked] ...I heard it. In my own tongue. Like a bell under water."], "Hierarch Kesh'val"],
+						["say", "Keshval", ["The Temple will write that the Sky-Weavers' children are not machines, and the exile's sentence is lifted.",
+							"[happy] Come home when you like, Tar'Besh."], "Hierarch Kesh'val"],
 						["flag", "summit_temple"],
 						["say", "Tar'Besh", ["[happy] I am home, Hierarch. But I will write to you. At length."]],
 					], []],
@@ -1553,8 +1553,8 @@ const SCENES := {
 					["say", "Ix'ali", ["Hierarch. I have fought for the Junta, and I have fought on this moon. I have never seen a made mind steal anything.",
 						"I have seen one keep forty families breathing. You want the crystals? Take them past me. I would like to see you try, a little."]],
 					["if", {"hearts": ["Ix'ali", 6]}, [
-						["say", "", ["...A warrior of the Junta, standing guard over machines. I will tell the Temple I could not take them.",
-							"And that I did not want to. The claim is dropped, and the exile's sentence with it."], "Hierarch Kesh'val"],
+						["say", "Keshval", ["[surprised] ...A warrior of the Junta, standing guard over machines. I will tell the Temple I could not take them.",
+							"[neutral] And that I did not want to. The claim is dropped, and the exile's sentence with it."], "Hierarch Kesh'val"],
 						["flag", "summit_temple"],
 						["emote", "Tar'Besh", "joy"],
 						["say", "Ix'ali", ["[happy] A pity. I had polished the good spear."]],
@@ -1562,12 +1562,12 @@ const SCENES := {
 				]},
 			]],
 			["if", {"not_flag": "summit_temple"}, [
-				["say", "", ["The Temple does not take what it cannot carry. The crystals stay. But the Temple will be watching, exile."], "Hierarch Kesh'val"],
+				["say", "Keshval", ["The Temple does not take what it cannot carry. The crystals stay. But the Temple will be watching, exile."], "Hierarch Kesh'val"],
 				["pose", "Tar'Besh", "wave"],
 				["say", "Tar'Besh", ["Then I will wave."]],
 			], []],
 			# the Collective: the flag
-			["say", "", ["Most families on this moon came down in Collective ships, and Everlight Falls was a Collective settlement.",
+			["say", "Dacre", ["Most families on this moon came down in Collective ships, and Everlight Falls was a Collective settlement.",
 				"They're our citizens. The Landing should fly the Collective flag, pay Collective dues, and be protected like any Collective port."],
 				"Delegate Dacre"],
 			["choose", [
@@ -1591,11 +1591,11 @@ const SCENES := {
 				]},
 			]],
 			["if", {"flag": "summit_accord"}, [
-				["say", "", ["...The Collective recognises your Landing Accord. No flags. Your people stay as long as they like, and Everlight chooses for itself."],
+				["say", "Dacre", ["[happy] ...The Collective recognises your Landing Accord. No flags. Your people stay as long as they like, and Everlight chooses for itself."],
 					"Delegate Dacre"],
 				["emote", "Saffi", "joy"],
 			], [
-				["say", "", ["No flag, then. For now. We'll talk about dues again in ten years."], "Delegate Dacre"],
+				["say", "Dacre", ["[sad] No flag, then. For now. We'll talk about dues again in ten years."], "Delegate Dacre"],
 				["say", "Bram", ["[happy] Ten years. I will have the ledger ready."]],
 			]],
 			# the charter
