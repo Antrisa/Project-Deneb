@@ -164,8 +164,14 @@ func _plan() -> void:
 # Share measured distance with residents whose artists ordered the frames
 # differently. Subtracting rounded positions loses distance on bends.
 func _advance_walk(distance: float) -> int:
+	if distance <= 0.0:
+		return 0
+	var previous := WalkCycle.phase(_walk_distance)
 	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
-	return WalkCycle.pose(WalkCycle.phase(_walk_distance), _walk_rows) if distance > 0.0 else 0
+	var phase := WalkCycle.phase(_walk_distance)
+	if phase != previous and phase in [0, 2] and visible and area == world.current_area and world.has_method("resident_footfall"):
+		world.resident_footfall(position)
+	return WalkCycle.pose(phase, _walk_rows)
 
 
 func _move(delta: float) -> void:

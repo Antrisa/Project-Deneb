@@ -830,7 +830,7 @@ func _move_player(delta: float) -> void:
 	var beat := WalkCycle.phase(_walk_distance)
 	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(beat, _sprite.vframes))
 	if beat != _last_phase and beat % 2 == 0:
-		world.sfx(world.step_sound(), randf_range(0.94, 1.06), -11.0)    # footsteps to suit the floor (Zachary, 24 Nov; cozy takes 25 Nov)
+		world.footfall(position)
 	_last_phase = beat
 
 
@@ -1057,7 +1057,7 @@ func scene_step(points: Array, delta: float) -> bool:
 		var beat := WalkCycle.phase(_walk_distance)
 		_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(beat, _sprite.vframes))
 		if beat != _last_phase and beat % 2 == 0:
-			world.sfx(world.step_sound(), randf_range(0.94, 1.06), -11.0)
+			world.footfall(position)
 		_last_phase = beat
 	return points.is_empty()
 

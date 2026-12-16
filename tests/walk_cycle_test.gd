@@ -21,16 +21,15 @@ class WalkWorld extends Node2D:
 	func solid_at(point: Vector2) -> bool:
 		return wall or point.x > right_wall or point.y > lower_wall
 
-	func sfx(effect: String, _pitch: float, _volume: float) -> void:
-		if effect.begins_with("step"):
-			footsteps += 1
+	func sfx(_effect: String, _pitch: float, _volume: float) -> void:
+		pass
 
 	func player_did(action: String, _args: Array, _dir: int) -> void:
 		if action == "put_away_pickup":
 			pickups_ended += 1
 
-	func step_sound() -> String:      # main.gd picks a footstep to suit the floor
-		return "step_base"
+	func footfall(_at: Vector2) -> void:
+		footsteps += 1
 
 	func player_overlaps_tile(_area: String, _tile: Vector2i) -> bool:
 		return false

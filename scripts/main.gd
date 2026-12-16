@@ -34,6 +34,8 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const DialogueScript = preload("res://scripts/dialogue_box.gd")
 const BattleScript = preload("res://scripts/ship_battle.gd")
 const MapScript = preload("res://scripts/ship_map.gd")
+const SoundBus = preload("res://scripts/sound_bus.gd")
+const Footsteps = preload("res://scripts/footsteps.gd")
 const MusicDirector = preload("res://scripts/music_director.gd")
 const TwilightFx = preload("res://scripts/twilight_fx.gd")      # Everlight Falls' dusk haze and fireflies (29 Nov)
 const Fishing = preload("res://scripts/fishing.gd")             # the rod: cast, bite, reel (30 Nov)
@@ -558,6 +560,8 @@ var minutes := float(DAY_START)
 var credits := 0
 var repair_stage := 0              # 0..REPAIRS.size()
 
+var footsteps := Footsteps.new()
+var sound_rng := RandomNumberGenerator.new()
 var sounds := {}                   # sound name -> AudioStreamPlayer
 var sound_takes := {}              # sound name -> Array of streams, from audio/<name>_1.ogg, _2.ogg …
 var last_take := {}                # sound name -> the take it played last
@@ -716,7 +720,10 @@ func _place_others(delta: float) -> void:
 		ps.avatar.remote_follow(ps.pos, int(ps.dir), bool(ps.moving), delta)
 		var beat: int = ps.avatar._last_phase
 		if ps.avatar.visible and ps.moving and previous != beat and beat in [0, 2]:
-			partner_sound(ps, step_sound(), randf_range(0.94, 1.06), -11.0)
+			var gain := _partner_gain(ps)
+			if gain > -INF:
+				var foot: Vector2 = ps.avatar.position
+				footsteps.play(self, foot, -11.0 + gain, foot.x - player.position.x)
 
 
 # Your partner's game has started or finished a scene (scripts/net.gd _pose). You're told when it isn't one you're
@@ -6534,12 +6541,9 @@ var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0}
 
 
 func _setup_buses() -> void:
-	for bus_name in ["Music", "Sounds"]:
-		if AudioServer.get_bus_index(bus_name) == -1:
-			AudioServer.add_bus()
-			var idx: int = AudioServer.bus_count - 1
-			AudioServer.set_bus_name(idx, bus_name)
-			AudioServer.set_bus_send(idx, "Master")
+	SoundBus.ensure(&"Music")
+	SoundBus.ensure(&"Sounds")
+	SoundBus.ensure(&"Footsteps", &"Sounds")
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		for k in volumes:
@@ -6577,11 +6581,15 @@ func _apply_volume(which: String) -> void:
 
 func _setup_sounds() -> void:
 	_setup_buses()
-	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS + ARCADE_SOUNDS + EMOTE_SOUNDS:
+	var contacts := []
+	for material in Footsteps.MIX:
+		contacts.append("sole_" + material)
+	for sound_name in SOUND_NAMES + SHIP_SOUNDS + CREATURE_SOUNDS + ARCADE_SOUNDS + EMOTE_SOUNDS + contacts:
 		var stream = _sound_stream(sound_name)
 		if stream == null:
 			continue                    # no file yet: sfx() of this name stays quiet
-		if sound_name in ["step_base", "enemy_die"] or SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name) or ARCADE_SOUNDS.has(sound_name):
+		if (sound_name in ["step_base", "enemy_die"] or contacts.has(sound_name)
+				or SHIP_SOUNDS.has(sound_name) or CREATURE_SOUNDS.has(sound_name) or ARCADE_SOUNDS.has(sound_name)):
 			var pool: Array = []        # a few players, so quick repeats in a fight overlap
 			for k in 3:
 				var sp := AudioStreamPlayer.new()
@@ -6623,11 +6631,12 @@ func _sound_stream(sound_name: String):
 	return null
 
 
-# One footstep everywhere (Zachary, 25 Nov: "we just need a base walking sound, like walking in Stardew"): a warm,
-# dull tock made by tools/cozy_steps.py, six takes played at random. The per-floor takes (rock, water, carpet,
-# soil, deck) are still in audio/ if floors should sound different again.
-func step_sound() -> String:
-	return "step_base"
+func footfall(at: Vector2) -> void:
+	footsteps.play(self, at, -11.0)
+
+
+func resident_footfall(at: Vector2) -> void:
+	footsteps.resident(self, at)
 
 
 # The music director stops or restarts the song on its next update.
@@ -6664,18 +6673,24 @@ func sfx(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0) -> void
 # Co-op: a sound your partner made (scripts/net.gd _sound). You hear it if they're where you are, quieter the
 # further off they are.
 func partner_sound(ps, sound_name: String, pitch: float, volume_db: float) -> void:
-	if not HEARD_SOUNDS.has(sound_name) and not EMOTE_SOUNDS.has(sound_name) and sound_name != step_sound():
+	if not HEARD_SOUNDS.has(sound_name) and not EMOTE_SOUNDS.has(sound_name):
 		return
+	var gain := _partner_gain(ps)
+	if gain > -INF:
+		_play_sound(sound_name, pitch, volume_db + gain, SoundBus.at(&"Sounds", ps.pos.x - player.position.x))
+
+
+func _partner_gain(ps) -> float:
 	if _in_space() or player == null or not _with_me(ps) or ps.in_scene or (cutscene != null and cutscene.running):
-		return
+		return -INF
 	var far: float = (ps.pos as Vector2).distance_to(player.position) / float(TILE)
-	if far > HEARD_FAR:
-		return
-	var fade: float = clampf((far - HEARD_NEAR) / (HEARD_FAR - HEARD_NEAR), 0.0, 1.0)
-	_play_sound(sound_name, pitch, volume_db - 2.0 - 16.0 * fade)
+	if far >= HEARD_FAR:
+		return -INF
+	var fade := clampf((far - HEARD_NEAR) / (HEARD_FAR - HEARD_NEAR), 0.0, 1.0)
+	return -2.0 - 16.0 * fade
 
 
-func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0, bus: StringName = &"Sounds") -> void:
 	if not sounds.has(sound_name):
 		return
 	var p: AudioStreamPlayer
@@ -6692,11 +6707,12 @@ func _play_sound(sound_name: String, pitch: float = 1.0, volume_db: float = 0.0)
 		p = sounds[sound_name]
 	if sound_takes.has(sound_name):
 		var takes: Array = sound_takes[sound_name]
-		var k := randi() % takes.size()
+		var k := sound_rng.randi() % takes.size()
 		if takes.size() > 1 and takes[k] == last_take.get(sound_name):     # never the same take twice in a row
 			k = (k + 1) % takes.size()
 		p.stream = takes[k]
 		last_take[sound_name] = takes[k]
+	p.bus = bus
 	p.pitch_scale = pitch
 	p.volume_db = volume_db
 	p.play()
@@ -7750,6 +7766,8 @@ func _spawn_placed(e: Dictionary) -> void:
 		th["picture"] = sprite
 	things.append(th)
 	placed_nodes[_placed_key(e)] = {"sprite": sprite, "thing": th, "tiles": tiles}
+	if _is_rug(th.item):
+		footsteps.cover(area, th.item, tiles)
 	if str(e["item"]) == "arc_smelter":
 		_furnace_look(_placed_key(e))
 	if str(e["item"]) == "hotel_door":
@@ -7927,6 +7945,8 @@ func _remove_placed(key: String, suspend := false) -> void:
 			blocked[area].erase(tt)
 			placed_solid.get(area, {}).erase(tt)
 			decor_solid.get(area, {}).erase(tt)
+	if _is_rug(item):
+		footsteps.cover(area, item, info["tiles"], true)
 	placed_nodes.erase(key)
 	if suspend:
 		return
@@ -8107,6 +8127,8 @@ func _spawn_decor(e: Dictionary) -> void:
 	th["picture"] = sprite
 	things.append(th)
 	placed_nodes[key] = {"sprite": sprite, "thing": th, "tiles": tiles, "blocks": false}
+	if layer in ["floor", "rug"]:
+		footsteps.cover(area, item, tiles)
 	if bool(e.get("fallen", false)):
 		_decor_fallen_look(sprite, fw, fh)
 	_decor_set_blocking(key, _decor_should_block(e))
@@ -8178,6 +8200,8 @@ func _remove_decor(key: String, suspend := false) -> void:
 	prop_glows = prop_glows.filter(func(g): return g.get_parent() != sprite)
 	sprite.queue_free()
 	things.erase(th)
+	if _is_rug(item):
+		footsteps.cover(area, item, info["tiles"], true)
 	placed_nodes.erase(key)
 	if suspend:
 		return
