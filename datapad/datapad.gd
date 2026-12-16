@@ -1864,13 +1864,14 @@ func _talk_height() -> int:
 	return maxi(h, _talk_face_box() + 28 if str(talk.get("portrait","")) != "" else 70)
 func _talk_text_w() -> int:
 	return TALK_W - (_talk_face_box() + 38 if str(talk.get("portrait","")) != "" else 34)
-# Reserve one native portrait cel before the texture arrives. Single-picture
-# props can be smaller, so use their actual height once loaded.
+# The 256 px portraits use 2 x 2 paint blocks. Keep the 128 logical pixels
+# at integer scale while still sampling the full cel. Small props retain
+# their own size. Reserve the same space while the picture is loading.
 const TALK_FACE_MAX := 160.0
 const TALK_FACE_NATIVE := 128.0
 func _talk_face_side() -> float:
 	var pic: Texture2D = extra_textures.get(str(talk.get("portrait", "")))
-	return TALK_FACE_NATIVE if pic == null else float(pic.get_height())
+	return TALK_FACE_NATIVE if pic == null else minf(TALK_FACE_NATIVE, pic.get_height())
 func _talk_face_scale() -> int:
 	return maxi(1, floori(TALK_FACE_MAX * _px / _talk_face_side()))
 func _talk_face_size() -> float:

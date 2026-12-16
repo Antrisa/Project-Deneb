@@ -24,11 +24,11 @@ func watch(who: String, label: String, path: String, face_of := "") -> void:
 		box._close()
 		return
 	var side := face.get_height()
-	check(side == 128 and face.get_width() == MOODS.size() * side, label + " seven native cells")
+	check(side in [128, 256] and face.get_width() == MOODS.size() * side, label + " seven native cells")
 	for i in MOODS.size():
 		var part := draw_command(pad, "talk_portrait")
 		check(box.active and box._current == "Hello." and part.size() == 11 and
-				part[4] == part[5] and is_equal_approx(part[4] * pad._px, side * pad._talk_face_scale()) and
+				part[4] == part[5] and is_equal_approx(part[4] * pad._px, 128 * pad._talk_face_scale()) and
 				part[6] == side * i and part[7] == 0 and part[8] == side and part[9] == side,
 				label + " " + MOODS[i])
 		box.advance()

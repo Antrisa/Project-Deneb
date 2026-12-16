@@ -1,9 +1,10 @@
 extends SceneTree
-## Keep every source pixel on the screen even when the viewport is smaller
-## than the 768 x 432 design. With a renderer, sample the final viewport too.
+## The 256 px file has exactly 128 x 128 paint blocks per pose. Check the
+## full source rect, logical grid and final viewport at each window size.
 const Pad = preload("res://datapad/datapad.gd")
 const PORTRAIT = preload("res://art/portrait_ana.png")
-const CEL := 128
+const CEL := 256
+const GRID := CEL / 2
 
 
 func _initialize() -> void:
@@ -20,6 +21,14 @@ func run() -> void:
 	pad.hud_hidden = true
 	pad.talk = {"speaker": "Ana", "text": "Hello.", "portrait": "talk_portrait",
 			"frames": 7, "frame": 1, "shown": 6, "done": true}
+	assert(PORTRAIT.get_size() == Vector2(CEL * 7, CEL))
+	var strip := PORTRAIT.get_image()
+	for y in range(0, CEL, 2):
+		for x in range(0, 7 * CEL, 2):
+			var ink := strip.get_pixel(x, y)
+			if ink.a != 0:
+				assert(ink == strip.get_pixel(x + 1, y) and ink == strip.get_pixel(x, y + 1)
+						and ink == strip.get_pixel(x + 1, y + 1), "Split portrait block")
 	var samples := 0
 	var screens := [Vector2i(640, 360), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 	for screen in screens:
@@ -38,7 +47,7 @@ func run() -> void:
 				assert(cmd[6] == CEL and cmd[8] == CEL and cmd[9] == CEL)
 		var area: Rect2 = pad._layout * part
 		var scale := pad._talk_face_scale()
-		assert(area.size.is_equal_approx(Vector2.ONE * CEL * scale), "No shrinking after composition")
+		assert(area.size.is_equal_approx(Vector2.ONE * GRID * scale), "Keep every paint block")
 		assert(area.position.is_equal_approx(area.position.round()), "Align both axes to screen pixels")
 		assert(Rect2(Vector2.ZERO, Vector2(screen)).encloses(area))
 		if DisplayServer.get_name() != "headless":
@@ -46,9 +55,9 @@ func run() -> void:
 			var result := view.get_texture().get_image()
 			var src := PORTRAIT.get_image()
 			var start := Vector2i(area.position.round())
-			for y in CEL * scale:
-				for x in CEL * scale:
-					var pixel := src.get_pixel(CEL + x / scale, y / scale)
+			for y in GRID * scale:
+				for x in GRID * scale:
+					var pixel := src.get_pixel(CEL + 2 * (x / scale), 2 * (y / scale))
 					if pixel.a == 1.0:
 						assert(result.get_pixel(start.x + x, start.y + y).to_rgba32() == pixel.to_rgba32(),
 								"Portrait pixel changed at %s in %s" % [Vector2i(x, y), screen])

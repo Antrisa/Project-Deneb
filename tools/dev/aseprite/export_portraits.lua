@@ -4,17 +4,26 @@ local root = app.params.root or "."
 local source = root .. "/artwork/portraits"
 local art = app.params.out or root .. "/art"
 local special = {ana = "Chernog", maren = "Weekend", sara = "Solid"}
-local side, count = 128, 7
+local count = 7
 local alpha = app.pixelColor.rgbaA
 local output, ids = {}, {}
 
 local function check(frame, label)
+  local side = frame.height
   local bounds = frame:shrinkBounds()
   assert(bounds.height > 0 and bounds.y + bounds.height == side, label .. " must reach the lower edge")
   assert(bounds.x > 0 and bounds.y > 0 and bounds.x + bounds.width < side, label .. " is cropped")
   for pixel in frame:pixels() do
     local a = alpha(pixel())
-    assert(a == 0 or a == 255, label .. " has partial transparency at " .. pixel.x .. "," .. pixel.y)
+    if a ~= 0 and a ~= 255 then
+      error(label .. " has partial transparency at " .. pixel.x .. "," .. pixel.y)
+    end
+    if side == 256 and (pixel.x % 2 == 1 or pixel.y % 2 == 1) then
+      local top = frame:getPixel(pixel.x - pixel.x % 2, pixel.y - pixel.y % 2)
+      if top ~= pixel() then
+        error(label .. " splits a 2x2 pixel at " .. pixel.x .. "," .. pixel.y)
+      end
+    end
   end
 end
 
@@ -23,7 +32,8 @@ local function collect(id)
   ids[id] = true
   local filename = source .. "/" .. id .. ".aseprite"
   local doc = assert(app.open(filename), filename)
-  assert(doc.width == side and doc.height == side and doc.colorMode == ColorMode.RGB, filename)
+  local side = doc.height
+  assert((side == 128 or side == 256) and doc.width == side and doc.colorMode == ColorMode.RGB, filename)
   local file = "portrait_" .. id
   local sets = {Spring = file, Summer = "summer/" .. file, Winter = "winter/" .. file}
   if special[id] then sets[special[id]] = file .. "_" .. special[id]:lower() end
