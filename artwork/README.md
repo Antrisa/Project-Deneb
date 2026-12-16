@@ -4,7 +4,7 @@ Open these files in Aseprite at 100% or an integer zoom. Godot imports the PNGs 
 
 ## Dialogue portraits
 
-Open a [portrait document](portraits/) in Aseprite. The new portraits use a 256 × 256 canvas and a 2 × 2 pixel brush aligned to the grid. Earlier 128 × 128 sources also work. The filenames use the game IDs, including `tally` for Eshu. Identical cels on a layer are linked across expressions and outfits. Unlink a cel before changing it for just one frame.
+Open a [portrait document](portraits/) in Aseprite. The 36 speakers use 256 × 256 canvases with a 2 × 2 pixel brush aligned to the grid. The exporter can also open earlier 128 × 128 sources. The filenames use the game IDs, including `tally` for Eshu. Identical cels on a layer are linked across expressions and outfits. Unlink a cel before changing it for just one frame.
 
 Each outfit tag contains seven poses in dialogue order. Keep them in the order **neutral, happy, sad, surprised, love, angry, shocked**. The dialogue tag `[bashful]` selects the love pose. Keep the background transparent, the shoulders on the bottom edge and the top and sides clear. Paint with opaque colors. Every 2 × 2 block of a 256 px portrait should be a single color, even around highlights and transparent edges. This keeps the detail legible at a 128 px display size. The exporter checks the grid and writes the full 1792 × 256 strip.
 
@@ -26,7 +26,17 @@ godot --script res://tests/portrait_grid_test.gd
 python tests/coop/run_pair.py portraits --godot godot
 ```
 
-The exporter validates all selected documents before writing the 896 × 128 strips. The grid test checks placement at four sizes and compares rendered pixels when running with graphics enabled. Commit the edited documents and their exported PNGs together. The legacy 192-pixel installer and the automatic hole filler predate these sources. Transparent openings in spectacles, hair and appendages are intentional.
+The exporter validates all selected documents before writing the strips. The grid test checks placement at four sizes and compares rendered pixels when running with graphics enabled. Commit the edited documents and their exported PNGs together. The legacy 192-pixel installer and the automatic hole filler predate these sources. Transparent openings in spectacles, hair and appendages are intentional.
+
+### Checking the eyes
+
+Run this optional check from the project root. Omit `--script-param name=ana,kit` to check the full cast.
+
+```sh
+aseprite --batch --noinapp --script-param name=ana,kit --script tools/dev/aseprite/check_portrait_eyes.lua
+```
+
+Keep eyelids, pupils and highlights together on the **Expression** layer. Check the face with that layer hidden for any old eye pixels. The happy pose uses closed eyes. Each other pose has two 4 × 4 catchlights at the same height. The checker looks for obscured or stray highlights, shifts in gaze and changes in eye shape between outfits. It allows the skin tone to change in Sara’s solid form. Inspect each expression at 100% to catch details such as brows touching the hairline.
 
 ## Residents
 
