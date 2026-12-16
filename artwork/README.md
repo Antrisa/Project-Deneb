@@ -39,11 +39,22 @@ aseprite --batch --noinapp --script tools/dev/aseprite/check_portrait_eyes.lua
 python tests/coop/run_pair.py story_portraits --godot godot
 ```
 
-### Living crystals
+### Animated signals
 
-Open the [signals](portraits/signals/) in Aseprite. The six Custodians and the Kindler use light and floating shards for emotion. The seven tags are **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked**. Each holds eight frames. Keep the timing in sync with `SIGNAL_SECONDS` in `scripts/dialogue_box.gd`. Leave the sky opaque and use the same 2 × 2 brush as the residents.
+Open the [signals](portraits/signals/) in Aseprite. The six Custodians and the Kindler use light and floating shards for emotion. The other four signals appear in story scenes.
 
-The exporter places expressions across the sheet and time down it, producing one 1792 × 2048 PNG per signal. The journal takes the first neutral frame. Relics uses only **Crystal** and **Core** from that frame. Keep those layers inside the central 184 px of the canvas. The six transparent emblems live in `art/lunar/custodians/mark_<id>.png`. A speaking crystal keeps its existing on-map pedestal.
+| Speaker ID | Portrait | Where it appears |
+| --- | --- | --- |
+| `MotherDrone` | Silver shell with a pulsing core | Prologue after the crash |
+| `Elder` | Fading light in the ion storm | The Shepherd’s lullaby |
+| `YoungOne` | Green storm | The vision, including the first two unnamed lines |
+| `Temple` | High Temple seal | Tar’Besh’s six-heart transmission |
+
+Keep the `???` label on unnamed voices. Each speaker ID selects a different animation. The prologue art script no longer writes a portrait. Export `motherdrone` here when editing that scene.
+
+The seven tags are **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked**. Each holds eight frames. Keep the timing in sync with `SIGNAL_SECONDS` in `scripts/dialogue_box.gd`. Leave the background opaque and use the same 2 × 2 brush as the residents.
+
+The exporter places expressions across the sheet and time down it, producing one 1792 × 2048 PNG per signal. The journal takes the first neutral frame. For the six Custodians, Relics uses only **Crystal** and **Core** from that frame. Keep those layers inside the central 184 px of the canvas. The six transparent emblems live in `art/lunar/custodians/mark_<id>.png`. A speaking crystal keeps its existing on-map pedestal.
 
 ```sh
 aseprite --batch --noinapp --script-param name=sovereign,kindler --script tools/dev/aseprite/export_portraits.lua

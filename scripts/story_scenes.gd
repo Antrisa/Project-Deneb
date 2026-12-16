@@ -7,8 +7,8 @@ extends RefCounted
 # A scene can open on a picture instead of the map: "board" is the picture shown as the scene fades in, and
 # "board_setup" the sprites already on it.
 #
-# Off-station voices: "Ivan" (his portrait), "MotherDrone" (art/portrait_motherdrone.png), and narration with a
-# name and no face (["say", "", lines, "Ship computer"]).
+# Select the portrait with the speaker ID. The final label can conceal a voice’s identity.
+# An empty speaker keeps narration and status messages text-only.
 #
 # The lines are Claude's, from Zachary's prologue script (docs/story/PROLOGUE_SCRIPT.md, scenes 1-3) and his plan
 # of 24 Nov: the Mother-Drone "beams part of itself into your mind allowing you to talk with other alien artifacts".
@@ -237,9 +237,9 @@ const SCENES := {
 			["say_timed", "", ["A deep hum rises through what's left of your hull, like a struck crystal. Gold light runs through its veins,", "and the crystals catch it."], "", [8.05, 2.92]],
 			["score_wait", 115.26],
 			["wsprite", "drone", "res://art/prologue/mother_drone_pulse.png", 24, 8, {"frames": 6, "fps": 8}],
-			["say_timed", "MotherDrone", ["...Signal... faint... Core reserves at 0.04 percent...", "...An organic mind. Close."], "???", [4.67, 2.92]],
+			["say_timed", "MotherDrone", ["[sad] ...Signal... faint... Core reserves at 0.04 percent...", "[surprised] ...An organic mind. Close."], "???", [4.67, 2.92]],
 			["score_wait", 123.04],
-			["say_timed", "MotherDrone", ["...You fell through the roof of the world... and did not break. Good.", "...Long before your sun had a name, we were sown here. Seeds... left to wake when the small worlds needed tending.", "...The makers went on. Not gone. Further. Larger. Your words for them are... storms. And stars."], "???", [5.61, 8.43, 7.24]],
+			["say_timed", "MotherDrone", ["[happy] ...You fell through the roof of the world... and did not break. Good.", "...Long before your sun had a name, we were sown here. Seeds... left to wake when the small worlds needed tending.", "...The makers went on. Not gone. Further. Larger. Your words for them are... storms. And stars."], "???", [5.61, 8.43, 7.24]],
 			["sfx", "beam_charge"],
 			["wsprite", "beam", "res://art/prologue/crash_beam.png", 11, 9, {"frames": 4, "fps": 10, "alpha": 0.0}],
 			["wfade", "beam", 0.85, 0.8, "nowait"],
@@ -249,7 +249,7 @@ const SCENES := {
 			["bsprite", "glyphs", "res://art/prologue/glyphs.png", 0, 0, {"frames": 12, "fps": 9, "alpha": 0.0}],
 			["bfade", "glyphs", 1.0, 0.8, "nowait"],
 			["say_timed", "", ["The light pours into you. Star-glyphs wheel through your sight: strange, musical, and warm."], "", [6.99]],
-			["say_timed", "MotherDrone", ["...Too late for me. Not for you.", "...A little of me goes with you. The others are waiting. You will hear them, and they will hear you..."], "???", [3.3, 7.67]],
+			["say_timed", "MotherDrone", ["[sad] ...Too late for me. Not for you.", "[love] ...A little of me goes with you. The others are waiting. You will hear them, and they will hear you..."], "???", [3.3, 7.67]],
 			["say_timed", "MotherDrone", ["...They are Custodians. Broken tools, waiting for hands."], "???", [4.8]],
 			["score_wait", 172.45],
 			["bsprite", "glyphs", "res://art/prologue/glyph_fold.png", 0, 0, {"frames": 8, "fps": 10, "loop": false}],
@@ -259,7 +259,7 @@ const SCENES := {
 			["bfade", "mark", 1.0, 0.4, "nowait"],
 			["say_timed", "MotherDrone", ["...Three sleep close, behind glass. Others in the stone, in the storm, on a world that never sees its night..."], "???", [8.18]],
 			["bfade", "mark", 0.0, 1.6, "nowait"],
-			["say_timed", "MotherDrone", ["...Remember... the song...", "...Tend the small... worlds..."], "???", [2.92, 3.17]],
+			["say_timed", "MotherDrone", ["[love] ...Remember... the song...", "[sad] ...Tend the small... worlds..."], "???", [2.92, 3.17]],
 			["score_wait", 191.21],
 			["sfx", "power_down"],
 			["wfade", "beam", 0.0, 1.2, "nowait"],
@@ -566,7 +566,7 @@ const SCENES := {
 			["shake", 1.6, 1.0],
 			["say", "", ["A sound that isn't a sound fills the ship. It's the hum from the cavern where you crashed,",
 				"but slower, and lower, and kind."]],
-			["say", "", ["...small one... thank you... it was so long... so long..."], "???"],
+			["say", "Elder", ["[sad] ...small one... thank you... it was so long... so long..."], "???"],
 			["flash", "fff3d6", 2.0],
 			["shake", 1.0, 2.0],
 			["fade", 1.0, 1.0],
@@ -834,27 +834,27 @@ const SCENES := {
 			["shake", 0.6, 1.4],
 			["flash", "8cc94a", 1.2],
 			["say", "", ["The storm folds in on itself. The lightning stops in mid-stroke, as if something has noticed it for the first time."]],
-			["say", "", ["...Loud. Everything is so loud.", "What is this? What am I?"], "???"],
+			["say", "YoungOne", ["[shocked] ...Loud. Everything is so loud.", "[surprised] What is this? What am I?"], "???"],
 			["emote", "player", "surprise"],
 			["say", "Sovereign", ["Gently, little one. Breathe. You are awake, that is all. It frightens everyone the first time."], "The Sovereign of Hydro-Flora"],
-			["say", "", ["Awake. ...Mother? Mother is here. Mother is close."], "???"],
+			["say", "YoungOne", ["[surprised] Awake. ...Mother? Mother is here. Mother is close."], "???"],
 			["say", "Harbinger", ["[sad] Oh dear. It can feel her in you, Archivist. The piece of herself she gave you when she fell."], "The Harbinger"],
-			["say", "", ["Not Mother. Small. Warm.", "...But she is in you."], "The young one"],
+			["say", "YoungOne", ["Not Mother. Small. Warm.", "[love] ...But she is in you."], "The young one"],
 			["choose", [
 				{"text": "\"She gave me part of herself. I think it was so I'd find you.\"", "steps": [
 					["flag", "field_find"],
-					["say", "", ["Find me. ...You came. You and the six. Every day you came, and the stone got whole."], "The young one"]]},
+					["say", "YoungOne", ["[surprised] Find me. ...You came. You and the six. Every day you came, and the stone got whole."], "The young one"]]},
 				{"text": "\"I'm sorry. She fell before she could get here.\"", "steps": [
 					["flag", "field_truth"],
-					["say", "", ["[sad] Fell. The dark place, under the stone. I sang to her. She did not sing back."], "The young one"],
+					["say", "YoungOne", ["[sad] Fell. The dark place, under the stone. I sang to her. She did not sing back."], "The young one"],
 					["say", "Warden", ["[sad] No. But she heard you, I promise. Hearing you is what she held on for."], "The Warden of Solsetra"]]},
 				{"text": "\"Hello. I'm {name}.\"", "steps": [
 					["flag", "field_name"],
-					["say", "", ["{name}. ...{name}. A small sound. I will keep it."], "The young one"]]},
+					["say", "YoungOne", ["[happy] {name}. ...{name}. A small sound. I will keep it."], "The young one"]]},
 			]],
 			["shake", 0.4, 1.0],
 			["say", "Shepherd", ["Now. You're thrashing, sweetheart. Every flash of yours is a fist against the sky."], "The Shepherd of Storms"],
-			["say", "", ["I do not know how to stop."], "The young one"],
+			["say", "YoungOne", ["[shocked] I do not know how to stop."], "The young one"],
 			# The six lessons take their wording from the player’s field book.
 			["if", {"seen": "translation_shepherd"}, [
 					["bsprite", "shepherd", "res://art/story/sign_shepherd.png", 24, 161, {"frames": 12, "fps": 5, "add": true, "alpha": 0.0}],
@@ -952,16 +952,16 @@ const SCENES := {
 					["wait", 0.65]
 				]],
 			["if", {"flag": "field_translated"}, [
-					["say", "", ["I know that light. I tried to write it down too."], "The young one"],
-					["say", "", ["Hold the light. I can try."], "The young one"]
+					["say", "YoungOne", ["[love] I know that light. I tried to write it down too."], "The young one"],
+					["say", "YoungOne", ["Hold the light. I can try."], "The young one"]
 				],
-				[["say", "", ["Hold the light. Strength where it holds. Say sorry. Learn their lights. Slowly. Tend. ...I will try."], "The young one"]]],
+				[["say", "YoungOne", ["Hold the light. Strength where it holds. Say sorry. Learn their lights. Slowly. Tend. ...I will try."], "The young one"]]],
 			["fade", 1.0, 0.8],
 			["board", "res://art/story/young_starborn_calm.png"],
 			["fade", 0.0, 1.6],
 			["say", "", ["The lightning sinks back into the cloud. For the first time since you crashed, the storm is quiet."]],
 			["say", "Sovereign", ["There. Do you feel it? That is what calm is."], "The Sovereign of Hydro-Flora"],
-			["say", "", ["[happy] Quiet. ...I like quiet."], "The young one"],
+			["say", "YoungOne", ["[happy] Quiet. ...I like quiet."], "The young one"],
 			["say", "Tar'Besh", ["[shocked] It spoke. A Sky-Weaver's child, and it spoke to us.", "Someone write this down. No, I'll write it down. I am writing it down."]],
 			["say", "Sara", ["Every sensor on my station just went quiet at once. Not off. Just... quiet.",
 				"[happy] Is this what you've been hearing all along, {name}?"], "S.A.R.A."],

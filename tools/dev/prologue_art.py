@@ -21,7 +21,8 @@ drawn by tools/dev/crash_site_art.py). This draws what goes over the picture pan
   streak.png            your ship burning in, 4 frames;  impact.png: flash, fireball, thrown rock and dust, 10 frames
   bolt_green.png, bolt_teal.png, chip.png (a tumbling scrap of hull),
   rock_fg_a.png, rock_fg_b.png (near asteroids drifting past, in the backdrop's own colours), jump_streaks.png
-and art/portrait_motherdrone.png. Run: python3 tools/dev/prologue_art.py [--preview]
+The Mother-Drone portrait is exported from artwork/portraits/signals/motherdrone.aseprite.
+Run: python3 tools/dev/prologue_art.py [--preview]
 """
 import math
 import os
@@ -558,49 +559,6 @@ def impact_frames():
     return strip(frames)
 
 
-def portrait():
-    """The Mother-Drone in the talk box (128 x 128): its lens close up, veins burning out from it."""
-    cv = Canvas(128, 128, fill=C("violet", 0))
-    yy, xx = np.mgrid[0:128, 0:128].astype(float)
-    shell = (xx - 64) ** 2 / 70 ** 2 + (yy - 70) ** 2 / 58 ** 2 <= 1
-    nz = np.sqrt(np.clip(1 - (xx - 64) ** 2 / 70 ** 2 - (yy - 70) ** 2 / 58 ** 2, 0, 1))
-    lum = -(xx - 64) / 70 * .45 - (yy - 70) / 58 * .6 + nz * .6
-    tones = [C("rock", 0), C("rock", 1), C("rock", 2), C("rock", 3), C("rock", 4), C("cream", 4)]
-    idx = np.digitize(lum, [.12, .3, .48, .66, .86])
-    for k, t in enumerate(tones):
-        cv.paint(shell & (idx == k), t)
-    cv.paint(shell & ((yy - 70) / 58 > .55) & (idx <= 2), C("violet", 1))
-    rnd = random.Random(21)
-    vm = np.zeros((128, 128), bool)
-    for k in range(7):
-        a = -2.6 + k * .62 + rnd.uniform(-.1, .1)
-        pts = []
-        r = 30
-        for _ in range(8):
-            a += rnd.uniform(-.25, .25)
-            pts.append((64 + math.cos(a) * r, 66 + math.sin(a) * r * .85))
-            r += 8
-        vm |= lines(pts, 2, 128, 128)
-    vm &= binary_erosion(shell, iterations=2)
-    cv.paint(sh(vm, 1, 1) & shell & ~vm, C("violet", 2))
-    cv.paint(vm, C("brass", 3))
-    cv.paint(edge(shell), C("rock", 0))
-    rim = disc(64, 66, 28, 128, 128)
-    cv.paint(rim, C("rock", 2))
-    cv.paint(rim & ~sh(rim, 4, 4), C("rock", 4))
-    cv.paint(rim & ~sh(rim, -3, -3), C("rock", 1))
-    cv.paint(edge(rim), C("rock", 0))
-    inner = disc(64, 66, 21, 128, 128)
-    cv.paint(inner, C("glow", 2))
-    cv.paint(disc(62, 64, 15, 128, 128), C("glow", 3))
-    cv.paint(disc(62, 64, 7, 128, 128), C("glow", 4))
-    cv.paint(inner & ~disc(64, 66, 18, 128, 128), C("violet", 3))
-    cv.paint(edge(inner), C("rock", 0))
-    cv.paint(disc(54, 56, 3, 128, 128), C("cream", 4))
-    despeckle(cv, shell & ~rim, passes=2)
-    return cv
-
-
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(ROOT, "art", "hand_edited.txt"), encoding="utf8") as stream:
@@ -627,10 +585,7 @@ def main():
         p = os.path.join(OUT_DIR, old + ".png")
         if os.path.exists(p):
             os.remove(p)
-    p = portrait()
-    check(p, "portrait")
-    p.save(os.path.join(ROOT, "art", "portrait_motherdrone.png"))
-    print("wrote", ", ".join(out), "and portrait_motherdrone")
+    print("wrote", ", ".join(out))
 
 
 if __name__ == "__main__":

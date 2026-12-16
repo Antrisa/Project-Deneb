@@ -96,8 +96,9 @@ AMBIENT = {"", "none"} | {p.stem for p in (ROOT / 'audio').glob('amb_*.*')}
 # Non-residents can speak under a title while the first argument selects their portrait.
 VISITORS = {"Hale", "Keshval", "Dacre", "Inspector", "Venn", "Pell", "Tam",
             "Lieutenant", "Loyalist", "Traveller", "Wayfarer"}
-VOICES = VISITORS | {"Sensors", "Sara", "Ivan", "MotherDrone", "Chancellor", "Sovereign", "Forgemaster",
-                     "Harbinger", "Shepherd", "Warden"}
+SIGNALS = {"MotherDrone", "YoungOne", "Elder", "Temple", "Chancellor", "Sovereign", "Forgemaster",
+           "Harbinger", "Shepherd", "Warden", "Kindler"}
+VOICES = VISITORS | SIGNALS | {"Sensors", "Sara", "Ivan"}
 FX = {"bees", "fireflies", "steam", "heartbeats", "spray", "bubbles"}   # scripts/scene_fx.gd
 SARA_CLIPS = set(re.findall(r'"name": "(\w+)"', (ROOT / 'sara/animations_data.gd').read_text()))
 SPECIAL = {"Sara"}   # S.A.R.A.: a hologram on her pads (MapData.PEOPLE), not a walking resident
@@ -554,9 +555,9 @@ for fid, f in FEST['FESTIVALS'].items():
         for what, xy in marks:
             if tuple(xy) in prop_tiles: bad(f.get(key), "%s is on the festival's %s" % (what, prop_tiles[tuple(xy)]))
 
-for name in sorted(VISITORS):
+for name in sorted(VISITORS | SIGNALS):
     if not (ROOT / 'art' / ('portrait_%s.png' % name.lower())).is_file():
-        bad("visitors", "Missing portrait for %s" % name)
+        bad("portraits", "Missing portrait for %s" % name)
 
 # The Custodians (scripts/custodian_data.gd, 24 Nov): every bundle item is an item, every voice has a portrait,
 # every fix is one main.gd knows, and the order lists them all.

@@ -46,6 +46,55 @@ func check_frames(id: String, voice: String) -> void:
 				id + " journal neutral frame")
 
 
+func collect_lines(value: Variant, lines: Array) -> void:
+	if value is Array:
+		if not value.is_empty() and value[0] is String and value[0] in ["say", "say_timed"]:
+			lines.append(value)
+		else:
+			for item in value:
+				collect_lines(item, lines)
+	elif value is Dictionary and value.has("steps"):
+		collect_lines(value.steps, lines)
+
+
+func story_signals() -> void:
+	var scene = world.cutscene
+	var box = world.dialogue
+	var labels := {
+		"MotherDrone": ["???"], "YoungOne": ["???", "The young one"],
+		"Temple": ["The High Temple"], "Elder": ["???"],
+	}
+	var order: Array = labels.keys()
+	if not host:
+		order.reverse()
+	for voice in order:
+		check_frames(voice.to_lower(), voice)
+	# Check the actual labels independently of the image IDs. Several voices share "???".
+	var counts := {}
+	for id in ["tarbesh_6", "storm_ends", "the_vision", "prologue"]:
+		var speeches := []
+		collect_lines(scene.scene_def(id).steps, speeches)
+		for step in speeches:
+			if not labels.has(step[1]):
+				continue
+			var voice: String = step[1]
+			var label: String = step[3]
+			check(label in labels[voice], voice + " display name")
+			counts[voice] = counts.get(voice, 0) + 1
+			# Check the original lines without waiting for the whole prologue score.
+			scene._step(["say", voice, step[2], label])
+			for line in step[2]:
+				var cmd := face()
+				var tex: Texture2D = box._portrait_tex
+				check(box.active and box._speaker_name == label and tex != null and
+						tex.resource_path.ends_with("portrait_" + voice.to_lower() + ".png") and
+						box._portrait_rows == 8 and not cmd.is_empty() and cmd[6] == SIDE * box._emote,
+						id + " " + voice + " " + label)
+				box.turn_line()
+	check(counts == {"MotherDrone": 6, "YoungOne": 11, "Temple": 1, "Elder": 1}, "all story signals including alternate answers")
+	await barrier("Vision")
+
+
 func run():
 	await connect_both()
 	world.custodians_found.assign(Data.ORDER)
@@ -83,6 +132,7 @@ func run():
 			"Kindler has a portrait without becoming a seventh bundle")
 	box._close()
 	check_frames("kindler", "Kindler")
+	await story_signals()
 	world._say("Ana", ["[happy] Hello."])
 	var still := face()
 	box._process(.6)
