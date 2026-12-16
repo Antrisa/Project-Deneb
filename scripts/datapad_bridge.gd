@@ -10,6 +10,7 @@ extends Node
 # sits on its own CanvasLayer at scale 1 rather than on the old 2x UI layer.
 
 const PAD_SCENE := "res://datapad/datapad.tscn"
+const DialogueBox = preload("res://scripts/dialogue_box.gd")
 const ItemData = preload("res://scripts/item_data.gd")
 const ShopData = preload("res://scripts/shop_data.gd")
 const CODEX_ICON := 414                  # art/items.png slot of the lore codex (no item uses it)
@@ -726,7 +727,7 @@ func _small_portrait(strip: Texture2D) -> Texture2D:
 		return null
 	if img.is_compressed() and img.decompress() != OK:
 		return null
-	var side := img.get_height()
+	var side := DialogueBox.portrait_side(strip)
 	return ImageTexture.create_from_image(img.get_region(Rect2i(0, 0, side, side)))
 
 
@@ -736,7 +737,7 @@ func _sync_relics() -> void:
 	if relics != _sent.get("relics") or shared != pad.shared_bundles:
 		_sent["relics"] = relics
 		for c in relics:
-			_crystal_face(str(c.get("id", "")), str(c.get("voice", "")))
+			_crystal_face(str(c.get("id", "")))
 		pad.set_relics(relics, shared)
 
 
@@ -1204,20 +1205,13 @@ func _on_quit(desktop: bool) -> void:
 	world.link.end_session(desktop)
 
 
-# The Reliquary's crystals (30 Nov): each Custodian's portrait cut to the crystal itself (art/portrait_<voice>.png is
-# 128 x 128 with a round backdrop; the crystal stands in its middle, x 28-100, y 14-114).
-func _crystal_face(cid: String, voice: String) -> void:
+# Relics uses transparent emblems from the two central Aseprite layers.
+# Opening the list should never load all six animated portraits.
+func _crystal_face(cid: String) -> void:
 	var key := "crystal_" + cid
 	if cid == "" or pad.extra_textures.has(key):
 		return
 	pad.custodian_total = CustodianDataRef.ORDER.size()
-	var path := "res://art/portrait_%s.png" % voice.to_lower()
-	if not ResourceLoader.exists(path):
-		return
-	var img: Image = (load(path) as Texture2D).get_image()
-	if img == null:
-		return
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	pad.extra_textures[key] = ImageTexture.create_from_image(img.get_region(Rect2i(28, 14, 72, 100)))
+	var path := "res://art/lunar/custodians/mark_%s.png" % cid
+	if ResourceLoader.exists(path):
+		pad.extra_textures[key] = load(path)

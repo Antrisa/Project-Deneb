@@ -19,6 +19,12 @@ extends CanvasLayer
 const EMOTES := ["neutral", "happy", "sad", "surprised", "love", "angry", "shocked"]
 const EMOTE_ALIASES := {"bashful": 4}
 
+# A signal has the same expression columns as a resident. Its eight rows loop
+# vertically, with one speed per mood (tools/dev/aseprite/export_portraits.lua).
+const SIGNAL_SIDE := 256
+const SIGNAL_PHASES := 8
+const SIGNAL_SECONDS := [0.20, 0.16, 0.27, 0.15, 0.22, 0.13, 0.14]
+
 const NineFrame = preload("res://scripts/nine_frame.gd")
 const PAD_SCENE := "res://datapad/datapad.tscn"
 
@@ -48,6 +54,9 @@ var _current := ""            # the line being shown, without its expression tag
 var _speaker_name := ""
 var _emote := 0
 var _portrait_tex: Texture2D = null
+var _portrait_rows := 1
+var _portrait_row := 0
+var _portrait_clock := 0.0
 var _pad = null               # the datapad that draws the box
 var _pushed := {}
 
@@ -59,6 +68,12 @@ var _choice: Label
 var _portrait: Sprite2D        # the speaker's face; the art file holds six or seven square expressions side by side
 var _portrait_back: ColorRect
 var _portrait_frame: Control
+
+
+static func portrait_side(pic: Texture2D) -> int:
+	if pic.get_width() == SIGNAL_SIDE * EMOTES.size() and pic.get_height() == SIGNAL_SIDE * SIGNAL_PHASES:
+		return SIGNAL_SIDE
+	return maxi(1, pic.get_height())
 
 
 func _takes(sound_name: String) -> Array:
@@ -138,6 +153,10 @@ func _begin(speaker: String, lines: Array, portrait: Texture2D) -> void:
 	_lines = lines
 	_index = 0
 	_speaker_name = speaker
+	if _portrait_tex != portrait:
+		_portrait_clock = 0.0
+		_portrait_row = 0
+		_portrait_rows = 1 if portrait == null else maxi(1, portrait.get_height() / portrait_side(portrait))
 	_portrait_tex = portrait
 	active = true
 	if _pad == null:
@@ -312,7 +331,10 @@ func _talk_state() -> Dictionary:
 	if _portrait_tex != null:
 		_pad.extra_textures["talk_portrait"] = _portrait_tex
 		d["portrait"] = "talk_portrait"
-		var frames: int = maxi(1, _portrait_tex.get_width() / maxi(1, _portrait_tex.get_height()))
+		var frames: int = maxi(1, _portrait_tex.get_width() / portrait_side(_portrait_tex))
+		if _portrait_rows > 1:
+			d["rows"] = _portrait_rows
+			d["row"] = _portrait_row
 		d["frames"] = frames
 		d["frame"] = _emote if _emote < frames else 0
 	return d
@@ -337,6 +359,18 @@ func _push_text_only() -> void:
 func _process(delta: float) -> void:
 	if not active:
 		return
+	# This clock is local to the box. It keeps running through questions and
+	# cutscene pauses, independent of the shared game day or typing sounds.
+	var moved := false
+	if _portrait_rows > 1:
+		var speed: float = SIGNAL_SECONDS[_emote]
+		_portrait_clock += delta
+		if _portrait_clock >= speed:
+			_portrait_row = (_portrait_row + int(_portrait_clock / speed)) % _portrait_rows
+			_portrait_clock = fmod(_portrait_clock, speed)
+			moved = true
+			if _pad == null:
+				_old_pose()
 	if int(_shown) < _current.length():
 		_shown = minf(_shown + delta * 45.0, float(_current.length()))
 		_typing_ticks()
@@ -344,6 +378,8 @@ func _process(delta: float) -> void:
 			_push()
 		else:
 			_text.visible_characters = int(_shown)
+	elif moved and _pad != null:
+		_push()
 	elif _pad == null:
 		_text.visible_characters = -1
 		_choice.visible = _choosing()
@@ -472,9 +508,11 @@ func _old_start(speaker: String, portrait: Texture2D) -> void:
 	if portrait != null:
 		left = 74.0
 		_portrait.texture = portrait
-		_portrait.hframes = maxi(1, portrait.get_width() / maxi(1, portrait.get_height()))
+		var side := portrait_side(portrait)
+		_portrait.hframes = maxi(1, portrait.get_width() / side)
+		_portrait.vframes = _portrait_rows
 		_portrait.frame = 0
-		var fit: float = 64.0 / portrait.get_height()
+		var fit: float = 64.0 / side
 		_portrait.scale = Vector2(fit, fit)
 	_portrait.visible = portrait != null
 	_portrait_back.visible = portrait != null
@@ -488,9 +526,13 @@ func _old_start(speaker: String, portrait: Texture2D) -> void:
 	visible = true
 
 
-func _old_show_line() -> void:
+func _old_pose() -> void:
 	if _portrait.visible:
-		_portrait.frame = _emote if _emote < _portrait.hframes else 0
+		_portrait.frame = _portrait_row * _portrait.hframes + (_emote if _emote < _portrait.hframes else 0)
+
+
+func _old_show_line() -> void:
+	_old_pose()
 	_text.text = _current
 	_text.visible_characters = 0
 	_old_choice_text()

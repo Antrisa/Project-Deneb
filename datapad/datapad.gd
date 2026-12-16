@@ -1932,10 +1932,13 @@ func _talk() -> void:
 			var frames: int = maxi(1, int(talk.get("frames", 1)))
 			var fw: float = float(pic.get_width()) / frames
 			var frame: int = clampi(int(talk.get("frame", 0)), 0, frames - 1)
+			var rows := maxi(1, int(talk.get("rows", 1)))
+			var fh := float(pic.get_height()) / rows
+			var row := clampi(int(talk.get("row", 0)), 0, rows - 1)
 			var side := _talk_face_size()
 			var px := _on_screen_grid(x + 14 + (box - side) / 2.0, _bounds.position.x)
 			var py := _on_screen_grid(y + 14 + (box - side) / 2.0, _bounds.position.y)
-			commands.append(["g", portrait, px, py, side, side, frame * fw, 0, fw, pic.get_height(), "#ffffff"])
+			commands.append(["g", portrait, px, py, side, side, frame * fw, row * fh, fw, fh, "#ffffff"])
 		tx = x + box + 26
 	var speaker := str(talk.get("speaker", ""))
 	if speaker != "":

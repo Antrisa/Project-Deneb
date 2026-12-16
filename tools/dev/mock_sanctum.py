@@ -150,7 +150,10 @@ def main():
     bx0, by0, bx1, by1 = 150, 470, 1130, 700              # the talk box, where the datapad draws it
     d.rectangle((bx0, by0, bx1, by1), fill=(244, 242, 235, 250), outline=(176, 106, 70, 255), width=5)
     d.rectangle((bx0 + 22, by0 + 22, bx0 + 208, by1 - 22), fill=(44, 31, 74, 255), outline=(176, 106, 70, 255), width=3)
-    face = Image.open(os.path.join(ROOT, "art", "portrait_sovereign.png")).convert("RGBA").resize((180, 180), Image.NEAREST)
+    face = Image.open(os.path.join(ROOT, "art", "portrait_sovereign.png")).convert("RGBA")
+    if face.size == (1792, 2048):
+        face = face.crop((0, 0, 256, 256))
+    face = face.resize((180, 180), Image.NEAREST)
     view.alpha_composite(face, (bx0 + 25, by0 + 25))
     d.text((bx0 + 232, by0 + 26), "The Sovereign of Hydro-Flora", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 26), fill=(158, 82, 48, 255))
     d.text((bx0 + 232, by0 + 70), "We felt her go quiet, down in the dark. And then we felt you.", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 22), fill=(48, 44, 44, 255))

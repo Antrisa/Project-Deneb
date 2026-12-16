@@ -4,7 +4,7 @@ Open these files in Aseprite at 100% or an integer zoom. Godot imports the PNGs 
 
 ## Dialogue portraits
 
-Open a [portrait document](portraits/) in Aseprite. The 36 speakers use 256 × 256 canvases with a 2 × 2 pixel brush aligned to the grid. The exporter can also open earlier 128 × 128 sources. The filenames use the game IDs, including `tally` for Eshu. Identical cels on a layer are linked across expressions and outfits. Unlink a cel before changing it for just one frame.
+Open a [portrait document](portraits/) in Aseprite. The 36 seasonal speakers use 256 × 256 canvases with a 2 × 2 pixel brush aligned to the grid. The exporter can also open earlier 128 × 128 sources. The filenames use the game IDs, including `tally` for Eshu. Identical cels on a layer are linked across expressions and outfits. Unlink a cel before changing it for just one frame.
 
 Each outfit tag contains seven poses in dialogue order. Keep them in the order **neutral, happy, sad, surprised, love, angry, shocked**. The dialogue tag `[bashful]` selects the love pose. Keep the background transparent, the shoulders on the bottom edge and the top and sides clear. Paint with opaque colors. Every 2 × 2 block of a 256 px portrait should be a single color, even around highlights and transparent edges. This keeps the detail legible at a 128 px display size. The exporter checks the grid and writes the full 1792 × 256 strip.
 
@@ -27,6 +27,18 @@ python tests/coop/run_pair.py portraits --godot godot
 ```
 
 The exporter validates all selected documents before writing the strips. The grid test checks placement at four sizes and compares rendered pixels when running with graphics enabled. Commit the edited documents and their exported PNGs together. The legacy 192-pixel installer and the automatic hole filler predate these sources. Transparent openings in spectacles, hair and appendages are intentional.
+
+### Living crystals
+
+Open the [signals](portraits/signals/) in Aseprite. The six Custodians and the Kindler use light and floating shards for emotion. The seven tags are **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked**. Each holds eight frames. Keep the timing in sync with `SIGNAL_SECONDS` in `scripts/dialogue_box.gd`. Leave the sky opaque and use the same 2 × 2 brush as the residents.
+
+The exporter places expressions across the sheet and time down it, producing one 1792 × 2048 PNG per signal. The journal takes the first neutral frame. Relics uses only **Crystal** and **Core** from that frame. Keep those layers inside the central 184 px of the canvas. The six transparent emblems live in `art/lunar/custodians/mark_<id>.png`. A speaking crystal keeps its existing on-map pedestal.
+
+```sh
+aseprite --batch --noinapp --script-param name=sovereign,kindler --script tools/dev/aseprite/export_portraits.lua
+godot --headless --import
+python tests/coop/run_pair.py crystal_portraits --godot godot
+```
 
 ### Checking the eyes
 

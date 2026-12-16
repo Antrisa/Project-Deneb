@@ -406,19 +406,19 @@ const SCENES := {
 			["say", "Chancellor", ["Their own name wouldn't fit in your ears, dear. We have to make everything smaller for you. No offence meant."], "The Chancellor of Hearths"],
 			["say", "Forgemaster", ["They made us vessels: some of what they knew, and a little of what they could do.",
 				"Each of us was shaped to mend one kind of thing."], "The Forgemaster of Keels"],
-			["say", "Sovereign", ["Then they went on, as they do. We stayed. We have waited a long time for hands."], "The Sovereign of Hydro-Flora"],
+			["say", "Sovereign", ["[sad] Then they went on, as they do. We stayed. We have waited a long time for hands."], "The Sovereign of Hydro-Flora"],
 			["choose", [
 				{"text": "\"Mend what?\"", "steps": [
 					["say", "Forgemaster", ["This station. It's held together with rust and hope."], "The Forgemaster of Keels"]]},
 				{"text": "\"Why me?\"", "steps": [
 					["say", "Sovereign", ["Because you can hear us. No one else can."], "The Sovereign of Hydro-Flora"]]},
 				{"text": "\"Who's the Mother?\"", "steps": [
-					["say", "Sovereign", ["The one who found you in the dark. She gave you a little of her voice. Keep it safe."], "The Sovereign of Hydro-Flora"]]},
+					["say", "Sovereign", ["[love] The one who found you in the dark. She gave you a little of her voice. Keep it safe."], "The Sovereign of Hydro-Flora"]]},
 			]],
 			["say", "Chancellor", ["[happy] So here is the arrangement. Bring us the makings, and our nano-fluid will weave this place back into shape.",
 				"Rooms and hearths are mine: places to sleep, eat and gather."], "The Chancellor of Hearths"],
 			["say", "Sovereign", ["Green and growing things are mine: the soil, the water, the domes."], "The Sovereign of Hydro-Flora"],
-			["say", "Forgemaster", ["Hulls and keels are mine. Your bay. Your ship, what's left of her."], "The Forgemaster of Keels"],
+			["say", "Forgemaster", ["[happy] Hulls and keels are mine. Your bay. Your ship, what's left of her."], "The Forgemaster of Keels"],
 			["say", "Sovereign", ["There are others of us, scattered. One sleeps in the deep rock. One sings in the storms between the stars.",
 				"We will tell you when we feel them."], "The Sovereign of Hydro-Flora"],
 			["show", "Tar'Besh"],
@@ -467,7 +467,7 @@ const SCENES := {
 			["shake", 0.6, 1.0],
 			["emote", "player", "surprise"],
 			["say", "", ["A crystal juts from the cavern wall, the colour of embers. The mark at the edge of your sight flares hot."]],
-			["say", "Harbinger", ["Ah! Hello! Please don't be alarmed. The others said someone could hear us now. I didn't believe them."], "???"],
+			["say", "Harbinger", ["[surprised] Ah! Hello! Please don't be alarmed. The others said someone could hear us now. I didn't believe them."], "???"],
 			["emote", "player", "question"],
 			["say", "Harbinger", ["I'm the Harbinger. Of Destruction, technically. It's only a title.",
 				"I have never destroyed anything I didn't mean to. Well. Hardly anything."], "The Harbinger"],
@@ -494,7 +494,7 @@ const SCENES := {
 			["say", "Harbinger", ["Ready? I'll count down from three. Three..."], "The Harbinger"],
 			["sfx", "custodian_call", 0.8409],
 			["shake", 1.0, 1.0],
-			["say", "Harbinger", ["...Actually, from now."], "The Harbinger"],
+			["say", "Harbinger", ["[happy] ...Actually, from now."], "The Harbinger"],
 			["emote", "player", "surprise"],
 			["sfx", "sh_explode"],
 			["flash", "ffc070", 1.2],
@@ -534,7 +534,7 @@ const SCENES := {
 				"I am the Shepherd. This storm is not weather, little one. It is one of the Starborn."], "The Shepherd of Storms"],
 			["flash", "b085e6", 0.8],
 			["shake", 0.6, 1.5],
-			["say", "Shepherd", ["She is very old. When one of them dies it takes a long time, and it hurts, and the hurting is a storm.",
+			["say", "Shepherd", ["[sad] She is very old. When one of them dies it takes a long time, and it hurts, and the hurting is a storm.",
 				"She has been dying here for a hundred of your years. They left me to tend her."], "The Shepherd of Storms"],
 			["choose", [
 				{"text": "\"Can she be saved?\"", "steps": [
@@ -542,7 +542,7 @@ const SCENES := {
 				{"text": "\"What do you need?\"", "steps": [
 					["say", "Shepherd", ["Straight to it. I like that. The Forgemaster would like you."], "The Shepherd of Storms"]]},
 				{"text": "\"I'm sorry.\"", "steps": [
-					["say", "Shepherd", ["So am I. Thank you for saying so. Not many have."], "The Shepherd of Storms"]]},
+					["say", "Shepherd", ["[love] So am I. Thank you for saying so. Not many have."], "The Shepherd of Storms"]]},
 			]],
 			["say", "Shepherd", ["I can sing her to sleep, but I can't build the song alone. I need hands, and metal, and a lattice to carry it.",
 				"Bring me what I ask. Then she can rest, and the storm can end."], "The Shepherd of Storms"],
@@ -577,7 +577,7 @@ const SCENES := {
 			["fade", 0.0, 1.6],
 			["say", "", ["The storm folds in on itself and goes out like a lamp.",
 				"Where it was: stars, and a world at the edge of its sun, glowing like an ember."]],
-			["say", "Shepherd", ["She's at rest. Look: the sky is clear for the first time in a hundred of your years.",
+			["say", "Shepherd", ["[love] She's at rest. Look: the sky is clear for the first time in a hundred of your years.",
 				"And look what she was sheltering all this time."], "The Shepherd of Storms"],
 			["say", "Shepherd", ["My work here is done. I think I'll go to the others, if they'll have me. I know the way."], "The Shepherd of Storms"],
 			["bfade", "shard", 0.0, 1.6],
@@ -615,7 +615,7 @@ const SCENES := {
 			["sfx", "custodian_call", 1.1225],
 			["emote", "player", "surprise"],
 			["say", "", ["On a pedestal in the clearing, a crystal the colour of the sunset. Somebody has left flowers at its foot, fresh ones."]],
-			["say", "Warden", ["So the storm is gone, and someone came through where it was. I wondered which of you it would be."], "???"],
+			["say", "Warden", ["[surprised] So the storm is gone, and someone came through where it was. I wondered which of you it would be."], "???"],
 			["say", "Warden", ["I am the Warden of Solsetra. That was her word for this strip of land, where sunrise and sunset are the same moment."], "The Warden of Solsetra"],
 			["say", "Warden", ["Long ago, when the old one felt her end coming, she spent the last of her strength stopping this world from turning.",
 				"Between the burning day and the frozen night, she left one strip of it gentle enough to live on. She left me to keep it."], "The Warden of Solsetra"],

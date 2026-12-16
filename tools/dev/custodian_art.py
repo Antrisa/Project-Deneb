@@ -1,7 +1,8 @@
-"""The six Custodians' portraits for the talk box (24 Nov 2026): a Precursor crystal shard each, in its own colour,
-with a light inside it and small shards floating round it. 128 x 128, one picture (the talk box shows it for every
-mood). Drawn in code to the art style guide: master palette only, #5b332d outline, flat facets lit from the top left,
-no single-pixel specks. Writes art/portrait_<id>.png. Run: python3 tools/dev/custodian_art.py [--preview]
+"""Archived colour studies for the six Custodians.
+
+Dialogue art now lives in artwork/portraits/signals. Keep these old studies
+out of art/ so a preview cannot replace the animated portraits or the newer
+story shards from sanctum_crystals.py.
 """
 import os
 import sys
@@ -97,22 +98,22 @@ def shard_sprite(spec, w=34, h=66):
 
 
 def main():
-    os.makedirs(os.path.join(ROOT, "art", "story"), exist_ok=True)
-    for cid, spec in CUSTODIANS.items():          # each crystal on its own, for cutscene panels
-        sh_ = shard_sprite(spec)
-        check(sh_, cid + " sprite")
-        sh_.save(os.path.join(ROOT, "art", "story", "%s_crystal.png" % cid))
+    output = os.path.join(ROOT, ".godot", "custodian_studies")
+    os.makedirs(output, exist_ok=True)
     for cid, spec in CUSTODIANS.items():
+        shard = shard_sprite(spec)
+        check(shard, cid + " sprite")
+        shard.save(os.path.join(output, cid + "_crystal.png"))
         cv = portrait(spec)
         check(cv, cid)
-        cv.save(os.path.join(ROOT, "art", "portrait_%s.png" % cid))
+        cv.save(os.path.join(output, "portrait_%s.png" % cid))
     if "--preview" in sys.argv:
         sheet = Image.new("RGBA", (S * 2 * 6, S * 2))
         for i, cid in enumerate(CUSTODIANS):
-            im = Image.open(os.path.join(ROOT, "art", "portrait_%s.png" % cid)).resize((S * 2, S * 2), Image.NEAREST)
+            im = Image.open(os.path.join(output, "portrait_%s.png" % cid)).resize((S * 2, S * 2), Image.NEAREST)
             sheet.paste(im, (i * S * 2, 0))
-        sheet.save("/tmp/look/custodians.png")
-    print("wrote", ", ".join("portrait_%s" % c for c in CUSTODIANS))
+        sheet.save(os.path.join(output, "custodians.png"))
+    print("Wrote legacy studies to", output)
 
 
 if __name__ == "__main__":

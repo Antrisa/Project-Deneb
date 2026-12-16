@@ -114,6 +114,9 @@ static func cards(world) -> Array:
 			hello = "The sky is clear. Bring the rest to my cradle in the Sanctum."
 		elif world.custodian_complete(cid) and not c.done.is_empty():
 			hello = c.done[0]
+		# The guide quotes a spoken line without the dialogue expression.
+		if hello.begins_with("[") and hello.contains("]"):
+			hello = hello.substr(hello.find("]") + 1).strip_edges()
 		out.append(
 			{
 				"name": c.name,
@@ -122,7 +125,7 @@ static func cards(world) -> Array:
 				"complete": world.custodian_complete(cid),
 				"id": cid,
 				"voice": c.voice,
-				"hello": hello.trim_prefix("[happy] ").trim_prefix("[sad] "),
+				"hello": hello,
 				"site": site(world, cid)
 			}
 		)

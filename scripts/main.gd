@@ -16253,29 +16253,29 @@ func _kindler_talk() -> void:
 		if _flag("vision_seen"):
 			answers.insert(2, "Tell it she lives on, in the newborn")
 		_say_choice("The Kindler", [
-			"(A cracked crystal, taller than you, in a ring of dead lenses. A light moves inside it, faint as a coal under ash.)",
-			"...Another one? No. Not one of mine. You are warm the wrong way. You are alive the right way.",
+			"[sad] (A cracked crystal, taller than you, in a ring of dead lenses. A light moves inside it, faint as a coal under ash.)",
+			"[surprised] ...Another one? No. Not one of mine. You are warm the wrong way. You are alive the right way.",
 			"I am the Kindler. When she began to fade, the old ones made me and sank me here, under the sun, to keep her light burning.",
-			"I drew the sun down and gave it to her. I gave it, and gave it. It was not enough. Nothing was enough.",
+			"[sad] I drew the sun down and gave it to her. I gave it, and gave it. It was not enough. Nothing was enough.",
 			"At the end she stopped the world turning. She held this half to the light and that half to the dark, so the strip between would live. Then she was gone.",
 			"I was made to keep her alive. I am still trying. Glass and light, over and over. Every one comes out burning. Every one comes out hungry. Every one comes out wrong.",
-			"They are the nearest thing to her that I can make. I cannot stop.",
+			"[sad] They are the nearest thing to her that I can make. I cannot stop.",
 			"You walked through them to reach me. Why?",
-		], answers, Callable(self, "_kindler_answer").bind(answers))
+		], answers, Callable(self, "_kindler_answer").bind(answers), "Kindler")
 		return
 	if _flag("vision_seen") and not _flag("kindler_newborn"):
 		var later: Array = ["Tell it she lives on, in the newborn", "Say nothing"]
 		_say_choice("The Kindler", ["(The light in the crystal leans toward you.)",
-				"You came back. The halls are quieter when you are in them."], later, Callable(self, "_kindler_answer").bind(later))
+				"[happy] You came back. The halls are quieter when you are in them."], later, Callable(self, "_kindler_answer").bind(later), "Kindler")
 		return
 	var idle: Array = [
 		["(The light in the crystal moves a little, and settles.)", "Go carefully. My newest ones are the worst of them. I am sorry. I am always sorry."],
-		["(The dead lenses tick as they cool.)", "I made one today with wings like hers. It burned before it ever flew."],
-		["(The crystal hums, very low.)", "The village in the strip. Do they still light lamps at the end of the day? ...Good."],
+		["(The dead lenses tick as they cool.)", "[sad] I made one today with wings like hers. It burned before it ever flew."],
+		["(The crystal hums, very low.)", "[love] The village in the strip. Do they still light lamps at the end of the day? ...Good."],
 	]
 	if _flag("kindler_newborn"):
 		idle = [["(The crystal's light is steady now. It hardly flickers.)", "Still here. Still making them, a little slower. I think of the young one, and my hands are not so quick."]]
-	_say("The Kindler", idle[randi() % idle.size()])
+	_say("The Kindler", idle[randi() % idle.size()], Callable(), "", Callable(), "Not now", "Kindler")
 
 
 func _kindler_answer(pick: int, answers: Array) -> void:
@@ -16285,17 +16285,17 @@ func _kindler_answer(pick: int, answers: Array) -> void:
 	match said:
 		"Tell it about the storm":
 			lines = ["(You tell it about the Great Storm: the years of it, and what the Shepherd said. That the storm was her, dying.)",
-				"...So even her dying was long. Even that took care.",
-				"And someone tended her, at the end. Not me. Someone. Good. That is good."]
+				"[sad] ...So even her dying was long. Even that took care.",
+				"[love] And someone tended her, at the end. Not me. Someone. Good. That is good."]
 		"Tell it the twilight strip still lives":
 			lines = ["(You tell it about Everlight Falls: the village, the falls, the fish in the stream, the lamps lit every evening.)",
-				"They live. In the strip she held. Then something of what I gave her went somewhere. It went into them.",
+				"[happy] They live. In the strip she held. Then something of what I gave her went somewhere. It went into them.",
 				"Do not tell them about me. Let them have their dusk."]
 		"Tell it she lives on, in the newborn":
 			story_flags["kindler_newborn"] = true
 			lines = ["(You tell it what the Custodians showed you: the young one in the storm, waking, learning to be calm.)",
-				"...A new one. From her. From her ending.",
-				"Then the light went on. It only went where I could not follow.",
+				"[surprised] ...A new one. From her. From her ending.",
+				"[love] Then the light went on. It only went where I could not follow.",
 				"(The glow in the crystal steadies. For a long moment it doesn't flicker at all.)",
 				"I think I will rest a while. Only a while."]
 		_:
@@ -16303,11 +16303,11 @@ func _kindler_answer(pick: int, answers: Array) -> void:
 				"...Yes. There is nothing to say. Stay a moment, if you like. Then go. My creatures will not wait for long."]
 	if first:
 		story_flags["kindler_met"] = true
-		lines.append("Take this. It is the last warm thing I made that did not want to bite.")
+		lines.append("[happy] Take this. It is the last warm thing I made that did not want to bite.")
 		_give("kindler_spark", 1)
 		_pop_item("kindler_spark", player.position + Vector2(0, -16))
 		sfx("quest")
-	_say("The Kindler", lines)
+	_say("The Kindler", lines, Callable(), "", Callable(), "Not now", "Kindler")
 	if first:
 		_say_then(func(): _toast("The Kindler gave you a Kindler's spark. (The Journal has the Glare's story.)"))
 

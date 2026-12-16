@@ -53,7 +53,7 @@ const CUSTODIANS := {
 		"name": "The Forgemaster of Keels", "wing": "Shuttle Bay", "voice": "Forgemaster",
 		"home": "sanctum", "spot": [29, 8],
 		"hello": ["Archivist. This station's hull is held together with rust and hope. Bring me metal and I'll give it a keel."],
-		"thanks": ["Good metal. Honest weight. Stow it there."],
+		"thanks": ["[happy] Good metal. Honest weight. Stow it there."],
 		"done": ["[happy] Shipshape, keel to masthead. Fair winds, Archivist."],
 		"bundles": [
 			{"id": "gantry", "name": "Hull & Gantry Alloy", "items": {"iron_bar": 15, "titanium_bar": 8, "scrap": 10},
@@ -85,8 +85,8 @@ const CUSTODIANS := {
 		"home": "space", "spot": [0, 0],
 		"hello": ["You came through the storm. Then you have seen her. She is dying, slowly, and it hurts her.",
 			"Bring me what I ask, and I can help her sleep."],
-		"thanks": ["Thank you. She is quieter already."],
-		"done": ["She is at rest. Look: the sky is clear for the first time in a hundred of your years."],
+		"thanks": ["[love] Thank you. She is quieter already."],
+		"done": ["[love] She is at rest. Look: the sky is clear for the first time in a hundred of your years."],
 		"bundles": [
 			{"id": "salvage", "name": "Hull Salvage", "items": {"scrap": 20, "hull_plate": 6, "coil_wire": 6},
 				"fixes": "", "reward": "A frame for the lullaby."},
