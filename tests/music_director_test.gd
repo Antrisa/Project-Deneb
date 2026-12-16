@@ -90,7 +90,7 @@ func run():
 	game.add_child(director)
 	director.setup(game, game.music)
 	director._rng.seed = 741
-	visit("main", "station", "amb_station")
+	visit("main", "station", "ambience/habitat")
 	var original := game.music
 	var first := director._song
 	game.current_area = "bram"
@@ -109,41 +109,41 @@ func run():
 	check(game.music == original and director._song == first, "reverse a fade in place")
 	tick(1.8)
 	check(playing(director._songs) == 1, "reverse releases the second channel")
-	visit("bram", "bram", "amb_station")
-	visit("main", "station", "amb_station")
+	visit("bram", "bram", "ambience/habitat")
+	visit("main", "station", "ambience/habitat")
 	await create_timer(.25).timeout
 	check(director._song == first and game.music.get_playback_position() >= 19.4, "resume track position")
 	game.current_area = "tidelight"
 	tick(1.05)
 	check_fade(director._songs, "Everlight")
 	check_fade(director._beds, "wind")
-	visit("tidelight", "everlight", "amb_everlight")
+	visit("tidelight", "everlight", "ambience/evening")
 	check(director._song == "lit_window_across_the_station", "summer sunset")
 	original = game.music
 	game.minutes = 390
 	visit("el_wren", "everlight", "")
-	visit("timber", "everlight", "amb_everlight")
-	visit("upperlake", "everlight", "amb_upper_lake")
+	visit("timber", "everlight", "ambience/evening")
+	visit("upperlake", "everlight", "ambience/upland")
 	check(game.music == original, "cottage, forest and lake share the same song")
 	visit("nightfall", "nightfall", "amb_nightfall_deep")
 	check(director._song == "stary_night", "dark side music")
 	game.story_flags.ward_lamps = true
 	visit("warden", "nightfall", "amb_nightfall")
 	visit("sun_1", "glare", "amb_glare")
-	visit("springfarm", "wellspring", "amb_everlight")
+	visit("springfarm", "wellspring", "ambience/evening")
 	original = game.music
 	visit("el_farmhouse", "wellspring", "")
 	visit("el_farmshed", "wellspring", "")
 	check(game.music == original, "carry farm song indoors")
-	visit("hotel", "hotel", "amb_station")
-	visit("mine", "mines", "amb_caves")
-	visit("lake", "mines", "amb_caves")
+	visit("hotel", "hotel", "ambience/habitat")
+	visit("mine", "mines", "ambience/hollow")
+	visit("lake", "mines", "ambience/hollow")
 	visit("agri", "agri", "")
 	visit("aptPlayer_msc", "agri", "")
 	game.minutes = 1320
 	tick(2)
 	check(director._amb_name == "amb_crickets", "evening in the dome")
-	visit("top", "top", "amb_station")
+	visit("top", "top", "ambience/habitat")
 	game.fest_state = "on"
 	visit("top", "fest:spring_shift", "amb_festival")
 	visit("tidelight", "fest:spring_shift", "amb_festival")
@@ -154,7 +154,7 @@ func run():
 	visit("top", "battle", "amb_ship")
 	game.battle.open = false
 	game.ship_map.open = false
-	visit("top", "top", "amb_station")
+	visit("top", "top", "ambience/habitat")
 	game.dialogue.active = true
 	tick(1.0)
 	check(game.music.volume_db < director._level(director._song) - 2, "dialogue softens the score")
@@ -183,7 +183,7 @@ func run():
 	tick(.01)
 	check(playing(director._songs) == 0, "M stops both sides of a mix")
 	game.music_on = true
-	visit("mess", "mess", "amb_station")
+	visit("mess", "mess", "ambience/habitat")
 	game.community_game.open = true
 	tick(2.0)
 	check(playing(director._songs) == 0 and playing(director._beds) == 0, "no score over the arcade's own intro")
@@ -196,7 +196,7 @@ func run():
 	tick(.8)
 	check(director._song == "gloaming_table_boss" and game.music.stream.loop, "change dealers")
 	game.community_game.open = false
-	visit("top", "top", "amb_station")
+	visit("top", "top", "ambience/habitat")
 	game.cutscene.running = true
 	game.cutscene.music_mode = "space_battle"
 	game.cutscene.amb_mode = "amb_space_storm"
@@ -218,7 +218,7 @@ func run():
 	tick(.016)
 	check(director._sc_players[director._sc_live].playing, "resume the scene score")
 	game.cutscene.running = false
-	visit("top", "top", "amb_station")
+	visit("top", "top", "ambience/habitat")
 	check(director._sc.is_empty(), "scene score released")
 	# Complete a song in an ordinary room. Keep the long quiet interval
 	# even when the next door leads to another ordinary room.

@@ -34,7 +34,6 @@ const BANKS := {
 	"east": "shallows", "agri": "shallows", "bathhouse": "shallows",
 	"cav_45": "shallows",
 }
-const SPOOKY := ["spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock"]
 
 
 class Voice:
@@ -63,11 +62,12 @@ var _streams := {}
 var _voices: Array[Voice] = []
 var _area := ""
 var _scan := 0.0
-var _next := 0.0
+var cues := preload("res://scripts/location_cues.gd").new()
 
 
 func _ready() -> void:
 	_random.randomize()
+	add_child(cues)
 
 
 func _new_voice() -> Voice:
@@ -191,26 +191,11 @@ func _location(world, place: String, bed: String) -> String:
 	return world.current_area
 
 
-func _accents(world, delta: float) -> void:
-	if not _area.begins_with("nightfall") or world.story_flags.get("ward_lamps", false):
-		return
-	if world.cutscene != null and world.cutscene.running:
-		return
-	_next -= delta
-	if _next > 0.0:
-		return
-	_next = _random.randf_range(10, 24)
-	var sound: String = SPOOKY[_random.randi_range(0, SPOOKY.size() - 1)]
-	var bus := Bus.at(&"Ambience", _random.randf_range(-110, 110))
-	world._play_sound(sound, _random.randf_range(.9, 1.08), _random.randf_range(-9.0, -4.0), bus)
-
-
 func update(world, delta: float, place: String, bed: String, trim: float) -> void:
 	var here := _location(world, place, bed)
 	var moved := _area != here
 	if moved:
 		_area = here
-		_next = _random.randf_range(5, 12)
 	_scan -= delta
 	if moved or _scan <= 0.0:
 		_scan = SCAN_INTERVAL
@@ -221,4 +206,8 @@ func update(world, delta: float, place: String, bed: String, trim: float) -> voi
 	for voice in _voices:
 		if voice.key != "":
 			voice.advance(delta, trim)
-	_accents(world, delta)
+	cues.update(world, delta, "" if place.begins_with("fest:") else here, _sources, trim)
+
+
+func location() -> String:
+	return _area

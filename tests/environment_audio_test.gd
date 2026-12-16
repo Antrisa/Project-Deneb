@@ -2,6 +2,10 @@ extends SceneTree
 const Field = preload("res://scripts/environment_audio.gd")
 const Bus = preload("res://scripts/sound_bus.gd")
 
+class Fishing:
+	func active():
+		return true
+
 class Stage:
 	var current_area := "main"
 	var player := {"position": Vector2.ZERO}
@@ -11,13 +15,16 @@ class Stage:
 	var machines := {}
 	var placed_nodes := {}
 	var minutes := 800.
-	var sounds := []
+	var fishing = null
+	var dialogue := {"active": false}
+	var sound_takes := {"spooky_creak": [preload("res://audio/spooky_creak_1.ogg")],
+		"spooky_call": [preload("res://audio/spooky_call_1.ogg")],
+		"spooky_knock": [preload("res://audio/spooky_knock_1.ogg")],
+		"spooky_whisper": [preload("res://audio/spooky_whisper_1.ogg")]}
 
 	func clock_now():
 		return minutes
 
-	func _play_sound(key, _pitch, _db, _bus):
-		sounds.append(key)
 
 var world := Stage.new()
 var field := Field.new()
@@ -152,12 +159,50 @@ func run():
 	quiet("honour scene overrides")
 	world.cutscene.running = false
 	world.current_area = "nightfall"
-	world.sounds.clear()
+	var heard := []
+	field.cues.heard.connect(func(key, at): heard.append([key, at]))
+	field.cues.rng.seed = 785
 	tick(13)
-	check(world.sounds.size() == 1, "an unlit forest call")
+	check(heard.size() == 1, "an unlit forest call")
 	world.story_flags.ward_lamps = true
+	tick(.36)
+	check(not field.cues.playing, "the last eerie echo has faded")
 	tick(40)
-	check(world.sounds.size() == 1, "ward lamps silence calls")
+	check(heard.slice(1).all(func(v): return v[0] not in field.cues.UNLIT), "ward lamps silence eerie calls")
+	world.current_area = "agri"
+	world.player.position = Vector2(45, 23) * 16
+	world.minutes = 690.
+	check("caller_2" in field.cues.options(world, "agri", {}), "day garden birds")
+	world.minutes = 1260.
+	check(field.cues.options(world, "agri", {}).is_empty(), "let the night crickets through")
+	check("caller_2" in field.cues.options(world, "springfarm", {}), "permanent summer dusk")
+	world.player.position = Vector2(9, 40) * 16
+	check(field.cues.options(world, "west", {}).is_empty(), "no public address outside")
+	world.current_area = "springfarm"
+	world.player.position = Vector2(47, 21) * 16
+	tick(1.4)
+	heard.clear()
+	world.fishing = Fishing.new()
+	tick(31)
+	check(heard.is_empty(), "no false bites")
+	world.fishing = null
+	world.dialogue.active = true
+	tick(20)
+	check(heard.is_empty(), "no new events during dialogue")
+	world.dialogue.active = false
+	for key in field.cues.GAINS:
+		field.cues._cue(world, key, field._sources)
+		check(field.cues.playing and field.cues.last == key, "event loaded " + key)
+		check(str(field.cues.bus).begins_with("Ambience"), "ambient cue routed " + key)
+		if key == "ripple":
+			var pt := Vector2i((heard[-1][1] as Vector2) / 16.)
+			check(field.Map.AREAS.springfarm.floor[pt.y][pt.x] == "Y", "on the stream")
+			check(field.Map.AREAS.springfarm.floor[pt.y][pt.x-1] == "Y" and field.Map.AREAS.springfarm.floor[pt.y][pt.x+1] == "Y", "clear of bank")
+		field.cues.stop()
+	field.cues._cue(world, "branches", {})
+	tick(.36, 60, "creator")
+	check(not field.cues.playing, "no lingering event on the creator")
+	check(field.cues.bank("main", Vector2(115, 95) * 16, false, field.cues.rng) == Vector2.INF, "no invisible pond")
 	# A rapid chain of scene changes never allocates more buses than
 	# there are voices. A new game in the same process reuses those buses.
 	for i in 7:

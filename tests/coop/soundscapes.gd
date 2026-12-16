@@ -43,7 +43,7 @@ func run():
 		mix_for(2.3)
 		var song := "wellspring" if farm else "station"
 		check(director._place == song, "local score " + song)
-		check(director._amb_name == ("amb_everlight" if farm else "amb_station"), "local bed")
+		check(director._amb_name == ("ambience/evening" if farm else "ambience/habitat"), "local bed")
 		check(field.voice_for("brook" if farm else "jets") != null, "near water")
 		check(field.voice_for("jets" if farm else "brook") == null, "no partner water")
 		var power := await listen()
@@ -84,6 +84,7 @@ func run():
 	check(field.voice_for("hearth") == null, "finished smelter stops")
 	AudioServer.remove_bus_effect(index, AudioServer.get_bus_effect_count(index) - 1)
 	await passages()
+	await fishing()
 	await finish()
 
 
@@ -124,3 +125,37 @@ func passages():
 	world._go_to("mine", Vector2i(27, 10))
 	check(world.last_take.has("ladder") and not world.last_take.has("pressure_door"), "explicit ladder")
 	check(world.arrive_sound == "", "cue consumed")
+
+
+func fishing():
+	# The same dock, but only one fishing. Personal ambient events should
+	# never mask that player's bite signal or suppress their partner's mix.
+	var field = world.music_director.environment
+	var spot := Vector2i(48, 20)
+	world._go_to("springfarm", spot, false)
+	world.player.face(world._feet(spot + Vector2i.RIGHT * 4))
+	world.energy = 50
+	mix_for(2.)
+	world.waterside.update(world, .2)
+	for turn in 2:
+		var angler := host == (turn == 1)
+		var tag := str(turn)
+		field.cues.stop()
+		field.cues._wait = .1
+		await barrier("dock" + tag)
+		if angler:
+			world.fishing.cast()
+			check(world.fishing.active(), "cast from the fishing dock")
+		mix_for(.4)
+		check(field.cues.playing != angler, "only the angler suppresses incidental sounds")
+		check(field.voice_for("brook").player.playing, "the stream still flows")
+		if not angler:
+			field.cues._cue(world, "ripple", field._sources)
+			check(world.waterside._items.any(func(v): return v.kind == "ring"), "synchronised ripple")
+			check(not world._sound_sent.has("ripple"), "a splash is local")
+		await barrier("cast" + tag)
+		world.fishing.stop()
+	world._go_to("el_farmhouse", Vector2i(9, 11), false)
+	mix_for(1.6)
+	world.waterside.update(world, .2)
+	check(not field.cues.playing and world.waterside._items.is_empty(), "no surface sounds or spray indoors")

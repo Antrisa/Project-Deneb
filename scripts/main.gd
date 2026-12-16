@@ -375,6 +375,7 @@ var _canopy := ShaderMaterial.new()
 var _tree_canopy := ShaderMaterial.new()
 var area_tops := {}                # area name -> node drawn in front of characters (tops of tall objects)
 var tint: CanvasModulate           # colours the whole scene by time of day
+var waterside := preload("res://scripts/waterside_fx.gd").new()
 var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
 var fishing                        # scripts/fishing.gd: the line, the float and the reel bar
 var fish_caught: Dictionary = {}   # fish id -> how many you've caught (saved under fishing/caught)
@@ -1522,6 +1523,8 @@ func _ready() -> void:
 	top_fx = Node2D.new()
 	add_child(top_fx)
 	_add_fx()
+	ground_fx.add_child(waterside)
+	music_director.environment.cues.heard.connect(waterside.on_cue)
 	_add_glows()
 	tint = CanvasModulate.new()
 	add_child(tint)
@@ -10851,6 +10854,7 @@ func _process(delta: float) -> void:
 		moogli_art.refresh(self)
 	if music_director != null:
 		music_director.update(delta)
+		waterside.update(self, delta)
 	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.

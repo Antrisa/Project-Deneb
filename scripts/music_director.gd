@@ -166,8 +166,8 @@ var _clock := 0.0              # real seconds, for _resume
 var _resume := {}              # song -> [position, _clock when it was cut short]
 var _streams := {}
 var _rng := RandomNumberGenerator.new()
-# Ambient beds under the music (24 Nov): the station's hum, fans and drips in the agri dome, water dripping in the
-# caverns and at the lake, the ship's drone in space. They loop, and fade across when the place changes.
+# Stereo beds are intentionally quiet. Near sounds and incidental events
+# live in environment_audio.gd. Scripted scene beds keep their original IDs.
 const AMB_DB := -6.0
 var amb: AudioStreamPlayer
 var _amb_name := ""
@@ -648,7 +648,7 @@ func _ambient_now(place: String) -> String:
 	if area.begins_with("sun_"):
 		return "amb_glare"               # the Glare (9 Dec): hot wind over glass, and glass ticking as it cools
 	if place == "mines" or area == "lake":
-		return "amb_caves"
+		return "ambience/hollow"
 	# 24 Nov, Zachary: the old station bed was "a static noise in the background ... very annoying". The 29 Nov beds
 	# (tools/el_sounds.py) have no hiss: a low hum with something far off now and then, and crickets in the
 	# Agri Complex at night. The Agri Complex stays quiet by day.
@@ -659,16 +659,16 @@ func _ambient_now(place: String) -> String:
 	# village's bed as you get near them (environment_audio.gd). Nightfall is the uneasy deep bed until the
 	# Warden's ward lamps are lit, then the calmer night.
 	if area in ["tidelight", "timber", "sunward", "springfarm"]:
-		return "amb_everlight"
+		return "ambience/evening"
 	if area == "upperlake":
-		return "amb_upper_lake"
+		return "ambience/upland"
 	if area.begins_with("nightfall") or area == "warden":
 		return "amb_nightfall" if bool(world.story_flags.get("ward_lamps", false)) else "amb_nightfall_deep"
 	if area.begins_with("el_"):
 		return ""                        # inside the villagers' houses: quiet (29 Nov)
 	if area == "crash_site":
 		return ""                        # the crash site has its cutscene's
-	return "amb_station"
+	return "ambience/habitat"
 
 
 func _amb_stream(bed: String):
@@ -693,7 +693,10 @@ func _update_ambient(delta: float, place: String) -> void:
 	if stream == null:
 		_beds.silence(.65)
 		return
-	amb = _beds.cue(want, stream, AMB_DB, 1.45)
+	var level := AMB_DB
+	if want in ["amb_crickets", "amb_nightfall", "amb_nightfall_deep"]:
+		level -= 3.0
+	amb = _beds.cue(want, stream, level, 1.45)
 
 
 func _remember() -> void:

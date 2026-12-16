@@ -1,7 +1,7 @@
 """Original sounds for the places in Echo Landing.
 
-Run with NumPy, SciPy and SoundFile. Each mono point source has its own
-seed. The game positions these against the listener. All long sounds are
+Run with NumPy, SciPy and SoundFile. The stereo beds and mono point
+sources have independent seeds. The game positions each point. Loops are
 periodic, including the modulation and the tails of individual splashes.
 """
 from pathlib import Path
@@ -185,19 +185,88 @@ def machinery(rng, seconds, kind):
     return y
 
 
+def canopy(rng, seconds, crest):
+    """Stereo air high in the tree tops. Near water is added in the game."""
+    t = time(seconds)
+    field = (.26 + .16*wave(t, .079, .81*wave(t, .17)) + .09*wave(t, .27)
+             + .048*wave(t, .41))
+    field = np.maximum(field, .055)
+    # Common low air. The two tree lines move both independently and
+    # together, with a little time for a gust to travel between them.
+    centre = band(rng, t, 90, 255)*mod(rng, t, .23, .67, .38)
+    centre += .29 * band(rng, t, 169, 298, 3)*field
+    sides = []
+    for i in range(2):
+        drift = np.roll(field, int(i*RATE*.53))
+        leaves = .37*band(rng, t, 470, 1060) + .13*band(rng, t, 1150, 2340)
+        leaves += .068*band(rng, t, 2700, 5200)*mod(rng, t, .35, 1.3, 4.)
+        leaves *= mod(rng, t, .1, 1.28, 1.61) * drift
+        bank = band(rng, t, 170, 530) * (.18 + .86*drift)
+        if crest:
+            # A soft hollow whistle between the rocks. No rhythmic surf
+            # away from the edge of the lake.
+            bank += .29 * band(rng, t, 310, 345, 3)*mod(rng, t, .08, 1.36, .4)
+            leaves *= .55
+        else:
+            # Distant insects in the grass, with space between calls.
+            u = time(.55)
+            for j in range(8):
+                f = rng.uniform(3290, 4130)
+                chirp = np.sin(TAU*(f*u + .95*np.sin(18*u))) * np.hanning(len(u))
+                pulses = np.maximum(0., np.sin(TAU*rng.uniform(12, 26)*u))**2
+                place(leaves, rng.uniform(0, seconds), rng.uniform(.26, .51)*pulses*chirp)
+        sides.append(centre + bank + leaves)
+    return np.column_stack(sides)
+
+
+def indoors(rng, seconds, stone):
+    """Quiet interior air. No constant white noise, dialogue or UI tones."""
+    t = time(seconds)
+    if stone:
+        centre = band(rng, t, 56, 109, 3)
+        centre += .51 * wave(t, 82.42, .75*wave(t, .19))
+        centre += .22 * wave(t, 121.3, .71*wave(t, .22))
+    else:
+        centre = band(rng, t, 72, 139) + .17 * wave(t, 120, .68*wave(t, .13))
+        centre += .38 * wave(t, 60, .44*wave(t, .09))
+    centre *= mod(rng, t, .4, .71, .34)
+    sides = []
+    for i in range(2):
+        if stone:
+            air = .43 * band(rng, t, 144, 223) * mod(rng, t, .1, .97, .42)
+            air += .25 * band(rng, t, 315, 658)*mod(rng, t, .07, .74, .28)
+            air += .12 * band(rng, t, 367, 415, 3) * mod(rng, t, 0., .64, .42)
+        else:
+            air = .21 * band(rng, t, 148, 289)*mod(rng, t, .31, .78, .4)
+            air += .077 * band(rng, t, 316, 691)*mod(rng, t, .03, .85, .32)
+        sides.append(centre + air)
+    return np.column_stack(sides)
+
+
 def render(name, build, *args, level=-23, folder=OUT):
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     samples = build(rng, *args)
     samples = scale(samples - samples.mean()) * 10**(level/20)
     samples = .92 * np.tanh(samples/.92)
-    sf.write(folder / (name+".ogg"), samples, RATE, subtype="VORBIS")
+    channels = samples.shape[1] if samples.ndim > 1 else 1
+    if channels == 1:
+        sf.write(folder / (name + ".ogg"), samples, RATE, subtype="VORBIS")
+        return
+    # Stream the long stereo beds in chunks for the Windows Vorbis encoder.
+    with sf.SoundFile(folder / (name + ".ogg"), "w", RATE, channels, subtype="VORBIS") as f:
+        for i in range(0, len(samples), 8192):
+            f.write(samples[i:i+8192])
 
 
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     for sound, duration in [("cascade", 16.7), ("brook", 18.5), ("jets", 15.8),
                             ("springs", 16.9), ("shallows", 21.8)]:
         render(sound, water, duration, sound)
-    render("hearth", hearth, 19.3, level=-26)
+    render("hearth", hearth, 19.3, level=-24)
     for sound in ("core", "scanner", "blowers"):
         render(sound, machinery, 21.4, sound)
+    render("evening", canopy, 34.4, False, level=-35.5)
+    render("upland", canopy, 31.8, True, level=-36)
+    render("habitat", indoors, 29.7, False, level=-38)
+    render("hollow", indoors, 34.6, True, level=-32)
