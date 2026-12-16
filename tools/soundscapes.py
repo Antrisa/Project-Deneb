@@ -185,12 +185,12 @@ def machinery(rng, seconds, kind):
     return y
 
 
-def render(name, build, *args, level=-23):
+def render(name, build, *args, level=-23, folder=OUT):
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     samples = build(rng, *args)
     samples = scale(samples - samples.mean()) * 10**(level/20)
     samples = .92 * np.tanh(samples/.92)
-    sf.write(OUT / (name+".ogg"), samples, RATE, subtype="VORBIS")
+    sf.write(folder / (name+".ogg"), samples, RATE, subtype="VORBIS")
 
 
 if __name__ == "__main__":

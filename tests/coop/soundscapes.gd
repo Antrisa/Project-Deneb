@@ -83,4 +83,44 @@ func run():
 	mix_for(2.)
 	check(field.voice_for("hearth") == null, "finished smelter stops")
 	AudioServer.remove_bus_effect(index, AudioServer.get_bus_effect_count(index) - 1)
+	await passages()
 	await finish()
+
+
+func passages():
+	var other = world.players[other_id]
+	for first in [true, false]:
+		var tag := str(first)
+		world._go_to("main", Vector2i(142, 83), false)
+		await until(func(): return other.area == "main" and world.player.position == other.pos, "meeting at Bram's")
+		var entry = world.things.filter(func(t): return t.kind == "portal" and t.area == "main" and t.entry[3] == "bram")[0]
+		world.last_take.clear()
+		world._sound_sent.clear()
+		await barrier("pressure" + tag)
+		if host == first:
+			await world._enter_portal(entry)
+			check(world.current_area == "bram", "through the pressure door")
+			check(world._sound_sent.has("pressure_door"), "a passage sent to the partner")
+		else:
+			await until(func(): return other.area == "bram", "watched the pressure door")
+			check(not world._sound_sent.has("pressure_door"), "no rebroadcast")
+		check(world.last_take.has("pressure_door"), "both heard the pressure door")
+		check(not world.last_take.has("cottage_latch"), "no timber in the dome")
+		await barrier("through" + tag)
+	world._go_to("tidelight", Vector2i(9, 2), false)
+	await barrier("trail")
+	world.last_take.clear()
+	world._sound_sent.clear()
+	world._go_to("springfarm", Vector2i(39, 68))
+	check(not world._sound_sent.has("door_slide") and not world.last_take.has("pressure_door"), "no hatch on an outdoor trail")
+	check(not world.last_take.has("cottage_latch"), "no cottage on a trail")
+	world._go_to("el_farmhouse", Vector2i(9, 11))
+	check(world.last_take.has("cottage_latch"), "the farmhouse latch")
+	var open = world.last_take.get("cottage_latch")
+	world._go_to("springfarm", Vector2i(26, 23))
+	check(world.last_take.get("cottage_latch") != open, "different latch on return")
+	world.last_take.clear()
+	world.arrive_sound = "ladder"
+	world._go_to("mine", Vector2i(27, 10))
+	check(world.last_take.has("ladder") and not world.last_take.has("pressure_door"), "explicit ladder")
+	check(world.arrive_sound == "", "cue consumed")

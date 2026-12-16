@@ -208,7 +208,7 @@ const EMOTE_SOUNDS := [
 ]
 const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "warp", "quest", "deny", "swing", "hit", "hurt", "die", "eat",
 	# 24 Nov: Zachary's recordings (Drive "Echo Landing Sounds") and made-up stand-ins (tools/dev/madeup_sounds.py)
-	"step_base", "step_deck", "step_soil", "step_carpet", "step_rock", "step_water", "door_slide", "door_locked", "ladder", "lift",
+	"step_base", "step_deck", "step_soil", "step_carpet", "step_rock", "step_water", "door_slide", "pressure_door", "cottage_latch", "door_locked", "ladder", "lift",
 	"tool_swing", "weapon_swing", "hoe_dig", "water_pour", "can_refill", "seed_plant", "harvest", "item_pickup",
 	"valve_spray", "tool_upgrade", "hotbar", "rock_crack", "rock_break", "geode_crack", "ore_find", "craft",
 	"chest_open", "chest_close", "gift", "bell_ring", "mail_waiting", "pass_out", "medpack", "bug_noise", "map_jump",
@@ -2306,7 +2306,22 @@ func _player_tile() -> Vector2i:
 	return Vector2i(int(floor(ppos.x / TILE)), int(floor((ppos.y - 3.0) / TILE)))
 
 
+# A portal plays on opening. Plain walk-on pads play on arrival, unless
+# another cue (the shuttle, a ladder or a fold) already marks that trip.
+func _passage_sound(origin: String, destination: String) -> String:
+	if origin.begins_with("el_") or destination.begins_with("el_"):
+		return "cottage_latch"
+	if origin in EVERLIGHT_OUTDOORS and destination in EVERLIGHT_OUTDOORS:
+		return ""
+	if (origin == "west" and destination == "tidelight") or (origin == "tidelight" and destination == "west"):
+		return ""
+	if origin in ["mine", "lake", "tunnels"] and destination in ["mine", "lake", "tunnels"]:
+		return ""
+	return "pressure_door"
+
+
 func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
+	var origin := current_area
 	if current_area != area_name:
 		bed_prompted = false
 		harvest_drops.change_area(area_name)
@@ -2345,8 +2360,12 @@ func _go_to(area_name: String, tile: Vector2i, announce: bool = true) -> void:
 		var data: Dictionary = MapData.AREAS[area_name]
 		var area_title: String = data["title"]
 		_toast(area_title)
-		if not travelling or arrive_sound != "":
-			sfx(arrive_sound if arrive_sound != "" else "door_slide")
+		if arrive_sound != "":
+			sfx(arrive_sound)
+		elif not travelling:
+			var cue := _passage_sound(origin, area_name)
+			if cue != "":
+				sfx(cue)
 	arrive_sound = ""
 
 
@@ -3265,7 +3284,7 @@ func sara_send(area_name: String) -> void:
 		if datapad != null:
 			datapad.open_page("HUD")
 		sfx("sara_holo", 1.0, -4.0)
-		_go_to(area_name, land)
+		_go_to(area_name, land, false)
 		_toast("S.A.R.A. folds you across the station: %s." % str(SARA_PADS.get(area_name, area_name)).to_lower())
 		return
 
@@ -6671,7 +6690,7 @@ func _toggle_music() -> void:
 # creature voices (those follow the creature on each screen). Footsteps share the tool range.
 const HEARD_SOUNDS := ["zap", "swing", "tool_swing", "weapon_swing", "hoe_dig", "water_pour", "can_refill", "seed_plant",
 	"harvest", "item_pickup", "valve_spray", "rock_crack", "rock_break", "geode_crack", "ore_find", "craft", "chest_open",
-	"chest_close", "door_slide", "door_locked", "ladder", "lift", "eat", "drink", "furnace_load", "smelt", "cook",
+	"chest_close", "door_slide", "pressure_door", "cottage_latch", "door_locked", "ladder", "lift", "eat", "drink", "furnace_load", "smelt", "cook",
 	"crate_hit", "ship_crate", "axe_chop", "tree_crack", "tree_fall", "stump_break", "log_split", "saw_cut", "fish_cast",
 	"fish_plop", "fish_catch", "fish_splash", "fish_escape", "line_snap", "build_place", "medpack", "bell_ring",
 	"museum_place", "relic_place", "trash", "hurt", "tool_upgrade"]
@@ -13357,7 +13376,9 @@ func _enter_portal(t: Dictionary) -> void:
 	var door = portals[key]
 	if door.porch != null:
 		player_did("shutter", [key], player._dir)
-	sfx("lift" if e.size() > 7 and str(e[7]).to_lower().contains("lift") else "door_slide")
+	var cue := "lift" if door.kind == "lift" else _passage_sound(current_area, str(e[3]))
+	if cue != "":
+		sfx(cue)
 	travelling = true
 	player.frozen = true
 	var tween := create_tween()
