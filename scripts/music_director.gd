@@ -151,6 +151,7 @@ var player: AudioStreamPlayer
 const Blend = preload("res://scripts/audio_blend.gd")
 var _songs := Blend.new()
 var _beds := Blend.new()
+var environment := preload("res://scripts/environment_audio.gd").new()
 var _place := ""
 var _candidate := ""
 var _arrival := 0.0
@@ -196,6 +197,7 @@ func setup(main_world, music_player: AudioStreamPlayer) -> void:
 	add_child(amb)
 	add_child(_beds)
 	_beds.setup(amb)
+	add_child(environment)
 	for i in 2:
 		var sp := AudioStreamPlayer.new()
 		sp.bus = player.bus
@@ -218,6 +220,8 @@ func update(delta: float) -> void:
 	var target := -2.5 if talking else 0.0
 	_trim = lerpf(_trim, target, 1.0 - exp(-delta * (6.0 if talking else 1.45)))
 	_update_ambient(delta, place)
+	if world.get("player") != null:
+		environment.update(world, delta, place, _amb_name, _trim)
 	if _paused != menu:
 		_paused = menu
 		_songs.pause(menu)
@@ -652,7 +656,7 @@ func _ambient_now(place: String) -> String:
 	if place == "agri":
 		return "amb_crickets" if hour >= 20.0 or hour < 6.0 else ""
 	# Everlight Falls (29 Nov, tools/el_sounds.py group everlight). The falls and the stream are heard on top of the
-	# village's bed as you get near them (main.gd _place_loops_tick). Nightfall is the uneasy deep bed until the
+	# village's bed as you get near them (environment_audio.gd). Nightfall is the uneasy deep bed until the
 	# Warden's ward lamps are lit, then the calmer night.
 	if area in ["tidelight", "timber", "sunward", "springfarm"]:
 		return "amb_everlight"

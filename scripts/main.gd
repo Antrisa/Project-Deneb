@@ -226,7 +226,7 @@ const SOUND_NAMES := ["step", "step_soft", "click", "coin", "zap", "smelt", "war
 	# fishing, ready for when it's built (29 Nov, tools/el_sounds.py group fishing; fish_reel is a 1 s loop)
 	"fish_cast", "fish_plop", "fish_nibble", "fish_bite", "fish_reel", "fish_strain", "fish_catch", "fish_escape", "fish_splash",
 	# Everlight Falls (29 Nov, tools/el_sounds.py group everlight): the shuttle setting down, the ward lamps lighting,
-	# and Nightfall's spooky noises (_place_loops_tick)
+	# and Nightfall's spooky noises (environment_audio.gd)
 	"shuttle_land", "ward_light", "spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock",
 	# 30 Nov (tools/el_sounds.py groups extras and ui): skills, fishing's dial and odd catches, gift reactions,
 	# setting pieces down, friendship going up, the reactor's power bars and the day summary's count
@@ -8395,8 +8395,6 @@ func nearby_stations() -> Array:
 # finishes anything cooking. Saved in [home] machines: key -> {"makes", "ready", "area", "pos"}.
 var machines := {}
 var machine_icons := {}             # key -> Sprite2D of the finished item, bobbing over the furnace
-var _fire_player: AudioStreamPlayer   # a lit furnace's crackle (audio/furnace_fire.ogg), louder the closer you are
-var _fire_level := 0.0
 const FURNACE_ON := "res://art/lunar/home_furnace_on.png"   # three lit frames side by side; home_furnace.png is cold
 
 
@@ -8676,8 +8674,6 @@ func _furnace_look(key: String) -> void:
 # Each frame: a finished load shows its item bobbing over the furnace (in the area you're in).
 func _machines_tick() -> void:
 	var now: float = clock_now()
-	_furnace_fire_tick(now)
-	_place_loops_tick()
 	for key in machines:
 		var m: Dictionary = machines[key]
 		var done: bool = now >= float(m["ready"])
@@ -8745,105 +8741,6 @@ func _done_card() -> Texture2D:
 			img.set_pixel(x, box - 1 + i, edge if rim2 else shade)
 	_done_card_tex = ImageTexture.create_from_image(img)
 	return _done_card_tex
-
-
-# A furnace that's smelting crackles (25 Nov, Zachary: the furnace sound "needs replacing"; a cosy fire like
-# Stardew's fireplace). One looping player follows the nearest lit furnace in this area: full beside it, gone
-# about seven tiles away, easing in and out rather than cutting.
-func _furnace_fire_tick(now: float) -> void:
-	if _fire_player == null:
-		if not ResourceLoader.exists("res://audio/furnace_fire.ogg"):
-			return
-		var loop = load("res://audio/furnace_fire.ogg")
-		if loop is AudioStreamOggVorbis:
-			(loop as AudioStreamOggVorbis).loop = true
-		_fire_player = AudioStreamPlayer.new()
-		_fire_player.bus = &"Ambience"
-		_fire_player.stream = loop
-		_fire_player.volume_db = -80.0
-		add_child(_fire_player)
-	var near := INF
-	if player != null:
-		for key in machines:
-			var m: Dictionary = machines[key]
-			if str(m.get("kind", "furnace")) != "furnace":       # the synthesizer and the vat don't crackle
-				continue
-			if str(m["area"]) == current_area and (not str(key).contains(":d") or placed_nodes.has(key)) and now < float(m["ready"]):
-				near = minf(near, (player.position as Vector2).distance_to(m["pos"]))
-	var want := 0.0
-	if near < INF:
-		want = pow(clampf(1.0 - (near - 20.0) / 110.0, 0.0, 1.0), 2.0)
-	_fire_level = lerpf(_fire_level, want, 0.06)
-	if _fire_level < 0.003:
-		if _fire_player.playing:
-			_fire_player.stop()
-		return
-	_fire_player.volume_db = linear_to_db(_fire_level) - 8.0
-	if not _fire_player.playing:
-		_fire_player.play()
-
-
-# Everlight's water and Nightfall's noises (29 Nov, tools/el_sounds.py). The area's own bed comes from
-# music_director.gd; on top of it, the falls roar louder as you walk up to them and the stream babbles along its
-# banks: [area, spot, sound, full within (px), gone by (px), peak dB]. Like the furnace crackle, one looping player
-# per sound, easing in and out. Until the ward lamps are lit, something creaks, whispers, calls or knocks in
-# Nightfall every so often.
-const PLACE_LOOPS := [
-	["springfarm", Vector2(832, 266), "amb_falls", 18.0, 198.0, -4.0],
-	["springfarm", Vector2(826, 459), "amb_stream", 26.0, 196.0, -6.0],
-	["springfarm", Vector2(646, 858), "amb_stream", 32.0, 206.0, -6.0],
-	["springfarm", Vector2(298, 871), "amb_stream", 28.0, 188.0, -6.0],
-	["tidelight", Vector2(616, 232), "amb_falls", 60.0, 380.0, -4.0],     # 11 Dec redo: the falls in the north-west
-	["tidelight", Vector2(872, 824), "amb_stream", 40.0, 220.0, -6.0],    # where the streams meet
-	["tidelight", Vector2(1520, 744), "amb_stream", 40.0, 220.0, -6.0],   # the east stream by the north bank
-	["tidelight", Vector2(1032, 1360), "amb_stream", 40.0, 220.0, -6.0],  # the river at the meadow bridge
-]
-const SPOOKY := ["spooky_creak", "spooky_whisper", "spooky_call", "spooky_knock"]
-var _place_players := {}       # sound -> its looping AudioStreamPlayer
-var _place_levels := {}        # sound -> how loud it is now, 0..1
-var _spooky_next := 0          # Time.get_ticks_msec() when Nightfall may make its next noise
-
-
-func _place_loops_tick() -> void:
-	var want := {}
-	var peak := {}
-	for spot in PLACE_LOOPS:
-		var s: String = spot[2]
-		peak[s] = float(spot[5])
-		var lv := 0.0
-		if player != null and str(spot[0]) == current_area:
-			var d: float = (player.position as Vector2).distance_to(spot[1])
-			lv = pow(clampf(1.0 - (d - float(spot[3])) / (float(spot[4]) - float(spot[3])), 0.0, 1.0), 2.0)
-		want[s] = maxf(float(want.get(s, 0.0)), lv)
-	for s in want:
-		var lv: float = lerpf(float(_place_levels.get(s, 0.0)), float(want[s]), 0.05)
-		_place_levels[s] = lv
-		var p: AudioStreamPlayer = _place_players.get(s)
-		if lv < 0.003:
-			if p != null and p.playing:
-				p.stop()
-			continue
-		if p == null:
-			var path := "res://audio/%s.ogg" % s
-			if not ResourceLoader.exists(path):
-				continue
-			var loop = load(path)
-			if loop is AudioStreamOggVorbis:
-				(loop as AudioStreamOggVorbis).loop = true
-			p = AudioStreamPlayer.new()
-			p.bus = &"Ambience"
-			p.stream = loop
-			add_child(p)
-			_place_players[s] = p
-		p.volume_db = linear_to_db(lv) + float(peak[s])
-		if not p.playing:
-			p.play()
-	var ms := Time.get_ticks_msec()
-	if not current_area.begins_with("nightfall") or _flag("ward_lamps") or (cutscene != null and cutscene.running):
-		_spooky_next = ms + sound_rng.randi_range(5000, 12000)
-	elif ms >= _spooky_next:
-		_spooky_next = ms + sound_rng.randi_range(10000, 24000)
-		_play_sound(SPOOKY[sound_rng.randi() % SPOOKY.size()], sound_rng.randf_range(0.9, 1.08), sound_rng.randf_range(-9.0, -4.0), &"Ambience")
 
 
 func chest_items(key: String) -> Dictionary:
