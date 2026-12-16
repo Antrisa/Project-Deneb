@@ -25,6 +25,7 @@ Testing this build? See `TESTING.md` for what to look at and how to report probl
 | Journal (your quests) | J | |
 | Decline / close | Q or Esc | Right click in conversations; click outside the menu |
 | Music on or off | M | |
+| Sound levels | Tab → Settings → Sound | Click a bar or its − and + buttons |
 | Wipe the save and start again | F9 | |
 | Character screen (new game, or the locker in your quarters) | Up/Down choose a line, Left/Right change it, R shuffle, Enter start | Click the left or right half of a value; on a colour line, drag the hue, saturation and brightness bars |
 
@@ -48,7 +49,25 @@ The game saves each morning. Sleep in your bunk to end the day; if you are still
 | `scripts/map_data.gd` | Maps, positions, schedules. **Generated: do not edit by hand.** |
 | `tools/build.py` | Generates `map_data.gd`, the placeholder art and the sounds |
 | `art/` | All pictures |
-| `audio/` | Sound effects and music loops (generated placeholders). `music_<name>.ogg` is used in preference to `.wav`. |
+| `audio/` | Effects, environmental sounds in `ambience/` and songs in `music/` |
+| `scripts/music_director.gd` | Playlists by place, season and hour, plus festival and cutscene cues |
+| `scripts/footsteps.gd`, `scripts/environment_audio.gd` | Floor materials and nearby sources for each listener |
+
+## Sound
+
+Each co-op player has their own mix. **Master** also sets the title screen volume. **All SFX** controls the effects, including **Ambience** and **Footsteps**. Lower either of those to hear less of the surroundings or the walkers while keeping tools and other effects audible. **M** toggles music independently.
+
+Godot imports the finished audio when you open the project. To change a song, check its entry in `SONGS` in `scripts/music_director.gd`. The director looks for the named MP3 first, then an Ogg or WAV with the same base name. If you return within 90 seconds, the director can resume an interrupted track.
+
+The three optional Python scripts below write straight into `audio/`. Choose the script for the sounds you want to regenerate. They use NumPy, SciPy and SoundFile with Ogg Vorbis support and the `compression_level` option.
+
+| Script | Files it replaces |
+|---|---|
+| `tools/foley.py` | Five `sole_*` takes for each of eight surfaces |
+| `tools/soundscapes.py` | Four stereo background loops and nine positional loops in `ambience/` |
+| `tools/location_cues.py` | Fourteen occasional effects in `ambience/` plus three takes each of `pressure_door_*` and `cottage_latch_*` |
+
+See the [listening checks](TESTING.md#sound-and-atmosphere) after changing the mix or a map.
 
 ## Changing maps, schedules or generated art
 
