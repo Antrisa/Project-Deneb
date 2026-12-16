@@ -391,7 +391,12 @@ var anim: Array = []               # [sprite, area name, frames per second, star
 var holos: Array = []              # Sara's hologram sprites (they flicker)
 var music: AudioStreamPlayer
 var music_director                 # scripts/music_director.gd: picks the song for the place and the hour
-var music_on := true
+var music_on := true:
+	set(value):
+		music_on = value
+		if is_inside_tree():
+			# Includes the picture-synced opening in the card cabinet.
+			_apply_volume("music")
 var pops: Array = []               # short effects: [sprite, seconds left, rise speed]
 var items_tex: Texture2D
 var maker                        # builds the player's picture from layers (scripts/player_maker.gd)
@@ -6591,7 +6596,7 @@ func _apply_volume(which: String) -> void:
 	if idx == -1:
 		return
 	var v: float = float(volumes[which])
-	AudioServer.set_bus_mute(idx, v <= 0.001)
+	AudioServer.set_bus_mute(idx, v <= 0.001 or (which == "music" and not music_on))
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.001)))
 
 

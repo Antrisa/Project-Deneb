@@ -12,6 +12,9 @@ extends Node
 #   the Mess hall                      Lit Mess-Window
 #   Survey Level (S.A.R.A.'s core)     The AI Core
 #   Observation Lounge                 Nebula Waltz
+#   Everlight Falls / Nightfall        Lit Window Across the Station / Stary Night, at any base hour
+#   Wellspring Farm and its buildings Tram Past Greenhouses and Greenhouse Plucks
+#   hotel                              Nebula Waltz and Lunch Ran Long
 #   an arcade cabinet's game           Belt Runner's song; The Gloaming Table's theme, by dealer (two table versions
 #                                      turn about; the hard dealers and free play get the heavier one), looping
 #   Agri Complex, 06:00-21:00          Greenhouse Plucks, Tram Past Greenhouses
@@ -36,7 +39,8 @@ const BASE_DB := -6.0          # how loud the music sits under the sound effects
 const QUIET := Vector2(60.0, 180.0)        # seconds of quiet after a song on the station (shortest, longest)
 const PLACE_QUIET := Vector2(20.0, 45.0)   # ... where a place has its own songs (the mines, Bram's, the lounge)
 const SPACE_QUIET := Vector2(4.0, 8.0)     # ... on a flight
-const FADE := 1.2              # seconds to fade a song out when the place changes
+const FADE := 1.65             # most changes overlap by a little under two seconds
+const DOOR_DELAY := 0.24       # ignore a threshold crossed and immediately crossed back
 const RESUME_FOR := 90.0       # seconds a cut-short song remembers where it was
 
 # Song id -> file in audio/music/, and the gain (dB) that brings it to -16 LUFS like the others.
@@ -105,6 +109,11 @@ const PLACE_SONGS := {
 	"mess": ["lit_mess_window"],
 	"top": ["the_ai_core"],
 	"lounge": ["nebula_waltz"],
+	"hotel": ["nebula_waltz", "lunch_ran_long"],
+	"everlight": ["lit_window_across_the_station"],
+	"wellspring": ["tram_past_greenhouses", "greenhouse_plucks"],
+	"nightfall": ["stary_night"],
+	"glare": ["crystal_seam"],
 }
 const AGRI_SONGS := ["greenhouse_plucks", "tram_past_greenhouses"]
 const MORNING_SONGS := ["moonlit_morning", "moonlit_morning_2", "a_new_path"]
@@ -139,12 +148,18 @@ var _stem_ok := -1            # -1 not checked yet, 0 the files aren't there, 1 
 
 var world                      # main.gd
 var player: AudioStreamPlayer
-var _place := ""               # creator, space, mines, bram, mess, top, lounge, agri or station
+const Blend = preload("res://scripts/audio_blend.gd")
+var _songs := Blend.new()
+var _beds := Blend.new()
+var _place := ""
+var _candidate := ""
+var _arrival := 0.0
+var _paused := false
+var _trim := 0.0
 var _day := -1
-var _state := "idle"           # idle, playing, fading, resting
+var _state := "idle"           # idle, playing, resting
 var _song := ""                # the song in the player
 var _last := ""                # the song heard last, not to be picked again straight away
-var _next := ""                # the song to start when a fade ends
 var _timer := 0.0
 var _clock := 0.0              # real seconds, for _resume
 var _resume := {}              # song -> [position, _clock when it was cut short]
@@ -171,13 +186,16 @@ var _sc_off := false          # the music was off: start the score again where i
 func setup(main_world, music_player: AudioStreamPlayer) -> void:
 	world = main_world
 	player = music_player
-	player.finished.connect(_on_finished)
+	add_child(_songs)
+	_songs.setup(player)
+	_songs.finished.connect(_on_finished)
 	_rng.randomize()
 	amb = AudioStreamPlayer.new()
 	amb.bus = &"Ambience"
 	amb.volume_db = -60.0
 	add_child(amb)
-	amb.finished.connect(func(): if _amb_name != "": amb.play())     # loop the bed
+	add_child(_beds)
+	_beds.setup(amb)
 	for i in 2:
 		var sp := AudioStreamPlayer.new()
 		sp.bus = player.bus
@@ -193,74 +211,106 @@ func setup(main_world, music_player: AudioStreamPlayer) -> void:
 
 func update(delta: float) -> void:
 	_clock += delta
-	_update_ambient(delta)
+	var menu: bool = world.title != null and world.title.open
+	var place := "" if menu else _place_now()
+	var talking: bool = world.dialogue != null and world.dialogue.active
+	# A short release keeps the mix from pumping between dialogue boxes.
+	var target := -2.5 if talking else 0.0
+	_trim = lerpf(_trim, target, 1.0 - exp(-delta * (6.0 if talking else 1.45)))
+	_update_ambient(delta, place)
+	if _paused != menu:
+		_paused = menu
+		_songs.pause(menu)
+		for voice in _stem_players + _sc_players:
+			if voice.playing:
+				voice.stream_paused = menu
+	if menu:
+		return
+	var scene: String = str(world.cutscene.music_mode) if world.cutscene != null and world.cutscene.running else ""
 	if _sc != "":
-		var mode: String = str(world.cutscene.music_mode) if world.cutscene != null and world.cutscene.running else ""
-		if mode == "score":
-			_score_update(delta)
+		if scene == "score":
+			_score_update(delta)  # the cue clock must keep ticking even with M off
 			return
 		score_stop()
-	if world.title != null and world.title.open:
-		return                 # the title screen plays its own theme and pauses this player
 	if not world.music_on:
-		_stems_stop()
 		if _state != "idle":
-			player.stop()
+			_remember()
+			_songs.stop()
+			_stems_stop()
+			_clear_song()
 			_state = "idle"
-			_song = ""
+			_place = ""
+			_candidate = ""
 		return
-	# A cutscene can hush the music or choose its own (scripts/cutscene.gd "music", 24 Nov: the prologue)
-	var scene_music: String = str(world.cutscene.music_mode) if world.cutscene != null and world.cutscene.running else ""
-	if scene_music != "":
-		_scene_music(scene_music, delta)
+	_songs.advance(delta, _trim)
+	if scene != "":
+		_scene_music(scene)
+		return
+	if place == "arcade:opening":
+		# The cabinet's opening owns a separate, picture-synced score.
+		if _place != place:
+			_quiet(2.0, .38)
+			_stems_stop()
+			_place = place
 		return
 	if _stems_update(delta):
 		return
-	var place := _place_now()
+	# Commit ordinary door changes only after the player has actually
+	# arrived. Game clocks, fights, festival cues and cabinet intros are
+	# immediate. The audible song keeps running while a door is pending.
 	var day: int = int(world.day)
-	if place != _place or day != _day:
-		var first := _place == ""
-		var new_day := day != _day
+	if place != _candidate:
+		_candidate = place
+		_arrival = 0.0
+	_arrival += delta
+	var first := _place == ""
+	var new_day := day != _day
+	if place != _place or new_day:
+		if not (first or new_day or _urgent(place) or _urgent(_place)) and _arrival < DOOR_DELAY:
+			return
+		var previous := _place
 		_place = place
 		_day = day
 		var songs := playlist()
 		if not (_state == "playing" and songs.has(_song)):
 			var song := _choose(songs)
-			if first or new_day or _has_own_songs() or _resumable(song):
-				_switch_to(song)
+			if first or new_day or _has_own_songs() or _resumable(song) or previous in ["space", "battle"]:
+				_switch_to(song, _transition_time(previous))
+			elif previous.begins_with("scene:"):
+				_quiet(3.0)
 			else:
-				_quiet()       # back out onto the station: no new song until one is due
+				_quiet()
 	if _state == "idle":
-		_start(_choose(playlist()))
-	elif _state == "fading":
-		_timer -= delta
-		player.volume_db = _level(_song) - 40.0 * (1.0 - maxf(_timer, 0.0) / FADE)
-		if _timer <= 0.0:
-			if _next == "":
-				player.stop()
-				_song = ""
-				_rest()
-			else:
-				_start(_next)
+		_switch_to(_choose(playlist()), 0.9)
 	elif _state == "resting":
 		_timer -= delta
 		if _timer <= 0.0:
-			_start(_choose(playlist()))
+			_switch_to(_choose(playlist()), 0.9)
 
 
-func _scene_music(mode: String, delta: float) -> void:
-	if mode == "silence":
-		if player.playing:
-			player.volume_db -= 40.0 * delta
-			if player.volume_db <= -45.0:
-				player.stop()
-		if not player.playing:
-			_song = ""
-			_state = "resting"
-			_timer = 3.0
+func _urgent(place: String) -> bool:
+	return (place in ["creator", "battle", "space"] or place.begins_with("arcade:")
+		or place.begins_with("fest:") or place.begins_with("scene:"))
+
+
+func _transition_time(previous: String) -> float:
+	if _place.begins_with("arcade:"): return 0.38
+	if _place == "battle": return 0.5
+	if _urgent(_place) or _urgent(previous): return 0.85
+	return FADE if _song != "" else 0.9
+
+
+func _scene_music(mode: String) -> void:
+	if mode == "score":
 		return
-	if _song != mode or not player.playing:
-		_start(mode)
+	if _place != "scene:" + mode:
+		_place = "scene:" + mode
+		_candidate = ""
+		_stems_stop()
+		if mode == "silence":
+			_quiet(3.0, 0.75)
+	if mode != "silence" and (_song != mode or not player.playing):
+		_switch_to(mode, 0.7)
 
 
 # ---------------------------------------------------------------- the Gloaming Table's stems (10 Dec)
@@ -310,16 +360,9 @@ func _stems_update(delta: float) -> bool:
 			if all_quiet:
 				_stems_stop()
 		return false
-	if player.playing:                                 # the station's song gives way
-		player.volume_db -= 40.0 * delta
-		if player.volume_db <= -45.0:
-			if _song != "":
-				_resume[_song] = [player.get_playback_position(), _clock]
-			player.stop()
-	_song = ""
-	_state = "resting"
-	_timer = 2.0                                       # back on the station, its songs return shortly after
-	_place = "arcade:cards"
+	if _place != "arcade:cards":
+		_quiet(2.0, 0.65)
+		_place = "arcade:cards"
 	if not first.playing:
 		for i in _stem_players.size():
 			_stem_gain[i] = 0.0
@@ -358,8 +401,12 @@ func _stems_stop() -> void:
 
 # Starts song at from (seconds); loop: hold on [x, y) until a cue (x < 0: no hold).
 func score_play(song: String, from: float, loop: Vector2 = Vector2(-1.0, -1.0)) -> void:
-	player.stop()
-	_song = ""
+	_remember()
+	_songs.stop()
+	_stems_stop()
+	_place = "scene:score"
+	_candidate = ""
+	_clear_song()
 	_state = "resting"
 	_timer = 3.0
 	for sp in _sc_players:
@@ -468,10 +515,6 @@ func playlist() -> Array:
 		names = [_place.substr(7)]       # the one song the cabinet's game asked for, round and round
 	elif _place.begins_with("fest:"):
 		names = [_place.substr(5)]
-	elif _everlight(world.current_area):
-		# Everlight Falls is tidally locked: always the same dusk, so always the evening songs (Zachary, 29 Nov:
-		# "the atmosphere should be at dusk at all times"). Nightfall, on the dark side, gets the night ones.
-		names = NIGHT_SONGS if world.current_area.begins_with("nightfall") or world.current_area == "warden" else EVENING_SONGS
 	elif _place == "agri" and hour >= 6.0 and hour < 21.0:
 		names = AGRI_SONGS
 	elif hour < 9.0:
@@ -497,9 +540,12 @@ func playlist() -> Array:
 
 # A song cut short a moment ago comes back first; otherwise any but the one just heard.
 func _choose(songs: Array) -> String:
+	var recent := ""
 	for song: String in songs:
-		if _resumable(song):
-			return song
+		if _resumable(song) and (recent == "" or _resume[song][1] > _resume[recent][1]):
+			recent = song
+	if recent != "":
+		return recent
 	var options: Array = []
 	for song: String in songs:
 		if song != _last and song != _song:
@@ -530,16 +576,27 @@ func _place_now() -> String:
 	if world.community_game != null and world.community_game.open:
 		var song := _arcade_song()
 		if song != "":
-			return "arcade:" + song      # (three in a row at the table has no song: the station's carries on)
-	if world.has_method("festival_song") and world.festival_song() != "":
-		return "fest:" + world.festival_song()        # a festival's own song while you're at it (29 Nov)
+			return "arcade:" + song
+	var festival: String = world.festival_song()
+	if festival != "":
+		return "fest:" + festival
 	if world.battle != null and world.battle.open and (PLACE_SONGS["battle"] as Array).any(_exists):
 		return "battle"
-	if (world.ship_map != null and world.ship_map.open) or (world.battle != null and world.battle.open):
+	if world._in_space():
 		return "space"
 	var area: String = world.current_area
-	if area == "mine" or area == "tunnels" or area.begins_with("cav_") or area.begins_with("sun_"):
-		return "mines"                   # (and the Glare, 9 Dec: the dungeon's songs)
+	if area.begins_with("sun_"):
+		return "glare"
+	if area in ["mine", "tunnels", "lake"] or area.begins_with("cav_"):
+		return "mines"
+	if area in ["springfarm", "el_farmhouse", "el_farmshed"]:
+		return "wellspring"
+	if area.begins_with("nightfall") or area == "warden":
+		return "nightfall"
+	if _everlight(area):
+		return "everlight"
+	if area == "hotel":
+		return "hotel"
 	if area.begins_with("aptPlayer") or area.begins_with("aptCoop"):     # (and their bigger versions, 3 Dec)
 		return "agri"          # the apartments open onto the farm's porch: the farm's songs carry on indoors
 	if area == "bram" or area == "mess" or area == "top" or area == "lounge" or area == "agri":
@@ -555,17 +612,18 @@ func _arcade_song() -> String:
 		song = "arcade_belt_runner"
 	elif str(cabinet.kind) == "cards" and cabinet.game != null and cabinet.game.has_method("music"):
 		song = str(cabinet.game.music())
+		if song == "" and ResourceLoader.exists("res://opening/opening.tscn"):
+			return "opening"
 		if song != "" and not _exists(song):
 			song = "gloaming_table_main"
 	return song if _exists(song) else ""
 
 
-func _ambient_now() -> String:
+func _ambient_now(place: String) -> String:
 	if world.title != null and world.title.open:
 		return ""
 	if world.cutscene != null and world.cutscene.running and str(world.cutscene.amb_mode) != "":
 		return "" if str(world.cutscene.amb_mode) == "none" else str(world.cutscene.amb_mode)
-	var place := _place_now()
 	if place == "creator":
 		return ""
 	# Glimmerjack (The Gloaming Table): no room bed under its music. Its far-off voices droned against the Suno theme
@@ -580,6 +638,8 @@ func _ambient_now() -> String:
 		return "amb_ship"                # inside your ship in a fight: engine throb and console blips (29 Nov)
 	if place == "space" or place == "battle":
 		return "amb_space"
+	if place.begins_with("fest:"):
+		return "amb_festival" if str(world.fest_state) == "on" else ""     # the crowd, while it's on (30 Nov)
 	var area: String = world.current_area
 	if area.begins_with("sun_"):
 		return "amb_glare"               # the Glare (9 Dec): hot wind over glass, and glass ticking as it cools
@@ -602,8 +662,6 @@ func _ambient_now() -> String:
 		return "amb_nightfall" if bool(world.story_flags.get("ward_lamps", false)) else "amb_nightfall_deep"
 	if area.begins_with("el_"):
 		return ""                        # inside the villagers' houses: quiet (29 Nov)
-	if place.begins_with("fest:"):
-		return "amb_festival" if str(world.fest_state) == "on" else ""     # the crowd, while it's on (30 Nov)
 	if area == "crash_site":
 		return ""                        # the crash site has its cutscene's
 	return "amb_station"
@@ -615,46 +673,51 @@ func _amb_stream(bed: String):
 		for ext in ["ogg", "wav"]:
 			var path := "res://audio/%s.%s" % [bed, ext]
 			if ResourceLoader.exists(path):
-				found = load(path)
+				found = _looping(load(path))
 				break
 		_amb_streams[bed] = found
 	return _amb_streams[bed]
 
 
-func _update_ambient(delta: float) -> void:
-	var want := _ambient_now()
-	if want != _amb_name:
-		amb.volume_db = maxf(-60.0, amb.volume_db - 40.0 * delta)        # fade the old bed out first
-		if amb.volume_db <= -59.0 or not amb.playing:
-			_amb_name = want
-			amb.stop()
-			var bed_stream = _amb_stream(want) if want != "" else null
-			if bed_stream != null:
-				amb.stream = bed_stream
-				amb.volume_db = -60.0
-				amb.play()
-	elif amb.playing:
-		amb.volume_db = minf(AMB_DB, amb.volume_db + 20.0 * delta)
+func _update_ambient(delta: float, place: String) -> void:
+	_beds.advance(delta, _trim)
+	var want := _ambient_now(place)
+	if want == _amb_name:
+		return
+	_amb_name = want
+	var stream: AudioStream = _amb_stream(want) if want != "" else null
+	if stream == null:
+		_beds.silence(.65)
+		return
+	amb = _beds.cue(want, stream, AMB_DB, 1.45)
 
 
-# Fade out whatever is playing, then be quiet for a while.
-func _quiet() -> void:
-	if _state == "playing":
-		_resume[_song] = [player.get_playback_position(), _clock]
-		_state = "fading"
-		_timer = FADE
-		_next = ""
-	elif _state == "fading":
-		_next = ""
-	else:
-		var left := _timer if _state == "resting" else 0.0
-		_rest()                # a station-length quiet, or what was left of the old one if longer
-		_timer = maxf(_timer, left)
+func _remember() -> void:
+	if _song == "" or not player.playing or LOOP_FROM.has(_song):
+		return
+	var at := player.get_playback_position()
+	# A few seconds of an ending can sound like a broken arrival cue.
+	if player.stream.get_length() - at > 4.0:
+		_resume[_song] = [at, _clock]
+
+
+func _clear_song() -> void:
+	_song = ""
+	_timer = 0.0
+
+
+func _quiet(wait := -1.0, seconds := FADE) -> void:
+	_remember()
+	_songs.silence(seconds)
+	var left := _timer if _state == "resting" else 0.0
+	_clear_song()
+	_rest()
+	_timer = wait if wait >= 0.0 else maxf(left, _timer)
 
 
 func _rest() -> void:
 	var span := QUIET
-	if _place == "space" or _place == "battle":
+	if _place in ["space", "battle"]:
 		span = SPACE_QUIET
 	elif _has_own_songs():
 		span = PLACE_QUIET
@@ -662,46 +725,26 @@ func _rest() -> void:
 	_timer = _rng.randf_range(span.x, span.y)
 
 
-# Fade over to `song` unless it is already playing.
-func _switch_to(song: String) -> void:
-	if _state == "playing" and song == _song:
+func _switch_to(song: String, seconds := FADE) -> void:
+	if _song == song and player.playing:
 		return
-	if _state == "playing":
-		_resume[_song] = [player.get_playback_position(), _clock]
-		_state = "fading"
-		_timer = FADE
-		_next = song
-	elif _state == "fading":
-		_next = song
-	else:
-		_start(song)
-
-
-func _start(song: String) -> void:
-	player.stop()
 	var stream := _stream(song)
 	if stream == null:
-		_song = ""
-		_rest()
+		_quiet()
 		return
-	player.stream = stream
-	player.volume_db = _level(song)
-	var start_at := 0.0
-	if _resume.has(song) and LOOP_FROM.has(song):
-		_resume.erase(song)              # (a song with an intro starts from its start)
-	if _resume.has(song):
-		var saved: Array = _resume[song]
-		if _clock - float(saved[1]) < RESUME_FOR:
-			start_at = float(saved[0])
-		_resume.erase(song)
+	_remember()
+	var at := float(_resume[song][0]) if _resumable(song) else 0.0
+	_resume.erase(song)
+	# The title animation uses this track's playhead. On a new visit
+	# it always needs the intro, even if the previous one is fading out.
+	player = _songs.cue(song, stream, _level(song), seconds, at, LOOP_FROM.has(song))
+	world.music = player
 	_song = song
 	_last = song
 	_state = "playing"
-	player.play(start_at)
 
 
-# Where a song is (seconds in), if it's the one playing now; -1 if not. The Gloaming Table's title times its
-# animation to its music this way.
+# The Gloaming Table's title lands on the downbeat of the incoming song.
 func song_time(song: String) -> float:
 	if _song != song or _state != "playing" or not player.playing:
 		return -1.0
@@ -711,11 +754,11 @@ func song_time(song: String) -> float:
 func _on_finished() -> void:
 	_resume.erase(_song)
 	if _place.begins_with("arcade:") and world.music_on:
-		_start(_song)                    # a cabinet's song goes straight round again
-		if LOOP_FROM.has(_song):
-			player.play(float(LOOP_FROM[_song]))      # (past its intro)
+		# Fallback for a cabinet theme in a format without native loop points.
+		player = _songs.cue(_song, _stream(_song), _level(_song), 0.0, float(LOOP_FROM.get(_song, 0.0)))
+		world.music = player
 		return
-	_song = ""
+	_clear_song()
 	_rest()
 
 
@@ -747,8 +790,24 @@ func _stream(song: String) -> AudioStream:
 	if not _exists(song):
 		return null
 	var stream: AudioStream = load(_path(song))
+	if song.begins_with("gloaming_table_") or song == "arcade_belt_runner":
+		stream = _looping(stream, float(LOOP_FROM.get(song, 0.0)))
 	_streams[song] = stream
 	return stream
+
+
+# Use sample-accurate looping. The cache can also hold the same asset as
+# a one-shot, so do not change the imported resource's playback settings.
+static func _looping(source: AudioStream, offset := 0.0) -> AudioStream:
+	var loop: AudioStream = source.duplicate()
+	if loop is AudioStreamOggVorbis or loop is AudioStreamMP3:
+		loop.loop_offset = offset
+		loop.loop = true
+	elif loop is AudioStreamWAV:
+		loop.loop_begin = roundi(offset * loop.mix_rate)
+		loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
+		loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return loop
 
 
 # ---------------------------------------------------------------- Everlight Falls (29 Nov)

@@ -62,12 +62,14 @@ func run():
 	world.footfall(world.player.position)
 	var peak := await measure()
 	check(peak < .00001 if host else peak > .002, "All SFX is personal and covers both submixes")
+	world.set_volume("sounds", 0.0, false)
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "slider respects the music toggle")
 	world.music_on = true
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "music bus restored")
 	for i in 48:
 		world.music_director.update(.1)
 	await create_timer(.4).timeout
 	check(await measure() > .001, "music separate from All SFX")
-	world.set_volume("sounds", 0.0, false)
 	world.set_volume("music", 0.0, false)
 	await create_timer(.38).timeout
 	check(await measure() < .00001, "mute reaches the entire mix")
