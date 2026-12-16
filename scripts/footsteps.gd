@@ -11,6 +11,11 @@ const MIX := {
 	"deck": [-0.4, -5.0], "grit": [-0.3, -7.0], "earth": [-0.8, -7.0],
 	"leaf": [-0.9, -9.0], "damp": [-0.9, -9.0],
 }
+# Published with the map by station_districts.py and everlight.py.
+const FINISH := {
+	".": "tile", "b": "board", "c": "cloth", "d": "deck",
+	"l": "leaf", "e": "earth", "g": "grit",
+}
 const PAVING := {
 	"deck_plating": "deck", "grated_deck": "deck", "regolith_pavers": "grit",
 	"crater_cobbles": "grit", "brick_path": "tile", "basketweave_brick": "tile",
@@ -59,19 +64,20 @@ func underfoot(world, feet: Vector2) -> String:
 		if area == "springfarm" and bed.is_empty() and (t.y < 32 or t.y >= 47):
 			return "leaf"
 		return "earth"
-	return surface(area, ch, t)
+	if Map.FLOOR_CONTACTS.has(area):
+		return FINISH[Map.FLOOR_CONTACTS[area][t.y][t.x]]
+	return surface(area, ch)
 
 
 # Symbols are local to the map that painted them. For example, "p" is a
-# wooden landing on the lake but terracotta in the hotel's dining room.
-static func surface(area: String, ch: String, t: Vector2i) -> String:
+# boardwalk on the lake but painted tile on the main level.
+static func surface(area: String, ch: String) -> String:
 	if area.begins_with("el_"):
 		return "board"
-	if area in ["springfarm", "tidelight", "sunward", "timber", "upperlake"]:
+	if area in ["springfarm", "sunward", "timber", "upperlake"]:
 		if ch == "p": return "board"
 		if ch == "e": return "leaf"
 		if ch == "f": return "deck"  # the shuttle apron
-		if area == "tidelight" and Rect2i(62, 22, 27, 15).has_point(t): return "tile"
 		return "earth"
 	if area.begins_with("nightfall") or area == "warden":
 		if ch == "p": return "grit" if area == "nightfall2" else "board"
@@ -86,37 +92,10 @@ static func surface(area: String, ch: String, t: Vector2i) -> String:
 		if ch == "o" or (area == "flatIxali" and ch == "f"): return "board"
 		return "tile"
 	match area:
-		"bay", "armoury", "fab":
+		"armoury", "fab":
 			return "deck"
-		"eng":
-			return "cloth" if ch == "h" else "deck"
 		"library", "weaver", "furn", "bram":
 			return "cloth" if ch == "j" else "board"
-		"common", "bathhouse", "mess":
-			if ch in "jh": return "cloth"
-			if ch == "o": return "board"
-		"hotel":
-			if ch in "uiho": return "board"
-			if ch == "t": return "cloth"
-		"east":
-			if ch == "s": return "leaf"
-			if ch == "a": return "earth"
-			if ch == "p": return "board"
-			if ch == "j": return "grit"
-			if ch == "k": return "cloth"
-			if ch == "e": return "deck"
-		"west":
-			if ch in "fh": return "cloth"
-			if t.x <= 20: return "deck"
-		"agri":
-			if ch == "." and t.x >= 34 and t.x <= 75 and t.y <= 36: return "leaf"
-		"top":
-			if ch == "f": return "board"
-		"museum":
-			if ch == "u": return "board"
-			if ch == "t": return "cloth"
-		"sanctum", "lounge":
-			if ch == "t": return "cloth"
 		"main":
 			if ch == "i": return "deck"
 	return "tile"

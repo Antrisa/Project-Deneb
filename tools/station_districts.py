@@ -260,6 +260,33 @@ class Deck:
         for box in runs:
             self.courses.append((list(choices), finish, box))
 
+    def paving_plan(self):
+        """One tile plan drives the baked floor and its footstep sounds."""
+        plan = self.grid.copy()
+        for choices, finish, (l, t, r, b) in self.courses:
+            patch = plan[t : b + 1, l : r + 1]
+            patch[np.isin(patch, choices)] = finish
+        return plan
+
+    def contacts(self):
+        # repack() deliberately collapses art-only symbols to walkable
+        # dots. Read the actual finishes here, including carpet runners
+        # laid across several different floors in cover().
+        groups = {
+            "b": ("surfaces/oak", "surfaces/maple", "east/dock"),
+            "c": ("surfaces/ocean", "surfaces/wine", "surfaces/court_mat", "surfaces/cabin"),
+            "d": ("surfaces/grate", "surfaces/tread", "surfaces/kiln", "surfaces/apron",
+                  "surfaces/hangar", "surfaces/coolant"),
+            "l": ("ea_grass",),
+            "e": ("agri/soil", "sp_soil"),
+            "g": ("east/stones",),
+        }
+        table = {c: mat for c, (mat, _) in bake.AREA_FLOORS.get(self.key, {}).items()}
+        table.update(self.add)
+        code = {mat: kind for kind, mats in groups.items() for mat in mats}
+        legend = str.maketrans({c: code.get(table.get(c), ".") for c in set(self.grid.flat) | set(table)})
+        return ["".join(row).translate(legend) for row in self.paving_plan()]
+
     def pave(self, art_dir):
         k = self.key
         a = self.art
@@ -270,10 +297,7 @@ class Deck:
         if un:
             raise KeyError((k, un))
         print("  Materials", k, flush=True)
-        plan = self.grid.copy()
-        for choices, finish, (l, t, r, b) in self.courses:
-            patch = plan[t : b + 1, l : r + 1]
-            patch[np.isin(patch, choices)] = finish
+        plan = self.paving_plan()
         im = bake.bake_area(k, ["".join(row) for row in plan], str(art_dir))
         for name, cx, cy in self.mosaics:
             with Image.open(art_dir / "surfaces" / f"{name}.png") as tile:

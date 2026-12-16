@@ -113,6 +113,30 @@ def grid(key):
     return rows
 
 
+def falls_contacts(floor):
+    """The village walk code 'u' covers both gravel and painted flagstones."""
+    # Sample the actual partial paving of dev/everlight/square.py. Its
+    # irregular ends and the sand through the middle vary from tile to tile.
+    path = os.path.join(DATA, '..', '..', 'art', 'lunar', 'floor_tidelight.png')
+    with Image.open(path) as image:
+        rgb = np.asarray(image.convert("RGB"))[1::3, 1::3]
+    dyes = "845144 995f48 af7751 c59262 d5a470 e2b77e efc98e f5dda5 ffe8b9"
+    stone = np.zeros(rgb.shape[:2], bool)
+    for ink in dyes.split():
+        stone |= (rgb == list(bytes.fromhex(ink))).all(axis=2)
+    w, h = SIZE['tidelight']
+    paved = stone.reshape(h, 8, w, 8).sum(axis=(1, 3)) >= 30
+    # The inlaid hearth shares the stone footing.
+    paved[26:33, 71:80] = True
+    ground = np.array([list(row) for row in floor])
+    codes = np.full(ground.shape, 'e')
+    codes[(ground == 'u') & paved] = '.'
+    codes[ground == 'e'] = 'l'
+    codes[ground == 'p'] = 'b'
+    codes[ground == 'f'] = 'd'
+    return ["".join(row) for row in codes]
+
+
 def occluded(key):
     """Tiles where a baked canopy or roof would cover a head or torso.
     The character stands at art offset (12,18), 24 art px per tile.

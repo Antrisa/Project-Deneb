@@ -1,6 +1,6 @@
 extends AudioStreamPlayer
 ## Sparse, local details above the room tone. One voice, independent
-## timing and no repeats. Changing area also retires its reverb tail.
+## timing and rotating takes. Fade out on a map change.
 signal heard(sound: String, at: Vector2)
 
 const Bus = preload("res://scripts/sound_bus.gd")

@@ -29,6 +29,14 @@ func run():
 	for item in game.PLACEABLE:
 		if game._layer(item) == "floor":
 			check(game.Footsteps.PAVING.has(item), "No contact for " + item)
+	for area in game.Footsteps.Map.FLOOR_CONTACTS:
+		var contacts: Array = game.Footsteps.Map.FLOOR_CONTACTS[area]
+		var floor_rows: Array = game.Footsteps.Map.AREAS[area].floor
+		check(contacts.size() == floor_rows.size(), "contact height " + area)
+		for y in contacts.size():
+			check(contacts[y].length() == floor_rows[y].length(), "contact width " + area)
+			for code: String in contacts[y]:
+				check(game.Footsteps.FINISH.has(code), "unmapped contact " + code)
 	for row in [
 		["main", 107, 95, "tile"], ["main", 88, 61, "deck"],
 		["aptPlayer", 6, 7, "cloth"], ["aptPlayer", 14, 14, "board"],
@@ -40,6 +48,14 @@ func run():
 		["agri", 44, 18, "earth"], ["springfarm", 10, 19, "leaf"],
 		["springfarm", 24, 40, "earth"], ["springfarm", 21, 31, "leaf"],
 		["springfarm", 49, 28, "board"], ["springfarm", 48, 28, "earth"],
+		# Different finishes under the same generic walk code.
+		["agri", 17, 27, "board"], ["agri", 18, 27, "tile"],
+		["agri", 16, 62, "board"], ["agri", 47, 60, "cloth"],
+		["agri", 73, 28, "leaf"], ["top", 23, 16, "cloth"],
+		["hotel", 58, 46, "cloth"], ["hotel", 67, 25, "board"],
+		["museum", 29, 21, "cloth"], ["bathhouse", 49, 5, "deck"],
+		["tidelight", 107, 29, "tile"], ["tidelight", 76, 54, "tile"],
+		["tidelight", 51, 7, "earth"], ["tidelight", 74, 32, "tile"],
 		["tidelight", 67, 62, "deck"], ["el_farmhouse", 8, 7, "board"],
 	]:
 		game.current_area = row[0]

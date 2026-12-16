@@ -65,7 +65,7 @@ var _scan := 0.0
 var cues := preload("res://scripts/location_cues.gd").new()
 
 
-func _ready() -> void:
+func _init() -> void:
 	_random.randomize()
 	add_child(cues)
 

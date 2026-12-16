@@ -36,6 +36,7 @@ const BattleScript = preload("res://scripts/ship_battle.gd")
 const MapScript = preload("res://scripts/ship_map.gd")
 const SoundBus = preload("res://scripts/sound_bus.gd")
 const Footsteps = preload("res://scripts/footsteps.gd")
+const Waterside = preload("res://scripts/waterside_fx.gd")
 const MusicDirector = preload("res://scripts/music_director.gd")
 const TwilightFx = preload("res://scripts/twilight_fx.gd")      # Everlight Falls' dusk haze and fireflies (29 Nov)
 const Fishing = preload("res://scripts/fishing.gd")             # the rod: cast, bite, reel (30 Nov)
@@ -375,7 +376,7 @@ var _canopy := ShaderMaterial.new()
 var _tree_canopy := ShaderMaterial.new()
 var area_tops := {}                # area name -> node drawn in front of characters (tops of tall objects)
 var tint: CanvasModulate           # colours the whole scene by time of day
-var waterside := preload("res://scripts/waterside_fx.gd").new()
+var waterside: Waterside
 var twilight                       # scripts/twilight_fx.gd: Everlight's haze, fireflies and night noises
 var fishing                        # scripts/fishing.gd: the line, the float and the reel bar
 var fish_caught: Dictionary = {}   # fish id -> how many you've caught (saved under fishing/caught)
@@ -1523,6 +1524,7 @@ func _ready() -> void:
 	top_fx = Node2D.new()
 	add_child(top_fx)
 	_add_fx()
+	waterside = Waterside.new()
 	ground_fx.add_child(waterside)
 	music_director.environment.cues.heard.connect(waterside.on_cue)
 	_add_glows()

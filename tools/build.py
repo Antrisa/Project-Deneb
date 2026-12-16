@@ -4027,6 +4027,10 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w", encoding="utf-8", ne
     # Areas drawn in the promenade style (scripts/lunar_ground.gd), by title, and their props and extras.
     f.write("const FARM_FIELDS = " + json.dumps(globals().get("FARM_FIELDS", {})) + "    # map -> [x, y, w, h] of its field, in tiles\n")
     f.write("const INSET_DECKS = " + json.dumps([k for k in public_decks if k != "mine"]) + "\n")
+    # Preserve floor finishes that share walk codes. Key in footsteps.gd.
+    contacts = [json.dumps(k) + ": " + json.dumps(d.contacts()) for k, d in public_decks.items() if k != "mine"]
+    contacts.append('"tidelight": ' + json.dumps(everlight.falls_contacts(areas["tidelight"]["floor"])))
+    f.write("const FLOOR_CONTACTS = {\n\t" + ",\n\t".join(contacts) + "\n}\n")
     f.write("const LUNAR_AREAS = " + json.dumps({"Community Concourse": "main", "Survey Level": "top", "Observation Lounge": "lounge", "Museum": "museum", "Precursor Sanctum": "sanctum", "Engineering Level": "eng", "Shuttle Bay": "bay", "Spaceport District": "west", "Agri Complex": "agri", "Hotel": "hotel", "East Complex": "east"} | LUNAR_EXTRA) + "\n")
     f.write("const AREA_PROPS = " + json.dumps(AREA_PROPS) + "\n")
     f.write("const AREA_ROOF_PROPS = " + json.dumps(AREA_ROOF_PROPS) + "\n")
