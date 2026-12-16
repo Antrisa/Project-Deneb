@@ -37,6 +37,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sound = AudioStreamPlayer.new()
+	_sound.bus = &"Sounds"
 	if ResourceLoader.exists(SOUND):
 		_sound.stream = load(SOUND)
 	add_child(_sound)

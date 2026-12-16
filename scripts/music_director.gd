@@ -174,6 +174,7 @@ func setup(main_world, music_player: AudioStreamPlayer) -> void:
 	player.finished.connect(_on_finished)
 	_rng.randomize()
 	amb = AudioStreamPlayer.new()
+	amb.bus = &"Ambience"
 	amb.volume_db = -60.0
 	add_child(amb)
 	amb.finished.connect(func(): if _amb_name != "": amb.play())     # loop the bed

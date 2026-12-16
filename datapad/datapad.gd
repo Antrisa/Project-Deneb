@@ -1509,9 +1509,9 @@ func _quest_place(job:Array) -> int:
 		if places[i][0]==target:return i
 	return -1
 
-# Settings (30 Nov): display, the three volumes and quitting on the left; every control on the right, paged
+# Settings (30 Nov): display, the mixer and quitting on the left; every control on the right, paged
 # (everything added on 30 Nov included: hotbar rows, blueprint, half stacks...).
-var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0}
+var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0, "ambience": 1.0, "steps": 1.0}
 const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold to walk slowly"],
 	["Right-click", "Talk, use, pick up"], ["Enter", "Talk and use, by keyboard"], ["Space / F", "Use the tool or item held"],
 	["1 - 8", "Pick a hotbar slot"], ["R", "Next row of your pack on the hotbar"], ["Shift+R", "The row before"],
@@ -1526,26 +1526,30 @@ func _system() -> void:
 	_tab_titles("Settings","Controls",402)
 	_txt(69,140,"DISPLAY","micro",MUTED)
 	for i in 2:
-		var y:=154+i*30
+		var y:=152+i*24
 		var enabled:=hints if i==0 else scenery
 		var id:="hints" if i==0 else "scenery"
 		_txt(69,y+2,"Control hints" if i==0 else "Orbital clock icon","strong")
 		_btn("opt/"+id,305,y,60,22,"On" if enabled else "Off",enabled)
-		_rect(69,y+26,296,1,RULE)
-	_txt(69,220,"SOUND","micro",MUTED)
-	var labels:={"master":"Master","music":"Music","sounds":"Sounds"}
+		_rect(69,y+23,296,1,RULE)
+	_txt(69,201,"SOUND","micro",MUTED)
+	var labels:={"master":"Master","music":"Music","sounds":"All SFX","ambience":"Ambience","steps":"Footsteps"}
 	var vi:=0
-	for k in ["master","music","sounds"]:
-		var y2:=234+vi*26
-		_txt(69,y2+1,labels[k],"strong")
+	for k in labels:
+		var y2:=213+vi*21
+		var submix:bool=k=="ambience" or k=="steps"
+		if submix:
+			_rect(71,y2+2,1,9,RULE)
+			_rect(71,y2+10,5,1,RULE)
+		_txt(80 if submix else 69,y2+1,labels[k],"strong")
 		var v:=float(volumes.get(k,1.0))
-		_btn("vol/%s:down" % k,150,y2,22,20,"-",false,v>0.001)
+		_btn("vol/%s:down" % k,158,y2,22,19,"-",false,v>0.001)
 		for seg in 10:
 			var on:=seg<roundi(v*10.0)
-			_rect(176+seg*13,y2+4,11,12,TEAL if on else "#d6d3c5")
-			_bevel(176+seg*13,y2+4,11,12,"#9fc4b4" if on else "#fffdf5","#4e6a5f" if on else "#b8b2a2")
-			_hit("vol/%s:%d" % [k,seg+1],176+seg*13,y2+2,13,16)
-		_btn("vol/%s:up" % k,308,y2,22,20,"+",false,v<0.999)
+			_rect(184+seg*12,y2+4,10,12,TEAL if on else "#d6d3c5")
+			_bevel(184+seg*12,y2+4,10,12,"#9fc4b4" if on else "#fffdf5","#4e6a5f" if on else "#b8b2a2")
+			_hit("vol/%s:%d" % [k,seg+1],184+seg*12,y2+2,12,16)
+		_btn("vol/%s:up" % k,308,y2,22,19,"+",false,v<0.999)
 		_right(365,y2+3,"%d%%" % roundi(v*100.0),"label",MUTED)
 		vi+=1
 	_txt(69,318,"GAME SESSION","micro",MUTED)

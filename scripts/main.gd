@@ -6537,17 +6537,28 @@ func _do_freya_repair() -> void:
 # Master, Music and Sounds, each 0..1, saved in user://settings.cfg (not the save game: they're yours, not the
 # station's). Music and Sounds are their own buses under Master, made here.
 const SETTINGS_PATH := "user://settings.cfg"
-var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0}
+const VOLUME_BUSES := {
+	"master": &"Master", "music": &"Music", "sounds": &"Sounds",
+	"ambience": &"Ambience", "steps": &"Footsteps",
+}
+var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0, "ambience": 1.0, "steps": 1.0}
 
 
 func _setup_buses() -> void:
 	SoundBus.ensure(&"Music")
 	SoundBus.ensure(&"Sounds")
 	SoundBus.ensure(&"Footsteps", &"Sounds")
+	SoundBus.ensure(&"Ambience", &"Sounds")
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		for k in volumes:
 			volumes[k] = clampf(float(cfg.get_value("volume", k, volumes[k])), 0.0, 1.0)
+	# Migrate a master level set only on the old title screen. Once there
+	# is a mixer value, changing display settings must never unmute it.
+	if not cfg.has_section_key("volume", "master"):
+		var prefs := ConfigFile.new()
+		if prefs.load(TitleScript.PREFS_PATH) == OK:
+			volumes.master = clampf(float(prefs.get_value("audio", "master", 1.0)), 0.0, 1.0)
 	for k in volumes:
 		_apply_volume(k)
 
@@ -6555,14 +6566,19 @@ func _setup_buses() -> void:
 var _volume_blip_ms := 0
 
 
-func set_volume(which: String, value: float) -> void:
+func set_volume(which: String, value: float, preview := true) -> void:
 	if not volumes.has(which):
 		return
 	volumes[which] = clampf(value, 0.0, 1.0)
 	_apply_volume(which)
-	if which != "music" and Time.get_ticks_msec() - _volume_blip_ms > 120:     # hear the level you're setting (30 Nov)
+	if preview and value > 0.0 and Time.get_ticks_msec() - _volume_blip_ms > 120:
 		_volume_blip_ms = Time.get_ticks_msec()
-		sfx("coin", 1.0, -4.0)
+		if which == "steps" and player != null:
+			footfall(player.position)
+		elif which == "ambience":
+			_play_sound("fish_plop", 1.12, -12.0, &"Ambience")
+		elif which != "music":
+			sfx("coin", 1.0, -4.0)
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	for k in volumes:
@@ -6571,7 +6587,7 @@ func set_volume(which: String, value: float) -> void:
 
 
 func _apply_volume(which: String) -> void:
-	var idx: int = AudioServer.get_bus_index({"master": "Master", "music": "Music", "sounds": "Sounds"}[which])
+	var idx: int = AudioServer.get_bus_index(VOLUME_BUSES[which])
 	if idx == -1:
 		return
 	var v: float = float(volumes[which])
@@ -8737,6 +8753,7 @@ func _furnace_fire_tick(now: float) -> void:
 		if loop is AudioStreamOggVorbis:
 			(loop as AudioStreamOggVorbis).loop = true
 		_fire_player = AudioStreamPlayer.new()
+		_fire_player.bus = &"Ambience"
 		_fire_player.stream = loop
 		_fire_player.volume_db = -80.0
 		add_child(_fire_player)
@@ -8809,6 +8826,7 @@ func _place_loops_tick() -> void:
 			if loop is AudioStreamOggVorbis:
 				(loop as AudioStreamOggVorbis).loop = true
 			p = AudioStreamPlayer.new()
+			p.bus = &"Ambience"
 			p.stream = loop
 			add_child(p)
 			_place_players[s] = p
@@ -8817,10 +8835,10 @@ func _place_loops_tick() -> void:
 			p.play()
 	var ms := Time.get_ticks_msec()
 	if not current_area.begins_with("nightfall") or _flag("ward_lamps") or (cutscene != null and cutscene.running):
-		_spooky_next = ms + randi_range(5000, 12000)
+		_spooky_next = ms + sound_rng.randi_range(5000, 12000)
 	elif ms >= _spooky_next:
-		_spooky_next = ms + randi_range(10000, 24000)
-		sfx(SPOOKY[randi() % SPOOKY.size()], randf_range(0.9, 1.08), randf_range(-9.0, -4.0))
+		_spooky_next = ms + sound_rng.randi_range(10000, 24000)
+		_play_sound(SPOOKY[sound_rng.randi() % SPOOKY.size()], sound_rng.randf_range(0.9, 1.08), sound_rng.randf_range(-9.0, -4.0), &"Ambience")
 
 
 func chest_items(key: String) -> Dictionary:

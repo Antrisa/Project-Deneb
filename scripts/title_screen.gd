@@ -10,8 +10,8 @@ extends CanvasLayer
 # no other video (tools/dev/encode_intro.sh). The buttons lay themselves out in screen
 # pixels like the datapad (2x at 1080p, 3x at 1440p), five percent in from the left (ui/pixel_grid.gd).
 #
-# Settings switches fullscreen and sets the master volume (kept in user://title_settings.cfg, as in the pack's
-# own title scene); Quit asks first. Co-op hosts your save or joins a friend's (scripts/net.gd).
+# The title and datapad share master volume. Fullscreen stays in user://title_settings.cfg.
+# Quit asks first. Co-op hosts your save or joins a friend's (scripts/net.gd).
 # main.gd keeps the game paused while `open` is true and starts play when `play_requested` fires.
 
 const NetLink = preload("res://scripts/net.gd")
@@ -93,7 +93,8 @@ func _ready() -> void:
 	_dialog.resized.connect(_place_dialog)
 
 	if _prefs.load(PREFS_PATH) == OK:
-		_set_volume(float(_prefs.get_value("audio", "master", 1.0)))
+		if world == null:
+			_set_volume(float(_prefs.get_value("audio", "master", 1.0)))
 		if _prefs.has_section_key("display", "fullscreen"):
 			_set_fullscreen(bool(_prefs.get_value("display", "fullscreen")))
 
@@ -112,6 +113,7 @@ func _build_intro() -> void:
 	_sharp.shader = load("res://shaders/sharp_scale.gdshader")
 	_root.add_child(_scene)
 	_theme = AudioStreamPlayer.new()
+	_theme.bus = &"Music"
 	add_child(_theme)
 	if _build_pack():
 		_scene.resized.connect(_place_intro)
@@ -169,6 +171,8 @@ func _start_opening() -> void:
 		# The pack constructs its sprites and players at instantiation. Give them
 		# an owner immediately, even if the game exits during the studio splash.
 		_pack = _pack_scene.instantiate()
+		_pack.music.bus = &"Music"
+		_pack.video.bus = &"Music"
 		_pack_scene = null
 		_pack_view.add_child(_pack)        # the pack's scene starts its clip and theme as it enters the tree
 		return
@@ -259,6 +263,7 @@ func _video(file: String, looping: bool) -> VideoStreamPlayer:
 	if not ResourceLoader.exists(INTRO + file):
 		return null
 	var player := VideoStreamPlayer.new()
+	player.bus = &"Music"
 	player.stream = load(INTRO + file)
 	player.expand = true
 	player.loop = looping
@@ -495,7 +500,7 @@ func _open_settings() -> void:
 	var volume := HSlider.new()
 	volume.max_value = 1.0
 	volume.step = 0.05
-	volume.value = float(_prefs.get_value("audio", "master", 1.0))
+	volume.value = float(world.volumes.master) if world != null else float(_prefs.get_value("audio", "master", 1.0))
 	volume.value_changed.connect(_volume_changed)
 	_fields.add_child(volume)
 	_label("In game, Alt+Enter also switches fullscreen and M turns the music on or off.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -625,6 +630,9 @@ func _set_volume(volume: float) -> void:
 
 
 func _volume_changed(amount: float) -> void:
+	if world != null:
+		world.set_volume("master", amount, false)
+		return
 	_set_volume(amount)
 	_prefs.set_value("audio", "master", amount)
 	_prefs.save(PREFS_PATH)

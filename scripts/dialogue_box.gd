@@ -89,6 +89,7 @@ func _takes(sound_name: String) -> Array:
 func _ready() -> void:
 	layer = 10
 	_blip = AudioStreamPlayer.new()
+	_blip.bus = &"Sounds"
 	# Each text box opens with two quick mallet notes at the speaker's own pitch (audio/talk_1..4.ogg, one picked per
 	# box), and while the letters type out a tiny soft bloop plays every few letters (audio/type_tick_1..3.ogg).
 	# Zachary, 25 Nov: "either one or two and a fast soft sound as the letters appear" (tools/cozy_sfx.py).
@@ -99,6 +100,7 @@ func _ready() -> void:
 	add_child(_blip)
 	_ticks = _takes("type_tick")
 	_tick = AudioStreamPlayer.new()
+	_tick.bus = &"Sounds"
 	_tick.volume_db = -19.0
 	add_child(_tick)
 	if ResourceLoader.exists(PAD_SCENE):
