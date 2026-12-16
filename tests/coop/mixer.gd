@@ -53,6 +53,15 @@ func run():
 	world.set_volume("steps", 0.0, false)
 	world.footfall(world.player.position)
 	check(await measure() < .00001, "step mute")
+	world._go_to("mine", Vector2i(27, 14), false)
+	await create_timer(.38).timeout
+	world.footfall(world.player.position)
+	check(await measure() < .00001, "mute also covers cave reflections")
+	world.set_volume("steps", .6, false)
+	await create_timer(.25).timeout
+	world.footfall(world.player.position)
+	check(await measure() > .002, "gravel audible after unmute")
+	world._go_to("springfarm", Vector2i(48, 28), false)
 	await barrier("local mixes")
 	world.set_volume("ambience", .8, false)
 	world.set_volume("steps", .6, false)

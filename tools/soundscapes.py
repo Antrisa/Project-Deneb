@@ -249,6 +249,21 @@ def render(name, build, *args, level=-23, folder=OUT):
     samples = scale(samples - samples.mean()) * 10**(level/20)
     samples = .92 * np.tanh(samples/.92)
     channels = samples.shape[1] if samples.ndim > 1 else 1
+    # Vorbis codes the first and last blocks separately. On quiet, low
+    # tones the small difference can become a tick when playback wraps.
+    # Put the join at the quietest 5 ms of the periodic recording.
+    if name in ("hollow", "scanner"):
+        power = np.mean(samples.reshape(len(samples), channels)**2, axis=1)
+        span = round(.005 * RATE)
+        energy = signal.fftconvolve(power, np.hanning(span), mode="same")
+        cut = span + np.argmin(energy[span:-span])
+        samples = np.roll(samples, -cut, axis=0)
+    elif name == "habitat":
+        # The pressure hall has a steady stereo drone even at its
+        # quietest. Ease both ends down together for three milliseconds.
+        ramp = np.sin(np.linspace(0, np.pi / 2, round(.003 * RATE)))**2
+        samples[:len(ramp)] *= ramp[:, None]
+        samples[-len(ramp):] *= ramp[::-1, None]
     if channels == 1:
         sf.write(folder / (name + ".ogg"), samples, RATE, subtype="VORBIS")
         return

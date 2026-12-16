@@ -68,6 +68,13 @@ func run():
 		game.current_area = row[0]
 		var at: Vector2 = game._feet(Vector2i(row[1], row[2]))
 		check(game.footsteps.underfoot(game, at) == row[3], str(row))
+	var cave: StringName = game.Footsteps._room_bus("mine")
+	var channels := AudioServer.bus_count
+	for area in ["tunnels", "lake", "cav_1_rock", "cav_45"]:
+		check(game.Footsteps._room_bus(area) == cave, "one shared cave reflection " + area)
+	for area in ["main", "springfarm", "el_farmhouse", "nightfall2", "crash_site"]:
+		check(game.Footsteps._room_bus(area) == &"Footsteps", "no cave reflection " + area)
+	check(cave != &"Footsteps" and AudioServer.bus_count == channels, "no extra room buses")
 	var tile := Vector2i(10, 19)
 	var feet: Vector2 = game._feet(tile)
 	var steps = game.footsteps

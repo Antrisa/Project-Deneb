@@ -9,51 +9,66 @@ func run():
 	recorder.buffer_length = 3.0
 	AudioServer.add_bus_effect(index, recorder)
 	var other = world.players[other_id]
-	for turn in 4:
-		# Trade places twice. The storage room's boards and aisle have
-		# identical walk codes but visibly different finishes.
-		var bridge := turn < 2
-		var area := "springfarm" if bridge else "agri"
-		var starts := [49, 55] if bridge else [15, 20]
-		var listeners := [47, 57] if bridge else [12, 24]
+	# Trade places on the bridge, across the tiled aisle in storage and
+	# in Iron Bay where both people hear the room around the same step.
+	var locations := [
+		["springfarm", 28, [49, 55], [47, 57]],
+		["agri", 28, [15, 20], [12, 24]],
+		["mine", 13, [27, 33], [25, 35]],  # clear lane above the iron vein
+	]
+	for turn in locations.size() * 2:
+		var leg: Array = locations[floori(turn / 2.0)]
+		var area: String = leg[0]
+		var row: int = leg[1]
+		var starts: Array = leg[2]
+		var listeners: Array = leg[3]
 		var local := host == (turn % 2 == 0)
 		var tag := str(turn)
 		var side := 0 if host else 1
 		var tile_x: int = starts[side] if local else listeners[side]
 		var other_x: int = listeners[1 - side] if local else starts[1 - side]
-		world._go_to(area, Vector2i(tile_x, 28), false)
+		world._go_to(area, Vector2i(tile_x, row), false)
 		world.player.frozen = false
-		var expected: Vector2 = world._feet(Vector2i(other_x, 28))
+		var expected: Vector2 = world._feet(Vector2i(other_x, row))
 		await until(func(): return other.area == area and other.pos.distance_to(expected) < 1, "position " + tag)
 		world._place_others(.2)
 		await create_timer(.35).timeout
 		world.last_take.clear()
 		recorder.clear_buffer()
+		var from: Vector2 = world.player.position if local else other.pos
 		await barrier("start" + tag)
 		var action := "move_right" if host else "move_left"
 		if local:
 			Input.action_press(action)
-			for i in (36 if bridge else 48):
+			for i in (48 if area == "agri" else 36):
 				world.player._move_player(.02)
 				await create_timer(.02).timeout
 			Input.action_release(action)
 			world.player._move_player(.02)
 		else:
-			for i in (78 if bridge else 104):
+			for i in (104 if area == "agri" else 78):
 				world._place_others(.016)
 				await create_timer(.016).timeout
 		await barrier("crossed" + tag)
+		var reached: Vector2 = world.player.position if local else other.pos
+		check(from.distance_to(reached) > 44., "walked at least 44 pixels " + tag)
 		var heard := recorder.get_buffer(recorder.get_frames_available())
 		var power := Vector2.ZERO
 		for f in heard:
 			power += f * f
 		check(power.x > 0.001 and power.y > 0.001, "heard both channels " + tag)
 		if local:
-			check(absf(power.x - power.y) < power.x * .03, "local footsteps stay centered")
+			check(absf(power.x - power.y) < power.x * .03, "local footsteps stay centered " + tag)
 		else:
 			check(power.x > power.y * 1.1 if not host else power.y > power.x * 1.1, "stereo follows the walker")
-		check(world.last_take.has("sole_board") and world.last_take.has("step_base"), "contact and brush " + tag)
-		if bridge:
+		var contact := "sole_grit" if area == "mine" else "sole_board"
+		check(world.last_take.has(contact) and world.last_take.has("step_base"), "contact and brush " + tag)
+		if area == "mine":
+			var room := AudioServer.get_bus_index("Cave steps")
+			check(room > index and AudioServer.get_bus_send(room) == &"Footsteps", "room follows step volume")
+			check(room > 0 and AudioServer.get_bus_effect_count(room) == 1 and
+					AudioServer.get_bus_effect(room, 0) is AudioEffectReverb, "one reflection for both walkers")
+		elif area == "springfarm":
 			check(not world.last_take.has("sole_earth"), "listener's dirt did not replace boards " + tag)
 		else:
 			check(world.last_take.has("sole_tile"), "crossed the tiled aisle " + tag)

@@ -111,10 +111,31 @@ static func surface(area: String, ch: String) -> String:
 	return "tile"
 
 
+# Only footsteps feed this short reflection. Both local and panned steps
+# share the room, with the Footsteps slider after the reflected sound.
+static func _room_bus(area: String) -> StringName:
+	if area not in ["mine", "tunnels", "lake"] and not area.begins_with("cav_"):
+		return &"Footsteps"
+	const CAVE := &"Cave steps"
+	if AudioServer.get_bus_index(CAVE) < 0:
+		var index := Bus.ensure(CAVE, &"Footsteps")
+		var walls := AudioEffectReverb.new()
+		walls.predelay_msec = 42.
+		walls.predelay_feedback = .18
+		walls.room_size = .52
+		walls.damping = .43
+		walls.hipass = .24
+		walls.spread = .75
+		walls.dry = 1.
+		walls.wet = .16
+		AudioServer.add_bus_effect(index, walls)
+	return CAVE
+
+
 func play(world, at: Vector2, level: float, dx := 0.0) -> void:
 	var material := underfoot(world, at)
 	var mix: Array = MIX[material]
-	var bus := Bus.at(&"Footsteps", dx)
+	var bus := Bus.at(_room_bus(world.current_area), dx)
 	var pitch: float = world.sound_rng.randf_range(0.94, 1.06)
 	world._play_sound("step_base", pitch, level + mix[1], bus)
 	world._play_sound("sole_" + material, pitch, level + mix[0], bus)
