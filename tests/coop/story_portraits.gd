@@ -115,8 +115,54 @@ func summit():
 	await barrier("Signed")
 
 
+func visitors():
+	var scene = world.cutscene
+	var box = world.dialogue
+	var labels := {
+		"Pell (comm)": "Pell", "Freighter pilot (comm)": "Venn", "Tam (recording)": "Tam",
+		"Captain Venn (comm)": "Venn", "Captain Venn": "Venn", "Pirate lieutenant (muffled)": "Lieutenant",
+	}
+	var calls := {}
+	for id in ["bram_2", "bram_4", "bram_6", "bram_8", "owen_4", "refugee_night", "refugee_morning", "prologue"]:
+		for step in scene.scene_def(id).steps:
+			if step[0] not in ["say", "say_timed"] or step.size() < 4 or not labels.has(step[3]):
+				continue
+			var label: String = step[3]
+			var face: String = labels[label]
+			calls[label] = calls.get(label, 0) + 1
+			scene._step(step)
+			for line in step[2]:
+				check(box._speaker_name == label and face_is(face), label)
+				check(not box._current.begins_with("[") and box._current == str(line).split("] ")[-1], label + " text")
+				if step[0] == "say_timed":
+					check(scene._hands_off and step[4] == [4.49], "prologue score cue intact")
+					scene.handle_click(MOUSE_BUTTON_LEFT)
+					scene.handle_click(MOUSE_BUTTON_LEFT)
+					check(face_is("Lieutenant"), "clicks ignored during the radio interruption")
+					await until(func(): return not box.active or box._shown >= box._current.length(), "radio text", 6)
+					check(face_is("Lieutenant"), "radio line readable before cue ends")
+					await until(func(): return not box.active and not scene._hands_off, "radio clears itself", 6)
+				else:
+					box.turn_line()
+			check(not box.active, label + " clears")
+	check(calls == {
+		"Pell (comm)": 6, "Freighter pilot (comm)": 1, "Tam (recording)": 1,
+		"Captain Venn (comm)": 1, "Captain Venn": 6, "Pirate lieutenant (muffled)": 1,
+	}, "every visitor has a turn")
+	world._loyalists_speak()
+	check(face_is("Loyalist") and box._emote == 5, "the loyalist answers Ana")
+	box.on_done = Callable()  # stop before the battle
+	box._close()
+	for id in ["Wayfarer", "Traveller"]:
+		scene._step(["say", id, ["[happy] Welcome."], "Guest"])
+		check(face_is(id) and box._speaker_name == "Guest" and box._emote == 1, id + " spare")
+		box.turn_line()
+	await barrier("Visitors")
+
+
 func run():
 	await connect_both()
 	await inspector()
+	await visitors()
 	await summit()
 	await finish()

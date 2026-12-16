@@ -30,7 +30,9 @@ The exporter validates all selected documents before writing the strips. The gri
 
 ### Cutscene portraits
 
-Open [visitors](portraits/visitors/) for the three envoys and the Grand Inspector. Their one **Story** tag uses the same seven expressions as a resident. Run the same exporter with e.g. `--script-param name=hale,keshval,dacre,inspector`. The first argument after `say` selects the portrait. The optional last label stays on screen, so `Hale` can speak as `Commodore Hale`. Use the final `face_of` argument of `_say` for a call outside a cutscene.
+Open [visitors](portraits/visitors/) for the three envoys, the Grand Inspector, Venn, Pell, Tam, the pirate lieutenant and the loyalist. Their one **Story** tag uses the same seven expressions as a resident. Run the same exporter with e.g. `--script-param name=hale,keshval,dacre,inspector`. The first argument after `say` selects the portrait. The optional last label stays on screen, so `Hale` can speak as `Commodore Hale`. Use the final `face_of` argument of `_say` for a call outside a cutscene.
+
+The freighter pilot on Bram’s comm is Venn. Keep the pilot’s label until she introduces herself. Two spare portraits are ready for new scenes. Use `["say", "Wayfarer", ["..."], "Guest"]` for the purple traveler or `["say", "Traveller", ["..."], "Courier"]` for the traveler in the red headband. Change the label to suit the scene. Neither has a role in an existing event.
 
 ```sh
 aseprite --batch --noinapp --script tools/dev/aseprite/check_portrait_eyes.lua

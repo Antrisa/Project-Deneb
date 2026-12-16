@@ -94,7 +94,8 @@ for _song, _file in re.findall(r'^\t"(\w+)": \["([\w.]+)"', (ROOT / 'scripts/mus
 score_song = [""]
 AMBIENT = {"", "none"} | {p.stem for p in (ROOT / 'audio').glob('amb_*.*')}
 # Non-residents can speak under a title while the first argument selects their portrait.
-VISITORS = {"Hale", "Keshval", "Dacre", "Inspector"}
+VISITORS = {"Hale", "Keshval", "Dacre", "Inspector", "Venn", "Pell", "Tam",
+            "Lieutenant", "Loyalist", "Traveller", "Wayfarer"}
 VOICES = VISITORS | {"Sensors", "Sara", "Ivan", "MotherDrone", "Chancellor", "Sovereign", "Forgemaster",
                      "Harbinger", "Shepherd", "Warden"}
 FX = {"bees", "fireflies", "steam", "heartbeats", "spray", "bubbles"}   # scripts/scene_fx.gd
