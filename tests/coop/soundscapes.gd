@@ -158,4 +158,14 @@ func fishing():
 	world._go_to("el_farmhouse", Vector2i(9, 11), false)
 	mix_for(1.6)
 	world.waterside.update(world, .2)
-	check(not field.cues.playing and world.waterside._items.is_empty(), "no surface sounds or spray indoors")
+	check(not field.cues.playing and field.voice_for("brook") == null and field.voice_for("cascade") == null,
+			"stream and falls fade out indoors")
+	check(world.waterside._items.all(func(v): return v.kind == "ember"), "no surface spray indoors")
+	check(field.voice_for("hearth") == null, "no distant stove by the entrance")
+	await barrier("farmhouse")
+	world.player.position = world._feet(Vector2i(3 if host else 15, 5))
+	mix_for(1.6)
+	var heat = field.voice_for("hearth")
+	check(heat != null and heat.player.playing, "cottage fire nearby")
+	if heat != null:
+		check(heat.panner.pan < 0. if host else heat.panner.pan > 0., "firebox or kettle on this player's side")

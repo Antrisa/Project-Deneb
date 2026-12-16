@@ -16,6 +16,15 @@ const FINISH := {
 	".": "tile", "b": "board", "c": "cloth", "d": "deck",
 	"l": "leaf", "e": "earth", "g": "grit",
 }
+# Woven into the cottage paintings in dev/everlight/{interiors,sec_spring}.
+# The room plan itself records only its subfloor and furniture.
+const WOVEN := {
+	"el_farmhouse": [Rect2i(6, 5, 6, 4), Rect2i(8, 10, 3, 1)],
+	"el_farmshed": [Rect2i(6, 8, 4, 2)],
+	"el_wren": [Rect2i(3, 6, 5, 2)], "el_okko": [Rect2i(5, 6, 4, 2)],
+	"el_garo": [Rect2i(3, 6, 4, 2)], "el_ilvessa": [Rect2i(4, 6, 6, 2)],
+	"el_bow": [Rect2i(5, 6, 5, 3)], "el_corvin": [Rect2i(3, 5, 4, 2)],
+}
 const PAVING := {
 	"deck_plating": "deck", "grated_deck": "deck", "regolith_pavers": "grit",
 	"crater_cobbles": "grit", "brick_path": "tile", "basketweave_brick": "tile",
@@ -66,14 +75,17 @@ func underfoot(world, feet: Vector2) -> String:
 		return "earth"
 	if Map.FLOOR_CONTACTS.has(area):
 		return FINISH[Map.FLOOR_CONTACTS[area][t.y][t.x]]
+	if WOVEN.has(area):
+		for rug: Rect2i in WOVEN[area]:
+			if rug.has_point(t):
+				return "cloth"
+		return "deck" if area == "el_ilvessa" else "board"
 	return surface(area, ch)
 
 
 # Symbols are local to the map that painted them. For example, "p" is a
 # boardwalk on the lake but painted tile on the main level.
 static func surface(area: String, ch: String) -> String:
-	if area.begins_with("el_"):
-		return "board"
 	if area in ["springfarm", "sunward", "timber", "upperlake"]:
 		if ch == "p": return "board"
 		if ch == "e": return "leaf"
@@ -96,8 +108,6 @@ static func surface(area: String, ch: String) -> String:
 			return "deck"
 		"library", "weaver", "furn", "bram":
 			return "cloth" if ch == "j" else "board"
-		"main":
-			if ch == "i": return "deck"
 	return "tile"
 
 

@@ -91,6 +91,18 @@ func run():
 	visit("eng", 70, 42, "core")
 	visit("hotel", 56, 22, "jets")
 	visit("hotel", 94, 14, "hearth")
+	visit("common", 41, 6, "hearth")
+	visit("lake", 47, 14, "hearth")
+	visit("sanctum", 22, 14, "hearth")
+	visit("el_okko", 3, 5, "hearth")
+	visit("el_garo", 7, 5, "hearth")
+	visit("el_farmhouse", 3, 5, "hearth")
+	visit("el_farmhouse", 16, 5, "hearth")
+	visit("el_farmshed", 9, 6, "hearth")
+	world.current_area = "aptB"
+	world.player.position = Vector2(22, 15) * 16
+	tick(1.6)
+	quiet("electric apartment hearth")
 	visit("tidelight", 75, 31, "hearth")
 	visit("tidelight", 32, 13, "cascade")
 	visit("springfarm", 46, 20, "cascade")

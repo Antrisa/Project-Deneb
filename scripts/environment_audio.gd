@@ -11,8 +11,7 @@ const ROOT := "res://audio/ambience/"
 # [sound, centre in tiles, near distance, limit, full gain in dB]
 const SITES := {
 	"main": [["jets", Vector2(115.5, 95.5), 3.6, 14, -12.0]],
-	"hotel": [["jets", Vector2(60, 21.5), 3.3, 12, -14.0],
-			["hearth", Vector2(93.5, 11.5), 2.0, 10, -10.5]],
+	"hotel": [["jets", Vector2(60, 21.5), 3.3, 12, -14.0]],
 	"tidelight": [["cascade", Vector2(38, 14.5), 4, 23, -8.5],
 			["hearth", Vector2(75.5, 29.5), 2.5, 9, -10.0]],
 	"springfarm": [["cascade", Vector2(52, 16.5), 2, 14, -9.0]],
@@ -26,6 +25,16 @@ const SITES := {
 	"east": [["blowers", Vector2(89, 65), 4, 12, -15.0],
 			["blowers", Vector2(102, 65), 4, 12, -15.0]],
 }
+# Painted fireboxes in the cottage backgrounds. The iron stoves are
+# smaller and mostly enclosed. Furnaces have their own active-job check.
+const LOG_FIRES := {
+	"el_okko": Vector2(2, 3.5), "el_garo": Vector2(7, 3.5), "el_farmhouse": Vector2(2, 3.5),
+}
+const STOVES := {
+	"el_farmhouse": Vector2(17.5, 3.25), "el_farmshed": Vector2(9.5, 3.25),
+	"el_ilvessa": Vector2(1.5, 3.25), "el_bow": Vector2(8.5, 3.25), "el_wren": Vector2(9.5, 3.25),
+}
+
 # A letter alone is ambiguous. For example O means a dry chasm in the
 # upper caverns, a hot pool on the steam floors, and the sea on floor 45.
 const BANKS := {
@@ -147,8 +156,28 @@ func _banks(rows: Array, at: Vector2, symbol: String, key: String) -> void:
 			x = row.find(symbol, x + 1)
 
 
+# Read permanent fires when entering a room. The electric apartment
+# fixtures glow but do not burn logs. Only one voice plays per listener.
+var _sites: Array = []
+
+
+func _enter(area: String) -> void:
+	_area = area
+	_sites = SITES.get(area, []).duplicate()
+	if LOG_FIRES.has(area):
+		_sites.append(["hearth", LOG_FIRES[area], 1.6, 8, -12.])
+	if STOVES.has(area):
+		_sites.append(["hearth", STOVES[area], 1., 5, -19.])
+	for prop: Array in Map.AREA_PROPS.get(area, []):
+		if prop[0] == "fireplace" and prop[5] != "Electric hearth":
+			var centre := Vector2(prop[1] + prop[3] * .5, prop[2] + prop[4] * .5)
+			_sites.append(["hearth", centre, 2., 10, -10.5])
+		elif prop[0] == "brazier":
+			_sites.append(["hearth", Vector2(prop[1] + .5, prop[2] + .75), 1., 6, -18.])
+
+
 func _nearby(world, at: Vector2) -> void:
-	for site: Array in SITES.get(_area, []):
+	for site: Array in _sites:
 		_spot(site[0], site[1] - at, site[2], site[3], db_to_linear(site[4]))
 	var rows: Array = Map.AREAS.get(_area, {}).get("floor", [])
 	if BANKS.has(_area):
@@ -195,7 +224,7 @@ func update(world, delta: float, place: String, bed: String, trim: float) -> voi
 	var here := _location(world, place, bed)
 	var moved := _area != here
 	if moved:
-		_area = here
+		_enter(here)
 	_scan -= delta
 	if moved or _scan <= 0.0:
 		_scan = SCAN_INTERVAL

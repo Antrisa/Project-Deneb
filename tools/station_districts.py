@@ -89,6 +89,26 @@ def spans(mask):
         yield int(pts[0][1]), int(pts[-1][1])
 
 
+CONTACT_MATERIALS = {
+    "b": ("surfaces/oak", "surfaces/maple", "east/dock"),
+    "c": ("surfaces/ocean", "surfaces/wine", "surfaces/court_mat", "surfaces/cabin"),
+    "d": ("surfaces/grate", "surfaces/tread", "surfaces/kiln", "surfaces/apron",
+          "surfaces/hangar", "surfaces/coolant", "surfaces/commons"),
+    "l": ("ea_grass",),
+    "e": ("agri/soil", "sp_soil"),
+    "g": ("east/stones",),
+}
+CONTACT_CODES = {mat: kind for kind, mats in CONTACT_MATERIALS.items() for mat in mats}
+
+
+def plaza_contacts(floor):
+    """The fountain and the corner forecourts extend across the hex deck."""
+    rows = bake.wall_border_chars(floor)
+    kinds = bake.promenade_tiles(np.array([[ord(c) for c in row] for row in rows]))
+    codes = [CONTACT_CODES.get("surfaces/" + name, ".") for name in bake.PROMENADE_MATERIALS]
+    return ["".join(codes[i] if i >= 0 else "." for i in row) for row in kinds]
+
+
 class Deck:
     def __init__(self, key, area):
         self.key = key
@@ -268,24 +288,15 @@ class Deck:
             patch[np.isin(patch, choices)] = finish
         return plan
 
-    def contacts(self):
+    def contacts(self, art_dir):
         # repack() deliberately collapses art-only symbols to walkable
         # dots. Read the actual finishes here, including carpet runners
         # laid across several different floors in cover().
-        groups = {
-            "b": ("surfaces/oak", "surfaces/maple", "east/dock"),
-            "c": ("surfaces/ocean", "surfaces/wine", "surfaces/court_mat", "surfaces/cabin"),
-            "d": ("surfaces/grate", "surfaces/tread", "surfaces/kiln", "surfaces/apron",
-                  "surfaces/hangar", "surfaces/coolant"),
-            "l": ("ea_grass",),
-            "e": ("agri/soil", "sp_soil"),
-            "g": ("east/stones",),
-        }
         table = {c: mat for c, (mat, _) in bake.AREA_FLOORS.get(self.key, {}).items()}
         table.update(self.add)
-        code = {mat: kind for kind, mats in groups.items() for mat in mats}
-        legend = str.maketrans({c: code.get(table.get(c), ".") for c in set(self.grid.flat) | set(table)})
-        return ["".join(row).translate(legend) for row in self.paving_plan()]
+        legend = str.maketrans({c: CONTACT_CODES.get(table.get(c), ".") for c in set(table) | set(VOID)})
+        rows = ["".join(row).translate(legend) for row in self.paving_plan()]
+        return bake.hotel_contacts(rows, art_dir) if self.key == "hotel" else rows
 
     def pave(self, art_dir):
         k = self.key

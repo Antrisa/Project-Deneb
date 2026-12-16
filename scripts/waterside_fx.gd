@@ -60,6 +60,10 @@ func update(world, delta: float) -> void:
 		if _items[i].t >= _items[i].life:
 			_items.remove_at(i)
 	var listener: Vector2 = world.player.position / 16.
+	if field.LOG_FIRES.has(area) and _rng.randf() < .38:
+		# Small flecks rise only as far as the lip of the firebox.
+		var coal: Vector2 = field.LOG_FIRES[area] * UNIT + Vector2(_rng.randf_range(-9., 9.), 2.)
+		_add("ember", coal, _rng.randf_range(.45, .88), Vector2(0., -21.))
 	for site: Array in field.SITES.get(area, []):
 		var pos: Vector2 = site[1]
 		if listener.distance_squared_to(pos) > 19 * 19:
@@ -107,7 +111,6 @@ func _ring(at: Vector2, u: float, radius: float) -> void:
 			_dash(at + Vector2(x, y), width, WATER, alpha)
 			if y != 2:
 				_dash(at + Vector2(-end, y), width, FOAM, alpha * .86)
-
 
 
 func _draw() -> void:

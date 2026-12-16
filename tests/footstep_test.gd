@@ -38,7 +38,7 @@ func run():
 			for code: String in contacts[y]:
 				check(game.Footsteps.FINISH.has(code), "unmapped contact " + code)
 	for row in [
-		["main", 107, 95, "tile"], ["main", 88, 61, "deck"],
+		["main", 107, 95, "tile"], ["main", 106, 99, "tile"], ["main", 88, 61, "deck"],
 		["aptPlayer", 6, 7, "cloth"], ["aptPlayer", 14, 14, "board"],
 		["aptPlayer", 4, 13, "tile"], ["eng", 58, 54, "deck"],
 		["hotel", 16, 10, "tile"], ["hotel", 83, 10, "board"],
@@ -53,10 +53,17 @@ func run():
 		["agri", 16, 62, "board"], ["agri", 47, 60, "cloth"],
 		["agri", 73, 28, "leaf"], ["top", 23, 16, "cloth"],
 		["hotel", 58, 46, "cloth"], ["hotel", 67, 25, "board"],
+		["hotel", 60, 25, "tile"], ["hotel", 60, 28, "cloth"],
+		["hotel", 95, 24, "cloth"], ["hotel", 93, 14, "tile"],
 		["museum", 29, 21, "cloth"], ["bathhouse", 49, 5, "deck"],
 		["tidelight", 107, 29, "tile"], ["tidelight", 76, 54, "tile"],
 		["tidelight", 51, 7, "earth"], ["tidelight", 74, 32, "tile"],
-		["tidelight", 67, 62, "deck"], ["el_farmhouse", 8, 7, "board"],
+		["tidelight", 67, 62, "deck"], ["el_farmhouse", 5, 7, "board"],
+		["el_farmhouse", 6, 7, "cloth"], ["el_farmhouse", 9, 10, "cloth"],
+		["el_farmshed", 7, 8, "cloth"], ["el_wren", 4, 7, "cloth"],
+		["el_okko", 6, 7, "cloth"], ["el_garo", 6, 7, "cloth"],
+		["el_ilvessa", 4, 6, "cloth"], ["el_ilvessa", 3, 6, "deck"],
+		["el_bow", 7, 6, "cloth"], ["el_corvin", 4, 6, "cloth"],
 	]:
 		game.current_area = row[0]
 		var at: Vector2 = game._feet(Vector2i(row[1], row[2]))

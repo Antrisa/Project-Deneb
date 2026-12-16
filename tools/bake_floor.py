@@ -650,6 +650,32 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
     return Image.fromarray(img, "RGBA")
 
 
+HOTEL_INLAYS = (("basin", 60, 21.5, "."), ("tapestry", 93.5, 22.5, "c"))
+
+
+def _hearth_depth(x, y):
+    fx = 4.9 * PX - np.abs(x + .5 - 93.5 * PX)
+    fy = 2.44 * PX - np.abs(y + .5 - 12.1 * PX)
+    return np.minimum(np.minimum(fx, fy), (fx + fy - .8 * PX) / np.sqrt(2))
+
+
+def hotel_contacts(contacts, art_dir):
+    """The rug, stone pool surround and hearth cover the lobby floor.
+    Sample the same masks at the centre of each tile during the map build.
+    """
+    y, x = np.indices((len(contacts), len(contacts[0]))) * PX + PX // 2
+    codes = np.array([list(row) for row in contacts])
+    for name, tx, ty, code in HOTEL_INLAYS:
+        with Image.open(os.path.join(art_dir, "surfaces", name + ".png")) as inlay:
+            alpha = np.asarray(inlay.getchannel("A"))
+        h, w = alpha.shape
+        ix, iy = x - round(tx * PX) + w // 2, y - round(ty * PX) + h // 2
+        inside = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+        codes[inside & (alpha[iy.clip(0, h-1), ix.clip(0, w-1)] >= 128)] = code
+    codes[_hearth_depth(x, y) >= 0] = "."
+    return ["".join(row) for row in codes]
+
+
 def _hotel_finishes(img, art_dir):
     """Place the lobby inlay, lounge rug, hearth, service panels and sills in map coordinates."""
     def texture(name):
@@ -657,7 +683,7 @@ def _hotel_finishes(img, art_dir):
 
     # Set the wishing pool over the original water footprint. area.gd draws
     # the animated spill at this same centre above the static stonework.
-    for name, tx, ty in [("basin", 60, 21.5), ("tapestry", 93.5, 22.5)]:
+    for name, tx, ty, _ in HOTEL_INLAYS:
         with Image.open(os.path.join(art_dir, "surfaces", name + ".png")) as inlay:
             w, h = inlay.size
             x = round(tx * PX) - w // 2
@@ -673,9 +699,7 @@ def _hotel_finishes(img, art_dir):
     x1, y1 = 99 * PX, 15 * PX
     region = img[y0:y1, x0:x1]
     y, x = np.mgrid[y0:y1, x0:x1]
-    fx = 4.9 * PX - np.abs(x + .5 - 93.5 * PX)
-    fy = 2.44 * PX - np.abs(y + .5 - 12.1 * PX)
-    depth = np.minimum(np.minimum(fx, fy), (fx + fy - .8 * PX) / np.sqrt(2))
+    depth = _hearth_depth(x, y)
     inside = (depth >= 0) & (region[..., 3] != 0)
     for tex, keep in [(surface(art_dir, "marble"), inside),
                       (texture("hearth_slate_mix"), inside & (depth > 7))]:

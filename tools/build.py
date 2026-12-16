@@ -4028,7 +4028,9 @@ with open(os.path.join(OUT, "scripts", "map_data.gd"), "w", encoding="utf-8", ne
     f.write("const FARM_FIELDS = " + json.dumps(globals().get("FARM_FIELDS", {})) + "    # map -> [x, y, w, h] of its field, in tiles\n")
     f.write("const INSET_DECKS = " + json.dumps([k for k in public_decks if k != "mine"]) + "\n")
     # Preserve floor finishes that share walk codes. Key in footsteps.gd.
-    contacts = [json.dumps(k) + ": " + json.dumps(d.contacts()) for k, d in public_decks.items() if k != "mine"]
+    lunar_dir = os.path.join(ART, "lunar")
+    contacts = [json.dumps(k) + ": " + json.dumps(d.contacts(lunar_dir)) for k, d in public_decks.items() if k != "mine"]
+    contacts.append('"main": ' + json.dumps(station_districts.plaza_contacts(areas["main"]["floor"])))
     contacts.append('"tidelight": ' + json.dumps(everlight.falls_contacts(areas["tidelight"]["floor"])))
     f.write("const FLOOR_CONTACTS = {\n\t" + ",\n\t".join(contacts) + "\n}\n")
     f.write("const LUNAR_AREAS = " + json.dumps({"Community Concourse": "main", "Survey Level": "top", "Observation Lounge": "lounge", "Museum": "museum", "Precursor Sanctum": "sanctum", "Engineering Level": "eng", "Shuttle Bay": "bay", "Spaceport District": "west", "Agri Complex": "agri", "Hotel": "hotel", "East Complex": "east"} | LUNAR_EXTRA) + "\n")
