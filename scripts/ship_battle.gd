@@ -1,9 +1,8 @@
 extends CanvasLayer
 # The FTL-style space battle (21 Nov 2026). Real time; Space pauses. Power goes from the reactor to shields,
-# engines, weapons and life support. Pick a weapon, then an enemy room, and it fires when charged. Your starter
-# ship's bays are sealed: the repair drone is your one crew member. Click it, then click a bay, and it crawls there
-# through the ducts. It repairs the bay it is in, and in a working bay it boosts that system (ShipData.DRONE_BOOST).
-# It never moves on its own: this is the lesson for ordering crew about on bigger ships.
+# engines, weapons and life support. Pick a weapon, then an enemy room, and it fires when charged. The pilot can
+# walk the entire starter deck. Send the repair drone through the machinery bays to repair damage or boost
+# a working system (ShipData.DRONE_BOOST).
 #
 # The screen (Zachary, 21 Nov): the Terran field datapad (ui/ship_screen.gd), with each ship in a window of its
 # own, yours on the left and theirs on the right, so a ship of any size is fitted to its window: at a whole number
@@ -356,6 +355,7 @@ var partner_tex := {}            # its pictures: "ship", "interior", "frame", "b
 var partner_hold := false        # their menu, a talk or a surrender offer is open: the fight waits for them
 var win_label := "OWN SHIP"      # the label _paint_my_window writes (it also paints your partner's window)
 var _painting_partner := false
+var _hover_room := ""
 var _coop_t := 0.0               # seconds until this game's state next goes out
 var _coop_result := ""           # the result your partner has been told of
 var _coop_paused := false        # the pause your partner has been told of
@@ -4083,6 +4083,7 @@ func _layout_page() -> void:
 
 
 func _paint() -> void:
+	_hover_room = ""
 	_layout_page()
 	_fit_ships()
 	screen.case_fill("")             # (no IN COMBAT tag, 8 Dec: the corner names the stop's hazard, _paint_strip)
@@ -4194,6 +4195,8 @@ func _paint_my_window() -> void:
 	for room in me["rooms"]:
 		var rr: Rect2 = xf * (room["rect"] as Rect2)
 		var sname: String = room["sys"]
+		if rr.has_point(s.mouse):
+			_hover_room = str(room["label"])
 		var dmg: int = int(sys[sname]["damage"]) if sys.has(sname) else 0
 		var crew_room: bool = bool(room.get("crew", false))
 		if inside:
@@ -4308,6 +4311,7 @@ func _look_tabs() -> Dictionary:
 func _paint_look() -> void:
 	if look == "":
 		return
+	_hover_room = ""
 	var big: Rect2 = SCENE_WIN
 	# what was under the view can't be clicked while it's over it
 	screen.hits = screen.hits.filter(func(h): return not big.intersects(h[1] as Rect2))
@@ -4614,8 +4618,9 @@ func _room_tag(rr: Rect2, label: String, k: float, occupants: PackedVector2Array
 	var s := screen
 	var words := label.to_upper()
 	var room_w: float = rr.size.x - 4.0 * k - 2.0
-	while words.length() > 0 and s.width(words, "micro") > room_w:
-		words = words.left(words.length() - 1)
+	# The small decks leave room for crew and equipment. Show the full name on hover.
+	if s.width(words, "micro") + 8.0 > room_w:
+		return
 	var w: float = s.width(words, "micro") + 4.0
 	var at := rr.position + Vector2(2.0 * k, 2.0 * k)
 	var bounds := Rect2(at, Vector2(w, 11))
@@ -4847,6 +4852,8 @@ func _paint_enemy() -> void:
 	for room in foe["rooms"]:
 		var rr: Rect2 = xf * (room["rect"] as Rect2)
 		var sname: String = room["sys"]
+		if rr.has_point(s.mouse):
+			_hover_room = str(room["label"])
 		var dmg: int = int(e_sys[sname]["damage"]) if e_sys.has(sname) else 0
 		if inside:
 			if dmg > 0:
@@ -4929,7 +4936,13 @@ func _shield_shape(mine: bool) -> Array:
 	var xf: Transform2D = my_xf if mine else foe_xf
 	var k: float = _ship_scale(mine)
 	var pad: float = COOP_ROOM if coop and (mine or _foe_column()) else 10.0       # (less room round it in co-op)
-	return [xf * (size / 2.0), (size * k / 2.0 + Vector2(pad, pad)).round()]
+	# Give swept wings more clearance where the window has room. Impacts and
+	# both shield rings use the same radii in solo, zoom and co-op views.
+	var radius := size * k / 2.0 + Vector2(pad, pad)
+	var area := _my_area() if mine else _foe_area()
+	var spare := (area.size / 2.0 - radius - Vector2(5, 5)).max(Vector2.ZERO)
+	radius += spare.min(radius * Vector2(0.06, 0.27))
+	return [xf * (size / 2.0), radius.round()]
 
 
 # Where a blocked shot meets the bubble: from the middle toward the shot's target, out to the rim.
@@ -5617,7 +5630,7 @@ func _paint_aboard() -> void:
 		y += 13.0
 	if not repair_drone and list.is_empty():
 		s.text(572, 326, "NO DRONE BAY", "micro", MUTED)
-		s.text_fit(572, 339, 136, "Freya can fit one at her bench.", "micro", MUTED)
+		s.text_fit(572, 339, 136, "Visit Freya's bench.", "micro", MUTED)
 
 
 # The boarding pods' tabs, FTL-style, beside the pods' bars in the Reactor (8 Dec): launch (a crewmate and an
@@ -5811,6 +5824,8 @@ func _paint_status() -> void:
 		var how: String = str(_weapon_note(hover_weapon, bool(_powered_weapons()[hover_weapon]))[1])
 		line = (how + "   " if how != "" else "") + "%s: %s" % [str(hw["name"]), str(hw.get("about", ""))] \
 				+ ("   (%s)" % odds.to_lower() if odds != "" else "")
+	if _hover_room != "" and not world.dialogue.active and not offer_open:
+		line = _hover_room if line == "" else _hover_room + "    " + line
 	if line != "":
 		# a tag at the foot of the space view
 		var w: float = minf(SCENE_WIN.size.x - 24.0, float(s.width(line, "label")) + 16.0)
