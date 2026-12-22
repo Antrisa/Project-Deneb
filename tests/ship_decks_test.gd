@@ -7,6 +7,7 @@ var floors := 0
 var checked := {}
 var paths := 0
 var visits := 0
+var stations := 0
 
 
 func _initialize():
@@ -87,6 +88,73 @@ func check_deck(ship: Dictionary):
 			var path = battle._cell_path(ship,src,goal)
 			check(not path.is_empty() and path[-1] == goal and not Data.route(ship,r.id,dest.id).is_empty(), id + " no route " + r.id + " -> " + dest.id)
 			paths += 1
+	check_operators(ship)
+
+
+func walk_to(c: Dictionary, ship: Dictionary, dest: String, side: String):
+	c.target = dest
+	for step in 2400:
+		battle._move_person(c, ship, side, 1.0 / 60.0, true)
+		if c.room == dest and not c.walking:
+			return
+	check(false, ship.art + " could not reach " + dest)
+
+
+func check_operators(ship: Dictionary):
+	battle.crew_mode = true
+	battle.me_ship = ship
+	battle.foe = ship.duplicate(true)
+	battle.fight = {"crew": [{"name": "Freya", "kind": "freya", "room": "engines"}]}
+	battle._make_my_crew()
+	var npc = battle.my_crew.pop_back()
+	battle.my_crew.clear()
+	battle.my_crew.append(npc)
+	battle.e_crew_list.clear()
+	var enemy = {"ship":"foe", "task":"station", "hp":100.0}
+	battle.e_crew_list.append(enemy)
+	for r in ship.rooms:
+		if not r.has("console"):
+			continue
+		var info = r.console
+		var label = ship.art + " " + r.id
+		var origin = ship.rooms[0] if r != ship.rooms[0] else ship.rooms[-1]
+		var wall = Vector2i(info.fixture.x >> 1, info.fixture.y >> 1)
+		check(r.cells.has_point(wall) and r.rect.has_point(battle._station_spot(r, ship)), label + " bounds")
+		if not info.compact:
+			check(info.desk + info.side == info.fixture and ship.fixtures.has(info.fixture), label + " misaligned")
+			for pair in ship.doors + ship.airlocks:
+				check(pair != [wall, wall + info.side] and pair != [wall + info.side, wall], label + " blocks door")
+		battle._place_in(npc, ship, "me", origin.id, true)
+		for tile in battle._cell_path(ship, npc.cell, info.desk):
+			check(not ship.fixtures.has(tile), label + " walks over desk")
+		walk_to(npc, ship, r.id, "me")
+		check(npc.cell == info.desk and npc.pos == battle._station_spot(r, ship), label + " NPC placement")
+		var pose = battle._pose_of(npc, ship, {})
+		var expected = battle._work_pose(info.side, 0.0)
+		check(pose[0] == expected[0] and pose[2] == expected[2], label + " NPC facing")
+		if r.sys != "":
+			battle.sys[r.sys] = {"damage":0}
+			check(battle._boosting(r.sys), label + " operator not recognised")
+			battle.sys[r.sys].damage = 1
+			check(not battle._boosting(r.sys), label + " damaged boost")
+		enemy.home = r.id
+		battle._place_in(enemy, battle.foe, "foe", origin.id, false)
+		walk_to(enemy, battle.foe, r.id, "foe")
+		pose = battle._crew_pose(enemy)
+		check(enemy.cell == info.desk and pose[0] == expected[0] and pose[2] == expected[2], label + " enemy return")
+		if r.sys != "":
+			check(battle._manned(r.sys), label + " enemy post")
+		var relief = npc.duplicate(true)
+		battle.my_crew.append(relief)
+		battle._place_in(relief, ship, "me", r.id, true)
+		check(not battle._at_console(relief, r) and not ship.fixtures.has(relief.cell), label + " double staffing")
+		walk_to(npc, ship, origin.id, "me")
+		walk_to(relief, ship, r.id, "me")
+		check(battle._at_console(relief, r), label + " handover")
+		battle.my_crew.pop_back()
+		stations += 1
+	battle.fight = {}
+	battle.e_crew_list.clear()
 
 
 func run():
@@ -113,8 +181,10 @@ func run():
 			check_deck(Data.enemy(id))
 	for id in Data.CULTURE_SHIPS:
 		check_deck(Data.enemy(id + "_rabble"))
+	for base in ["pirate_stronghold", "rabble_nest"]:
+		check_operators(Data.enemy(base))
 	check(checked.size() == 28, "Expected all 20 vessels and 8 pirate repaints")
-	print("Fleet: ", checked.size(), " hulls, ", floors, " floor tiles, ", paths, " directed room routes, ", visits, " pilot destinations. Failures: ", failures)
+	print("Fleet: ", checked.size(), " hulls, ", floors, " floor tiles, ", paths, " directed room routes, ", visits, " pilot destinations, ", stations, " operator checks. Failures: ", failures)
 	battle.queue_free()
 	await process_frame
 	quit(1 if failures else 0)

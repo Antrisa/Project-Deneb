@@ -18,6 +18,8 @@ func run():
 		world.ship_weapons = spec.weapons.duplicate()
 		var encounter = {"coop": true, "enemy": "terran_patrol_rabble", "seed": 306 + leg,
 			"player_ship": mine, "player_def": spec, "crew": [], "drones": ["repair_drone"]}
+		if leg == 0:
+			encounter.crew.append({"name": "Freya", "kind": "freya", "room": "weapons"})
 		await barrier("setup%d" % leg)
 		b.start(encounter, Callable(), spec.hull)
 		await until(func(): return b.partner_ship.has("rooms"), "received partner ship")
@@ -46,6 +48,9 @@ func run():
 			b._coop_frame(root.get_process_delta_time())
 			await process_frame
 		check(b.partner.get("crew", []).size() > 0 and b.partner.crew[0].room == "engines", "received partner pilot")
+		if leg == 0:
+			var post = b._room(b.partner_ship.rooms, "weapons")
+			check(b.partner.crew.size() == 2 and b.partner.crew[1].cell == post.console.desk and b.partner.crew[1].pos == b._station_spot(post, b.partner_ship), "received partner gunner at wall console")
 		check(b.partner_ship.door_list[0].open, "received partner door")
 		if not fighter:
 			check(b.partner.get("drone_room","") == "shields" and b.partner.sys.shields.damage == 0, "received repair state")

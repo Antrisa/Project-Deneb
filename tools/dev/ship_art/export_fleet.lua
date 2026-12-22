@@ -68,7 +68,10 @@ end
 
 local function export(id)
   local s = app.open(fs.joinPath(src,id..".aseprite"))
-  if id=="shuttle_bay" then
+  if id=="pirate_stronghold" or id=="rabble_nest" then
+    -- Asteroid sources contain only the cutaway. Preserve the separate rock and gun covers.
+    image_at(s,1):saveAs("art/ships/"..id.."/interior.png")
+  elseif id=="shuttle_bay" then
     local out=Image(s.width*4,s.height)
     for i=1,4 do out:drawImage(image_at(s,i),Point((i-1)*s.width,0)) end
     out:saveAs("art/lunar/player_ship.png")

@@ -1063,8 +1063,10 @@ func _my_evasion() -> int:
 	if crew_mode and base > 0:
 		# a pilot (Ana) at the cockpit's console adds her bonus
 		for c in my_crew:
-			if _standing(c) and int(c.get("pilot_bonus", 0)) > 0 and str(c["ship"]) == "me" and not bool(c["walking"]) \
-					and str(_room(me_ship["rooms"], str(c["room"])).get("sys", "")) == "pilot":
+			if not _standing(c) or int(c.get("pilot_bonus", 0)) <= 0 or c.ship != "me":
+				continue
+			var post := _room(me_ship.rooms, c.room)
+			if post.get("sys") == "pilot" and _at_console(c, post):
 				base += int(c["pilot_bonus"])
 				break
 	if base > 0:
@@ -1075,7 +1077,7 @@ func _my_evasion() -> int:
 	return ev
 
 
-# True when the drone has arrived in an undamaged bay holding that system.
+# Only the operator at the desk or a docked repair drone can boost a working system.
 func _boosting(sname: String) -> bool:
 	if crew_mode:
 		# someone of yours at that system's station, and the system not damaged
@@ -1083,7 +1085,8 @@ func _boosting(sname: String) -> bool:
 			return false
 		for c in my_crew:
 			if _standing(c) and str(c["ship"]) == "me" and not bool(c["walking"]) and str(c["room"]) != "":
-				if str(_room(me_ship["rooms"], str(c["room"])).get("sys", "")) == sname:
+				var post := _room(me_ship.rooms, c.room)
+				if post.get("sys") == sname and _at_console(c, post):
 					return true
 		if not repair_drone:
 			return false
@@ -2138,39 +2141,31 @@ func _spare_room() -> String:
 func _crew_spot(room_id: String, i: int, on_station: bool = false) -> Vector2:
 	var room: Dictionary = _room(foe["rooms"], room_id)
 	var r: Rect2 = room.get("rect", Rect2(40, 40, 10, 10))
-	if on_station and str(room.get("sys", "")) in STATIONS:
+	if on_station and room.has("console"):
 		return _station_spot(room)
 	var p: Vector2 = r.get_center() + CREW_SPOTS[i % CREW_SPOTS.size()]
 	return _on_floor(r, p)
 
 
-# In front of a room's console, in ship-picture pixels: the cell the console is in, a little toward the console
-# (the crew are half a cell tall since 22 Nov, so from the middle they'd stand off it).
+# A full console takes the tile touching the wall. At a hatch the controls
+# sit on the jamb, so the operator steps back within the same tile.
 func _station_spot(room: Dictionary, ship: Dictionary = {}) -> Vector2:
-	if not room.has("cells"):
-		var r: Rect2 = room["rect"]
-		return r.get_center()
-	var deck := foe if ship.is_empty() else ship
-	return _floor_spot(deck, _desk_tile(deck, room))
+	if not room.has("console"):
+		return (room["rect"] as Rect2).get_center()
+	var mount: Dictionary = room.console
+	var center := _floor_spot(foe if ship.is_empty() else ship, mount.desk)
+	if mount.compact:
+		return center + Vector2(-2, 2.5)
+	# Side-facing sprites reach less far than front and back views.
+	return center + Vector2(mount.side) * (5.5 if mount.side.x else 4.5)
 
 
-# Which cell's wall holds a room's console, and which wall: [Vector2i cell, Vector2i side]. A console never sits
-# where a door is (Zachary, 21 Nov). The cockpit prefers its front (right) wall, the rest the top wall, then the
-# other walls; the first cell, row by row, whose wall there is an outside wall with no door. The art uses the same
-# rule (tools/dev/ship_art/kit2x.py, console_at()).
-func _console_at(ship: Dictionary, room: Dictionary) -> Array:
-	var c: Rect2i = room["cells"]
-	var sides: Array = [Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0)] if str(room.get("sys", "")) == "pilot" \
-			else [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
-	for side in sides:
-		for y in range(c.position.y, c.end.y):
-			for x in range(c.position.x, c.end.x):
-				var here := Vector2i(x, y)
-				var there: Vector2i = here + side
-				if c.has_point(there) or _has_door(ship, here, there):
-					continue
-				return [here, side]
-	return [c.position, Vector2i(0, -1)]
+func _at_console(c: Dictionary, room: Dictionary) -> bool:
+	if c.get("walking", false) or c.get("brawl", false) or c.get("work", 0.0) > 0.0:
+		return false
+	if not room.has("console"):
+		return not room.has("cells") # Legacy station maps without a floor grid.
+	return c.get("cell") == room.console.desk
 
 
 func _has_door(ship: Dictionary, a: Vector2i, b: Vector2i) -> bool:
@@ -2207,7 +2202,8 @@ func _manned(sname: String) -> bool:
 		return false
 	for c in e_crew_list:
 		if float(c["hp"]) > 0.0 and str(c["task"]) == "station" and str(c["room"]) == rid and str(c["home"]) == rid and str(c.get("ship", "foe")) == "foe":
-			return true
+			if _at_console(c, _room(foe.rooms, rid)):
+				return true
 	return false
 
 
@@ -2765,7 +2761,7 @@ func _pods_room() -> String:
 func _spot_on(ship: Dictionary, room_id: String, i: int, on_station: bool) -> Vector2:
 	var room: Dictionary = _room(ship["rooms"], room_id)
 	var r: Rect2 = room.get("rect", Rect2(40, 40, 10, 10))
-	if on_station and str(room.get("sys", "")) in STATIONS:
+	if on_station and room.has("console"):
 		return _station_spot(room, ship)
 	var p: Vector2 = r.get_center() + CREW_SPOTS[i % CREW_SPOTS.size()]
 	return _on_floor(r, p)
@@ -2834,18 +2830,13 @@ func _room_cells(room: Dictionary) -> Array:
 	return out
 
 
-# Staff the inner tile facing the wall-mounted desk. The outer tile holds its artwork: the system's machine stands
-# in it against that wall (square_floors.py puts it there, 7 Dec), so whoever mans it is right in front of it.
-func _desk_tile(ship: Dictionary, room: Dictionary) -> Vector2i:
-	var at: Array = _console_at(ship, room)
-	var cell: Vector2i = at[0]
-	var side: Vector2i = at[1]
-	var t := cell * 2
-	if side == Vector2i(0, -1):
-		t.y += 1
-	elif side == Vector2i(-1, 0):
-		t.x += 1
-	return t
+func _rest_spot(ship: Dictionary, rid: String, cell: Vector2i, station: bool) -> Vector2:
+	var room: Dictionary = _room(ship.rooms, rid)
+	if cell.x < 0:
+		return (room.get("rect", Rect2()) as Rect2).get_center()
+	if station and room.has("console") and cell == room.console.desk:
+		return _station_spot(room, ship)
+	return _floor_spot(ship, cell)
 
 
 # Everyone standing on one side's ship ("me" or "foe"), theirs and yours.
@@ -2869,7 +2860,7 @@ func _people_on(side: String) -> Array:
 
 
 # A free cell in the room for this person: the console's cell when they're going to man the station and nobody has
-# it, otherwise the first cell nobody is standing in or heading for. A full room squeezes them into its first cell.
+# it, otherwise the first cell nobody is standing in or heading for. In a full room, share floor space away from the controls.
 func _pick_cell(side: String, ship: Dictionary, rid: String, who: Dictionary, station: bool, for_drone: bool = false) -> Vector2i:
 	var room: Dictionary = _room(ship["rooms"], rid)
 	var cells: Array = _room_cells(room)
@@ -2885,9 +2876,9 @@ func _pick_cell(side: String, ship: Dictionary, rid: String, who: Dictionary, st
 			taken[p.get("goal_cell", p.get("cell", Vector2i(-1, -1)))] = true
 	var desk := Vector2i(-1, -1)
 	var fixture := Vector2i(-1, -1)
-	if str(room.get("sys", "")) in STATIONS and room.has("cells"):
-		desk = _desk_tile(ship, room)
-		fixture = desk + Vector2i(_console_at(ship, room)[1])
+	if room.has("console"):
+		desk = room.console.desk
+		fixture = room.console.fixture
 	if station and desk.x >= 0 and not taken.has(desk):
 		return desk
 	for cell in cells:                   # leave the console's cell for whoever mans it
@@ -2895,8 +2886,9 @@ func _pick_cell(side: String, ship: Dictionary, rid: String, who: Dictionary, st
 			return cell
 	if desk.x >= 0 and not taken.has(desk):
 		return desk
-	if fixture.x >= 0 and not taken.has(fixture):
-		return fixture
+	for cell in cells:
+		if cell != desk and cell != fixture:
+			return cell
 	return cells[0]
 
 
@@ -2914,7 +2906,7 @@ func _cell_path(ship: Dictionary, from: Vector2i, to: Vector2i) -> Array:
 		var here_room: String = _tile_room(ship, here)
 		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = here + dir
-			if came.has(n):
+			if came.has(n) or (n != to and ship.get("fixtures", {}).has(n)):
 				continue
 			var n_room: String = _tile_room(ship, n)
 			if n_room == "":
@@ -2956,7 +2948,7 @@ func _place_in(c: Dictionary, ship: Dictionary, side: String, rid: String, stati
 	c["walking"] = false
 	c["cell"] = cell
 	c["goal_cell"] = cell
-	c["pos"] = _floor_spot(ship, cell) if cell.x >= 0 else (_room(ship["rooms"], rid).get("rect", Rect2()) as Rect2).get_center()
+	c["pos"] = _rest_spot(ship, rid, cell, station)
 
 
 # Walk someone cell by cell to a free cell of their target room. Sets "walking", and "room" once they're there.
@@ -2964,7 +2956,13 @@ func _move_person(c: Dictionary, ship: Dictionary, side: String, delta: float, s
 	if c.get("cell", Vector2i(-1, -1)).x < 0:
 		_walk(c, ship, _spot_on(ship, str(c["target"]), 0, station), delta)      # a ship without cells
 		return
-	if str(c["path_to"]) != str(c["target"]) and c.get("door_steps", []).is_empty():
+	var retarget: bool = c.path_to != c.target
+	# An operator may have left while another crew member was waiting in the room.
+	if station and not retarget and not c.walking and c.room == c.target:
+		var post := _room(ship.rooms, c.target)
+		if post.has("console") and c.cell != post.console.desk:
+			retarget = _pick_cell(side, ship, c.target, c, true) == post.console.desk
+	if retarget and c.get("door_steps", []).is_empty():
 		c["path_to"] = c["target"]
 		var goal: Vector2i = _pick_cell(side, ship, str(c["target"]), c, station)
 		c["goal_cell"] = goal
@@ -2973,7 +2971,7 @@ func _move_person(c: Dictionary, ship: Dictionary, side: String, delta: float, s
 	var step: float = CREW_SPEED * delta
 	var path: Array = c["cells"]
 	if path.is_empty():
-		var here: Vector2 = _floor_spot(ship, c["cell"])
+		var here: Vector2 = _rest_spot(ship, c.target, c.cell, station)
 		if at.distance_to(here) > step:
 			c["pos"] = at + (here - at).normalized() * step
 			c["face"] = (here - at).normalized()
@@ -3837,14 +3835,12 @@ func _pose_of(c: Dictionary, ship: Dictionary, fires: Dictionary) -> Array:
 		if not at_home:
 			# boarders smashing the room's system: punching, toward the console if there is one
 			var side := Vector2i(1, 0)
-			if room.has("cells") and str(room.get("sys", "")) in STATIONS:
-				side = _console_at(ship, room)[1]
+			if room.has("console"):
+				side = room.console.side
 			return ["fight", int(t * 6.0) % 4, side == Vector2i(-1, 0)]
 		return ["repair", int(t * 6.0) % 4, false]
-	if at_home and room.has("cells") and str(room.get("sys", "")) in STATIONS:
-		var at: Array = _console_at(ship, room)
-		if c.get("cell", Vector2i(-1, -1)) == _desk_tile(ship, room):
-			return _work_pose(at[1], t)
+	if at_home and room.has("console") and _at_console(c, room):
+		return _work_pose(room.console.side, t)
 	return ["idle", int(t * 1.5) % 2, false]
 
 
@@ -4208,12 +4204,13 @@ func _paint_my_window() -> void:
 				fill = fill.lerp(Color("a0463c"), 0.65)
 			s.rect(rr, fill)
 			s.outline(rr, Color("282834"))
-		if not _room_icon(rr, sname, k, dmg > 0, _ion_left(sys, sname, true)):
+		if not _room_icon(room, xf, k, dmg > 0, _ion_left(sys, sname, true)):
 			_room_tag(rr, str(room["label"]), k, occupants)
 		if sys.has(sname) and sname != "pilot":
 			var bars: int = int(sys[sname]["max"])
+			var bar_y := 3.0 * k if room.get("console", {}).get("side") == Vector2i.DOWN else rr.size.y - 5.0 * k
 			for i in range(bars):
-				var bar := Rect2(rr.position + Vector2(3.0 * k + i * 4.0 * k, rr.size.y - 3.0 * k - 2.0 * k), Vector2(3.0 * k, 2.0 * k))
+				var bar := Rect2(rr.position + Vector2(3.0 * k + i * 4.0 * k, bar_y), Vector2(3.0 * k, 2.0 * k))
 				s.rect(bar, GOOD if i < bars - dmg else BAD)
 		if drone_selected and not crew_room and result == "" and rr.has_point(s.mouse):
 			s.outline(rr.grow(-1.0), GOOD, maxf(1.0, k * 0.5))
@@ -4237,10 +4234,10 @@ func _paint_my_window() -> void:
 	# you, in the cockpit
 	var cockpit_room: Dictionary = _room(me["rooms"], "cockpit")
 	var cockpit: Rect2 = cockpit_room["rect"]
-	var seat: Array = _console_at(me, cockpit_room)
-	var you_at: Vector2 = _floor_spot(me, _desk_tile(me, cockpit_room))
+	var seat: Vector2i = cockpit_room.get("console", {}).get("side", Vector2i.RIGHT)
+	var you_at := _station_spot(cockpit_room, me)
 	var t_ms: float = Time.get_ticks_msec() / 1000.0
-	if not _paint_crew(me, xf, "player", you_at, _work_pose(seat[1], t_ms)):
+	if not _paint_crew(me, xf, "player", you_at, _work_pose(seat, t_ms)):
 		var you: Vector2 = xf * (cockpit.get_center() + Vector2(-2, 0))      # in the seat, under the canopy
 		s.circle(you, 5.0 * k, YOU)
 		s.ring(you, 5.0 * k, Color("201e28"))
@@ -4511,9 +4508,8 @@ func _crew_pose(c: Dictionary) -> Array:
 		return ["extinguish", int(t * 8.0) % 4, mid.x < (c["pos"] as Vector2).x - 1.0]
 	if str(c["task"]) == "repair":
 		return ["repair", int(t * 6.0) % 4, false]
-	if str(c["room"]) == str(c["home"]) and str(room.get("sys", "")) in STATIONS and room.has("cells") \
-			and c.get("cell", Vector2i(-1, -1)) == _desk_tile(foe, room):
-		return _work_pose(_console_at(foe, room)[1], t)
+	if c.task == "station" and c.room == c.home and room.has("console") and _at_console(c, room):
+		return _work_pose(room.console.side, t)
 	return ["idle", int(t * 1.5) % 2, false]
 
 
@@ -4543,17 +4539,22 @@ func _paint_crew(_ship: Dictionary, xf: Transform2D, kind: String, pos: Vector2,
 	return true
 
 
-# A system room's marking in the middle of the room: grey while working, red while damaged. False when the room
-# has no marking (crew decks, holds), so the caller can give it a name tag instead.
-func _room_icon(rr: Rect2, sname: String, k: float, hurt: bool, ion: float = 0.0) -> bool:
-	var i: int = ROOM_ICONS.find(sname)
+# Leave space for the operator beside the system marker, even on mirrored decks.
+func _room_icon(room: Dictionary, xf: Transform2D, k: float, hurt: bool, ion: float = 0.0) -> bool:
+	var i: int = ROOM_ICONS.find(room.sys)
 	if i < 0 or room_icons == null:
 		return false
 	var size := Vector2(8.0, 8.0) * k
 	var col: Color = ICON_ION if ion > 0.0 else (ICON_HIT if hurt else ICON_OK)
 	if not hurt and ion <= 0.0:
 		col.a = 0.58
-	var at: Vector2 = screen.snap(rr.get_center() - size / 2.0)
+	var center: Vector2 = room.rect.get_center()
+	if room.has("console"):
+		var axis := 0 if room.console.side.y else 1
+		var offset: float = center[axis] - (room.console.desk[axis] + 0.5) * TILE
+		if absf(offset) < TILE:
+			center[axis] += signf(offset) * 4.5
+	var at: Vector2 = screen.snap(xf * center - size / 2.0)
 	screen.texture(room_icons, Rect2(at, size), Rect2(i * 32, 0, 32, 32), col)
 	if ion > 0.0:
 		# how long it stays off, draining (8 Dec)
@@ -4858,7 +4859,7 @@ func _paint_enemy() -> void:
 		if inside:
 			if dmg > 0:
 				s.rect(rr.grow(-2.0 * k), Color(0.86, 0.22, 0.16, 0.38))
-			if not _room_icon(rr, sname, k, dmg > 0, _ion_left(e_sys, sname, false)):
+			if not _room_icon(room, xf, k, dmg > 0, _ion_left(e_sys, sname, false)):
 				_room_tag(rr, str(room["label"]), k, occupants)
 		else:
 			var fill := Color(0.69, 0.59, 0.53, 0.92)
@@ -4870,8 +4871,9 @@ func _paint_enemy() -> void:
 				s.text_fit(rr.position.x + 3, rr.position.y + 2, rr.size.x - 5, str(room["label"]), "micro", Color("281814"))
 		if e_sys.has(sname) and sname != "pilot":
 			var bars: int = int(e_sys[sname]["max"])
+			var bar_y := 3.0 * k if room.get("console", {}).get("side") == Vector2i.DOWN else rr.size.y - 5.0 * k
 			for i in range(bars):
-				var bar := Rect2(rr.position + Vector2(3.0 * k + i * 4.0 * k, rr.size.y - 3.0 * k - 2.0 * k), Vector2(3.0 * k, 2.0 * k))
+				var bar := Rect2(rr.position + Vector2(3.0 * k + i * 4.0 * k, bar_y), Vector2(3.0 * k, 2.0 * k))
 				s.rect(bar, GOOD if i < bars - dmg else BAD)
 		if selected >= 0 and not _foe_gone(foe_at) and rr.has_point(s.mouse):
 			s.outline(rr, BAD)

@@ -662,7 +662,50 @@ static func build(def: Dictionary) -> Dictionary:
 		doors.append({"a": ra, "b": rb, "at": at, "across": across, "airlock": rb == "",
 			"open": false, "locked": false, "pass": 0.0})
 	ship["door_list"] = doors
+	# The battle, co-op preview and Aseprite layout export share these placements.
+	var fixtures := {}
+	for room in rooms:
+		if not room.has("cells") or (room.get("sys", "") == "" and room.id not in ["chart", "charts"]):
+			continue
+		var console := console_mount(ship, room)
+		room["console"] = console
+		if not console.compact:
+			fixtures[console.fixture] = true
+	ship["fixtures"] = fixtures
 	return ship
+
+
+# Each 24-unit cell has four crew tiles. Use the middle of a solid wall where
+# possible. A room with four passages gets a shallow panel on the door jamb.
+static func console_mount(ship: Dictionary, room: Dictionary) -> Dictionary:
+	var bounds: Rect2i = room.cells
+	var sides := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	if room.get("sys") == "pilot":
+		sides.push_front(sides.pop_back())
+	var openings: Array = ship.get("doors", []) + ship.get("airlocks", [])
+	for side: Vector2i in sides:
+		var panel := Vector2i.ZERO
+		var score := INF
+		for y in range(bounds.position.y, bounds.end.y):
+			for x in range(bounds.position.x, bounds.end.x):
+				var here := Vector2i(x, y)
+				var there := here + side
+				if bounds.has_point(there) or [here, there] in openings or [there, here] in openings:
+					continue
+				# Choose the half of this wall nearest the room's middle.
+				var axis := 0 if side.y else 1
+				for half in 2:
+					var along := here[axis] * 2 + half
+					var distance := absf(along + 0.5 - (bounds.position[axis] + bounds.end[axis]))
+					if distance >= score:
+						continue
+					score = distance
+					panel = here * 2 + Vector2i(maxi(side.x, 0), maxi(side.y, 0))
+					panel[axis] += half
+		if score < INF:
+			return {"side": side, "fixture": panel, "desk": panel - side, "compact": false}
+	var corner := bounds.position * 2
+	return {"side": Vector2i.UP, "fixture": corner, "desk": corner, "compact": true}
 
 
 static func _room_at_cell(rooms: Array, cell: Vector2i) -> String:
