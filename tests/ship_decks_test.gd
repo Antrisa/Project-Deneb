@@ -19,6 +19,36 @@ func check(ok: bool, message: String):
 		push_error(message)
 
 
+# A weapon socket can be opaque even when its whole arm is floating.
+# Flood through shared edges only. The empty perimeter prevents row wrap.
+func check_hull_connections(image: Image, id: String):
+	var stride := image.get_width() + 2
+	var solid := PackedByteArray()
+	solid.resize(stride * (image.get_height() + 2))
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a > 0.5:
+				solid[(y + 1) * stride + x + 1] = 1
+	var start := solid.find(1)
+	check(start >= 0, id + " empty hull")
+	if start < 0:
+		return
+	var offsets := [-stride, -1, 1, stride]
+	var stack: Array[int] = [start]
+	solid[start] = 0
+	while not stack.is_empty():
+		var current: int = stack.pop_back()
+		for step in offsets:
+			var neighbor: int = current + step
+			if solid[neighbor]:
+				stack.append(neighbor)
+				solid[neighbor] = 0
+	var loose := solid.find(1)
+	if loose >= 0:
+		var at := Vector2i(loose % stride - 1, floori(float(loose) / stride) - 1)
+		check(false, id + " disconnected hull at " + str(at))
+
+
 func check_deck(ship: Dictionary):
 	var id = ship.art
 	if checked.has(id):
@@ -29,6 +59,7 @@ func check_deck(ship: Dictionary):
 	var frame: Image = load(ship.interior.replace("interior", "frame")).get_image()
 	var size := Vector2i(ship.size * ship.art_scale)
 	check(outer.get_size() == size and deck.get_size() == size and frame.get_size() == size, id + " canvas dimensions")
+	check_hull_connections(outer, id)
 	var cells := {}
 	for room in ship.rooms:
 		for tile in battle._room_cells(room):
