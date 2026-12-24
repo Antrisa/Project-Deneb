@@ -502,14 +502,14 @@ def farmhouse():
         I.pat_boards(6),
         I.WOOD,
         I.pat_planks(6),
-        [3, 9, 14],
+        [3, 9, 13],
         seed=85,
         curtain=I.CLOTH_RED,
     )
     I.rug(s, 6 * T, 5 * T, 12 * T, 9 * T + 3, I.CLOTH_TEAL, I.CLOTH_CREAM)
     I.rug(s, 8 * T, 10 * T, 11 * T, 11 * T + 12, I.CLOTH_RED, I.DARKWOOD)
     I.frame_pic(s, 7 * T, 24, 24, 18, I.CLOTH_GREEN)
-    I.wall_maps(s, 12 * T, 26, 1, 52)
+    I.wall_maps(s, 11 * T + 6, 26, 1, 52)
     items = [
         (I.fireplace(56), 1, 3, 2, 1, None),
         (I.log_pile(4), 3, 3, 2, 1, None),
@@ -534,7 +534,7 @@ def workshop():
     w, h, door = 16, 12, 8
     s = I.shell(w, h, door, I.LOGS, I.pat_logs(7), I.DARKWOOD, I.pat_planks(7), [3, 11], seed=86)
     I.axe_rack(s, 6 * T + 4, 28)
-    I.nets(s, 12 * T + 5, 24, 45, 25)
+    I.nets(s, 13 * T + 2, 24, 40, 25)
     I.rug(s, 6 * T, 8 * T, 10 * T, 10 * T, I.CLOTH_GREEN, I.DARKWOOD)
     items = [
         (I.workbench(), 6, 4, 3, 1, None),
@@ -555,7 +555,7 @@ def workshop():
 
 def rooms():
     for key, title, fn, windows, lights in [
-        ('el_farmhouse', 'Wellspring Farmhouse', farmhouse, [3, 9, 14], [(1.5, 3), (12, 4), (17, 3)]),
+        ('el_farmhouse', 'Wellspring Farmhouse', farmhouse, [3, 9, 13], [(1.5, 3), (12, 4), (17, 3)]),
         ('el_farmshed', 'Wellspring Shed', workshop, [3, 11], [(9, 3)]),
     ]:
         I.ROOMS[key] = (title, fn)

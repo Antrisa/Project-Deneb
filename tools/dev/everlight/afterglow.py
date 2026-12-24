@@ -48,9 +48,9 @@ def floor(canvas, layer, wet=None):
     cool = Image.merge(
         'RGB',
         (
-            r.point(lambda v: round(v * 0.61) + 10),
-            g.point(lambda v: round(v * 0.53) + 5),
-            b.point(lambda v: min(255, round(v * 0.85) + 28)),
+            r.point(lambda v: round(v * 0.62) + 5),
+            g.point(lambda v: round(v * 0.59) + 4),
+            b.point(lambda v: min(255, round(v * 0.78) + 14)),
         ),
     )
     # On the river the plum bounce turned to patches of bright blue. Water only darkens.

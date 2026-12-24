@@ -144,3 +144,7 @@ def village(tiles):
     fill(69,92,77,93,'g','p')
     fill(99,80,103,81,'g','p')
     fill(75,52,77,56)
+    # The garden lane carries on to the bench by the stream, and the
+    # south lane stops at the last cottage instead of in the grass.
+    fill(115,55,121,57)
+    fill(115,72,120,76,'g','p')
