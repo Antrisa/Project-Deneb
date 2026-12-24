@@ -189,7 +189,8 @@ for finish in finishes:
 # Full courses through the former medallions, arrows and service plates.
 # Check both layers, since paint on the wall overlay also covers the floor.
 clear_runs = {
-    "agri": [("walk", 54, 45, 57, 49), ("walk", 52, 62, 59, 67), ("oak", 46, 58, 50, 60)],
+    "agri": [("walk", 54, 45, 57, 49), ("walk", 52, 62, 59, 67),
+             ("oak", 50, 58, 52, 60), ("oak", 59, 58, 61, 60)],
     "east": [("court", 28, 39, 36, 42)],
     "west": [("walk", 68, 36, 75, 45), ("walk", 69, 16, 74, 19)],
     "hotel": [("walk", 57, 27, 63, 34), ("wine", 6, 58, 115, 59), ("oak", 51, 47, 55, 49),

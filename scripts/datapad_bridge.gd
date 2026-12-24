@@ -16,6 +16,7 @@ const ShopData = preload("res://scripts/shop_data.gd")
 const CODEX_ICON := 414                  # art/items.png slot of the lore codex (no item uses it)
 const PerkData = preload("res://scripts/perk_data.gd")
 const MapDataRef = preload("res://scripts/map_data.gd")
+const PortalScript = preload("res://scripts/lunar_portal.gd")
 const SkillDataRef = preload("res://scripts/skill_data.gd")
 const CustodianDataRef = preload("res://scripts/custodian_data.gd")
 const HEART_POINTS := 100          # friendship points per heart (main.gd FRIEND_PER_HEART, 22 Nov)
@@ -784,9 +785,11 @@ func _giver_face(who: String) -> void:
 # The level's own baked floor and walls, shrunk to fit, with its labelled places and doorways numbered,
 # the residents who are there, and you (22 Nov). Built once per level; the dots move as people do.
 const SECTOR_BOX := Vector2(368, 220)     # the datapad's map frame, in its own pixels
+const SECTOR_MARGIN := 24.0               # world units of ground kept round the deck
 const SECTOR_SHARP := 2.0                 # the picture is made at twice that, so it stays crisp
 var _sector_area := ""
 var _sector_tiles_to_map := 1.0          # datapad pixels per world unit
+var _sector_origin := Vector2.ZERO       # the world point at the picture's top left corner
 
 
 func _sector_refresh() -> void:
@@ -801,10 +804,15 @@ func _sector_refresh() -> void:
 		_sector_area = area
 		var title := str(data.get("title", area))
 		var key := str(data.get("lunar", MapDataRef.LUNAR_AREAS.get(title, area)))
+		var img := _sector_picture(key, rows, data["obj"], area)
+		# leave out the empty ground round a deck, so the deck itself fills the frame
+		var k: float = img.get_width() / world_size.x
+		var used := img.get_used_rect().grow(roundi(SECTOR_MARGIN * k)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+		_sector_origin = Vector2(used.position) / k
+		world_size = Vector2(used.size) / k
 		var fit: float = minf(SECTOR_BOX.x / world_size.x, SECTOR_BOX.y / world_size.y)
 		var shown := (world_size * fit).floor().max(Vector2.ONE)
-		var px := Vector2i((shown * SECTOR_SHARP).floor())
-		var img := _sector_picture(key, rows, data["obj"], px)
+		img = _shrunk(img.get_region(used), Vector2i((shown * SECTOR_SHARP).floor()))
 		pad.extra_textures["sector_map"] = ImageTexture.create_from_image(img)
 		pad.sector_title = title
 		pad.sector_size = shown
@@ -812,14 +820,14 @@ func _sector_refresh() -> void:
 		var marks: Array = []
 		for m in MapDataRef.MAP_MARKS:
 			if str(m[1]) == area:
-				_add_mark(marks, Vector2(float(m[2]) * 16 + 8, float(m[3]) * 16 + 8) * fit, str(m[4]))
+				_add_mark(marks, (Vector2(float(m[2]) * 16 + 8, float(m[3]) * 16 + 8) - _sector_origin) * fit, str(m[4]))
 		for e in MapDataRef.ENTRANCES:
 			if str(e[0]) == area:
-				_add_mark(marks, Vector2(float(e[1]) * 16 + 8, float(e[2]) * 16 + 8) * fit, str(e[7]))
+				_add_mark(marks, (Vector2(float(e[1]) * 16 + 8, float(e[2]) * 16 + 8) - _sector_origin) * fit, str(e[7]))
 		# the ways out to other levels (lifts, airlocks, ramps), named for where they lead
 		for w in data.get("warps", []):
 			var to: Dictionary = MapDataRef.AREAS.get(str(w[2]), {})
-			var at := Vector2(float(w[0]) * 16 + 8, float(w[1]) * 16 + 8) * fit
+			var at := (Vector2(float(w[0]) * 16 + 8, float(w[1]) * 16 + 8) - _sector_origin) * fit
 			var taken := false
 			for m in marks:
 				if (m[0] as Vector2).distance_to(at) < 6.0:
@@ -829,14 +837,14 @@ func _sector_refresh() -> void:
 		pad.sector_marks = marks
 		pad.mark_index = -1
 	var here: Vector2i = world.player_tile()
-	pad.sector_you = Vector2(here.x * 16 + 8, here.y * 16 + 8) * _sector_tiles_to_map
+	pad.sector_you = (Vector2(here.x * 16 + 8, here.y * 16 + 8) - _sector_origin) * _sector_tiles_to_map
 	var people: Array = []
 	for r in world.residents:
 		if str(r.area) == area and not r.away:
-			people.append([Vector2(r.tile.x * 16 + 8, r.tile.y * 16 + 8) * _sector_tiles_to_map, str(r.who)])
+			people.append([(Vector2(r.tile.x * 16 + 8, r.tile.y * 16 + 8) - _sector_origin) * _sector_tiles_to_map, str(r.who)])
 	# the hotel's guests too, in gold (30 Nov)
 	for g in world.hotel.people.on_map(area):
-		people.append([(g[0] as Vector2) * _sector_tiles_to_map, str(g[1]), "guest"])
+		people.append([((g[0] as Vector2) - _sector_origin) * _sector_tiles_to_map, str(g[1]), "guest"])
 	pad.sector_people = people
 	# (30 Nov) whose each place is, and whether they're in now, for the Map page's hover cards
 	var open := {}
@@ -852,12 +860,12 @@ func _sector_refresh() -> void:
 					and int(world.forage_taken.get(world._forage_key(t), -1)) != int(world.day):
 				var nm: String = str(t["name"])
 				var label: String = str(ItemData.ITEMS[nm]["name"]) if ItemData.ITEMS.has(nm) else nm
-				forage.append([(t["pos"] as Vector2) * _sector_tiles_to_map, label])
+				forage.append([((t["pos"] as Vector2) - _sector_origin) * _sector_tiles_to_map, label])
 	# Artie's 4, Junior Scout Reports (10 Dec): the scouts' reports mark the rare veins and caches still uncut where
 	# you are (the caverns, the Glare), as gold dots
 	if world._flag("perk_junior_scout_reports"):
 		for f in scout_finds(world, area):
-			forage.append([(f[0] as Vector2) * _sector_tiles_to_map, "Scouts' report: " + str(f[1]), "rare"])
+			forage.append([((f[0] as Vector2) - _sector_origin) * _sector_tiles_to_map, "Scouts' report: " + str(f[1]), "rare"])
 	pad.sector_forage = forage
 
 
@@ -892,7 +900,7 @@ func _add_mark(marks: Array, at: Vector2, label: String) -> void:
 	marks.append([at, label])
 
 
-func _sector_picture(key: String, rows: Array, objs: Array, px: Vector2i) -> Image:
+func _sector_picture(key: String, rows: Array, objs: Array, area := "") -> Image:
 	var floor_path := "res://art/lunar/floor_%s.png" % key
 	if ResourceLoader.exists(floor_path):
 		var img: Image = _plain(load(floor_path))
@@ -902,7 +910,13 @@ func _sector_picture(key: String, rows: Array, objs: Array, px: Vector2i) -> Ima
 			if walls.get_size() != img.get_size():
 				walls.resize(img.get_width(), img.get_height(), Image.INTERPOLATE_NEAREST)
 			img.blend_rect(walls, Rect2i(Vector2i.ZERO, walls.get_size()), Vector2i.ZERO)
-		img.resize(px.x, px.y, Image.INTERPOLATE_BILINEAR)
+		# the shop and home fronts are their own pictures, not part of the baked walls
+		for e in MapDataRef.ENTRANCES:
+			if str(e[0]) == area:
+				var front = PortalScript.new()
+				front.setup(e)
+				front.stamp(img, img.get_width() / (str(rows[0]).length() * 16.0))
+				front.free()
 		return img
 	# No baked picture: draw the tiles plainly (walls dark, furniture mid, floor light).
 	var tiles := Image.create(str(rows[0]).length(), rows.size(), false, Image.FORMAT_RGBA8)
@@ -916,8 +930,18 @@ func _sector_picture(key: String, rows: Array, objs: Array, px: Vector2i) -> Ima
 			elif x < orow.length() and orow[x] != " " and not MapDataRef.OPEN_OBJ.contains(orow[x]):
 				c = Color("9a9484")
 			tiles.set_pixel(x, y, c)
-	tiles.resize(px.x, px.y, Image.INTERPOLATE_NEAREST)
 	return tiles
+
+
+# A picture made smaller by halves first, so a big deck shrinks evenly instead of skipping rows.
+func _shrunk(img: Image, px: Vector2i) -> Image:
+	if px.x > img.get_width():
+		img.resize(px.x, px.y, Image.INTERPOLATE_NEAREST)
+		return img
+	while img.get_width() >= px.x * 2 and img.get_height() >= px.y * 2:
+		img.shrink_x2()
+	img.resize(px.x, px.y, Image.INTERPOLATE_BILINEAR)
+	return img
 
 
 # An item's icon as a plain white shape, for the datapad's tinted side-tab icons.

@@ -32,12 +32,16 @@ def paint(img, cls, seed, night):
     path = cls == 6
     foliage, trail = (MOSS, SHALE) if night else (GRASS, PATH)
     # A broad undulating shadow near the forest and the banks.
-    distance = nd.distance_transform_cdt((cls != 0) & (cls != 7) & (cls != 13), 'chessboard')
+    # It wavers, so that it doesn't repeat the stepped outline in straight bands.
+    distance = nd.distance_transform_cdt((cls != 0) & (cls != 7) & (cls != 13), 'chessboard').astype(np.float32)
+    distance += (wash(cls.shape, 34, seed + 641) * 46 + wash(cls.shape, 11, seed + 642) * 14) * np.clip(distance / 14, 0, 1)
     colour = wash(cls.shape, 94, seed + 33, 1.35) * 2.7
     colour += wash(cls.shape, 27, seed + 755) * 1.55
     colour += wash(cls.shape, 6, seed + 27, 1.5) * .66
     colour -= np.clip(1.9 - distance * .047, 0, 1.9)
-    colour += (cls == 5) * .4 - (cls == 4) * .7
+    # The plan's kinds of grass shift the tone, blurred so that no straight line shows where two kinds meet.
+    kind = (cls == 5) * np.float32(.4) - (cls == 4) * np.float32(.7)
+    colour += nd.uniform_filter(nd.uniform_filter(kind, 61), 41)
     # Forest is solid, but its floor should still show between roots.
     # Continue the grass under each crown. A dark fill underneath small
     # groups would show as a rectangle beyond the last row of trunks.

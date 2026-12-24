@@ -36,7 +36,6 @@ from dev.station_fronts import (
     TERRACES,
     TILE,
     Joiner,
-    air_unit,
     bev,
     bulkhead,
     conduit,
@@ -47,8 +46,9 @@ from dev.station_fronts import (
     slit,
     stars,
     strip,
-    sunlight,
 )
+from dev.station_fronts import air_unit as draw_air_unit
+from dev.station_fronts import sunlight as draw_sunlight
 from PIL import Image
 from scipy import ndimage as ndi
 
@@ -101,6 +101,19 @@ CONTACT_MATERIALS = {
 CONTACT_CODES = {mat: kind for kind, mats in CONTACT_MATERIALS.items() for mat in mats}
 
 
+def sunlight(a, l, t, n, tint=GLASS):
+    """A skylight, on the nearest stretch of roof that holds all of it."""
+    spot = a.deck.seat(l, t, n * 34 + 15, 53)
+    if spot:
+        draw_sunlight(a, *spot, n, tint)
+
+
+def air_unit(a, l, t, w, p, n=2):
+    spot = a.deck.seat(l, t, w + 4, 66)
+    if spot:
+        draw_air_unit(a, *spot, w, p, n)
+
+
 def plaza_contacts(floor):
     """The fountain and the corner forecourts extend across the hex deck."""
     rows = bake.wall_border_chars(floor)
@@ -130,6 +143,7 @@ class Deck:
         self.full = False
         self.deco = []
         self.courses = []
+        self.late = []
 
     def material(self, k, path=None):
         if path:
@@ -231,6 +245,7 @@ class Deck:
             if room == self.key and facing == "N":
                 for offset in (-2, -1, 1, 2):
                     self.grid[y, x + offset] = "#"
+        self.landings = [(e[1], e[2], e[6]) for e in g["ENTRANCES"] if e[0] == self.key]
         area = g["A"][self.key]
         for x, y, *_ in area.warps:
             assert self.grid[y, x] not in VOID, ("warp outside deck", self.key, x, y)
@@ -495,6 +510,41 @@ class Deck:
                     )
                     idx = n + 1
 
+    def open_roof(self):
+        """The roof as pixels, without its wall faces, rails, doors and signs."""
+        flat = self.roof.copy()
+        for y, x in np.argwhere(self.roof[:-1] & self.floor[1:]):
+            flat[max(y + 1 - self.rise(x, y + 1), 0) : y + 1, x] = False
+        for x, y, facing in self.landings:
+            rise = 10 if facing == "S" else 4
+            flat[max(y - rise, 0) : y + 1, max(x - 4, 0) : x + 5] = False
+        clear = flat.repeat(24, axis=0).repeat(24, axis=1)
+        clear = ndi.minimum_filter(clear, 21, mode="constant")
+        for text, x, y, *_ in self.sockets:
+            half = len(text) * 8 + 24
+            x, y = round(x * 24), round(y * 24)
+            clear[max(y - 20, 0) : y + 20, max(x - half, 0) : x + half] = False
+        return clear
+
+    def seat(self, x, y, w, h, reach=120):
+        """Where a w x h roof unit meant for x, y fits, or None. Units used to
+        sit half over a wall face, the outer rail or even the floor."""
+        if self.room_left is None:
+            self.room_left = self.open_roof()
+        free = self.room_left
+        if h >= free.shape[0] or w >= free.shape[1]:
+            return None
+        total = np.pad(free.astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        held = total[h:, w:] - total[:-h, w:] - total[h:, :-w] + total[:-h, :-w]
+        top, left = max(y - reach, 0), max(x - reach, 0)
+        ys, xs = np.nonzero(held[top : y + reach + 1, left : x + reach + 1] == w * h)
+        if not len(ys):
+            return None
+        best = np.argmin(np.hypot(ys + top - y, xs + left - x))
+        x, y = int(xs[best]) + left, int(ys[best]) + top
+        free[max(y - 8, 0) : y + h + 8, max(x - 8, 0) : x + w + 8] = False
+        return x, y
+
     def rise(self, x, y):
         offset = 1
         while offset < min(y, self.cap) and self.roof[y - offset - 1, x]:
@@ -517,6 +567,8 @@ class Deck:
         art_dir = Path(art_dir)
         self.returns.clear()
         a = self.art = Joiner(self.w * 24, self.h * 24, 531 + len(self.key))
+        a.deck = self
+        self.room_left = None
         if self.key != "mine":
             # Transparent outside the pressure shell. LunarSurface supplies
             # the moon and casts the footprint shadow behind the floor.
@@ -536,6 +588,8 @@ class Deck:
             walls = warm_shift.warm(a.im)
             for panel, origin in self.returns:
                 walls.paste(panel, origin)
+            for paint in self.late:  # pieces already in the final palette
+                paint(walls)
             walls.save(art_dir / f"walls_{self.key}.png")
         a.im.paste((0, 0, 0, 0), (0, 0, a.w, a.h))
         for text, x, y, p, tint, sc in self.sockets:
@@ -796,7 +850,6 @@ def agri(d):
     d.material("F", "surfaces/oak")
     d.material("v", "surfaces/walk")
     d.material("u", "surfaces/crossing")
-    d.material("b", "surfaces/ocean")
     d.material("f", "surfaces/terracotta")
     d.stamp(
         "u",
@@ -848,8 +901,9 @@ def agri(d):
     d.rect(55, 81, 55, 81, "u", GREEN)
     d.rect(52, 42, 58, 42, "v", GREEN)
     d.rect(85, 39, 91, 51, "v", GREEN)
-    d.rect(45, 57, 49, 60, "b", GREEN)
-    d.rect(61, 57, 65, 60, "b", GREEN)
+    # A strip of lawn under each front window.
+    d.rect(46, 57, 49, 60, "c", GREEN)
+    d.rect(61, 57, 64, 60, "c", GREEN)
     # A threshold is part of the room it seals. No gaps around the door.
     d.rect(33, 26, 33, 32, "#")
     d.rect(33, 29, 33, 30, "u")
@@ -916,8 +970,8 @@ def agri(d):
     for x, y in [(15, 28), (30, 32), (14, 65), (29, 67), (80, 65), (75, 69), (98, 62)]:
         d.prop("bollard_light", x, y)
 
-    # Continuous oak porches, flush with the home door sills.
-    d.cover("b", "F", (45, 57, 65, 60))
+    # Keep oak at the door sills and lawn under the windows. Carry the
+    # pavers uninterrupted along the central path between the two homes.
     d.cover("u", "v", (0, 0, d.w - 1, d.h - 1))
 
     def sundries(a):
@@ -939,20 +993,17 @@ def agri(d):
             sunlight(a, round(x * 24), 44 * 24, 3, GLASS)
         for y in [47, 47.5]:
             conduit(a, 34 * 24, 42 * 24, round(y * 24), TILE)
-        # Both service decks terminate at the casings of the flats. Keep
-        # the inner rail in its own tile, directly behind the door tower.
-        for x, trim in [(45, COPPER), (59, GREEN)]:
-            left = round(x * 24)
-            metal = mixed(HULL, trim, 55)
-            panels(a, left, 43 * 24, left + 167, 52 * 24, metal, 42, 36)
-            for u in [left + 6, left + 145]:
-                bev(a, u, 43 * 24 + 4, u + 16, 52 * 24, metal, 5, 4)
-                strip(a, u + 6, 44 * 24, u + 10, 50 * 24, ICE if trim is GREEN else AMBER)
-            air_unit(a, left + 35, 43 * 24 + 9, 96, metal)
-            sunlight(a, left + 27, 46 * 24 + 13, 3, GLASS)
-            sunlight(a, left + 27, 49 * 24, 3, GLASS)
+
+    def homes(im):
+        # Each front has a roof of its own width, in its own enamel.
+        from dev import station_blocks
+
+        for key, left in (("aptB", 45), ("aptA", 58)):
+            roof = station_blocks.cottage(key, 192, 14 * 24)
+            im.alpha_composite(roof, (left * 24, 43 * 24))
 
     d.deco.append(sundries)
+    d.late.append(homes)
     for s, x, y, p in [
         ("STORAGE", 20.5, 14.8, SAGE),
         ("WORKSHOP", 27, 48.6, COPPER),
@@ -1357,7 +1408,7 @@ def east(d):
         d.return_wall(66, 32, 3, GREEN)
         for u in (23, 69):
             for x in [u + 1, u + 7, u + 13]:
-                sunlight(a, x * 24, 21 * 24 + 5, 3, GLASS if u > 40 else COPPER)
+                draw_sunlight(a, x * 24, 21 * 24 + 5, 3, GLASS if u > 40 else COPPER)
         for number, x, y, colour in flats:
             # The terrace roof covers the front 157 pixels. Its paired
             # feeds meet this rear plinth along one continuous seam.

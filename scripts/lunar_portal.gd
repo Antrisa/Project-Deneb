@@ -121,6 +121,25 @@ func _draw_porch() -> void:
 	draw_rect(indicator, LIGHT_OFF if locked else LIGHT_OK)
 	draw_set_transform(Vector2.ZERO)
 
+# The closed front painted onto a picture of its deck, for the datapad's map.
+# k is the picture's pixels per world unit: the fronts are drawn at the size of the baked decks.
+func stamp(deck: Image, k: float) -> void:
+	if porch == null or not is_equal_approx(k * ART_K, 1.0):
+		return
+	var art_img := porch.get_image()
+	if art_img.is_compressed():
+		art_img.decompress()
+	art_img.convert(deck.get_format())
+	var at := Vector2i(((position + _porch_origin()) * k).round())
+	deck.blend_rect(art_img, Rect2i(PORCH_FRAME), at)
+	if facing in ["S", "N"]:
+		var size := Vector2i(36, 50) if facing == "S" else Vector2i(38, 12)
+		var top := 130 if facing == "S" else 48
+		deck.blend_rect(art_img, Rect2i(Vector2i(SHUTTER), size), at + Vector2i(216 - size.x / 2, top))
+	else:
+		deck.blend_rect(art_img, Rect2i(Vector2i(SHUTTER), Vector2i(18, 40)), at + Vector2i(207, 88))
+
+
 func setup(e: Array, facade: Array = []) -> void:
 	position = Vector2(float(e[1])*16+8,float(e[2])*16+16)
 	facing = e[6]; title = e[7];destination = e[3];locked = e[8]

@@ -40,4 +40,3 @@ At a shared exit, residents finish their previous activity until they can walk t
 For other actions the row is `first + 2 × action_index + seated`. The column is `6 × direction + pose`. The standing foot reference is (12, 36). A seated drawing registers (12, 4 + hip) against the actual chair slot. Breathing and blinking reuse the six idle poses in a timed sequence.
 
 The regular daily drawing hands control back for scripted scenes, sleeping, festival choreography, dedicated reactions and special events. The separate hologram and the player keep their own art.
-

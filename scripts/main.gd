@@ -2406,7 +2406,10 @@ func _add_fx() -> void:
 			var orow: String = obj_rows[y]
 			for x in frow.length():
 				var fch: String = frow[x]
-				if FX_FLOOR.has(fch) and not (area_name in ["hotel", "agri", "east", "bathhouse"] and fch == "O"):
+				# (not in the caverns or the Glare: their pits, hot pools and molten glass are painted, and these
+				# blue water squares covered them up, 24 Dec)
+				if FX_FLOOR.has(fch) and not (area_name in ["hotel", "agri", "east", "bathhouse"] and fch == "O") \
+						and not area_name.begins_with("cav_") and not area_name.begins_with("sun_"):
 					_add_fx_sprite(FX_FLOOR[fch], area_name, x, y)
 				var och: String = orow[x]
 				if FX_OBJ.has(och):

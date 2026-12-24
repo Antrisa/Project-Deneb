@@ -166,7 +166,7 @@ Export from the repository root. A partial export accepts comma-separated docume
 aseprite --batch --noinapp --script-param name=blocks/library,blocks/weaver --script tools/dev/aseprite/export_station.lua
 ```
 
-Omit the name parameter to export all station documents. The script writes the game strips in `art/lunar/entrances` and the roof overlays in [decks](station/decks). Rebuild the wall layers after changing Structure. See [station assembly and playtests](../docs/STATION_DECK.md) for the full process.
+Omit the name parameter to export all station documents. The script writes the game strips in `art/lunar/entrances` and the roof drawings in [roofs](station/roofs). Then run `python tools/dev/station_blocks.py` from the project root. It lifts the roof units off those drawings and lays them out on each building's plan (`PLANS` in `tools/station_layout.py`), and writes the finished blocks to [decks](station/decks). Don't edit `decks` by hand. Rebuild the wall layers after changing Structure. See [station assembly and playtests](../docs/STATION_DECK.md) for the full process.
 
 ## Moon Base surfaces
 

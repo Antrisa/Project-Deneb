@@ -260,4 +260,3 @@ func actions(look: Dictionary, worn: Dictionary, layers: Array, stencil: Image) 
 	tex.watering_arms = ImageTexture.create_from_image(portrait(arms))
 	tex.aim_walk = ImageTexture.create_from_image(portrait(aim))
 	return tex
-

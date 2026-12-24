@@ -21,7 +21,7 @@ else
 end
 assert(#names > 0, "Select at least one drawing")
 app.fs.makeAllDirectories(art .. "entrances")
-app.fs.makeAllDirectories(source .. "decks")
+app.fs.makeAllDirectories(source .. "roofs")
 
 -- Apertures in the 432 x 228 frame, in pixels. See LunarPortal._draw_porch.
 local aperture = {
@@ -100,7 +100,7 @@ for _, name in ipairs(names) do
 end
 if not app.params.name then assert(total == 46, "Expected all 46 entrance strips") end
 for key, image in pairs(blocks) do
-  assert(image:saveAs(source .. "decks/" .. key .. ".png"))
+  assert(image:saveAs(source .. "roofs/" .. key .. ".png"))
 end
 for id, image in pairs(doors) do
   assert(image:saveAs(art .. "entrances/" .. id .. ".png"))

@@ -13,6 +13,19 @@ def court_tile(x,y,side):
         x,y=230-x,190-y
     return any(left<=x<=right and top<=y<=bottom for left,top,right,bottom in COURT_STEPS)
 
+def even_decks(rows):
+    """One paving to an island. The old plan switched between the blue and
+    the green deck in the middle of a court, without any edge between them."""
+    import numpy as np
+    from scipy import ndimage
+    import bake_floor
+    kind=bake_floor.promenade_tiles(np.array([[ord(c) for c in r] for r in rows]))
+    islands,n=ndimage.label((kind==0)|(kind==2))
+    for k in range(1,n+1):
+        ys,xs=np.nonzero(islands==k)
+        ch='a' if 2*sum(rows[y][x]=='a' for y,x in zip(ys,xs))>=len(ys) else 'i'
+        for y,x in zip(ys,xs):rows[y][x]=ch
+
 def rebuild(g):
     A,Area=g['A'],g['Area'];old=A['main'];cx,cy=115,95
     m=A['main']=Area('main','Community Concourse',231,191,'~');g['m']=m
@@ -226,6 +239,7 @@ def rebuild(g):
             if m.floor[yy][xx] in 'ia':
                 if court_tile(xx,yy,1):floor(xx,yy,'h')
                 elif court_tile(xx,yy,-1):floor(xx,yy,'u')
+    even_decks(m.floor)
     # Garden: two flower beds, benches that look at them, the watering station and the book exchange.
     # Garden (spaced out after Zachary's 17 Nov play test: beds and seats were overlapping)
     prop('flowers',106,76,'Community planting bed','garden','Water flowers')
@@ -263,14 +277,14 @@ def rebuild(g):
         door=(x,y,facing)
         assert facing == 'S', key
         if key=='mess':
-            for u,v in [(-5,3),(3,3),(-5,9),(-2,12)]:
+            for u,v in [(-5,4),(3,4),(-5,9),(-2,12)]:
                 tx,ty=local('table',door,u,v,'Dining table')
                 # the chairs are their own pictures, in the table's outer columns (Zachary, 21 Nov)
                 props.append(['chair_e',tx,ty,1,2,'Dining chair [E]']);props.append(['chair_w',tx+2,ty,1,2,'Dining chair [W]'])
                 thing('seat','Dining chair left','Sit',tx,ty+1,22);thing('seat','Dining chair right','Sit',tx+2,ty+1,22)
         elif key=='common':
-            local('waiting_seat',door,-5,3,'Community sofa','seat','Sit');local('waiting_seat',door,3,3,'Community sofa','seat','Sit')
-            local('cafe_table',door,-5,5,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
+            local('waiting_seat',door,-5,4,'Community sofa','seat','Sit');local('waiting_seat',door,3,4,'Community sofa','seat','Sit')
+            local('cafe_table',door,-5,6,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
         elif key in ('medbay','fab'):
             # Leave the centre aisle clear between two banks of seats.
             east_=x>cx
@@ -289,7 +303,7 @@ def rebuild(g):
         # The four main facilities use south-facing counters.
         # Stock is visible inside each window. Two usable kiosks mark the
         # approach without scattering the former tiny stock tiles on it.
-        local('terminal',door,6 if key in ('fab', 'medbay') else 2,2,
+        local('terminal',door,*((6,2) if key in ('fab', 'medbay') else (3,2)),
               {'mess':'Mess hall menu','common':'Community activities','fab':'Manufacturing work orders','medbay':'Medbay reception'}[key])
         sign(key,title,x+(2 if x>cx else -2),y+1)
         if key == 'mess':
@@ -297,7 +311,7 @@ def rebuild(g):
             prop('front_mess_1', x+8, y+2, FRONT_TITLES[key][0])
             pieces = {2: ((3,8),(4,5),(5,10),(-5,11))}
         elif key == 'common':
-            pieces = {1: ((-5,8),(-4,9)), 2: ((3,8),(4,5),(5,10),(-5,11))}
+            pieces = {1: ((-5,11),(-4,11)), 2: ((3,8),(4,5),(5,10),(-5,11))}
         else:
             pieces = {}
         for i_,choices in pieces.items():
@@ -306,7 +320,7 @@ def rebuild(g):
                 except AssertionError:pass
             else:print('note: no room in the %s forecourt for its shop piece %d'%(key,i_))
         if key=='common':
-            try:local('play_piece',door,-3,10,'Play corner')
+            try:local('play_piece',door,2,11,'Play corner')
             except AssertionError:print('note: no room for the play corner')
         if key not in ('medbay','fab'):
             try:local('bin',door,5,11,'Recycling bin')
@@ -360,6 +374,7 @@ def rebuild(g):
         ('signpost', -1, 1, 45, 4): (41, 4),
         ('signpost', 1, 1, 28, 21): (24, 23),
         ('tree_tub', 1, 1, 32, 23): (41, 23),
+        ('tree_tub', 1, 1, 42, 32): None,             # the medbay's trolley stands there
         ('lamp_post', 1, -1, 37, 6): (40, 6),
         ('lamp_post', -1, -1, 44, 26): (53, 26),
         # Keep the corners of Moogli's, Tobbin's and the market clear.
@@ -371,6 +386,9 @@ def rebuild(g):
         ('banner_pole', -1, -1, 5, 23): None,
         ('banner_pole', 1, 1, 5, 23): None,
     }
+    def off_walls(xx,yy,w,h):
+        # A tall thin picture reads badly against a corner or a shop window.
+        return all(m.floor[y2][x2] not in '#Wzw' for y2 in range(yy-1,yy+h) for x2 in range(xx-1,xx+w+1))
     for dx in (-1,1):
         for dy in (-1,1):
             for name, title, pts in [
@@ -387,7 +405,7 @@ def rebuild(g):
                         continue
                     u, v = socket
                     near_spot(name,cx+dx*u+.5,cy+dy*v+.5,title,
-                              None if name=='bollard_light' else 'inspect',reach=2)
+                              None if name=='bollard_light' else 'inspect',reach=3,ok=off_walls)
     for fx_,fy_ in ((109.5,104.5),(121.5,86.5)):
         near_spot('drinking_fountain',fx_,fy_,'Drinking fountain','inspect','Inspect',reach=2)
     for fx_,fy_ in ((101.5,89.5),(129.5,89.5),(101.5,102.5),(129.5,102.5)):
@@ -438,7 +456,7 @@ def rebuild(g):
         ('plants',167,102,'Resident garden'), ('terminal',170,109,'Transit display'),
         ('tree_tub',170,104,'Concourse tree'), ('planter_long',166,111,'Plaza planter'),
         ('cafe_table',167,107,'Coffee table'),('drinking_fountain',165,109,'Drinking fountain'),
-        ('trolley',158,125,'Delivery trolley'), ('cargo',159,127,'Parts crates'),
+        ('trolley',159,124,'Delivery trolley'), ('cargo',159,127,'Parts crates'),
         ('plants',99,147,'Resident garden'), ('plants',127,148,'Resident garden'),
         ('tree_tub',105,148,'Concourse tree'),('lamp_post',124,148,'Deck lamp'),
         ('hydroponics',99,136,'Resident garden'),('tree_tub',110,134,'Concourse tree'),

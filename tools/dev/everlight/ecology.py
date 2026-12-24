@@ -159,6 +159,82 @@ def ledge(layer, cls, seed):
         layer.add(flip(sprite('vine'),rng),x,top+h-rng.randrange(4,13),shadow=False)
 
 
+def stand(layer, cls, seed):
+    """Whole trees behind the leafy rim of a daylight forest, so the wood is
+    not a dark void. They darken with depth. A crown only goes where the wood
+    behind it is deep enough to hold it, so no tree hangs over the meadow.
+    """
+    from settlers import tree
+
+    rng = random.Random(seed + 57)
+    h, w = cls.shape
+    wood = cls == 0
+    # Past the edge of the map is more forest.
+    deep = nd.distance_transform_cdt(np.pad(wood, 1, constant_values=True), 'chessboard')[1:-1, 1:-1]
+    held = wood.copy()
+    for x, y in sector.TRUNKS:
+        held[max(0, (y-3)*T):(y+1)*T, max(0, (x-1)*T):(x+2)*T] = False
+    glades = sector.R.rng_noise(cls.shape, 163, seed + 250)
+    cache = {}
+
+    def crown(kind, stage, mirror):
+        key = kind, stage, mirror
+        if key not in cache:
+            a = np.array(tree(kind))
+            # Light falls on the tops; each step back is dimmer and bluer.
+            k = np.linspace(.02, .2, a.shape[0])[:, None, None] + stage * .085
+            a[:, :, :3] = np.clip(a[:, :, :3] * (1 - k * np.array([1.18, .98, .8])) + k * [2, 10, 16], 0, 255)
+            art = Image.fromarray(a)
+            cache[key] = art.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if mirror else art
+        return cache[key]
+
+    planted = 0
+    stood = np.zeros_like(wood)
+    for row in range(0, h + 60, 27):
+        for col in range(-12, w + 24, 38):
+            x = col + rng.randrange(-8, 9) + (19 if row // 27 % 2 else 0)
+            y = row + rng.randrange(-7, 8)
+            pick, dim, mirror = rng.random(), rng.randrange(2), rng.randrange(2)
+            at = deep[min(y, h-1), min(max(x, 0), w-1)]
+            if at < 13 or y < 4:
+                continue
+            pool = (0, 0, 1, 1, 6, 6, 2, 4) if glades[min(y, h-1), min(max(x, 0), w-1)] < .53 else (0, 1, 2, 2, 3, 3, 4, 5, 6, 7)
+            art = crown(pool[int(pick * len(pool))], min(6, int(at) // 34 + dim), mirror)
+            half = art.width // 2 - 9
+            box = held[max(0, y - art.height + 10):y + 1, max(0, x - half):x + half]
+            if box.size and not box.all():
+                continue
+            layer.add(art, x, y + 2, shadow=bool(at < 40))
+            stood[max(0, y-20):y+1, max(0, x-half):x+half] = True
+            planted += 1
+    # A thicket too small for that still gets a tree or two of its own.
+    # These may rise over the grass, never over a road, water or a trunk
+    # the player can cut.
+    keep = np.isin(cls, (6, 7, 8, 13, 14, 15, 16))
+    for x, y in sector.TRUNKS:
+        keep[max(0, (y-3)*T):(y+1)*T, max(0, (x-1)*T):(x+2)*T] = True
+    patches, _ = nd.label(wood)
+    for i, box in enumerate(nd.find_objects(patches), 1):
+        here = patches[box] == i
+        if here.sum() < 1200 or here.sum() > 60*T*T:
+            continue
+        ys, xs = np.nonzero(here & (deep[box] > 9))
+        left = max(1, int(here.sum()) // 4200)
+        for j in rng.sample(range(len(ys)), min(90, len(ys))):
+            x, y = int(xs[j]) + box[1].start, int(ys[j]) + box[0].start
+            art = crown(rng.choice((0, 1, 2, 6)), 0, rng.randrange(2))
+            half = art.width // 2
+            if y < art.height or keep[y-art.height:y+8, max(0, x-half):x+half].any() or stood[y-20:y+1, max(0, x-half):x+half].any():
+                continue
+            layer.add(art, x, y + 2)
+            stood[y-20:y+1, max(0, x-half):x+half] = True
+            planted += 1
+            left -= 1
+            if not left:
+                break
+    print('trees in the wood', planted)
+
+
 def forest(layer, cls, seed, *, night=False, boundary=None):
     """A mix of mature trees, mossy on the river and blue in the shade.
     Keep the entire visible road clear at its narrowest points.
@@ -166,6 +242,7 @@ def forest(layer, cls, seed, *, night=False, boundary=None):
     if not night and not boundary:
         import wildwood
         wildwood.bushes(layer, cls, seed)
+        stand(layer, cls, seed)
         return
     from settlers import tree
 

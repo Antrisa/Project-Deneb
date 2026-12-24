@@ -90,7 +90,7 @@ function legs(d,style,r,worn=0,bootsOnly=false){
     if(r!==7)xs=xs.map((x,i)=>i>=3?x-1:x);
     if(r===7)xs[3]=3;
    }
-   
+
    chunk(xs,raised,!!j,raised?'kick':'stand',false);
   }
  }

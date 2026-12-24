@@ -6,7 +6,7 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 
 * `tools/concourse.py` uses these blocks to lay out the collision grid, district connections, places of interest and walkable lanes. The visitor side of each entrance needs a clear landing. Fourteen main doors face south. The two recessed side doors belong to Rusk and Bram.
 * `tools/bake_floor.py` uses the same layout for the deck and walls. `tools/station_edges.py` paints the tile boundaries, spring banks and shadows. The visible rail is part of the walls. The ground behind it comes from `scripts/lunar_surface.gd`.
-* Export all 46 entrance strips and the 16 concourse roof overlays with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. Use `python tools/dev/station_fronts.py` from the project root for the floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
+* Export all 46 entrance strips and the 16 concourse roof overlays with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. `python tools/dev/station_blocks.py` then composes each building on its rectangle in `tools/station_layout.py` (`PLANS`: the body first, then an optional one-storey annex). Change a building's size there, not in the picture. Use `python tools/dev/station_fronts.py` from the project root for the floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
 * If you change the layout, regenerate the map and baked floors with `python tools/build.py .` in a disposable checkout. This tool rebuilds other parts of the game as well. Review the output and bring over the relevant floor, walls, masks and map data together. Import the changed assets in Godot before running tests.
 
 ## Public decks
@@ -16,6 +16,7 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 ```sh
 aseprite --batch --noinapp --script tools/dev/aseprite/export_station.lua
 aseprite --batch --noinapp --script tools/dev/aseprite/export_surfaces.lua
+python tools/dev/station_blocks.py
 python tools/dev/station_fronts.py
 python tools/build.py .
 ```
@@ -33,7 +34,7 @@ Keep the façade and both wall layers together when rebuilding. On the concourse
 
 On the other decks, `Deck.return_wall` fits a solid panel to a run of roof tiles. The base is the first row below the panel. Use one tile for a light post, two for an intake and three or more for windows. The optional `view` is the starting horizontal pixel in the lunar panorama. The surface test checks the full closed shutter and frame against the overhead layer at every entrance.
 
-Export the [wall drawings](../artwork/README.md#pressure-walls) before rebuilding. Both the concourse and the other public decks use `tools/dev/wall_panels.py` to fit courses between the returns. `Deck.finish` picks the materials for the room. Large hatches need two complete roof rows clear of the bulkhead, rail and moving door. For a new deck, reserve that space in `Deck.repack` before letting the renderer choose a hatch.
+Export the [wall drawings](../artwork/README.md#pressure-walls) before rebuilding. Both the concourse and the other public decks use `tools/dev/wall_panels.py` to fit courses between the returns. `Deck.finish` picks the materials for the room. Skylights and air units find the nearest open stretch of roof through `Deck.seat`, and are left out if there is none. Large hatches need two complete roof rows clear of the bulkhead, rail and moving door. For a new deck, reserve that space in `Deck.repack` before letting the renderer choose a hatch.
 
 The walk grid supplies the wall edges. Keep it connected when joining floors at different levels. A small island of wall behind a chair or an equipment cabinet will still catch a player. The surface test checks the whole set of public decks for these stubs.
 
@@ -53,13 +54,13 @@ Export the [surface drawings](../artwork/README.md#moon-base-surfaces) whenever 
 
 South-facing fronts carry their names on the building. Side entrances and north-facing exits use a floor emblem two tiles into the room. `scripts/lunar_marker.gd` selects one of the twelve symbols in `art/lunar/course_inlays.png`. Step onto the emblem or its landing to see the destination and any lock in the location readout. Stepping away restores the district name. Right-click the opening or emblem, or stand on the emblem and press Enter. Leave both the symbol and its approach clear when placing furniture. Forty-eight public doorways use 46 image strips, with one pair of shared strips at the baths.
 
-`scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. Version 2 closes the footprint of the transfer posts and two recessed side doors. Version 3 moves the public fixtures that obscured shop windows, controls and furniture. Version 4 clears the mess hall shortcut. Version 5 checks placements against the updated furniture in the public decks and the interiors listed in `REFURNISHED`.
+`scripts/station_refit.gd` reads the previous lock addresses and migrates saved placements once, before spawning furnishings. Version 2 closes the footprint of the transfer posts and two recessed side doors. Version 3 moves the public fixtures that obscured shop windows, controls and furniture. Version 4 clears the mess hall shortcut. Two versions of the deck used version 5. One changed the concourse buildings and street props. The other moved furniture in the public decks and the interiors listed in `REFURNISHED`. Version 6 checks placements from either layout against the combined deck and runs once. Keep both sets of old saves in regression tests.
 
 Earlier saves keep furniture wherever the entire footprint still fits. For a displaced item the game checks reachable space in the same area, avoiding protected landings, planted ground and sealed rooms. Chest contents and active jobs move with their owner. If there is no room anywhere on the deck the item, contents and any paid batch return to the bag. The first load displays a notice for changed placements. The next normal save records the layout version.
 
 ## Room interiors
 
-The [room sources](../artwork/README.md#room-interiors) cover 35 interiors, including all ten layouts of the two player apartments. `tools/dev/interiors.py` chooses the wall finish and floor for each room. Timber continues under the seats so players can choose their own rugs. The positions of permanent fixtures keep wall lamps and art clear of furniture, doorways and corners. Reserve the exterior face for the pressure frame. Both posts must stay clear of the moving shutter. The paper mask ends at the interior walls.
+The [room sources](../artwork/README.md#room-interiors) cover 35 interiors, including all ten layouts of the two player apartments. `tools/dev/interiors.py` chooses the wall finish and floor for each room. Timber continues under the seats so players can choose their own rugs. The positions of permanent fixtures keep wall lamps and art clear of furniture, doorways and corners. Reserve the exterior face for the pressure frame. Both posts must stay clear of the moving shutter. The paper mask ends at the interior walls. After moving a cabinet, picture or lamp, bring over the matching wallmap PNGs for all affected layouts. The interior check rebuilds all ten wallpaper masks and compares each pixel to the checked-in version.
 
 Export the changed plates, then run `python tools/build.py .` in a disposable checkout. Review the matching `floor_`, `walls_`, `walls_*_top` and `wallmap_` images. Updated Gloak strips and floor tiles load directly. Run `python tests/check_interiors.py` and `python tests/check_wallpaper.py` in the game checkout. After the Godot import, test swapping wallpaper with a partner and check both players' inventories.
 

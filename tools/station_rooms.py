@@ -249,11 +249,11 @@ def fit_art(g):
         if name == "lamp_post" and y + h + 1 < len(floor) and floor[y + h + 1][x] in "#Wwz":
             p.append([0, -6])
 
+    # Leave a sliver of daylight beside the market roof. Other signs
+    # and the play corner already sit on clear tiles in the new plan.
+    offset("main", "signpost", 143, 72, -9, 0)
+
     # Narrow side walls and projecting trim.
-    offset("main", "signpost", 74, 98, 10, 0)
-    offset("main", "banner_pole", 111, 115, 5, 0)
-    offset("main", "terminal", 82, 55, -5, 0)
-    offset("main", "play_piece", 77, 63, 4, 0)
     offset("eng", "hazard_sign", 26, 11, -9, 0)
     for x in (97, 100, 103):
         offset("east", "suit_locker_broken", x, 58, 0, -5)

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/lunar"
 sys.path.insert(0, str(ROOT / "tools"))
 from dev import interiors
+import bake_floor
 import warm_shift
 
 
@@ -22,6 +23,7 @@ content = (ROOT / "scripts/map_data.gd").read_text(encoding="utf8")
 areas = ast.literal_eval(read("AREAS"))
 props = json.loads(read("AREA_PROPS"))
 doors = json.loads(read("ENTRANCES"))
+bake_floor.register_doors(doors, ast.literal_eval(read("INNER_DOORS")))
 flat_keys = {key for key in areas if key.startswith(("aptPlayer", "aptCoop"))}
 keys = {key for key in areas if interiors.design(key)}
 assert len(flat_keys) == 10
@@ -83,6 +85,10 @@ for key in sorted(keys):
             mask = np.array(overlay.convert("RGBA"))
         assert not mask[-72:, :, 3].any(), (key, "paper outside")
         assert not (mask[..., 3][base[..., 3] < 255]).any(), (key, "paper on open floor")
+        # A shifted fitting can leave an unpainted hole or disappear under
+        # wallpaper even when the room and outside bounds are still correct.
+        bake_floor.bake_walls(key, areas[key]["floor"], ART, props=props[key])
+        assert np.array_equal(mask, np.asarray(bake_floor.LAST_WALLMAP)), (key, "stale wallpaper mask")
 
 assert len(styles) == 12 and board_count > 0
 print(f"{len(keys)} interiors, {len(flat_keys)} paintable flats, {len(styles)} finishes, {board_count} timber tiles")

@@ -4167,23 +4167,27 @@ print("promenade floor baked: art/lunar/floor_main.png")
 for key_ in bake_floor.AREA_FLOORS:
     if key_ in public_decks and key_ != "mine":
         continue
+    if key_.startswith("sun_"):                      # the Glare has its own painter, floors and walls together (24 Dec)
+        from dev import glare_paint
+        glare_paint.write(key_, ["".join(r_) for r_ in A[key_].floor], (FLOOR_EXTRAS.get(key_) or {}).get("holes", ()),
+                          os.path.join(OUT, "art", "lunar"), AREA_PROPS.get(key_, ()))
+        print("the Glare painted:", key_)
+        continue
     warm_shift.warm(bake_floor.bake_area(key_, ["".join(r_) for r_ in A[key_].floor], os.path.join(OUT, "art", "lunar"), FLOOR_EXTRAS.get(key_), AREA_PROPS.get(key_, ()))).save(os.path.join(OUT, "art", "lunar", "floor_%s.png" % key_))
+    if bake_floor.LAST_POOL is not None:
+        bake_floor.LAST_POOL.save(os.path.join(OUT, "art", "lunar", "watermask_%s.png" % key_))
     print("floor baked: art/lunar/floor_%s.png" % key_)
 # The lounge bake uses the quiet frame of the animated view.
 bake_floor.lounge_window_strip(A["lounge"].w, os.path.join(OUT, "art", "lunar")).save(os.path.join(OUT, "art", "lunar", "window_lounge.png"))
 bake_floor.bay_window_strip(A["bay"].w, os.path.join(OUT, "art", "lunar")).save(os.path.join(OUT, "art", "lunar", "window_bay.png"))
 # Round every door, the wall tops stay under the people (the doors are drawn among them): see bake_walls.
-for e_ in ENTRANCES:
-    k_, x_, y_, f_ = e_[0], e_[1], e_[2], e_[6]
-    bake_floor.DOOR_CUTS.setdefault(k_, []).append((x_ - 1.5, y_ - 2, x_ + 2.5, y_ + 5) if f_ == "N" else
-                                                   (x_ - 1, y_ - 2, x_ + 2, y_ + 2) if f_ in ("E", "W") else (x_ - 2, y_ - 3, x_ + 3, y_ + 1))
-for d_ in globals().get("INNER_DOORS", []):
-    bake_floor.DOOR_CUTS.setdefault(d_[0], []).append((d_[1] - 1, d_[2] - 2, d_[1] + d_[3] + 1, d_[2] + d_[4] + 1))
-    bake_floor.ROOM_CUTS.setdefault(d_[0], []).append((d_[1], d_[2], d_[3], d_[4]))     # rooms for wallpaper (4 Dec)
+bake_floor.register_doors(ENTRANCES, globals().get("INNER_DOORS", []))
 for key_ in ["main"] + list(bake_floor.AREA_FLOORS):
     if key_ in public_decks and key_ != "mine":
         public_decks[key_].render(os.path.join(OUT, "art", "lunar"))
         continue
+    if key_.startswith("sun_"):
+        continue                                     # painted with its floor above
     win_ = os.path.join(OUT, "art", "lunar", "window_%s.png" % key_)
     # The concourse grades its base layer before fitting the authored blocks.
     walls_ = bake_floor.bake_walls(key_, A[key_].floor, os.path.join(OUT, "art", "lunar"),

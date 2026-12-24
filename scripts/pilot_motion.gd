@@ -85,4 +85,3 @@ func sit_from(source: Texture2D, d: int, keep: int) -> void:
 		if rect.size.y > 0:
 			poses.blit_rect(image, rect, Vector2i(0,i*32))
 	bind(ImageTexture.create_from_image(poses),1)
-

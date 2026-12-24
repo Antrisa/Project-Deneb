@@ -268,9 +268,9 @@ func check_mess_board() -> void:
 	await close_station()
 
 
-func check_furniture() -> void:
+func check_furniture(version: int) -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("home", "deck_version", 4)
+	cfg.set_value("home", "deck_version", version)
 	cfg.set_value("home", "works", {"aptPlayer": {"level": 2}})
 	# Previously open tiles now occupied by furniture, including the
 	# toy rocket in the child's room of a fully expanded apartment.
@@ -288,7 +288,7 @@ func check_furniture() -> void:
 	for i in keys.size():
 		contents[keys[i]] = {"duskwood": i + 1}
 	cfg.set_value("home", "chests", contents)
-	check(cfg.save(path) == OK, "write furnished v4 station")
+	check(cfg.save(path) == OK, "write pre-furniture v%d station" % version)
 	await load_station()
 	check(game.flat_key("aptPlayer") == "aptPlayer_mc", "keep the child's room")
 	check(game.placed.size() == keys.size() + 1 and game.placed.back() == keep, "valid decoration stays put")
@@ -304,6 +304,44 @@ func check_furniture() -> void:
 	await close_station()
 	await load_station()
 	check(game.station_notice.is_empty() and game.placed == layout, "furniture migration runs once")
+	await close_station()
+
+
+func check_old_buildings() -> void:
+	# The other v5 already had the new furniture. Its Agri porch went
+	# one tile farther west, and the shop at the south court was narrower.
+	var cfg := ConfigFile.new()
+	cfg.set_value("home", "deck_version", 5)
+	var keep := {"item": "potted_plant", "area": "aptCoop", "x": 10, "y": 14}
+	cfg.set_value("home", "placed", [
+		{"item": "storage_chest", "area": "agri", "x": 45, "y": 59},
+		{"item": "arc_smelter", "area": "main", "x": 107, "y": 111},
+		keep
+	])
+	cfg.set_value("home", "chests", {"agri:45:59": CHEST.duplicate()})
+	cfg.set_value("home", "machines", {"main:107:111": {
+		"area": "main", "pos": Vector2(107 * 16 + 16, 111 * 16 + 8),
+		"kind": "furnace", "makes": "iron_bar", "ready": 64200.5
+	}})
+	check(cfg.save(path) == OK, "write pre-building v5 station")
+	await load_station()
+	check(game.placed.size() == 3 and game.placed[2] == keep, "leave valid v5 furniture alone")
+	var stock: String = game._placed_key(game.placed[0])
+	var job: String = game._placed_key(game.placed[1])
+	check(game._fits_in(game.placed[0], "agri") and game.placed[0].area == "agri", "clear Agri porch")
+	check(game._fits_in(game.placed[1], "main") and game.placed[1].area == "main", "clear new shop wall")
+	check(not game.chests.has("agri:45:59") and game.chests.get(stock) == CHEST, "porch stock follows chest")
+	check(not game.machines.has("main:107:111") and game.machines.get(job, {}).get("ready") == 64200.5,
+		"keep paid batch and deadline")
+	check(game.machines[job].pos == game.placed_nodes[job].thing.pos, "batch at recovered machine")
+	var layout := game.placed.duplicate(true)
+	game._save_game()
+	await close_station()
+	check(cfg.load(path) == OK and cfg.get_value("home", "deck_version") == Refit.VERSION, "save current deck")
+	await load_station()
+	check(game.station_notice.is_empty() and game.placed == layout, "v5 shop migration runs once")
+	check(game.chests.get(stock) == CHEST and game.machines.get(job, {}).get("ready") == 64200.5,
+		"stock and paid batch survive reload")
 	await close_station()
 
 
@@ -325,7 +363,9 @@ func run() -> void:
 	await check_door_posts()
 	await check_public_fixtures()
 	await check_mess_board()
-	await check_furniture()
+	await check_furniture(4)
+	await check_furniture(5)
+	await check_old_buildings()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Station refit ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))

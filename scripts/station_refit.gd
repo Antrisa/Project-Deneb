@@ -7,8 +7,10 @@ const DeckWalk := preload("res://scripts/deck_walk.gd")
 # v2 closes the tiles under transfer posts and behind two side hatches.
 # v3 clears overlaps between public fixtures and the new shop porches.
 # v4 moves the menu out of the shortcut across the mess hall terrace.
-# v5 fits cabinets to the new walls and clears doors and public aisles.
-const VERSION := 5
+# Two v5 layouts shipped independently. One changed concourse footprints
+# and street props, the other refitted cabinets and cleared public aisles.
+# Run recovery once on either layout using the combined geometry.
+const VERSION := 6
 # These interiors also gained solid furniture tiles. Reserve their door
 # approaches during recovery without changing everyday decorating rules.
 const REFURNISHED := [
