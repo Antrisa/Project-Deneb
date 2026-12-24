@@ -74,6 +74,8 @@ const CHOICES := 10  # Outfits and the original count on pre-expansion sheets.
 var _hair_count: int = NAMES.hair.size()
 const FRAME := Vector2i(24, 48)
 const Poses = preload("res://scripts/player_poses.gd")
+const PilotArt = preload("res://scripts/pilot_art.gd")
+var _pilot: PilotArt
 
 
 func choice_count(key: String) -> int:
@@ -81,6 +83,7 @@ func choice_count(key: String) -> int:
 
 
 func load_layers() -> bool:
+	_pilot = null
 	_hair_count = NAMES.hair.size()
 	_art.clear()
 	_mask.clear()
@@ -97,6 +100,10 @@ func load_layers() -> bool:
 	_watering_arm_mask = _image(path) if ResourceLoader.exists(path) else null
 	path = "res://art/player/action_front_mask.png"
 	_action_front_mask = _image(path) if ResourceLoader.exists(path) else null
+	if ResourceLoader.exists(PilotArt.PATH) and PilotArt.matches(_mask):
+		var parts := _image(PilotArt.PATH)
+		if parts.get_size() == PilotArt.PARTS_SIZE:
+			_pilot = PilotArt.new(parts)
 	return true
 
 
@@ -270,6 +277,8 @@ func _tinted(k: String, look: Dictionary, front_only := false) -> Image:
 	var art := art_all.get_region(region)
 	var mask := mask_all.get_region(region)
 	var primary_key: String = PRIMARY[style_key]
+	if _pilot != null:
+		return _pilot.tint(art, look, mask, PilotArt.GROUPS.find(primary_key))
 	var targets: Array = [Color.html(look[primary_key]), Color.html(look["skinColor"]), Color.html(look["eyeColor"])]
 	var ramp := _dye_ramp(targets[0]) if style_key != "faces" else PackedByteArray()
 	var px: PackedByteArray = art.get_data()
@@ -375,6 +384,11 @@ func _dressed_layer(key: String, look: Dictionary, worn: Dictionary) -> Image:
 # Bottoms form the base image. Clothing, face, and hair keep the same registration in every row.
 func sheet(look_in: Dictionary) -> ImageTexture:
 	var look := tidy(look_in)
+	if _pilot != null:
+		var layers := []
+		for key in LAYERS:
+			layers.append(_dressed_layer(key, look, look_in))
+		return _pilot.walk(look, look_in, layers)
 	var out := _dressed_layer(LAYERS[0], look, look_in)
 	for k in LAYERS.slice(1):
 		var layer := _dressed_layer(k, look, look_in)
@@ -392,6 +406,8 @@ func action_sheet(look_in: Dictionary) -> ImageTexture:
 	var faces := _tinted("faces", look)
 	var hair := _dressed_layer("hair", look, look_in)
 	var tops := _tinted("action_tops", look)
+	if _pilot != null and _action_front_mask != null and tops.get_height() == Poses.COUNT * FRAME.y:
+		return _pilot.actions(look, look_in, [bottoms, faces, tops, hair], _action_front_mask)
 	var out := Image.create_empty(tops.get_width(), tops.get_height(), false, Image.FORMAT_RGBA8)
 	var rows := tops.get_height() / FRAME.y
 	var water_arms: Image

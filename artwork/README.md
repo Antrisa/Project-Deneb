@@ -70,7 +70,9 @@ Run this optional check from the project root. Omit `--script-param name=ana,kit
 aseprite --batch --noinapp --script-param name=ana,kit --script tools/dev/aseprite/check_portrait_eyes.lua
 ```
 
-Keep eyelids, pupils and highlights together on the **Expression** layer. Check the face with that layer hidden for any old eye pixels. The happy pose uses closed eyes. Each other pose has two 4 × 4 catchlights at the same height. The checker looks for obscured or stray highlights, shifts in gaze and changes in eye shape between outfits. It allows the skin tone to change in Sara’s solid form. Inspect each expression at 100% to catch details such as brows touching the hairline.
+Keep the lids, pupils and catchlights on **Expression**. Brows and mouth have separate layers. Check the face with **Expression** hidden for stray eye pixels. Happy and bashful both close the eyes. The other poses have one 4 × 4 px catchlight in each iris. Use a near-white ink from the existing highlights so it stays distinct from the ivory eye whites. Follow the tilt of the neutral pose and keep each catchlight within one 2 × 2 brush step horizontally.
+
+The checker reads the `Echo Landing | Dialogue` sprite user data to distinguish this palette and pose set from earlier portraits. It checks the entire eye layer for obstruction, tracks each eye relative to neutral and compares the shapes across outfits, including Sara’s alternate form. Inspect the face at 100% and at 128 px before exporting.
 
 ## Residents
 
@@ -104,6 +106,12 @@ python tests/coop/run_pair.py travellers --godot godot
 ```
 
 ## Player
+
+The [player art guide](../tools/pilot_motion/README.md) covers the current 16 × 32 designs, clothing layers, gear, animation timing and Godot export. For an editable timeline, open [Flight jacket](crew/pilot/flight_jacket.aseprite) or [Striped sweater](crew/pilot/striped_sweater.aseprite). Each contains the five body layers for that starter look. The game attaches held items separately.
+
+### Earlier 24 × 48 source documents
+
+The following files preserve the earlier player. The older Lua exporter overwrites the current wardrobe PNGs. Use the player art guide above when refreshing the game.
 
 * In [player.aseprite](crew/player.aseprite), each facing has one standing pose and four walking drawings. Loop the tagged walk to see two contacts and two passing steps. The sole of the planted boot sits at y = 45 on a 24 × 48 canvas.
 * Show one layer per group to try a different outfit. Accessories and boots are optional. The layer numbers are save IDs plus one. Keep the number when renaming a layer. The exporter reads every choice, including hidden ones.
@@ -171,8 +179,8 @@ aseprite --batch --noinapp --script tools/dev/aseprite/export_surfaces.lua
 Use `--script-param name=impacts` before `--script` to export just one drawing. The exporter writes to `art/lunar/surfaces`. These are the floor sources for the public decks.
 
 * [Paving](station/surfaces/paving.aseprite), [industrial](station/surfaces/industrial.aseprite) and [linings](station/surfaces/linings.aseprite) hold 28 repeating fields. A frame spans eight tiles in each direction. Keep every pixel opaque and test the wrap on both axes. The frame tag supplies its filename.
-* [Wayfinding](station/surfaces/wayfinding.aseprite) holds six motifs in individual frames. Leave their backgrounds clear. The [brass course](station/surfaces/precinct.aseprite) fits beneath the concourse fountain.
-* In the hotel, the [lounge rug](station/surfaces/tapestry.aseprite) and [crescent pool](station/surfaces/basin.aseprite) are static. The [water](station/surfaces/jet.aseprite) has eight 100 ms frames. Keep the spillways registered to the pool's centre. Godot plays the horizontal strip over the floor.
+* The station walks and crossings use the marble field cut into staggered slabs in `tools/station_edges.py`. The [brass course](station/surfaces/precinct.aseprite) fits beneath the concourse fountain. The [wayfinding motifs](station/surfaces/wayfinding.aseprite) and [lounge rug](station/surfaces/tapestry.aseprite) remain available as source art. The floor bake skips both.
+* In the hotel, the [crescent pool](station/surfaces/basin.aseprite) is static. The [water](station/surfaces/jet.aseprite) has eight 100 ms frames. Keep the spillways registered to the pool's centre. Godot plays the horizontal strip over the floor.
 
 Rebuild the [station decks](../docs/STATION_DECK.md#drawing-and-rebuilding) to see changes to the static drawings in the game. During the bake they receive the same colour treatment as the walls. The animated water loads directly.
 
@@ -198,7 +206,7 @@ The directory base occupies the lower of two stacked tiles. Leave space above it
 
 Open [cabins](station/rooms/cabins.aseprite) to edit a room finish. Each frame contains two courses of 24 px boards and a set of wall panels. Leave clear space around the small paintings and windows so the baker can place them between doorways. The matching [fittings](station/rooms/fittings.aseprite) frame has six small wall fixtures across the top and weatherproof plates along the bottom. Keep the two ends of each door support aligned.
 
-[The rugs](station/rooms/looms.aseprite) are each 7 by 5 tiles. [Gloak](station/rooms/gloak.aseprite) holds four wallpaper repeats at 48 by 48 px and four floor tiles at 24 by 24 px. Keep the tiles in the top left of their frames. The frame names select the wallpaper and floor IDs.
+[The rugs](station/rooms/looms.aseprite) are each 7 by 5 tiles. The room bake leaves the boards under seating clear for player furnishings. [Gloak](station/rooms/gloak.aseprite) holds four wallpaper repeats at 48 by 48 px and four floor tiles at 24 by 24 px. Keep the tiles in the top left of their frames. The frame names select the wallpaper and floor IDs.
 
 ```sh
 aseprite --batch --noinapp --script tools/dev/aseprite/export_interiors.lua

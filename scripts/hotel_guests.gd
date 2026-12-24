@@ -140,6 +140,7 @@ func refresh() -> void:
 		world.things.append(t)
 		var r = ResidentScript.new()
 		r.setup(world, "guest " + str(g["name"]), load(path), entries, t)
+		r.enable_station_motion()
 		r.visible = false
 		world.actors.add_child(r)
 		r.snap(float(world.minutes))
@@ -233,7 +234,18 @@ func _day(i: int, g: Dictionary, room: Dictionary, rng: RandomNumberGenerator) -
 		var at: Vector2i = s[2]
 		if at == Vector2i(-1, -1):
 			continue
-		entries.append([float(s[0]), str(s[1]), at.x, at.y, 26.0, ["d", "l", "r", "u"][rng.randi() % 4] if s[0] != 0 else "d", "idle"])
+		# Keep the same seeded stops and directions. The location supplies a
+		# daily activity, including a little recreation after breakfast.
+		var activity := "idle"
+		if s[0] == 12 * 60 + j:
+			activity = "eat"
+		elif s[0] == 9 * 60 + j:
+			activity = "work" # each guest look has its own pastime
+		elif s[0] == 16 * 60 + j and s[1] == "hotel":
+			activity = "drink"
+		elif s[1] != "hotel":
+			activity = {"mess": "eat", "bar": "drink", "library": "read", "museum": "observe"}.get(s[1], "idle")
+		entries.append([float(s[0]), str(s[1]), at.x, at.y, 26.0, ["d", "l", "r", "u"][rng.randi() % 4] if s[0] != 0 else "d", activity])
 	return entries
 
 

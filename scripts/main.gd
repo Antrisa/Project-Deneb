@@ -2731,6 +2731,7 @@ func _add_resident(who: String, entries: Array) -> void:
 	if not ResourceLoader.exists("res://art/npc_%s.png" % id):
 		walk_id = "owen"
 	r.setup(self, who, load("res://art/npc_%s.png" % walk_id), entries, t, act_tex)
+	r.enable_station_motion()
 	r.visible = false
 	actors.add_child(r)
 	residents.append(r)
@@ -3428,6 +3429,14 @@ func _npc_walkable(area_name: String, t: Vector2i, goal_set: Dictionary) -> bool
 	return true
 
 
+func scheduled_walkers() -> Array:
+	var people := residents.duplicate()
+	if hotel != null and hotel.people != null:
+		for guest in hotel.people.walkers:
+			people.append(guest.r)
+	return people
+
+
 # Shortest walk from one tile to the nearest of the goal tiles. Returns the tiles to step on, in order.
 # A resident's route across one area (A*). Each resident (walker, a seed from their name) has their own
 # taste in routes: every 5x5 block of tiles costs them a little more or less to cross, so two people
@@ -3444,7 +3453,7 @@ const DeckWalk := preload("res://scripts/deck_walk.gd")
 var _deck_walk := {}
 
 
-func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0) -> Array:
+func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0, people: Dictionary = {}) -> Array:
 	# Prefer a continuous run along a street or across an aisle. The
 	# fallback below still handles moving obstacles and scripted walks.
 	var avenue := walker != 0 and (area_name == "main" or area_name in MapData.INSET_DECKS)
@@ -3461,7 +3470,13 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 		# festivals or hotel rooms can change the current route.
 		if not _deck_walk.has(area_name):
 			_deck_walk[area_name] = DeckWalk.new(area_name)
-		var candidate: Array = _deck_walk[area_name].route(from, goals, walker, placed_solid.get(area_name, {}))
+		var furniture: Dictionary = placed_solid.get(area_name, {})
+		# Leave standing residents a clear tile. A narrow aisle occupied
+		# by a person is still passable if there is no other way through.
+		var obstacles := furniture if people.is_empty() else furniture.merged(people)
+		var candidate: Array = _deck_walk[area_name].route(from, goals, walker, obstacles)
+		if candidate.is_empty() and not people.is_empty():
+			candidate = _deck_walk[area_name].route(from, goals, walker, furniture)
 		var clear := not candidate.is_empty()
 		for tile in candidate:
 			if not _npc_walkable(area_name, tile, goal_set):
@@ -3498,6 +3513,8 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0)
 				step += turn_cost
 			if walker != 0:
 				step += taste * _path_taste(walker, nb)
+				if people.has(nb) and not goal_set.has(nb):
+					step += 3.0
 			var next := Vector3i(nb.x, nb.y, i)
 			var ng: float = so_far + step
 			if cost.has(next) and float(cost[next]) <= ng:
@@ -10616,7 +10633,13 @@ func _thing_at(at: Vector2):
 			if at.distance_to(pos) > radius * 0.6:
 				continue
 		elif absf(at.x - pos.x) > 9.0 or at.y - pos.y < -26.0 or at.y - pos.y > 8.0:
-			continue
+			# A raised serving hand, the top of a hat, or a seated head can
+			# reach past the talk margin. Only count the actual pixels there.
+			if t.kind not in ["person", "guest"] or absf(at.x - pos.x) > 18.0:
+				continue
+			var person = t.get("actor")
+			if not is_instance_valid(person) or not "station_motion" in person or not _on_picture(person.station_motion, at):
+				continue
 		if t.kind in ["person", "guest"]:
 			# Leave room around a person's silhouette for talking, but that margin
 			# must not steal a visible neighbor or the edges of furniture and bells.
@@ -10624,7 +10647,9 @@ func _thing_at(at: Vector2):
 			var actor = t.get("actor")
 			if is_instance_valid(actor):
 				var body: Sprite2D = actor
-				if actor._sit_sprite != null and actor._sit_sprite.visible:
+				if "station_motion" in actor and actor.station_motion != null and actor.station_motion.visible:
+					body = actor.station_motion
+				elif actor._sit_sprite != null and actor._sit_sprite.visible:
 					body = actor._sit_sprite
 				# Some activities use a custom draw pass in place of the sprite.
 				if body.self_modulate.a > 0.0 and not _on_picture(body, at):

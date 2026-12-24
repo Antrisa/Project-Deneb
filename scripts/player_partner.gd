@@ -1,6 +1,27 @@
 extends RefCounted
 ## The player half of the paired animation, shared by all partners.
 ## The standing face has three-pixel eyes on native rows 16 through 18.
+const PilotMotion = preload("res://scripts/pilot_motion.gd")
+const PilotArt = preload("res://scripts/pilot_art.gd")
+
+
+static func _pilot_blink(walking: Texture2D, view: int, hair: Image) -> Image:
+	var motion := PilotMotion.walk_texture(walking)
+	if motion == null:
+		return null
+	var cell := Rect2i(view * 16, PilotArt.BLINK * 32, 16, 32)
+	var closed := PilotArt.portrait(motion.get_image().get_region(cell))
+	# The two design pixels of each eye occupy three columns here. Centre
+	# the painted lid on row 17 and keep the player's own cheek and fringe.
+	for start in [[7, 14], [], [6], [15]][view]:
+		for x in range(start, start + 3):
+			var skin := closed.get_pixel(x, 17)
+			var lid := closed.get_pixel(x, 18)
+			_eye_pixel(closed, hair, x, 16, skin)
+			_eye_pixel(closed, hair, x, 17, lid)
+			_eye_pixel(closed, hair, x, 18, skin)
+	return closed
+
 
 static func _eye_pixel(im: Image, hair: Image, x: int, y: int, color: Color) -> void:
 	if im.get_pixel(x,y).a > 0.8 and (hair == null or hair.get_pixel(x,y).a < 0.5):
@@ -59,6 +80,7 @@ static func partner_atlas(walking: Texture2D, view: int, hair_index: int = -1) -
 	var count := int(source.get_height()/fh)
 	var result := Image.create_empty(36*8,48,false,Image.FORMAT_RGBA8)
 	var hair := _hair_front(hair_index, view, count)
+	var blink := _pilot_blink(walking, view, hair)
 	var max_shift: Array = [0,0,1,2,2,2,1,0]
 	for k in 8:
 		var walk_row := (1 if k == 1 else 2 if k == 6 else 0) if count >= 3 else 0
@@ -67,7 +89,10 @@ static func partner_atlas(walking: Texture2D, view: int, hair_index: int = -1) -
 			cell.resize(24,48,Image.INTERPOLATE_NEAREST)
 		cell.convert(Image.FORMAT_RGBA8)
 		if k in [3,4,5]:
-			_closed_eyes(cell,view,hair)
+			if blink != null:
+				cell = blink
+			else:
+				_closed_eyes(cell,view,hair)
 		for y in 48:
 			var weight := clampf((36.0-y)/14.0,0,1)
 			var lean := roundi(float(max_shift[k])*weight)

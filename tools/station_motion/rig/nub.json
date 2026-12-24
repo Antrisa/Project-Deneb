@@ -1,0 +1,864 @@
+{
+ "id": "nub",
+ "actor": "nub",
+ "walk": "art/npc_nub.png",
+ "who": "Nub",
+ "role": "Young artist",
+ "look": "Everyday",
+ "family": "moogli",
+ "acts": [
+  "draw",
+  "play",
+  "eat",
+  "rest",
+  "sleep"
+ ],
+ "ink": {
+  "1": "211923",
+  "2": "65391d",
+  "k": "342630",
+  "d": "725a22",
+  "m": "ac9124",
+  "l": "e6c736",
+  "h": "fff367",
+  "r": "ffb13d",
+  "R": "ffac48",
+  "t": "6f8b44",
+  "s": "afbf68",
+  "f": "ffed99",
+  "w": "fff6d8",
+  "e": "552d29",
+  "i": "1e1826",
+  "n": "617438",
+  "p": "42582d",
+  "L": "ffffff",
+  "j": "51351e",
+  "o": "7a702a",
+  "u": "a39b35",
+  "g": "ffa63e",
+  "y": "ffe589",
+  "b": "361827",
+  "a": "6e3923",
+  "z": "ad6733",
+  "A": "452739",
+  "B": "653935",
+  "C": "855a34",
+  "v": "ab6942",
+  "c": "ffe0a0",
+  "W": "ffeecc",
+  "V": "41374b",
+  "Z": "b71e28",
+  "X": "ff4c34",
+  "N": "fff1cc"
+ },
+ "keys": [
+  [
+   {
+    "Feet": [
+     26,
+     "....kBCBBBCk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...bbbb..bbbb"
+    ],
+    "Planet shirt": [
+     21,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....koogrrok",
+     "....kogyygok",
+     "....kggroook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     22,
+     "..kuoj",
+     "..kjjk",
+     "..pllp",
+     "...pp"
+    ],
+    "Crayon": [
+     20,
+     "............X",
+     "............ZX",
+     "............ZX",
+     "...........pNN",
+     "...........pfX",
+     "...........plZ",
+     "............kk"
+    ],
+    "Head": [
+     13,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..klwwlkkmwwlk",
+     "..klL1wllw1Llk",
+     "..kmw2wllw2wmk",
+     ".klrlllhhlllrlk",
+     ".klrldffffdlrlk",
+     "..kmlfdkkdflmk",
+     "...klsffffslk",
+     "....kmmssmmk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     "....kAAABBBk",
+     "....kbk.kBBk",
+     "....bbb.bzab",
+     "........bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....koogrrok",
+     "....kogyygok",
+     "....kggroook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     23,
+     "..kuoj",
+     "...kuoj",
+     "...pflk",
+     "....pp"
+    ],
+    "Crayon": [
+     21,
+     "............X",
+     "............ZX",
+     "............ZX",
+     "...........pNN",
+     "...........pfX",
+     "...........plZ",
+     "............kk"
+    ],
+    "Head": [
+     14,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..klwwlkkmwwlk",
+     "..klL1wllw1Llk",
+     "..kmw2wllw2wmk",
+     ".klrlllhhlllrlk",
+     ".klrldffffdlrlk",
+     "..kmlfdkkdflmk",
+     "...klsffffslk",
+     "....kmmssmmk"
+    ]
+   },
+   {
+    "Feet": [
+     26,
+     "....kBCBBBCk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...bbbb..bbbb"
+    ],
+    "Planet shirt": [
+     21,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....koogrrok",
+     "....kogyygok",
+     "....kggroook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     22,
+     "..kuoj",
+     "..kjjk",
+     "..pllp",
+     "...pp"
+    ],
+    "Crayon": [
+     20,
+     "............X",
+     "............ZX",
+     "............ZX",
+     "...........pNN",
+     "...........pfX",
+     "...........plZ",
+     "............kk"
+    ],
+    "Head": [
+     13,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..klwwlkkmwwlk",
+     "..klL1wllw1Llk",
+     "..kmw2wllw2wmk",
+     ".klrlllhhlllrlk",
+     ".klrldffffdlrlk",
+     "..kmlfdkkdflmk",
+     "...klsffffslk",
+     "....kmmssmmk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     "....kBBBAAAk",
+     "....kBBk.kbk",
+     "....bazb.bbb",
+     "....bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....koogrrok",
+     "....kogyygok",
+     "....kggroook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     23,
+     "..kuoj",
+     "..kojj",
+     "..klmk",
+     "...pk"
+    ],
+    "Crayon": [
+     21,
+     "............X",
+     "............ZX",
+     "............ZX",
+     "...........pNN",
+     "...........pfX",
+     "...........plZ",
+     "............kk"
+    ],
+    "Head": [
+     14,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..klwwlkkmwwlk",
+     "..klL1wllw1Llk",
+     "..kmw2wllw2wmk",
+     ".klrlllhhlllrlk",
+     ".klrldffffdlrlk",
+     "..kmlfdkkdflmk",
+     "...klsffffslk",
+     "....kmmssmmk"
+    ]
+   }
+  ],
+  [
+   {
+    "Feet": [
+     26,
+     "....kBCBBBCk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...bbbb..bbbb"
+    ],
+    "Planet shirt": [
+     21,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....kooooook",
+     "....kooooook",
+     "....kooooook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     22,
+     "..........jouk",
+     "..........kjjk",
+     "..........pllp",
+     "...........pp"
+    ],
+    "Crayon": [
+     20,
+     "...X",
+     "..XZ",
+     "..XZ",
+     "..NNp",
+     "..Xfp",
+     "..Zlp",
+     "..kk"
+    ],
+    "Head": [
+     13,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..kmlhlkklhlmk",
+     "..klhllhhllhlk",
+     "..kmlllhhlllmk",
+     ".klrlllllhllrlk",
+     ".klrlmllllmlrlk",
+     "..kmlmlllmlmmk",
+     "...kmmlmmmlmk",
+     "....kmmddmmk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     "....kAAABBBk",
+     "....kbk.kBBk",
+     "....bbb.bzab",
+     "........bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....kooooook",
+     "....kooooook",
+     "....kooooook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     23,
+     "..........jouk",
+     "..........jouk",
+     "..........klfp",
+     "...........pp"
+    ],
+    "Crayon": [
+     21,
+     "...X",
+     "..XZ",
+     "..XZ",
+     "..NNp",
+     "..Xfp",
+     "..Zlp",
+     "..kk"
+    ],
+    "Head": [
+     14,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..kmlhlkklhlmk",
+     "..klhllhhllhlk",
+     "..kmlllhhlllmk",
+     ".klrlllllhllrlk",
+     ".klrlmllllmlrlk",
+     "..kmlmlllmlmmk",
+     "...kmmlmmmlmk",
+     "....kmmddmmk"
+    ]
+   },
+   {
+    "Feet": [
+     26,
+     "....kBCBBBCk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...bbbb..bbbb"
+    ],
+    "Planet shirt": [
+     21,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....kooooook",
+     "....kooooook",
+     "....kooooook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     22,
+     "..........jouk",
+     "..........kjjk",
+     "..........pllp",
+     "...........pp"
+    ],
+    "Crayon": [
+     20,
+     "...X",
+     "..XZ",
+     "..XZ",
+     "..NNp",
+     "..Xfp",
+     "..Zlp",
+     "..kk"
+    ],
+    "Head": [
+     13,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..kmlhlkklhlmk",
+     "..klhllhhllhlk",
+     "..kmlllhhlllmk",
+     ".klrlllllhllrlk",
+     ".klrlmllllmlrlk",
+     "..kmlmlllmlmmk",
+     "...kmmlmmmlmk",
+     "....kmmddmmk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     "....kBBBAAAk",
+     "....kBBk.kbk",
+     "....bazb.bbb",
+     "....bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     ".....kkkkkk",
+     "....kuuuuuuk",
+     "....kooooook",
+     "....kooooook",
+     "....kooooook",
+     "....kjjjjjjk"
+    ],
+    "Arms": [
+     23,
+     "..........jouk",
+     "..........jjok",
+     "..........kmlk",
+     "...........kp"
+    ],
+    "Crayon": [
+     21,
+     "...X",
+     "..XZ",
+     "..XZ",
+     "..NNp",
+     "..Xfp",
+     "..Zlp",
+     "..kk"
+    ],
+    "Head": [
+     14,
+     "....kk....kk",
+     "...klhk..khlk",
+     "..kmlhlkklhlmk",
+     "..klhllhhllhlk",
+     "..kmlllhhlllmk",
+     ".klrlllllhllrlk",
+     ".klrlmllllmlrlk",
+     "..kmlmlllmlmmk",
+     "...kmmlmmmlmk",
+     "....kmmddmmk"
+    ]
+   }
+  ],
+  [
+   {
+    "Feet": [
+     26,
+     "....kABCBBk",
+     "....kAABBBk",
+     "....kAAkABk",
+     "....babaazb",
+     "....bbbbbbb"
+    ],
+    "Planet shirt": [
+     21,
+     ".....kkkkk",
+     ".....kuuuuk",
+     "....kgouoook",
+     "....kgyuoook",
+     "...kggoooojk",
+     "....kjjjjjk"
+    ],
+    "Far hand": [
+     23,
+     "..plpk",
+     "..slpk",
+     "..kpp"
+    ],
+    "Crayon": [
+     20,
+     "..X",
+     ".XZ",
+     ".XZ",
+     ".NN",
+     ".XZ",
+     ".XZ",
+     ".kk"
+    ],
+    "Arms": [
+     22,
+     "......jouk",
+     "......jook",
+     "......pllp",
+     ".......pp"
+    ],
+    "Head": [
+     13,
+     ".....kk..kk",
+     "....khlkkhlk",
+     "...klwwllwwlk",
+     "...kw1Llw1Llk",
+     "..khw2wlw2wlmk",
+     "..kllllhlllrlk",
+     "..kmlfffdflrlk",
+     "...kddkkdflmk",
+     "....ksfffsmk",
+     ".....kssmmk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     "....kCBAAAk",
+     "....kCBkkAAk",
+     "...bazk..kab",
+     "..bbbb...bbb"
+    ],
+    "Planet shirt": [
+     22,
+     ".....kkkkk",
+     ".....kuuuuk",
+     "....kgouoook",
+     "....kgyuoook",
+     "...kggoooojk",
+     "....kjjjjjk"
+    ],
+    "Far hand": [
+     24,
+     "..plpk",
+     "..slpk",
+     "..kpp"
+    ],
+    "Crayon": [
+     21,
+     "..X",
+     ".XZ",
+     ".XZ",
+     ".NN",
+     ".XZ",
+     ".XZ",
+     ".kk"
+    ],
+    "Arms": [
+     23,
+     "......jouk",
+     ".......jook",
+     "........plfk",
+     ".........pp"
+    ],
+    "Head": [
+     14,
+     ".....kk..kk",
+     "....khlkkhlk",
+     "...klwwllwwlk",
+     "...kw1Llw1Llk",
+     "..khw2wlw2wlmk",
+     "..kllllhlllrlk",
+     "..kmlfffdflrlk",
+     "...kddkkdflmk",
+     "....ksfffsmk",
+     ".....kssmmk"
+    ]
+   },
+   {
+    "Feet": [
+     26,
+     "....kABCBBk",
+     "....kAABBBk",
+     "....kAAkABk",
+     "....babaazb",
+     "....bbbbbbb"
+    ],
+    "Planet shirt": [
+     21,
+     ".....kkkkk",
+     ".....kuuuuk",
+     "....kgouoook",
+     "....kgyuoook",
+     "...kggoooojk",
+     "....kjjjjjk"
+    ],
+    "Far hand": [
+     23,
+     "..plpk",
+     "..slpk",
+     "..kpp"
+    ],
+    "Crayon": [
+     20,
+     "..X",
+     ".XZ",
+     ".XZ",
+     ".NN",
+     ".XZ",
+     ".XZ",
+     ".kk"
+    ],
+    "Arms": [
+     22,
+     "......jouk",
+     "......jook",
+     "......pllp",
+     ".......pp"
+    ],
+    "Head": [
+     13,
+     ".....kk..kk",
+     "....khlkkhlk",
+     "...klwwllwwlk",
+     "...kw1Llw1Llk",
+     "..khw2wlw2wlmk",
+     "..kllllhlllrlk",
+     "..kmlfffdflrlk",
+     "...kddkkdflmk",
+     "....ksfffsmk",
+     ".....kssmmk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     "....kAAABCk",
+     "....kAAkkBCk",
+     "...kabk..kazk",
+     "...bbbb..bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     ".....kkkkk",
+     ".....kuuuuk",
+     "....kgouoook",
+     "....kgyuoook",
+     "...kggoooojk",
+     "....kjjjjjk"
+    ],
+    "Far hand": [
+     24,
+     "..plpk",
+     "..slpk",
+     "..kpp"
+    ],
+    "Crayon": [
+     21,
+     "..X",
+     ".XZ",
+     ".XZ",
+     ".NN",
+     ".XZ",
+     ".XZ",
+     ".kk"
+    ],
+    "Arms": [
+     23,
+     "......jouk",
+     "......jook",
+     ".....pllp",
+     "......pp"
+    ],
+    "Head": [
+     14,
+     ".....kk..kk",
+     "....khlkkhlk",
+     "...klwwllwwlk",
+     "...kw1Llw1Llk",
+     "..khw2wlw2wlmk",
+     "..kllllhlllrlk",
+     "..kmlfffdflrlk",
+     "...kddkkdflmk",
+     "....ksfffsmk",
+     ".....kssmmk"
+    ]
+   }
+  ],
+  [
+   {
+    "Feet": [
+     26,
+     ".....kBBCBAk",
+     ".....kBBBAAk",
+     ".....kBAkAAk",
+     ".....bzaabab",
+     ".....bbbbbbb"
+    ],
+    "Planet shirt": [
+     21,
+     "......kkkkk",
+     ".....kuuuuk",
+     "....kooouogk",
+     "....kooouygk",
+     "....kjooooggk",
+     ".....kjjjjjk"
+    ],
+    "Crayon": [
+     20,
+     "............X",
+     "............ZX",
+     "...........kZX",
+     "...........kNN",
+     "...........kZX",
+     "............ZX",
+     "............kk"
+    ],
+    "Arms": [
+     22,
+     "......kukk",
+     "......koojk",
+     ".......pllhp",
+     "........ppp"
+    ],
+    "Head": [
+     13,
+     ".....kk..kk",
+     "....klhkklhk",
+     "...klwwllwwlk",
+     "...klL1wlL1wk",
+     "..kmlw2wlw2whk",
+     "..klrlllhllllk",
+     "..klrlfdffflmk",
+     "...kmlfdkkddk",
+     "....kmsfffsk",
+     ".....kmmssk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     ".....kAAABCk",
+     "....kAAkkBCk",
+     "....bak..kzab",
+     "....bbb...bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     "......kkkkk",
+     ".....kuuuuk",
+     "....kooouogk",
+     "....kooouygk",
+     "....kjooooggk",
+     ".....kjjjjjk"
+    ],
+    "Crayon": [
+     21,
+     "............X",
+     "............ZX",
+     "...........kZX",
+     "...........kNN",
+     "...........kZX",
+     "............ZX",
+     "............kk"
+    ],
+    "Arms": [
+     23,
+     "......kukk",
+     "......koojk",
+     ".......pllhp",
+     "........ppp"
+    ],
+    "Head": [
+     14,
+     ".....kk..kk",
+     "....klhkklhk",
+     "...klwwllwwlk",
+     "...klL1wlL1wk",
+     "..kmlw2wlw2whk",
+     "..klrlllhllllk",
+     "..klrlfdffflmk",
+     "...kmlfdkkddk",
+     "....kmsfffsk",
+     ".....kmmssk"
+    ]
+   },
+   {
+    "Feet": [
+     26,
+     ".....kBBCBAk",
+     ".....kBBBAAk",
+     ".....kBAkAAk",
+     ".....bzaabab",
+     ".....bbbbbbb"
+    ],
+    "Planet shirt": [
+     21,
+     "......kkkkk",
+     ".....kuuuuk",
+     "....kooouogk",
+     "....kooouygk",
+     "....kjooooggk",
+     ".....kjjjjjk"
+    ],
+    "Crayon": [
+     20,
+     "............X",
+     "............ZX",
+     "...........kZX",
+     "...........kNN",
+     "...........kZX",
+     "............ZX",
+     "............kk"
+    ],
+    "Arms": [
+     22,
+     "......kukk",
+     "......koojk",
+     ".......pllhp",
+     "........ppp"
+    ],
+    "Head": [
+     13,
+     ".....kk..kk",
+     "....klhkklhk",
+     "...klwwllwwlk",
+     "...klL1wlL1wk",
+     "..kmlw2wlw2whk",
+     "..klrlllhllllk",
+     "..klrlfdffflmk",
+     "...kmlfdkkddk",
+     "....kmsfffsk",
+     ".....kmmssk"
+    ]
+   },
+   {
+    "Feet": [
+     27,
+     ".....kCBAAAk",
+     "....kCBkkAAk",
+     "...kzak..kbak",
+     "...bbbb..bbbb"
+    ],
+    "Planet shirt": [
+     22,
+     "......kkkkk",
+     ".....kuuuuk",
+     "....kooouogk",
+     "....kooouygk",
+     "....kjooooggk",
+     ".....kjjjjjk"
+    ],
+    "Crayon": [
+     21,
+     "............X",
+     "............ZX",
+     "...........kZX",
+     "...........kNN",
+     "...........kZX",
+     "............ZX",
+     "............kk"
+    ],
+    "Arms": [
+     23,
+     "......kukk",
+     "......koojk",
+     ".......pllhp",
+     "........ppp"
+    ],
+    "Head": [
+     14,
+     ".....kk..kk",
+     "....klhkklhk",
+     "...klwwllwwlk",
+     "...klL1wlL1wk",
+     "..kmlw2wlw2whk",
+     "..klrlllhllllk",
+     "..klrlfdffflmk",
+     "...kmlfdkkddk",
+     "....kmsfffsk",
+     ".....kmmssk"
+    ]
+   }
+  ]
+ ]
+}

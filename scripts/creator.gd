@@ -4,7 +4,7 @@ extends CanvasLayer
 # everyone), a top and a bottom, and the hair,
 # eye, skin and clothes colours, and (24 Nov) the hairstyle again.
 # Shown at the start of a new game, and again from the wardrobe in your apartment.
-#   - Left: stand or walk from four sides (Tab) and browse the styles or mix a colour.
+#   - Left: stand, walk or run from four sides (Tab) and browse the styles or mix a colour.
 #   - Right: the choices. Click a line's arrows (or Up / Down then Left / Right) to change it. The Name line takes
 #     typing: click it (or press Enter on it) and type; Enter, Tab or a click elsewhere finishes.
 #   - Shuffle (R) picks random clothes and colours; Starter look (Home) puts the gender's own back; Start / Done
@@ -12,6 +12,7 @@ extends CanvasLayer
 # main.gd passes key presses here while it is open; clicks come straight to the screen.
 
 const WalkCycle = preload("res://scripts/walk_cycle.gd")
+const PilotMotion = preload("res://scripts/pilot_motion.gd")
 const MakerScript = preload("res://scripts/player_maker.gd")
 const ShipScreen = preload("res://ui/ship_screen.gd")
 
@@ -37,6 +38,7 @@ var screen: ShipScreen
 var _before := {}            # the look the wardrobe opened with (Esc puts it back)
 var _sheet: Texture2D
 var _walking := true
+var _running := false
 var _samples: Texture2D
 var _sample_key := ""
 var _time := 0.0
@@ -60,7 +62,7 @@ func show_for(start_look: Dictionary, is_first_time: bool) -> void:
 	_before = look.duplicate()
 	first_time = is_first_time
 	row = 0
-	_walking = true
+	_set_preview("walk")
 	_drag = -1
 	# a new crew member starts by typing their name
 	_typing = first_time and str(look.get("name", "")) == ""
@@ -228,7 +230,10 @@ func handle_input(event: InputEvent) -> void:
 		if key_event != null and key_event.pressed and not key_event.echo:
 			match key_event.physical_keycode:
 				KEY_TAB:
-					_walking = not _walking
+					if _walking and PilotMotion.walk_texture(_sheet) != null:
+						_set_preview("run")
+					else:
+						_set_preview("stand" if _walking or _running else "walk")
 				KEY_R:
 					_shuffle()
 				KEY_HOME:
@@ -267,7 +272,7 @@ func _click(id: String, at: Vector2, button: int) -> void:
 			row = parts[1].to_int()
 			_change(row, 1)
 		"preview":
-			_walking = parts[1] == "walk"
+			_set_preview(parts[1])
 			world.sfx("click", 1.2, -6.0)
 		"style":
 			var style_key: String = ROWS[row][0]
@@ -333,8 +338,12 @@ func _paint() -> void:
 	var left := Rect2(12, top, s.page.x - right_w - 34.0, bottom - top)
 	var choices := Rect2(left.end.x + 10.0, top, s.page.x - left.end.x - 22.0, bottom - top)
 	s.panel(left, "crew", "Who are you?" if first_time else "A change of look")
-	s.button("preview/stand", Rect2(left.end.x - 111, top + 2, 49, 17), "Stand", not _walking, "micro")
-	s.button("preview/walk", Rect2(left.end.x - 58, top + 2, 49, 17), "Walk", _walking, "micro")
+	var can_run := _sheet != null and PilotMotion.walk_texture(_sheet) != null
+	var right := left.end.x - (53 if can_run else 0)
+	s.button("preview/stand", Rect2(right - 111, top + 2, 49, 17), "Stand", not _walking and not _running, "micro")
+	s.button("preview/walk", Rect2(right - 58, top + 2, 49, 17), "Walk", _walking, "micro")
+	if can_run:
+		s.button("preview/run", Rect2(left.end.x - 58, top + 2, 49, 17), "Run", _running, "micro")
 	_paint_preview(Rect2(left.position.x + 8, left.position.y + 30, left.size.x - 16, 180))
 	var under := Rect2(left.position.x + 8, left.position.y + 218, left.size.x - 16, left.end.y - left.position.y - 226)
 	if _color_key() != "":
@@ -360,16 +369,30 @@ func _paint() -> void:
 	s.shift(Vector2.ZERO)
 
 
-# You, from four sides, walking on the spot in the dark readout window.
+func _set_preview(mode: String) -> void:
+	_walking = mode == "walk"
+	_running = mode == "run"
+	_time = 0.0
+
+
+# The same frame order and travel speed as the player on the station.
 func _paint_preview(r: Rect2) -> void:
 	var s := screen
 	s.scope(r, 1)
 	if _sheet == null:
 		return
-	var rows := WalkCycle.rows(_sheet)
-	var step := WalkCycle.pose(int(_time * 8.0), rows) if _walking else 0
-	var fw: float = _sheet.get_width() / 4.0
-	var fh: float = _sheet.get_height() / float(rows)
+	var preview := PilotMotion.walk_texture(_sheet)
+	var step := 0
+	if _running and preview != null:
+		step = PilotMotion.Art.RUN - 1 + WalkCycle.pose(int(_time * PilotMotion.RUN_BEATS), 5)
+	elif _walking:
+		step = WalkCycle.pose(int(_time * PilotMotion.WALK_BEATS), WalkCycle.rows(_sheet))
+	elif preview != null:
+		step = PilotMotion.idle_row(_time)
+	if preview == null:
+		preview = _sheet
+	var fw: float = preview.get_width() / 4.0
+	var fh: float = fw * 2.0
 	var cell_w: float = r.size.x / 4.0
 	var k: float = s.fit_scale(Vector2(fw, fh), Vector2(cell_w - 8.0, r.size.y - 30.0), 4.0)
 	var names := ["FRONT", "BACK", "LEFT", "RIGHT"]
@@ -377,7 +400,7 @@ func _paint_preview(r: Rect2) -> void:
 		var cx: float = r.position.x + cell_w * (d + 0.5)
 		var size := Vector2(fw, fh) * k
 		var at: Vector2 = s.snap(Vector2(cx - size.x * 0.5, r.end.y - 20.0 - size.y))
-		s.texture(_sheet, Rect2(at, size), Rect2(d * fw, step * fh, fw, fh))
+		s.texture(preview, Rect2(at, size), Rect2(d * fw, step * fh, fw, fh))
 		s.text_center(cx, r.end.y - 15.0, names[d], "micro", ShipScreen.SCOPE_TEXT)
 
 

@@ -1,0 +1,947 @@
+{
+ "id": "kit",
+ "actor": "kit",
+ "walk": "art/kit/walk_motion.png",
+ "who": "Kit",
+ "role": "Garrick and Saffi's child",
+ "look": "Everyday",
+ "family": "ervani",
+ "acts": [
+  "study",
+  "play",
+  "toy",
+  "hologame",
+  "eat",
+  "rest",
+  "sleep"
+ ],
+ "ink": {
+  "k": "35162d",
+  "d": "8f442a",
+  "m": "cf6d2f",
+  "l": "ffae47",
+  "h": "ffe083",
+  "r": "ff9275",
+  "R": "b95147",
+  "t": "df8562",
+  "s": "ffc995",
+  "f": "ffe4b9",
+  "w": "fffbed",
+  "e": "3d8448",
+  "i": "164536",
+  "n": "984b43",
+  "p": "5c282a",
+  "L": "e5e8ff",
+  "j": "813624",
+  "o": "e78221",
+  "u": "ffc935",
+  "g": "e89d40",
+  "y": "ffe284",
+  "b": "311d2b",
+  "a": "5b2924",
+  "z": "9d4d32",
+  "A": "3b2950",
+  "B": "494269",
+  "C": "756383",
+  "v": "685465",
+  "c": "af8973",
+  "W": "e8c38f",
+  "V": "8eaed1",
+  "Z": "812134",
+  "X": "d53230",
+  "Y": "ff6250",
+  "M": "aa695e",
+  "N": "f2f6ff",
+  "q": "b3562d"
+ },
+ "keys": [
+  [
+   {
+    "Shoes": [
+     25,
+     "....kBBBBBBk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Crew shirt": [
+     19,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Model rocket": [
+     20,
+     ".........X",
+     "......NNNXX",
+     "....XVNNVNNk",
+     ".....XVVkkk",
+     ".....k.k"
+    ],
+    "Paws": [
+     22,
+     "..kmlp....plmk",
+     "...kfsk..ksfk",
+     "....kk....kk"
+    ],
+    "Head": [
+     8,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kmrk....k.krmk",
+     ".kmfrkk.khkfrmk",
+     ".krlshlkhhlllrk",
+     "..kmllhhllmlmk",
+     "..klkkmllmkklk",
+     ".kmlwimssmiwlmk",
+     "kssfwesffsewfssk",
+     ".ksfffwkkwfffsk",
+     "..knsffffffsnk",
+     "....kdssssdk"
+    ]
+   },
+   {
+    "Shoes": [
+     26,
+     "....kBABBBCk",
+     "....kAk.kBBk",
+     "....bzb.kAAk",
+     "....bbb.bzab",
+     "........bbbb"
+    ],
+    "Crew shirt": [
+     20,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Model rocket": [
+     21,
+     ".........X",
+     "......NNNXX",
+     "....XVNNVNNk",
+     ".....XVVkkk",
+     ".....k.k"
+    ],
+    "Paws": [
+     23,
+     "..kmlp....plmk",
+     "...kfsk..ksfk",
+     "....kk....kk"
+    ],
+    "Head": [
+     9,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kmrk....k.krmk",
+     ".kmfrkk.khkfrmk",
+     ".krlshlkhhlllrk",
+     "..kmllhhllmlmk",
+     "..klkkmllmkklk",
+     ".kmlwimssmiwlmk",
+     "kssfwesffsewfssk",
+     ".ksfffwkkwfffsk",
+     "..knsffffffsnk",
+     "....kdssssdk"
+    ]
+   },
+   {
+    "Shoes": [
+     25,
+     "....kBBBBBBk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Crew shirt": [
+     19,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Model rocket": [
+     20,
+     ".........X",
+     "......NNNXX",
+     "....XVNNVNNk",
+     ".....XVVkkk",
+     ".....k.k"
+    ],
+    "Paws": [
+     22,
+     "..kmlp....plmk",
+     "...kfsk..ksfk",
+     "....kk....kk"
+    ],
+    "Head": [
+     8,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kmrk....k.krmk",
+     ".kmfrkk.khkfrmk",
+     ".krlshlkhhlllrk",
+     "..kmllhhllmlmk",
+     "..klkkmllmkklk",
+     ".kmlwimssmiwlmk",
+     "kssfwesffsewfssk",
+     ".ksfffwkkwfffsk",
+     "..knsffffffsnk",
+     "....kdssssdk"
+    ]
+   },
+   {
+    "Shoes": [
+     26,
+     "....kCBBBABk",
+     "....kBBk.kAk",
+     "....kAAk.bzb",
+     "....bazb.bbb",
+     "....bbbb"
+    ],
+    "Crew shirt": [
+     20,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Model rocket": [
+     21,
+     ".........X",
+     "......NNNXX",
+     "....XVNNVNNk",
+     ".....XVVkkk",
+     ".....k.k"
+    ],
+    "Paws": [
+     23,
+     "..kmlp....plmk",
+     "...kfsk..ksfk",
+     "....kk....kk"
+    ],
+    "Head": [
+     9,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kmrk....k.krmk",
+     ".kmfrkk.khkfrmk",
+     ".krlshlkhhlllrk",
+     "..kmllhhllmlmk",
+     "..klkkmllmkklk",
+     ".kmlwimssmiwlmk",
+     "kssfwesffsewfssk",
+     ".ksfffwkkwfffsk",
+     "..knsffffffsnk",
+     "....kdssssdk"
+    ]
+   }
+  ],
+  [
+   {
+    "Shoes": [
+     25,
+     "....kBBBBBBk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Crew shirt": [
+     19,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Paws": [
+     22,
+     "...km......mk",
+     "...ks......sk",
+     "....k......k"
+    ],
+    "Tail": [
+     23,
+     ".....kkk",
+     "...kkmlmk",
+     "..kwllmdk",
+     ".kffmdkk",
+     "..kkk"
+    ],
+    "Head": [
+     8,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kllk.k....kllk",
+     ".kmlmklk..kmlmk",
+     ".kmmmlhmkklmlmk",
+     "..kmlllhllllmk",
+     "..kmlmlmmlmlmk",
+     ".kmmmmmlmmmlmmk",
+     "kmmlmmmdmmmmlmmk",
+     ".ksmmqqmmqqmmsk",
+     "..ksdqmmmmqdsk",
+     "....kddqqddk"
+    ]
+   },
+   {
+    "Shoes": [
+     26,
+     "....kBABBBCk",
+     "....kAk.kBBk",
+     "....bzb.kAAk",
+     "....bbb.bzab",
+     "........bbbb"
+    ],
+    "Crew shirt": [
+     20,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Paws": [
+     23,
+     "...km......mk",
+     "...ks......sk",
+     "....k......k"
+    ],
+    "Tail": [
+     24,
+     ".....kkk",
+     "...kkmlmk",
+     "..kwllmdk",
+     ".kffmdkk",
+     "..kkk"
+    ],
+    "Head": [
+     9,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kllk.k....kllk",
+     ".kmlmklk..kmlmk",
+     ".kmmmlhmkklmlmk",
+     "..kmlllhllllmk",
+     "..kmlmlmmlmlmk",
+     ".kmmmmmlmmmlmmk",
+     "kmmlmmmdmmmmlmmk",
+     ".ksmmqqmmqqmmsk",
+     "..ksdqmmmmqdsk",
+     "....kddqqddk"
+    ]
+   },
+   {
+    "Shoes": [
+     25,
+     "....kBBBBBBk",
+     "....kBBkkBBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Crew shirt": [
+     19,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Paws": [
+     22,
+     "...km......mk",
+     "...ks......sk",
+     "....k......k"
+    ],
+    "Tail": [
+     23,
+     ".....kkk",
+     "...kkmlmk",
+     "..kwllmdk",
+     ".kffmdkk",
+     "..kkk"
+    ],
+    "Head": [
+     8,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kllk.k....kllk",
+     ".kmlmklk..kmlmk",
+     ".kmmmlhmkklmlmk",
+     "..kmlllhllllmk",
+     "..kmlmlmmlmlmk",
+     ".kmmmmmlmmmlmmk",
+     "kmmlmmmdmmmmlmmk",
+     ".ksmmqqmmqqmmsk",
+     "..ksdqmmmmqdsk",
+     "....kddqqddk"
+    ]
+   },
+   {
+    "Shoes": [
+     26,
+     "....kCBBBABk",
+     "....kBBk.kAk",
+     "....kAAk.bzb",
+     "....bazb.bbb",
+     "....bbbb"
+    ],
+    "Crew shirt": [
+     20,
+     "....kkooookk",
+     "...kujuuuujuk",
+     "...koouuuuook",
+     "...kjouuuuojk",
+     "...kjoouuoojk",
+     "....kooooooj",
+     ".....kjjjjk"
+    ],
+    "Paws": [
+     23,
+     "...km......mk",
+     "...ks......sk",
+     "....k......k"
+    ],
+    "Tail": [
+     24,
+     "......kkk",
+     "....kkmlmk",
+     "...kwllmdk",
+     "..kffmdkk",
+     "...kkk"
+    ],
+    "Head": [
+     9,
+     "..k..........k",
+     ".kmk........kmk",
+     ".kllk.k....kllk",
+     ".kmlmklk..kmlmk",
+     ".kmmmlhmkklmlmk",
+     "..kmlllhllllmk",
+     "..kmlmlmmlmlmk",
+     ".kmmmmmlmmmlmmk",
+     "kmmlmmmdmmmmlmmk",
+     ".ksmmqqmmqqmmsk",
+     "..ksdqmmmmqdsk",
+     "....kddqqddk"
+    ]
+   }
+  ],
+  [
+   {
+    "Tail before": [
+     20,
+     ".............kk",
+     "............kwwk",
+     "............ksfk",
+     ".........k.kmlk",
+     ".........mkmlmk",
+     ".........dmmmk",
+     "..........kkk"
+    ],
+    "Shoes": [
+     25,
+     "....kABBBCk",
+     "....kABABBk",
+     "....kAAkABk",
+     "....kbakazb",
+     "....bazbaab",
+     "....bbbbbbb"
+    ],
+    "Crew shirt": [
+     19,
+     ".....kkkk",
+     "....kuuuok",
+     "....kouuuuk",
+     "....koouuok",
+     "....koooook",
+     "....koooojk",
+     ".....kjjjk"
+    ],
+    "Model rocket": [
+     20,
+     "..X",
+     ".XXNN",
+     "XXNVNN",
+     ".kNNVX",
+     "..kkk"
+    ],
+    "Paws": [
+     21,
+     "......kouk",
+     "....kkmllk",
+     "....pffsk",
+     ".....ppk"
+    ],
+    "Head": [
+     8,
+     "......k.....k",
+     ".....kmk...kmk",
+     ".....kmdk.kmrk",
+     "....kklmkkmrmk",
+     "...kmlhhlmrfrk",
+     "...kmmlmlhmmlk",
+     "..klmkkmllmllmk",
+     ".kflmiwfslmlmk",
+     "kknffewffffssmk",
+     ".kswwfffwwfsnk",
+     "..ksffffffsnk",
+     "....kdsssdk"
+    ]
+   },
+   {
+    "Tail before": [
+     21,
+     ".............kk",
+     "............kwwk",
+     "............ksfk",
+     ".........k.kmlk",
+     ".........mkmlmk",
+     ".........dmmmk",
+     "..........kkk"
+    ],
+    "Shoes": [
+     26,
+     "....kCBBBAAk",
+     "....kBBkkAAk",
+     "...kBBk..kAk",
+     "..bazb...bab",
+     "..bbbb..bbb"
+    ],
+    "Crew shirt": [
+     20,
+     ".....kkkk",
+     "....kuuuok",
+     "....kouuuuk",
+     "....koouuok",
+     "....koooook",
+     "....koooojk",
+     ".....kjjjk"
+    ],
+    "Model rocket": [
+     21,
+     "..X",
+     ".XXNN",
+     "XXNVNN",
+     ".kNNVX",
+     "..kkk"
+    ],
+    "Paws": [
+     22,
+     "......kouk",
+     "....kkmllk",
+     "....pffsk",
+     ".....ppk"
+    ],
+    "Head": [
+     9,
+     "......k.....k",
+     ".....kmk...kmk",
+     ".....kmdk.kmrk",
+     "....kklmkkmrmk",
+     "...kmlhhlmrfrk",
+     "...kmmlmlhmmlk",
+     "..klmkkmllmllmk",
+     ".kflmiwfslmlmk",
+     "kknffewffffssmk",
+     ".kswwfffwwfsnk",
+     "..ksffffffsnk",
+     "....kdsssdk"
+    ]
+   },
+   {
+    "Tail before": [
+     20,
+     ".............kk",
+     "............kwwk",
+     "............ksfk",
+     ".........k.kmlk",
+     ".........mkmlmk",
+     ".........dmmmk",
+     "..........kkk"
+    ],
+    "Shoes": [
+     25,
+     "....kABBBCk",
+     "....kABABBk",
+     "....kAAkABk",
+     "....kbakazb",
+     "....bazbaab",
+     "....bbbbbbb"
+    ],
+    "Crew shirt": [
+     19,
+     ".....kkkk",
+     "....kuuuok",
+     "....kouuuuk",
+     "....koouuok",
+     "....koooook",
+     "....koooojk",
+     ".....kjjjk"
+    ],
+    "Model rocket": [
+     20,
+     "..X",
+     ".XXNN",
+     "XXNVNN",
+     ".kNNVX",
+     "..kkk"
+    ],
+    "Paws": [
+     21,
+     "......kouk",
+     "....kkmllk",
+     "....pffsk",
+     ".....ppk"
+    ],
+    "Head": [
+     8,
+     "......k.....k",
+     ".....kmk...kmk",
+     ".....kmdk.kmrk",
+     "....kklmkkmrmk",
+     "...kmlhhlmrfrk",
+     "...kmmlmlhmmlk",
+     "..klmkkmllmllmk",
+     ".kflmiwfslmlmk",
+     "kknffewffffssmk",
+     ".kswwfffwwfsnk",
+     "..ksffffffsnk",
+     "....kdsssdk"
+    ]
+   },
+   {
+    "Tail before": [
+     21,
+     ".............kk",
+     "............kwwk",
+     "............ksfk",
+     ".........k.kmlk",
+     ".........mkmlmk",
+     ".........dmmmk",
+     "..........kkk"
+    ],
+    "Shoes": [
+     26,
+     "....kAAABBCk",
+     "....kAAkkBBk",
+     "...kAAk..kABk",
+     "...babk..kazb",
+     "...bbbb..bbb"
+    ],
+    "Crew shirt": [
+     20,
+     ".....kkkk",
+     "....kuuuok",
+     "....kouuuuk",
+     "....koouuok",
+     "....koooook",
+     "....koooojk",
+     ".....kjjjk"
+    ],
+    "Model rocket": [
+     21,
+     "..X",
+     ".XXNN",
+     "XXNVNN",
+     ".kNNVX",
+     "..kkk"
+    ],
+    "Paws": [
+     22,
+     "......kouk",
+     "....kkmllk",
+     "....pffsk",
+     ".....ppk"
+    ],
+    "Head": [
+     9,
+     "......k.....k",
+     ".....kmk...kmk",
+     ".....kmdk.kmrk",
+     "....kklmkkmrmk",
+     "...kmlhhlmrfrk",
+     "...kmmlmlhmmlk",
+     "..klmkkmllmllmk",
+     ".kflmiwfslmlmk",
+     "kknffewffffssmk",
+     ".kswwfffwwfsnk",
+     "..ksffffffsnk",
+     "....kdsssdk"
+    ]
+   }
+  ],
+  [
+   {
+    "Tail before": [
+     20,
+     ".kk",
+     "kwwk",
+     "kfsk",
+     ".klmk.k",
+     ".kmlmkm",
+     "..kmmmd",
+     "...kkk"
+    ],
+    "Shoes": [
+     25,
+     ".....kCBBBAk",
+     ".....kBBABAk",
+     ".....kBAkAAk",
+     ".....bzakabk",
+     ".....baabzab",
+     ".....bbbbbbb"
+    ],
+    "Crew shirt": [
+     19,
+     ".......kkkk",
+     "......kouuuk",
+     ".....kuuuuok",
+     ".....kouuook",
+     ".....koooook",
+     ".....kjooook",
+     "......kjjjk"
+    ],
+    "Model rocket": [
+     20,
+     ".............X",
+     "...........NNXX",
+     "..........NNVNXX",
+     "..........XVNNk",
+     "...........kkk"
+    ],
+    "Paws": [
+     21,
+     "......kuok",
+     "......kllmkk",
+     ".......ksffp",
+     "........kpp"
+    ],
+    "Head": [
+     8,
+     "...k.....k",
+     "..kmk...kmk",
+     "..krmk.kdmk",
+     "..kmrmkkmlkk",
+     "..krfrmlhhlmk",
+     "..klmmhlmlmmk",
+     ".kmllmllmkkmlk",
+     "..kmlmlsfwimlfk",
+     ".kmssffffweffnkk",
+     "..knsfwwfffwwsk",
+     "...knsffffffsk",
+     ".....kdsssdk"
+    ]
+   },
+   {
+    "Tail before": [
+     21,
+     ".kk",
+     "kwwk",
+     "kfsk",
+     ".klmk.k",
+     ".kmlmkm",
+     "..kmmmd",
+     "...kkk"
+    ],
+    "Shoes": [
+     26,
+     "....kAABBBCk",
+     "....kAAkkBBk",
+     "....kAk..kBBk",
+     "....bab...bzab",
+     ".....bbb..bbbb"
+    ],
+    "Crew shirt": [
+     20,
+     ".......kkkk",
+     "......kouuuk",
+     ".....kuuuuok",
+     ".....kouuook",
+     ".....koooook",
+     ".....kjooook",
+     "......kjjjk"
+    ],
+    "Model rocket": [
+     21,
+     ".............X",
+     "...........NNXX",
+     "..........NNVNXX",
+     "..........XVNNk",
+     "...........kkk"
+    ],
+    "Paws": [
+     22,
+     "......kuok",
+     "......kllmkk",
+     ".......ksffp",
+     "........kpp"
+    ],
+    "Head": [
+     9,
+     "...k.....k",
+     "..kmk...kmk",
+     "..krmk.kdmk",
+     "..kmrmkkmlkk",
+     "..krfrmlhhlmk",
+     "..klmmhlmlmmk",
+     ".kmllmllmkkmlk",
+     "..kmlmlsfwimlfk",
+     ".kmssffffweffnkk",
+     "..knsfwwfffwwsk",
+     "...knsffffffsk",
+     ".....kdsssdk"
+    ]
+   },
+   {
+    "Tail before": [
+     20,
+     ".kk",
+     "kwwk",
+     "kfsk",
+     ".klmk.k",
+     ".kmlmkm",
+     "..kmmmd",
+     "...kkk"
+    ],
+    "Shoes": [
+     25,
+     ".....kCBBBAk",
+     ".....kBBABAk",
+     ".....kBAkAAk",
+     ".....bzakabk",
+     ".....baabzab",
+     ".....bbbbbbb"
+    ],
+    "Crew shirt": [
+     19,
+     ".......kkkk",
+     "......kouuuk",
+     ".....kuuuuok",
+     ".....kouuook",
+     ".....koooook",
+     ".....kjooook",
+     "......kjjjk"
+    ],
+    "Model rocket": [
+     20,
+     ".............X",
+     "...........NNXX",
+     "..........NNVNXX",
+     "..........XVNNk",
+     "...........kkk"
+    ],
+    "Paws": [
+     21,
+     "......kuok",
+     "......kllmkk",
+     ".......ksffp",
+     "........kpp"
+    ],
+    "Head": [
+     8,
+     "...k.....k",
+     "..kmk...kmk",
+     "..krmk.kdmk",
+     "..kmrmkkmlkk",
+     "..krfrmlhhlmk",
+     "..klmmhlmlmmk",
+     ".kmllmllmkkmlk",
+     "..kmlmlsfwimlfk",
+     ".kmssffffweffnkk",
+     "..knsfwwfffwwsk",
+     "...knsffffffsk",
+     ".....kdsssdk"
+    ]
+   },
+   {
+    "Tail before": [
+     21,
+     ".kk",
+     "kwwk",
+     "kfsk",
+     ".klmk.k",
+     ".kmlmkm",
+     "..kmmmd",
+     "...kkk"
+    ],
+    "Shoes": [
+     26,
+     "....kCBBAAAk",
+     "....kBBkkAAk",
+     "...kBAk..kAAk",
+     "...bzak..kbab",
+     "....bbb..bbbb"
+    ],
+    "Crew shirt": [
+     20,
+     ".......kkkk",
+     "......kouuuk",
+     ".....kuuuuok",
+     ".....kouuook",
+     ".....koooook",
+     ".....kjooook",
+     "......kjjjk"
+    ],
+    "Model rocket": [
+     21,
+     ".............X",
+     "...........NNXX",
+     "..........NNVNXX",
+     "..........XVNNk",
+     "...........kkk"
+    ],
+    "Paws": [
+     22,
+     "......kuok",
+     "......kllmkk",
+     ".......ksffp",
+     "........kpp"
+    ],
+    "Head": [
+     9,
+     "...k.....k",
+     "..kmk...kmk",
+     "..krmk.kdmk",
+     "..kmrmkkmlkk",
+     "..krfrmlhhlmk",
+     "..klmmhlmlmmk",
+     ".kmllmllmkkmlk",
+     "..kmlmlsfwimlfk",
+     ".kmssffffweffnkk",
+     "..knsfwwfffwwsk",
+     "...knsffffffsk",
+     ".....kdsssdk"
+    ]
+   }
+  ]
+ ]
+}

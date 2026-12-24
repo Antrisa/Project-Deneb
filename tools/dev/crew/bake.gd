@@ -1,4 +1,5 @@
 extends SceneTree
+const PilotArt = preload("res://scripts/pilot_art.gd")
 # After importing the layers in Godot, write the default in-game composites.
 # A final --import refreshes these textures in the editor cache.
 
@@ -19,6 +20,8 @@ func _initialize() -> void:
 		"player": maker.sheet(look), "player_actions": actions,
 		"player_watering_arms": actions.watering_arms, "player_aim_walk": actions.aim_walk,
 	}
+	if sheets.player is PilotArt.WalkSheet:
+		sheets.player_motion = sheets.player.motion
 	for key in sheets:
 		var image: Image = sheets[key].get_image()
 		var path := "res://art/%s.png" % key

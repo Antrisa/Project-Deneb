@@ -1,6 +1,6 @@
 # Character tools
 
-[Editable player sources and export steps](../../../artwork/README.md) are in `artwork/`. Use the Aseprite exporter and then `bake.gd` to refresh the four fallback sheets and the datapad portrait.
+Use the [player art guide](../../pilot_motion/README.md) to edit and export the 16 × 32 wardrobe. After the first Godot import, `bake.gd` refreshes the five fallback sheets and the datapad portrait. The [Aseprite studies](../../../artwork/crew/pilot/) show the two starter looks.
 
 The old Python sketches in this directory document the previous player and its dye layout. Running `build_layers.py` or `gear.py` in place would overwrite the current exports.
 

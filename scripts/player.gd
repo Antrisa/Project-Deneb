@@ -2,6 +2,8 @@ extends Node2D
 # The player. Position is the point between the feet.
 
 const Poses = preload("res://scripts/player_poses.gd")
+const PilotArt = preload("res://scripts/pilot_art.gd")
+const PilotMotion = preload("res://scripts/pilot_motion.gd")
 const WalkCycle = preload("res://scripts/walk_cycle.gd")
 const MapData = preload("res://scripts/map_data.gd")
 
@@ -32,9 +34,16 @@ var _sprite: Sprite2D
 var _action_body: Sprite2D
 var _aim_walk: Sprite2D
 var _water_arm: Sprite2D
+@onready var _pilot := PilotMotion.new()
+@onready var _pilot_tools := PilotMotion.new()
+@onready var _pilot_aim := PilotMotion.new()
+@onready var _pilot_sleeve := PilotMotion.new()
+var _pilot_seat: PilotMotion
+var _idle_seconds := 0.0
 var _crate: Sprite2D
 var _cam: Camera2D
 var _walk_distance := 0.0
+var _running := false
 var _follow_goal := Vector2.INF
 var _follow_speed := 0.0
 var _follow_pause := 0.0
@@ -131,6 +140,10 @@ func _ready() -> void:
 	_water_arm.vframes = Poses.WATER_ROWS.size()
 	_water_arm.visible = false
 	add_child(_water_arm)
+	_pilot.setup(_sprite)
+	_pilot_tools.setup(_action_body)
+	_pilot_aim.setup(_aim_walk)
+	_pilot_sleeve.setup(_water_arm)
 	var fallback_actions: Texture2D = null
 	if ResourceLoader.exists("res://art/player_actions.png"):
 		fallback_actions = load("res://art/player_actions.png")
@@ -250,6 +263,14 @@ func set_sheet(tex: Texture2D, actions: Texture2D = null) -> void:
 	if actions != null:
 		_action_body.vframes = WalkCycle.rows(actions)
 	_action_body.scale = _sprite.scale
+	_pilot.bind(PilotMotion.walk_texture(tex))
+	var native_poses := _pilot.visible and actions != null and _action_body.vframes == Poses.COUNT
+	_pilot_tools.bind_action(native_poses)
+	_pilot_aim.bind_action(native_poses)
+	_pilot_sleeve.bind_action(native_poses)
+	_idle_seconds = 0.0
+	if sitting:
+		_update_sitter()
 	_refresh_body_pose()
 
 
@@ -682,7 +703,7 @@ func _animate_eating() -> void:
 	_eat_food.scale = Vector2.ONE * _eat_size * lerpf(1.0, 0.45, k * k)
 	_eat_mouth.visible = t >= EAT_HOLD and t < EAT_HOLD + EAT_DROP + EAT_CHEW
 	var gulp := t >= EAT_HOLD + EAT_DROP + EAT_CHEW and t < EAT_HOLD + EAT_DROP + EAT_CHEW + 0.12
-	_sprite.position = Vector2(-8, -30) + (Vector2(0, Poses.ART_SCALE) if gulp else Vector2.ZERO)
+	_sprite.position = Vector2(-8, -30) + (Vector2(0, Poses.ART_SCALE) if gulp and not _pilot.visible else Vector2.ZERO)
 	_eat_mouth.modulate = _sprite.modulate
 	_eat_food.modulate = _sprite.modulate
 	_refresh_body_pose()
@@ -765,6 +786,10 @@ func _process(delta: float) -> void:
 		else:
 			_animate_eating()
 	_move_player(delta)
+	if is_walking() or eating or carrying or _held_time > 0.0 or _attack_time > 0.0 or _aim_time > 0.0 or _tool_time > 0.0 or overhead_item != "":
+		_idle_seconds = 0.0
+	else:
+		_idle_seconds += delta
 	_refresh_body_pose()
 
 
@@ -826,6 +851,7 @@ func _move_player(delta: float) -> void:
 	# Advance by the unblocked part of this step. Subtracting map positions
 	# loses precision on large maps and puts footfalls a frame behind NPCs.
 	var distance := speed * delta * dir.length()
+	_running = base == SPEED
 	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
 	var beat := WalkCycle.phase(_walk_distance)
 	_sprite.frame_coords = Vector2i(_dir, WalkCycle.pose(beat, _sprite.vframes))
@@ -839,6 +865,7 @@ func scene_halt() -> void:
 
 
 func _stop_walking() -> void:
+	_running = false
 	_walk_distance = 0.0
 	_last_phase = -1
 	_sprite.frame_coords = Vector2i(_dir, 0)
@@ -853,7 +880,7 @@ func _refresh_body_pose() -> void:
 	var aim_step := 0
 	if can_pose and eating:
 		# the hands stay up while the food falls
-		if _eat_time < EAT_HOLD + EAT_DROP:
+		if _eat_time < EAT_HOLD + (0.0 if _pilot.visible else EAT_DROP):
 			row = 0
 			dir = 0
 	elif can_pose and _attack_time > 0.0 and _action_body.vframes >= Poses.PREVIOUS_COUNT:
@@ -907,6 +934,35 @@ func _refresh_body_pose() -> void:
 		var bob := Poses.ART_SCALE if row in [1, 2] else 0.0
 		_crate.position.x = -8.0
 		_crate.position.y = PALM_Y - 16.0 + bob if can_pose else -44.0
+	if _pilot.visible:
+		_refresh_pilot()
+
+
+func _refresh_pilot() -> void:
+	if sitting:
+		if _pilot_seat != null and _pilot_seat.visible:
+			_pilot_seat.frame = PilotMotion.idle_row(_idle_seconds, true) - PilotArt.SIT
+		return
+	if not _sprite.visible:
+		return
+	var row := _sprite.frame_coords.y
+	if eating:
+		var bite := _eat_time - EAT_HOLD
+		if bite < EAT_DROP:
+			row = PilotArt.RELEASE
+		elif bite < EAT_DROP + EAT_CHEW:
+			row = PilotArt.BITE
+		elif bite < EAT_DROP + EAT_CHEW + .095:
+			row = PilotArt.CHEW
+		elif bite < EAT_DROP + EAT_CHEW + .20:
+			row = PilotArt.GULP
+		else:
+			row = PilotArt.SMILE
+	elif _running and row > 0 and not scene_walking:
+		row = PilotArt.RUN + row - 1
+	elif row == 0 and not is_walking():
+		row = PilotMotion.idle_row(_idle_seconds, false, not frozen and not scene_walking and _tool != null and not _tool.visible)
+	_pilot.frame_coords = Vector2i(_sprite.frame_coords.x, row)
 
 
 # faces: also keep off the tile in front of a wall below you, where the wall's picture is drawn (it
@@ -924,14 +980,13 @@ func _blocked(p: Vector2, faces: bool = true, moving: bool = false) -> bool:
 			return true
 	return false
 
-# Sitting (22 Nov): the seated picture is built from the standing frame of the player's own sheet, so
-# it wears their colours. Facing the screen or away, the thighs are foreshortened (two rows of leg come
-# out); from the side, the thighs run forward along the seat and the shins hang from the knee.
-# main.gd says where the hips go and, for a seat whose back is between the sitter and the camera, the
-# line below which the sitter is hidden.
+# Keep the seat anchor and any chair back in player space. A gear change
+# can refresh the sitter without replaying the action on the network.
 const SIT_HIP := 36          # art row of the hips in a standing frame
 var sitting := false
 var _sit_sprite: Sprite2D
+var _seat_hip := Vector2.ZERO
+var _seat_hide := INF
 
 
 func set_sitting(value: bool, direction: int = 0, hip: Vector2 = Vector2.ZERO, hide_below: float = INF) -> void:
@@ -939,32 +994,48 @@ func set_sitting(value: bool, direction: int = 0, hip: Vector2 = Vector2.ZERO, h
 	_tell("set_sitting", [value, direction, hip, hide_below, position])
 	_cancel_aim()
 	sitting = value
+	_idle_seconds = 0.0
 	_dir = direction
+	_stop_walking()
 	if value:
+		_seat_hip = hip - position
+		_seat_hide = hide_below - position.y
 		if _sit_sprite == null:
 			_sit_sprite = Sprite2D.new()
 			_sit_sprite.centered = false
 			_sit_sprite.scale = Vector2.ONE * Poses.ART_SCALE
 			add_child(_sit_sprite)
-		var built: Array = _sit_picture(direction)
-		var img: Image = built[0]
-		var hip_x: float = built[1]
-		# the hips land on the seat; anything below hide_below (world y) is behind the seat back
-		var at: Vector2 = (hip - position - Vector2(hip_x, SIT_HIP) * Poses.ART_SCALE).round()
-		if hide_below < INF:
-			var keep := int(floor((hide_below - position.y - at.y) / Poses.ART_SCALE))
-			for y in range(maxi(keep, 0), img.get_height()):
-				for x in img.get_width():
-					img.set_pixel(x, y, Color(0, 0, 0, 0))
-		_sit_sprite.texture = ImageTexture.create_from_image(img)
-		_sit_sprite.position = at
+			_pilot_seat = PilotMotion.new()
+			_pilot_seat.setup(_sit_sprite)
+		_update_sitter()
 	if _sit_sprite != null:
 		_sit_sprite.visible = value
 	_refresh_body_pose()
 
 
-# [picture, hip x] for sitting with the given facing, from the standing frame of the walk sheet.
+func _update_sitter() -> void:
+	var built := _sit_picture(_dir)
+	var img: Image = built[0]
+	var hip_x: float = built[1]
+	var at := (_seat_hip - Vector2(hip_x, SIT_HIP) * Poses.ART_SCALE).round()
+	if _seat_hide < INF:
+		var keep := clampi(floori((_seat_hide - at.y) / Poses.ART_SCALE), 0, img.get_height())
+		if keep < img.get_height():
+			img.fill_rect(Rect2i(0, keep, img.get_width(), img.get_height() - keep), Color.TRANSPARENT)
+	_sit_sprite.texture = ImageTexture.create_from_image(img)
+	_sit_sprite.position = at
+	if _pilot.visible:
+		var keep_rows := 32 if _seat_hide == INF else floori(_seat_hide - at.y)
+		_pilot_seat.sit_from(_pilot.texture, _dir, keep_rows)
+	else:
+		_pilot_seat.bind(null)
+
+
+# [picture, hip x]. Older packs still derive this from the standing frame.
 func _sit_picture(face: int) -> Array:
+	if _pilot.visible:
+		var rect := Rect2i(face*16, PilotArt.SIT*32, 16, 32)
+		return [PilotArt.portrait(_pilot.texture.get_image().get_region(rect)), 12.0]
 	var sheet: Image = _sprite.texture.get_image()
 	if sheet.is_compressed():
 		sheet.decompress()
@@ -1034,6 +1105,7 @@ func scene_face(dir: int) -> void:
 # Consume a frame of the whole path at resident pace. Waiting for the next
 # frame to acknowledge each tile made the player drift behind their partner.
 func scene_step(points: Array, delta: float) -> bool:
+	_running = false
 	var step := WALK_SPEED * delta
 	var remaining := step
 	while remaining > 0.0 and not points.is_empty():
@@ -1102,6 +1174,9 @@ func remote_follow(target: Vector2, dir: int, moving: bool, delta: float) -> voi
 	var moved := start.distance_to(position)
 	if moved > 0.0 and (moving or is_walking()):
 		_follow_pause = 0.0
+		# The peer already sends distances at fixed intervals. Keep the same
+		# contact phase on a change of pace, including across a late sample.
+		_running = not carrying and _follow_speed > (WALK_SPEED + SPEED) * 0.5
 		_walk_distance = fmod(_walk_distance + moved, WalkCycle.STRIDE)
 		_last_phase = WalkCycle.phase(_walk_distance)
 	elif moving and not jump and is_walking():

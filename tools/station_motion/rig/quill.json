@@ -1,0 +1,1085 @@
+{
+ "id": "quill",
+ "actor": "quill",
+ "walk": "art/npc_quill.png",
+ "who": "Quill",
+ "role": "Medical assistant",
+ "look": "Everyday",
+ "family": "vuultam",
+ "acts": [
+  "sort",
+  "read",
+  "eat",
+  "rest",
+  "sleep",
+  "jacks",
+  "idle"
+ ],
+ "ink": {
+  "1": "10223a",
+  "2": "284969",
+  "3": "ffffff",
+  "4": "e3f4ff",
+  "k": "211830",
+  "d": "2d1b49",
+  "m": "4f2c57",
+  "l": "734376",
+  "h": "b66d88",
+  "r": "71af99",
+  "R": "568997",
+  "t": "549199",
+  "s": "89cfb6",
+  "f": "bbebce",
+  "w": "fffdfa",
+  "e": "395460",
+  "i": "19344b",
+  "n": "3c666e",
+  "p": "2b425a",
+  "L": "e5e8ff",
+  "j": "906363",
+  "o": "ecc294",
+  "u": "fff1c4",
+  "g": "ffa63e",
+  "y": "ffe589",
+  "b": "2b1525",
+  "a": "6c3024",
+  "z": "b6532e",
+  "A": "221935",
+  "B": "3c324e",
+  "C": "635475",
+  "v": "685465",
+  "c": "af8973",
+  "W": "fff9d5",
+  "V": "41374b",
+  "O": "c57935",
+  "Y": "f0c851"
+ },
+ "keys": [
+  [
+   {
+    "Legs and boots": [
+     22,
+     "....kABBBBAk",
+     "....kBCBBBCk",
+     "....kCBkkBCk",
+     "....kBAkkABk",
+     "....kBk..kBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Clothing": [
+     15,
+     "....kkkkkkkk",
+     "...jjujttjujj",
+     "...juoussuouj",
+     "...jojuoujooj",
+     "...kooouooook",
+     "...kuoouooook",
+     "...kooojooook",
+     "...kjbbggbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "....kk....kk",
+     "...kuj....juk",
+     "..kuoj....jouk",
+     "..kuoj....jouk",
+     "..jooj....jooj",
+     "..joj......joj",
+     "..ntsj....jstn",
+     "..nfsj....jsfn",
+     "...np......pn"
+    ],
+    "Name pin": [
+     19,
+     ".........gg",
+     ".........yW"
+    ],
+    "Head": [
+     3,
+     "......kkkkk",
+     "....kkmlhlmk",
+     "...kmllhllmlk",
+     "..kmllhllmmlmk",
+     "..klhllmmmdmlk",
+     ".kmllmmntsfdmk",
+     "kkkmmddsfffsdkkk",
+     "kttmnkksskkndttk",
+     ".ntsn41ss14nstn",
+     "..ntn32ff23ntn",
+     "...nsfsffffsn",
+     "...knsffffsnk",
+     "....knsssstk",
+     ".....kpttpk"
+    ],
+    "Glasses": [
+     10,
+     "....Okk..kkO",
+     "....O..YY..O",
+     "....O......O",
+     ".....YY..YY"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kBBABBBk",
+     "....kBBAABCk",
+     "....kAAkkBCk",
+     "....kAk.kBAk",
+     "....bzb.kBBk",
+     "....bab.bzab",
+     "....bbb.baab",
+     "........bbbb"
+    ],
+    "Clothing": [
+     16,
+     "....kkkkkkkk",
+     "...jjujttjujj",
+     "...juoussuouj",
+     "...jojuoujooj",
+     "...kooouooook",
+     "...kuoouooook",
+     "...kooojooook",
+     "...kjbbggbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "...kk......kk",
+     "..kuoj....jouk",
+     "..kuoj....jook",
+     "..kooj....jjjk",
+     "...joj....jbbk",
+     "...ntp....pftn",
+     "...nsfn....ptn",
+     "....nfp.....p",
+     ".....p"
+    ],
+    "Name pin": [
+     20,
+     ".........gg",
+     ".........yW"
+    ],
+    "Head": [
+     4,
+     "......kkkkk",
+     "....kkmlhlmk",
+     "...kmllhllmlk",
+     "..kmllhllmmlmk",
+     "..klhllmmmdmlk",
+     ".kmllmmntsfdmk",
+     "kkkmmddsfffsdkkk",
+     "kttmnkksskkndttk",
+     ".ntsn41ss14nstn",
+     "..ntn32ff23ntn",
+     "...nsfsffffsn",
+     "...knsffffsnk",
+     "....knsssstk",
+     ".....kpttpk"
+    ],
+    "Glasses": [
+     11,
+     "....Okk..kkO",
+     "....O..YY..O",
+     "....O......O",
+     ".....YY..YY"
+    ]
+   },
+   {
+    "Legs and boots": [
+     22,
+     "....kABBBBAk",
+     "....kBCBBBCk",
+     "....kCBkkBCk",
+     "....kBAkkABk",
+     "....kBk..kBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Clothing": [
+     15,
+     "....kkkkkkkk",
+     "...jjujttjujj",
+     "...juoussuouj",
+     "...jojuoujooj",
+     "...kooouooook",
+     "...kuoouooook",
+     "...kooojooook",
+     "...kjbbggbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "....kk....kk",
+     "...kuj....juk",
+     "..kuoj....jouk",
+     "..kuoj....jouk",
+     "..jooj....jooj",
+     "..joj......joj",
+     "..ntsj....jstn",
+     "..nfsj....jsfn",
+     "...np......pn"
+    ],
+    "Name pin": [
+     19,
+     ".........gg",
+     ".........yW"
+    ],
+    "Head": [
+     3,
+     "......kkkkk",
+     "....kkmlhlmk",
+     "...kmllhllmlk",
+     "..kmllhllmmlmk",
+     "..klhllmmmdmlk",
+     ".kmllmmntsfdmk",
+     "kkkmmddsfffsdkkk",
+     "kttmnkksskkndttk",
+     ".ntsn41ss14nstn",
+     "..ntn32ff23ntn",
+     "...nsfsffffsn",
+     "...knsffffsnk",
+     "....knsssstk",
+     ".....kpttpk"
+    ],
+    "Glasses": [
+     10,
+     "....Okk..kkO",
+     "....O..YY..O",
+     "....O......O",
+     ".....YY..YY"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kBBBABBk",
+     "....kCBAABBk",
+     "....kCBkkAAk",
+     "....kABk.kAk",
+     "....kBBk.bzb",
+     "....bazb.bab",
+     "....baab.bbb",
+     "....bbbb"
+    ],
+    "Clothing": [
+     16,
+     "....kkkkkkkk",
+     "...jjujttjujj",
+     "...juoussuouj",
+     "...jojuoujooj",
+     "...kooouooook",
+     "...kuoouooook",
+     "...kooojooook",
+     "...kjbbggbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "...kk......kk",
+     "..kuoj....jouk",
+     "..kooj....jouk",
+     "..kjjj....jook",
+     "..kbbj....joj",
+     "..ntfp....ptn",
+     "..ntp....nfsn",
+     "...p.....pfn",
+     "..........p"
+    ],
+    "Name pin": [
+     20,
+     ".........gg",
+     ".........yW"
+    ],
+    "Head": [
+     4,
+     "......kkkkk",
+     "....kkmlhlmk",
+     "...kmllhllmlk",
+     "..kmllhllmmlmk",
+     "..klhllmmmdmlk",
+     ".kmllmmntsfdmk",
+     "kkkmmddsfffsdkkk",
+     "kttmnkksskkndttk",
+     ".ntsn41ss14nstn",
+     "..ntn32ff23ntn",
+     "...nsfsffffsn",
+     "...knsffffsnk",
+     "....knsssstk",
+     ".....kpttpk"
+    ],
+    "Glasses": [
+     11,
+     "....Okk..kkO",
+     "....O..YY..O",
+     "....O......O",
+     ".....YY..YY"
+    ]
+   }
+  ],
+  [
+   {
+    "Legs and boots": [
+     22,
+     "....kABBBBAk",
+     "....kBCBBBCk",
+     "....kCBkkBCk",
+     "....kBAkkABk",
+     "....kBk..kBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Clothing": [
+     15,
+     "....kkkkkkkk",
+     "...jjuujjuujj",
+     "...juoooooouj",
+     "...kojjuujjok",
+     "...koouuuuook",
+     "...kuoooooouk",
+     "...kjoooooojk",
+     "...kjbbbbbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "....kk....kk",
+     "...kuj....juk",
+     "..kuoj....jouk",
+     "..kuoj....jouk",
+     "..jooj....jooj",
+     "..joj......joj",
+     "..ntsj....jstn",
+     "..nfsj....jsfn",
+     "...np......pn"
+    ],
+    "Head": [
+     3,
+     ".....kkkkk",
+     "....kmlhlmkk",
+     "...kmllhllmlk",
+     "..kmmlllhlllmk",
+     "..kmmmlmllhllk",
+     "..kmmmdmmlmllmk",
+     "kkkdmmmmdmmmmdkk",
+     "kttdmmmdmmmmmttk",
+     ".ntsndmmmdmnstn",
+     "..ntnddmddmntn",
+     "...pkddmmddkp",
+     "....kkddddkk",
+     ".....kntsnk",
+     "......pttp"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kBBABBBk",
+     "....kBBAABCk",
+     "....kAAkkBCk",
+     "....bbb.kBAk",
+     "....bba.kBBk",
+     "....baz.bzab",
+     "....bbb.baab",
+     "........bbbb"
+    ],
+    "Clothing": [
+     16,
+     "....kkkkkkkk",
+     "...jjuujjuujj",
+     "...juoooooouj",
+     "...kojjuujjok",
+     "...koouuuuook",
+     "...kuoooooouk",
+     "...kjoooooojk",
+     "...kjbbbbbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "...kk......kk",
+     "..kuoj....jouk",
+     "..kuoj....jook",
+     "..kooj....jjjk",
+     "...joj....jbbk",
+     "...ntp....pftn",
+     "...nsfn....ptn",
+     "....nfp.....p",
+     ".....p"
+    ],
+    "Head": [
+     4,
+     ".....kkkkk",
+     "....kmlhlmkk",
+     "...kmllhllmlk",
+     "..kmmlllhlllmk",
+     "..kmmmlmllhllk",
+     "..kmmmdmmlmllmk",
+     "kkkdmmmmdmmmmdkk",
+     "kttdmmmdmmmmmttk",
+     ".ntsndmmmdmnstn",
+     "..ntnddmddmntn",
+     "...pkddmmddkp",
+     "....kkddddkk",
+     ".....kntsnk",
+     "......pttp"
+    ]
+   },
+   {
+    "Legs and boots": [
+     22,
+     "....kABBBBAk",
+     "....kBCBBBCk",
+     "....kCBkkBCk",
+     "....kBAkkABk",
+     "....kBk..kBk",
+     "....kAk..kAk",
+     "....bzb..bzb",
+     "...baab..baab",
+     "...bbbb..bbbb"
+    ],
+    "Clothing": [
+     15,
+     "....kkkkkkkk",
+     "...jjuujjuujj",
+     "...juoooooouj",
+     "...kojjuujjok",
+     "...koouuuuook",
+     "...kuoooooouk",
+     "...kjoooooojk",
+     "...kjbbbbbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "....kk....kk",
+     "...kuj....juk",
+     "..kuoj....jouk",
+     "..kuoj....jouk",
+     "..jooj....jooj",
+     "..joj......joj",
+     "..ntsj....jstn",
+     "..nfsj....jsfn",
+     "...np......pn"
+    ],
+    "Head": [
+     3,
+     ".....kkkkk",
+     "....kmlhlmkk",
+     "...kmllhllmlk",
+     "..kmmlllhlllmk",
+     "..kmmmlmllhllk",
+     "..kmmmdmmlmllmk",
+     "kkkdmmmmdmmmmdkk",
+     "kttdmmmdmmmmmttk",
+     ".ntsndmmmdmnstn",
+     "..ntnddmddmntn",
+     "...pkddmmddkp",
+     "....kkddddkk",
+     ".....kntsnk",
+     "......pttp"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kBBBABBk",
+     "....kCBAABBk",
+     "....kCBkkAAk",
+     "....kABk.bbb",
+     "....kBBk.abb",
+     "....bazb.zab",
+     "....baab.bbb",
+     "....bbbb"
+    ],
+    "Clothing": [
+     16,
+     "....kkkkkkkk",
+     "...jjuujjuujj",
+     "...juoooooouj",
+     "...kojjuujjok",
+     "...koouuuuook",
+     "...kuoooooouk",
+     "...kjoooooojk",
+     "...kjbbbbbbjk",
+     "....kkkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "...kk......kk",
+     "..kuoj....jouk",
+     "..kooj....jouk",
+     "..kjjj....jook",
+     "..kbbj....joj",
+     "..ntfp....ptn",
+     "..ntp....nfsn",
+     "...p.....pfn",
+     "..........p"
+    ],
+    "Head": [
+     4,
+     ".....kkkkk",
+     "....kmlhlmkk",
+     "...kmllhllmlk",
+     "..kmmlllhlllmk",
+     "..kmmmlmllhllk",
+     "..kmmmdmmlmllmk",
+     "kkkdmmmmdmmmmdkk",
+     "kttdmmmdmmmmmttk",
+     ".ntsndmmmdmnstn",
+     "..ntnddmddmntn",
+     "...pkddmmddkp",
+     "....kkddddkk",
+     ".....kntsnk",
+     "......pttp"
+    ]
+   }
+  ],
+  [
+   {
+    "Legs and boots": [
+     22,
+     "....kABBBBk",
+     "....kABBCBk",
+     "....kAABBBk",
+     "....kABkBBk",
+     "....kABkABk",
+     "....kAAkABk",
+     "....bakkbzb",
+     "...bzabbzab",
+     "...bbbbbbbb"
+    ],
+    "Clothing": [
+     15,
+     ".....kkkkk",
+     "....kttjujk",
+     "....kuuooouk",
+     "....kjuooook",
+     "....kouuoook",
+     "....kjoooook",
+     "....koouoojk",
+     "....kbgbbjk",
+     "....kkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "........kk",
+     ".......jouk",
+     ".......jouk",
+     ".....ygkjok",
+     ".......kjok",
+     ".......jooj",
+     ".......jstn",
+     ".......nsfn",
+     "........pp"
+    ],
+    "Head": [
+     3,
+     "....kkkkk",
+     "...kmlhlmkk",
+     "..klmllhhlmk",
+     ".klmlmmllhlmk",
+     ".kmlmdmmllhlmk",
+     ".kmdsstdmmllmk",
+     "..ksssstdmmmdk",
+     "..kfkkkssndmdkkk",
+     "..nf14fssntrnstk",
+     "..nf23ffssnrttn",
+     "..nsfffsttnrnp",
+     "...nfffssndk",
+     "....nssstnk",
+     "....knttpk"
+    ],
+    "Glasses": [
+     10,
+     "...OkkkO",
+     "...O...OYY",
+     "...O...O",
+     "....OYY"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kABBBBAk",
+     "....kBCBBAAk",
+     "....kBCkkAAk",
+     "....kBCk.kAAk",
+     "...kBBk..kAAk",
+     "...bazk..kbab",
+     "..baazb.baab",
+     "..bbbb..bbb"
+    ],
+    "Far arm": [
+     17,
+     ".....kk",
+     "....kjk",
+     "...kojk",
+     "..kjjk",
+     ".jbbk",
+     ".nstk",
+     ".nftk",
+     "..pp"
+    ],
+    "Clothing": [
+     16,
+     ".....kkkkk",
+     "....kttjujk",
+     "....kuuooouk",
+     "....kjuooook",
+     "....kouuoook",
+     "....kjoooook",
+     "....koouoojk",
+     "....kbgbbjk",
+     "....kkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "........kk",
+     ".......jouk",
+     ".......jouuk",
+     ".....yg.jook",
+     ".........jook",
+     ".........jjbj",
+     "..........jfsn",
+     "..........nsfn",
+     "...........pp"
+    ],
+    "Head": [
+     4,
+     "....kkkkk",
+     "...kmlhlmkk",
+     "..klmllhhlmk",
+     ".klmlmmllhlmk",
+     ".kmlmdmmllhlmk",
+     ".kmdsstdmmllmk",
+     "..ksssstdmmmdk",
+     "..kfkkkssndmdkkk",
+     "..nf14fssntrnstk",
+     "..nf23ffssnrttn",
+     "..nsfffsttnrnp",
+     "...nfffssndk",
+     "....nssstnk",
+     "....knttpk"
+    ],
+    "Glasses": [
+     11,
+     "...OkkkO",
+     "...O...OYY",
+     "...O...O",
+     "....OYY"
+    ]
+   },
+   {
+    "Legs and boots": [
+     22,
+     "....kABBBBk",
+     "....kABBCBk",
+     "....kAABBBk",
+     "....kABkBBk",
+     "....kABkABk",
+     "....kAAkABk",
+     "....bakkbzb",
+     "...bzabbzab",
+     "...bbbbbbbb"
+    ],
+    "Clothing": [
+     15,
+     ".....kkkkk",
+     "....kttjujk",
+     "....kuuooouk",
+     "....kjuooook",
+     "....kouuoook",
+     "....kjoooook",
+     "....koouoojk",
+     "....kbgbbjk",
+     "....kkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "........kk",
+     ".......jouk",
+     ".......jouk",
+     ".....ygkjok",
+     ".......kjok",
+     ".......jooj",
+     ".......jstn",
+     ".......nsfn",
+     "........pp"
+    ],
+    "Head": [
+     3,
+     "....kkkkk",
+     "...kmlhlmkk",
+     "..klmllhhlmk",
+     ".klmlmmllhlmk",
+     ".kmlmdmmllhlmk",
+     ".kmdsstdmmllmk",
+     "..ksssstdmmmdk",
+     "..kfkkkssndmdkkk",
+     "..nf14fssntrnstk",
+     "..nf23ffssnrttn",
+     "..nsfffsttnrnp",
+     "...nfffssndk",
+     "....nssstnk",
+     "....knttpk"
+    ],
+    "Glasses": [
+     10,
+     "...OkkkO",
+     "...O...OYY",
+     "...O...O",
+     "....OYY"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kAABBBBk",
+     "....kAAABCBk",
+     "....kAAkkBCBk",
+     "....kAAk.kBBk",
+     "....kAAk..kABk",
+     "....bab...bazb",
+     "...baab..bazb",
+     "...bbbb..bbb"
+    ],
+    "Far arm": [
+     17,
+     ".........kk",
+     "........kjjk",
+     "........kjjk",
+     "........kjjjk",
+     ".........kbbk",
+     "..........kstp",
+     "..........kfnp",
+     "...........pp"
+    ],
+    "Clothing": [
+     16,
+     ".....kkkkk",
+     "....kttjujk",
+     "....kuuooouk",
+     "....kjuooook",
+     "....kouuoook",
+     "....kjoooook",
+     "....koouoojk",
+     "....kbgbbjk",
+     "....kkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "........kk",
+     ".......jouk",
+     ".......juuk",
+     ".....ygook",
+     ".....jook",
+     "...nsbbj",
+     "...pfsn",
+     "....pp"
+    ],
+    "Head": [
+     4,
+     "....kkkkk",
+     "...kmlhlmkk",
+     "..klmllhhlmk",
+     ".klmlmmllhlmk",
+     ".kmlmdmmllhlmk",
+     ".kmdsstdmmllmk",
+     "..ksssstdmmmdk",
+     "..kfkkkssndmdkkk",
+     "..nf14fssntrnstk",
+     "..nf23ffssnrttn",
+     "..nsfffsttnrnp",
+     "...nfffssndk",
+     "....nssstnk",
+     "....knttpk"
+    ],
+    "Glasses": [
+     11,
+     "...OkkkO",
+     "...O...OYY",
+     "...O...O",
+     "....OYY"
+    ]
+   }
+  ],
+  [
+   {
+    "Legs and boots": [
+     22,
+     ".....kBBBBAk",
+     ".....kBCBBAk",
+     ".....kBBBAAk",
+     ".....kBBkBAk",
+     ".....kBAkBAk",
+     ".....kBAkAAk",
+     ".....bzbkkab",
+     ".....bazbbazb",
+     ".....bbbbbbbb"
+    ],
+    "Clothing": [
+     15,
+     "......kkkkk",
+     ".....kjujttk",
+     "....kuooouuk",
+     "....kooooujk",
+     "....kooouuok",
+     "....kooooojk",
+     "....kjoouook",
+     ".....kjbbgbk",
+     ".....kkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "......kk",
+     ".....kuoj",
+     ".....kuoj",
+     ".....kojkgy",
+     ".....kojk",
+     ".....jooj",
+     ".....ntsj",
+     ".....nfsn",
+     "......pp"
+    ],
+    "Head": [
+     3,
+     ".......kkkkk",
+     ".....kkmlhlmk",
+     "....kmlhhllmlk",
+     "...kmlhllmmlmlk",
+     "..kmlhllmmdmlmk",
+     "..kmllmmdtssdmk",
+     "..kdmmmdtssssk",
+     "kkkdmdnsskkkfk",
+     "ktsnrtnssf41fn",
+     ".nttrnssff32fn",
+     "..pnrnttsfffsn",
+     "....kdnssfffn",
+     ".....kntsssn",
+     "......kpttnk"
+    ],
+    "Glasses": [
+     10,
+     "........OkkkO",
+     "......YYO...O",
+     "........O...O",
+     ".........YYO"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kABBBBAk",
+     "....kAABBCBk",
+     "....kAAkkCBk",
+     "...kAAk.kCBk",
+     "...kAAk..kBBk",
+     "...babk..kzab",
+     "....baab.bzaab",
+     ".....bbb..bbbb"
+    ],
+    "Far arm": [
+     17,
+     ".........kk",
+     ".........kjk",
+     ".........kjok",
+     "..........kjjk",
+     "...........kbbj",
+     "...........ktsn",
+     "...........ktfn",
+     "............pp"
+    ],
+    "Clothing": [
+     16,
+     "......kkkkk",
+     ".....kjujttk",
+     "....kuooouuk",
+     "....kooooujk",
+     "....kooouuok",
+     "....kooooojk",
+     "....kjoouook",
+     ".....kjbbgbk",
+     ".....kkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "......kk",
+     ".....kuoj",
+     "....kuuoj",
+     "....kooj.gy",
+     "...kooj",
+     "...jbjj",
+     "..nsfj",
+     "..nfsn",
+     "...pp"
+    ],
+    "Head": [
+     4,
+     ".......kkkkk",
+     ".....kkmlhlmk",
+     "....kmlhhllmlk",
+     "...kmlhllmmlmlk",
+     "..kmlhllmmdmlmk",
+     "..kmllmmdtssdmk",
+     "..kdmmmdtssssk",
+     "kkkdmdnsskkkfk",
+     "ktsnrtnssf41fn",
+     ".nttrnssff32fn",
+     "..pnrnttsfffsn",
+     "....kdnssfffn",
+     ".....kntsssn",
+     "......kpttnk"
+    ],
+    "Glasses": [
+     11,
+     "........OkkkO",
+     "......YYO...O",
+     "........O...O",
+     ".........YYO"
+    ]
+   },
+   {
+    "Legs and boots": [
+     22,
+     ".....kBBBBAk",
+     ".....kBCBBAk",
+     ".....kBBBAAk",
+     ".....kBBkBAk",
+     ".....kBAkBAk",
+     ".....kBAkAAk",
+     ".....bzbkkab",
+     ".....bazbbazb",
+     ".....bbbbbbbb"
+    ],
+    "Clothing": [
+     15,
+     "......kkkkk",
+     ".....kjujttk",
+     "....kuooouuk",
+     "....kooooujk",
+     "....kooouuok",
+     "....kooooojk",
+     "....kjoouook",
+     ".....kjbbgbk",
+     ".....kkkkkkk"
+    ],
+    "Arms and hands": [
+     16,
+     "......kk",
+     ".....kuoj",
+     ".....kuoj",
+     ".....kojkgy",
+     ".....kojk",
+     ".....jooj",
+     ".....ntsj",
+     ".....nfsn",
+     "......pp"
+    ],
+    "Head": [
+     3,
+     ".......kkkkk",
+     ".....kkmlhlmk",
+     "....kmlhhllmlk",
+     "...kmlhllmmlmlk",
+     "..kmlhllmmdmlmk",
+     "..kmllmmdtssdmk",
+     "..kdmmmdtssssk",
+     "kkkdmdnsskkkfk",
+     "ktsnrtnssf41fn",
+     ".nttrnssff32fn",
+     "..pnrnttsfffsn",
+     "....kdnssfffn",
+     ".....kntsssn",
+     "......kpttnk"
+    ],
+    "Glasses": [
+     10,
+     "........OkkkO",
+     "......YYO...O",
+     "........O...O",
+     ".........YYO"
+    ]
+   },
+   {
+    "Legs and boots": [
+     23,
+     "....kBBBBAAk",
+     "....kBCBAAAk",
+     "...kBCBkkAAk",
+     "...kBBk.kAAk",
+     "..kBAk..kAAk",
+     "..bzab...bab",
+     "...bzab..baab",
+     "....bbb..bbbb"
+    ],
+    "Far arm": [
+     17,
+     ".....kk",
+     "....kjjk",
+     "....kjjk",
+     "...kjjjk",
+     "...kbbk",
+     "..ptsk",
+     "..pnfk",
+     "...pp"
+    ],
+    "Clothing": [
+     16,
+     "......kkkkk",
+     ".....kjujttk",
+     "....kuooouuk",
+     "....kooooujk",
+     "....kooouuok",
+     "....kooooojk",
+     "....kjoouook",
+     ".....kjbbgbk",
+     ".....kkkkkkk"
+    ],
+    "Arms and hands": [
+     17,
+     "......kk",
+     ".....kuoj",
+     ".....kuuj",
+     "......koogy",
+     ".......kooj",
+     "........jbbsn",
+     ".........nsfp",
+     "..........pp"
+    ],
+    "Head": [
+     4,
+     ".......kkkkk",
+     ".....kkmlhlmk",
+     "....kmlhhllmlk",
+     "...kmlhllmmlmlk",
+     "..kmlhllmmdmlmk",
+     "..kmllmmdtssdmk",
+     "..kdmmmdtssssk",
+     "kkkdmdnsskkkfk",
+     "ktsnrtnssf41fn",
+     ".nttrnssff32fn",
+     "..pnrnttsfffsn",
+     "....kdnssfffn",
+     ".....kntsssn",
+     "......kpttnk"
+    ],
+    "Glasses": [
+     11,
+     "........OkkkO",
+     "......YYO...O",
+     "........O...O",
+     ".........YYO"
+    ]
+   }
+  ]
+ ]
+}

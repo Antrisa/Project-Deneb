@@ -7,7 +7,7 @@ const WalkCycle = preload("res://scripts/walk_cycle.gd")
 const MapData = preload("res://scripts/map_data.gd")
 
 const TILE := 16
-const SPEED := 48.0      # pixels per second (the player walks at 70)
+const SPEED := 48.0      # pixels per second, the same as the player's walking pace
 
 var world                    # main.gd
 var who := ""
@@ -17,6 +17,10 @@ var thing: Dictionary = {}   # this resident's entry in world.things (what you p
 var schedule: Array = []     # [[minute of day, area, x, y, talk radius], ...] in time order
 
 var _entry := -1
+var _pending_entry := -1
+var _pending_route: Array = []
+var _leave_at := 0.0
+var _give_way := 0.0
 var _target_area := ""
 var _target_tile := Vector2i.ZERO
 var _path: Array = []        # tiles still to walk in the current area
@@ -42,6 +46,7 @@ const EYE_ROW := {"evarra": 14, "rusk": 13, "ooma": 14, "tobbin": 17, "merrow": 
 var _act := "idle"           # what they do there: work, eat, idle or sleep
 var _idle_time := 0.0
 var activity_pose: Node2D
+var station_motion
 var away := false            # a visitor who is not on the station today: not shown, cannot be talked to
 var emote = null             # the bubble over their head (overhead_emotes/overhead_emote.gd), added by main.gd
 
@@ -85,6 +90,13 @@ func setup(main, person_name: String, tex: Texture2D, entries: Array, entry_thin
 	thing["actor"] = self
 
 
+func enable_station_motion() -> void:
+	if station_motion == null:
+		station_motion = preload("res://scripts/station_motion.gd").new()
+		station_motion.setup(self)
+		add_child(station_motion)
+
+
 # Put the resident where their schedule says they should be right now (used each morning).
 func snap(minutes: float) -> void:
 	_unsettle()
@@ -117,13 +129,24 @@ func tick(delta: float, minutes: float) -> void:
 		return
 	var want: int = _entry_for(minutes)
 	if want != _entry:
+		var e: Array = schedule[want]
+		if _settled and area != e[1] and station_motion != null and world.has_method("scheduled_walkers"):
+			if _pending_entry != want:
+				_queue_exits(minutes)
+			if _pending_entry == want and minutes < _leave_at:
+				_idle(delta)
+				visible = area == world.current_area
+				return
+		var route := _pending_route if _pending_entry == want else []
 		_entry = want
-		var e: Array = schedule[_entry]
 		_target_area = e[1]
 		_target_tile = Vector2i(int(e[2]), int(e[3]))
 		_unsettle()
-		_plan()
+		_plan(route)
+	var previous_tile := tile
 	_move(delta)
+	if tile != previous_tile and _path.size() > 1 and station_motion != null and world.has_method("scheduled_walkers"):
+		_share_aisle()
 	if _settled:
 		_idle(delta)
 	visible = area == world.current_area
@@ -143,22 +166,103 @@ func _spot(t: Vector2i) -> Vector2:
 	return Vector2(t.x * TILE + 8, t.y * TILE + 16)
 
 
-func _plan() -> void:
-	var goals: Array = []
-	if area == _target_area:
-		goals = [_target_tile]
+func _daily_path(goals: Array) -> Array:
+	if station_motion == null or not world.has_method("scheduled_walkers"):
+		return world.find_path(area, tile, goals, _walker)
+	# The player's blocked grid includes loose objects. Keep the usual
+	# contact rules for those and only steer around stationary people.
+	var people := {}
+	for r in world.scheduled_walkers():
+		if r != self and r.area == area and r._settled and not r.away and not r.in_scene:
+			people[r.tile] = true
+	return world.find_path(area, tile, goals, _walker, people)
+
+
+func _exit_route(destination: String) -> Array:
+	var next_area: String = world.next_area(area, destination)
+	if next_area.is_empty():
+		return []
+	return _daily_path(world.pads_to(area, next_area))
+
+
+# Keep the last meal or work pose until there is room at the door. Order
+# the whole group once, so tree order and frame rate cannot choose who goes
+# first. Short windows before the next appointment get first pick.
+func _queue_exits(minutes: float) -> void:
+	var group := []
+	for r in world.scheduled_walkers():
+		if r.area != area or not r._settled or r.in_scene or r.away or r.station_motion == null:
+			continue
+		var want: int = r._entry_for(minutes)
+		var e: Array = r.schedule[want]
+		if want == r._entry or want == r._pending_entry or area == e[1]:
+			continue
+		r._pending_entry = want
+		r._leave_at = minutes
+		r._pending_route = r._exit_route(e[1])
+		if not r._pending_route.is_empty():
+			var due := float(r.schedule[want + 1][0]) if want + 1 < r.schedule.size() else INF
+			group.append([due, r._pending_route.size(), r._walker, r])
+	group.sort()
+	var doors := {}
+	for member in group:
+		var r = member[3]
+		var door: Vector2i = r._pending_route.back()
+		if not doors.has(door):
+			doors[door] = []
+		var slots: Array = doors[door]
+		var arrival := float(member[1])
+		for slot: float in slots:
+			if absf(slot - arrival) < 1.75:
+				arrival = slot + 1.75
+		slots.insert(slots.bsearch(arrival), arrival)
+		r._leave_at += (arrival - member[1]) * TILE / SPEED / world.SECONDS_PER_GAME_MINUTE
+
+
+func _plan(route: Array = []) -> void:
+	if not route.is_empty():
+		_path = route
+	elif area == _target_area:
+		_path = _daily_path([_target_tile])
 	else:
-		var next_area: String = world.next_area(area, _target_area)
-		if next_area != "":
-			goals = world.pads_to(area, next_area)
-	_path = []
-	if not goals.is_empty():
-		_path = world.find_path(area, tile, goals, _walker)
+		_path = _exit_route(_target_area)
 	if _path.is_empty() and not (area == _target_area and tile == _target_tile):
 		# No route found: appear at the destination rather than getting stuck.
 		area = _target_area
 		tile = _target_tile
 		position = _spot(tile)
+
+
+# Only check on tile crossings. Another walker can join this route long
+# after we set out. Yield at a merge, never to oncoming or crossing traffic.
+func _share_aisle() -> void:
+	if world.blocked[area].has(_path[0]):
+		# Someone may have settled here while we were on the way.
+		var rejoin := mini(3, _path.size() - 1)
+		var detour := _daily_path([_path[rejoin]])
+		if detour.size() >= 2 and detour.size() <= rejoin + 5 and not world.blocked[area].has(detour[0]):
+			_path = detour + _path.slice(rejoin + 1)
+	var merge: Vector2i = _path[0]
+	var onward: Vector2i = _path[1]
+	var remaining := position.distance_to(_spot(merge) + _lane)
+	for other in world.scheduled_walkers():
+		if other == self or other.area != area or other._settled or other.away or other.in_scene or other._path.is_empty() or other._give_way > 0.0:
+			continue
+		var lead := 0.0
+		# At a coarse tick both walkers can cross the junction within one
+		# update. The second one to enter gives the first a head start.
+		if other.tile == tile and other._path[0] == merge:
+			lead = maxf(0.0, remaining - other.position.distance_to(_spot(merge) + other._lane))
+		elif other.tile == merge and other._path[0] == onward:
+			lead = remaining + other.position.distance_to(_spot(merge) + other._lane)
+		elif other._path.size() > 1 and other._path[0] == merge and other._path[1] == onward:
+			lead = remaining - other.position.distance_to(_spot(merge) + other._lane)
+		else:
+			continue
+		if lead < 0.0:
+			continue
+		if lead < TILE:
+			_give_way = maxf(_give_way, (1.5 * TILE - lead) / SPEED)
 
 
 # Share measured distance with residents whose artists ordered the frames
@@ -169,7 +273,10 @@ func _advance_walk(distance: float) -> int:
 	var previous := WalkCycle.phase(_walk_distance)
 	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
 	var phase := WalkCycle.phase(_walk_distance)
-	if phase != previous and phase in [0, 2] and visible and area == world.current_area and world.has_method("resident_footfall"):
+	var landed := phase != previous and phase in [0, 2]
+	if station_motion != null and not in_scene:
+		landed = station_motion.advance(distance)
+	if landed and visible and area == world.current_area and world.has_method("resident_footfall"):
 		world.resident_footfall(position)
 	return WalkCycle.pose(phase, _walk_rows)
 
@@ -188,6 +295,14 @@ func _move(delta: float) -> void:
 			_plan()
 		_sync_thing()
 		return
+
+	if _give_way > 0.0:
+		var wait := minf(delta, _give_way)
+		_give_way -= wait
+		delta -= wait
+		if delta <= 0.0:
+			frame_coords = Vector2i(_dir, 0)
+			return
 
 	# Use the rest of a frame's travel on the next tile. Throwing the
 	# fraction away at every corner made long trips depend on frame rate.
@@ -312,6 +427,12 @@ func _idle(delta: float) -> void:
 
 
 func _unsettle() -> void:
+	_pending_entry = -1
+	_pending_route = []
+	_give_way = 0.0
+	if station_motion != null:
+		station_motion.release()
+		station_motion.reset_walk()
 	_sit_up()
 	_walk_distance = 0.0
 	self_modulate.a = 1.0
@@ -619,6 +740,47 @@ func _image_of(tex: Texture2D) -> Image:
 	img.convert(Image.FORMAT_RGBA8)
 	_images[tex] = img
 	return img
+
+
+# A jump can lift the crown of the head past its 36x48 cell. Only extend a
+# frame if its first nine rows exactly match the head in the first drawing.
+# This also leaves new art, hats and poses with enough headroom untouched.
+var _jump_tops := {}
+
+
+func _jump_top(sheet: Texture2D, cell: Vector2i) -> int:
+	var img := _image_of(sheet)
+	var y := cell.y * 48
+	var sample := img.get_region(Rect2i(cell.x * 36, y, 36, 9))
+	var used := sample.get_used_rect()
+	if not used.has_area() or used.position.y != 0:
+		return 0
+	var first := img.get_region(Rect2i(0, y, 36, 18))
+	# Imported transparent pixels can have different edge colours.
+	sample.premultiply_alpha()
+	first.premultiply_alpha()
+	var pixels := sample.get_data()
+	for rise in range(first.get_used_rect().position.y + 1, 10):
+		if first.get_region(Rect2i(0, rise, 36, 9)).get_data() == pixels:
+			return rise
+	return 0
+
+
+func _draw() -> void:
+	if texture == null or texture == _walk_tex or hframes != 4 or vframes != 4 or frame_coords.x == 0:
+		return
+	if not texture.resource_path.ends_with("/jump.png") or texture.get_size() != Vector2(144, 192):
+		return
+	if not _jump_tops.has(texture):
+		_jump_tops[texture] = {}
+	var tops: Dictionary = _jump_tops[texture]
+	if not tops.has(frame_coords):
+		tops[frame_coords] = _jump_top(texture, frame_coords)
+	var rise: int = tops[frame_coords]
+	if rise > 0:
+		var strip := Vector2(36, rise)
+		draw_texture_rect_region(texture, Rect2(offset - Vector2(0, rise), strip),
+			Rect2(Vector2(0, frame_coords.y * 48), strip))
 
 
 # The hips: just above where the legs part in the front-facing standing frame (or 72% of the way down the figure).

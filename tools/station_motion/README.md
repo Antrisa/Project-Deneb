@@ -1,0 +1,43 @@
+# Daily resident animation
+
+The walking cast uses 16 × 32 pixel designs. Each 24 × 40 cell has a transparent four-pixel margin on all sides so a reaching hand, raised tool or swinging boot can cross the original design boundary. The renderer draws one texture pixel per world pixel. It uses each controller’s current walk texture to choose the corresponding character or outfit.
+
+## Editing the source
+
+Each file under `rig/` holds an independent palette and four directional sets of four walk poses. An art layer starts with its top row number, followed by rows of swatch IDs. A dot is transparent. Change the ink and masks here to adjust an individual look. `eyes.json` records the eye line and eye columns for the front and right-facing rigs. Left-facing poses mirror the right view.
+
+- `gait.cjs` places the knee, ankle and boot as a function of pixels traveled. Arachnay alternate two pairs of supporting feet. Stu has an extra luggage pass.
+- `body.cjs` contains seat registrations, breathing, eyelids, sleeves and grip placement.
+- `gestures.cjs` handles resting gestures, waving, conversations and meals.
+- `work.cjs`, `shifts.cjs` and `props.cjs` draw actions and tools.
+- `motions.cjs` lists activities, aliases for existing controller clips, and the duration of each pose in milliseconds.
+- `scripts/station_motion.gd` handles playback, clothing changes and the final approach to a work surface. `WORK_OFFSETS` registers poses behind existing counters and awnings. The schedule, collision tile and sort pivot stay with the resident.
+
+## Rebuilding and checking
+
+Run these commands from the project root with Node.js 18 or later. The generator needs no third-party packages.
+
+```sh
+node tools/station_motion/qc.cjs
+node tools/station_motion/motion-check.cjs
+node tools/station_motion/bake.cjs
+godot --headless --import
+godot --headless --script res://tests/station_motion_test.gd
+godot --headless --script res://tests/station_traffic_test.gd
+godot --headless --script res://tests/resident_routes_test.gd
+```
+
+The bake writes 60 PNG sheets under `art/station_motion/` and the generated lookup table `scripts/station_motion_data.gd`. To compare a candidate against the current game, pass an output directory and an optional manifest path as arguments to `bake.cjs`. Direct edits to the baked PNGs or lookup table will be replaced on the next bake.
+
+## Atlas layout
+
+Coordinates are zero-based. Each sheet has 24 columns. Directions 0–3 are front, back, left and right, matching the game. Rows 0–3 contain one walk cycle per direction. Stu’s additional rows 4–7 carry luggage. Unused cells to the right are empty.
+
+In the generated lookup, `cells` counts the drawn samples per step and `step` gives the distance in world pixels per step. Both arrays use vertical then horizontal order. Each cycle shows the four contact and passing poses at quarters of the drawn cycle. Adults cover 32 pixels in one cycle, matching the player. Kit, Nub, Pip and the Arachnay cover 24 pixels. A turn keeps the current beat. Everyone walks at 48 pixels per second.
+
+At a shared exit, residents finish their previous activity until they can walk through with space between them. A short pause at a merge uses a standing pose and advances no walk frames. The player can still walk through an aisle.
+
+For other actions the row is `first + 2 × action_index + seated`. The column is `6 × direction + pose`. The standing foot reference is (12, 36). A seated drawing registers (12, 4 + hip) against the actual chair slot. Breathing and blinking reuse the six idle poses in a timed sequence.
+
+The regular daily drawing hands control back for scripted scenes, sleeping, festival choreography, dedicated reactions and special events. The separate hologram and the player keep their own art.
+

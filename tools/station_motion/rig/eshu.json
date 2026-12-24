@@ -1,0 +1,1492 @@
+{
+ "id": "eshu",
+ "actor": "eshu",
+ "walk": "art/npc_tally.png",
+ "who": "Eshu",
+ "role": "Courier and bounty pilot",
+ "look": "Everyday",
+ "family": "arachnay",
+ "acts": [
+  "mail",
+  "eat",
+  "rest",
+  "sleep"
+ ],
+ "ink": {
+  "1": "210f27",
+  "2": "491531",
+  "3": "fffbd9",
+  "4": "ffbb32",
+  "k": "291534",
+  "d": "451745",
+  "m": "70265a",
+  "l": "a9447d",
+  "h": "da6d9c",
+  "r": "ba4b8e",
+  "R": "58184d",
+  "t": "a1326b",
+  "s": "b23469",
+  "f": "e37296",
+  "w": "ffe198",
+  "e": "ed7b27",
+  "i": "541933",
+  "n": "762756",
+  "p": "491937",
+  "L": "f88b26",
+  "j": "5e173e",
+  "o": "8b1f47",
+  "u": "be3851",
+  "g": "f5982e",
+  "y": "ffd958",
+  "b": "2b1525",
+  "a": "6c3024",
+  "z": "b6532e",
+  "A": "221935",
+  "B": "72224f",
+  "C": "9b336b",
+  "v": "e2863b",
+  "c": "af8973",
+  "W": "fff5ce",
+  "V": "41374b",
+  "q": "efc660",
+  "x": "91a1b5",
+  "X": "dae6e6",
+  "H": "ffc643",
+  "M": "bf4427",
+  "D": "6e2431"
+ },
+ "keys": [
+  [
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmkdk..kdlmk",
+     ".klk.km..kmk.lk",
+     ".kmk.km..kmk.km",
+     "..kk.kk..kk..kk",
+     "...k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     16,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     19,
+     "..........q",
+     ".........q",
+     "........q",
+     "....MLLq",
+     "....LLH",
+     "....MMML"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ],
+    "Cap": [
+     2,
+     "......kkkk",
+     "....kkLHHHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLLMMk",
+     ".kLLLMMMygMMMDk",
+     ".kMMMMDgHyDMMMk",
+     ".kDDDDDDDDDDDDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..km..mk..kmk",
+     "kk...kk..kk..kk",
+     ".....k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     17,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     20,
+     "..........q",
+     ".........q",
+     "........q",
+     "....MLLq",
+     "....LLH",
+     "....MMML"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..khlk....klmk",
+     "..klmk....kmmk",
+     "...kmlk...kldk",
+     "....kltk..kmdk",
+     ".....knk...kk",
+     "......k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ],
+    "Cap": [
+     3,
+     "......kkkk",
+     "....kkLHHHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLLMMk",
+     ".kLLLMMMygMMMDk",
+     ".kMMMMDgHyDMMMk",
+     ".kDDDDDDDDDDDDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmlkk..kkmk",
+     ".klk.km..km.klk",
+     ".km..kmk.km.kmk",
+     ".kk..kk..kk.kk",
+     ".....k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     16,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     19,
+     "..........q",
+     ".........q",
+     "........q",
+     "....MLLq",
+     "....LLH",
+     "....MMML"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ],
+    "Cap": [
+     2,
+     "......kkkk",
+     "....kkLHHHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLLMMk",
+     ".kLLLMMMygMMMDk",
+     ".kMMMMDgHyDMMMk",
+     ".kDDDDDDDDDDDDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..mk..km..kmk",
+     ".kk..kk..kk...kk",
+     ".k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     17,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     20,
+     "..........q",
+     ".........q",
+     "........q",
+     "....MLLq",
+     "....LLH",
+     "....MMML"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..kmlk....klhk",
+     "..kmmk....kmlk",
+     "..kdlk...klmk",
+     "..kdmk..ktlk",
+     "...kk...knk",
+     ".........k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ],
+    "Cap": [
+     3,
+     "......kkkk",
+     "....kkLHHHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLLMMk",
+     ".kLLLMMMygMMMDk",
+     ".kMMMMDgHyDMMMk",
+     ".kDDDDDDDDDDDDk"
+    ]
+   }
+  ],
+  [
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmkdk..kdlmk",
+     ".klk.km..kmk.lk",
+     ".kmk.km..kmk.km",
+     "..kk.kk..kk..kk",
+     "...k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     16,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     19,
+     ".....q",
+     "......q",
+     ".......q",
+     "........qLLM",
+     ".........HLL",
+     "........LMMM"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ],
+    "Cap": [
+     2,
+     "......kkkk",
+     "....kkLHLHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLMLMk",
+     ".kLLLLMMMLLLMMk",
+     ".kMMMMDMMMDMMMk",
+     "..kDDDDDDDDDDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..km..mk..kmk",
+     "kk...kk..kk..kk",
+     ".....k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     17,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     20,
+     ".....q",
+     "......q",
+     ".......q",
+     "........qLLM",
+     ".........HLL",
+     "........LMMM"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..khlk....klmk",
+     "..klmk....kmmk",
+     "...kmlk...kldk",
+     "....kltk..kmdk",
+     ".....knk...kk",
+     "......k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ],
+    "Cap": [
+     3,
+     "......kkkk",
+     "....kkLHLHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLMLMk",
+     ".kLLLLMMMLLLMMk",
+     ".kMMMMDMMMDMMMk",
+     "..kDDDDDDDDDDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmlkk..kkmk",
+     ".klk.km..km.klk",
+     ".km..kmk.km.kmk",
+     ".kk..kk..kk.kk",
+     ".....k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     16,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     19,
+     ".....q",
+     "......q",
+     ".......q",
+     "........qLLM",
+     ".........HLL",
+     "........LMMM"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ],
+    "Cap": [
+     2,
+     "......kkkk",
+     "....kkLHLHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLMLMk",
+     ".kLLLLMMMLLLMMk",
+     ".kMMMMDMMMDMMMk",
+     "..kDDDDDDDDDDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..mk..km..kmk",
+     ".kk..kk..kk...kk",
+     ".k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Capelet": [
+     17,
+     "....jjuuuujj",
+     "....uuqjjquu",
+     "....jjvyyvjj",
+     ".....qjvvjq",
+     ".....j....j"
+    ],
+    "Dispatch bag": [
+     20,
+     ".....q",
+     "......q",
+     ".......q",
+     "........qLLM",
+     ".........HLL",
+     "........LMMM"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..kmlk....klhk",
+     "..kmmk....kmlk",
+     "..kdlk...klmk",
+     "..kdmk..ktlk",
+     "...kk...knk",
+     ".........k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ],
+    "Cap": [
+     3,
+     "......kkkk",
+     "....kkLHLHkk",
+     "...kHHHLLLLLk",
+     "..kLLLHLLLMLMk",
+     ".kLLLLMMMLLLMMk",
+     ".kMMMMDMMMDMMMk",
+     "..kDDDDDDDDDDk"
+    ]
+   }
+  ],
+  [
+   {
+    "Walking legs": [
+     25,
+     "....kkkkkkkkk",
+     "...klkkkdk.klk",
+     "..kklk..kdk.kmk",
+     ".km.kk..kdk.kmk",
+     ".kk.kk..kk...kk",
+     "..k..........k"
+    ],
+    "Rear arms": [
+     14,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Capelet": [
+     16,
+     "......jjjuu",
+     ".....juvquo",
+     ".....vquujj",
+     "......jjvq"
+    ],
+    "Dispatch bag": [
+     20,
+     "........q",
+     ".........q",
+     "..........qM",
+     ".........MLLM",
+     ".........MHHL",
+     ".........MLMM"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......klhk",
+     "......klmk",
+     "......kmlk",
+     ".....klmk",
+     ".....kmmk",
+     "......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ],
+    "Cap": [
+     2,
+     ".....kkkk",
+     "...kkLLHHkk",
+     "..kMMLLLHLHkk",
+     ".kLgMMMLLLLHLk",
+     "kgyyHggDMMMLLLk",
+     "kkkDDDDkkkDMMMk",
+     "...........kkDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "...kmkk..kkmkk",
+     "..kmklk.kdk.klk",
+     ".klk.kmkkdk..kmk",
+     ".kk..kk..kk...kk",
+     "......k.......k"
+    ],
+    "Rear arms": [
+     15,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Capelet": [
+     17,
+     "......jjjuu",
+     ".....juvquo",
+     ".....vquujj",
+     "......jjvq"
+    ],
+    "Dispatch bag": [
+     21,
+     "........q",
+     ".........q",
+     "..........qM",
+     ".........MLLM",
+     ".........MHHL",
+     ".........MLMM"
+    ],
+    "Front arms": [
+     18,
+     "........kk",
+     ".......kmhk",
+     ".......kmllk",
+     "........kmlmk",
+     ".........kmlk",
+     "..........kmmk",
+     "...........kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ],
+    "Cap": [
+     3,
+     ".....kkkk",
+     "...kkLLHHkk",
+     "..kMMLLLHLHkk",
+     ".kLgMMMLLLLHLk",
+     "kgyyHggDMMMLLLk",
+     "kkkDDDDkkkDMMMk",
+     "...........kkDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     ".....kkkkkkkk",
+     "...klmk.kdkklk",
+     "..kkkmk.kdk.kmk",
+     ".klk.mk.kmk..kk",
+     "..kk.kk..kk..kk",
+     "...k......k"
+    ],
+    "Rear arms": [
+     14,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Capelet": [
+     16,
+     "......jjjuu",
+     ".....juvquo",
+     ".....vquujj",
+     "......jjvq"
+    ],
+    "Dispatch bag": [
+     20,
+     "........q",
+     ".........q",
+     "..........qM",
+     ".........MLLM",
+     ".........MHHL",
+     ".........MLMM"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......klhk",
+     "......klmk",
+     "......kmlk",
+     ".....klmk",
+     ".....kmmk",
+     "......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ],
+    "Cap": [
+     2,
+     ".....kkkk",
+     "...kkLLHHkk",
+     "..kMMLLLHLHkk",
+     ".kLgMMMLLLLHLk",
+     "kgyyHggDMMMLLLk",
+     "kkkDDDDkkkDMMMk",
+     "...........kkDk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "...kmkk..kkmkk",
+     "..klkkk..kmkklk",
+     ".kmk.kk..mk..kmk",
+     ".kk..kk..kk...kk",
+     ".k........k"
+    ],
+    "Rear arms": [
+     15,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Capelet": [
+     17,
+     "......jjjuu",
+     ".....juvquo",
+     ".....vquujj",
+     "......jjvq"
+    ],
+    "Dispatch bag": [
+     21,
+     "........q",
+     ".........q",
+     "..........qM",
+     ".........MLLM",
+     ".........MHHL",
+     ".........MLMM"
+    ],
+    "Front arms": [
+     18,
+     "........kk",
+     "......kllk",
+     "......kmlk",
+     ".....klmk",
+     "...kmmmk",
+     "..kmlk",
+     "...kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ],
+    "Cap": [
+     3,
+     ".....kkkk",
+     "...kkLLHHkk",
+     "..kMMLLLHLHkk",
+     ".kLgMMMLLLLHLk",
+     "kgyyHggDMMMLLLk",
+     "kkkDDDDkkkDMMMk",
+     "...........kkDk"
+    ]
+   }
+  ],
+  [
+   {
+    "Walking legs": [
+     25,
+     "...kkkkkkkkk",
+     "..klk.kdkkklk",
+     ".kmk.kdk..klkk",
+     ".kmk.kdk..kk.mk",
+     ".kk...kk..kk.kk",
+     "..k..........k"
+    ],
+    "Rear arms": [
+     14,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Capelet": [
+     16,
+     ".....uujjj",
+     ".....ouqvuj",
+     ".....jjuuqv",
+     "......qvjj"
+    ],
+    "Dispatch bag": [
+     20,
+     ".......q",
+     "......q",
+     "....Mq",
+     "...MLLM",
+     "...LHHM",
+     "...MMLM"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......khlk",
+     "......kmlk",
+     "......klmk",
+     ".......kmlk",
+     ".......kmmk",
+     "........kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ],
+    "Cap": [
+     2,
+     ".......kkkk",
+     ".....kkHHLLkk",
+     "...kkHLHLLLMMk",
+     "..kLHLLLLMMMgLk",
+     ".kLLLMMMDggHyygk",
+     ".kMMMDkkkDDDDkkk",
+     ".kDkk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kkmkk..kkmk",
+     ".klk.kdk.klkmk",
+     "kmk..kdkkmk.klk",
+     "kk...kk..kk..kk",
+     ".k.......k"
+    ],
+    "Rear arms": [
+     15,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Capelet": [
+     17,
+     ".....uujjj",
+     ".....ouqvuj",
+     ".....jjuuqv",
+     "......qvjj"
+    ],
+    "Dispatch bag": [
+     21,
+     ".......q",
+     "......q",
+     "....Mq",
+     "...MLLM",
+     "...LHHM",
+     "...MMLM"
+    ],
+    "Front arms": [
+     18,
+     "......kk",
+     ".....khmk",
+     "....kllmk",
+     "...kmlmk",
+     "...klmk",
+     "..kmmk",
+     "...kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ],
+    "Cap": [
+     3,
+     ".......kkkk",
+     ".....kkHHLLkk",
+     "...kkHLHLLLMMk",
+     "..kLHLLLLMMMgLk",
+     ".kLLLMMMDggHyygk",
+     ".kMMMDkkkDDDDkkk",
+     ".kDkk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     "...kkkkkkkk",
+     "..klkkdk.kmlk",
+     ".kmk.kdk.kmkkk",
+     ".kk..kmk.km.klk",
+     ".kk..kk..kk.kk",
+     ".....k......k"
+    ],
+    "Rear arms": [
+     14,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Capelet": [
+     16,
+     ".....uujjj",
+     ".....ouqvuj",
+     ".....jjuuqv",
+     "......qvjj"
+    ],
+    "Dispatch bag": [
+     20,
+     ".......q",
+     "......q",
+     "....Mq",
+     "...MLLM",
+     "...LHHM",
+     "...MMLM"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......khlk",
+     "......kmlk",
+     "......klmk",
+     ".......kmlk",
+     ".......kmmk",
+     "........kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ],
+    "Cap": [
+     2,
+     ".......kkkk",
+     ".....kkHHLLkk",
+     "...kkHLHLLLMMk",
+     "..kLHLLLLMMMgLk",
+     ".kLLLMMMDggHyygk",
+     ".kMMMDkkkDDDDkkk",
+     ".kDkk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kkmkk..kkmk",
+     ".klkkmk..kkklk",
+     "kmk..km..kk.kmk",
+     "kk...kk..kk..kk",
+     ".....k........k"
+    ],
+    "Rear arms": [
+     15,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Capelet": [
+     17,
+     ".....uujjj",
+     ".....ouqvuj",
+     ".....jjuuqv",
+     "......qvjj"
+    ],
+    "Dispatch bag": [
+     21,
+     ".......q",
+     "......q",
+     "....Mq",
+     "...MLLM",
+     "...LHHM",
+     "...MMLM"
+    ],
+    "Front arms": [
+     18,
+     "......kk",
+     "......kllk",
+     "......klmk",
+     ".......kmlk",
+     "........kmmmk",
+     "..........klmk",
+     "...........kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ],
+    "Cap": [
+     3,
+     ".......kkkk",
+     ".....kkHHLLkk",
+     "...kkHLHLLLMMk",
+     "..kLHLLLLMMMgLk",
+     ".kLLLMMMDggHyygk",
+     ".kMMMDkkkDDDDkkk",
+     ".kDkk"
+    ]
+   }
+  ]
+ ]
+}

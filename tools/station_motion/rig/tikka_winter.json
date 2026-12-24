@@ -1,0 +1,1211 @@
+{
+ "id": "tikka_winter",
+ "actor": "tikka",
+ "walk": "art/npc_tikka_winter.png",
+ "who": "Tikka",
+ "role": "Chief engineer",
+ "look": "Winter",
+ "family": "arachnay",
+ "acts": [
+  "console",
+  "eat",
+  "tinker",
+  "rest",
+  "sleep",
+  "dance"
+ ],
+ "ink": {
+  "1": "27102a",
+  "2": "4a1533",
+  "3": "fffbd9",
+  "4": "ffbd3d",
+  "k": "261333",
+  "d": "451638",
+  "m": "7e285f",
+  "l": "b33e81",
+  "h": "ff82aa",
+  "r": "cf5390",
+  "R": "651d50",
+  "t": "a1326b",
+  "s": "dc5185",
+  "f": "ffafaa",
+  "w": "ffe198",
+  "e": "ed7b27",
+  "i": "541933",
+  "n": "762756",
+  "p": "491937",
+  "L": "e5e8ff",
+  "j": "3b1433",
+  "o": "81233f",
+  "u": "bc3156",
+  "g": "f5982e",
+  "y": "ffd958",
+  "b": "2b1525",
+  "a": "6c3024",
+  "z": "b6532e",
+  "A": "221935",
+  "B": "72224f",
+  "C": "9b336b",
+  "v": "a34727",
+  "c": "db722e",
+  "W": "ffc763",
+  "V": "41374b",
+  "q": "69306c",
+  "x": "91a1b5",
+  "X": "dae6e6"
+ },
+ "keys": [
+  [
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmkdk..kdlmk",
+     ".klk.km..kmk.lk",
+     ".kmk.km..kmk.km",
+     "..kk.kk..kk..kk",
+     "...k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     16,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..km..mk..kmk",
+     "kk...kk..kk..kk",
+     ".....k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     17,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..khlk....klmk",
+     "..klmk....kmmk",
+     "...kmlk...kldk",
+     "....kltk..kmdk",
+     ".....knk...kk",
+     "......k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmlkk..kkmk",
+     ".klk.km..km.klk",
+     ".km..kmk.km.kmk",
+     ".kk..kk..kk.kk",
+     ".....k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     16,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..mk..km..kmk",
+     ".kk..kk..kk...kk",
+     ".k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjouuuuojk",
+     "..kkkgolloogkk",
+     "..kmooyggyoomk",
+     "..kmjoooooojmk",
+     "...kjouuuuojk",
+     "...kjoooooojk",
+     "...kjoooooojk",
+     "...kmoojjoomk",
+     "...kmllmmllmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     17,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..kmlk....klhk",
+     "..kmmk....kmlk",
+     "..kdlk...klmk",
+     "..kdmk..ktlk",
+     "...kk...knk",
+     ".........k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhllyllmlk",
+     "..khlglymylglk",
+     ".kllmmmlylmlmmk",
+     ".kmlmmllllmlmmk",
+     ".kmmkkdlldkkmmk",
+     ".kml31elle13lmk",
+     ".kmm424mm424mmk",
+     "..kmmmlmmlmmmk",
+     "...kdglsslgdk",
+     "....kkfssfkk",
+     ".....klddlk"
+    ]
+   }
+  ],
+  [
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmkdk..kdlmk",
+     ".klk.km..kmk.lk",
+     ".kmk.km..kmk.km",
+     "..kk.kk..kk..kk",
+     "...k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     16,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..km..mk..kmk",
+     "kk...kk..kk..kk",
+     ".....k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     17,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..khlk....klmk",
+     "..klmk....kmmk",
+     "...kmlk...kldk",
+     "....kltk..kmdk",
+     ".....knk...kk",
+     "......k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     "...kkk....kkk",
+     "..kmlkk..kkmk",
+     ".klk.km..km.klk",
+     ".km..kmk.km.kmk",
+     ".kk..kk..kk.kk",
+     ".....k......k"
+    ],
+    "Rear arms": [
+     14,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     15,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     16,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     17,
+     "...kk......kk",
+     "..kslmk..kmlsk",
+     "..kmmk....kmmk",
+     "..kdlk....kldk",
+     "..kmmk....kmmk",
+     "...kdk....kdk",
+     "...kk......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kmkkk..kkkmk",
+     ".klk.km..km.klk",
+     "kmk..mk..km..kmk",
+     ".kk..kk..kk...kk",
+     ".k........k"
+    ],
+    "Rear arms": [
+     15,
+     "..kk........kk",
+     ".khmk......kmhk",
+     "klmkk......kkmlk",
+     "kmk..........kmk",
+     "kmk..........kmk",
+     ".kk..........kk",
+     ".kk..........kk"
+    ],
+    "Thorax": [
+     16,
+     "....kkkkkkkk",
+     "...kjoooooojk",
+     "..kmqgoooogqmk",
+     "..kmjoouuoojmk",
+     "..kmjoooooojmk",
+     "...kjjoooojjk",
+     "...kmmlrrlmmk",
+     "..kmlhrllrllmk",
+     "..kmlmlmmdmlmk",
+     "...kmmdddmmmk",
+     "....kdmmmmdk",
+     ".....kkddkk"
+    ],
+    "Padded collar": [
+     17,
+     "...vgWWgggggv",
+     "...gWggWWggWg",
+     "...vggggggggv",
+     ".....vvvvgg",
+     "........gWg",
+     ".........gg"
+    ],
+    "Front arms": [
+     18,
+     "...kk......kk",
+     "..kmlk....klhk",
+     "..kmmk....kmlk",
+     "..kdlk...klmk",
+     "..kdmk..ktlk",
+     "...kk...knk",
+     ".........k"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllllkk",
+     "...klhhlllrlk",
+     "..klhhlrrhhllk",
+     "..khlmmlrrlmlk",
+     ".kllmmlmlllmlmk",
+     ".kmmmlmlmlmlmmk",
+     ".kmmlmlmmmmlmmk",
+     ".kmmlmmRmmmlmmk",
+     ".kmmdmRmmmdmdmk",
+     "..kdmdmmdmdmdk",
+     "...kdRdddRddk",
+     "....kkddddkk",
+     ".....kddddk"
+    ]
+   }
+  ],
+  [
+   {
+    "Walking legs": [
+     25,
+     "....kkkkkkkkk",
+     "...klkkkdk.klk",
+     "..kklk..kdk.kmk",
+     ".km.kk..kdk.kmk",
+     ".kk.kk..kk...kk",
+     "..k..........k"
+    ],
+    "Rear arms": [
+     14,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Padded collar": [
+     16,
+     "....vvggWWgv",
+     "....vgWgWgWg",
+     "....vggggggv",
+     ".....gggvv",
+     ".....vg",
+     ".....vg"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......klhk",
+     "......klmk",
+     "......kmlk",
+     ".....klmk",
+     ".....kmmk",
+     "......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "...kmkk..kkmkk",
+     "..kmklk.kdk.klk",
+     ".klk.kmkkdk..kmk",
+     ".kk..kk..kk...kk",
+     "......k.......k"
+    ],
+    "Rear arms": [
+     15,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Padded collar": [
+     17,
+     "....vvggWWgv",
+     "....vgWgWgWg",
+     "....vggggggv",
+     ".....gggvv",
+     ".....vg",
+     ".....vg"
+    ],
+    "Front arms": [
+     18,
+     "........kk",
+     ".......kmhk",
+     ".......kmllk",
+     "........kmlmk",
+     ".........kmlk",
+     "..........kmmk",
+     "...........kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     ".....kkkkkkkk",
+     "...klmk.kdkklk",
+     "..kkkmk.kdk.kmk",
+     ".klk.mk.kmk..kk",
+     "..kk.kk..kk..kk",
+     "...k......k"
+    ],
+    "Rear arms": [
+     14,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Padded collar": [
+     16,
+     "....vvggWWgv",
+     "....vgWgWgWg",
+     "....vggggggv",
+     ".....gggvv",
+     ".....vg",
+     ".....vg"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......klhk",
+     "......klmk",
+     "......kmlk",
+     ".....klmk",
+     ".....kmmk",
+     "......kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "...kmkk..kkmkk",
+     "..klkkk..kmkklk",
+     ".kmk.kk..mk..kmk",
+     ".kk..kk..kk...kk",
+     ".k........k"
+    ],
+    "Rear arms": [
+     15,
+     "....kk.....kk",
+     "....kmk...kmhk",
+     "...kmkk...kkmlk",
+     "..kmk.......kmk",
+     "..kkk.......kmk",
+     "..kmk.......kk",
+     "...kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     "......kkkkk",
+     ".....kmomqjk",
+     ".....koogoomk",
+     ".....kojouujk",
+     ".....kuujoojk",
+     ".....kookomlmk",
+     ".....kooomlrlmk",
+     ".....kjomdmmllk",
+     ".....kmddmmmlmk",
+     "....kdmmmmdmmmk",
+     "....kmmddddddk",
+     ".....kkkkkkkk"
+    ],
+    "Padded collar": [
+     17,
+     "....vvggWWgv",
+     "....vgWgWgWg",
+     "....vggggggv",
+     ".....gggvv",
+     ".....vg",
+     ".....vg"
+    ],
+    "Front arms": [
+     18,
+     "........kk",
+     "......kllk",
+     "......kmlk",
+     ".....klmk",
+     "...kmmmk",
+     "..kmlk",
+     "...kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kkllrlkk",
+     "...klllllhhlk",
+     "...kygrllmlhlk",
+     "..klllmlmllhllk",
+     ".kmlmyllmllrlmk",
+     ".klmmmmllmmmlmk",
+     ".kldkkmmmlmmmmk",
+     ".kle13mllmdmmmk",
+     ".kl424mmlmmdmk",
+     "..kmlmmlmmddk",
+     "..ksmsgmmddk",
+     "..ksfsfkddk",
+     "...kdldkdk"
+    ]
+   }
+  ],
+  [
+   {
+    "Walking legs": [
+     25,
+     "...kkkkkkkkk",
+     "..klk.kdkkklk",
+     ".kmk.kdk..klkk",
+     ".kmk.kdk..kk.mk",
+     ".kk...kk..kk.kk",
+     "..k..........k"
+    ],
+    "Rear arms": [
+     14,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Padded collar": [
+     16,
+     "....vgWWggvv",
+     "....gWgWgWgv",
+     "....vggggggv",
+     "......vvggg",
+     ".........gv",
+     ".........gv"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......khlk",
+     "......kmlk",
+     "......klmk",
+     ".......kmlk",
+     ".......kmmk",
+     "........kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kkmkk..kkmk",
+     ".klk.kdk.klkmk",
+     "kmk..kdkkmk.klk",
+     "kk...kk..kk..kk",
+     ".k.......k"
+    ],
+    "Rear arms": [
+     15,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Padded collar": [
+     17,
+     "....vgWWggvv",
+     "....gWgWgWgv",
+     "....vggggggv",
+     "......vvggg",
+     ".........gv",
+     ".........gv"
+    ],
+    "Front arms": [
+     18,
+     "......kk",
+     ".....khmk",
+     "....kllmk",
+     "...kmlmk",
+     "...klmk",
+     "..kmmk",
+     "...kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ]
+   },
+   {
+    "Walking legs": [
+     25,
+     "...kkkkkkkk",
+     "..klkkdk.kmlk",
+     ".kmk.kdk.kmkkk",
+     ".kk..kmk.km.klk",
+     ".kk..kk..kk.kk",
+     ".....k......k"
+    ],
+    "Rear arms": [
+     14,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     15,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Padded collar": [
+     16,
+     "....vgWWggvv",
+     "....gWgWgWgv",
+     "....vggggggv",
+     "......vvggg",
+     ".........gv",
+     ".........gv"
+    ],
+    "Front arms": [
+     17,
+     ".......kk",
+     "......khlk",
+     "......kmlk",
+     "......klmk",
+     ".......kmlk",
+     ".......kmmk",
+     "........kk"
+    ],
+    "Head": [
+     3,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ]
+   },
+   {
+    "Walking legs": [
+     26,
+     "..kkmkk..kkmk",
+     ".klkkmk..kkklk",
+     "kmk..km..kk.kmk",
+     "kk...kk..kk..kk",
+     ".....k........k"
+    ],
+    "Rear arms": [
+     15,
+     "...kk.....kk",
+     "..khmk...kmk",
+     ".klmkk...kkmk",
+     ".kmk.......kmk",
+     ".kmk.......kkk",
+     "..kk.......kmk",
+     "..kk.......kk"
+    ],
+    "Thorax": [
+     16,
+     ".....kkkkk",
+     "....kjqmomk",
+     "...kmoogook",
+     "...kjuuojok",
+     "...kjoojuuk",
+     "..kmlmokook",
+     ".kmlrlmoook",
+     ".kllmmdmojk",
+     ".kmlmmmddmk",
+     ".kmmmdmmmmdk",
+     "..kddddddmmk",
+     "...kkkkkkkk"
+    ],
+    "Padded collar": [
+     17,
+     "....vgWWggvv",
+     "....gWgWgWgv",
+     "....vggggggv",
+     "......vvggg",
+     ".........gv",
+     ".........gv"
+    ],
+    "Front arms": [
+     18,
+     "......kk",
+     "......kllk",
+     "......klmk",
+     ".......kmlk",
+     "........kmmmk",
+     "..........klmk",
+     "...........kk"
+    ],
+    "Head": [
+     4,
+     "......kkkk",
+     "....kklrllkk",
+     "...klhhlllllk",
+     "..klhlmllrgyk",
+     ".kllhllmlmlllk",
+     ".kmlrllmllymlmk",
+     ".kmlmmmllmmmmlk",
+     ".kmmmmlmmmkkdlk",
+     ".kmmmdmllm31elk",
+     "..kmdmmlmm424lk",
+     "...kddmmlmmlmk",
+     "....kddmmgsmsk",
+     ".....kddkfsfsk",
+     "......kdkdldk"
+    ]
+   }
+  ]
+ ]
+}

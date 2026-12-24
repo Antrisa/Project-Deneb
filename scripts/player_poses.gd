@@ -30,7 +30,7 @@ const HEAD := [
 	[Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, 1)], # follow
 	[Vector2i(0, 2), Vector2i(0, 2), Vector2i(1, 2)], # reach
 	[Vector2i(0, -1), Vector2i(0, -1), Vector2i(0, -1)], # show_item
-	[Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 0)], # brace
+	[Vector2i(1, 1), Vector2i(0, 0), Vector2i(0, 0)], # brace, cheek clear of the emitter
 	[Vector2i(-1, 1), Vector2i(0, 1), Vector2i(-1, 1)], # recoil
 	[Vector2i(0, 1), Vector2i(0, 0), Vector2i(1, 1)], # recover
 	[Vector2i(0, 0), Vector2i(0, 0), Vector2i(0, 0)], # gather the can
@@ -49,8 +49,8 @@ const PALM := [
 	[Vector2i(19, 30), Vector2i(4, 26), Vector2i(21, 29)], # follow
 	[Vector2i(14, 36), Vector2i(13, 31), Vector2i(20, 35)], # reach
 	[Vector2i(17, 11), Vector2i(17, 11), Vector2i(17, 11)], # show_item
-	[Vector2i(14, 29), Vector2i(12, 23), Vector2i(20, 28)], # brace
-	[Vector2i(13, 28), Vector2i(12, 26), Vector2i(18, 27)], # recoil
+	[Vector2i(14, 29), Vector2i(12, 23), Vector2i(22, 30)], # brace
+	[Vector2i(13, 28), Vector2i(12, 26), Vector2i(20, 29)], # recoil
 	[Vector2i(13, 30), Vector2i(12, 26), Vector2i(16, 30)], # recover
 	[Vector2i(17, 30), Vector2i(6, 26), Vector2i(18, 26)], # gather the can
 	[Vector2i(17, 28), Vector2i(5, 23), Vector2i(19, 23)], # raise the can

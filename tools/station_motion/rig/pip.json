@@ -1,0 +1,806 @@
+{
+ "id": "pip",
+ "actor": "pip",
+ "walk": "art/npc_pip.png",
+ "who": "Pip",
+ "role": "Maren and Owen's grandson",
+ "look": "Everyday",
+ "family": "human",
+ "acts": [
+  "study",
+  "play",
+  "wave",
+  "hologame",
+  "eat",
+  "rest",
+  "sleep"
+ ],
+ "ink": {
+  "k": "32172d",
+  "d": "722134",
+  "m": "bf4022",
+  "l": "f7792e",
+  "h": "ffd15c",
+  "r": "d5353a",
+  "R": "87234c",
+  "t": "d7625b",
+  "s": "ffae91",
+  "f": "ffe6c3",
+  "w": "ffffff",
+  "e": "542e1e",
+  "i": "20131d",
+  "n": "8c3b5f",
+  "p": "ff6846",
+  "L": "e7ebff",
+  "j": "52213a",
+  "o": "a85a33",
+  "u": "d88a43",
+  "g": "ffa63e",
+  "y": "ffe589",
+  "b": "3b2232",
+  "a": "71312f",
+  "z": "b6532e",
+  "A": "2c2442",
+  "B": "48506a",
+  "C": "717a91",
+  "v": "685465",
+  "c": "af8973",
+  "W": "e8c38f",
+  "V": "41374b",
+  "q": "8e1935"
+ },
+ "keys": [
+  [
+   {
+    "Shorts and shoes": [
+     25,
+     "....kCBBBBAk",
+     "....kBBkkBBk",
+     "....nsfknsfk",
+     "....nsn..nsn",
+     "...krpk..kprk",
+     "...kkkk..kkkk"
+    ],
+    "Pack and tee": [
+     19,
+     "....kkkttkkk",
+     "...kaorrrroak",
+     "...kgorgryogk",
+     "...karryyyrak",
+     "...kaqggyrqak",
+     "....kqqrrqqk",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     20,
+     "...kk......kk",
+     "..kprj....jrpk",
+     "..krqj....jqrk",
+     "..ntsn....nstn",
+     "..nfsn....nsfn",
+     "...np......pn"
+    ],
+    "Buckles": [
+     21,
+     ".....g....g"
+    ],
+    "Head": [
+     8,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmdmmdmmlk",
+     ".kdmmdtdmnndmdk",
+     "..ddnkksskkndk",
+     ".nstdLissiLdtsn",
+     ".nfsfweffewfsfn",
+     "..nssfsffsfssn",
+     "...nssffffssn",
+     "....knttttnk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kABBBBCk",
+     "....nsn.kBBk",
+     "....krk.nsfk",
+     "....kkk.kprrk",
+     "........kkkkk"
+    ],
+    "Pack and tee": [
+     20,
+     "....kkkttkkk",
+     "...kaorrrroak",
+     "...kgorgryogk",
+     "...karryyyrak",
+     "...kaqggyrqak",
+     "....kqqrrqqk",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     21,
+     "...kk......kk",
+     "...kprj...jrrk",
+     "...krqsj..jqqk",
+     "...ntsfn..jstn",
+     "....nsfn..nfn",
+     ".....pp....p"
+    ],
+    "Buckles": [
+     22,
+     ".....g....g"
+    ],
+    "Head": [
+     9,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmdmmdmmlk",
+     ".kdmmdtdmnndmdk",
+     "..ddnkksskkndk",
+     ".nstdLissiLdtsn",
+     ".nfsfweffewfsfn",
+     "..nssfsffsfssn",
+     "...nssffffssn",
+     "....knttttnk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     25,
+     "....kCBBBBAk",
+     "....kBBkkBBk",
+     "....nsfknsfk",
+     "....nsn..nsn",
+     "...krpk..kprk",
+     "...kkkk..kkkk"
+    ],
+    "Pack and tee": [
+     19,
+     "....kkkttkkk",
+     "...kaorrrroak",
+     "...kgorgryogk",
+     "...karryyyrak",
+     "...kaqggyrqak",
+     "....kqqrrqqk",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     20,
+     "...kk......kk",
+     "..kprj....jrpk",
+     "..krqj....jqrk",
+     "..ntsn....nstn",
+     "..nfsn....nsfn",
+     "...np......pn"
+    ],
+    "Buckles": [
+     21,
+     ".....g....g"
+    ],
+    "Head": [
+     8,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmdmmdmmlk",
+     ".kdmmdtdmnndmdk",
+     "..ddnkksskkndk",
+     ".nstdLissiLdtsn",
+     ".nfsfweffewfsfn",
+     "..nssfsffsfssn",
+     "...nssffffssn",
+     "....knttttnk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kCBBBBAk",
+     "....kBBk.nsn",
+     "....kfsn.krk",
+     "...krrpk.kkk",
+     "...kkkkk"
+    ],
+    "Pack and tee": [
+     20,
+     "....kkkttkkk",
+     "...kaorrrroak",
+     "...kgorgryogk",
+     "...karryyyrak",
+     "...kaqggyrqak",
+     "....kqqrrqqk",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     21,
+     "...kk......kk",
+     "..krrj...jrpk",
+     "..kqqj..jsqrk",
+     "..ntsj..nfstn",
+     "...nfn..nfsn",
+     "....p....pp"
+    ],
+    "Buckles": [
+     22,
+     ".....g....g"
+    ],
+    "Head": [
+     9,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmdmmdmmlk",
+     ".kdmmdtdmnndmdk",
+     "..ddnkksskkndk",
+     ".nstdLissiLdtsn",
+     ".nfsfweffewfsfn",
+     "..nssfsffsfssn",
+     "...nssffffssn",
+     "....knttttnk"
+    ]
+   }
+  ],
+  [
+   {
+    "Shorts and shoes": [
+     25,
+     "....kCBBBBAk",
+     "....kBBkkBBk",
+     "....nsfknsfk",
+     "....nsn..nsn",
+     "...krpk..kprk",
+     "...kkkk..kkkk"
+    ],
+    "Pack and tee": [
+     19,
+     ".....kkkkkk",
+     "....kouuuuok",
+     "...kououuuook",
+     "...koojojjook",
+     "...kagagoggok",
+     "...kaooooooak",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     20,
+     "...kk......kk",
+     "..kprj....jrpk",
+     "..krqj....jqrk",
+     "..ntsn....nstn",
+     "..nfsn....nsfn",
+     "...np......pn"
+    ],
+    "Head": [
+     8,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmlmlmmmlk",
+     ".kdmmdmmlmmdmdk",
+     ".kmmdmmmlmmdmk",
+     ".kdmmdmmmdmmdk",
+     ".ktsddmddmddstk",
+     "..kssddddddssk",
+     "...kkdddddkk",
+     ".....kkttkk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kABBBBCk",
+     "....nsn.kBBk",
+     "....krk.nsfk",
+     "....kkk.kprrk",
+     "........kkkkk"
+    ],
+    "Pack and tee": [
+     20,
+     ".....kkkkkk",
+     "....kouuuuok",
+     "...kououuuook",
+     "...koojojjook",
+     "...kagagoggok",
+     "...kaooooooak",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     21,
+     "...kk......kk",
+     "...kprj...jrrk",
+     "...krqsj..jqqk",
+     "...ntsfn..jstn",
+     "....nsfn..nfn",
+     ".....pp....p"
+    ],
+    "Head": [
+     9,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmlmlmmmlk",
+     ".kdmmdmmlmmdmdk",
+     ".kmmdmmmlmmdmk",
+     ".kdmmdmmmdmmdk",
+     ".ktsddmddmddstk",
+     "..kssddddddssk",
+     "...kkdddddkk",
+     ".....kkttkk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     25,
+     "....kCBBBBAk",
+     "....kBBkkBBk",
+     "....nsfknsfk",
+     "....nsn..nsn",
+     "...krpk..kprk",
+     "...kkkk..kkkk"
+    ],
+    "Pack and tee": [
+     19,
+     ".....kkkkkk",
+     "....kouuuuok",
+     "...kououuuook",
+     "...koojojjook",
+     "...kagagoggok",
+     "...kaooooooak",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     20,
+     "...kk......kk",
+     "..kprj....jrpk",
+     "..krqj....jqrk",
+     "..ntsn....nstn",
+     "..nfsn....nsfn",
+     "...np......pn"
+    ],
+    "Head": [
+     8,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmlmlmmmlk",
+     ".kdmmdmmlmmdmdk",
+     ".kmmdmmmlmmdmk",
+     ".kdmmdmmmdmmdk",
+     ".ktsddmddmddstk",
+     "..kssddddddssk",
+     "...kkdddddkk",
+     ".....kkttkk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kCBBBBAk",
+     "....kBBk.nsn",
+     "....kfsn.krk",
+     "...krrpk.kkk",
+     "...kkkkk"
+    ],
+    "Pack and tee": [
+     20,
+     ".....kkkkkk",
+     "....kouuuuok",
+     "...kououuuook",
+     "...koojojjook",
+     "...kagagoggok",
+     "...kaooooooak",
+     "....kABBBBAk"
+    ],
+    "Arms": [
+     21,
+     "...kk......kk",
+     "..krrj...jrpk",
+     "..kqqj..jsqrk",
+     "..ntsj..nfstn",
+     "...nfn..nfsn",
+     "....p....pp"
+    ],
+    "Head": [
+     9,
+     "....kk...kk",
+     "...kmlkkkmlk.kk",
+     "..kdmllhlmmkkmk",
+     ".kmlhhlllmmlmdk",
+     "kmlmlmlmlmmmlk",
+     ".kdmmdmmlmmdmdk",
+     ".kmmdmmmlmmdmk",
+     ".kdmmdmmmdmmdk",
+     ".ktsddmddmddstk",
+     "..kssddddddssk",
+     "...kkdddddkk",
+     ".....kkttkk"
+    ]
+   }
+  ],
+  [
+   {
+    "Shorts and shoes": [
+     25,
+     "....kABBBCk",
+     ".....kAABBk",
+     ".....kskfsk",
+     ".....kfkssk",
+     ".....kqrrpk",
+     ".....kkkkkk"
+    ],
+    "Pack and tee": [
+     19,
+     "....ktjk..kkk",
+     "...krrrqkkouuk",
+     "...krrqoukoook",
+     "...krggaukjjjk",
+     "...krrooakoogk",
+     "...kqqrrakaoak",
+     "...kABBBAkkkk"
+    ],
+    "Near arm": [
+     20,
+     "......krpk",
+     "......krrk",
+     "......ksqk",
+     "......kfsk",
+     "......ksk",
+     "......kkk"
+    ],
+    "Head": [
+     8,
+     "....kk...kk",
+     "...klmkkklmk",
+     ".kkkmmlhllmdkk",
+     ".kmlmmlllhhlmk",
+     ".kmlmmmdmllmlmk",
+     ".kdmtsdmdmmmdk",
+     "..kskknsdmmmmdk",
+     "..nfiLfssddmdk",
+     "..nfewfftsnddk",
+     "..nfsfsffsndk",
+     "...nsfffsndk",
+     "....ntttnnk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kCBBBAAk",
+     "....kBBkkBAk",
+     "...kfsk..ktk",
+     ".kprrk..ksrk",
+     ".kkkkk..kkk"
+    ],
+    "Far hand": [
+     21,
+     "....kk",
+     "..krrk",
+     ".kqqk",
+     ".kstk",
+     ".kfk",
+     "..kk"
+    ],
+    "Pack and tee": [
+     20,
+     "....ktjk..kkk",
+     "...krrrqkkouuk",
+     "...krrqoukoook",
+     "...krggaukjjjk",
+     "...krrooakoogk",
+     "...kqqrrakaoak",
+     "...kABBBAkkkk"
+    ],
+    "Near arm": [
+     21,
+     "......krpk",
+     "......kqrrk",
+     ".......kssqk",
+     "........ksfsk",
+     ".........kfsk",
+     "..........kk"
+    ],
+    "Head": [
+     9,
+     "....kk...kk",
+     "...klmkkklmk",
+     ".kkkmmlhllmdkk",
+     ".kmlmmlllhhlmk",
+     ".kmlmmmdmllmlmk",
+     ".kdmtsdmdmmmdk",
+     "..kskknsdmmmmdk",
+     "..nfiLfssddmdk",
+     "..nfewfftsnddk",
+     "..nfsfsffsndk",
+     "...nsfffsndk",
+     "....ntttnnk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     25,
+     "....kABBBCk",
+     ".....kAABBk",
+     ".....kskfsk",
+     ".....kfkssk",
+     ".....kqrrpk",
+     ".....kkkkkk"
+    ],
+    "Pack and tee": [
+     19,
+     "....ktjk..kkk",
+     "...krrrqkkouuk",
+     "...krrqoukoook",
+     "...krggaukjjjk",
+     "...krrooakoogk",
+     "...kqqrrakaoak",
+     "...kABBBAkkkk"
+    ],
+    "Near arm": [
+     20,
+     "......krpk",
+     "......krrk",
+     "......ksqk",
+     "......kfsk",
+     "......ksk",
+     "......kkk"
+    ],
+    "Head": [
+     8,
+     "....kk...kk",
+     "...klmkkklmk",
+     ".kkkmmlhllmdkk",
+     ".kmlmmlllhhlmk",
+     ".kmlmmmdmllmlmk",
+     ".kdmtsdmdmmmdk",
+     "..kskknsdmmmmdk",
+     "..nfiLfssddmdk",
+     "..nfewfftsnddk",
+     "..nfsfsffsndk",
+     "...nsfffsndk",
+     "....ntttnnk"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kAAABBCk",
+     "....kAAkkBCk",
+     "...kstk..kfsk",
+     "..krqqk..kprk",
+     "..kkkkk..kkk"
+    ],
+    "Pack and tee": [
+     20,
+     "....ktjk..kkk",
+     "...krrrqkkouuk",
+     "...krrqoukoook",
+     "...krggaukjjjk",
+     "...krrooakoogk",
+     "...kqqrrakaoak",
+     "...kABBBAkkkk"
+    ],
+    "Near arm": [
+     21,
+     "......krpk",
+     ".....kqrrk",
+     "...kkssqk",
+     "...kffsk",
+     "....kkk"
+    ],
+    "Head": [
+     9,
+     "....kk...kk",
+     "...klmkkklmk",
+     ".kkkmmlhllmdkk",
+     ".kmlmmlllhhlmk",
+     ".kmlmmmdmllmlmk",
+     ".kdmtsdmdmmmdk",
+     "..kskknsdmmmmdk",
+     "..nfiLfssddmdk",
+     "..nfewfftsnddk",
+     "..nfsfsffsndk",
+     "...nsfffsndk",
+     "....ntttnnk"
+    ]
+   }
+  ],
+  [
+   {
+    "Shorts and shoes": [
+     25,
+     ".....kCBBBAk",
+     ".....kBBAAk",
+     ".....ksfksk",
+     ".....ksskfk",
+     ".....kprrqk",
+     ".....kkkkkk"
+    ],
+    "Pack and tee": [
+     19,
+     "...kkk..kjtk",
+     "..kuuokkqrrrk",
+     "..koookuoqrrk",
+     "..kjjjkuaggrk",
+     "..kgookaoorrk",
+     "..kaoakarrqqk",
+     "...kkkkABBBAk"
+    ],
+    "Near arm": [
+     20,
+     "......kprk",
+     "......krrk",
+     "......kqsk",
+     "......ksfk",
+     ".......ksk",
+     ".......kkk"
+    ],
+    "Head": [
+     8,
+     ".....kk...kk",
+     "....kmlkkkmlk",
+     "..kkdmllhlmmkkk",
+     "..kmlhhlllmmlmk",
+     ".kmlmllmdmmmlmk",
+     "..kdmmmdmdstmdk",
+     ".kdmmmmdsnkksk",
+     "..kdmddssfLifn",
+     "..kddnstffwefn",
+     "...kdnsffsfsfn",
+     "....kdnsfffsn",
+     ".....knntttn"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kAABBBCk",
+     "....kABkkBBk",
+     "....ktk..ksfk",
+     "....krsk..krrpk",
+     ".....kkk..kkkkk"
+    ],
+    "Far hand": [
+     21,
+     "..........kk",
+     "..........krrk",
+     "...........kqqk",
+     "...........ktsk",
+     "............kfk",
+     "............kk"
+    ],
+    "Pack and tee": [
+     20,
+     "...kkk..kjtk",
+     "..kuuokkqrrrk",
+     "..koookuoqrrk",
+     "..kjjjkuaggrk",
+     "..kgookaoorrk",
+     "..kaoakarrqqk",
+     "...kkkkABBBAk"
+    ],
+    "Near arm": [
+     21,
+     "......kprk",
+     ".....krrqk",
+     "....kqssk",
+     "...ksfsk",
+     "...ksfk",
+     "....kk"
+    ],
+    "Head": [
+     9,
+     ".....kk...kk",
+     "....kmlkkkmlk",
+     "..kkdmllhlmmkkk",
+     "..kmlhhlllmmlmk",
+     ".kmlmllmdmmmlmk",
+     "..kdmmmdmdstmdk",
+     ".kdmmmmdsnkksk",
+     "..kdmddssfLifn",
+     "..kddnstffwefn",
+     "...kdnsffsfsfn",
+     "....kdnsfffsn",
+     ".....knntttn"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     25,
+     ".....kCBBBAk",
+     ".....kBBAAk",
+     ".....ksfksk",
+     ".....ksskfk",
+     ".....kprrqk",
+     ".....kkkkkk"
+    ],
+    "Pack and tee": [
+     19,
+     "...kkk..kjtk",
+     "..kuuokkqrrrk",
+     "..koookuoqrrk",
+     "..kjjjkuaggrk",
+     "..kgookaoorrk",
+     "..kaoakarrqqk",
+     "...kkkkABBBAk"
+    ],
+    "Near arm": [
+     20,
+     "......kprk",
+     "......krrk",
+     "......kqsk",
+     "......ksfk",
+     ".......ksk",
+     ".......kkk"
+    ],
+    "Head": [
+     8,
+     ".....kk...kk",
+     "....kmlkkkmlk",
+     "..kkdmllhlmmkkk",
+     "..kmlhhlllmmlmk",
+     ".kmlmllmdmmmlmk",
+     "..kdmmmdmdstmdk",
+     ".kdmmmmdsnkksk",
+     "..kdmddssfLifn",
+     "..kddnstffwefn",
+     "...kdnsffsfsfn",
+     "....kdnsfffsn",
+     ".....knntttn"
+    ]
+   },
+   {
+    "Shorts and shoes": [
+     26,
+     "....kCBBAAAk",
+     "....kCBkkAAk",
+     "...ksfk..ktsk",
+     "...krpk..kqqrk",
+     "....kkk..kkkkk"
+    ],
+    "Pack and tee": [
+     20,
+     "...kkk..kjtk",
+     "..kuuokkqrrrk",
+     "..koookuoqrrk",
+     "..kjjjkuaggrk",
+     "..kgookaoorrk",
+     "..kaoakarrqqk",
+     "...kkkkABBBAk"
+    ],
+    "Near arm": [
+     21,
+     "......kprk",
+     "......krrqk",
+     ".......kqsskk",
+     "........ksffk",
+     ".........kkk"
+    ],
+    "Head": [
+     9,
+     ".....kk...kk",
+     "....kmlkkkmlk",
+     "..kkdmllhlmmkkk",
+     "..kmlhhlllmmlmk",
+     ".kmlmllmdmmmlmk",
+     "..kdmmmdmdstmdk",
+     ".kdmmmmdsnkksk",
+     "..kdmddssfLifn",
+     "..kddnstffwefn",
+     "...kdnsffsfsfn",
+     "....kdnsfffsn",
+     ".....knntttn"
+    ]
+   }
+  ]
+ ]
+}
