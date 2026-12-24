@@ -389,7 +389,7 @@ def fit_blocks(surface, zones, solid):
             block = picture.convert("RGBA")
         if block.size != (768, 648):
             raise ValueError(f"Unexpected size for {key} pressure block")
-        # A rear cap may occupy the row above a block, just like the hull
+        # A rear cap occupies the row above a block, just like the hull
         # wall. No other pixel can extend onto the walk or into another bay.
         mask = Image.new("L", block.size)
         pen = ImageDraw.Draw(mask)
@@ -399,12 +399,12 @@ def fit_blocks(surface, zones, solid):
             if not solid(i, j):
                 raise ValueError(f"{key} occupies a path at {i},{j}")
             left, top = 24 * i - origin[0], 24 * j - origin[1]
-            cap = top if solid(i, j - 1) else top - 24
+            cap = top if zones.get((i, j - 1)) == key else top - 24
             if left < 0 or cap < 0 or left + 24 > block.width or top + 24 > block.height:
                 raise ValueError(f"{key} no longer fits the drawing")
             pen.rectangle((left, cap, left + 23, top + 23), fill=255)
         if block.getchannel("A").tobytes() != mask.tobytes():
-            raise ValueError(f"Update the {key} deck outline to match station_layout.py")
+            raise ValueError(f"Run tools/dev/station_blocks.py: the {key} deck no longer matches station_layout.py")
         surface.paste(block, origin, mask)
 
 

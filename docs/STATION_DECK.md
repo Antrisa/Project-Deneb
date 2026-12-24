@@ -6,7 +6,7 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 
 * `tools/concourse.py` uses these blocks to lay out the collision grid, district connections, places of interest and walkable lanes. The visitor side of each entrance needs a clear landing. Fourteen main doors face south. The two recessed side doors belong to Rusk and Bram.
 * `tools/bake_floor.py` uses the same layout for the deck and walls. `tools/station_edges.py` paints the tile boundaries, spring banks and shadows. The visible rail is part of the walls. The ground behind it comes from `scripts/lunar_surface.gd`.
-* Export all 46 entrance strips and the 16 concourse roof overlays with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. Use `python tools/dev/station_fronts.py` from the project root for the floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
+* Export all 46 entrance strips and the 16 concourse roof overlays with the [Aseprite workflow](../artwork/README.md#station) before rebuilding their walls. `python tools/dev/station_blocks.py` then composes each building on its rectangle in `tools/station_layout.py` (`PLANS`: the body first, then an optional one-storey annex). Change a building's size there, not in the picture. Use `python tools/dev/station_fronts.py` from the project root for the floor symbols. Both baths use the same atlas. The strip beside each facade holds the moving leaves used by `scripts/lunar_portal.gd`. Keep the threshold, pointer target and sliding panels aligned.
 * If you change the layout, regenerate the map and baked floors with `python tools/build.py .` in a disposable checkout. This tool rebuilds other parts of the game as well. Review the output and bring over the relevant floor, walls, masks and map data together. Import the changed assets in Godot before running tests.
 
 ## Public decks
@@ -16,6 +16,7 @@ The concourse spans a stepped pressure shell around the fountain. Keep changes t
 ```sh
 aseprite --batch --noinapp --script tools/dev/aseprite/export_station.lua
 aseprite --batch --noinapp --script tools/dev/aseprite/export_surfaces.lua
+python tools/dev/station_blocks.py
 python tools/dev/station_fronts.py
 python tools/build.py .
 ```
@@ -29,7 +30,7 @@ The 13 inset decks are Agri, East, Spaceport, Survey, Engineering, the hotel, sh
 
 ## Pressure walls
 
-Export the [wall drawings](../artwork/README.md#pressure-walls) before rebuilding. Both the concourse and the other public decks use `tools/dev/wall_panels.py` to fit courses between the returns. `Deck.finish` picks the materials for the room. Large hatches need two complete roof rows clear of the bulkhead, rail and moving door. For a new deck, reserve that space in `Deck.repack` before letting the renderer choose a hatch.
+Export the [wall drawings](../artwork/README.md#pressure-walls) before rebuilding. Both the concourse and the other public decks use `tools/dev/wall_panels.py` to fit courses between the returns. `Deck.finish` picks the materials for the room. Skylights and air units find the nearest open stretch of roof through `Deck.seat`, and are left out if there is none. Large hatches need two complete roof rows clear of the bulkhead, rail and moving door. For a new deck, reserve that space in `Deck.repack` before letting the renderer choose a hatch.
 
 The walk grid supplies the wall edges. Keep it connected when joining floors at different levels. A small island of wall behind a chair or an equipment cabinet will still catch a player. The surface test checks the whole set of public decks for these stubs.
 

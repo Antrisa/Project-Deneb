@@ -50,7 +50,7 @@ func run():
 		["springfarm", 49, 28, "board"], ["springfarm", 48, 28, "earth"],
 		# Different finishes under the same generic walk code.
 		["agri", 17, 27, "board"], ["agri", 18, 27, "tile"],
-		["agri", 16, 62, "board"], ["agri", 47, 60, "cloth"],
+		["agri", 16, 62, "board"], ["agri", 47, 60, "leaf"],
 		["agri", 73, 28, "leaf"], ["top", 23, 16, "cloth"],
 		["hotel", 58, 46, "cloth"], ["hotel", 67, 25, "board"],
 		["hotel", 60, 25, "tile"], ["hotel", 60, 28, "cloth"],

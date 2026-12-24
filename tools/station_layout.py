@@ -55,195 +55,33 @@ def outer(y, radius=RADIUS):
     return 0
 
 
-def spans():
-    """Return occupied rectangles in structural order by room."""
-    bodies = {}
-
-    def add(name, bands, mirror=False):
-        boxes = []
-        for top, bottom, left, right in bands:
-            if mirror:
-                left, right = 2 * CX - right, 2 * CX - left
-            boxes.append((left, top, right, bottom))
-        bodies[name] = boxes
-
-    # North. Paired crescents have slim ends and a wide centre.
-    corner = [
-        (39, 40, 88, 93),
-        (41, 42, 82, 91),
-        (43, 44, 79, 90),
-        (45, 46, 76, 89),
-        (47, 48, 73, 89),
-        (49, 50, 71, 90),
-        (51, 52, 69, 89),
-        (53, 53, 73, 87),
-        (53, 55, 67, 71),
-        (56, 58, 65, 68),
-    ]
-    add("common", corner)
-    add("mess", corner, True)
-    add(
-        "aptB",
-        [
-            (34, 35, 97, 107),
-            (36, 37, 92, 108),
-            (38, 41, 89, 110),
-            (42, 45, 87, 110),
-            (46, 46, 89, 107),
-            (47, 47, 90, 104),
-        ],
-    )
-    add(
-        "aptA",
-        [
-            (33, 34, 121, 129),
-            (35, 36, 121, 135),
-            (37, 39, 120, 140),
-            (40, 45, 119, 142),
-            (46, 46, 122, 141),
-            (47, 47, 126, 140),
-        ],
-    )
-
-    # Reading room with a stepped stacks wing. The loom bays form a
-    # shorter, asymmetric trapezoid on the other side of the main walk.
-    add(
-        "library",
-        [
-            (56, 57, 99, 106),
-            (58, 58, 95, 108),
-            (59, 60, 92, 109),
-            (61, 64, 89, 109),
-            (65, 66, 91, 109),
-            (67, 67, 95, 109),
-        ],
-    )
-    add(
-        "weaver",
-        [
-            (56, 57, 121, 126),
-            (58, 58, 120, 132),
-            (59, 61, 120, 135),
-            (62, 65, 119, 136),
-            (66, 66, 120, 135),
-            (67, 67, 121, 135),
-        ],
-    )
-
-    # Break the long side walls. Four clear tiles join Security to the
-    # west tramway. A shorter east passage opens behind the transfer crane.
-    add(
-        "bram",
-        [
-            (68, 69, 149, 152),
-            (70, 72, 147, 153),
-            (73, 76, 145, 153),
-            (77, 81, 144, 153),
-            (82, 86, 144, 153),
-            (87, 88, 144, 152),
-            (89, 89, 145, 151),
-        ],
-    )
-    add(
-        "aptDoc",
-        [
-            (66, 67, 159, 161),
-            (68, 69, 158, 165),
-            (70, 74, 157, 170),
-            (75, 80, 157, 173),
-            (81, 81, 157, 172),
-            (82, 82, 157, 171),
-        ],
-    )
-    add(
-        "aptSec",
-        [
-            (98, 98, 58, 69),
-            (99, 100, 55, 73),
-            (101, 104, 54, 73),
-            (105, 105, 56, 73),
-            (106, 106, 59, 73),
-        ],
-    )
-    add(
-        "bar",
-        [
-            (99, 99, 79, 84),
-            (100, 105, 78, 86),
-            (106, 111, 78, 86),
-            (112, 113, 79, 85),
-            (114, 115, 80, 84),
-        ],
-    )
-
-    # Two low workshops open onto their own yards, offset across the
-    # plaza to keep the games tables and their seats exactly in place.
-    add(
-        "furn",
-        [
-            (110, 111, 96, 101),
-            (112, 112, 95, 106),
-            (113, 115, 94, 109),
-            (116, 119, 93, 110),
-            (120, 120, 94, 109),
-            (121, 121, 95, 109),
-        ],
-    )
-    add(
-        "armoury",
-        [
-            (102, 102, 145, 153),
-            (103, 105, 143, 156),
-            (106, 109, 142, 158),
-            (110, 112, 141, 161),
-            (113, 114, 141, 158),
-            (115, 115, 142, 156),
-        ],
-    )
-
-    # Lower crescents project around each end of the south housing
-    # court. The projecting corner is on the far side of the entrance.
-    south = [
-        (121, 122, 69, 73),
-        (123, 124, 69, 79),
-        (125, 126, 69, 84),
-        (127, 129, 70, 86),
-        (130, 132, 71, 87),
-        (133, 134, 72, 87),
-        (135, 135, 73, 87),
-    ]
-    add("fab", south)
-    add("medbay", south, True)
-    add(
-        "aptMoog",
-        [
-            (130, 130, 94, 98),
-            (131, 132, 92, 102),
-            (133, 134, 91, 104),
-            (135, 138, 90, 107),
-            (139, 140, 90, 106),
-            (141, 141, 90, 104),
-        ],
-    )
-    add(
-        "aptEmpty",
-        [
-            (129, 130, 127, 133),
-            (131, 132, 125, 137),
-            (133, 134, 123, 139),
-            (135, 138, 121, 140),
-            (139, 140, 124, 140),
-            (141, 141, 126, 140),
-        ],
-    )
-    return bodies
+# Each address is one plain building: a rectangle as wide as its painted
+# front, and at most one low annex whose face stands a tile further back.
+# (24 Dec: the old bodies followed the curve of the hull in one-tile steps,
+# which left loose scraps of wall and roof on both sides of every front.)
+# Boxes are inclusive (left, top, right, bottom). The body comes first.
+PLANS = {
+    "common": [(73, 43, 87, 53), (88, 48, 89, 52)],
+    "aptB": [(90, 36, 104, 47)],
+    "aptA": [(126, 35, 140, 47)],
+    "mess": [(143, 43, 157, 53), (141, 48, 142, 52)],
+    "library": [(95, 58, 109, 67), (91, 61, 94, 66)],
+    "weaver": [(121, 57, 135, 67)],
+    "bram": [(144, 74, 152, 89)],
+    "aptDoc": [(157, 70, 171, 82)],
+    "aptSec": [(59, 99, 73, 106), (56, 101, 58, 105)],
+    "bar": [(78, 100, 86, 115)],
+    "furn": [(95, 111, 109, 121)],
+    "armoury": [(142, 104, 156, 115), (157, 108, 158, 114)],
+    "fab": [(73, 126, 87, 135)],
+    "aptMoog": [(90, 132, 104, 141), (105, 135, 106, 140)],
+    "aptEmpty": [(126, 131, 140, 141), (124, 135, 125, 140)],
+    "medbay": [(143, 126, 157, 135)],
+}
 
 
 def cells(name):
     return {(x, y) for l, t, r, b in PLANS[name] for x in range(l, r + 1) for y in range(t, b + 1)}
-
-
-PLANS = spans()
 
 
 def ground(rect):
@@ -276,8 +114,8 @@ def ground(rect):
     ]:
         rect(l, t, r, b, "h")
     for l, t, r, b in [
-        (164, 101, 169, 102),
-        (162, 103, 171, 107),
+        (165, 101, 169, 102),
+        (165, 103, 171, 107),
         (164, 108, 171, 111),
         (166, 112, 170, 113),
     ]:
@@ -286,8 +124,8 @@ def ground(rect):
     rect(97, 150, 133, 151, "a")
     # The northern ward joins the dome framing. Clear ends for the two
     # side connection tunnels. Keep all non-architectural corners stepped.
-    rect(72, 46, 110, 47, "#")
-    rect(120, 46, 158, 47, "#")
+    rect(72, 45, 110, 47, "#")
+    rect(120, 45, 158, 47, "#")
     rect(90, 35, 110, 44, "#")
     rect(120, 35, 140, 44, "#")
     rect(78, 43, 89, 47, "#")
