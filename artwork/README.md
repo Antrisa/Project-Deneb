@@ -70,9 +70,11 @@ Run this optional check from the project root. Omit `--script-param name=ana,kit
 aseprite --batch --noinapp --script-param name=ana,kit --script tools/dev/aseprite/check_portrait_eyes.lua
 ```
 
-Keep the lids, pupils and catchlights on **Expression**. Brows and mouth have separate layers. Check the face with **Expression** hidden for stray eye pixels. Happy and bashful both close the eyes. The other poses have one 4 × 4 px catchlight in each iris. Use a near-white ink from the existing highlights so it stays distinct from the ivory eye whites. Follow the tilt of the neutral pose and keep each catchlight within one 2 × 2 brush step horizontally.
+Keep the lids, pupils and catchlights on **Expression**. Brows and mouth have separate layers. Check the face with **Expression** hidden for stray eye pixels. The happy pose closes both eyes. The other poses have one 4 × 4 px catchlight in each iris, level with each other and in the same place as the neutral pose, give or take one 2 × 2 brush step.
 
-The checker reads the `Echo Landing | Dialogue` sprite user data to distinguish this palette and pose set from earlier portraits. It checks the entire eye layer for obstruction, tracks each eye relative to neutral and compares the shapes across outfits, including Sara’s alternate form. Inspect the face at 100% and at 128 px before exporting.
+### The look to keep
+
+The residents and visitors use the 15 December set: grown-up proportions, eyes looking to the side, ragged hair in clumps of three or four tones and a dark plum outline. Z asked for this Stardew-like 128-pixel look on 24 December, after a smoother redraw with rounder faces (`ddf21600`) had replaced it. Keep the shapes and palettes when touching up a face.
 
 ## Residents
 
