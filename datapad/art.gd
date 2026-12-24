@@ -7,6 +7,7 @@ const TEXTURES := {
 	"case_beltplate": preload("res://datapad/art/case_beltplate.png"),
 	"case_clockplate": preload("res://datapad/art/case_clockplate.png"),
 	"case_dialogbox": preload("res://datapad/art/case_dialogbox.png"),
+	"talk_portrait_frame": preload("res://datapad/art/talk_portrait_frame.png"),
 	"case_emoteplate": preload("res://datapad/art/case_emoteplate.png"),
 	"case_pauseplate": preload("res://datapad/art/case_pauseplate.png"),
 	"case_promptplate": preload("res://datapad/art/case_promptplate.png"),
