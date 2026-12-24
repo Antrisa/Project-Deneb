@@ -33,7 +33,7 @@ To preview just the layer PNGs, supply an output directory as the last argument 
 
 ## Sheet layout
 
-Columns always face front, back, left and right. The four walk rows play in order 1, 3, 2, 4. Running uses the same contact sequence with a dedicated set of bent-arm poses and lifted boots. Both gaits move eight world pixels per drawing. At the default speeds that gives six drawings per second for a Shift walk and 8.75 for a run. Movement, impacts and footfalls stay under the game controller.
+Columns always face front, back, left and right. The four walk rows play in order 1, 3, 2, 4. Running uses the same contact sequence with a dedicated set of bent-arm poses and lifted boots. Facing the camera or away, a walking pass has both feet down, and the run borrows the walk's arms. Both gaits move eight world pixels per drawing. At the default speeds that gives six drawings per second for a Shift walk and 8.75 for a run. Movement, impacts and footfalls stay under the game controller.
 
 | Native motion rows | Drawings |
 | --- | --- |

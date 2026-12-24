@@ -57,9 +57,10 @@ function conversation(s,k,sit,wave=false){
  let x=side?12:13,y=shoulder+4;
  if(moving){
   if(wave){x=side?16:15;y=shoulder-(up?4:2);if(k===3){x++;y++}}
-  else{x=side?15:14;y=shoulder+(up?0:2)}
+  // From the front the hand opens out to the side, clear of the elbow.
+  else{x=side?15:16;y=shoulder+(up?side?0:1:side?2:3)}
  }
- reach(c,s,sign,x,y,{lift:up,elbow:moving?[side?10:14,shoulder+(wave?1:3)]:undefined});
+ reach(c,s,sign,x,y,{lift:up,elbow:moving?side?[10,shoulder+(wave?1:3)]:[wave?14:13,shoulder+(wave?1:3)]:undefined});
  if(!back&&!wave&&[1,3].includes(k)){
   const m=mouth-Number(up);
   if(s.moog)c.box(side?9:7,m,2,1,'k').box(side?9:7,m+1,2,1,I.r);

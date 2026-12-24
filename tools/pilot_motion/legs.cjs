@@ -6,8 +6,9 @@ const side=[
  [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]],
  [[8,9,10,10,11,11,11],[6,6,6,5,4,3]],
  [[6,6,6,5,4,4],[8,9,10,10,11,11,12]],
- [[7,7,7,7,7,7,7],[8,9,9,7,5]],
- [[8,9,9,8,6],[7,7,7,8,8,8,8]],
+ // The free foot passes the planted one a single pixel off the ground.
+ [[7,7,7,7,7,7,7],[8,8,8,8,7,6]],
+ [[8,8,8,8,7,6],[7,7,7,8,8,8,8]],
  [[8,9,9,10,10,10,10],[6,6,6,6,5,5,4]],
  [[8,9,10,11,11,10,10],[6,7,7,6,5,4,4]],
  [[8,9,10,10,10,9,8],[6,6,7,7,6,6,6]],
@@ -76,16 +77,17 @@ function legs(d,style,r,worn=0,bootsOnly=false){
  };
  if(face===3){
   let [near,far]=side[r];
-  chunk(far,true,false,r===1?'push':r===3||r===8||r===10?'kick':'stand',true);
-  chunk(near,false,false,r===2?'push':r===4||r===9||r===11?'kick':'stand',true);
+  chunk(far,true,false,r===1?'push':r===8||r===10?'kick':'stand',true);
+  chunk(near,false,false,r===2?'push':r===9||r===11?'kick':'stand',true);
  }else{
-  let foot=r===1||r===3||r===8||r===10?1:0;
+  // A walking contact lifts the free foot one pixel. The pass has both feet down.
+  let foot=r===1||r===8||r===10?1:0;
   for(let j=0;j<2;j++){
-   let raised=(r>0&&r<5||r>=8)&&j!==foot;
-   let n=!raised?7:r<=2?5:6;
+   let raised=(r===1||r===2||r>=8)&&j!==foot;
+   let n=raised?6:7;
    let xs=Array(n).fill(4);
    if(r>=8){
-    xs=raised?(r<10?[4,4,4,4,4]:[4,4,4,4]):(r<10?[4,4,4,4,4,3,3]:[4,4,4,4,4,5,5]);
+    xs=raised?(r<10?[4,4,4,4,4]:[4,4,4,4]):(r<10?[4,4,4,4,4,4,4]:[4,4,4,4,4,5,5]);
    }else if(r>=5){
     if(r!==7)xs=xs.map((x,i)=>i>=3?x-1:x);
     if(r===7)xs[3]=3;

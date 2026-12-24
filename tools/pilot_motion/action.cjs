@@ -66,6 +66,7 @@ function action(d,style,r){
  const [sx,sy]=offset(r,side?3:d);
  const body=cel(),near=cel(),far=cel(),mask=cel();
  const coat=r<5?torso(side?3:v,style).copy(0,sy):coatLean(side?3:v,style,sx,sy);
+ // Only a side view has a far arm in shade. Front and back light both sleeves.
  const sleeve=(a,b,c,other=false)=>arm(style,a,b,c,other);
  if(show){
   const bob=r===13?0:sy;
@@ -86,14 +87,15 @@ function action(d,style,r){
    mask.past(near);
   }else if(back){
    const onLeft=grip[0]<8;
-   const x=onLeft?4:11;
+   // Root outside the coat, which covers the sleeve from behind.
+   const x=onLeft?3:12;
    const high=grip[1]<=12;
-   far.past(sleeve([x+sx,16+sy],[onLeft?2:13,high?13:18],grip,true));
-   far.past(sleeve([15-x+sx,16+sy],[onLeft?12:3,18],[onLeft?10:5,17],true));
+   far.past(sleeve([x+sx,16+sy],[onLeft?2:13,high?13:18],grip));
+   far.past(sleeve([15-x+sx,16+sy],[onLeft?12:3,18],[onLeft?10:5,17]));
   }else{
    const [ex,ey,fx,fy,hx,hy]=south[r-5];
    const first=cross?4:11;
-   far.past(sleeve([15-first+sx,16+sy],[fx,fy],[hx,hy],true));
+   far.past(sleeve([15-first+sx,16+sy],[fx,fy],[hx,hy]));
    near.past(sleeve([first+sx,16+sy],[ex,ey],grip));
    mask.past(near);
   }

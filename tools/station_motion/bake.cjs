@@ -3,7 +3,7 @@
 // Rebuild the texture sheets and compact schedule lookup, no native addons.
 const fs=require('node:fs'),path=require('node:path');
 const {W,H,P,blit,png,roster}=require('./pixel.cjs');
-const {walk,span}=require('./gait.cjs'),{pose}=require('./acts.cjs'),{manner}=require('./gestures.cjs');
+const {BEATS,walk}=require('./gait.cjs'),{pose}=require('./acts.cjs'),{manner}=require('./gestures.cjs');
 const {activities,primary,alias,special,timing}=require('./motions.cjs');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
 const out=path.join(root,'art/station_motion'),scripts=path.join(root,'scripts');
@@ -13,17 +13,16 @@ const columns=24,width=columns*W;
 let count=0,bytes=0;
 for(const a of roster()){
  const actions=activities(a),rows=a.actor==='stu'?8:4;
- // A short boot arc in the drawing should not speed up the whole body.
- // Keep the same walking rhythm through turns, including the overhead views.
+ // The same rhythm in every direction, so a turn never changes the pace.
  const distance=a.small||a.bug?12:16;
- const info={id:a.id,hip:a.hip,step:[distance,distance],cells:[span(a,0),span(a,3)],first:rows,primary:primary[a.actor],actions};
+ const info={id:a.id,hip:a.hip,step:[distance,distance],cells:[BEATS.length/2,BEATS.length/2],first:rows,primary:primary[a.actor],actions};
  const key='res://'+a.walk;
  if(cast[key]||!info.primary||!manner[a.actor])throw Error(a.id);
  cast[key]=info;
  const dest=new Uint32Array((rows+2*actions.length)*H*width);
  for(let row=0;row<rows;row++){
   const d=row%4;
-  for(let n=0;n<2*span(a,d);n++){
+  for(let n=0;n<BEATS.length;n++){
    blit(dest,width,walk(a,d,n,row>=4),n*W,row*H);count++
   }
  }

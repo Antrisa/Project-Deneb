@@ -108,14 +108,18 @@ function reach(c,s,sign,x,y,opt={}){
  const {a,side,back}=s;
  const near=!side||sign<0;
  const [line,sleeve,light,edge,palm]=sleeves(a);
- const short=a.small,wide=a.bug?3:short?3:4;
+ // Seen from the front or back an upper arm is as slim as the forearm, or a bent
+ // elbow fills in to a solid block beside the coat.
+ const short=a.small,wide=a.bug||short||!side?3:4;
  const sx=side?(near?7:10):sign<0?3:12,sy=s.shoulder-(opt.lift?1:0);
  const ex=opt.elbow?.[0]??(side?Math.round((2*sx+x)/3)+(near?-1:1):sign<0?2:13);
  const ey=opt.elbow?.[1]??Math.min(s.hip+1,Math.max(sy+1,Math.round((sy+y)/2)+1));
- const dark=near?sleeve:'j',bright=near?light:sleeve;
  const skin=opt.bare??(['freya','saffi','guest_01'].includes(a.actor)&&!a.id.endsWith('winter'));
+ // Freya's vest has no sleeves at all. The others wear short ones.
+ const vest=skin&&a.actor==='freya';
+ const dark=vest?palm:near||!side?sleeve:'j',bright=vest?sleeves(a)[5]:near||!side?light:sleeve;
  const cuffX=Math.round(ex+(x-ex)*.63),cuffY=Math.round(ey+(y-ey)*.63);
- c.line(sx-1,sy-1,ex-1,ey-1,line,wide).line(ex-1,ey-1,x-1,y-1,skin?edge:line,3);
+ c.line(sx-1,sy-1,ex-1,ey-1,vest?edge:line,wide).line(ex-1,ey-1,x-1,y-1,skin?edge:line,3);
  c.line(sx,sy,ex,ey,dark,wide-2);
  if(wide===4)c.line(sx,sy,ex,ey-1,bright);else c.dot(sx,sy,bright);
  c.line(ex,ey,cuffX,cuffY,skin?palm:dark);

@@ -49,8 +49,8 @@ function restTop(d,style,item){
    near.stamp(10,18-rise,'kDDk BXXB kBBk');
    if(tap)near.stamp(11,17,'nst');
   }else if(back){
-   far.past(sleeve([4,16],[2,20],[6,19-rise],true));
-   far.past(sleeve([11,16],[13,20],[9,18-rise+tap],true));
+   far.past(sleeve([3,16],[2,20],[6,19-rise]));
+   far.past(sleeve([12,16],[13,20],[9,18-rise+tap]));
    far.px(2,18-rise,'u');
   }else{
    near.past(sleeve([11,16],[12,20],[8,20-rise]));

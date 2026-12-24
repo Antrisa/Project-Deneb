@@ -6,7 +6,7 @@ The walking cast uses 16 × 32 pixel designs. Each 24 × 40 cell has a transpare
 
 Each file under `rig/` holds an independent palette and four directional sets of four walk poses. An art layer starts with its top row number, followed by rows of swatch IDs. A dot is transparent. Change the ink and masks here to adjust an individual look. `eyes.json` records the eye line and eye columns for the front and right-facing rigs. Left-facing poses mirror the right view.
 
-- `gait.cjs` places the knee, ankle and boot as a function of pixels traveled. Arachnay alternate two pairs of supporting feet. Stu has an extra luggage pass.
+- `gait.cjs` plays the four drawn poses in each rig: contact, stand, contact, stand. Boots stay on the ground line and the free foot lifts one pixel. To change a stride, edit the leg layers in `rig/`. Stu has an extra luggage pass.
 - `body.cjs` contains seat registrations, breathing, eyelids, sleeves and grip placement.
 - `gestures.cjs` handles resting gestures, waving, conversations and meals.
 - `work.cjs`, `shifts.cjs` and `props.cjs` draw actions and tools.
@@ -33,7 +33,7 @@ The bake writes 60 PNG sheets under `art/station_motion/` and the generated look
 
 Coordinates are zero-based. Each sheet has 24 columns. Directions 0–3 are front, back, left and right, matching the game. Rows 0–3 contain one walk cycle per direction. Stu’s additional rows 4–7 carry luggage. Unused cells to the right are empty.
 
-In the generated lookup, `cells` counts the drawn samples per step and `step` gives the distance in world pixels per step. Both arrays use vertical then horizontal order. Each cycle shows the four contact and passing poses at quarters of the drawn cycle. Adults cover 32 pixels in one cycle, matching the player. Kit, Nub, Pip and the Arachnay cover 24 pixels. A turn keeps the current beat. Everyone walks at 48 pixels per second.
+In the generated lookup, `cells` counts the drawn samples per step and `step` gives the distance in world pixels per step. Both arrays use vertical then horizontal order. Each cycle is four drawings, one per quarter of the distance. Adults cover 32 pixels in one cycle, matching the player. Kit, Nub, Pip and the Arachnay cover 24 pixels. A turn keeps the current beat. Everyone walks at 48 pixels per second.
 
 At a shared exit, residents finish their previous activity until they can walk through with space between them. A short pause at a merge uses a standing pose and advances no walk frames. The player can still walk through an aisle.
 

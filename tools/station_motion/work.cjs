@@ -31,7 +31,7 @@ function away(c,s,action,k){
   c.line(x,y,17,y-2,I.l,2).line(x,y,17,y-2,I.d);
   if(k===2||k===3)spark(c,18,y-2,k===3)
  }else if(['tend','garden'].includes(action)){
-  icon(c,'can',x-2,y-3);c.line(x+1,y,18,y-2,I.j,2).line(x+1,y,18,y-2,I.c);
+  c.dot(x-2,y-3,I.k);icon(c,'can',x-2,y-3);c.line(x+1,y,18,y-2,I.j,2).line(x+1,y,18,y-2,I.c);
   if(up>1)c.dot(18,y+1,I.i).dot(18,y+up+2,I.c)
  }else if(action==='pour'||action==='sort')icon(c,'slim',x-1,y-4);
  else if(['cook','mix'].includes(action)){

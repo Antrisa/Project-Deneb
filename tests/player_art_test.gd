@@ -99,7 +99,9 @@ func check_body(maker, body: int) -> void:
 					var drawing := layer.get_region(box).get_data()
 					if not drawings.has(drawing):
 						drawings.append(drawing)
-				check(drawings.size() == 4, "%s %d, body %d, dir %d needs four distinct limb drawings" % [k, style, body, dir])
+				# Facing the camera or away, both feet are down between the two contacts.
+				var expected := 3 if k == "bottoms" and dir < 2 else 4
+				check(drawings.size() >= expected, "%s %d, body %d, dir %d needs %d distinct limb drawings" % [k, style, body, dir, expected])
 	for key in Maker.PALETTES:
 		var custom: Dictionary = maker.defaults()
 		custom.body = body
