@@ -717,10 +717,10 @@
    {
     "Feet": [
      27,
-     ".....kAAABCk",
-     "....kAAkkBCk",
-     "....bak..kzab",
-     "....bbb...bbbb"
+     "....kAAAABCk",
+     "..baakkkkzabbb",
+     "..bbab..bzaazb",
+     "....bb..bbbb"
     ],
     "Planet shirt": [
      22,
@@ -814,10 +814,10 @@
    {
     "Feet": [
      27,
-     ".....kCBAAAk",
-     "....kCBkkAAk",
-     "...kzak..kbak",
-     "...bbbb..bbbb"
+     "....kCBBAAAk",
+     "..bzakkkkaabbb",
+     "..bbzb..baaaab",
+     "....bb..bbbb"
     ],
     "Planet shirt": [
      22,

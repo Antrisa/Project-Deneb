@@ -100,3 +100,31 @@ static func atlas(img: Image, facing: int, four_legs := false) -> bool:
 	if four_legs:
 		return scuttles(strip, facing)
 	return lifts(strip) if facing < 2 else alternates(strip, facing)
+
+
+# The pilot's profile is contact, stand, contact, stand. Each contact reaches
+# well ahead of and behind the stand, with the heel and the back toe both down
+# and open floor between them. The two contacts swap the near and far leg.
+static func strides(img: Image, facing: int) -> bool:
+	var feet := []
+	for pose in [1, 3, 2, 4]:
+		var foot := img.get_region(Rect2i(facing * 24, 48 * pose + 37, 24, 11))
+		if facing == 2:
+			foot.flip_x()
+		if not foot.get_region(Rect2i(0, 9, 24, 2)).is_invisible():
+			return false
+		feet.append(foot)
+	if feet[1].get_data() != feet[3].get_data() or feet[0].get_data() == feet[2].get_data():
+		return false
+	var stand: Rect2i = feet[1].get_used_rect()
+	for i in [0, 2]:
+		var sole := []
+		for x in 24:
+			if feet[i].get_pixel(x, 8).a > 0.5:
+				sole.append(x)
+		var reach: Rect2i = feet[i].get_used_rect()
+		if reach.end.x < stand.end.x + 3 or reach.position.x > stand.position.x - 3:
+			return false
+		if sole.is_empty() or sole.back() - sole.front() + 1 < sole.size() + 3:
+			return false
+	return true

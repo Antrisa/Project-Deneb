@@ -775,10 +775,10 @@
     "Shoes": [
      26,
      "....kAABBBCk",
-     "....kAAkkBBk",
-     "....kAk..kBBk",
-     "....bab...bzab",
-     ".....bbb..bbbb"
+     "...kAAkkkBBk",
+     "..baak..kzabbb",
+     "..bbab..bzaazb",
+     "....bb..bbbb"
     ],
     "Crew shirt": [
      20,
@@ -896,10 +896,10 @@
     "Shoes": [
      26,
      "....kCBBAAAk",
-     "....kBBkkAAk",
-     "...kBAk..kAAk",
-     "...bzak..kbab",
-     "....bbb..bbbb"
+     "...kBBkkkAAk",
+     "..bzak..kaabbb",
+     "..bbzb..baaaab",
+     "....bb..bbbb"
     ],
     "Crew shirt": [
      20,

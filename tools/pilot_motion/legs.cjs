@@ -4,26 +4,27 @@ const {cel}=require('./ink.cjs');
 // Each list follows a thigh from the waist to its ankle, one row at a time.
 const side=[
  [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]],
- [[8,9,10,10,11,11,11],[6,6,6,5,4,3]],
- [[6,6,6,5,4,4],[8,9,10,10,11,11,12]],
- // The free foot passes the planted one a single pixel off the ground.
- [[7,7,7,7,7,7,7],[8,8,8,8,7,6]],
- [[8,8,8,8,7,6],[7,7,7,8,8,8,8]],
+ // A stride opens both legs from the hip. The front heel lands with its toe up
+ // and the back toe pushes off. Between strides the feet meet in the stand.
+ [[7,8,9,9,10,10,10],[5,5,4,3,3,2,1]],
+ [[5,5,4,3,3,2,1],[7,8,9,9,10,10,10]],
+ [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]],
+ [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]],
  [[8,9,9,10,10,10,10],[6,6,6,6,5,5,4]],
  [[8,9,10,11,11,10,10],[6,7,7,6,5,4,4]],
  [[8,9,10,10,10,9,8],[6,6,7,7,6,6,6]],
- // Running: extend to land, fold the trailing knee, then pass beneath the hip.
- [[7,9,10,11,11,11,11],[5,5,4,3,1]],
- [[5,5,4,3,1],[7,9,10,11,11,11,11]],
- [[7,8,8,8,7,6,5],[6,6,4,2]],
- [[6,6,4,2],[7,8,8,8,7,6,5]]
+ // Running: a longer reach with the back foot off the ground, then the stand.
+ [[7,9,10,10,11,11,11],[5,5,4,3,1]],
+ [[5,5,4,3,1],[7,9,10,10,11,11,11]],
+ [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]],
+ [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]]
 ];
 const colors=[
  ['b','a','q','j'],['b','a','j','y'],['D','V','J','u'],['D','B','E','H'],['b','z','g','Y']
 ];
 function boot(view,far,step,worn){
  let c=colors[worn],q=cel();
- let rows=view===0?'021 121 000':view===1?'011 121 000':step==='kick'?'021 0120 .00.':step==='push'?'021. 0121 .000':'021. 0121 0000';
+ let rows=view===0?'021 121 000':view===1?'011 121 000':step==='toe'?'021 00120 ..000':step==='heel'?'02100 02120 0000':'021. 0121 0000';
  rows=rows.replaceAll('-','0');
  if(worn>0)rows=(worn===1?'232':worn===2?'132':worn===3?'231':'323')+rows.slice(3);
  return rows.replace(/[0123]/g,n=>c[far&&n>1?+n-1:+n])
@@ -77,8 +78,8 @@ function legs(d,style,r,worn=0,bootsOnly=false){
  };
  if(face===3){
   let [near,far]=side[r];
-  chunk(far,true,false,r===1?'push':r===8||r===10?'kick':'stand',true);
-  chunk(near,false,false,r===2?'push':r===9||r===11?'kick':'stand',true);
+  chunk(far,true,false,r===1?'toe':r===8?'kick':r===2||r===9?'heel':'stand',true);
+  chunk(near,false,false,r===2?'toe':r===9?'kick':r===1||r===8?'heel':'stand',true);
  }else{
   // A walking contact lifts the free foot one pixel. The pass has both feet down.
   let foot=r===1||r===8||r===10?1:0;
