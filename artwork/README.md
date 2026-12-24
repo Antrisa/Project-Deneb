@@ -30,7 +30,7 @@ The exporter validates all selected documents before writing the strips. The gri
 
 ### Portraits from a painted picture
 
-`tools/dev/portrait_from_picture.py` turns a square 1024 px picture into a portrait frame and keeps its colors. `--strip` joins the seven poses. These strips have no Aseprite document, so leave that resident out of `export_portraits.lua` or it writes the old face back. The wooden frame in the talk box comes from `tools/dev/talk_portrait_frame.py`.
+`tools/dev/portrait_from_picture.py` turns a square 1024 px picture into a portrait frame and keeps its colors. A picture painted in clean 8 px blocks becomes 128 x 128 art. A finer one keeps 256 x 256, and `tests/portrait_grid_test.gd` expects 128 for Ana, so change that check if her finer picture goes in. A transparent or plain background both work. `--strip` joins the seven poses. These strips have no Aseprite document, so leave that resident out of `export_portraits.lua` or it writes the old face back. The wooden frame in the talk box comes from `tools/dev/talk_portrait_frame.py`.
 
 ### Cutscene portraits
 
