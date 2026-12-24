@@ -114,10 +114,7 @@ def ground(rect):
     ]:
         rect(l, t, r, b, "h")
     for l, t, r, b in [
-        (165, 101, 169, 102),
-        (165, 103, 171, 107),
-        (164, 108, 171, 111),
-        (166, 112, 170, 113),
+        (166, 101, 171, 113),
     ]:
         rect(l, t, r, b, "u")
     rect(83, 143, 147, 149, "a")
@@ -197,6 +194,11 @@ def ground(rect):
     way(118, 143, 123, 145)
     way(126, 143, 134, 145)
     rect(135, 122, 140, 124, "a")
+    # The lane below the Armoury keeps its width to the corner, and the two
+    # forecourts reach the lanes beside them.
+    way(140, 119, 144, 120)
+    way(87, 136, 87, 142)
+    way(143, 136, 143, 143)
     # The hull meets the family roof here. A single floor row between
     # two caps leaves visible ground with no room to step onto it.
     rect(169, 69, 170, 69, "#")

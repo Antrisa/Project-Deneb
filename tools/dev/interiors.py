@@ -222,14 +222,16 @@ def wall_details(key, face, open_cells, chars, xx, v, by, props, room_doors, doo
     return image, fittings, lamps
 
 
-def finish_floor(key, image, pixels, props):
+def finish_floor(key, image, pixels, props, table=None):
     """Anchor fixed cabinets and furniture to the floor beneath their feet."""
     from scipy.ndimage import maximum_filter
 
     # A narrow brass strip between the glazed kitchen tile and timber.
     kitchen = pixels == ord("k")
     room = pixels == ord("o")
-    if kitchen.any():
+    # Homes with one timber floor throughout have no joint to cover.
+    joint = table is None or table.get("k") != table.get("o")
+    if kitchen.any() and joint:
         for layer, colour in enumerate([(110, 62, 50), (226, 165, 91), (100, 61, 50)]):
             lip = kitchen & maximum_filter(room, size=7 - 2 * layer)
             image[lip, :3] = colour

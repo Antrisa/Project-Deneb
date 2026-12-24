@@ -283,8 +283,8 @@ def rebuild(g):
                 props.append(['chair_e',tx,ty,1,2,'Dining chair [E]']);props.append(['chair_w',tx+2,ty,1,2,'Dining chair [W]'])
                 thing('seat','Dining chair left','Sit',tx,ty+1,22);thing('seat','Dining chair right','Sit',tx+2,ty+1,22)
         elif key=='common':
-            local('waiting_seat',door,-5,4,'Community sofa','seat','Sit');local('waiting_seat',door,3,4,'Community sofa','seat','Sit')
-            local('cafe_table',door,-5,6,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
+            local('waiting_seat',door,-5,5,'Community sofa','seat','Sit');local('waiting_seat',door,3,5,'Community sofa','seat','Sit')
+            local('cafe_table',door,-5,7,'Coffee table');local('cafe_table',door,-2,12,'Coffee table')
         elif key in ('medbay','fab'):
             # Leave the centre aisle clear between two banks of seats.
             east_=x>cx

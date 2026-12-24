@@ -837,6 +837,11 @@ def top(d):
     # the aisle continuing between them all the way to the door.
     d.cover("prf", "i", (14, 31, 20, 36), (26, 31, 32, 36))
     d.cover("ip", "b", (20, 31, 26, 39))
+    # The archive and the workshop mirror each other: hex plate wall to
+    # wall, with the velvet kept for the star chart.
+    d.cover("prf", "i", (11, 34, 17, 44), (27, 34, 37, 44), (18, 37, 19, 38))
+    d.cover("pf", "b", (18, 39, 28, 45), (20, 37, 26, 38))
+    d.cover("p", "r", (6, 25, 16, 31), (30, 25, 40, 31))
     d.deco.append(chart)
 
 
@@ -1080,6 +1085,10 @@ def west(d):
     d.cover("uiA", "r", (0, 0, d.w - 1, d.h - 1))
     d.cover(".", "p", (22, 19, 37, 61))
     d.cover("f", "j", (38, 29, 47, 51))
+    # The court runs up to the Star Dome's sill and the cross aisle right
+    # through the boarding tube. Neither needs a patch of its own.
+    d.cover("r", "p", (53, 11, 64, 18))
+    d.cover("f", "r", (17, 38, 21, 42))
 
     def traffic(a):
         # Vented side panels sit below the hanging leaves. The opening
@@ -1268,6 +1277,12 @@ def east(d):
     # Continue the paving past the planter and around the laundry.
     d.rect(85, 39, 85, 41, ".", GLASS)
     d.rect(15, 42, 15, 42, "t", AQUA)
+    # Laundry tile stops at the laundry and paving fills the court. The two
+    # strips behind the terraces belong to the promenade.
+    d.cover("t", ".", (16, 36, 22, 43))
+    d.cover("t", "v", (15, 39, 15, 46))
+    d.cover("d", ".", (47, 22, 65, 32))
+    d.cover(".", "u", (35, 48, 40, 49), (71, 48, 80, 49))
     d.prop("planter_long", 54.7, 44.7)
     d.prop("plants", 51, 9)
     # Tuck the seats into the gaps between landings, facing the promenade.
@@ -1725,6 +1740,7 @@ def eng(d):
         [(39, 7, 49, 23), (83, 54, 90, 62), (96, 8, 104, 14), (4, 19, 40, 42)]
     )
     d.stamp("t", WIN, (57, 7, 64, 10), (50, 11, 55, 14))
+    d.cover("t", ".", (68, 27, 73, 28))
     for x, y in [(35, 69), (49, 70), (89, 13)]:
         d.prop("potted_plant_steel", x, y)
     for x, y in [(106, 60), (87, 57), (106, 34), (29, 19)]:
@@ -2068,6 +2084,10 @@ def museum(d):
             air_unit(a, x * 24, 39 * 24, 91, INKED)
 
     d.deco.append(gallery)
+    # One stone floor carries the four collections. The study keeps its oak
+    # right up to the opening.
+    d.cover("p", "h", (4, 4, 60, 35))
+    d.cover("p", "u", (45, 36, 46, 41))
     for x, pig in [(8, GREEN), (54, COPPER)]:
         d.prop("tree_tub", x, 19)
         if x == 8:
@@ -2216,6 +2236,8 @@ def bathhouse(d):
     # Turn the walk into the actual locker openings.
     d.cover("c", "o", (11, 22, 14, 23), (11, 9, 15, 10))
     d.cover("ob", "c", (11, 7, 18, 8), (11, 20, 18, 21))
+    # Porcelain runs from the lockers to the pools without a break.
+    d.cover("b", "t", (19, 3, 52, 28))
 
     def bather(a):
         for x in (6, 11):
@@ -2321,6 +2343,8 @@ def mess(d):
     for x in [5, 10, 15, 20, 25]:
         d.rect(x, 9, x + 3, 12, "r", COPPER)
         d.rect(x, 14, x + 3, 17, "r", COPPER)
+    # Oak throughout, apart from the galley's own tiles.
+    d.cover("s", "o", (3, 3, 31, 21))
     d.prop("planter_long", 11, 4)
     d.prop("potted_plant", 19, 5)
     d.prop("potted_plant", 30, 16)

@@ -578,7 +578,7 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
     if garden:
         station_edges.finish(img, ch, np.array([[ord(c) for c in row] for row in plan]), key, art_dir)
     if interiors.design(key):
-        interiors.finish_floor(key, img, ch, props)
+        interiors.finish_floor(key, img, ch, props, table)
     if key == "hotel":
         _hotel_finishes(img, art_dir)
     if key.startswith("cav_") or key in ("mine", "tunnels", "lake"):

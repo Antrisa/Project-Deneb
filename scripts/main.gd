@@ -3468,6 +3468,11 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0,
 		goal_set[g] = true
 	if goal_set.has(from) or goals.is_empty():
 		return []
+	# In the flats and shops a wall's picture stands over the floor row
+	# behind it. Anyone on that row looks as if they walk on the wall, so
+	# cross it only at a doorway or if there is no other way.
+	var room_rows: Array = MapData.AREAS[area_name]["floor"] if MapData.MAP_PARENT.has(area_name) \
+			and not area_name in MapData.INSET_DECKS else []
 	if avenue:
 		# The static pressure deck is searched by the engine. Furniture,
 		# festivals or hotel rooms can change the current route.
@@ -3512,6 +3517,8 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0,
 			if not _npc_walkable(area_name, nb, goal_set):
 				continue
 			var step := 1.0
+			if not room_rows.is_empty() and DeckWalk.under_cap(room_rows, nb.x, nb.y) and not goal_set.has(nb):
+				step += 8.0
 			if cur.z != 4 and cur.z != i:
 				step += turn_cost
 			if walker != 0:

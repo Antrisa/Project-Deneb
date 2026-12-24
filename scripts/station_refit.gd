@@ -10,7 +10,8 @@ const DeckWalk := preload("res://scripts/deck_walk.gd")
 # Two v5 layouts shipped independently. One changed concourse footprints
 # and street props, the other refitted cabinets and cleared public aisles.
 # Run recovery once on either layout using the combined geometry.
-const VERSION := 6
+# v7 moves the community sofas a step out and shifts a signpost by the Armoury.
+const VERSION := 7
 # These interiors also gained solid furniture tiles. Reserve their door
 # approaches during recovery without changing everyday decorating rules.
 const REFURNISHED := [
