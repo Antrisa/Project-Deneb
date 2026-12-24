@@ -37,10 +37,10 @@ function offset(r,d){
 const east=[
  // Left elbow, right (far) elbow, second hand.
  [8,20,12,18,12,18], [4,13,9,14,7,10], [10,21,13,19,13,21],
- [11,17,13,17,14,16], [3,16,10,18,9,19], [9,19,12,18,12,17],
+ [11,17,13,17,14,17], [3,16,10,18,9,19], [9,19,12,18,12,17],
  [11,20,12,18,13,19], [9,22,13,20,14,23], [],
  [10,20,12,18,13,19], [9,20,11,19,12,18], [8,21,12,19,11,19],
- [9,19,12,18,13,18],[10,18,13,17,14,16],[10,17,13,16,14,15]
+ [9,19,12,18,13,18],[10,18,13,17,14,17],[10,17,13,16,14,15]
 ];
 const south=[
  [12,20,4,20,7,19], [2,13,10,16,7,13], [13,21,5,21,7,22],
@@ -51,8 +51,8 @@ const south=[
 ];
 function coatLean(d,s,sx,sy){
  const t=torso(d,s),result=cel();
- for(let y=15;y<27;y++){
-  let k=Math.min(1,Math.max(0,(23-y)/6));
+ for(let y=16;y<28;y++){
+  let k=Math.min(1,Math.max(0,(24-y)/6));
   let dx=Math.round(sx*k),dy=Math.round(sy*k);
   for(let x=0;x<16;x++)if(t.at(x,y)!=='.'){
    if(sy<0)result.px(x+dx,y,t.at(x,y));
@@ -71,32 +71,32 @@ function action(d,style,r){
  if(show){
   const bob=r===13?0:sy;
   if(side){
-   far.past(sleeve([10,16],[14,13],[12,7],true),0,bob);
-   near.past(sleeve([7,16],[5,12],[6,7]),0,bob);
+   far.past(sleeve([10,17],[14,13],[12,7],true),0,bob);
+   near.past(sleeve([7,17],[5,12],[6,7]),0,bob);
   }else{
-   near.past(sleeve([4,16],[1,12],[4,7]),0,bob);
-   near.past(sleeve([4,16],[1,12],[4,7]).flip(),0,bob);
+   near.past(sleeve([4,17],[1,12],[4,7]),0,bob);
+   near.past(sleeve([4,17],[1,12],[4,7]).flip(),0,bob);
   }
   mask.past(near);
  }else{
   const grip=grips[r-5][v],cross=r===6||r===9||r===10||r===11;
   if(side){
    const [ex,ey,fx,fy,hx,hy]=east[r-5];
-   far.past(sleeve([10+sx,16+sy],[fx,fy],[hx,hy],true));
-   near.past(sleeve([7+sx,16+sy],[ex,ey],grip));
+   far.past(sleeve([10+sx,17+sy],[fx,fy],[hx,hy],true));
+   near.past(sleeve([7+sx,17+sy],[ex,ey],grip));
    mask.past(near);
   }else if(back){
    const onLeft=grip[0]<8;
    // Root outside the coat, which covers the sleeve from behind.
    const x=onLeft?3:12;
    const high=grip[1]<=12;
-   far.past(sleeve([x+sx,16+sy],[onLeft?2:13,high?13:18],grip));
-   far.past(sleeve([15-x+sx,16+sy],[onLeft?12:3,18],[onLeft?10:5,17]));
+   far.past(sleeve([x+sx,17+sy],[onLeft?2:13,high?13:18],grip));
+   far.past(sleeve([15-x+sx,17+sy],[onLeft?12:3,18],[onLeft?10:5,17]));
   }else{
    const [ex,ey,fx,fy,hx,hy]=south[r-5];
    const first=cross?4:11;
-   far.past(sleeve([15-first+sx,16+sy],[fx,fy],[hx,hy]));
-   near.past(sleeve([first+sx,16+sy],[ex,ey],grip));
+   far.past(sleeve([15-first+sx,17+sy],[fx,fy],[hx,hy]));
+   near.past(sleeve([first+sx,17+sy],[ex,ey],grip));
    mask.past(near);
   }
  }

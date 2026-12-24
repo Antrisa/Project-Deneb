@@ -5,11 +5,10 @@ function dress(s,d=0,r=0,lids='open'){
  const drop=Number(r===1||r===2);
  return cel().past(legs(d,s.bottom,r,s.boots||0)).past(face(d,lids),0,drop).past(walkTop(d,s.top,r)).past(wornHair(hair(d,s.hair,r).copy(0,drop),d,s,r));
 }
-const {runningTop}=require('./run.cjs');
 function running(s,d,r){
  if(!r)return dress(s,d,0);
  const drop=Number(r===1||r===2);
- return cel().past(legs(d,s.bottom,r+7,s.boots||0)).past(face(d),0,drop).past(runningTop(d,s.top,r))
+ return cel().past(legs(d,s.bottom,r+7,s.boots||0)).past(face(d),0,drop).past(walkTop(d,s.top,r))
   .past(wornHair(hair(d,s.hair,r).copy(0,drop),d,s,r));
 }
 module.exports={dress,running};

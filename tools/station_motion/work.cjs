@@ -160,7 +160,7 @@ function carry(c,s,action,k){
   reach(c,s,dir,px+dir*2,py);
   icon(c,'pawn',px-1,py);grip(c,px+dir*2,py,dir);return c
  }
- const x=side?9+Number(up>=2):4,y=h-6-(action==='shelve'?up:action==='arrange'?Math.min(up,1):shift[k]);
+ const x=side?9+Number(up>=2):4,y=h-6-(action==='shelve'?up:action==='arrange'?Math.min(up,1)-1:shift[k]);
  const left=side?x+6:x,right=side?x:x+6;
  reach(c,s,-dir,left,y+4);
  reach(c,s,dir,right,y+4);

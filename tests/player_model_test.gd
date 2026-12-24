@@ -165,7 +165,7 @@ func run() -> void:
 			var working := actions.get_image()
 			var aim: Image = (actions as Poses.ActionSheet).aim_walk.get_image()
 			for j in 4:
-				var feet := Rect2i(0, j * 48 + 38, 96, 10)
+				var feet := Rect2i(0, j * 48 + 39, 96, 9)
 				check(same_visible(aim.get_region(feet), walking.get_region(Rect2i(feet.position + Vector2i(0, 48), feet.size))), "Moving aim uses the selected walking legs")
 			var arm_sheet: Image = (actions as Poses.ActionSheet).watering_arms.get_image()
 			for row in Poses.COUNT:
@@ -190,11 +190,12 @@ func run() -> void:
 						check(connected(arm) and arm.get_pixelv(Poses.hand(row,d)).a > 0.99, "One continuous sleeve from shoulder to gripping hand")
 						check(arm.get_region(Rect2i(10, 21, 5, 4)).get_used_rect().has_area(), "Visible sleeve is attached at the shoulder")
 			# Clothing and feet stay registered when a moving player picks up a box.
+			# A swinging hand ends on row 38, so the shared legs start on row 39.
 			for row in 5:
 				for d in 4:
 					var cell := Rect2i(d*24, row*48, 24, 48)
 					check(connected(walking.get_region(cell)), "Disconnected walk pixels, body %d style %d direction %d row %d" % [body,style,d,row])
-				var lower_legs := Rect2i(0, row*48+38, 96, 8)
+				var lower_legs := Rect2i(0, row*48+39, 96, 7)
 				check(same_visible(walking.get_region(lower_legs), working.get_region(lower_legs)), "Carry feet %d %d %d" % [body,style,row])
 			if style != 4:
 				continue

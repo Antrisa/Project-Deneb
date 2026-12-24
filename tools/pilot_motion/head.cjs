@@ -24,10 +24,10 @@ function face(d,lids='open'){
    .ptssffsstp
    .ptppssppnp
    pnsWIssIWsnp
-   pttweffewttp
-   .pntfffftnp
-   ..pntsstnp
-   ....pntp
+   ptsweffewstp
+   .nsffffffsn
+   ..nsffffsn
+   ...pnttnp
    ....pttp
    ....pppp`);
  }else{
@@ -39,10 +39,10 @@ function face(d,lids='open'){
    kntssffstp
    knttssppsp
    kntstsWIfp
-   .pntffwefp
-   ..pnffftfp
-   ...pntssnp
-   ..pnttnpp
+   .pntsfwefp
+   ..ptsffffp
+   ..pntsffp
+   ..pttnnp
    ..pttp
    ..pppp`);
  }

@@ -57,12 +57,18 @@ coats[4]=[
   k13332k
   k11111k
   .kkkkk`];
-function torso(d,style){
- const rows=coats[style][Math.min(d,2)];
- const h=cel().stamp(d<2?4:5,15,rows);
+// Coats hang from row 16 and the hem closes on row 23, the same belt line as
+// the station residents. Rows 24 to 30 are leg and boot. A seated coat rides
+// one row higher so that the lap stays in view.
+const collar=16,hem=23;
+function torso(d,style,top=collar){
+ let rows=coats[style][Math.min(d,2)].trim().split(/\s+/);
+ if(style===6)rows=rows.filter((_,i)=>i!==4);
+ else rows=rows.slice(0,hem-collar+1);
+ const h=cel().stamp(d<2?4:5,top,rows.join(' '));
  return d===2?h.flip():h
 }
-module.exports={torso,coats};
+module.exports={torso,coats,collar};
 
 // Front, back, east. The west view uses the same cut with the visible sleeve swapped.
 coats[0]=[

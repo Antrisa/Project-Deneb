@@ -44,10 +44,10 @@ function walkTop(d,style,r=0){
    [4,'..kk. .k32k .k3Ak .k2Bk .k2Ck k1Dk. pntp. psfp. .pp..'],
    [5,'.kk. k32k k3A1k .k2Bk .k2Ck ..k1Dk ..pntp ..psfp ...pp.']
   ][r];
-  const other=[null,[11,19,13,20],[5,19,3,21],null,null][r];
-  if(other)h.past(arm(style,[9,16],other.slice(0,2),other.slice(2),true));
-  h.past(coat).stamp(profile[0],15,trim(profile[1],style));
-  if(style===2&&r!==1)h.px(7,17,'g');
+  const other=[null,[11,20,13,21],[5,20,3,22],null,null][r];
+  if(other)h.past(arm(style,[9,17],other.slice(0,2),other.slice(2),true));
+  h.past(coat).stamp(profile[0],16,trim(profile[1],style));
+  if(style===2&&r!==1)h.px(7,18,'g');
  }else{
   h.past(coat);
   const front=[
@@ -65,8 +65,8 @@ function walkTop(d,style,r=0){
   ];
   for(let j=0;j<2;j++){
    let key=j?[0,2,1,4,3][r]:r;
-   let piece=cel().stamp(2,15,trim((d===0?front:rear)[key],style));
-   if(style===2&&key!==1)piece.px(4,18,'g');
+   let piece=cel().stamp(2,16,trim((d===0?front:rear)[key],style));
+   if(style===2&&key!==1)piece.px(4,19,'g');
    if(j)piece.flip();
    h.past(piece);
   }

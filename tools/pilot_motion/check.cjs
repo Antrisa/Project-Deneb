@@ -1,6 +1,5 @@
 'use strict';
 const {cel}=require('./ink.cjs');
-const {runningTop}=require('./run.cjs');
 const {walkTop}=require('./arms.cjs');
 const {face,hair}=require('./head.cjs');
 const {legs}=require('./legs.cjs');
@@ -62,7 +61,7 @@ function inspect(){
    let leg=legs(d,j,stance);
    if(leg.p.slice(30*16,31*16).every(c=>c==='.'))fail('airborne',[d,i,j]);
    pants.push(raster(leg));
-   let item=run?{body:runningTop(d,j,r)}:walk?{body:walkTop(d,j,r)}:action(d,j,r);
+   let item=walk||run?{body:walkTop(d,j,r)}:action(d,j,r);
    if(d!==1){
     const visible=base.copy().past(item.body);
     for(let u of (d===0?[5,6,9,10]:d===2?[4,5]:[10,11]))for(let v of [11,12]){

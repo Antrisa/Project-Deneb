@@ -107,7 +107,7 @@
      "....Wj"
     ],
     "Head": [
-     3,
+     4,
      "..kk........kk",
      ".kdmk....k.kmdk",
      ".kRrmkk.kmkmlRk",
@@ -120,7 +120,6 @@
      "kffsw2ffff2wsffk",
      ".kffwwwkkwwwffk",
      "ksffwwswwswwffsk",
-     ".kkssffttffsskk",
      "....kdssssdk"
     ]
    },
@@ -171,7 +170,7 @@
      "....Wj"
     ],
     "Head": [
-     4,
+     5,
      "..kk........kk",
      ".kdmk....k.kmdk",
      ".kRrmkk.kmkmlRk",
@@ -184,7 +183,6 @@
      "kffsw2ffff2wsffk",
      ".kffwwwkkwwwffk",
      "ksffwwswwswwffsk",
-     ".kkssffttffsskk",
      "....kdssssdk"
     ]
    },
@@ -236,7 +234,7 @@
      "....Wj"
     ],
     "Head": [
-     3,
+     4,
      "..kk........kk",
      ".kdmk....k.kmdk",
      ".kRrmkk.kmkmlRk",
@@ -249,7 +247,6 @@
      "kffsw2ffff2wsffk",
      ".kffwwwkkwwwffk",
      "ksffwwswwswwffsk",
-     ".kkssffttffsskk",
      "....kdssssdk"
     ]
    },
@@ -300,7 +297,7 @@
      "....Wj"
     ],
     "Head": [
-     4,
+     5,
      "..kk........kk",
      ".kdmk....k.kmdk",
      ".kRrmkk.kmkmlRk",
@@ -313,7 +310,6 @@
      "kffsw2ffff2wsffk",
      ".kffwwwkkwwwffk",
      "ksffwwswwswwffsk",
-     ".kkssffttffsskk",
      "....kdssssdk"
     ]
    }
@@ -368,7 +364,7 @@
      "...np......pn"
     ],
     "Head": [
-     3,
+     4,
      "..kk........kk",
      ".kdmk.k....kmdk",
      ".kmmmklk..kmmmk",
@@ -433,7 +429,7 @@
      ".....p"
     ],
     "Head": [
-     4,
+     5,
      "..kk........kk",
      ".kdmk.k....kmdk",
      ".kmmmklk..kmmmk",
@@ -499,7 +495,7 @@
      "...np......pn"
     ],
     "Head": [
-     3,
+     4,
      "..kk........kk",
      ".kdmk.k....kmdk",
      ".kmmmklk..kmmmk",
@@ -564,7 +560,7 @@
      "..........p"
     ],
     "Head": [
-     4,
+     5,
      "..kk........kk",
      ".kdmk.k....kmdk",
      ".kmmmklk..kmmmk",
@@ -640,7 +636,7 @@
      "........T"
     ],
     "Head": [
-     3,
+     4,
      "....kk......kk",
      "....kmk....kmk",
      "...kmmdk..kmdk",
@@ -653,7 +649,6 @@
      "kknff2wfwffslsmk",
      ".kwwswffwwffsmk",
      ".ksttffffffsssmk",
-     "...ksfffssdk",
      "....kdssndk"
     ]
    },
@@ -723,7 +718,7 @@
      "........T"
     ],
     "Head": [
-     4,
+     5,
      "....kk......kk",
      "....kmk....kmk",
      "...kmmdk..kmdk",
@@ -736,7 +731,6 @@
      "kknff2wfwffslsmk",
      ".kwwswffwwffsmk",
      ".ksttffffffsssmk",
-     "...ksfffssdk",
      "....kdssndk"
     ]
    },
@@ -797,7 +791,7 @@
      "........T"
     ],
     "Head": [
-     3,
+     4,
      "....kk......kk",
      "....kmk....kmk",
      "...kmmdk..kmdk",
@@ -810,7 +804,6 @@
      "kknff2wfwffslsmk",
      ".kwwswffwwffsmk",
      ".ksttffffffsssmk",
-     "...ksfffssdk",
      "....kdssndk"
     ]
    },
@@ -879,7 +872,7 @@
      "........T"
     ],
     "Head": [
-     4,
+     5,
      "....kk......kk",
      "....kmk....kmk",
      "...kmmdk..kmdk",
@@ -892,7 +885,6 @@
      "kknff2wfwffslsmk",
      ".kwwswffwwffsmk",
      ".ksttffffffsssmk",
-     "...ksfffssdk",
      "....kdssndk"
     ]
    }
@@ -955,7 +947,7 @@
      ".......T"
     ],
     "Head": [
-     3,
+     4,
      "..kk......kk",
      "..kmk....kmk",
      "..kdmk..kdmmk",
@@ -968,7 +960,6 @@
      "kmslsffwfw2ffnkk",
      ".kmsffwwffwswwk",
      "kmsssffffffttsk",
-     "....kdssfffsk",
      ".....kdnssdk"
     ]
    },
@@ -1038,7 +1029,7 @@
      ".......T"
     ],
     "Head": [
-     4,
+     5,
      "..kk......kk",
      "..kmk....kmk",
      "..kdmk..kdmmk",
@@ -1051,7 +1042,6 @@
      "kmslsffwfw2ffnkk",
      ".kmsffwwffwswwk",
      "kmsssffffffttsk",
-     "....kdssfffsk",
      ".....kdnssdk"
     ]
    },
@@ -1112,7 +1102,7 @@
      ".......T"
     ],
     "Head": [
-     3,
+     4,
      "..kk......kk",
      "..kmk....kmk",
      "..kdmk..kdmmk",
@@ -1125,7 +1115,6 @@
      "kmslsffwfw2ffnkk",
      ".kmsffwwffwswwk",
      "kmsssffffffttsk",
-     "....kdssfffsk",
      ".....kdnssdk"
     ]
    },
@@ -1194,7 +1183,7 @@
      ".......T"
     ],
     "Head": [
-     4,
+     5,
      "..kk......kk",
      "..kmk....kmk",
      "..kdmk..kdmmk",
@@ -1207,7 +1196,6 @@
      "kmslsffwfw2ffnkk",
      ".kmsffwwffwswwk",
      "kmsssffffffttsk",
-     "....kdssfffsk",
      ".....kdnssdk"
     ]
    }

@@ -1,10 +1,9 @@
 'use strict';
 const {cel}=require('./ink.cjs');
-const {runningTop}=require('./run.cjs');
-const {arm}=require('./arms.cjs');
+const {arm,walkTop}=require('./arms.cjs');
 const {face}=require('./head.cjs');
 const {legs}=require('./legs.cjs');
-const {torso}=require('./coats.cjs');
+const {torso,collar}=require('./coats.cjs');
 // Extra leg poses share the same gear strips as the additional boots.
 function seat(d,style,boots=0,justBoots=false){
  let base=legs(d<2?d:3,style,0,boots,justBoots),h=cel();
@@ -30,7 +29,7 @@ function seat(d,style,boots=0,justBoots=false){
 }
 function restTop(d,style,item){
  const side=d>=2,back=d===1;
- let shirt=torso(side?3:d,style),h=cel(),far=cel(),near=cel();
+ let shirt=torso(side?3:d,style,item?collar:collar-1),h=cel(),far=cel(),near=cel();
  const sleeve=(a,b,c,f=false)=>arm(style,a,b,c,f);
  if(item===0){
   // Bent elbows resting over the knees.
@@ -44,24 +43,24 @@ function restTop(d,style,item){
  }else if(item===1||item===2||item===3){
   const rise=item>1?2:0,tap=Number(item===3);
   if(side){
-   near.past(sleeve([7,16],[8,21-Math.floor(rise/2)],[12,20-rise]));
-   far.past(sleeve([10,16],[12,19-rise],[13,19-rise+tap],true));
+   near.past(sleeve([7,17],[8,21-Math.floor(rise/2)],[12,20-rise]));
+   far.past(sleeve([10,17],[12,19-rise],[13,19-rise+tap],true));
    near.stamp(10,18-rise,'kDDk BXXB kBBk');
    if(tap)near.stamp(11,17,'nst');
   }else if(back){
-   far.past(sleeve([3,16],[2,20],[6,19-rise]));
-   far.past(sleeve([12,16],[13,20],[9,18-rise+tap]));
+   far.past(sleeve([3,17],[2,20],[6,19-rise]));
+   far.past(sleeve([12,17],[13,20],[9,18-rise+tap]));
    far.px(2,18-rise,'u');
   }else{
-   near.past(sleeve([11,16],[12,20],[8,20-rise]));
+   near.past(sleeve([11,17],[12,20],[8,20-rise]));
    near.stamp(8,18-rise,'kDDk BXXB kBBk');
-   near.past(sleeve([4,16],[3,19],[7+tap,18-rise+tap]));
+   near.past(sleeve([4,17],[3,19],[7+tap,18-rise+tap]));
    if(tap)near.px(9,17,'s')
   }
  }else{
   // Hands retract to the chest, then lower during the swallow.
   const end=[[4,12],[5,16],[5,19],[4,21]][item-4];
-  near.past(sleeve([4,16],[[1,15],[3,19],[3,20],[3,19]][item-4],end));
+  near.past(sleeve([4,17],[[1,15],[3,19],[3,20],[3,19]][item-4],end));
   near.past(near.copy().flip())
  }
  if(side||back)h.past(far);
@@ -78,7 +77,7 @@ function extra(row,choice,d){
   if(type===3)return seat(d,boots?0:choice,boots?choice+1:0,boots);
   return legs(d,boots?0:choice,type+5,boots?choice+1:0,boots)
  }
- if(row>=25)return runningTop(d,choice,row-24);
+ if(row>=25)return walkTop(d,choice,row-24);
  if(row>=21)return choice<4?legs(d,0,row-13,choice+1,true):cel();
  if(row>=17)return legs(d,choice,row-9);
  if(row===16)return choice<expressions.length?face(d,expressions[choice]):cel();

@@ -13,24 +13,24 @@ const side=[
  [[8,9,9,10,10,10,10],[6,6,6,6,5,5,4]],
  [[8,9,10,11,11,10,10],[6,7,7,6,5,4,4]],
  [[8,9,10,10,10,9,8],[6,6,7,7,6,6,6]],
- // Running: a longer reach with the back foot off the ground, then the stand.
+ // Running: a longer reach with the back foot off the ground. Its passes are
+ // the walking stand, so rows 10 and 11 read rows 3 and 4.
  [[7,9,10,10,11,11,11],[5,5,4,3,1]],
- [[5,5,4,3,1],[7,9,10,10,11,11,11]],
- [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]],
- [[8,8,8,8,8,8,8],[6,6,6,6,6,6,6]]
+ [[5,5,4,3,1],[7,9,10,10,11,11,11]]
 ];
 const colors=[
  ['b','a','q','j'],['b','a','j','y'],['D','V','J','u'],['D','B','E','H'],['b','z','g','Y']
 ];
 function boot(view,far,step,worn){
  let c=colors[worn],q=cel();
- let rows=view===0?'021 121 000':view===1?'011 121 000':step==='toe'?'021 00120 ..000':step==='heel'?'02100 02120 0000':'021. 0121 0000';
+ let rows=view===0?'021 121 000':view===1?'011 121 000':step==='toe'?'021 00120 ..000':step==='heel'?'02100 02120 0000':far?'021. 0121 0000':'021. 01210 00000';
  rows=rows.replaceAll('-','0');
  if(worn>0)rows=(worn===1?'232':worn===2?'132':worn===3?'231':'323')+rows.slice(3);
  return rows.replace(/[0123]/g,n=>c[far&&n>1?+n-1:+n])
 }
 function legs(d,style,r,worn=0,bootsOnly=false){
- const face=d<2?d:3, h=cel();
+ if(r>=10)r-=7;
+ const face=d<2?d:3, h=cel(),stride=r===1||r===2||r===8||r===9;
  const chunk=(track,far,mirror,action,side)=>{
   const p=cel();
   if(!bootsOnly){
@@ -56,7 +56,9 @@ function legs(d,style,r,worn=0,bootsOnly=false){
     p.stamp(x,y,[rim+(worn?shine:toe)+rim,rim+shade+toe+rim,'.'+rim+toe+rim,'..'+rim+rim]);
    }else p.stamp(x,y,boot(face,far,action,worn));
   }else{
-   if(!bootsOnly){
+   // The foot that carries a stride is planted flat under its own hip.
+   const planted=stride&&!far;
+   if(!bootsOnly&&!planted){
     for(let j=25;j<=y;j++){
      const edge=track[j-22]+3;
      p.px(edge,j,'.');if(j<y)p.px(edge-1,j,'k');
@@ -67,7 +69,8 @@ function legs(d,style,r,worn=0,bootsOnly=false){
    if(r>=8&&far){
     const rows=d===0?[rim+lead+shade+rim,rim+base+shade+rim,'.'+rim+rim+rim]:['.'+rim+rim+rim,rim+shade+base+rim,rim+rim+rim+rim];
     p.stamp(x-1,y,rows);
-   }else p.stamp(x-1,y,[
+   }else if(planted)p.stamp(x,y,[rim+lead+cap+rim,rim+shade+lead+rim,rim+rim+rim+rim]);
+   else p.stamp(x-1,y,[
     '.'+rim+cap+rim,
     (far?'.':rim)+lead+shade+rim,
     (action==='kick'?'.':rim)+rim+rim+rim
@@ -82,13 +85,13 @@ function legs(d,style,r,worn=0,bootsOnly=false){
   chunk(near,false,false,r===2?'toe':r===9?'kick':r===1||r===8?'heel':'stand',true);
  }else{
   // A walking contact lifts the free foot one pixel. The pass has both feet down.
-  let foot=r===1||r===8||r===10?1:0;
+  let foot=r===1||r===8?1:0;
   for(let j=0;j<2;j++){
    let raised=(r===1||r===2||r>=8)&&j!==foot;
    let n=raised?6:7;
    let xs=Array(n).fill(4);
    if(r>=8){
-    xs=raised?(r<10?[4,4,4,4,4]:[4,4,4,4]):(r<10?[4,4,4,4,4,4,4]:[4,4,4,4,4,5,5]);
+    if(raised)xs.length=5;
    }else if(r>=5){
     if(r!==7)xs=xs.map((x,i)=>i>=3?x-1:x);
     if(r===7)xs[3]=3;

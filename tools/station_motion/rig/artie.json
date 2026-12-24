@@ -97,7 +97,7 @@
      "...np......pn"
     ],
     "Head": [
-     3,
+     4,
      "......kkk..k",
      "...kkkmlhkkmk",
      "..kmlllhhllmkk",
@@ -105,13 +105,12 @@
      ".kllhllmmddllmk",
      "kmlmmmdtslmdmlk",
      ".kmmdtsffmdtmdk",
-     ".kmddkknskkkddk",
-     ".ntmd41ss14dmtn",
-     ".nsfn32ff23nsfn",
-     "..nnsfsfffssnn",
-     "...pnssfffRnp",
-     "....npRrrRpn",
-     ".....pnntnp"
+     ".kmddkksskkdddk",
+     ".ntds41ss14sdtn",
+     ".nfss32ff23ssfn",
+     "...nsffffffsn",
+     "....nsffffsn",
+     ".....pnttnp"
     ]
    },
    {
@@ -155,7 +154,7 @@
      ".....p"
     ],
     "Head": [
-     4,
+     5,
      "......kkk..k",
      "...kkkmlhkkmk",
      "..kmlllhhllmkk",
@@ -163,13 +162,12 @@
      ".kllhllmmddllmk",
      "kmlmmmdtslmdmlk",
      ".kmmdtsffmdtmdk",
-     ".kmddkknskkkddk",
-     ".ntmd41ss14dmtn",
-     ".nsfn32ff23nsfn",
-     "..nnsfsfffssnn",
-     "...pnssfffRnp",
-     "....npRrrRpn",
-     ".....pnntnp"
+     ".kmddkksskkdddk",
+     ".ntds41ss14sdtn",
+     ".nfss32ff23ssfn",
+     "...nsffffffsn",
+     "....nsffffsn",
+     ".....pnttnp"
     ]
    },
    {
@@ -214,7 +212,7 @@
      "...np......pn"
     ],
     "Head": [
-     3,
+     4,
      "......kkk..k",
      "...kkkmlhkkmk",
      "..kmlllhhllmkk",
@@ -222,13 +220,12 @@
      ".kllhllmmddllmk",
      "kmlmmmdtslmdmlk",
      ".kmmdtsffmdtmdk",
-     ".kmddkknskkkddk",
-     ".ntmd41ss14dmtn",
-     ".nsfn32ff23nsfn",
-     "..nnsfsfffssnn",
-     "...pnssfffRnp",
-     "....npRrrRpn",
-     ".....pnntnp"
+     ".kmddkksskkdddk",
+     ".ntds41ss14sdtn",
+     ".nfss32ff23ssfn",
+     "...nsffffffsn",
+     "....nsffffsn",
+     ".....pnttnp"
     ]
    },
    {
@@ -272,7 +269,7 @@
      "..........p"
     ],
     "Head": [
-     4,
+     5,
      "......kkk..k",
      "...kkkmlhkkmk",
      "..kmlllhhllmkk",
@@ -280,13 +277,12 @@
      ".kllhllmmddllmk",
      "kmlmmmdtslmdmlk",
      ".kmmdtsffmdtmdk",
-     ".kmddkknskkkddk",
-     ".ntmd41ss14dmtn",
-     ".nsfn32ff23nsfn",
-     "..nnsfsfffssnn",
-     "...pnssfffRnp",
-     "....npRrrRpn",
-     ".....pnntnp"
+     ".kmddkksskkdddk",
+     ".ntds41ss14sdtn",
+     ".nfss32ff23ssfn",
+     "...nsffffffsn",
+     "....nsffffsn",
+     ".....pnttnp"
     ]
    }
   ],
@@ -329,7 +325,7 @@
      "...np......pn"
     ],
     "Head": [
-     3,
+     4,
      "....k..kkk",
      "...kmkklhmkkk",
      "..kkmllhhllmlk",
@@ -383,7 +379,7 @@
      ".....p"
     ],
     "Head": [
-     4,
+     5,
      "....k..kkk",
      "...kmkklhmkkk",
      "..kkmllhhllmlk",
@@ -438,7 +434,7 @@
      "...np......pn"
     ],
     "Head": [
-     3,
+     4,
      "....k..kkk",
      "...kmkklhmkkk",
      "..kkmllhhllmlk",
@@ -492,7 +488,7 @@
      "..........p"
     ],
     "Head": [
-     4,
+     5,
      "....k..kkk",
      "...kmkklhmkkk",
      "..kkmllhhllmlk",
@@ -553,21 +549,20 @@
      "........pp"
     ],
     "Head": [
-     3,
-     ".....kkk",
-     "...kkhlmkkk",
-     ".kkmllhlllmkk",
-     "kmlhlmmllhhlmk",
-     "kmllddmmllhllk",
-     "kdmmttsdmdmmmlmk",
-     ".kmkkssstdmllmk",
-     ".km14fssddmdmmk",
-     ".nf23ffstsnddmk",
-     ".nfsfffffntdmk",
-     "..nrsfffsnddk",
-     "...nrrsrnpdk",
-     "....pnRnpjk",
-     ".....jttkj"
+     4,
+     "......kkk",
+     "....kkhlmkkk",
+     "..kkmllhlllmkk",
+     ".kmlhlmmllhhlmk",
+     ".kmlhlmmllhhlmk",
+     ".kmllddmmllhllk",
+     ".kdmmttsdmdmmmlk",
+     "..nkkkssstdmllmk",
+     "..nf14fssddmdmmk",
+     "..nf23fsssfnddmk",
+     "..nffffsttnndmk",
+     "...nffstnpkddk",
+     "....pnnttpkk"
     ]
    },
    {
@@ -622,21 +617,20 @@
      "............p"
     ],
     "Head": [
-     4,
-     ".....kkk",
-     "...kkhlmkkk",
-     ".kkmllhlllmkk",
-     "kmlhlmmllhhlmk",
-     "kmllddmmllhllk",
-     "kdmmttsdmdmmmlmk",
-     ".kmkkssstdmllmk",
-     ".km14fssddmdmmk",
-     ".nf23ffstsnddmk",
-     ".nfsfffffntdmk",
-     "..nrsfffsnddk",
-     "...nrrsrnpdk",
-     "....pnRnpjk",
-     ".....jttkj"
+     5,
+     "......kkk",
+     "....kkhlmkkk",
+     "..kkmllhlllmkk",
+     ".kmlhlmmllhhlmk",
+     ".kmlhlmmllhhlmk",
+     ".kmllddmmllhllk",
+     ".kdmmttsdmdmmmlk",
+     "..nkkkssstdmllmk",
+     "..nf14fssddmdmmk",
+     "..nf23fsssfnddmk",
+     "..nffffsttnndmk",
+     "...nffstnpkddk",
+     "....pnnttpkk"
     ]
    },
    {
@@ -681,21 +675,20 @@
      "........pp"
     ],
     "Head": [
-     3,
-     ".....kkk",
-     "...kkhlmkkk",
-     ".kkmllhlllmkk",
-     "kmlhlmmllhhlmk",
-     "kmllddmmllhllk",
-     "kdmmttsdmdmmmlmk",
-     ".kmkkssstdmllmk",
-     ".km14fssddmdmmk",
-     ".nf23ffstsnddmk",
-     ".nfsfffffntdmk",
-     "..nrsfffsnddk",
-     "...nrrsrnpdk",
-     "....pnRnpjk",
-     ".....jttkj"
+     4,
+     "......kkk",
+     "....kkhlmkkk",
+     "..kkmllhlllmkk",
+     ".kmlhlmmllhhlmk",
+     ".kmlhlmmllhhlmk",
+     ".kmllddmmllhllk",
+     ".kdmmttsdmdmmmlk",
+     "..nkkkssstdmllmk",
+     "..nf14fssddmdmmk",
+     "..nf23fsssfnddmk",
+     "..nffffsttnndmk",
+     "...nffstnpkddk",
+     "....pnnttpkk"
     ]
    },
    {
@@ -749,21 +742,20 @@
      "....pp"
     ],
     "Head": [
-     4,
-     ".....kkk",
-     "...kkhlmkkk",
-     ".kkmllhlllmkk",
-     "kmlhlmmllhhlmk",
-     "kmllddmmllhllk",
-     "kdmmttsdmdmmmlmk",
-     ".kmkkssstdmllmk",
-     ".km14fssddmdmmk",
-     ".nf23ffstsnddmk",
-     ".nfsfffffntdmk",
-     "..nrsfffsnddk",
-     "...nrrsrnpdk",
-     "....pnRnpjk",
-     ".....jttkj"
+     5,
+     "......kkk",
+     "....kkhlmkkk",
+     "..kkmllhlllmkk",
+     ".kmlhlmmllhhlmk",
+     ".kmlhlmmllhhlmk",
+     ".kmllddmmllhllk",
+     ".kdmmttsdmdmmmlk",
+     "..nkkkssstdmllmk",
+     "..nf14fssddmdmmk",
+     "..nf23fsssfnddmk",
+     "..nffffsttnndmk",
+     "...nffstnpkddk",
+     "....pnnttpkk"
     ]
    }
   ],
@@ -810,21 +802,20 @@
      "......pp"
     ],
     "Head": [
-     3,
-     "........kkk",
-     ".....kkkmlhkk",
-     "...kkmlllhllmkk",
-     "..kmlhhllmmlhlmk",
-     "..kllhllmmddllmk",
-     "kmlmmmdmdsttmmdk",
-     ".kmllmdtssskkmk",
-     ".kmmdmddssf41mk",
-     ".kmddnstsff32fn",
-     "..kmdtnfffffsfn",
-     "...kddnsfffsrn",
-     "....kdpnrsrrn",
-     ".....kjpnRnp",
-     "......jkttj"
+     4,
+     ".......kkk",
+     "....kkkmlhkk",
+     "..kkmlllhllmkk",
+     ".kmlhhllmmlhlmk",
+     ".kmlhhllmmlhlmk",
+     ".kllhllmmddllmk",
+     "klmmmdmdsttmmdk",
+     "kmllmdtssskkkn",
+     "kmmdmddssf41fn",
+     "kmddnfsssf32fn",
+     ".kmdnnttsffffn",
+     "..kddkpntsffn",
+     "....kkpttnnp"
     ]
    },
    {
@@ -879,21 +870,20 @@
      "...p"
     ],
     "Head": [
-     4,
-     "........kkk",
-     ".....kkkmlhkk",
-     "...kkmlllhllmkk",
-     "..kmlhhllmmlhlmk",
-     "..kllhllmmddllmk",
-     "kmlmmmdmdsttmmdk",
-     ".kmllmdtssskkmk",
-     ".kmmdmddssf41mk",
-     ".kmddnstsff32fn",
-     "..kmdtnfffffsfn",
-     "...kddnsfffsrn",
-     "....kdpnrsrrn",
-     ".....kjpnRnp",
-     "......jkttj"
+     5,
+     ".......kkk",
+     "....kkkmlhkk",
+     "..kkmlllhllmkk",
+     ".kmlhhllmmlhlmk",
+     ".kmlhhllmmlhlmk",
+     ".kllhllmmddllmk",
+     "klmmmdmdsttmmdk",
+     "kmllmdtssskkkn",
+     "kmmdmddssf41fn",
+     "kmddnfsssf32fn",
+     ".kmdnnttsffffn",
+     "..kddkpntsffn",
+     "....kkpttnnp"
     ]
    },
    {
@@ -938,21 +928,20 @@
      "......pp"
     ],
     "Head": [
-     3,
-     "........kkk",
-     ".....kkkmlhkk",
-     "...kkmlllhllmkk",
-     "..kmlhhllmmlhlmk",
-     "..kllhllmmddllmk",
-     "kmlmmmdmdsttmmdk",
-     ".kmllmdtssskkmk",
-     ".kmmdmddssf41mk",
-     ".kmddnstsff32fn",
-     "..kmdtnfffffsfn",
-     "...kddnsfffsrn",
-     "....kdpnrsrrn",
-     ".....kjpnRnp",
-     "......jkttj"
+     4,
+     ".......kkk",
+     "....kkkmlhkk",
+     "..kkmlllhllmkk",
+     ".kmlhhllmmlhlmk",
+     ".kmlhhllmmlhlmk",
+     ".kllhllmmddllmk",
+     "klmmmdmdsttmmdk",
+     "kmllmdtssskkkn",
+     "kmmdmddssf41fn",
+     "kmddnfsssf32fn",
+     ".kmdnnttsffffn",
+     "..kddkpntsffn",
+     "....kkpttnnp"
     ]
    },
    {
@@ -1006,21 +995,20 @@
      "..........pp"
     ],
     "Head": [
-     4,
-     "........kkk",
-     ".....kkkmlhkk",
-     "...kkmlllhllmkk",
-     "..kmlhhllmmlhlmk",
-     "..kllhllmmddllmk",
-     "kmlmmmdmdsttmmdk",
-     ".kmllmdtssskkmk",
-     ".kmmdmddssf41mk",
-     ".kmddnstsff32fn",
-     "..kmdtnfffffsfn",
-     "...kddnsfffsrn",
-     "....kdpnrsrrn",
-     ".....kjpnRnp",
-     "......jkttj"
+     5,
+     ".......kkk",
+     "....kkkmlhkk",
+     "..kkmlllhllmkk",
+     ".kmlhhllmmlhlmk",
+     ".kmlhhllmmlhlmk",
+     ".kllhllmmddllmk",
+     "klmmmdmdsttmmdk",
+     "kmllmdtssskkkn",
+     "kmmdmddssf41fn",
+     "kmddnfsssf32fn",
+     ".kmdnnttsffffn",
+     "..kddkpntsffn",
+     "....kkpttnnp"
     ]
    }
   ]

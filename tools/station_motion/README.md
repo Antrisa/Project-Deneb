@@ -6,6 +6,8 @@ The walking cast uses 16 × 32 pixel designs. Each 24 × 40 cell has a transpare
 
 Each file under `rig/` holds an independent palette and four directional sets of four walk poses. An art layer starts with its top row number, followed by rows of swatch IDs. A dot is transparent. Change the ink and masks here to adjust an individual look. `eyes.json` records the eye line and eye columns for the front and right-facing rigs. Left-facing poses mirror the right view.
 
+People share one base face. Seen from the front it is eight pixels wide on columns 4 to 11: a lash row, two rows of eyes on columns 5, 6, 9 and 10, one full cheek row, a jaw that comes in by one pixel and a short neck. From the side it is flat, with no nose: the eye is on columns 10 and 11, one pixel of skin is in front of it and the outline is on column 13. Adults have their eyes on rows 12 and 13, children on 15 and 16. Hair, ears, caps, glasses, beards and scars go on top of that base. The lizard folk add a two-pixel muzzle and nostrils. The fox folk, the tentacle-bearded folk and the player's pilot keep their own drawing around the same eye size and jaw line. The frog folk are drawn in true profile, with one raised eye and a blunt snout. Start a new resident from this base.
+
 - `gait.cjs` plays the four drawn poses in each rig: contact, stand, contact, stand. Boots stay on the ground line and the free foot lifts one pixel. To change a stride, edit the leg layers in `rig/`. Stu has an extra luggage pass.
 - `body.cjs` contains seat registrations, breathing, eyelids, sleeves and grip placement.
 - `gestures.cjs` handles resting gestures, waving, conversations and meals.

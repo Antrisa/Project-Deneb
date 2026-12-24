@@ -9,7 +9,7 @@ The character creator and apartment wardrobe have Stand, Walk and Run previews. 
 - [Flight jacket](../../artwork/crew/pilot/flight_jacket.aseprite) and [Striped sweater](../../artwork/crew/pilot/striped_sweater.aseprite) are editable 16 × 32 starter timelines. Select a tag to play one movement and direction. The five layers separate legs, face, clothing, hair and the near arm. Props, tool rotation and contact effects belong to the game.
 - Changes to a starter timeline are local studies. To carry an edit through every outfit, edit the swatches and pose drawings in this folder and rebuild. A dot leaves a pixel transparent in a drawing. A dash clears a pixel when stamping over another layer.
 - `ink.cjs` defines the colour ramps and the two presets. `head.cjs` and `cuts.cjs` draw the face, eyelids and 14 hairstyles. Keep the eyes on design rows 11 and 12 before adding the head offset.
-- `coats.cjs`, `arms.cjs`, `legs.cjs`, `run.cjs` and `gear.cjs` define the ten tops, ten bottoms, running gait and wearable pieces. Keep numeric indices in sync with `scripts/player_maker.gd`. The five dye groups are hair, shirt, trousers, skin and eyes.
+- `coats.cjs`, `arms.cjs`, `legs.cjs` and `gear.cjs` define the ten tops, ten bottoms, running strides and wearable pieces. A coat hangs from row 16 to its hem on row 23 and the hands end on row 24, level with the residents. The face follows the shared base described in `tools/station_motion/README.md`. Keep numeric indices in sync with `scripts/player_maker.gd`. The five dye groups are hair, shirt, trousers, skin and eyes.
 - `action.cjs` draws working poses and a foreground stencil. For grip edits, check the corresponding hand and head offsets in `scripts/player_poses.gd`. Those coordinates use the 24 × 48 compatibility grid. `rest.cjs` supplies seated legs, action stances, wrist gestures, meals, expressions and running layers.
 
 ## Rebuild
@@ -33,7 +33,7 @@ To preview just the layer PNGs, supply an output directory as the last argument 
 
 ## Sheet layout
 
-Columns always face front, back, left and right. The four walk rows play in order 1, 3, 2, 4. Running uses the same contact sequence with a dedicated set of bent-arm poses and lifted boots. Every walking pass is a stand with both feet down. From the side a stride lands on the front heel and pushes off the back toe. Facing the camera or away, the run borrows the walk's arms. Both gaits move eight world pixels per drawing. At the default speeds that gives six drawings per second for a Shift walk and 8.75 for a run. Movement, impacts and footfalls stay under the game controller.
+Columns always face front, back, left and right. The four walk rows play in order 1, 3, 2, 4. Every pass is a stand with both feet down. From the side a stride lands on the front heel and pushes off the back toe. The run shares the walk's arms and stand. Its strides reach further and lift the back foot. Both gaits move eight world pixels per drawing. At the default speeds that gives six drawings per second for a Shift walk and 8.75 for a run. Movement, impacts and footfalls stay under the game controller.
 
 | Native motion rows | Drawings |
 | --- | --- |

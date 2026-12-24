@@ -16,6 +16,17 @@ func check(ok: bool, label: String) -> void:
 		failures.append(label)
 
 
+# Clear pixels can carry different hidden colours after a blend.
+func same_picture(a: Image, b: Image) -> bool:
+	for y in a.get_height():
+		for x in a.get_width():
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if p.a8 != q.a8 or (p.a8 > 0 and p != q):
+				return false
+	return true
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -70,12 +81,14 @@ func _eyes(maker: Maker) -> void:
 			for row in 4:
 				var run := body.get_region(Rect2i(d*16, (Art.RUN + row)*32, 16, 32))
 				var walk_pose := body.get_region(Rect2i(d*16, (row+1)*32, 16, 32))
-				check(run.get_data() != walk_pose.get_data(), "A distinct running pose")
+				# Both gaits pass through the same stand; only the strides differ.
+				check(same_picture(run, walk_pose) == (row >= 2), "Run strides apart, shared pass")
 				check(not run.get_region(Rect2i(0, 30, 16, 1)).is_invisible(), "Running foot on baseline")
 				check(run.get_region(Rect2i(0, 31, 16, 1)).is_invisible(), "Running foot margin")
+				# The hands of a walking contact reach row 25, so compare from the shin down.
 				var aim := Art.native(poses.aim_walk.get_image().get_region(Rect2i(d*24, row*48, 24, 48)))
-				var base := body.get_region(Rect2i(d*16, (row+1)*32 + 25, 16, 7))
-				check(aim.get_region(Rect2i(0, 25, 16, 7)).get_data() == base.get_data(), "Aimed steps match walk")
+				var base := body.get_region(Rect2i(d*16, (row+1)*32 + 26, 16, 6))
+				check(aim.get_region(Rect2i(0, 26, 16, 6)).get_data() == base.get_data(), "Aimed steps match walk")
 
 
 func _seated(p: Player, maker: Maker) -> void:
