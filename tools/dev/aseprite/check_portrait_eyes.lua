@@ -5,35 +5,48 @@ local p = app.pixelColor
 local side = 256
 local count = 0
 
-local function light(c)
+local function light(c, dialogue)
+  -- The dialogue palette uses cool ivory in the sclera and near white in the pupils.
+  if dialogue then
+    return p.rgbaA(c) > 0 and p.rgbaR(c) == 255 and p.rgbaG(c) >= 250 and p.rgbaB(c) >= 238
+  end
   return p.rgbaA(c) > 0 and p.rgbaR(c) >= 250 and p.rgbaG(c) >= 240 and p.rgbaB(c) >= 200
 end
 
--- Track both catchlights on the final composite. The happy pose closes both eyes.
-local function check_lights(cel, composite, pose, label)
+-- Group by eye first. A three-quarter view can put the far eye slightly higher.
+local function check_lights(cel, composite, pose, label, dialogue)
   local spots = {}
   for pixel in cel.image:pixels() do
-    if light(pixel()) then
+    local color = pixel()
+    if p.rgbaA(color) > 0 then
       local x, y = pixel.x + cel.position.x, pixel.y + cel.position.y
-      assert(composite:getPixel(x, y) == pixel(), label .. " covered eye highlight")
-      spots[#spots + 1] = Point(x, y)
+      local bright = light(color, dialogue)
+      if dialogue or bright then
+        assert(composite:getPixel(x, y) == color, label .. " obscured eye pixel at " .. x .. "," .. y)
+      end
+      if bright then spots[#spots + 1] = Point(x, y) end
     end
   end
-  if pose == 2 then
+  if pose == 2 or (dialogue and pose == 5) then
     assert(#spots == 0, label .. " has a highlight on a closed eye")
     return
   end
   assert(#spots == 32, label .. " needs two complete 4 by 4 highlights")
-  local left, top = spots[1].x, spots[1].y
-  local right = spots[5].x
-  assert(left % 2 == 0 and right % 2 == 0 and top % 2 == 0, label .. " off grid")
-  assert(right - left >= 20, label .. " highlights too close")
-  for i, pos in ipairs(spots) do
-    local column = (i - 1) % 8
-    local x = (column < 4 and left or right) + column % 4
-    assert(pos.x == x and pos.y == top + (i - 1) // 8, label .. " split or uneven eye highlights")
+  table.sort(spots, function(a, b)
+    if a.x == b.x then return a.y < b.y end
+    return a.x < b.x
+  end)
+  local anchors = {spots[1], spots[17]}
+  assert(anchors[2].x - anchors[1].x >= 20, label .. " highlights too close")
+  assert(math.abs(anchors[2].y - anchors[1].y) <= (dialogue and 10 or 0), label .. " uneven eye line")
+  for eye, origin in ipairs(anchors) do
+    assert(origin.x % 2 == 0 and origin.y % 2 == 0, label .. " off grid")
+    for i = 0, 15 do
+      local pos = spots[(eye - 1) * 16 + i + 1]
+      assert(pos.x == origin.x + i // 4 and pos.y == origin.y + i % 4, label .. " split highlight")
+    end
   end
-  return {left, right, top}
+  return anchors
 end
 
 local function check(name)
@@ -42,6 +55,7 @@ local function check(name)
   if not app.fs.isFile(path) then path = source .. "/visitors/" .. name .. ".aseprite" end
   local doc = assert(app.open(path), name)
   assert(doc.width == side and doc.height == side and doc.colorMode == ColorMode.RGB, name)
+  local dialogue = doc.data == "Echo Landing | Dialogue"
   local eyes
   for _, layer in ipairs(doc.layers) do
     if layer.name == "Expression" then
@@ -72,7 +86,7 @@ local function check(name)
       local cel = assert(eyes:cel(idx), label .. " missing eyes")
       composite:clear()
       composite:drawSprite(doc, idx)
-      local points = check_lights(cel, composite, pose, label)
+      local points = check_lights(cel, composite, pose, label, dialogue)
       below:clear()
       for _, layer in ipairs(doc.layers) do
         if layer ~= eyes and layer.isVisible and layer.isImage then
@@ -81,14 +95,17 @@ local function check(name)
         end
       end
       for pos in pairs(eye_area) do
-        assert(not light(below:getPixel(pos % side, pos // side)), label .. " leftover highlight outside Expression")
+        assert(not light(below:getPixel(pos % side, pos // side), dialogue), label .. " leftover highlight outside Expression")
       end
       if points then
         anchors = anchors or points
-        assert(math.abs(points[3] - anchors[3]) <= 8, label .. " eye height drift")
         for j = 1, 2 do
-          assert(math.abs(points[j] - anchors[j]) <= 2, label .. " gaze drift")
+          assert(math.abs(points[j].y - anchors[j].y) <= 8, label .. " eye height drift")
+          assert(math.abs(points[j].x - anchors[j].x) <= 2, label .. " gaze drift")
         end
+        local tilt = points[2].y - points[1].y
+        local neutral = anchors[2].y - anchors[1].y
+        assert(math.abs(tilt - neutral) <= 2, label .. " change in eye line")
       end
       -- Permit changes in skin tone, including Sara's solid form. Test shape and position.
       local mask = {}
