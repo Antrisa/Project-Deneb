@@ -1880,7 +1880,14 @@ func _talk_face_scale() -> int:
 	return maxi(1, floori(TALK_FACE_MAX * _px / _talk_face_side()))
 func _talk_face_size() -> float:
 	return _talk_face_scale() * _talk_face_side() / _px
+# A face sits in a wooden frame lined with old paper, drawn on the same grid with 8 pixels to spare all round
+# (tools/dev/talk_portrait_frame.py). Small props keep the plain backing.
+const TALK_FRAME_EDGE := 8.0
+func _talk_face_framed() -> bool:
+	return _talk_face_side() == TALK_FACE_NATIVE
 func _talk_face_box() -> int:
+	if _talk_face_framed():
+		return int(ceil(_talk_face_size() * (TALK_FACE_NATIVE + 2 * TALK_FRAME_EDGE) / TALK_FACE_NATIVE))
 	return int(ceil(_talk_face_size())) + 8
 # A UI coordinate moved onto the nearest screen pixel, so a picture drawn there lines up with the screen's grid.
 func _on_screen_grid(v: float, origin: int) -> float:
@@ -1928,9 +1935,17 @@ func _talk() -> void:
 	var portrait := str(talk.get("portrait", ""))
 	if portrait != "":
 		var box := _talk_face_box()
-		_rect(x + 14, y + 14, box, box, "#bd896a")
-		_outline(x + 14, y + 14, box, box, "#aa917c")
-		_bevel(x + 15, y + 15, box - 2, box - 2, "#fffdf5", "#d4ccbe")
+		if _talk_face_framed():
+			var unit := _talk_face_size() / TALK_FACE_NATIVE
+			var inner := (box - _talk_face_size()) / 2.0
+			var full := unit * (TALK_FACE_NATIVE + 2 * TALK_FRAME_EDGE)
+			var frame_x := _on_screen_grid(x + 14 + inner, _bounds.position.x) - unit * TALK_FRAME_EDGE
+			var frame_y := _on_screen_grid(y + 14 + inner, _bounds.position.y) - unit * TALK_FRAME_EDGE
+			commands.append(["g", "talk_portrait_frame", frame_x, frame_y, full, full, 0, 0, 144, 144, "#ffffff"])
+		else:
+			_rect(x + 14, y + 14, box, box, "#bd896a")
+			_outline(x + 14, y + 14, box, box, "#aa917c")
+			_bevel(x + 15, y + 15, box - 2, box - 2, "#fffdf5", "#d4ccbe")
 		var pic: Texture2D = extra_textures.get(portrait)
 		if pic != null:
 			var frames: int = maxi(1, int(talk.get("frames", 1)))

@@ -28,6 +28,10 @@ python tests/coop/run_pair.py portraits --godot godot
 
 The exporter validates all selected documents before writing the strips. The grid test checks placement at four sizes and compares rendered pixels when running with graphics enabled. Commit the edited documents and their exported PNGs together. The legacy 192-pixel installer and the automatic hole filler predate these sources. Transparent openings in spectacles, hair and appendages are intentional.
 
+### Portraits from a painted picture
+
+`tools/dev/portrait_from_picture.py` turns a square 1024 px picture into a portrait frame and keeps its colors. `--strip` joins the seven poses. These strips have no Aseprite document, so leave that resident out of `export_portraits.lua` or it writes the old face back. The wooden frame in the talk box comes from `tools/dev/talk_portrait_frame.py`.
+
 ### Cutscene portraits
 
 Open [visitors](portraits/visitors/) for the three envoys, the Grand Inspector, Venn, Pell, Tam, the pirate lieutenant and the loyalist. Their one **Story** tag uses the same seven expressions as a resident. Run the same exporter with e.g. `--script-param name=hale,keshval,dacre,inspector`. The first argument after `say` selects the portrait. The optional last label stays on screen, so `Hale` can speak as `Commodore Hale`. Use the final `face_of` argument of `_say` for a call outside a cutscene.
