@@ -31,7 +31,7 @@ def field(canvas, box):
     gap = np.where((dx < -5) | (dy < -5), np.minimum(dx, dy) + 5, gap)
     edge = gap + wash(shape, 7, seed + 90) * 5 + wash(shape, 2, seed + 1) * 3
     soil = edge >= 0
-    loam = ramp('88502e a86933 bc813a d79a41 e7b042 edbc4b f2c452 f5c95d f9da79 ffdf9d')
+    loam = ramp('6e4029 87522f 9d6737 ae783f bb8748 c69350 cf9d5a d8a867 e3ba7e f0d09c')
     # Warm, sun-dried soil. Sparse groups of grit and a few broken
     # patches of greenery leave room for seeds and a readable cursor.
     tone = 5.6 + wash(shape, 46, seed + 27, 1.5) * 1.40 + wash(shape, 15, seed + 12)

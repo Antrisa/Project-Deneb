@@ -447,8 +447,8 @@ QUILTS = {'Wren': CLOTH_TEAL, 'Okko': CLOTH_RED, 'Garo': CLOTH_PLUM, 'Ilvessa': 
 
 def room_wren():
     W, H, door = 12, 10, 6
-    s = shell(W, H, door, WALL_BLUE, pat_boards(6), WOOD, pat_planks(5), [2, 6], seed=1, curtain=CLOTH_TEAL)
-    wall_maps(s, 4 * T + 2, 24, 3, 1); wall_maps(s, 9 * T - 6, 26, 2, 2)
+    s = shell(W, H, door, WALL_BLUE, pat_boards(6), WOOD, pat_planks(5), [3, 7], seed=1, curtain=CLOTH_TEAL)
+    wall_maps(s, 5 * T + 3, 24, 3, 1)
     rug(s, 3 * T, 6 * T, 8 * T, 8 * T + 6, CLOTH_TEAL, CLOTH_CREAM)
     items = [(map_table(), 3, 4, 3, 1, 'Wren\'s map table'), (chair('u'), 4, 5, 1, 1, None),
              (shelf(48, 62, 'books', 3), 1, 3, 2, 1, 'Wren\'s shelves'), (stove(), 9, 3, 1, 1, None),
@@ -472,10 +472,10 @@ def room_okko():
 def room_garo():
     W, H, door = 11, 10, 5
     s = shell(W, H, door, STONE, pat_stones(4), DARKWOOD, pat_planks(4), [2], seed=3)
-    horns(s, 5 * T, 24); horns(s, 7 * T + 6, 30)
+    horns(s, 8 * T + 10, 26)
     rug(s, 3 * T, 6 * T, 7 * T, 8 * T, CLOTH_PLUM, CLOTH_GOLD)
     items = [(shelf(48, 62, 'crystals', 4), 4, 3, 2, 1, 'Garo\'s crystals'), (armchair(CLOTH_PLUM), 4, 6, 1, 1, 'Garo\'s armchair'),
-             (fireplace(52), 6, 3, 2, 1, None), (crystal_cluster(2), 1, 7, 1, 1, None), (staff_stand(), 9, 7, 1, 1, None),
+             (fireplace(52), 6, 3, 2, 1, None), (crystal_cluster(2), 1, 7, 1, 1, None), (staff_stand(), 1, 4, 1, 1, None),
              (bones(), 7, 8, 1, 1, None), (chest(30, DARKWOOD), 1, 8, 1, 1, 'Garo\'s sea chest')]
     beds = [('Garo', 8, 3)]
     return s, W, H, door, items, beds
@@ -483,9 +483,9 @@ def room_garo():
 
 def room_ilvessa():
     W, H, door = 14, 10, 7
-    s = shell(W, H, door, HULL_CREAM, hull_wall, METAL, pat_metal(24, 12), [3, 9], seed=4, curtain=CLOTH_GOLD)
+    s = shell(W, H, door, HULL_CREAM, hull_wall, METAL, pat_metal(24, 12), [4, 10], seed=4, curtain=CLOTH_GOLD)
     flag_string(s, T + 6, (W - 1) * T - 6, 14)
-    frame_pic(s, 6 * T, 26, 22, 18, CLOTH_TEAL)
+    frame_pic(s, 6 * T + 6, 26, 22, 18, CLOTH_TEAL)
     rug(s, 4 * T, 6 * T, 10 * T, 8 * T + 4, CLOTH_GOLD, CLOTH_RED)
     items = [(desk(56), 5, 4, 3, 1, 'Ilvessa\'s desk'), (chair('u'), 6, 5, 1, 1, None),
              (notice_board(), 8, 3, 2, 1, 'Village notice board'), (stove(), 1, 3, 1, 1, None),
@@ -515,7 +515,7 @@ def room_corvin():
     rug(s, 3 * T, 5 * T, 7 * T, 7 * T, CLOTH_PLUM, CLOTH_GOLD)
     items = [(desk(48), 3, 3, 2, 1, 'Corvin\'s ledger desk'), (chair('u'), 4, 4, 1, 1, None),
              (crate_s(), 1, 6, 1, 1, None), (crate_s(16), 1, 7, 1, 1, None), (crate_s(), 2, 7, 1, 1, 'Crates of stock'),
-             (mirror(), 9, 6, 1, 1, 'Corvin\'s mirror'), (coat_rack(), 9, 7, 1, 1, None), (plant(9), 7, 3, 1, 1, None)]
+             (mirror(), 1, 3, 1, 1, 'Corvin\'s mirror'), (coat_rack(), 9, 7, 1, 1, None), (plant(9), 7, 3, 1, 1, None)]
     beds = [('Corvin', 8, 3)]
     return s, W, H, door, items, beds
 
@@ -561,7 +561,7 @@ def build(key):
     return dict(key=key, title=title, W=W, H=H, door=door, beds=bed_list, looks=looks)
 
 
-WINDOWS = {'el_wren': [2, 6], 'el_okko': [3, 8], 'el_garo': [2], 'el_ilvessa': [3, 9], 'el_bow': [5, 9], 'el_corvin': [6]}
+WINDOWS = {'el_wren': [3, 7], 'el_okko': [3, 8], 'el_garo': [2], 'el_ilvessa': [4, 10], 'el_bow': [5, 9], 'el_corvin': [6]}
 GLOWS = {'el_wren': [(9, 3)], 'el_okko': [(1.5, 3)], 'el_garo': [(6.5, 3)], 'el_ilvessa': [(1, 3)], 'el_bow': [(8, 3)],
          'el_corvin': [(4, 3)]}
 
