@@ -7,7 +7,15 @@ const DeckWalk := preload("res://scripts/deck_walk.gd")
 # v2 closes the tiles under transfer posts and behind two side hatches.
 # v3 clears overlaps between public fixtures and the new shop porches.
 # v4 moves the menu out of the shortcut across the mess hall terrace.
-const VERSION := 4
+# v5 fits cabinets to the new walls and clears doors and public aisles.
+const VERSION := 5
+# These interiors also gained solid furniture tiles. Reserve their door
+# approaches during recovery without changing everyday decorating rules.
+const REFURNISHED := [
+	"fab", "library", "bram", "medbay", "aptA", "aptB", "aptCoop",
+	"aptPlayer_mc", "aptPlayer_msc", "aptCoop_mc", "aptCoop_msc",
+	"home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8"
+]
 const LOCKS := {
 	"main:128:122": "main:149:116",
 	"top:23:4": "top:23:7",
@@ -43,9 +51,9 @@ static func restore_locks(locks: Dictionary) -> void:
 
 # Door tiles and the clear space in front of moving doors must stay open.
 # Hotel doors built by the player already have their own placement rules.
-static func thresholds() -> Dictionary:
+static func thresholds(interiors: Array = []) -> Dictionary:
 	var pads := {}
-	for area in Map.INSET_DECKS + ["main"]:
+	for area in Map.INSET_DECKS + ["main"] + interiors:
 		pads[area] = {}
 	# A district link can be several tiles wide, with no door sprite.
 	# Protect the warp and its arrival tile on the adjoining deck.
@@ -98,9 +106,11 @@ func open_floor(area: String) -> Dictionary:
 			for dy in d[4]:
 				closed[Vector2i(d[1] + dx, d[2] + dy)] = true
 	var queue: Array[Vector2i] = []
+	# An expanded flat shares its original porch and arrival tile.
+	var entrance: String = Map.FLAT_BASE.get(area, area)
 	for source in Map.AREAS:
 		for w in Map.AREAS[source].warps:
-			if w[2] == area:
+			if w[2] == entrance:
 				queue.append(Vector2i(w[3], w[4]))
 	var floor := {}
 	var i := 0
@@ -236,7 +246,7 @@ func move_piece(e: Dictionary) -> void:
 
 func settle(game: Node, previous_version := 0) -> String:
 	world = game
-	reserved = world.station_thresholds.duplicate(true)
+	reserved = thresholds(REFURNISHED)
 	var changes: Array[Dictionary] = []
 	for e in world.placed:
 		if not reserved.has(e.area):
@@ -246,7 +256,8 @@ func settle(game: Node, previous_version := 0) -> String:
 			barriers[e.area] = {}
 		# Saves that already have the new deck only need a footprint check
 		# against the updated walls. Keep decorations on their chosen layers.
-		var fits_here: bool = world._fits_in(e, e.area) if previous_version >= 1 else fits(e, position(e), false)
+		var original_deck: bool = previous_version < 1 and e.area not in REFURNISHED
+		var fits_here: bool = fits(e, position(e), false) if original_deck else world._fits_in(e, e.area)
 		if fits_here:
 			reserve(e)
 		else:

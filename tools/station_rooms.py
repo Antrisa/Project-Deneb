@@ -6,6 +6,7 @@ targets. New furniture is sorted by its feet just like earlier station art.
 """
 
 import survey
+from dev import interiors
 from dev.station_fronts import TERRACES
 
 
@@ -62,9 +63,9 @@ def core(g):
     rooms = g["A"]["top"]
     props = g["AREA_PROPS"]["top"]
     spots = {
-        "wall_screen": [(15, 10), (28, 10)],
-        "tape_archive": [(30, 36)],
-        "sensor_panel": [(34, 36)],
+        "wall_screen": [(15, 11), (28, 11)],
+        "tape_archive": [(29, 37)],
+        "sensor_panel": [(32, 37)],
         "memory_core": [
             (7, 26),
             (10, 26),
@@ -72,8 +73,8 @@ def core(g):
             (32, 26),
             (35, 26),
             (38, 26),
-            (12, 36),
-            (15, 36),
+            (13, 37),
+            (16, 37),
         ],
         "console": [(14, 14), (31, 14), (16, 28), (29, 28)],
         "concierge_desk": [(15, 32)],
@@ -134,27 +135,51 @@ def align_fixtures(g, key):
     # Fit shelves against the new wall and leave a route around each end.
     # Origins in the source rooms precede the final wall-face conversion.
     moves = {
-        "bathhouse": [("locker", 19, 2, 19, 1, 1), ("locker", 19, 15, 19, 14, 1)],
         "museum": [
             ("flowers", 31, 6, 31, 8, 2),
             ("terminal", 42, 33, 44, 33, 1),
             ("books", 41, 44, 43, 41, 1),
         ],
-        "east": [("lamp_post", 133, 40, 135, 40, 1)],
+        "west": [
+            ("signpost", 74, 18, 77, 16, 1),
+            ("signpost", 74, 62, 77, 63, 1),
+        ],
+        "east": [
+            ("lamp_post", 133, 40, 135, 40, 1),
+            ("treadmill", 42, 66, 42, 67, 1),
+            ("treadmill", 45, 66, 45, 67, 1),
+            ("fern", 127, 14, 130, 17, 1),
+            ("park_tree", 134, 8, 134, 10, 1),
+        ],
         "eng": [
+            ("furnace", 29, 9, 28, 9, 1),
+            ("furnace", 33, 9, 31, 9, 1),
+            ("bollard_light", 65, 47, 64, 47, 1),
+            ("bollard_light", 73, 47, 75, 47, 1),
             ("cargo", 8, 49, 12, 49, 1),
             ("terminal", 104, 30, 102, 30, 1),
             ("barrel_stack", 106, 29, 106, 28, 1),
         ],
         "sanctum": [("precursor_mural", 30, 27, 32, 27, 1)],
         "hotel": [
+            ("tree_tub", 14, 11, 16, 11, 1),
+            # Two worktops on the back wall, cold storage beside the
+            # right counter and one prep island past the cross aisle.
+            ("kitchenette", 14, 37, 14, 36, 1),
+            ("kitchenette", 24, 37, 24, 36, 1),
+            ("fridge", 28, 43, 28, 36, 1),
+            ("table", 17, 44, 20, 42, 1),
             ("sofa", 87, 17, 88, 17, 1),
             ("armchair", 85, 24, 88, 23, 1),
             ("armchair", 100, 24, 97, 23, 1),
             ("cafe_table", 92, 23, 88, 20, 1),
         ],
         "mine": [("work_light", 3, 29, 2, 29, 1)],
-        "bay": [("workbench", 40, 26, 40, 27, 1)],
+        "bay": [
+            ("workbench", 40, 26, 40, 27, 1),
+            ("tool_cart", 31, 12, 33, 12, 1),
+            ("tool_cart", 10, 11, 11, 10, 1),
+        ],
     }
     if key == "hotel":
         # The pub treats both stools as part of its three-tile table.
@@ -189,6 +214,83 @@ def align_fixtures(g, key):
             ):
                 t[4] = [u * 16 + 8 * w, (v + h) * 16 - 8]
         p[1:3] = u, v
+
+
+def fit_art(g):
+    """Register overhanging artwork in native pixels, keeping its usable base.
+
+    Tile moves belong in the room layout. These are small corrections for
+    the part of a picture that extends past its allotted tiles. Apply before
+    baking the contact shadows and the fixtures on the wall behind it.
+    """
+    rooms = g["AREA_PROPS"]
+    # The back row stands in a shallow recess immediately below the
+    # foreground cap. Keep two pixels of wall visible above each picture.
+    for key in ("library", "armoury", "furn", "fab", "medbay", "bram"):
+        for p in rooms[key]:
+            name, _, y, _, h = p[:5]
+            if y == 1:
+                _, height, _ = interiors.footprint(name)
+                drop = height - h * interiors.T + 2
+                if drop > 0:
+                    p.append([0, drop])
+
+    def offset(key, name, x, y, dx, dy):
+        props = g["CONCOURSE_PROPS"] if key == "main" else rooms[key]
+        (prop,) = [p for p in props if p[:3] == [name, x, y]]
+        assert len(prop) == 6, (key, name, "duplicate offset")
+        prop.append([dx, dy])
+
+    # A concourse roof projects one row past its wall. Leave a sliver
+    # of pavement between the lip and the feet of the street lamps.
+    floor = g["A"]["main"].floor
+    for p in g["CONCOURSE_PROPS"]:
+        name, x, y, _, h = p[:5]
+        if name == "lamp_post" and y + h + 1 < len(floor) and floor[y + h + 1][x] in "#Wwz":
+            p.append([0, -6])
+
+    # Narrow side walls and projecting trim.
+    offset("main", "signpost", 74, 98, 10, 0)
+    offset("main", "banner_pole", 111, 115, 5, 0)
+    offset("main", "terminal", 82, 55, -5, 0)
+    offset("main", "play_piece", 77, 63, 4, 0)
+    offset("eng", "hazard_sign", 26, 11, -9, 0)
+    for x in (97, 100, 103):
+        offset("east", "suit_locker_broken", x, 58, 0, -5)
+    offset("museum", "holy_banner", 4, 16, 5, 0)
+    offset("museum", "holy_banner", 4, 23, 5, 0)
+    offset("flatTarBesh", "holy_banner", 15, 3, 5, 0)
+    offset("flatTarBesh", "holy_banner", 21, 3, -5, 0)
+    offset("aptDoc", "medical", 30, 23, -6, -12)
+    offset("aptEmpty", "terminal", 27, 5, -6, 0)
+    offset("aptMoog", "hydroponics", 22, 12, 3, 0)
+    offset("home5", "tree_tub", 21, 19, -5, 0)
+    offset("home8", "tree_tub", 20, 19, 5, 0)
+    offset("common", "tree_tub", 14, 25, 5, 0)
+    offset("common", "tree_tub", 34, 25, -5, 0)
+    offset("library", "lumen_fern", 17, 9, -4, 0)
+    offset("library", "lumen_fern", 17, 13, -4, -2)
+    offset("library", "reading_table", 3, 12, 3, 0)
+    offset("library", "bedside_lamp", 6, 11, 8, 0)
+    offset("armoury", "anvil", 8, 3, 9, 7)
+    offset("furn", "carpentry_bench", 4, 4, 0, 9)
+
+    # Clear the edges of display glass, counters and neighbouring equipment.
+    offset("museum", "terminal", 30, 4, 8, 0)
+    offset("museum", "terminal", 35, 4, -8, 0)
+    offset("museum", "terminal", 23, 33, -6, 0)
+    offset("museum", "terminal", 44, 33, 6, 0)
+    offset("sanctum", "terminal", 20, 29, 6, 0)
+    offset("bar", "barrel_stack", 32, 3, 0, -10)
+    offset("bar", "barrel_stack", 35, 3, 0, -10)
+    offset("bram", "cargo", 11, 6, 0, -5)
+    offset("mess", "recycler", 8, 3, 5, 0)
+    offset("mess", "menu_board", 5, 2, -4, 0)
+    offset("mess", "potted_plant", 18, 3, 0, -11)
+    offset("mess", "potted_plant", 19, 3, 0, -11)
+    offset("hotel", "kitchenette", 14, 36, -4, -8)
+    offset("hotel", "kitchenette", 24, 36, -4, -8)
+    offset("hotel", "fridge", 28, 36, -12, -2)
 
 
 def dress(g, d):

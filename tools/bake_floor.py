@@ -207,18 +207,6 @@ def pave_promenade(chars, tiles, strip, structure, art_dir):
                 for half,depth,rgb in [(11,3,(35,41,68)), (10,2,(57,96,119)), (8,1,(100,202,211)), (7,0,(181,246,236))]:
                     dx,dy=half*xdir+depth*ydir,half*ydir+depth*xdir
                     img[cy-dy:cy+dy+1,cx-dx:cx+dx+1,:3] = rgb
-    # Paired brass studs on the lead-in to each branch. Place by course.
-    for xdir,ydir in ((0,1),(1,0)):
-        for dist in range(-72,73,6):
-            if abs(dist) < 12:
-                continue
-            x,y = (115+dist*xdir)*PX+PX//2,(95+dist*ydir)*PX+PX//2
-            if 0 <= x < width and 0 <= y < height and kind[y,x] == 1:
-                for i in (-4,4):
-                    u,v = x+i*ydir,y-i*xdir
-                    img[v-2:v+3,u-2:u+3,:3] = (171,123,70)
-                    img[v-1:v+2,u-1:u+2,:3] = (231,180,94)
-                    img[v-1,u-1:u+1,:3] = (255,229,158)
     # The main light comes from the glass ring. A narrow blue contact
     # shadow on the deck gives the pressure blocks a common floor line.
     if surface.shape[0] >= 87 and surface.shape[1] >= 49 and surface[73, 26] == 5:
@@ -261,13 +249,23 @@ def in_polygon(px, py, pts):
 PROMENADE_MATERIALS = ("commons", "walk", "arcade", "court", "garden", "patina")
 
 
-def surface(art_dir, name):
+def surface(art_dir, name, key=None):
     """Aseprite exports used by both sides of a sector transfer."""
+    if name in ("walk", "crossing"):
+        from station_edges import flagstones
+        return flagstones(surface(art_dir, "marble"), key)
     path = os.path.join(art_dir, "surfaces", name + ".png")
     with Image.open(path) as tile:
         if tile.size != (8 * PX, 8 * PX):
             raise ValueError(f"Expected an eight-tile field in {path}")
-        return np.asarray(tile.convert("RGB"))
+        field = np.array(tile.convert("RGB"))
+    if name in ("wine", "ocean"):
+        # Continue the diagonal weave through the gold embroidery. The
+        # thread repeats every 12 px, the embroidered motifs every 48.
+        y, x = np.indices(field.shape[:2])
+        stitch = (abs(x % 48 - 12) + abs(y % 48 - 12)) <= 5
+        field[stitch] = field[y[stitch], x[stitch] + 12]
+    return field
 
 
 def bake(rows, art_dir, style="new", strip=128):
@@ -387,7 +385,8 @@ AREA_FLOORS = {
         "O": ("sp_water", ("70c8d0", 0.25)), "p": ("surfaces/terracotta", None),
         "k": ("surfaces/galley", None), "h": ("surfaces/oak", None),
         "o": ("surfaces/oak", None), "t": ("surfaces/ocean", None),
-        "e": ("surfaces/module", None),
+        # Keep the buildable guest wings a shade darker than the lobby.
+        "e": ("surfaces/walk", ("8c6a62", 0.38)),
     },
 }
 
@@ -535,7 +534,7 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
         ys, xs = Yn[m], Xn[m]
         if isinstance(kind, str):                                 # a sector material: art/lunar/<kind>.png, 2x2 tiles
             if kind.startswith("surfaces/"):
-                sheet = surface(art_dir, kind.split("/")[1])
+                sheet = surface(art_dir, kind.split("/")[1], key)
                 colour = sheet[ys % sheet.shape[0], xs % sheet.shape[1]]
                 if tint:
                     colour = np.rint(colour * (1 - tint[1]) + 255 * hexc(tint[0]) * tint[1])
@@ -650,7 +649,7 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
     return Image.fromarray(img, "RGBA")
 
 
-HOTEL_INLAYS = (("basin", 60, 21.5, "."), ("tapestry", 93.5, 22.5, "c"))
+HOTEL_INLAYS = (("basin", 60, 21.5, "."),)
 
 
 def _hearth_depth(x, y):
@@ -660,7 +659,7 @@ def _hearth_depth(x, y):
 
 
 def hotel_contacts(contacts, art_dir):
-    """The rug, stone pool surround and hearth cover the lobby floor.
+    """The stone pool surround and hearth cover the lobby floor.
     Sample the same masks at the centre of each tile during the map build.
     """
     y, x = np.indices((len(contacts), len(contacts[0]))) * PX + PX // 2
@@ -677,7 +676,7 @@ def hotel_contacts(contacts, art_dir):
 
 
 def _hotel_finishes(img, art_dir):
-    """Place the lobby inlay, lounge rug, hearth, service panels and sills in map coordinates."""
+    """Place the fountain surround and hearth over their original footprints."""
     def texture(name):
         return np.asarray(Image.open(os.path.join(art_dir, "hotel", name + ".png")).convert("RGB"))
 
@@ -706,13 +705,6 @@ def _hotel_finishes(img, art_dir):
         region[keep, :3] = tex[y[keep] % tex.shape[0], x[keep] % tex.shape[1]]
     region[inside & ((depth < 1.5) | ((depth >= 6) & (depth < 8))), :3] = (59, 44, 62)
     region[inside & (depth >= 2) & (depth < 3), :3] = (207, 153, 89)
-    for index, name in enumerate(("service_panel_a", "service_panel", "service_panel_b")):
-        tile = np.asarray(Image.fromarray(texture(name)).resize((36, 36), Image.Resampling.NEAREST))
-        x, y = 51*PX + index*36, 47*PX
-        img[y:y+36, x:x+36, :3] = tile
-    for tx, name in ((29, "sill_a"), (89, "sill_b")):
-        tex = texture(name)
-        img[63*PX:63*PX+tex.shape[0], tx*PX:tx*PX+tex.shape[1], :3] = tex
 
 
 def _lake_water(img, inside, area, ch, shore, Xn, Yn, key=None, art_dir=None):
@@ -1086,7 +1078,7 @@ def wall_stubs(rows):
     return sorted(out)
 
 
-def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props=()):
+def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props=(), entrances=()):
     from dev import interiors
     from scipy.ndimage import gaussian_filter
     global LAST_TOP, LAST_WALLMAP
@@ -1094,7 +1086,7 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props
         # Build the wall plates and overhang together from the same run of
         # structural tiles as the doors. No inferred slope beside an airlock.
         from dev.station_fronts import pressure_walls
-        image, LAST_TOP = pressure_walls(rows, DOOR_CUTS.get(key, []))
+        image, LAST_TOP = pressure_walls(rows, DOOR_CUTS.get(key, []), entrances)
         LAST_WALLMAP = None
         return image
     rows = ["".join(r) for r in rows]

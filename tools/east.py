@@ -42,7 +42,7 @@ EAST_THINGS = {
     'Artie': [('star_chart', 16.5, 4.5, "Artie's knot board"), ('books', 25, 10, "Artie's library books")],
     'Stu': [('cargo', 16.5, 4.5, 'The hydroponics crate'), ('luggage_cart', 25, 10, "Stu's luggage cart")],
     'Ana': [('star_chart', 16.5, 4.5, "Ana's flight charts"), ('console', 25, 10, "Ana's nav console")],
-    'Freya': [('workbench', 16, 4.5, "Freya's bench"), ('tool_cart', 16.5, 14.5, "Freya's tool cart"), ('star_chart', 25, 10, 'Ship schematics')],
+    'Freya': [('workbench', 16, 4.5, "Freya's bench"), ('tool_cart', 13.5, 4.5, "Freya's tool cart"), ('star_chart', 25, 10, 'Ship schematics')],
 }
 
 
@@ -227,7 +227,7 @@ def make_home(g, key, title, kind, mirror, who=''):
         for y in (10, 11, 16, 17): tile(18, y, 'o')
         inner = [(18, 10, 1, 2, 'bedroom'), (18, 16, 1, 2, 'bathroom')]
         door = (X(10), 20); tile(10, 20, 'o')
-        put('kitchenette', 5.5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('fridge', 9, 5.5, 'Fridge')
+        put('kitchenette', 5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('fridge', 8, 5.5, 'Fridge')
         put('table', 6.5, 10.5, 'Dining table', 'seat', 'Sit'); put('sofa', 13, 7.5, 'Sofa', 'seat', 'Sit')
         put('cafe_table', 13, 11, 'Coffee table'); put('armchair', 15.5, 14.5, 'Armchair', 'seat', 'Sit')
         put('books', 5, 17, 'Bookshelf'); put('plants', 14.5, 18.5, 'Plant')
@@ -245,7 +245,7 @@ def make_home(g, key, title, kind, mirror, who=''):
         for y in (9, 10, 11, 17, 18): tile(21, y, 'o')
         inner = [(21, 9, 1, 3, 'bedroom'), (21, 17, 1, 2, 'bathroom')]
         door = (X(11), 22); tile(11, 22, 'o')
-        put('kitchenette', 6, 6, 'Kitchenette', 'inspect', 'Inspect'); put('fridge', 9.5, 5.5, 'Fridge')
+        put('kitchenette', 5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('fridge', 8, 5.5, 'Fridge')
         put('table', 7, 12.5, 'Dining table', 'seat', 'Sit')
         if who == 'Job':                                            # a home gym in the study corner
             put('weight_bench', 16.5, 5.5, "Job's weights", 'look'); put('punching_bag', 13, 5.5, 'Punching bag')
@@ -267,21 +267,23 @@ def make_home(g, key, title, kind, mirror, who=''):
         for y in (7, 8, 17, 18, 24): tile(23, y, 'o' if y > 14 else 'k')
         inner = [(23, 7, 1, 2, 'bedroom'), (23, 17, 1, 2, 'sewing room' if who == 'Tikka|Sesska' else 'bedroom'), (23, 24, 1, 1, 'bathroom')]
         door = (X(13), 27); tile(13, 27, 'o')
-        put('kitchenette', 6, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('kitchenette', 11, 5.5, 'Stove'); put('fridge', 15, 5.5, 'Fridge')
+        put('kitchenette', 5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('kitchen_stove', 8, 5.5, 'Stove'); put('fridge', 10, 5.5, 'Fridge')
         put('table', 9, 10.5, 'Family table', 'seat', 'Sit'); put('table', 15, 10.5, 'Family table', 'seat', 'Sit'); put('plants', 20.5, 6, 'Plant')
         put('sofa', 8, 19.5, 'Sofa', 'seat', 'Sit'); put('sofa', 16, 19.5, 'Sofa', 'seat', 'Sit'); put('cafe_table', 12, 22.5, 'Coffee table')
-        put('books', 5, 25, 'Bookshelf'); put('tree_tub', 20.5, 25, 'Potted tree')
+        put('books', 5, 25, 'Bookshelf'); put('tree_tub', 21.5, 20.5, 'Potted tree')
         couple = who.replace('|', ' and ')
         bed = put('bed_double', 28.5, 7, "%s's bed" % couple if who else "Parents' bed", 'look' if who else None)
         put('wardrobe', 36.5, 5.5, 'Wardrobe')
         if who == 'Tikka|Sesska':                                   # no children: Sesska's sewing room, Tikka's bench
             put('textiles', 28.5, 17.5, "Sesska's home loom", 'look'); put('clothes', 33.5, 17.5, 'Bolts of bug silk', 'look')
-            put('footlocker', 36, 19.5, 'Thread chest', 'look'); put('workbench', 19.5, 24.5, "Tikka's tinkering bench", 'look')
+            put('footlocker', 36, 19.5, 'Thread chest', 'look'); put('workbench', 19.5, 23.5, "Tikka's tinkering bench", 'look')
         else:
             put('bunk_bed', 27, 18, "Children's bunk"); put('bunk_bed', 31, 18, "Children's bunk"); put('footlocker', 36, 19, 'Toy chest')
         put('shower', 26, 25, 'Shower'); put('toilet', 30, 24.5, 'Toilet'); put('bath_sink', 33, 24.5, 'Washbasin')
         zones = [['Kitchen', 3, 3, 22, 14], ['Living room', 3, 16, 22, 26], ['Bedroom', 24, 3, 38, 12],
                  ["Sesska's sewing room" if who == 'Tikka|Sesska' else "Children's room", 24, 14, 38, 20], ['Bathroom', 24, 22, 38, 26]]
+    from residences import flush_kitchen
+    flush_kitchen(H, hm.props, mirror)
     if not who: hm.thing('look', 'Empty home', 'Look', door[0], door[1] - 4, 50)
     hm.t.zones += [[t, min(X(a), X(c)), b, max(X(a), X(c)), d] for t, a, b, c, d in zones]
     hm.door = door
@@ -421,15 +423,17 @@ def make_bathhouse(g, entries, warps):
     for y0 in (6, 19): b.keep_clear(15, y0, 18, y0 + 3); b.keep_clear(27, y0, 30, y0 + 3)
     N = b.near
     N('front_desk_l', 9, 15, 'Bath house desk', 'look', 'Look'); N('potted_plant', 4, 26, 'Plant', None); N('potted_plant', 14, 26, 'Plant', None)
-    N('bench_s', 6, 21, 'Bench', 'seat', 'Sit'); N('fern', 4, 5, 'Fern', None); N('signpost', 13, 9, 'Sign: changing rooms this way', 'look', 'Read')
-    for x in (19, 22, 25): N('locker', x, 4, "Locker (men's)", 'look' if x == 22 else None, 'Look')
-    for x in (19, 22, 25): N('locker', x, 17, "Locker (women's)", 'look' if x == 22 else None, 'Look')
-    N('bench_s', 22, 11.5, "Changing bench (men's)", 'seat', 'Sit'); N('bench_s', 22, 24.5, "Changing bench (women's)", 'seat', 'Sit')
+    N('bench_s', 6, 21, 'Bench', 'seat', 'Sit'); N('potted_plant', 4, 5, 'Fern', None); N('signpost', 13, 9, 'Sign: changing rooms this way', 'look', 'Read')
+    # Centre each bank under its own wall, opposite the changing bench.
+    for y, label in ((1, "Locker (men's)"), (14, "Locker (women's)")):
+        for x in (20, 22, 24):
+            b.prop('locker', x, y, label, 'look' if x == 22 else None)
+    N('bench_s', 23, 11.5, "Changing bench (men's)", 'seat', 'Sit'); N('bench_s', 23, 24.5, "Changing bench (women's)", 'seat', 'Sit')
     b.thing('look', "Men's changing room", 'Look', 19, 8, 40); b.thing('look', "Women's changing room", 'Look', 19, 21, 40)
     for x in (31, 47): N('shower', x, 4, 'Shower', 'look' if x == 31 else None, 'Look')
     for (x, y) in ((39, 20), (51, 18), (45, 26.5)): N('steam_vent', x, y, 'Steam', None)
     N('bench_s', 34, 22, 'Poolside bench', 'seat', 'Sit'); N('bench_s', 34, 26.5, 'Poolside bench', 'seat', 'Sit')
-    N('potted_plant', 30, 27, 'Plant', None); N('fern', 51, 12, 'Fern', None)
+    N('potted_plant', 30, 27, 'Plant', None); N('potted_plant', 51, 12, 'Fern', None)
     b.thing('look', 'The big pool', 'Look', 38, 16.5, 40); b.thing('look', 'The steamy pool', 'Look', 45, 18, 40)
     b.t.zones += [['Entrance hall', 3, 3, 15, 28], ["Men's changing room", 18, 3, 27, 13], ["Women's changing room", 18, 16, 27, 26],
                   ['Bath hall', 29, 3, 52, 28]]

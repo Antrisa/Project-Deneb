@@ -208,7 +208,8 @@ def build(g):
         if spot:
             lounge.near('chair_e', spot[0] - 1, spot[1] + 1.5, 'Lounge chair [E]', 'seat', 'Sit')
             lounge.near('chair_w', spot[0] + 2.5, spot[1] + 1.5, 'Lounge chair [W]', 'seat', 'Sit')
-    lounge.near('books', *lp(22.5, 268), 'Lounge bookshelf', 'look', 'Look')
+    # Keep the view and the walk from the entrance to the telescope open.
+    lounge.near('books', 15, 16.5, 'Lounge bookshelf', 'look', 'Look')
     lounge.t.zones += [['Observation Lounge', 0, 0, 75, 30]]
 
     # ================================================================== museum: Tar'Besh's museum

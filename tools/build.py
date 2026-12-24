@@ -4188,7 +4188,7 @@ for key_ in ["main"] + list(bake_floor.AREA_FLOORS):
     # The concourse grades its base layer before fitting the authored blocks.
     walls_ = bake_floor.bake_walls(key_, A[key_].floor, os.path.join(OUT, "art", "lunar"),
                                    bake_floor.Image.open(win_) if os.path.exists(win_) else None,
-                                   props=AREA_PROPS.get(key_, ()))
+                                   props=AREA_PROPS.get(key_, ()), entrances=ENTRANCES)
     for suffix_, image_ in [("", walls_), ("_top", bake_floor.LAST_TOP)]:
         if key_ != "main":
             image_ = warm_shift.warm(image_)

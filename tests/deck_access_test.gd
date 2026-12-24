@@ -128,10 +128,14 @@ func sit(t: Dictionary, label: String) -> void:
 
 
 func inspect(room: String) -> void:
+	# A home expansion changes the interior behind the same porch.
+	var entrance := g.flat_base(room)
+	if entrance != room:
+		g._move_flat(entrance, g.flat_key(entrance), room)
 	var start := Vector2i.ZERO
 	for spawn in Map.AREAS:
 		for w in Map.AREAS[spawn].warps:
-			if w[2] == room:
+			if w[2] == entrance:
 				start = Vector2i(w[3], w[4])
 				break
 		if start != Vector2i.ZERO:
@@ -145,7 +149,7 @@ func inspect(room: String) -> void:
 	var open := explore(room, start, true)
 	for other in Map.AREAS:
 		for w in Map.AREAS[other].warps:
-			if w[2] == room:
+			if w[2] == entrance:
 				check(open.get(Vector2i(w[3], w[4]), false), room + " isolated entrance " + other)
 	for t in g.things:
 		if (
@@ -252,8 +256,19 @@ func run() -> void:
 	# returning the intended "Someone is using that seat" response.
 	for npc in g.residents:
 		npc._settled = false
-	for k in Map.INSET_DECKS + ["mine", "main"]:
+	var decks := Map.INSET_DECKS + ["mine", "main"]
+	for k in decks:
 		inspect(k)
+	# Once invited inside, check both sides of each private door.
+	for who in g.persons:
+		g.persons[who].friendship = g.BEDROOM_HEARTS * g.FRIEND_PER_HEART
+	var interiors := {}
+	for e in Map.ENTRANCES:
+		if e[0] not in decks:
+			interiors[e[0]] = true
+	for k in interiors:
+		inspect(k)
+	print("Indoor rooms ", interiors.size())
 	print("Seats ", seats, " on ", steps, " approach steps")
 	print("DECK CHECKS ", checks, " errors ", errors, " tiles ", visited, " pictures ", picks)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))

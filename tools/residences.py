@@ -226,7 +226,8 @@ def build(g):
     hm.put('footlocker', 4, 8.5, "Bram's strongbox", 'look'); hm.put('cargo', 7, 8.5, 'Salvage crate', 'look')
     hm.put('bed', 14, 5.5, 'Spare bed', 'look'); hm.put('wardrobe', 18, 4.5, 'Empty wardrobe')
     hm.put('plants', 17.5, 8.5, 'Plant')
-    for fx in (5, 9): hm.put('storage_shelf', fx, 25.5, "Bram's stock shelves", 'look')
+    # One bay on either side of the storeroom's sliding door.
+    for fx in (4.5, 11.5): hm.put('storage_shelf', fx, 25.5, "Bram's stock shelves", 'look')
     hm.put('cargo', 4.5, 29.5, 'Salvage crate', 'look'); hm.put('barrel_stack', 8, 29.5, 'Barrels of who-knows-what', 'look')
     hm.put('cargo', 11.5, 29.5, 'Salvage crate', 'look')
     # Eshu sleeps in the guest room for now (Claude placeholder, 21 Nov) until his home is decided
@@ -235,7 +236,7 @@ def build(g):
     hm.put('shower', 24, 5.5, 'Shower'); hm.put('toilet', 27.5, 4.5, 'Toilet'); hm.put('bath_sink', 29.5, 4.5, 'Washbasin')
     hm.put('laundry_basket', 29.5, 8.5, 'Laundry basket')
     hm.put('kitchenette', 5, 14.5, 'Kitchenette', 'inspect'); hm.put('fridge', 8, 14.5, 'Fridge')
-    hm.put('kitchenette', 12, 14.5, 'Stove'); hm.put('table', 11.5, 18.5, 'Dining table', 'seat')
+    hm.put('kitchen_stove', 12, 14.5, 'Stove'); hm.put('table', 11.5, 18.5, 'Dining table', 'seat')
     hm.put('fireplace', 22.5, 14.5, 'Electric hearth', 'inspect'); hm.put('sofa', 22.5, 17.5, 'Sofa', 'seat')
     hm.put('cafe_table', 22, 19.5, 'Coffee table'); hm.put('armchair', 26, 18.5, 'Armchair', 'seat')
     hm.put('books', 29, 13.5, 'Bookshelf'); hm.put('tree_tub', 29.5, 20.5, 'Potted tree')
@@ -253,11 +254,11 @@ def build(g):
     hm.put('wardrobe', 7, 4.5, 'Wardrobe'); hm.put('paris_pictures', 10.5, 4.5, "Jasper's pictures of Paris", 'look')
     hm.put('books', 4, 8.5, "Jasper's cookbooks", 'look'); hm.put('armchair', 7, 8.5, 'Armchair', 'seat')
     hm.bed('bed', 14, 5.5, "Evarra's bed", ['Evarra'])
-    hm.put('flowers', 18, 4.5, "Evarra's flower box", 'look'); hm.put('fern', 21.5, 3.5, 'Fern')
+    hm.put('flowers', 18, 4.5, "Evarra's flower box", 'look'); hm.put('potted_plant', 21.5, 4.5, 'Fern')
     hm.put('wardrobe', 14, 8.5, 'Wardrobe'); hm.put('plants', 17.5, 8.5, 'Drying herbs', 'look')
     hm.put('shower', 24, 5.5, 'Shower'); hm.put('toilet', 27.5, 4.5, 'Toilet'); hm.put('bath_sink', 29.5, 4.5, 'Washbasin')
-    hm.put('kitchenette', 5, 14.5, "Jasper's range", 'look'); hm.put('fridge', 8, 14.5, 'Fridge')
-    hm.put('kitchenette', 12, 14.5, 'Kitchenette', 'inspect'); hm.put('seed_rack', 15, 13.5, 'Spice rack', 'look')
+    hm.put('kitchenette', 5, 14.5, 'Kitchenette', 'inspect'); hm.put('fridge', 8, 14.5, 'Fridge')
+    hm.put('kitchen_stove', 12, 14.5, "Jasper's range", 'look'); hm.put('seed_rack', 15, 13.5, 'Spice rack', 'look')
     hm.put('table', 5.5, 17.5, 'Breakfast table', 'seat')
     hm.put('table', 11.5, 20.5, 'Dining table', 'seat')
     hm.put('wall_screen', 23, 13.5, 'Family screen', 'look'); hm.put('cafe_table', 23, 16.5, 'Coffee table')
@@ -360,7 +361,7 @@ def build(g):
     hm.room('Washroom', 16, 23, 'top', 't', 19, '', 'washroom')
     hm.open_plan(9, 15, (3, 16, 10, 23), (11, 12, 23, 23))
     hm.bed('bed', 4, 5.5, "Quill's bed", ['Quill']); hm.put('wardrobe', 7, 4.5, 'Wardrobe')
-    hm.put('books', 13, 4.5, "Quill's medical journals", 'look'); hm.put('fern', 12.5, 8.5, 'Pressed ferns', 'look')
+    hm.put('books', 13, 4.5, "Quill's medical journals", 'look'); hm.put('potted_plant', 12.5, 8.5, 'Pressed ferns', 'look')
     hm.put('shower', 17, 5.5, 'Shower'); hm.put('toilet', 21.5, 4.5, 'Toilet'); hm.put('bath_sink', 23.5, 4.5, 'Washbasin')
     hm.put('kitchenette', 5, 14.5, 'Kitchenette', 'inspect'); hm.put('fridge', 8, 14.5, 'Fridge')
     hm.put('cafe_table', 5, 19.5, 'Little table', 'seat')
@@ -457,7 +458,8 @@ def coop_home(g):
     hm.put('bed', 23, 5.5, "Player 2's bed", 'look'); hm.put('wardrobe', 18, 4.5, 'Wardrobe')
     hm.put('footlocker', 23, 8.5, 'Footlocker'); hm.put('armchair', 15, 5.5, 'Armchair', 'seat'); hm.put('plants', 16, 8.5, 'Plant')
     hm.put('shower', 4, 5.5, 'Shower'); hm.put('toilet', 8.5, 4.5, 'Toilet'); hm.put('bath_sink', 10.5, 4.5, 'Washbasin')
-    hm.put('kitchenette', 5, 14.5, 'Kitchenette', 'inspect'); hm.put('fridge', 8, 14.5, 'Fridge')
+    # Leave a clear path from the washroom door between the two appliances.
+    hm.put('kitchenette', 5, 14.5, 'Kitchenette', 'inspect'); hm.put('fridge', 9, 14.5, 'Fridge')
     hm.put('table', 6.5, 19.5, 'Dining table', 'seat')
     hm.put('sofa', 20.5, 17.5, 'Sofa', 'seat'); hm.put('cafe_table', 20.5, 20.5, 'Coffee table')
     hm.put('armchair', 24.5, 18.5, 'Armchair', 'seat'); hm.put('books', 24.5, 13.5, 'Bookshelf')
@@ -477,7 +479,7 @@ def coop_home(g):
 # behind it is lifted until its back is FLUSH_OVER pixels into that wall's face; one with a wall beside it moves
 # against it; and the next one along moves against it. The nudge goes with the prop as a seventh item, [dx, dy] in
 # art pixels (scripts/main.gd _spawn_prop).
-FLUSH_PROPS = ('kitchenette', 'fridge')
+FLUSH_PROPS = ('kitchenette', 'fridge', 'kitchen_stove')
 FLUSH_OVER = 6
 _ART_SIZE = {}
 
@@ -490,26 +492,35 @@ def _art_size(name):
     return _ART_SIZE[name]
 
 
-def flush_kitchen(F, props):
+def flush_kitchen(F, props, mirror=False):
     walls = '#W'
+    # Work from the outside wall in, even in a right-handed kitchen.
+    if mirror:
+        F = [row[::-1] for row in F]
     rights = {}                                    # (row, x just past it) -> its picture's right edge, in pixels
-    for p in sorted((p for p in props if p[0] in FLUSH_PROPS), key=lambda p: (p[2], p[1])):
+    for p in sorted((p for p in props if p[0] in FLUSH_PROPS), key=lambda p: (p[2] + p[4], p[1]), reverse=mirror):
         name, x, y, w, h = p[:5]
+        # A low range sits on the same base row as the tall units. Line
+        # its feet up with the counter instead of lifting it by its top.
+        y = y + h - 3
+        if mirror:
+            x = len(F[y]) - x - w
         if not all(F[y - 1][xx] in walls for xx in range(x, x + w)):
             continue                               # nothing behind it
         iw, ih = _art_size(name)
         left = x * 24 + (w * 24 - iw) / 2.0
-        dy = min(0, ih - h * 24 - FLUSH_OVER)
+        back_height = _art_size('kitchenette')[1] if name == 'kitchen_stove' else ih
+        dy = min(0, back_height - 3 * 24 - FLUSH_OVER)
         dx = 0.0
-        if F[y][x - 1] in walls:
-            dx = x * 24 - left
-        elif (y, x) in rights:
+        if (y, x) in rights:
             dx = rights[(y, x)] - left
+        elif F[y][x - 1] in walls:
+            dx = x * 24 - left
         elif F[y][x + w] in walls:
             dx = (x + w) * 24 - iw - left
         rights[(y, x + w)] = left + dx + iw
         if dx or dy:
-            p.append([int(round(dx)), int(dy)])
+            p.append([int(round(-dx if mirror else dx)), int(dy)])
 
 
 # ---------------------------------------------------------------- home expansion (3 Dec)
@@ -670,8 +681,9 @@ def flat_stage(g, base, stage, title, floors, mine):
     r.prop('washer', 28, 10, 'Washing machine'); r.prop('laundry_basket', 30, 11, 'Laundry basket')
     r.prop('potted_plant', 34, 10, 'Plant')
     if 'c' in stage:
-        r.prop('bed', 32, 17, "Child's bed"); r.prop('toy_rocket', 34, 17, 'Toy rocket')
+        r.prop('bed', 32, 17, "Child's bed")
         r.prop('star_chart', 41, 17, 'Star chart'); r.prop('footlocker', 32, 22, 'Toy chest')
+        r.prop('toy_rocket', 34, 22, 'Toy rocket')
         r.prop('hologame', 36, 20, 'Holo-game'); r.prop('potted_plant', 35, 17, 'Plant')
     if 's' in stage:
         r.keep_clear(38, 3, 48, 12)                # the spouse's own things go here (SPOUSE_ROOMS, in the game)

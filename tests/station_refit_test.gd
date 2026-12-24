@@ -135,6 +135,16 @@ func verify() -> void:
 	game._go_to("agri", Vector2i(54, 77), false)
 	for t in [Vector2i(55, 80), Vector2i(55, 79), Vector2i(59, 57), Vector2i(33, 29)]:
 		check(not game.place_blocked("storage_chest", t).is_empty(), "door protected " + str(t))
+	# A walk up the storage aisle should pass the bench on its right.
+	for y in range(56, 61):
+		check(not game.player._blocked(game._feet(Vector2i(20, y))), "clear workshop aisle")
+	game.player.position = game._feet(Vector2i(28, 59))
+	game.player.scene_face(1)
+	var bench = game._nearest_thing()
+	check(bench != null and bench.kind == "craft", "workbench within reach from the front")
+	game._interact_nearest()
+	check(game.datapad.pad.page == "Crafting", "workbench opens Crafting")
+	game.datapad.pad.show_page("HUD")
 
 
 func check_access() -> void:
@@ -258,6 +268,45 @@ func check_mess_board() -> void:
 	await close_station()
 
 
+func check_furniture() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("home", "deck_version", 4)
+	cfg.set_value("home", "works", {"aptPlayer": {"level": 2}})
+	# Previously open tiles now occupied by furniture, including the
+	# toy rocket in the child's room of a fully expanded apartment.
+	var keep := {"item": "potted_plant", "area": "aptCoop", "x": 10, "y": 14}
+	cfg.set_value("home", "placed", [
+		{"item": "storage_chest", "area": "lounge", "x": 14, "y": 16},
+		{"item": "storage_chest", "area": "aptCoop", "x": 9, "y": 14},
+		{"item": "storage_chest", "area": "fab", "x": 12, "y": 6},
+		{"item": "storage_chest", "area": "agri", "x": 27, "y": 58},
+		{"item": "storage_chest", "area": "aptPlayer_mc", "x": 34, "y": 22},
+		keep
+	])
+	var keys := ["lounge:14:16", "aptCoop:9:14", "fab:12:6", "agri:27:58", "aptPlayer_mc:34:22"]
+	var contents := {}
+	for i in keys.size():
+		contents[keys[i]] = {"duskwood": i + 1}
+	cfg.set_value("home", "chests", contents)
+	check(cfg.save(path) == OK, "write furnished v4 station")
+	await load_station()
+	check(game.flat_key("aptPlayer") == "aptPlayer_mc", "keep the child's room")
+	check(game.placed.size() == keys.size() + 1 and game.placed.back() == keep, "valid decoration stays put")
+	var pads := Refit.thresholds(Refit.REFURNISHED)
+	for i in keys.size():
+		var e: Dictionary = game.placed[i]
+		var stock: String = game._placed_key(e)
+		check(e.area == keys[i].get_slice(":", 0) and game._fits_in(e, e.area), "same room, clear floor")
+		check(not pads[e.area].has(Refit.position(e)), "recovered chest clear of door")
+		check(not game.chests.has(keys[i]) and game.chests.get(stock) == contents[keys[i]], "contents follow chest")
+	var layout := game.placed.duplicate(true)
+	game._save_game()
+	await close_station()
+	await load_station()
+	check(game.station_notice.is_empty() and game.placed == layout, "furniture migration runs once")
+	await close_station()
+
+
 func run() -> void:
 	path = "user://refit_%d.cfg" % Time.get_ticks_usec()
 	fixture()
@@ -276,6 +325,7 @@ func run() -> void:
 	await check_door_posts()
 	await check_public_fixtures()
 	await check_mess_board()
+	await check_furniture()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Station refit ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))

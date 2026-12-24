@@ -71,7 +71,8 @@ def noise(shape, cell, rng):
 def lawn(img, ch, rng):
     """A cooler verge under the grass, with blades crossing the seam."""
     grass = (ch == ord("s")) | (ch == ord("j"))
-    paving = (ch == ord(".")) | (ch == ord("h"))
+    # The garden's stone walk and the brick courts share a grass edge.
+    paving = np.isin(ch, list(map(ord, ".hurv")))
     tiles = grass & expand(paving, 9)
     shade = grass & expand(paving, 3)
     # The stepping-stone path shares the ground course with the lawn.
@@ -179,6 +180,34 @@ def stepping_stones(img, cells):
         img[cy + h - 1, x - 2, :3] = grass[2]
 
 
+def flagstones(marble, key):
+    """Cut one seamless eight-tile field. Joint positions are in half tiles."""
+    courses = (
+        (0, 4, 8, 13), (2, 6, 10, 15), (0, 5, 9, 12), (2, 6, 10, 14),
+        (0, 4, 8, 12), (2, 7, 11, 14), (0, 5, 9, 13), (2, 6, 10, 15),
+    )
+    base = {"hotel": (218, 202, 179), "west": (169, 179, 187)}.get(key, (201, 175, 145))
+    rng = np.random.default_rng(71)
+    y, x = np.indices(marble.shape[:2])
+    joints = np.zeros_like(x, dtype=bool)
+    for i, cuts in enumerate(courses):
+        joints[i*T:(i+1)*T, np.array(cuts) * (T // 2)] = True
+    # The last stone wraps around to the first column of the next repeat.
+    block = (joints.cumsum(axis=1) % 4) + 4 * (y // T)
+    tone = rng.integers(-7, 8, (32, 1)) + rng.integers(-1, 2, (32, 3))
+    # Start each slab on its own grain so veins end at a mortar joint.
+    offset = rng.integers(0, 8 * T, (2, 32))
+    grain = marble[(y + offset[0, block]) % (8 * T), (x + offset[1, block]) % (8 * T), 0]
+    shade = ((grain.astype(int) - int(np.median(grain))) * 0.4).round().astype(int)
+    shade += rng.choice([-4, 0, 4], size=x.shape, p=[0.04, 0.92, 0.04])
+    # The lit and shaded lips belong to the same joint as the grout.
+    shade[(y % T == 1) | np.roll(joints, 1, axis=1)] = 12
+    shade[(y % T == T - 1) | np.roll(joints, -1, axis=1)] = -8
+    field = base + tone[block] + shade[..., None]
+    field[joints | (y % T == 0)] = np.array(base) - (50, 47, 39)
+    return field.clip(0, 255).astype(np.uint8)
+
+
 def joins(img, ch, table):
     """Lay trim on a union of materials. Adjacent courses share a sill.
     Walls, water and planted ground have their own borders.
@@ -209,10 +238,17 @@ def joins(img, ch, table):
             mask = (kind == floor) & expand(inside, shadow)
             img[mask, :3] = img[mask, :3] * 0.83
 
-    trim(route, [(94, 73, 74), (187, 141, 92), (226, 186, 123)], 2)
+    # A cut stone edge takes its colour from the adjoining course. Stop
+    # at open walls and thresholds, including where two walk codes meet.
+    stone = kind == route
+    if stone.any():
+        neighbour = (kind != 0) & ~stone
+        lip = stone & expand(neighbour, 2)
+        img[lip, :3] = img[lip, :3] * 0.82
+        img[stone & expand(neighbour, 1), :3] = (91, 76, 76)
     trim(grille, [(37, 42, 60), (89, 102, 117)], 1)
-    trim(fabric, [(69, 38, 62), (118, 64, 72), (206, 154, 101), (96, 55, 64)], 2)
-    trim(dark_fabric, [(31, 32, 54), (66, 78, 95), (202, 159, 110), (40, 45, 68)], 2)
+    trim(fabric, [(69, 38, 62), (153, 94, 87), (96, 55, 64)], 1)
+    trim(dark_fabric, [(31, 32, 54), (89, 96, 117), (40, 45, 68)], 1)
 
 
 def pools(img, ch, key, rng):

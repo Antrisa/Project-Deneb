@@ -377,6 +377,105 @@ def pressure_glass(a):
         strip(a, u - 3, y + 32, u + 3, b - 18, AMBER)
 
 
+def bulkhead(width, height, trim, light, view=None):
+    """A short wall return with complete posts, even on a single tile."""
+    a = Joiner(width * 24, height, width)
+    r, b = a.w - 1, height - 1
+    a.box(0, 0, r, b, NAVY[0])
+    # Deep window reveals and a continuous foot below the frame. Keep
+    # the narrow bays for lights, with the same cap and base courses.
+    bev(a, 1, 6, r - 1, b - 9, CREAM, 7, 1, 0)
+    if width == 2:
+        # A recessed intake on the short returns. Short glass panels here
+        # would read as another doorway, especially beside a home.
+        slit(a, 5, 17, r - 5, b - 25)
+        bev(a, 4, b - 24, r - 4, b - 16, trim, 5, 1, 0)
+        strip(a, 11, b - 22, r - 11, b - 19, light)
+    elif width > 2:
+        if view is not None:
+            from .lunar_view import landscape
+            sky = landscape()
+        bev(a, 5, 15, r - 5, b - 20, NAVY, 4, 3)
+        for j in range(width - 1):
+            l = 9 + j * (a.w - 18) // (width - 1)
+            u = 8 + (j + 1) * (a.w - 18) // (width - 1)
+            bev(a, l, 19, u, b - 24, GLASS, 2, 2, 0)
+            a.line(l + 3, 22, u - 4, 22, GLASS[5])
+            a.line(l + 2, 23, l + 2, b - 28, GLASS[4])
+            if view is not None:
+                # Continue the station panorama across the mullions.
+                a.im.paste(sky.crop((view + l + 2, 16, view + u - 1, b - 40)), (l + 2, 31))
+            else:
+                a.line(l + 3, 42, u - 4, 24, GLASS[3], 3)
+                a.line(l + 3, 47, u - 4, 29, GLASS[4])
+                # Rows of recessed frames behind the reflection.
+                for x in range(l + 3, u - 4, 5):
+                    h = a.r.randint(4, 12)
+                    a.box(x, b - 36 - h, x + 3, b - 36, GLASS[1])
+                    if a.r.randrange(3):
+                        a.line(x + 1, b - 35 - h, x + 2, b - 35 - h, light[5])
+            a.box(l, 28, u, 30, NAVY[1])
+            a.line(l + 2, 30, u - 3, 30, GLASS[5])
+            a.line(l + 4, 25, u - 4, 25, light[4])
+            a.line(l + 5, 26, (l + u) // 2, 26, light[7])
+            a.box(l, b - 35, u, b - 33, NAVY[1])
+            a.line(l + 2, b - 32, u - 3, b - 32, GLASS[5])
+        bev(a, 4, b - 23, r - 4, b - 17, trim, 5, 2, 0)
+        for x in range(12, r - 17, 24):
+            a.box(x, b - 15, x + 13, b - 12, NAVY[2])
+            a.line(x, b - 11, x + 13, b - 11, CREAM[9])
+    else:
+        bev(a, 3, 14, r - 3, b - 15, trim, 4, 2, 0)
+        strip(a, 8, 20, r - 8, 29, light)
+        a.box(8, 33, r - 8, b - 36, NAVY[1])
+        a.line(10, 34, 10, b - 38, light[6], 2)
+        a.line(13, 34, 13, b - 38, trim[3])
+        slit(a, 6, b - 31, r - 6, b - 18)
+    bev(a, 0, 0, r, 10, trim, 5, 2, 0)
+    a.line(2, 11, r - 2, 11, NAVY[1])
+    a.line(3, 12, r - 3, 12, CREAM[4])
+    for x in range(0, a.w, 24):
+        bev(a, x, b - 9, x + 23, b - 2, NAVY, 3, 1, 0)
+        a.dot(x + 4, b - 6, NAVY[5])
+        a.dot(x + 19, b - 6, NAVY[5])
+    a.line(2, 3, r - 3, 3, trim[6])
+    a.line(3, 8, r - 3, 8, trim[3])
+    for x in (4, r - 5):
+        a.box(x, 5, x + 1, 6, trim[2])
+        a.line(x, 7, x + 1, 7, trim[7])
+    return a.im
+
+
+def fit_returns(surface, solid):
+    """Complete the exposed wall between a shop and the next corner."""
+    from station_layout import BAYS
+
+    for room, side, trim, light in (
+        ("common", -1, GREEN, ICE),
+        ("mess", 1, COPPER, AMBER),
+        ("aptA", -1, GREEN, ICE),
+        ("aptB", 1, COPPER, AMBER),
+    ):
+        x, y, _ = BAYS[room]
+        # Each authored front spans 15 tiles. Follow its sill until the
+        # walk turns. The last casing sits on the same step as the shop.
+        start = x + 8 * side
+        end = start
+        while solid(end, y - 1) and not solid(end, y):
+            end += side
+        width = abs(end - start)
+        left = start if side > 0 else end + 1
+        if width < 1 or not all(
+            solid(i, j) for i in range(left, left + width) for j in range(y - 5, y)
+        ):
+            raise ValueError(f"Check wall return beside {room}")
+        spans = (width,) if width < 5 else (1, width - 2, 1)
+        for span in spans:
+            panel = bulkhead(span, 102, trim, light)
+            surface.paste(panel, (left * 24, y * 24 - panel.height))
+            left += span
+
+
 def fit_blocks(surface, zones, solid):
     """Register each drawing to the walk grid, including the overhanging back lip."""
     from PIL import ImageDraw
@@ -408,7 +507,27 @@ def fit_blocks(surface, zones, solid):
         surface.paste(block, origin, mask)
 
 
-def pressure_walls(rows, cuts):
+def reserve_fronts(caps, entrances, solid):
+    """Leave the back lip over the walk, but never over an entrance."""
+    for area, x, y, dest, _, _, facing, *_ in entrances:
+        if area != "main":
+            continue
+        # LunarPortal._porch_origin at native scale. The side recesses
+        # are measured from the landing, not from the middle of the wall.
+        u, v = 216, {"S": 192, "N": 48, "E": 108, "W": 108}[facing]
+        if facing == "S":
+            while solid(x - 1, y) and solid(x + 1, y):
+                y += 1
+        elif facing in ("E", "W"):
+            inset = 6 if solid(x, y - 1) else 30
+            u += inset if facing == "E" else -inset
+        with Image.open(LUNAR / "entrances" / f"main_{dest}.png") as atlas:
+            frame = atlas.getchannel("A").crop((0, 0, 432, 228))
+        origin = (x * 24 + 12 - u, y * 24 + 12 - v)
+        caps.paste(0, origin, frame)
+
+
+def pressure_walls(rows, cuts, entrances):
     """Work from the actual edge runs. The back lip alone can cover a
     traveller on a tile north of the roof. Never cover the door approach."""
     from station_layout import PLANS, cells
@@ -484,8 +603,10 @@ def pressure_walls(rows, cuts):
 
     surface = warm_shift.warm(a.im)
     fit_blocks(surface, zones, solid)
+    fit_returns(surface, solid)
     for l, t, r, b in cuts:
         top.rectangle((int(l * 24), int(t * 24), int(r * 24) - 1, int(b * 24) - 1), 0)
+    reserve_fronts(caps, entrances, solid)
     upper = Image.new("RGBA", a.im.size)
     upper.paste(surface, mask=caps)
     return surface, upper

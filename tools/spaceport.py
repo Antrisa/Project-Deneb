@@ -227,8 +227,8 @@ def build(g):
     # (lower right), which is your mailbox (scripts/mail_reader.gd) (Zachary, 23 Nov).
     N('shipping_bin', 50, 69.5, 'Shipping crate', 'ship', 'Ship to Bram')
     N('terminal', 60.5, 69.5, 'Message pad', 'mail', 'Read your mail')
-    # your workshop: the workbench opens the Crafting page
-    N('workbench', 19.5, 58.5, 'Workbench', 'craft', 'Craft')
+    # Keep the workbench with the tool cart and parts racks, off the storage aisle.
+    N('workbench', 28.5, 58.5, 'Workbench', 'craft', 'Craft')
     # Wreckage in the two broken domes. S.A.R.A.'s drones clear it the night they repair the dome (main.gd
     # _sync_station: any prop inside a SEALED_ROOMS box goes once that repair is done). Not solid, so it can't
     # trap anyone once the doors open.
@@ -301,8 +301,7 @@ def build(g):
     # the manager's suite: your bedroom until you moved into your apartment by the farm (23 Nov)
     P('bed', 65, 44, 'Suite bed', 'look', 'Look'); P('wardrobe', 75, 43, 'Suite wardrobe', None)
     N('footlocker', 65, 49.5, 'Footlocker', None); N('armchair', 75, 52, 'Armchair', 'seat', 'Sit'); N('plants', 66.5, 52.5, 'Plant', 'inspect', 'Inspect')
-    # the empty spaces: bare floor marked out for building, a few crates
-    N('cargo', 87, 39, 'Crates', None); N('cargo', 7, 66, 'Crates', None); N('cargo', 113, 66, 'Crates', None)
+    # Leave the spare room and both guest wings clear for player furnishings.
     for (fx, fy, t) in ((95, 44, 'Spare room'), (30, 74, 'West guest wing'), (90, 74, 'East guest wing')):
         h.thing('look', t, 'Look', fx, fy, 60)
 

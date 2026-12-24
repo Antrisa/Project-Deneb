@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/lunar"
 sys.path.insert(0, str(ROOT / "tools"))
 from dev import interiors
+import warm_shift
 
 
 def read(key):
@@ -19,13 +20,14 @@ def read(key):
 
 content = (ROOT / "scripts/map_data.gd").read_text(encoding="utf8")
 areas = ast.literal_eval(read("AREAS"))
+props = json.loads(read("AREA_PROPS"))
 doors = json.loads(read("ENTRANCES"))
 flat_keys = {key for key in areas if key.startswith(("aptPlayer", "aptCoop"))}
 keys = {key for key in areas if interiors.design(key)}
 assert len(flat_keys) == 10
 assert len(keys) == 35
 styles = set()
-mats = set()
+board_count = 0
 for key in sorted(keys):
     style, wood = interiors.design(key)
     styles.add(style)
@@ -39,6 +41,7 @@ for key in sorted(keys):
     floor = np.array([list(row) for row in areas[key]["floor"]])
     h, w = floor.shape
     names = ["floor_" + key, "walls_" + key, "walls_" + key + "_top"]
+    base = None
     for name in names:
         with Image.open(ART / (name + ".png")) as pic:
             assert pic.size == (w * 24, h * 24), name
@@ -47,7 +50,23 @@ for key in sorted(keys):
             centers = pixels[12::24, 12::24, 3]
             assert (centers[floor == "o"] == 255).all(), key
             assert not centers[floor == "~"].any(), key
+            if wood in ("oak", "maple", "walnut"):
+                # A cabinet can sit between tile lines. Compare boards
+                # at three heights, including any contact shadows, so a
+                # rug or stale shadow under the furniture still fails.
+                y, x = np.nonzero(floor == "o")
+                y = y[:, None] * 24 + [5, 10, 18]
+                x = x[:, None] * 24 + 12
+                with Image.open(ART / "surfaces" / (wood + ".png")) as sheet:
+                    repeat = ((h + 7) // 8, (w + 7) // 8, 1)
+                    boards = np.tile(np.asarray(sheet.convert("RGB")), repeat)[:h * 24, :w * 24]
+                rows = "".join(areas[key]["floor"]).encode("ascii")
+                codes = np.frombuffer(rows, np.uint8).reshape(h, w)
+                interiors.finish_floor(key, boards, codes.repeat(24, 0).repeat(24, 1), props[key])
+                assert np.array_equal(pixels[y, x, :3], warm_shift.warm_array(boards[y, x])), key
+                board_count += len(y)
         elif name.endswith("_top"):
+            assert base is not None, key
             assert not np.any((pixels[..., 3] > 0) & (base[..., 3] == 0)), name
         else:
             base = pixels
@@ -64,12 +83,6 @@ for key in sorted(keys):
             mask = np.array(overlay.convert("RGBA"))
         assert not mask[-72:, :, 3].any(), (key, "paper outside")
         assert not (mask[..., 3][base[..., 3] < 255]).any(), (key, "paper on open floor")
-    shape = key.split("_", 1)[0]
-    if shape in interiors.MATS:
-        mat, x, y = interiors.MATS[shape]
-        mats.add(mat)
-        assert interiors.textile(mat)[2:116, 4:164, 3].min() == 255, mat
-        assert (floor[int(y):int(y + 5.99), int(x):int(x + 7.99)] == "o").all(), key
 
-assert len(styles) == 12 and len(mats) == 6
-print(f"{len(keys)} interiors, {len(flat_keys)} paintable flats, {len(styles)} finishes, {len(mats)} rugs")
+assert len(styles) == 12 and board_count > 0
+print(f"{len(keys)} interiors, {len(flat_keys)} paintable flats, {len(styles)} finishes, {board_count} timber tiles")

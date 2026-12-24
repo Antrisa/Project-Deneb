@@ -361,7 +361,11 @@ def rebuild(g):
         ('signpost', 1, 1, 28, 21): (24, 23),
         ('tree_tub', 1, 1, 32, 23): (41, 23),
         ('lamp_post', 1, -1, 37, 6): (40, 6),
-        ('lamp_post', -1, -1, 44, 26): (54, 26),
+        ('lamp_post', -1, -1, 44, 26): (53, 26),
+        # Keep the corners of Moogli's, Tobbin's and the market clear.
+        ('tree_tub', -1, 1, 11, 40): None,
+        ('tree_tub', 1, -1, 32, 23): (30, 23),
+        ('banner_pole', -1, 1, 5, 23): (4, 21),
         ('bollard_light', -1, -1, 4, 23): None,
         ('bollard_light', 1, -1, 27, 5): None,
         ('banner_pole', -1, -1, 5, 23): None,

@@ -229,10 +229,10 @@ def build_common(g):
     m.p('crew_board', 31, 10, 'Community notice board', 'look')
     for (x, y) in ((29, 15), (29, 21), (14, 15), (14, 21)):
         m.p('table', x, y, 'Table', 'seat', 'Sit')
-    m.p('tree_tub', 13, 25, 'Potted tree')
-    m.p('tree_tub', 35, 25, 'Potted tree')
-    m.p('planter_long', 15, 25, 'Flower planter')
-    m.p('planter_long', 28, 25, 'Flower planter')
+    m.p('tree_tub', 14, 25, 'Potted tree')
+    m.p('tree_tub', 34, 25, 'Potted tree')
+    m.p('planter_long', 16, 25, 'Flower planter')
+    m.p('planter_long', 29, 25, 'Flower planter')
     # fireplace lounge
     m.p('fireplace', 40, 2, 'Fireplace', 'look')
     m.p('books', 37, 3, 'Bookshelf', 'look')
@@ -268,13 +268,15 @@ def build_bram(g):
     m = PublicRoom(g, 'bram', "Bram's Sundries", 12, 10, 4, {'o': DECK})
     r = m.r
     m.area("Bram's Sundries", 3, 3, 12, 10, 'o')
-    r.keep_clear(9, 3, 9, 3); r.keep_clear(9, 10, 10, 10)          # round either end of the counter
-    for y in (4, 6, 8):
+    # The south wall projects over row 10. Walk around the end of
+    # the counter on row 9 to reach the stock and barrels.
+    r.keep_clear(8, 9, 10, 9)
+    for y in (3, 5, 7):
         m.p('side_counter', 9, y, "Bram's counter", 'look')
-    m.p('storage_shelf', 10, 2, 'Stock shelves', 'look')
+    m.p('storage_shelf', 10, 1, 'Stock shelves', 'look')
     m.p('cargo', 11, 6, 'Crates of stock', 'look')
     m.p('barrel_stack', 11, 8, 'Barrels', 'look')
-    m.p('potted_plant', 3, 3, 'Potted plant')
+    m.p('potted_plant', 3, 2, 'Potted plant')
     m.p('kiosk', 4, 2, 'Sundries display', 'look')
     m.p('cargo', 3, 8, 'Crates')
     m.finish()
@@ -340,7 +342,7 @@ def build_library(g):
         m.p('chair_n', x, 12, 'Reading chair [N]', 'seat', 'Sit')
     m.p('bedside_lamp', 6, 11, 'Reading lamp')
     m.p('lumen_fern', 17, 9, 'Luminescent ferns', 'look')
-    m.p('lumen_fern', 17, 12, 'Luminescent ferns', 'look')              # beside Quill's reading chair (his 8)
+    m.p('lumen_fern', 17, 13, 'Luminescent ferns', 'look')              # beside Quill's reading chair (his 8)
     m.p('potted_plant', 3, 9, 'Potted plant')
     m.finish()
 
@@ -363,7 +365,7 @@ def build_medbay(g):
     m.p('lab_bench', 9, 7, 'Lab bench', 'look')
     m.p('doctor_desk', 13, 7, "Maren's desk", 'look')
     m.p('chair_n', 14, 8, "Patient's chair [N]", 'seat', 'Sit')
-    m.p('potted_plant', 12, 8, 'Potted plant')
+    m.p('potted_plant', 11, 8, 'Potted plant')                    # leave an aisle to the patient's seat
     m.finish()
 
 
@@ -374,8 +376,10 @@ def build_furn(g):
     m = PublicRoom(g, 'furn', 'Furniture workshop', 9, 10, 4, {'o': DECK}, size=(17, 14))
     r = m.r
     m.area('Furniture workshop', 3, 3, 13, 10, 'o')
-    m.p('lumber_rack', 3, 1, 'Timber rack', 'look')
-    m.p('tool_wall', 7, 1, 'Tool wall', 'look')
+    # The shallow tool board fits behind the bench. Keep the deeper
+    # timber rack in the empty bay beside it, clear of both actors.
+    m.p('lumber_rack', 7, 1, 'Timber rack', 'look')
+    m.p('tool_wall', 3, 1, 'Tool wall', 'look')
     m.p('plastic_moulder', 11, 1, 'Plastic moulder', 'look')
     m.p('carpentry_bench', 4, 4, "Tobbin's bench", 'look')
     m.p('saw_table', 10, 5, 'Bench saw', 'look')
@@ -396,7 +400,7 @@ def build_fab(g):
     m.p('welding_station', 11, 1, 'Welding cart', 'look')
     m.p('robot_frame', 14, 1, 'Half-built maintenance bot', 'look')
     m.p('tinker_bench', 7, 5, "Tikka's bench", 'look')
-    m.p('schematic_table', 12, 6, 'Holo table', 'look')
+    m.p('schematic_table', 12, 5, 'Holo table', 'look')
     m.p('lathe', 13, 8, 'Lathe', 'look')
     m.p('scrap_bin', 3, 8, 'Scrap bin', 'look')
     m.finish()

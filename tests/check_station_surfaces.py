@@ -1,4 +1,4 @@
-"""Exercise the station's corner tiles, water masks, posts and door art."""
+"""Check station tiles, water masks, walls, doors and furniture placement."""
 
 import ast
 import json
@@ -15,12 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art" / "lunar"
 sys.path.insert(0, str(ROOT / "tools"))
 import station_edges as edges
-from dev import wall_panels
+import bake_floor
+import warm_shift
+from dev import interiors, wall_panels
 
 
 def table(key):
     src = (ROOT / "scripts/map_data.gd").read_text(encoding="utf8")
-    decode = ast.literal_eval if key == "AREAS" else json.loads
+    decode = ast.literal_eval if key in ("AREAS", "INNER_DOORS") else json.loads
     return decode(src.split("const " + key + " = ", 1)[1].split("\nconst ", 1)[0].strip())
 
 
@@ -51,15 +53,51 @@ def artwork(name):
     return mask
 
 
+@lru_cache(maxsize=2)
+def overhead(key):
+    with Image.open(ART / f"walls_{key}_top.png") as layer:
+        return layer.getchannel("A")
+
+
 def placed_picture(prop):
     name, x, y, w, h = prop[:5]
     mask = artwork(name)
+    if name == "game_chair" and "left" in prop[5]:
+        mask = mask[:, ::-1]
     left = round(x * t + (w * t - mask.shape[1]) / 2)
     top = (y + h) * t - mask.shape[0]
     if len(prop) > 6 and isinstance(prop[6], list):
         left += prop[6][0]
         top += prop[6][1]
     return name, left, top, mask
+
+
+def check_clearance(key, prop, picture):
+    name, left, top, mask = picture
+    _, x, y, w, h = prop[:5]
+    # A wall cabinet may project over its backing, but its feet need
+    # a floor. The hangar shutter is part of the wall itself.
+    if (key, name) != ("bay", "launch_door"):
+        row = maps[key]["floor"][y + h - 1]
+        assert all(c not in solid_floor for c in row[x:x + w]), (key, name, x, y, "base in wall")
+    right, bottom = left + mask.shape[1], top + mask.shape[0]
+    front = overhead(key).crop((left, top, right, bottom))
+    covered = mask & (np.asarray(front) > 0)
+    assert not covered.any(), (key, name, x, y, "foreground covers fixture", covered.sum())
+    if key == "main" and name == "lamp_post":
+        # A foot flush with the raised roof edge looks mounted on it.
+        base = np.flatnonzero(mask.any(axis=1))[-1].item()
+        below = top + base + 1
+        strip = overhead(key).crop((left, below, right, below + 3))
+        assert not np.asarray(strip)[:, mask[base]].any(), (key, x, y, "lamp touches roof")
+    # Include the approach on each side of every interior sliding door.
+    # Only opaque pixels matter here, not the transparent sprite padding.
+    for l, t0, r, b in approaches.get(key, ()):
+        u, v = max(left, l), max(top, t0)
+        end, foot = min(right, r), min(bottom, b)
+        if u < end and v < foot:
+            inside = mask[v - top : foot - top, u - left : end - left]
+            assert not inside.any(), (key, name, x, y, "blocks doorway")
 
 
 def check_spacing(key, fixtures):
@@ -75,14 +113,22 @@ def check_spacing(key, fixtures):
             ("table", "chair_w"),
             ("mess_table", "chair_s"),
             ("mess_table", "chair_n"),
+            ("school_desk", "chair_n"),
+            ("reading_table", "chair_n"),
+            ("doctor_desk", "chair_n"),
         }:
             continue
         if "park_tree" in (name, other) and {name, other} <= {"park_tree", "fern", "boulder"}:
             continue
         shared = a[top - y : end - y, left - x : right - x] & b[top - v : end - v, left - u : right - u]
-        # A little shared trim is fine. Hiding more than a tenth
-        # of the smaller sprite is a likely misplaced fixture.
-        assert 10 * shared.sum() <= min(a.sum(), b.sum()), (
+        # Keep the hand-joined shop counters and canopy together, and
+        # allow the back of the game chair to tuck under its table.
+        joined = (name, other) in {
+            ("side_counter", "side_counter"), ("market_canopy", "market_counter"),
+            ("hologame", "chair_n"), ("kitchen_stove", "side_counter"),
+        }
+        limit = 10 if joined else 4
+        assert 100 * shared.sum() <= limit * min(a.sum(), b.sum()), (
             key, name, other, "overlap at", left // t, top // t
         )
 
@@ -140,11 +186,60 @@ for finish in finishes:
             wall_panels.face(run, 0, t * base, width, rise, finish)
         assert run.getchannel("A").getextrema() == (255, 255), (finish, width)
 
+# Full courses through the former medallions, arrows and service plates.
+# Check both layers, since paint on the wall overlay also covers the floor.
+clear_runs = {
+    "agri": [("walk", 54, 45, 57, 49), ("walk", 52, 62, 59, 67), ("oak", 46, 58, 50, 60)],
+    "east": [("court", 28, 39, 36, 42)],
+    "west": [("walk", 68, 36, 75, 45), ("walk", 69, 16, 74, 19)],
+    "hotel": [("walk", 57, 27, 63, 34), ("wine", 6, 58, 115, 59), ("oak", 51, 47, 55, 49),
+              ("terracotta", 18, 16, 36, 28), ("wine", 87, 17, 100, 28)],
+    "common": [("wine", 22, 17, 27, 22)],
+    "top": [("walk", 22, 32, 25, 35)],
+    "lounge": [("walk", 36, 13, 39, 14)],
+    "museum": [("walk", 12, 21, 15, 22)],
+    "bathhouse": [("walk", 9, 21, 10, 25)],
+}
+
+
+def check_courses(key, picture):
+    with Image.open(ART / f"walls_{key}.png") as wall:
+        for material, left, top, right, bottom in clear_runs[key]:
+            box = (left * t, top * t, right * t, bottom * t)
+            sheet = warm_shift.warm_array(bake_floor.surface(ART, material, key))
+            y, x = np.mgrid[box[1]:box[3], box[0]:box[2]]
+            expected = sheet[y % sheet.shape[0], x % sheet.shape[1]]
+            assert np.array_equal(np.asarray(picture.crop(box).convert("RGB")), expected), (key, material, box)
+            assert wall.crop(box).getchannel("A").getbbox() is None, (key, "paint over floor", box)
+
+
 porches = set()
 decks = set(table("INSET_DECKS")) | {"main"}
 props = table("AREA_PROPS")
 props["main"] = table("CONCOURSE_PROPS")
-fixtures = {key: [placed_picture(p) for p in props.get(key, ())] for key in decks}
+# Added at runtime in main.gd, including the temporarily sealed hotel.
+props["bay"].append(["crew_board", 11, 27, 2, 3, "Crew board"])
+props["hotel"].extend([["cargo", 89, 61, 2, 2, "Sealed"], ["hazard_sign", 91, 61, 1, 2, "Sealed"]])
+rooms = {key for key in maps if interiors.design(key)}
+solid_floor = table("SOLID_FLOOR")
+approaches = {}
+for key, x, y, w, h, direction, *_ in table("INNER_DOORS"):
+    dx, dy = int(direction == "E"), int(direction == "S")
+    pad = ((x - dx) * t, (y - dy) * t, (x + w + dx) * t, (y + h + dy) * t)
+    approaches.setdefault(key, []).append(pad)
+fixtures = {}
+spouses = table("SPOUSE_ROOMS")
+for key in sorted(decks | rooms):
+    furniture = props.get(key, [])
+    fixtures[key] = [placed_picture(p) for p in furniture]
+    for prop, pic in zip(furniture, fixtures[key]):
+        check_clearance(key, prop, pic)
+    if key.startswith(("aptPlayer_ms", "aptCoop_ms")):
+        for studio in spouses.values():
+            extra = [placed_picture(p) for p in studio]
+            for prop, pic in zip(studio, extra):
+                check_clearance(key, prop, pic)
+            check_spacing(key, fixtures[key] + extra)
 outside = 0
 for key in decks:
     cells = np.array([list(row) for row in maps[key]["floor"]])
@@ -155,6 +250,8 @@ for key in decks:
     assert np.all(sizes >= 5), (key, "orphaned wall", sizes[sizes < 5])
     with Image.open(ART / f"floor_{key}.png") as picture:
         check_paving(key, picture)
+        if key in clear_runs:
+            check_courses(key, picture)
         centers = np.asarray(picture.getchannel("A"))[t // 2 :: t, t // 2 :: t]
     # A star field baked into the deck would hide the regolith.
     assert not centers[cells == "~"].any(), key
@@ -219,7 +316,19 @@ for src, x, y, dst, _, _, direction, *_ in public:
     if direction in ("W", "E"):
         inset = 6 if solid(x, y - 1) else 30
         dx += inset if direction == "E" else -inset
-    fixtures[src].append((dst, x * t + t // 2 - dx, y * t + t // 2 - dy, pixels[:, :432] >= 192))
+    left, top = x * t + t // 2 - dx, y * t + t // 2 - dy
+    frame = pixels[:, :432] >= 192
+    fixtures[src].append((dst, left, top, frame))
+    # Roof lips and room signs are drawn after the moving entrances.
+    # Check the frame and the shutter aperture, including the outer
+    # fans and sign housings that fall between the tile centres.
+    cover = overhead(src).crop((left, top, left + 432, top + 228))
+    aperture = {"S": (198, 130), "N": (197, 48), "E": (207, 88), "W": (207, 88)}
+    u, v = aperture[direction]
+    closed = frame.copy()
+    closed[v:v + h, u:u + w] = True
+    blocked = closed & (np.asarray(cover) > 0)
+    assert not blocked.any(), (src, dst, x, y, "overhead covers entrance", blocked.sum())
     for v in range(dy % t, 228, t):
         for u in range(dx % t, 432, t):
             if pixels[v, u] < 192:
@@ -232,7 +341,7 @@ for src, x, y, dst, _, _, direction, *_ in public:
             )
 for key, items in fixtures.items():
     check_spacing(key, items)
-print(f"{sum(map(len, fixtures.values()))} public fixtures and thresholds checked for clipping")
+print(f"{sum(map(len, fixtures.values()))} fixtures and thresholds across {len(fixtures)} station areas")
 # Two doors in each direction share the matching bathhouse frame.
 assert len(public) == 48 and len(porches) == 46
 assert porches == set((ART / "entrances").glob("*.png"))

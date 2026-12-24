@@ -222,37 +222,6 @@ def wall_details(key, face, open_cells, chars, xx, v, by, props, room_doors, doo
     return image, fittings, lamps
 
 
-# The mat under each fixed seating group. Quarter tiles centre a loom
-# between chairs. The sitting room survives all four flat upgrades.
-MATS = {
-    "aptPlayer": ("astral", 18, 16.5),
-    "aptCoop": ("harbor", 18, 16.5),
-    "aptB": ("transit", 20, 15.75),
-    "aptA": ("orchard", 21, 15.75),
-    "aptDoc": ("honey", 20.5, 15.75),
-    "aptSec": ("harbor", 22, 15.75),
-    "aptMoog": ("tulip", 22, 15.75),
-    "flatQuill": ("orchard", 3.5, 16.25),
-    "flatIxali": ("astral", 19, 16.5),
-    "flatTarBesh": ("transit", 3.5, 16.25),
-    "home1": ("harbor", 10, 6.5),
-    "home2": ("honey", 13, 6.5),
-    "home3": ("tulip", 10, 6.5),
-    "home4": ("astral", 13, 6.5),
-    "home5": ("harbor", 8, 18.5),
-    "home6": ("transit", 14, 12.25),
-    "home7": ("orchard", 12, 12.25),
-    "home8": ("honey", 25.5, 18.5),
-}
-
-
-@lru_cache(maxsize=None)
-def textile(name):
-    with Image.open(SHEETS / (name + ".png")) as art:
-        assert art.size == (168, 120)
-        return np.asarray(art.convert("RGBA"))
-
-
 def finish_floor(key, image, pixels, props):
     """Anchor fixed cabinets and furniture to the floor beneath their feet."""
     from scipy.ndimage import maximum_filter
@@ -264,16 +233,6 @@ def finish_floor(key, image, pixels, props):
         for layer, colour in enumerate([(110, 62, 50), (226, 165, 91), (100, 61, 50)]):
             lip = kitchen & maximum_filter(room, size=7 - 2 * layer)
             image[lip, :3] = colour
-    base = key.split("_", 1)[0]
-    if base in MATS:
-        name, x, y = MATS[base]
-        rug = textile(name)
-        x, y = int(x*T), int(y*T)
-        target = np.s_[y:y+120, x:x+168]
-        assert room[target].all(), (key, "carpet extends into next room")
-        floor = image[target][..., :3]
-        alpha = rug[..., 3:] / np.float32(255)
-        floor[:] = np.rint(rug[..., :3] * alpha + floor * (1 - alpha))
     shade = np.zeros(pixels.shape, dtype=np.uint8)
     for name, x0, y0, x1, foot in bounds(props):
         if foot <= 0 or y0 >= len(image):
