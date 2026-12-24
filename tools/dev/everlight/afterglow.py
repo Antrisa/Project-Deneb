@@ -27,7 +27,7 @@ def _cast(art):
     return shadow
 
 
-def floor(canvas, layer):
+def floor(canvas, layer, wet=None):
     shade = Image.new('L', canvas.size)
     cache = {}
     for _, x, y, art, solid, fx, fy in layer.items:
@@ -53,6 +53,10 @@ def floor(canvas, layer):
             b.point(lambda v: min(255, round(v * 0.85) + 28)),
         ),
     )
+    # On the river the plum bounce turned to patches of bright blue. Water only darkens.
+    if wet is not None and wet.any():
+        dim = src.point([round(v * 0.74) for v in range(256)] * 2 + [round(v * 0.8) for v in range(256)])
+        cool.paste(dim, (0, 0), Image.fromarray(wet))
     canvas.paste(cool, (0, 0), alpha)
 
 
@@ -69,7 +73,13 @@ def rim(art):
 
 
 def draw(canvas, layer):
-    floor(canvas, layer)
+    import make_sector
+
+    ground = make_sector.LAST_CLS
+    wet = None
+    if ground is not None and ground.shape == (canvas.height, canvas.width):
+        wet = (ground == 7) | (ground == 15)
+    floor(canvas, layer, wet)
     cache = {}
     keep = []
     for i, it in enumerate(layer.items):

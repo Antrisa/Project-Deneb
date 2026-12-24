@@ -204,9 +204,10 @@ def edges(img, cls, seed, night=False):
     lv = np.full((H, W), -1, int)
     for c, l in LEVEL.items():
         lv[cls == c] = l
+    meadow = np.isin(cls, GRASSY)                # the kinds of grass are one meadow: no seam between them
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         nb = shift(lv, dy, dx, -1)
-        low = (lv >= 0) & (nb > lv)
+        low = (lv >= 0) & (nb > lv) & ~meadow
         img[low] = (img[low] * 0.62).astype(np.uint8)
 
     # water edges

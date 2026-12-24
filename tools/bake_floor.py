@@ -514,6 +514,8 @@ def _soil_variety(img, ch, Xn, Yn):
 
 def bake_area(key, rows, art_dir, extras=None, props=()):
     from dev import interiors
+    global LAST_POOL
+    LAST_POOL = None
     baker = Baker(art_dir)
     table = AREA_FLOORS[key]
     if interiors.design(key):
@@ -622,7 +624,13 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
         for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, -1), (1, -1), (-1, 1)):
             sh &= np.roll(np.roll(inside, dy, 0), dx, 1)
         lip = inside & ~sh & area
-        if extras.get("lake"):
+        if key.startswith("cav_") and not extras.get("lake"):      # pits, hot pools and plank bridges (24 Dec)
+            from dev import cave_pits
+            pool = inside & area
+            cave_pits.paint(img, pool, ch == ord("p"), key, _value_noise)
+            if "steam" in key:
+                LAST_POOL = Image.fromarray((pool * 255).astype(np.uint8), "L")
+        elif extras.get("lake"):
             _lake_water(img, inside, area, ch, ord(fc), Xn, Yn, key=key, art_dir=art_dir)
         else:
             img[lip, :3] = (img[lip, :3] * .35).astype(np.uint8)
@@ -1379,6 +1387,7 @@ WALLPAPER_FLATS = ("aptPlayer", "aptCoop")     # the players' own quarters, ever
 ROOM_KINDS = "ohtaj"   # living room (and kitchen), bedroom, washroom, spouse's room, child's room: home_style_data.gd
 ROOM_CUTS = {}         # key -> [(x, y, w, h)]: the inner doors, which split a flat into its rooms (set by build.py)
 LAST_WALLMAP = None
+LAST_POOL = None    # the hot pool bake_area made last, for the animated water (steam caverns)
 LAST_TOP = None     # the overhead part of the walls bake_walls made last
 
 

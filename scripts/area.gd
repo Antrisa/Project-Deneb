@@ -54,6 +54,9 @@ func _add_water() -> void:
 		mat.set_shader_parameter("moonlit", lunar.key == "nightfall3")
 	else:
 		mat.shader = load("res://shaders/water_surface.gdshader")
+		if lunar.key.begins_with("sun_"):            # the Glare's molten glass
+			mat.set_shader_parameter("light", Color(1.0, 0.86, 0.42))
+			mat.set_shader_parameter("dark", Color(0.42, 0.06, 0.04))
 	mat.set_shader_parameter("art_size", Vector2(mask.get_width(), mask.get_height()))
 	s.material = mat
 	add_child(s)

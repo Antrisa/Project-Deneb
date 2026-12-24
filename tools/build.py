@@ -4167,7 +4167,15 @@ print("promenade floor baked: art/lunar/floor_main.png")
 for key_ in bake_floor.AREA_FLOORS:
     if key_ in public_decks and key_ != "mine":
         continue
+    if key_.startswith("sun_"):                      # the Glare has its own painter, floors and walls together (24 Dec)
+        from dev import glare_paint
+        glare_paint.write(key_, ["".join(r_) for r_ in A[key_].floor], (FLOOR_EXTRAS.get(key_) or {}).get("holes", ()),
+                          os.path.join(OUT, "art", "lunar"), AREA_PROPS.get(key_, ()))
+        print("the Glare painted:", key_)
+        continue
     warm_shift.warm(bake_floor.bake_area(key_, ["".join(r_) for r_ in A[key_].floor], os.path.join(OUT, "art", "lunar"), FLOOR_EXTRAS.get(key_), AREA_PROPS.get(key_, ()))).save(os.path.join(OUT, "art", "lunar", "floor_%s.png" % key_))
+    if bake_floor.LAST_POOL is not None:
+        bake_floor.LAST_POOL.save(os.path.join(OUT, "art", "lunar", "watermask_%s.png" % key_))
     print("floor baked: art/lunar/floor_%s.png" % key_)
 # The lounge bake uses the quiet frame of the animated view.
 bake_floor.lounge_window_strip(A["lounge"].w, os.path.join(OUT, "art", "lunar")).save(os.path.join(OUT, "art", "lunar", "window_lounge.png"))
@@ -4184,6 +4192,8 @@ for key_ in ["main"] + list(bake_floor.AREA_FLOORS):
     if key_ in public_decks and key_ != "mine":
         public_decks[key_].render(os.path.join(OUT, "art", "lunar"))
         continue
+    if key_.startswith("sun_"):
+        continue                                     # painted with its floor above
     win_ = os.path.join(OUT, "art", "lunar", "window_%s.png" % key_)
     # The concourse grades its base layer before fitting the authored blocks.
     walls_ = bake_floor.bake_walls(key_, A[key_].floor, os.path.join(OUT, "art", "lunar"),

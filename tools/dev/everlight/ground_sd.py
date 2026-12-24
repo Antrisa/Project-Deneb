@@ -241,15 +241,20 @@ class Layer(R.Layer):
                 continue
             spr = it[3]; fx, fy = int(it[5]), int(it[6])
             alpha = np.array(spr)[..., 3] > 0
-            cols = np.nonzero(alpha.any(0))[0]
+            # Only what touches the ground: a trunk or a post, not the full width of the crown or the lantern above it.
+            rows = np.nonzero(alpha.any(1))[0]
+            base = alpha[max(0, rows.max() - 5):rows.max() + 1] if len(rows) else alpha
+            cols = np.nonzero(base.any(0))[0]
             sw = (cols.max() - cols.min() + 1) if len(cols) else spr.width
-            hw = max(3, int(sw * 0.46)); hh = max(2, min(hw // 2, 9))
-            cx = fx + max(1, hw // 4)
+            if len(cols):
+                fx = int(it[1]) + int(cols.min() + cols.max()) // 2
+            hw = max(3, int(sw * 0.52)); hh = max(2, min(hw // 2, 9))
+            cx = fx + max(1, min(hw // 4, 6))
             for dy in range(-hh, hh + 1):
                 inset = max(0, abs(dy) - hh // 2)          # 45-degree corners: an octagon, not an ellipse
                 y = fy + dy - hh // 2
                 if 0 <= y < H:
-                    m[y, max(0, cx - hw + inset):min(W, cx + hw - inset + 1)] = True
+                    m[y, max(0, cx - hw + inset):max(0, min(W, cx + hw - inset + 1))] = True
         arr[m, :3] = (arr[m, :3] * np.array([0.64, 0.64, 0.76])).astype(np.uint8)
         canvas.paste(Image.fromarray(arr))
         # Everything is drawn on the floor picture. The parts of each sprite more than PLAYER_H above its base also go

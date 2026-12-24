@@ -77,6 +77,8 @@ func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 			for y in range(r.position.y,y1):
 				for x in range(r.position.x,x1):
 					var c: String = rows[y][x]
+					if key.begins_with("cav_"):
+						continue             # deep underground: the dark past the rock, not moon dust
 					if c == "~" or (c in "#Wzw" and _next_to_moon(rows,x,y)):
 						tile(n,3,x,y)
 		n.draw_texture_rect_region(floor_art,area_px,src)

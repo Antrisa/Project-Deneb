@@ -60,6 +60,9 @@ def vary_ground(canvas, cls, seed, night=False, clear=None):
     a = np.array(canvas.convert('RGB')).astype(np.int16)
     kinds = (11, 12) if night else GRASS                      # at night the warden stone gets moss too
     ground = np.isin(cls, kinds)
+    # The soft tone carries on through the places kept clear. Only the
+    # tufts and flowers stop there, or its box shows in the grass.
+    tint = ground & ~nd.binary_dilation(~ground, iterations=3)
     if clear is not None:
         ground &= ~clear
     core = ground & ~nd.binary_dilation(~np.isin(cls, kinds), iterations=3)     # off the rims and banks
@@ -70,14 +73,16 @@ def vary_ground(canvas, cls, seed, night=False, clear=None):
     fd = nd.distance_transform_cdt(~forest, metric='chessboard').astype(np.float32)
     big = R.rng_noise((H, W), 84, seed + 501).astype(np.float32)
     damp = big - 0.22 * np.exp(-fd / 70.0)                    # damp and shaded near the trees
-    lush = core & ((damp < 0.20) | ((damp < 0.21) & dith))
-    dry = core & ~lush & ((big > 0.70) | ((big > 0.66) & dith))
+    lush = tint & ((damp < 0.20) | ((damp < 0.21) & dith))
+    dry = tint & ~lush & ((big > 0.70) | ((big > 0.66) & dith))
     if night:
         a[lush] = (a[lush] * 0.7 + np.array((40, 84, 82)) * 0.3).astype(np.int16)        # moss
         a[dry] = (a[dry] * 0.85 + np.array((108, 114, 146)) * 0.15).astype(np.int16)     # silvered grass
     else:
         a[lush] = (a[lush] * np.array((0.89, 0.94, 0.95))).astype(np.int16)
         a[dry] = (a[dry] * 0.82 + np.array((214, 204, 116)) * 0.18).astype(np.int16)
+    lush &= core
+    dry &= core
     # texture to match: dark tufts in the lush, straw in the dry
     ys, xs = _marks_in(lush, 10, seed + 510)
     _stamp(a, ys, xs, [(0, 0), (0, 2), (1, 1), (1, 0), (1, 2)], (24, 52, 58) if night else (34, 72, 48))

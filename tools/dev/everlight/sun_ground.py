@@ -51,6 +51,10 @@ def paint(canvas, cls, code, seed=913):
                       (grassy & glazed, (GLASS_D, GLASS_L))):
         col = d * (1 - t) + l * t
         a[m] = col[m]
+    # The turf along the road's edge dries out with the rest.
+    fringe = (cls == 6) & straw & (a[..., 1] > a[..., 0])
+    col = STRAW_D * (1 - t) + STRAW_L * t
+    a[fringe] = col[fringe]
     cracks = grassy & baked & ~glazed & (R.rng_noise((H, W), 6, seed + 2) > 0.78) & (noise > 0.6)
     a[cracks] *= 0.72
     # the glass: long straight fractures (0 and 45 degrees) and glints

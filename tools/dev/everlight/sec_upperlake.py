@@ -34,7 +34,7 @@ ecology.landmarks(L, cls, [
     ('bells',65,47,0),('daisies',66,47,0),('bells',66,46,0),('daisies',67,47,0),
     ('rushes',50,32,0), ('fern',50,35,0), ('bells',51,32,0), ('daisies',52,33,0),
 ],seed=20)
-for x,y in ((56.8,50),(59.3,52.5),(63.2,53.8),(67.1,52),(70.7,49.2),(73,47.8),(76.7,44)):
+for x,y in ((58,52.2),(60.4,53),(63.2,53.8),(67.1,52.4),(70.7,50.2),(72.8,49.2)):
     L.add(sprite('vine'),x*T,y*T,shadow=False)
 # A few half-submerged outcrops leave the water open for the lake
 # reflection, without adding any walkable offshore tiles.
