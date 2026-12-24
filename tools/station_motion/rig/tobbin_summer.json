@@ -894,11 +894,11 @@
     "Legs and shoes": [
      25,
      "....kABBBCBk",
-     "...kAAkkBBk",
-     "...kAAk..kBBk",
-     "...babk..kzak",
-     "....bab..bzaab",
-     ".....bbb..bbbb"
+     "...kAAkkkBBk",
+     "..kAAk...kBBk",
+     ".baak....kzabbb",
+     ".bbaab...bzaazb",
+     "...bbb...bbbb"
     ],
     "Far arm": [
      19,
@@ -1034,11 +1034,11 @@
     "Legs and shoes": [
      25,
      "....kBCBBAAk",
-     "...kBBkkAAk",
-     "...kBAk.kAAk",
-     "..bzak..kbak",
-     "...baab..bbab",
-     "....bbb..bbbb"
+     "...kBBkkkAAk",
+     "..kBBk...kAAk",
+     ".bzak....kaabbb",
+     ".bbzab...baaaab",
+     "...bbb...bbbb"
     ],
     "Far arm": [
      19,

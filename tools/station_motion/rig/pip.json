@@ -664,10 +664,10 @@
     "Shorts and shoes": [
      26,
      "....kAABBBCk",
-     "....kABkkBBk",
-     "....ktk..ksfk",
-     "....krsk..krrpk",
-     ".....kkk..kkkkk"
+     "...kABkkkBBk",
+     "..ktsk..ksfkkk",
+     "..kkrk..krrprk",
+     "....kk..kkkk"
     ],
     "Far hand": [
      21,
@@ -762,10 +762,10 @@
     "Shorts and shoes": [
      26,
      "....kCBBAAAk",
-     "....kCBkkAAk",
-     "...ksfk..ktsk",
-     "...krpk..kqqrk",
-     "....kkk..kkkkk"
+     "...kBBkkkAAk",
+     "..ksfk..ktskkk",
+     "..kkpk..kqqqrk",
+     "....kk..kkkk"
     ],
     "Pack and tee": [
      20,

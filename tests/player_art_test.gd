@@ -90,7 +90,7 @@ func check_body(maker, body: int) -> void:
 			var layer: Image = maker._tinted(k, look)
 			if k == "bottoms":
 				for facing in [2, 3]:
-					check(ProfileWalk.atlas(layer, facing), "Bottom %d, profile %d changes its supporting foot" % [style, facing])
+					check(ProfileWalk.strides(layer, facing), "Bottom %d, profile %d opens a stride on each foot" % [style, facing])
 			var y := 23 if k == "tops" else 35
 			for dir in 4:
 				var drawings: Array = []
@@ -99,8 +99,8 @@ func check_body(maker, body: int) -> void:
 					var drawing := layer.get_region(box).get_data()
 					if not drawings.has(drawing):
 						drawings.append(drawing)
-				# Facing the camera or away, both feet are down between the two contacts.
-				var expected := 3 if k == "bottoms" and dir < 2 else 4
+				# Both feet are down in the same stand between the two contacts.
+				var expected := 3 if k == "bottoms" else 4
 				check(drawings.size() >= expected, "%s %d, body %d, dir %d needs %d distinct limb drawings" % [k, style, body, dir, expected])
 	for key in Maker.PALETTES:
 		var custom: Dictionary = maker.defaults()

@@ -1018,12 +1018,12 @@
      23,
      "....kABBBBAk",
      "....kAABBCBk",
-     "....kAAkkCBk",
-     "...kAAk.kCBk",
-     "...kAAk..kBBk",
-     "...babk..kzab",
-     "....baab.bzaab",
-     ".....bbb..bbbb"
+     "...kAAkkkCBk",
+     "...kAAk..kCBk",
+     "..kAAk...kBBk",
+     ".baak....kzabbb",
+     ".bbaab...bzaazb",
+     "...bbb...bbbb"
     ],
     "Far arm": [
      17,
@@ -1173,11 +1173,11 @@
      "....kBBBBAAk",
      "....kBCBAAAk",
      "...kBCBkkAAk",
-     "...kBBk.kAAk",
-     "..kBAk..kAAk",
-     "..bzab...bab",
-     "...bzab..baab",
-     "....bbb..bbbb"
+     "...kBCk..kAAk",
+     "..kBBk...kAAk",
+     ".bzak....kaabbb",
+     ".bbzab...baaaab",
+     "...bbb...bbbb"
     ],
     "Far arm": [
      17,
