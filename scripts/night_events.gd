@@ -17,7 +17,6 @@ const SAME_AGAIN := 14               # days before the same kind can come round 
 const METEOR_SLOTS := 5
 const METEOR_HITS := 3
 const METEOR_DAYS := 10              # an uncut meteorite crumbles after this
-const TREES := ["moon_peach_tree", "star_apple_tree", "sun_fig_tree", "duskwood_tree"]
 
 # weight: how often, against the others that could happen tonight. sky: scripts/lounge_sky.gd's names, for the night
 # scene and (lingers) the lounge's window the day after. land and show: the skyline, and what passes over it.
@@ -121,6 +120,8 @@ func _roll() -> String:
 	# holidays, and the morning of your wedding, are surprise enough
 	if not enabled or day < FIRST_DAY or world.festival_today() != "" or int(world.wedding_day) == day:
 		return ""
+	if world.season_news != "":       # one piece of news a morning: the turn of the season comes first
+		return ""
 	var gap: int = day - int(record.get("day", FIRST_DAY - QUIET_NIGHTS))
 	if gap < QUIET_NIGHTS or randf() >= CHANCE + CHANCE_STEP * (gap - QUIET_NIGHTS):
 		return ""
@@ -147,13 +148,13 @@ func _possible(id: String) -> bool:
 
 # ---------------------------------------------------------------- what each one does
 
-# Plots of this field with a crop in it that isn't a tree: tile -> plot.
+# Plots of this field with a living crop in it that isn't a tree: tile -> plot.
 func _crops(area: String) -> Dictionary:
 	var out := {}
 	var plots: Dictionary = world.plots_in(area)
 	for tile in plots:
-		var crop := str(plots[tile].get("crop", ""))
-		if world.CROPS.has(crop) and not crop in TREES:
+		var c: Dictionary = world.CROPS.get(str(plots[tile].get("crop", "")), {})
+		if not c.is_empty() and not bool(c.get("tree", false)) and not bool(plots[tile].get("dead", false)):
 			out[tile] = plots[tile]
 	return out
 

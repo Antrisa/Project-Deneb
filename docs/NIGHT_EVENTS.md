@@ -1,6 +1,6 @@
 # Overnight events
 
-Now and then something happens while everyone sleeps. A few seconds of night play over the day summary (any key skips them), S.A.R.A. says what it left once the summary closes, and the morning is different. It averages about one a week, never within three days of the last one, never on a holiday or a wedding morning, and never before day 6. The same kind waits 14 days before it can come round again.
+Now and then something happens while everyone sleeps. A few seconds of night play over the day summary (any key skips them), S.A.R.A. says what it left once the summary closes, and the morning is different. It averages about one a week, never within three days of the last one, never on a holiday, a wedding morning or a morning with season news, and never before day 6. The same kind waits 14 days before it can come round again.
 
 | id | What it does | Can happen once |
 |---|---|---|

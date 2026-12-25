@@ -135,14 +135,18 @@ func run() -> void:
 
 	# a patch of crops ripens; pests eat a few
 	game.farm.clear()
-	plant("agri", Vector2i(41, 15), "nebula_grape", 2)
+	plant("agri", Vector2i(41, 15), "crater_potato", 2)
 	game.farm[Vector2i(43, 19)] = {"crop": "moon_peach_tree", "age": 1, "watered": -1}
+	plant("agri", Vector2i(41, 19), "crater_potato", 2, 2, 1)
+	for x in 2:
+		game.farm[Vector2i(41 + x, 19)]["dead"] = true
 	await night("night_bloom")
 	var ripe: int = game.farm.values().filter(func(p): return p.crop != "" and not ne._growing(p)).size()
-	check(ripe == 12 and int(game.farm[Vector2i(43, 19)].age) == 1, "the patch is ripe, the tree isn't (%d)" % ripe)
+	check(ripe == 12 and int(game.farm[Vector2i(43, 19)].age) == 1, "the patch is ripe, the tree isn't, and withered crops stay withered (%d)" % ripe)
+	check(int(game.farm[Vector2i(41, 19)].age) == 2, "nothing brings those back")
 	game.farm.clear()
-	plant("agri", Vector2i(41, 15), "nebula_grape", 3)
-	game.farm[Vector2i(45, 20)] = {"crop": "nebula_grape", "age": 3, "watered": -1, "bed": true}
+	plant("agri", Vector2i(41, 15), "crater_potato", 3)
+	game.farm[Vector2i(45, 20)] = {"crop": "crater_potato", "age": 3, "watered": -1, "bed": true}
 	await night("field_pests")
 	var chewed: int = game.farm.values().filter(func(p): return int(p.age) == 0).size()
 	check(chewed in [2, 3] and int(game.farm[Vector2i(45, 20)].age) > 0, "two or three chewed, not the bed")
@@ -202,7 +206,8 @@ func run() -> void:
 	var start_day: int = game.day
 	for i in 1210:
 		game.day += 1
-		plant("agri", Vector2i(41, 15), "nebula_grape", 2)
+		game.season_news = ""
+		plant("springfarm", Vector2i(10, 18), "nebula_grape", 2)
 		game.machines["test"].ready = game.clock_now() + 5000.0
 		ne.record["meteors"] = []
 		var id: String = ne._roll()

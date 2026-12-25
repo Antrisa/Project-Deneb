@@ -26,6 +26,7 @@ func check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	game = load("res://main.tscn").instantiate()
+	game.night_events.enabled = false     # no surprises in a count of days
 	game.save_path = "user://bulletin_board_test.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
 	root.add_child(game)
