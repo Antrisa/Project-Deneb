@@ -30,6 +30,7 @@ func check(ok: bool, label: String) -> void:
 
 func start() -> void:
 	game = preload("res://main.tscn").instantiate()
+	game.night_events.enabled = false     # no surprises in a count of days
 	game.save_path = file
 	root.add_child(game)
 	await process_frame

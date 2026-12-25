@@ -26,6 +26,7 @@ func game():
 	# Pause autonomous movement and the in-game clock. Leave both network peers running.
 	world = current_scene
 	world.set_process(false)
+	world.night_events.enabled = false     # only the night_events case has them
 	world.player.set_process(false)
 	for a in [world.creator, world.title]:
 		if is_instance_valid(a):

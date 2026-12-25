@@ -58,6 +58,7 @@ func visit(id: String, tile: Vector2i) -> void:
 
 func begin() -> void:
 	g = Farmer.new()
+	g.night_events.enabled = false     # no surprises in a count of days
 	g.name = "Main"
 	g.save_path = path
 	root.add_child(g)

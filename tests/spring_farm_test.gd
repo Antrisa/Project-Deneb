@@ -37,6 +37,7 @@ func _initialize() -> void:
 
 func start() -> void:
 	game = Farmer.new()
+	game.night_events.enabled = false     # no surprises in a count of days
 	game.save_path = file
 	root.add_child(game)
 	await process_frame

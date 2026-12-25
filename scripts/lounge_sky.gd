@@ -90,10 +90,12 @@ func _process(delta: float) -> void:
 	shader.set_shader_parameter("minute", float(clock.get("minutes")))
 	# a heart-event scene can ask for its own sky (scripts/cutscene.gd "sky"); otherwise the day's
 	var wanted: String = str(clock.get("sky_override")) if clock.get("sky_override") != null else ""
+	if wanted == "" and clock.get("night_events") != null:
+		wanted = clock.night_events.sky_today()      # last night's sky hasn't cleared yet
 	var sky: String = wanted if EVENT_IDS.has(wanted) else sky_for(int(clock.get("day")))
 	# A closing ceremony shows the evening sky even if you arrived at
 	# opening time. The station clock itself stays paused until the end.
-	var show: bool = wanted != "" and clock.get("fest_state") == "on"
+	var show: bool = str(clock.get("sky_override")) != "" and clock.get("fest_state") == "on"
 	show_time = show_time + delta if show else 0.0
 	shader.set_shader_parameter("show_time", show_time)
 	shader.set_shader_parameter("event", int(EVENT_IDS.get(sky, 0)))

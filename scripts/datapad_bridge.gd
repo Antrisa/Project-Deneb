@@ -1183,6 +1183,7 @@ func _on_slots_swapped(a: int, b: int) -> void:
 
 func _on_recap_closed() -> void:
 	world.ui.recap_open = false
+	world.recap_closed()
 	offer_perk()
 
 

@@ -387,6 +387,8 @@ var ground_fx: Node2D              # animated overlays under the characters (fir
 const HarvestDrops = preload("res://scripts/harvest_drops.gd")
 var harvest_drops: HarvestDrops
 var spills := preload("res://scripts/spilled_goods.gd").new()
+var night_events := preload("res://scripts/night_events.gd").new()   # surprise overnight events (25 Dec)
+var night_scene: CanvasLayer        # the few seconds of night that show one
 const Stock = preload("res://scripts/workshop_stock.gd")
 var top_fx: Node2D                 # animated overlays over the characters (screens)
 var anim: Array = []               # [sprite, area name, frames per second, starting frame]
@@ -1309,6 +1311,7 @@ func apply_node_hits(by_index: Dictionary) -> void:
 			if left <= 0:
 				var s: Sprite2D = node["sprite"]
 				s.frame = 1
+			night_events.node_cut(index)
 
 
 # The veins and rocks already cut today (for a guest who arrives part-way through the day).
@@ -1870,7 +1873,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# F2 (editor and debug builds): the hotel test kit, then F2 again sleeps through to the next day (scripts/hotel.gd)
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2 and OS.is_debug_build():
 		if (event as InputEventKey).ctrl_pressed:
-			_debug_next_festival()     # Ctrl+F2: sleep through to the next holiday's morning (30 Nov)
+			if (event as InputEventKey).shift_pressed:
+				_debug_next_night_event()  # Ctrl+Shift+F2: sleep, and the next overnight event happens (25 Dec)
+			else:
+				_debug_next_festival()     # Ctrl+F2: sleep through to the next holiday's morning (30 Nov)
 		elif (event as InputEventKey).shift_pressed:
 			_debug_decor_kit()         # Shift+F2: one of every decoration (30 Nov)
 		else:
@@ -2669,6 +2675,8 @@ func _spawn_things() -> void:
 	for entry in MapData.NODES:
 		# an optional fifth number: refill every that many days (the North Cave's beds: 2)
 		_add_node(str(entry[0]), str(entry[1]), Vector2i(int(entry[2]), int(entry[3])), int(entry[4]) if entry.size() > 4 else 1, false)
+	night_events.world = self
+	night_events.add_slots()             # the meteorites' places: after the veins, so both co-op games number them alike
 	cav_static_nodes = ore_nodes.size()
 
 	# The wreck in the shuttle bay. art/wreck.png has 4 frames: wrecked -> repaired.
@@ -4056,7 +4064,7 @@ func _interact(t: Dictionary) -> void:
 	elif current_area == "bay" and kind == "look" and t.name == "Hangar windows":
 		_say(t.name, [BayWindow.OBSERVATIONS[BayWindow.view_for(day)]])
 	elif current_area == "lounge" and (kind == "observe" or (kind == "look" and t.name == "Panoramic window")):
-		_say(t.name, [LoungeSky.OBSERVATIONS[LoungeSky.sky_for(day)]])
+		_say(t.name, [LoungeSky.OBSERVATIONS[night_events.sky_today() if night_events.sky_today() != "" else LoungeSky.sky_for(day)]])
 	elif kind == "observe":
 		_say(t.name,["Beyond the pressure glass: grey ridges, old impact craters, and the long shadows of the lunar plain.","The telescope picks out a survey beacon blinking against the dark horizon."])
 	elif kind == "read":
@@ -7594,6 +7602,9 @@ func _mine(t: Dictionary) -> void:
 	var vein_pos: Vector2 = t["pos"]
 	_pop_item(item, vein_pos + Vector2(0, -10))
 	_toast("+%d %s  (%d)" % [amount, _item_name(item), _count(item)])
+	night_events.node_cut(int(t["node"]))
+	if str(node["item"]) == "meteorite" and int(node["hits"]) <= 0:
+		night_events.cracked(vein_pos)
 	if cache and int(node["hits"]) <= 0:
 		_cache_finds(vein_pos)            # the last cut of a sun-crystal cache: the rare things in it (9 Dec)
 	elif bool(node.get("cav", false)) and int(node["hits"]) <= 0:
@@ -8950,7 +8961,11 @@ func _has_laser() -> bool:
 
 
 func _node_hits(item: String) -> int:
-	return 1 if item == "stone" else NODE_HITS     # a rock breaks in one cut; a vein gives NODE_HITS
+	if item == "meteorite":
+		return night_events.METEOR_HITS
+	if item == "stone":
+		return 1                     # a rock breaks in one cut; a vein gives NODE_HITS
+	return NODE_HITS * 2 if night_events.last_night() == "tremor" else NODE_HITS
 
 
 func _reset_nodes() -> void:
@@ -11247,6 +11262,7 @@ func _end_day() -> void:
 		datapad.show_recap(finished, lines, net, credits, talked)
 	else:
 		ui.show_recap(finished, lines, net, credits, talked)
+	_show_night()
 	if link != null:
 		# co-op: the guest gets the new morning, and this summary with it (show_day_recap)
 		link.after_day_end({"day": finished, "lines": lines, "net": net, "shipped": shipped_today,
@@ -11270,6 +11286,24 @@ func show_day_recap(recap: Dictionary) -> void:
 		datapad.show_recap(finished, lines, net, credits, talked)
 	else:
 		ui.show_recap(finished, lines, net, credits, talked)
+	_show_night()
+
+
+# Something happened last night: the night scene, over the day summary. S.A.R.A. says what it left once that closes.
+func _show_night() -> void:
+	var id: String = night_events.last_night()
+	if id == "":
+		return
+	if night_scene == null:
+		night_scene = preload("res://scripts/night_scene.gd").new()
+		add_child(night_scene)
+	night_scene.play(self, night_events.EVENTS[id])
+
+
+func recap_closed() -> void:
+	var news: String = night_events.news()
+	if news != "":
+		_toast(news)
 
 
 # How many residents you spoke to today (the summary's last line).
@@ -11554,6 +11588,7 @@ func _next_day() -> void:
 		_springs_open()
 	var built: Array = _finish_flat_works()
 	_refresh_flats()                 # (before you wake: your quarters may have grown overnight)
+	night_events.overnight()         # now and then, something happened in the night (scripts/night_events.gd)
 	_go_home(true)
 	_snap_residents()
 	# You wake at home: check its heart events again, as if you'd just arrived.
@@ -12349,6 +12384,7 @@ func _save_game() -> Error:
 	cfg.set_value("game", "items", items)
 	cfg.set_value("game", "harvest_drops", harvest_drops.snapshot())
 	cfg.set_value("home", "spills", spills.goods)
+	cfg.set_value("night", "events", night_events.record)
 	cfg.set_value("game", "slots", slots)
 	cfg.set_value("game", "selected", selected)
 	cfg.set_value("game", "weapon", weapon)
@@ -12483,6 +12519,7 @@ func _load_game() -> void:
 	harvest_drops.restore(self, cfg.get_value("game", "harvest_drops", []))
 	spills.clear()
 	spills.receive(self, cfg.get_value("home", "spills", {}))
+	night_events.restore(cfg.get_value("night", "events", {}))
 	credits = int(cfg.get_value("game", "credits", 0))
 	repair_stage = clampi(int(cfg.get_value("game", "repair_stage", 0)), 0, REPAIRS.size())
 	var saved_items = cfg.get_value("game", "items", {})
@@ -15222,6 +15259,20 @@ func _shuttle_to(area: String) -> void:
 	_snap_residents()
 
 
+# Debug (Ctrl+Shift+F2): sleep now, and the next kind of overnight event that can happen here does. Press it again for
+# the one after.
+var _debug_night := -1
+
+func _debug_next_night_event() -> void:
+	var ids: Array = night_events.EVENTS.keys()
+	for i in ids.size():
+		_debug_night = (_debug_night + 1) % ids.size()
+		if night_events._possible(ids[_debug_night]):
+			break
+	night_events.force = str(ids[_debug_night])
+	_try_sleep()
+
+
 # Debug (Ctrl+F4): to Everlight Falls by the shuttle, the storm over and the gates open, whatever the story says.
 # The first time, the arrival scene plays and the villagers come out. On Everlight, Ctrl+F4 flies you home.
 func _debug_everlight() -> void:
@@ -15390,6 +15441,8 @@ func _forage(t: Dictionary) -> void:
 		return
 	forage_taken[key] = day
 	var n := 2 if _skill_extra("foraging") else 1
+	if night_events.last_night() == "wild_aurora":
+		n *= 2                       # last night's aurora brought everything on
 	_give(str(t["name"]), n)
 	sfx("harvest")
 	_toast("+%d %s" % [n, str(ItemData.ITEMS[str(t["name"])]["name"])] if ItemData.ITEMS.has(str(t["name"])) else "Picked")

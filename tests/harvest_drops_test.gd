@@ -41,6 +41,7 @@ func harvest(crop: String) -> void:
 
 func run() -> void:
 	game = Farmer.new()
+	game.night_events.enabled = false     # no surprises in a count of days
 	var file := "user://crop_pickup_%d.cfg" % Time.get_ticks_usec()
 	game.save_path = file
 	root.add_child(game)
@@ -77,6 +78,7 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	game = Farmer.new()
+	game.night_events.enabled = false     # no surprises in a count of days
 	game.save_path = file
 	root.add_child(game)
 	await process_frame
