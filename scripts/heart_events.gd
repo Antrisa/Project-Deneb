@@ -6021,6 +6021,7 @@ const EVENTS := {
 		"area": "aptMoog", "seen": ["nub_6"], "windows": [[null, "18:45", "20:15"]],
 		"player": [17, 22, "u"],
 		"cast": [["Nub", 17, 18, "d"], ["Tobbin", 14, 17, "r"], ["Merrow", 20, 17, "l"]],
+		"setup": [["camera_offset", 0, 32]],    # keeps Nub and the frame above the portrait box
 		"steps": [
 			["wait", 0.5],
 			["say", "", ["Their flat. Nub stands in the middle of the room holding something flat and square behind his back, vibrating slightly."]],
