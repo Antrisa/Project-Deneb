@@ -506,7 +506,7 @@ def farmhouse():
         seed=85,
         curtain=I.CLOTH_RED,
     )
-    I.rug(s, 6 * T, 5 * T, 12 * T, 9 * T + 3, I.CLOTH_TEAL, I.CLOTH_CREAM)
+    I.rug(s, 6 * T, 5 * T + 2, 12 * T, 8 * T + 2, I.CLOTH_TEAL, I.CLOTH_CREAM)
     I.rug(s, 8 * T, 10 * T, 11 * T, 11 * T + 12, I.CLOTH_RED, I.DARKWOOD)
     I.frame_pic(s, 7 * T, 24, 24, 18, I.CLOTH_GREEN)
     I.wall_maps(s, 11 * T + 6, 26, 1, 52)

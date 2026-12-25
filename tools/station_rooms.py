@@ -264,8 +264,6 @@ def fit_art(g):
     offset("aptDoc", "medical", 30, 23, -6, -12)
     offset("aptEmpty", "terminal", 27, 5, -6, 0)
     offset("aptMoog", "hydroponics", 22, 12, 3, 0)
-    offset("home5", "tree_tub", 21, 19, -5, 0)
-    offset("home8", "tree_tub", 20, 19, 5, 0)
     offset("common", "tree_tub", 14, 25, 5, 0)
     offset("common", "tree_tub", 34, 25, -5, 0)
     offset("library", "lumen_fern", 17, 9, -4, 0)
@@ -274,6 +272,16 @@ def fit_art(g):
     offset("library", "bedside_lamp", 6, 11, 8, 0)
     offset("armoury", "anvil", 8, 3, 9, 7)
     offset("furn", "carpentry_bench", 4, 4, 0, 9)
+
+    # A sofa is three tiles wide and a coffee table two. Centre each table
+    # on the sofa behind it.
+    for n in range(1, 9):
+        room = rooms["home" + str(n)]
+        sofas = [p for p in room if p[0] == "sofa"]
+        for p in room:
+            if p[0] == "cafe_table":
+                sofa = min(sofas, key=lambda s: abs(s[1] - p[1]))
+                p.append([int((sofa[1] + sofa[3] / 2 - p[1] - p[3] / 2) * interiors.T), 0])
 
     # Clear the edges of display glass, counters and neighbouring equipment.
     offset("museum", "terminal", 30, 4, 8, 0)

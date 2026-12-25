@@ -227,7 +227,7 @@ def build_common(g):
     # main hall: the tea corner and the notice board under the half walls, tables to the east, planters by the door
     m.p('kitchenette', 13, 10, 'Tea and coffee corner', 'look')
     m.p('crew_board', 31, 10, 'Community notice board', 'look')
-    for (x, y) in ((29, 15), (29, 21), (14, 15), (14, 21)):
+    for (x, y) in ((32, 15), (32, 21), (14, 15), (14, 21)):
         m.p('table', x, y, 'Table', 'seat', 'Sit')
     m.p('tree_tub', 14, 25, 'Potted tree')
     m.p('tree_tub', 34, 25, 'Potted tree')
@@ -289,9 +289,9 @@ def build_weaver(g):
     r = m.r
     m.area("Weaver's shop", 3, 3, 11, 10, 'o')
     m.area('', 3, 8, 11, 10, 'j')
-    m.p('textiles', 3, 3, 'Bolts of bug silk', 'look')
-    m.p('loom', 6, 3, '')
-    m.p('textiles', 9, 3, 'Bolts of bug silk', 'look')
+    m.p('textiles', 3, 2, 'Bolts of bug silk', 'look')
+    m.p('loom', 6, 2, '')
+    m.p('textiles', 9, 2, 'Bolts of bug silk', 'look')
     for x in (4, 7):
         m.p('fabric_counter', x, 6, "Sesska's counter", 'look')
     m.p('armchair', 3, 8, 'Armchair', 'seat', 'Sit')

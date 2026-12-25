@@ -3481,9 +3481,13 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0,
 		var furniture: Dictionary = placed_solid.get(area_name, {})
 		# Leave standing residents a clear tile. A narrow aisle occupied
 		# by a person is still passable if there is no other way through.
-		var obstacles := furniture if people.is_empty() else furniture.merged(people)
-		var candidate: Array = _deck_walk[area_name].route(from, goals, walker, obstacles)
+		# Empty chairs are the same: go round them, never over the seat,
+		# unless the chair is where they are heading.
+		var chairs := furniture.merged(_seat_tiles(area_name))
+		var candidate: Array = _deck_walk[area_name].route(from, goals, walker, chairs.merged(people))
 		if candidate.is_empty() and not people.is_empty():
+			candidate = _deck_walk[area_name].route(from, goals, walker, chairs)
+		if candidate.is_empty():
 			candidate = _deck_walk[area_name].route(from, goals, walker, furniture)
 		var clear := not candidate.is_empty()
 		for tile in candidate:
@@ -3492,6 +3496,7 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0,
 				break
 		if clear:
 			return candidate
+	var seats_here := _seat_tiles(area_name) if walker != 0 else {}
 	# states are a tile and the way the walker last stepped (4: not yet moved)
 	var start := Vector3i(from.x, from.y, 4)
 	var cost := {start: 0.0}
@@ -3523,6 +3528,8 @@ func find_path(area_name: String, from: Vector2i, goals: Array, walker: int = 0,
 				step += turn_cost
 			if walker != 0:
 				step += taste * _path_taste(walker, nb)
+				if seats_here.has(nb) and not goal_set.has(nb):
+					step += 6.0
 				if people.has(nb) and not goal_set.has(nb):
 					step += 3.0
 			var next := Vector3i(nb.x, nb.y, i)
@@ -3821,6 +3828,21 @@ func seat_for(area_name: String, t: Vector2i) -> Dictionary:
 		break
 	_seat_cache[key] = out
 	return out
+
+
+# Every fixed seat's tiles in an area. Chairs don't block the player, but a resident who crosses one looks
+# as if they walk over the furniture, so their routes go round (find_path).
+var _seat_tile_cache := {}
+func _seat_tiles(area_name: String) -> Dictionary:
+	if not _seat_tile_cache.has(area_name):
+		var out := {}
+		var props: Array = MapData.CONCOURSE_PROPS if area_name == "main" else MapData.AREA_PROPS.get(area_name, [])
+		for p in props:
+			if SEATS.has(str(p[0])):
+				for x in int(p[3]):
+					out[Vector2i(int(p[1]) + x, int(p[2]) + int(p[4]) - 1)] = true
+		_seat_tile_cache[area_name] = out
+	return _seat_tile_cache[area_name]
 
 
 # In a cutscene, the player sits down too when the scene walks or places them on a seat (cutscene.gd).

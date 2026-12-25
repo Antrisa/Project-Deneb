@@ -62,6 +62,8 @@ func advance(r, delta: float) -> void:
 		steps += 1
 		if tile.distance_squared_to(r.tile) != 1 or not world._npc_walkable(area, r.tile, {r.tile: true}):
 			fail("%s crossed a wall or skipped a tile at %s %s" % [r.who, area, r.tile])
+		if r.tile != r._target_tile and world._seat_tiles(area).has(r.tile):
+			fail("%s walked over a chair at %s %s" % [r.who, area, r.tile])
 	if r.thing.area != r.area:
 		fail("%s left an interaction in %s" % [r.who, r.thing.area])
 	if not r._settled:

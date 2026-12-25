@@ -461,7 +461,7 @@ def room_okko():
     W, H, door = 13, 10, 6
     s = shell(W, H, door, LOGS, pat_logs(7), DARKWOOD, pat_planks(6), [3, 8], seed=2)
     axe_rack(s, 5 * T + 2, 30)
-    rug(s, 5 * T, 6 * T, 9 * T, 8 * T, CLOTH_RED, DARKWOOD)
+    rug(s, 5 * T - 8, 5 * T + 6, 9 * T + 8, 8 * T - 4, CLOTH_RED, DARKWOOD)
     items = [(fireplace(58), 1, 3, 2, 1, 'Okko\'s fireplace'), (log_pile(5), 1, 6, 2, 1, 'Log pile'),
              (table(48, CLOTH_RED), 6, 6, 2, 1, None), (chair('r'), 5, 6, 1, 1, None), (chair('l'), 8, 6, 1, 1, None),
              (workbench(), 9, 4, 3, 1, 'Okko\'s workbench'), (barrel(), 11, 8, 1, 1, None), (crate_s(), 1, 8, 1, 1, None)]
@@ -473,7 +473,7 @@ def room_garo():
     W, H, door = 11, 10, 5
     s = shell(W, H, door, STONE, pat_stones(4), DARKWOOD, pat_planks(4), [2], seed=3)
     horns(s, 8 * T + 10, 26)
-    rug(s, 3 * T, 6 * T, 7 * T, 8 * T, CLOTH_PLUM, CLOTH_GOLD)
+    rug(s, 2 * T + 12, 6 * T - 6, 6 * T + 12, 8 * T - 6, CLOTH_PLUM, CLOTH_GOLD)
     items = [(shelf(48, 62, 'crystals', 4), 4, 3, 2, 1, 'Garo\'s crystals'), (armchair(CLOTH_PLUM), 4, 6, 1, 1, 'Garo\'s armchair'),
              (fireplace(52), 6, 3, 2, 1, None), (crystal_cluster(2), 1, 7, 1, 1, None), (staff_stand(), 1, 4, 1, 1, None),
              (bones(), 7, 8, 1, 1, None), (chest(30, DARKWOOD), 1, 8, 1, 1, 'Garo\'s sea chest')]
@@ -486,7 +486,7 @@ def room_ilvessa():
     s = shell(W, H, door, HULL_CREAM, hull_wall, METAL, pat_metal(24, 12), [4, 10], seed=4, curtain=CLOTH_GOLD)
     flag_string(s, T + 6, (W - 1) * T - 6, 14)
     frame_pic(s, 6 * T + 6, 26, 22, 18, CLOTH_TEAL)
-    rug(s, 4 * T, 6 * T, 10 * T, 8 * T + 4, CLOTH_GOLD, CLOTH_RED)
+    rug(s, 5 * T, 6 * T + 4, 11 * T, 9 * T - 6, CLOTH_GOLD, CLOTH_RED)
     items = [(desk(56), 5, 4, 3, 1, 'Ilvessa\'s desk'), (chair('u'), 6, 5, 1, 1, None),
              (notice_board(), 8, 3, 2, 1, 'Village notice board'), (stove(), 1, 3, 1, 1, None),
              (shelf(48, 62, 'jars', 5), 2, 3, 2, 1, None), (plant(5, True), 1, 8, 1, 1, None), (plant(6), 12, 8, 1, 1, None),
@@ -499,7 +499,7 @@ def room_bow():
     W, H, door = 15, 11, 7
     s = shell(W, H, door, WALL_SAGE, pat_boards(6), WOOD, pat_planks(5), [5, 9], seed=5, curtain=SHUT_BLUE)
     nets(s, T + 6, 16, 56, 34)
-    rug(s, 5 * T, 6 * T, 10 * T, 9 * T, SHUT_BLUE, CLOTH_CREAM)
+    rug(s, 4 * T + 12, 6 * T + 4, 9 * T + 12, 9 * T - 6, SHUT_BLUE, CLOTH_CREAM)
     items = [(rod_rack(), 7, 3, 1, 1, 'Moro\'s rods'), (stove(), 8, 3, 1, 1, None),
              (table(48, None), 6, 7, 2, 1, None), (chair('r'), 5, 7, 1, 1, None), (chair('l'), 8, 7, 1, 1, None),
              (pod(), 11, 7, 3, 1, 'The cargo pod'), (dummy(), 13, 9, 1, 1, 'Training dummy'), (barrel(), 1, 9, 1, 1, None),

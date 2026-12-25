@@ -3511,7 +3511,7 @@ SCHEDULE_DAYS_RAW = {
             ("16:00", "main", 103, 36, 26, "d", "work", "weave"), ("17:30", "mess", 20, 7, 26, "d", "eat", "eat"),
             ("19:15", "fab", 7, 5, 26, "l", "idle", "chat"), ("21:30", *HOME_SPOTS["Sesska"], 26, "l", "idle", "rest")]},
         {"when": {"days": [6], "not": ["tikka_sundays_off"]}, "stops": [
-            ("09:00", "mess", 20, 7, 26, "d", "eat", "eat"), ("10:30", "home5", 28, 18, 26, "u", "idle", "weave"),
+            ("09:00", "mess", 20, 7, 26, "d", "eat", "eat"), ("10:30", "home5", 28, 15, 26, "u", "idle", "weave"),
             ("13:00", "mess", 20, 7, 26, "d", "eat", "eat"), ("14:30", "main", 99, 68, 26, "u", "idle", "rest"),
             ("17:30", "mess", 20, 7, 26, "d", "eat", "eat"), ("19:30", *HOME_SPOTS["Sesska"], 26, "l", "idle", "rest")]},
         {"when": {"days": [6], "flags": ["tikka_sundays_off"]}, "stops": [

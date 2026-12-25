@@ -87,14 +87,14 @@ def build(g):
         tables.append(b.put('bar_table', x, y, 'Pub table', 'seat'))
     b.r.thing('look', "Rusk's mug sign", 'Look', 19, 15, 40)
     b.put('tree_tub', 28.5, 29.5, 'Potted fern')
-    b.bed('bed', 15, 5.5, "Rusk's bed", ['Rusk'])
-    b.put('wardrobe', 18, 5.5, 'Wardrobe')
+    b.bed('bed', 15, 4.5, "Rusk's bed", ['Rusk'])
+    b.put('wardrobe', 18, 4.5, 'Wardrobe')
     b.put('books', 22, 4.5, "Rusk's tall-tale ledgers", 'look'); b.put('armchair', 22, 7.5, 'Armchair', 'seat')
     b.put('footlocker', 25, 8.5, "Rusk's sea chest", 'look')
     b.put('barrel_stack', 33, 4.5, 'Kegs', 'look'); b.put('barrel_stack', 36, 4.5, 'Kegs', 'look')
     b.put('storage_shelf', 33.5, 7.5, 'Supply shelves', 'look'); b.put('cargo', 36.5, 7.5, 'Crates of glasses', 'look')
     b.put('toilet', 32.5, 26.5, 'Toilet'); b.put('toilet', 36.5, 26.5, 'Toilet')
-    b.put('bath_sink', 32.5, 29.5, 'Washbasin'); b.put('bath_sink', 36.5, 29.5, 'Washbasin')
+    b.put('bath_sink', 31.5, 26.5, 'Washbasin'); b.put('bath_sink', 37.5, 26.5, 'Washbasin')
     # Where people stand (HOME_SPOTS): Rusk behind the counter, regulars on the stools facing the bar, Garrick
     # beside the pub table nearest the counter's east end.
     b.spot('Rusk at work', 20.5, 14.5)                               # the tile just behind the middle counter

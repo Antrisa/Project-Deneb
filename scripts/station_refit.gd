@@ -11,13 +11,16 @@ const DeckWalk := preload("res://scripts/deck_walk.gd")
 # and street props, the other refitted cabinets and cleared public aisles.
 # Run recovery once on either layout using the combined geometry.
 # v7 moves the community sofas a step out and shifts a signpost by the Armoury.
-const VERSION := 7
+# v8 sets the furniture in the East homes against their walls and moves
+# fixtures in the shops, washrooms, bar, common room and lounge.
+const VERSION := 8
 # These interiors also gained solid furniture tiles. Reserve their door
 # approaches during recovery without changing everyday decorating rules.
 const REFURNISHED := [
 	"fab", "library", "bram", "medbay", "aptA", "aptB", "aptCoop",
 	"aptPlayer_mc", "aptPlayer_msc", "aptCoop_mc", "aptCoop_msc",
-	"home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8"
+	"home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8",
+	"aptDoc", "aptSec", "aptMoog", "flatQuill", "flatIxali", "flatTarBesh", "weaver", "bar"
 ]
 const LOCKS := {
 	"main:128:122": "main:149:116",

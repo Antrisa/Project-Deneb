@@ -39,10 +39,10 @@ EAST_RESIDENTS = {1: 'Artie', 2: 'Stu', 3: 'Ana', 4: 'Freya', 5: 'Tikka|Sesska',
 EAST_KIND = {6: 'couple', 7: 'couple'}
 # things of their own, placed in the living room and the bedroom: (prop, x, y, title)
 EAST_THINGS = {
-    'Artie': [('star_chart', 16.5, 4.5, "Artie's knot board"), ('books', 25, 10, "Artie's library books")],
-    'Stu': [('cargo', 16.5, 4.5, 'The hydroponics crate'), ('luggage_cart', 25, 10, "Stu's luggage cart")],
-    'Ana': [('star_chart', 16.5, 4.5, "Ana's flight charts"), ('console', 25, 10, "Ana's nav console")],
-    'Freya': [('workbench', 16, 4.5, "Freya's bench"), ('tool_cart', 13.5, 4.5, "Freya's tool cart"), ('star_chart', 25, 10, 'Ship schematics')],
+    'Artie': [('star_chart', 16.5, 4.5, "Artie's knot board"), ('books', 26, 4.5, "Artie's library books")],
+    'Stu': [('cargo', 16.5, 4.5, 'The hydroponics crate'), ('luggage_cart', 26, 4.5, "Stu's luggage cart")],
+    'Ana': [('star_chart', 16.5, 4.5, "Ana's flight charts"), ('console', 26, 4.5, "Ana's nav console")],
+    'Freya': [('workbench', 16, 4.5, "Freya's bench"), ('tool_cart', 13.5, 4.5, "Freya's tool cart"), ('star_chart', 26, 4.5, 'Ship schematics')],
 }
 
 
@@ -220,7 +220,7 @@ def make_home(g, key, title, kind, mirror, who=''):
     def put(name, fx, fy, t, kd=None, hint='Look'): return hm.near(name, FX(fx), fy, t, kd, hint)
     bed = None
     if kind == 'single':
-        room(3, 3, 17, 19, 'o'); room(19, 3, 26, 12, 'h'); room(19, 14, 26, 19, 't', 1)
+        room(3, 3, 17, 19, 'o'); room(19, 3, 26, 12, 'h'); room(19, 14, 26, 19, 't')
         for y in range(3, 8):
             for x in range(3, 10):
                 if H[y][X(x)] == 'o': tile(x, y, 'k')
@@ -228,17 +228,17 @@ def make_home(g, key, title, kind, mirror, who=''):
         inner = [(18, 10, 1, 2, 'bedroom'), (18, 16, 1, 2, 'bathroom')]
         door = (X(10), 20); tile(10, 20, 'o')
         put('kitchenette', 5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('fridge', 8, 5.5, 'Fridge')
-        put('table', 6.5, 10.5, 'Dining table', 'seat', 'Sit'); put('sofa', 13, 7.5, 'Sofa', 'seat', 'Sit')
-        put('cafe_table', 13, 11, 'Coffee table'); put('armchair', 15.5, 14.5, 'Armchair', 'seat', 'Sit')
-        put('books', 5, 17, 'Bookshelf'); put('plants', 14.5, 18.5, 'Plant')
-        bed = put('bed', 21, 6.5, "%s's bed" % who if who else 'Bed', 'look' if who else None)
-        put('wardrobe', 25, 5.5, 'Wardrobe'); put('footlocker', 21, 10.5, 'Chest')
+        put('table', 6.5, 10.5, 'Dining table', 'seat', 'Sit'); put('sofa', 12.5, 10.5, 'Sofa', 'seat', 'Sit')
+        put('cafe_table', 13, 12.5, 'Coffee table'); put('armchair', 16, 10.5, 'Armchair', 'seat', 'Sit')
+        put('books', 4, 18.5, 'Bookshelf'); put('plants', 14.5, 18.5, 'Plant')
+        bed = put('bed', 20, 4.5, "%s's bed" % who if who else 'Bed', 'look' if who else None)
+        put('wardrobe', 23, 4.5, 'Wardrobe'); put('footlocker', 26, 7.5, 'Chest'); put('potted_plant', 26.5, 11.5, 'Potted plant')
         for name, fx, fy, t in EAST_THINGS.get(who, []): put(name, fx, fy, t, 'look')
-        put('shower', 21, 17.5, 'Shower'); put('toilet', 24, 16.5, 'Toilet'); put('bath_sink', 25.5, 18.5, 'Washbasin')
+        put('bath_sink', 19.5, 14.5, 'Washbasin'); put('toilet', 22.5, 14.5, 'Toilet'); put('shower', 26, 15.5, 'Shower')
         hm.keep_clear(X(8) if not mirror else X(12), 16, X(12) if not mirror else X(8), 20)
         zones = [['Living room', 3, 3, 17, 19], ['Bedroom', 19, 3, 26, 12], ['Bathroom', 19, 14, 26, 19]]
     elif kind == 'couple':
-        room(3, 3, 20, 21, 'o'); room(22, 3, 30, 13, 'h'); room(22, 15, 30, 21, 't', 1)
+        room(3, 3, 20, 21, 'o'); room(22, 3, 30, 13, 'h'); room(22, 15, 30, 21, 't')
         for y in range(3, 10):                                       # kitchenette and study corners, inside the living room
             for x in range(3, 21):
                 if H[y][X(x)] == 'o' and (x <= 9 or (x >= 12 and y <= 8)): tile(x, y, 'k' if x <= 9 else 'j')
@@ -248,38 +248,41 @@ def make_home(g, key, title, kind, mirror, who=''):
         put('kitchenette', 5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('fridge', 8, 5.5, 'Fridge')
         put('table', 7, 12.5, 'Dining table', 'seat', 'Sit')
         if who == 'Job':                                            # a home gym in the study corner
-            put('weight_bench', 16.5, 5.5, "Job's weights", 'look'); put('punching_bag', 13, 5.5, 'Punching bag')
-            put('cargo', 19, 8.5, 'Box of geodes', 'look')
+            put('weight_bench', 16.5, 4.5, "Job's weights", 'look'); put('punching_bag', 13, 4.5, 'Punching bag')
+            put('cargo', 20, 4.5, 'Box of geodes', 'look')
         elif who == 'Zaas':                                         # his ocean corner
-            put('water_tank', 13.5, 5.5, 'Fish tank', 'look'); put('star_chart', 16.5, 5.5, "Zaas's ocean charts", 'look')
-            put('telescope', 19, 5.5, "Zaas's telescope", 'look')
+            put('water_tank', 13, 4.5, 'Fish tank', 'look'); put('star_chart', 16.5, 4.5, "Zaas's ocean charts", 'look')
+            put('telescope', 19.5, 4.5, "Zaas's telescope", 'look')
         else:
-            put('curator_desk', 16.5, 5.5, 'Desk'); put('books', 13.5, 5.5, 'Bookshelf')
-        put('sofa', 14.5, 13, 'Sofa', 'seat', 'Sit'); put('cafe_table', 14.5, 16.5, 'Coffee table'); put('armchair', 18.5, 16, 'Armchair', 'seat', 'Sit')
-        put('plants', 5, 20, 'Plant'); put('tree_tub', 18.5, 20, 'Potted tree')
-        bed = put('bed_double', 25.5, 7.5, "%s's bed" % who.replace('|', ' and ') if who else 'Double bed', 'look' if who else None)
-        put('wardrobe', 29.5, 5.5, 'Wardrobe'); put('footlocker', 28.5, 12, 'Chest')
-        put('shower', 24, 19.5, 'Shower'); put('toilet', 27, 18.5, 'Toilet'); put('bath_sink', 29.5, 20.5, 'Washbasin')
+            put('curator_desk', 16.5, 4.5, 'Desk'); put('books', 13.5, 4.5, 'Bookshelf')
+        put('sofa', 13.5, 12.5, 'Sofa', 'seat', 'Sit'); put('cafe_table', 14, 14.5, 'Coffee table'); put('armchair', 17, 12.5, 'Armchair', 'seat', 'Sit')
+        put('plants', 4.5, 20.5, 'Plant'); put('tree_tub', 18.5, 20.5, 'Potted tree')
+        bed = put('bed_double', 26.5, 4.5, "%s's bed" % who.replace('|', ' and ') if who else 'Double bed', 'look' if who else None)
+        put('wardrobe', 30, 4.5, 'Wardrobe'); put('bedside_lamp', 24.5, 4.5, 'Bedside lamp')
+        put('footlocker', 30, 8.5, 'Chest'); put('potted_plant', 30.5, 12.5, 'Potted plant')
+        put('bath_sink', 23.5, 15.5, 'Washbasin'); put('toilet', 26.5, 15.5, 'Toilet'); put('shower', 30, 16.5, 'Shower')
         zones = [['Living room', 3, 3, 20, 21], ['Bedroom', 22, 3, 30, 13], ['Bathroom', 22, 15, 30, 21]]
     else:
-        room(3, 3, 22, 14, 'k'); room(3, 16, 22, 26, 'o'); room(24, 3, 38, 12, 'h'); room(24, 14, 38, 20, 'j'); room(24, 22, 38, 26, 't', 1)
+        room(3, 3, 22, 14, 'k'); room(3, 16, 22, 26, 'o'); room(24, 3, 38, 12, 'h'); room(24, 14, 38, 20, 'j'); room(24, 22, 38, 26, 't')
         for x in (11, 12, 13): tile(x, 15, 'o')
         for y in (7, 8, 17, 18, 24): tile(23, y, 'o' if y > 14 else 'k')
         inner = [(23, 7, 1, 2, 'bedroom'), (23, 17, 1, 2, 'sewing room' if who == 'Tikka|Sesska' else 'bedroom'), (23, 24, 1, 1, 'bathroom')]
         door = (X(13), 27); tile(13, 27, 'o')
         put('kitchenette', 5, 5.5, 'Kitchenette', 'inspect', 'Inspect'); put('kitchen_stove', 8, 5.5, 'Stove'); put('fridge', 10, 5.5, 'Fridge')
-        put('table', 9, 10.5, 'Family table', 'seat', 'Sit'); put('table', 15, 10.5, 'Family table', 'seat', 'Sit'); put('plants', 20.5, 6, 'Plant')
-        put('sofa', 8, 19.5, 'Sofa', 'seat', 'Sit'); put('sofa', 16, 19.5, 'Sofa', 'seat', 'Sit'); put('cafe_table', 12, 22.5, 'Coffee table')
-        put('books', 5, 25, 'Bookshelf'); put('tree_tub', 21.5, 20.5, 'Potted tree')
+        put('table', 9, 10.5, 'Family table', 'seat', 'Sit'); put('table', 15, 10.5, 'Family table', 'seat', 'Sit'); put('plants', 21.5, 3.5, 'Plant')
+        put('sofa', 7.5, 20.5, 'Sofa', 'seat', 'Sit'); put('sofa', 17.5, 20.5, 'Sofa', 'seat', 'Sit')
+        put('cafe_table', 8, 22.5, 'Coffee table'); put('cafe_table', 18, 22.5, 'Coffee table')
+        put('books', 4, 17.5, 'Bookshelf'); put('tree_tub', 3.5, 25.5, 'Potted tree')
         couple = who.replace('|', ' and ')
-        bed = put('bed_double', 28.5, 7, "%s's bed" % couple if who else "Parents' bed", 'look' if who else None)
-        put('wardrobe', 36.5, 5.5, 'Wardrobe')
+        bed = put('bed_double', 31.5, 4.5, "%s's bed" % couple if who else "Parents' bed", 'look' if who else None)
+        put('wardrobe', 38, 4.5, 'Wardrobe'); put('bedside_lamp', 29.5, 4.5, 'Bedside lamp'); put('bedside_lamp', 33.5, 4.5, 'Bedside lamp')
+        put('potted_plant', 38.5, 11.5, 'Potted plant')
         if who == 'Tikka|Sesska':                                   # no children: Sesska's sewing room, Tikka's bench
-            put('textiles', 28.5, 17.5, "Sesska's home loom", 'look'); put('clothes', 33.5, 17.5, 'Bolts of bug silk', 'look')
-            put('footlocker', 36, 19.5, 'Thread chest', 'look'); put('workbench', 19.5, 23.5, "Tikka's tinkering bench", 'look')
+            put('textiles', 28.5, 14.5, "Sesska's home loom", 'look'); put('clothes', 33.5, 14.5, 'Bolts of bug silk', 'look')
+            put('footlocker', 38, 15.5, 'Thread chest', 'look'); put('workbench', 18.5, 17.5, "Tikka's tinkering bench", 'look')
         else:
-            put('bunk_bed', 27, 18, "Children's bunk"); put('bunk_bed', 31, 18, "Children's bunk"); put('footlocker', 36, 19, 'Toy chest')
-        put('shower', 26, 25, 'Shower'); put('toilet', 30, 24.5, 'Toilet'); put('bath_sink', 33, 24.5, 'Washbasin')
+            put('bunk_bed', 27, 16.5, "Children's bunk"); put('bunk_bed', 31, 16.5, "Children's bunk"); put('footlocker', 38, 15.5, 'Toy chest')
+        put('bath_sink', 27.5, 22.5, 'Washbasin'); put('toilet', 31.5, 22.5, 'Toilet'); put('shower', 37, 23.5, 'Shower')
         zones = [['Kitchen', 3, 3, 22, 14], ['Living room', 3, 16, 22, 26], ['Bedroom', 24, 3, 38, 12],
                  ["Sesska's sewing room" if who == 'Tikka|Sesska' else "Children's room", 24, 14, 38, 20], ['Bathroom', 24, 22, 38, 26]]
     from residences import flush_kitchen
