@@ -2,7 +2,7 @@
 
 Take the northwest trail out of Everlight Falls. Repair the gate with three Duskwood and one Dusk resin from Timber Reach. Either farmer can do it. The path stays open on later visits.
 
-The two earth fields have 450 planting spots between them. Two grassy clearings west of the house and south of the shed add 243 more. Use the hoe on either kind of ground, or set down sprinklers, hydroponic beds and equipment. Fill a can at the pump or face the water and use the can. Fish from the west bank or the short jetty.
+The two earth fields have 450 planting spots between them. Two grassy clearings west of the house and south of the shed add 243 more. Everlight has no seasons, so every crop grows here all year, including in the station's winter. Use the hoe on either kind of ground, or set down sprinklers, hydroponic beds and equipment. Fill a can at the pump or face the water and use the can. Fish from the west bank or the short jetty.
 
 The farmhouse has a bed, a stove and a dressing mirror. Sleeping there sets that farmer's next wake-up point. Sleeping in the station bed switches it back. The shed has a workbench, its own storage and space for machines. The outdoor shipping crate goes to Bram with the rest of the day's shipment.
 

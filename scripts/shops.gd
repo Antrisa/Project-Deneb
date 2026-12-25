@@ -171,7 +171,16 @@ func _hearts(who: String) -> int:
 # ---------------------------------------------------------------- rows
 
 func _buy_rows(who: String) -> Array:
-	return _stock_rows(ShopData.STOCK.get(who, []))
+	var stock: Array = ShopData.STOCK.get(who, [])
+	if who == "Bram":                    # this season's seeds first, then the rest for beds and Everlight, then the goods
+		var now: Array = []
+		var later: Array = []
+		var goods: Array = []
+		for entry in stock:
+			var crop := str(ItemData.ITEMS.get(str(entry[0]), {}).get("crop", ""))
+			(goods if crop == "" else now if world.crop_in_season(crop) else later).append(entry)
+		stock = now + later + goods
+	return _stock_rows(stock)
 
 
 # Rows for a list of [item, price, unlock] entries (a shop's STOCK, or one of its EXTRA_TABS).
@@ -577,7 +586,7 @@ func _counted(id: String, n: int) -> String:
 func _about(id: String) -> String:
 	var info: Dictionary = ItemData.ITEMS[id]
 	if info.has("crop"):
-		return "Seeds: plant on a dug tile"
+		return _about_seeds(str(info["crop"]))
 	if info.has("wear"):
 		var w: Array = ShopData.WEAR.get(id, ["", 0])
 		var slot: String = {"head": "Head armour", "armor": "Body armour", "boots": "Boots", "hat": "Hat", "outfit": "Outfit"}.get(str(w[0]), "")
@@ -609,6 +618,18 @@ func _about(id: String) -> String:
 	if desc.length() > 54:
 		desc = desc.substr(0, 52) + "..."
 	return desc
+
+
+func _about_seeds(crop: String) -> String:
+	var c: Dictionary = world.CROPS.get(crop, {})
+	if c.get("seasons", []).is_empty():
+		return "Seeds: plant on a dug tile"
+	if crop == "duskwood_tree":
+		return "A tree to tap for resin. Rests in winter"
+	var seasons: String = world.crop_seasons_text(crop)
+	if bool(c.get("tree", false)):
+		return "Fruits in " + seasons
+	return "Grows in %s%s" % [seasons, "" if world.crop_in_season(crop) else (". Beds or Wellspring only now" if world._flag("spring_farm_open") else ". Hydroponic beds only now")]
 
 
 func _needs_text(dish: String) -> String:

@@ -37,6 +37,8 @@ var plots: Dictionary:
 var pond_cells: Array[Vector2i] = []
 var spring_cells: Array[Vector2i] = []
 var elapsed := 0.0
+const WITHERED := preload("res://shaders/withered.gdshader")     # last season's crops, until they're cleared
+static var _withered: ShaderMaterial
 var frame := -1
 var cursor := Vector2i(-1, -1)
 var field := Rect2i()
@@ -274,7 +276,13 @@ func sync_crops() -> void:
 		var fh: int = tex.get_height()
 		sp.offset = Vector2(-fw / 2, -(fh - 6))        # bottom of the picture on the tile's bottom edge
 		var frames: int = maxi(1, tex.get_width() / fw)
+		if station.tree_bare(t, field_area) and frames > int(station.CROPS[crop]["stages"]) + 1:
+			stage = frames - 1                         # the orchard trees' last picture is bare branches
 		sp.region_rect = Rect2(mini(stage, frames - 1) * fw, 0, fw, fh)
+		if bool(t.get("dead", false)) and _withered == null:
+			_withered = ShaderMaterial.new()
+			_withered.shader = WITHERED
+		sp.material = _withered if bool(t.get("dead", false)) else null
 		sp.visible = station.current_area == field_area
 		keep[tile] = true
 	for tile in crop_sprites.keys():
