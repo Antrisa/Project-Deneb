@@ -51,7 +51,7 @@ Written 17 Nov 2026 so that a new chat can carry on the economy work: resources,
   - Job's request pays 40 cr; Bram's hauling job pays 60 cr a day.
   - Medpack costs 40 cr (Maren). Ration packs come from Jasper.
   - Ship repairs take credits plus hull plates and coil wire, in three stages.
-  - Bulletin board: one request a day (`BOARD`), +2 friendship when done.
+  - Notice boards: a new set of side quests each week (`docs/BULLETIN_BOARD.md`).
   - Collapsing or passing out costs 10% of credits (100 at most).
   - The end-of-day recap shows the day's income and spending.
 - **Not built:** energy, timed mining, shops with buy menus, any new item beyond these, cooking, machines, the hotel economy, shipping, the scrip rename.

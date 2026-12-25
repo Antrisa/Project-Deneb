@@ -10,6 +10,25 @@ The current prices live in [shop_data.gd](../scripts/shop_data.gd). The [recipe 
 * The crate pays at bedtime and applies shipping perks. A specialist offers the base value immediately. Bram's counter pays 80% for most goods. Only raw crops settled by the crate count toward the straw hat. The first hat is free at 100 units. Milling, cooking, pickling, fulfilling orders and feeding guests earn no hat progress.
 * The board offers a bonus over base prices once a day. Raising the delivery quantity above the request has no benefit.
 
+## Growing seasons
+
+The seasons are in `CROPS` in [main.gd](../scripts/main.gd) and follow Z's crop sheet.
+
+| Season | Crops in the dome's open soil | Orchard fruit |
+| --- | --- | --- |
+| Spring | Crater potato, moon wheat, dust carrot | Moon-peach |
+| Summer | Star tomato, sky bean, star aubergine, ion pepper, sun-lily | Star-apple |
+| Autumn | Moon wheat, void onion, moon leek, nebula grape, ember aster | Sun-fig |
+| Winter | None | None |
+
+* Hydroponic beds and Wellspring Farm grow everything all year.
+* When the season turns, crops that don't belong to the new one wither. Right-click them or use the hoe to clear the tile. A message warns you three days ahead and on the last day.
+* Trees never wither. They grow from spring to autumn, fruit in their own season and stand bare in winter. Duskwood gives resin in every season but winter.
+* Bram sells every seed all year and lists the current season's first.
+* In a save from before the seasons, whatever was already planted can finish the season it's in.
+
+`tests/crop_seasons_test.gd` and `tests/coop/seasons.gd` check these rules.
+
 ## What to build
 
 After meeting the Sovereign in the Sanctum, the Mineral Soil Base offering takes 15 silica sand, 10 ice and five copper bars. Gather supplies in the caverns or buy sand from Tikka and ice from Rusk for a combined 340 scrip. The recipe arrives overnight. Place a sprinkler on a free soil square with dug tiles north, south, east and west.
@@ -61,7 +80,7 @@ The two-season test begins with the welcome scene and uses the real wallet, mine
 | Settle the first hundred raw crop shipments | 17 |
 | Offer the mineral bundle and install irrigation | 18 and 19 |
 | Install manufacturing hub and preserve jars | 19 |
-| Offer the harvest bundle and plant three fruit trees | 31 and 32 |
-| Pick fruit, then harvest again | 54 and 58 |
+| Offer the harvest bundle and plant three fruit trees | 35 and 36 |
+| Pick the first star-apple | by the end of summer |
 
-Spring lasts 28 days and summer 31. This path finishes day 59 with 465 raw crops shipped out of 502 units harvested. Different crop choices, skill rolls and reinvestment plans will change the totals.
+Spring lasts 28 days and summer 31. With crop seasons on (25 Dec), this path finishes day 59 with 9,219 scrip and 410 raw crops shipped out of 446 units harvested. Before the harvest bundle, its star tomatoes come from the two starter beds or wait for summer. Different crop choices, skill rolls and reinvestment plans will change the totals.
