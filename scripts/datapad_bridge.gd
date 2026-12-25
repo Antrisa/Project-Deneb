@@ -79,7 +79,8 @@ const AREA_PLACE := {
 # Which person or place each journal entry belongs to (scripts/main.gd journal()).
 const QUEST_GIVER := {
 	"Get off this moon": ["Tikka", "Engineering"], "A hand in the mine": ["Job", "Mine"],
-	"Clear the north tunnels": ["Job", "Mine"], "Today's request": ["Bulletin board", "Town square"],
+	"Clear the north tunnels": ["Job", "Mine"], "This week's notes": ["Bulletin board", "Town square"],
+	"Everlight's notes": ["Ilvessa", "Spaceport"],
 "The caverns": ["Vzz'ket", "Mine"],
 	# the Custodians' story (main.gd _story_journal); a Custodian shows its crystal's portrait (art/portrait_<id>.png)
 	"Tar'Besh's museum": ["Tar'Besh", "Town square"], "The Custodians": ["Tar'Besh", "Town square"],

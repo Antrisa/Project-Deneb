@@ -56,6 +56,9 @@ const CalendarScript = preload("res://scripts/station_calendar.gd")
 const MuseumScript = preload("res://scripts/museum_donate.gd")
 const AquariumScript = preload("res://scripts/aquarium.gd")
 const AquariumView = preload("res://scripts/aquarium_donate.gd")
+const BulletinBoard = preload("res://scripts/bulletin_board.gd")
+const BoardView = preload("res://scripts/board_view.gd")
+const BoardFlag = preload("res://scripts/board_flag.gd")
 const MailData = preload("res://scripts/mail_data.gd")
 const MailReader = preload("res://scripts/mail_reader.gd")
 const MailFlag = preload("res://scripts/mail_flag.gd")
@@ -170,38 +173,6 @@ const JOB_COPPER := 3
 
 # Which song plays where and when: scripts/music_director.gd (songs in audio/music/).
 
-# Everlight's notice board, in Elder Ilvessa's house (30 Nov): one request a day from the villagers, in rotation,
-# separate from the station's board, so you can do one of each. Claude's placeholders.
-const EL_BOARD := [
-	{"who": "Okko", "item": "resin", "n": 3, "pay": 60, "text": "Resin, three lumps, for sealing the saw shed roof before it rains in the sawdust. 60 cr. - Okko",
-			"thanks": "[happy] Good lumps. Measure four times, seal once. Thank you."},
-	{"who": "Moro", "item": "dusk_trout", "n": 2, "pay": 70, "text": "Two dusk trout. Tav'rin ate the last of the pot. 70 cr. - Moro",
-			"thanks": "[happy] Mm. That'll be soup. Don't tell him where it came from."},
-	{"who": "Wren", "item": "sun_lily", "n": 3, "pay": 55, "text": "Three sun-lilies, pressed or fresh: I'm drawing the hill in bloom and I'm short of models. 55 cr. - Wren",
-			"thanks": "[love] They're perfect. You'll be in the corner of the map, I promise. Very small."},
-	{"who": "Garo", "item": "glow_moss", "n": 4, "pay": 80, "text": "FOUR handfuls of night moss from Nightfall. Bring a light. Bring a friend. Better, bring both. 80 cr. - Garo",
-			"thanks": "[happy] Ha! Still all your fingers? Good. Most of my poultices start with moss and end with nobody dying."},
-	{"who": "Ilvessa", "item": "hardwood", "n": 5, "pay": 75, "text": "Five lengths of duskwood, to mend the steps up to the beacon. 75 cr. - Elder Ilvessa",
-			"thanks": "[happy] Thank you. The mast has been climbed on rotten steps for long enough. The village is in your debt."},
-	{"who": "Corvin", "item": "shade_silk", "n": 2, "pay": 120, "text": "Shade silk, two bolts. A buyer wants curtains and I want to sell them. 120 cr. - Corvin",
-			"thanks": "[love] Gorgeous. Truly. I'd charge you for looking at them, but I'm in a good mood."},
-	{"who": "Tav'rin", "item": "chitin", "n": 3, "pay": 65, "text": "3 bug shells. For a new shield. Don't tell Moro. 65 cr. - Tav'rin",
-			"thanks": "[happy] Yes! Now I just need a spear that doesn't bend. And Moro to not find out."},
-]
-
-# Bulletin board requests, one per day in rotation.
-const BOARD := [
-	{"who": "Tikka", "item": "copper_bar", "n": 2, "pay": 80, "text": "WANTED: 2 copper bars for rewiring. 80 cr. - Tikka",
-			"thanks": "[love] Copper! Real copper! Do you know what I have been using? Do not ask what I have been using."},
-	{"who": "Freya", "item": "iron_bar", "n": 1, "pay": 34, "text": "Need 1 iron bar for a pump bracket. 34 cr. - Freya",
-			"thanks": "[happy] Perfect. Pump four is going to hate this. Thanks, {name}."},
-	{"who": "Jasper", "item": "copper_ore", "n": 3, "pay": 30, "text": "Copper ore, 3 pieces. I am told it makes a superior saucepan. 30 cr. - Jasper",
-			"thanks": "[love] Magnifique! Tikka will beat these into a pan, and then we will see who laughs at ration pack six."},
-	{"who": "Zaas", "item": "iron_ore", "n": 4, "pay": 40, "text": "REQUIRED: 4 iron ore, for sounding weights. 40 cr. - Capt. Zaas",
-			"thanks": "[happy] Splendid. With these I can measure the depth of the ocean, the very moment we have one."},
-	{"who": "Evarra", "item": "iron_bar", "n": 2, "pay": 64, "text": "2 iron bars for a trellis in the agri dome, please. 64 cr. - Evarra",
-			"thanks": "[love] Thank you. The beans will have something to climb now. I'll save you the first ones."},
-]
 const WEEKDAYS := ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 const EMOTE_SOUNDS := [
 	"emote_surprise", "emote_question", "emote_love", "emote_joy", "emote_sad", "emote_frustrated",
@@ -550,7 +521,7 @@ var placed_solid: Dictionary = {}  # hotel architecture and furnishings that are
 var inner_doors: Array = []        # doors between rooms of one map (scripts/inner_door.gd)
 const FRIEND_PER_HEART := 100      # friendship points per heart (NPC Master 3.1, 22 Nov; was 10 here and 5 on the menu)
 const TALK_POINTS := 20            # the first talk each day
-const REQUEST_POINTS := 60         # a finished board request
+
 const HEART_CAP := 8               # everyone caps at 8 hearts, the person you're dating at 10 (NPC Master 3.1)
 const PARTNER_CAP := 10
 var cutscene                       # plays them (scripts/cutscene.gd)
@@ -1450,10 +1421,11 @@ func _debug_stand_in(shift: bool, ctrl: bool = false) -> void:
 	_toast("Debug: player 2 stands beside you. Your menus no longer stop the clock (Shift+F1: make them busy)")
 
 var job_quest := 0                 # 0 not started, 1 mining, 2 smelt a bar, 3 see Vzz'ket, 4 clear the tunnels, 5 done
-var board_taken_day := 0           # the day the player last took a board request
-var board_done_day := 0            # the day the player last finished one
-var el_board_taken_day := 0        # the same for Everlight's notice board, in Ilvessa's house
-var el_board_done_day := 0
+var board                          # scripts/bulletin_board.gd: the notice boards' weekly side quests (25 Dec)
+var board_view                     # scripts/board_view.gd: the board you read them on
+var board_quests := {}             # this week's notes on each board (saved; shared in co-op)
+var board_state := {}              # what's taken, done and handed in so far (saved; shared in co-op)
+var board_seen := {}               # board -> the last week you looked at it (saved)
 
 
 func _ready() -> void:
@@ -1579,6 +1551,10 @@ func _ready() -> void:
 	aquarium_view = AquariumView.new()
 	aquarium_view.world = self
 	add_child(aquarium_view)
+	board = BulletinBoard.new(self)
+	board_view = BoardView.new()
+	board_view.world = self
+	add_child(board_view)
 	ship_upgrades = UpgradesScript.new()
 	ship_upgrades.world = self
 	add_child(ship_upgrades)
@@ -1625,6 +1601,8 @@ func _ready() -> void:
 	wreck_sprite.frame = repair_stage
 	_refresh_flats()                 # your quarters as they stand (home expansion, 3 Dec)
 	_refresh_paper()                 # and their wallpaper (4 Dec)
+	_spawn_board_flags()
+	board.ensure()                   # this week's notes, in a new game or a save from before them (25 Dec)
 	_go_home(true)
 	_snap_residents()
 	_toast("Day %d" % day)
@@ -1989,6 +1967,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if aquarium_view != null and aquarium_view.open:
 		if not dialogue.active:
 			aquarium_view.handle_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if board_view != null and board_view.open:
+		board_view.handle_input(event)
 		get_viewport().set_input_as_handled()
 		return
 	if mail_view != null and mail_view.open:
@@ -2936,14 +2918,8 @@ func _try_gift(who: String) -> bool:
 		return true
 	if item == "" or _count(item) <= 0 or not GiftData.giftable(item, ItemData.ITEMS):
 		return false
-	if board_taken_day == day and board_done_day != day:          # it's what their request asked for: deliver it
-		var req: Dictionary = _board_request()
-		if str(req.get("who", "")) == who and str(req.get("item", "")) == item:
-			return false
-	if el_board_taken_day == day and el_board_done_day != day:
-		var el_req: Dictionary = _el_board_request()
-		if str(el_req.get("who", "")) == who and str(el_req.get("item", "")) == item:
-			return false
+	if board.wants(who, item):            # it's what their note on the board asks for: talk, and hand it over
+		return false
 	var st: Dictionary = persons[who]
 	var birthday: bool = _special_day(who)
 	var week: int = (day - 1) / 7
@@ -3249,6 +3225,10 @@ func _morning_news() -> void:
 		_toast(news)
 	if not _fest().is_empty():
 		_toast(str(_fest()["news"]))
+	if (day - 1) % 7 == 0:
+		_toast("New notes are up on the bulletin board.")
+	elif BulletinBoard.days_left(day) == 1 and not board.taken().is_empty():
+		_toast("Last day for this week's notes on the board.")
 
 
 # S.A.R.A.'s 8, Concierge: talk to her at any of her pads and she sends you to another (the datapad's Shop page
@@ -4038,7 +4018,7 @@ func _interact(t: Dictionary) -> void:
 	elif current_area == "bay" and kind == "repair" and t.name == "Freya's workbench" and repair_stage >= REPAIRS.size():
 		ship_upgrades.open_at("bench")
 	elif current_area == "el_ilvessa" and t.name == "Village notice board":
-		_read_el_board()
+		board_view.start("village")
 	elif current_area == "bay" and t.name == "Crew board":
 		_crew_board()
 	elif current_area == "eng" and t.name == "Kitchenette" and _flag("field_night_copy"):
@@ -4149,7 +4129,7 @@ func _interact(t: Dictionary) -> void:
 		else:
 			station_calendar.show_day(day)
 	elif kind == "board":
-		_read_board()
+		board_view.start("town")
 	elif kind == "wreck":
 		_look_at_ship()
 	elif kind == "launch":
@@ -4318,10 +4298,8 @@ func _talk(who: String) -> void:
 		_shop_after_intro(who)
 	elif _festival_talk(who):
 		pass                         # a festival's on: their line for the day, and the host starts the main event
-	elif _board_delivery(who):
-		pass
-	elif _el_board_delivery(who):
-		pass
+	elif board.talk(who):
+		pass                         # one of the week's notes: handed over, passed on or reported
 	elif who == "Zaas" and _sea_open() and not _flag("fishing_taught"):
 		_zaas_teaches_fishing()
 	elif _farewell(who):
@@ -10149,52 +10127,6 @@ func _debug_repair_kit() -> void:
 	_toast("Debug: Scrip and materials for every station repair and Custodian bundle.")
 
 
-# ---------------------------------------------------------------- bulletin board
-# One request is posted each day. Take it at the board, then bring the items to whoever asked.
-
-func _board_request() -> Dictionary:
-	var req: Dictionary = BOARD[(day - 1) % BOARD.size()]
-	return req
-
-
-func _read_board() -> void:
-	var req: Dictionary = _board_request()
-	var today: String = "Day %d, %s. Dinner in the mess hall at 6:00 pm, every day." % [day, WEEKDAYS[(day - 1) % 7]]
-	if board_done_day == day:
-		_say("Bulletin board", [today, "Nothing else is posted today."])
-	elif board_taken_day == day:
-		_say("Bulletin board", [today, "You took today's request: %s" % req["text"]])
-	else:
-		_say("Bulletin board", [today, req["text"], "Take this request?"], Callable(self, "_take_request"), "Take it")
-
-
-func _take_request() -> void:
-	board_taken_day = day
-	sfx("click")
-	_toast("Request taken. It comes down at the end of the day.")
-
-
-func _board_delivery(who: String) -> bool:
-	if board_taken_day != day or board_done_day == day:
-		return false
-	var req: Dictionary = _board_request()
-	var asker: String = req["who"]
-	var item: String = req["item"]
-	var n: int = req["n"]
-	var pay: int = req["pay"]
-	if asker != who or _count(item) < n:
-		return false
-	_give(item, -n)
-	_money(pay, "Requests")
-	board_done_day = day
-	_add_friendship(who, REQUEST_POINTS)
-	sfx("quest")
-	_toast("Request done  +%d cr, +%d friendship" % [pay, REQUEST_POINTS])
-	var thanks: String = req["thanks"]
-	_say(who, [thanks])
-	return true
-
-
 # Zaas teaches you to fish (30 Nov, Zachary: "I dont want to lock fishing to everlight... zaas can teach you after"
 # the sea under the mine): once the sea is open, the next time you talk to him he gives you his old rod and some
 # bait and explains the dial. After that Bram sells rods and bait too; Moro on Everlight sells better ones.
@@ -10214,46 +10146,6 @@ func _zaas_teaches_fishing() -> void:
 		"[happy] The ponds, the sea below, and they say the streams on that sunset world are full of them. Bram keeps rods and bait. Off-world, the fishermen keep better."])
 
 
-# Everlight's notice board (30 Nov): the same, with its own day's request and its own villagers.
-func _el_board_request() -> Dictionary:
-	return EL_BOARD[(day - 1) % EL_BOARD.size()]
-
-
-func _read_el_board() -> void:
-	var req: Dictionary = _el_board_request()
-	var today: String = "Pinned in Ilvessa's neat hand: Supper at the fire at six. All welcome."
-	if el_board_done_day == day:
-		_say("Village notice board", [today, "Nothing else is pinned up today."])
-	elif el_board_taken_day == day:
-		_say("Village notice board", [today, "You took today's note: %s" % req["text"]])
-	else:
-		_say("Village notice board", [today, req["text"], "Take this note?"], Callable(self, "_take_el_request"), "Take it")
-
-
-func _take_el_request() -> void:
-	el_board_taken_day = day
-	sfx("click")
-	_toast("Note taken. It comes down at the end of the day.")
-
-
-func _el_board_delivery(who: String) -> bool:
-	if el_board_taken_day != day or el_board_done_day == day:
-		return false
-	var req: Dictionary = _el_board_request()
-	var item: String = req["item"]
-	var n: int = req["n"]
-	if str(req["who"]) != who or _count(item) < n:
-		return false
-	_give(item, -n)
-	_money(int(req["pay"]), "Requests")
-	el_board_done_day = day
-	_add_friendship(who, REQUEST_POINTS)
-	sfx("quest")
-	_toast("Request done  +%d cr, +%d friendship" % [int(req["pay"]), REQUEST_POINTS])
-	_say(who, [str(req["thanks"])])
-	return true
-
-
 # What the player is working on, for the line under the clock.
 func _objective() -> String:
 	var parts := PackedStringArray()
@@ -10269,13 +10161,9 @@ func _objective() -> String:
 		parts.append("Job: tell him the tunnels are clear")
 	elif job_quest >= 5 and not caverns_open and mail_days.has("vzzket_caverns"):
 		parts.append("Vzz'ket: meet him at the cavern gate")
-	if board_taken_day == day and board_done_day != day:
-		var req: Dictionary = _board_request()
-		var item: String = req["item"]
-		parts.append("Board: %d %s for %s" % [int(req["n"]), _item_name(item).to_lower(), req["who"]])
-	if el_board_taken_day == day and el_board_done_day != day:
-		var el_req: Dictionary = _el_board_request()
-		parts.append("Notice: %d %s for %s" % [int(el_req["n"]), _item_name(str(el_req["item"])).to_lower(), el_req["who"]])
+	var note: String = board.objective()
+	if note != "":
+		parts.append(note)
 	return "   ".join(parts)
 
 
@@ -10381,6 +10269,7 @@ func enemy_died(en) -> void:
 	if en.kind == "leviathan":
 		_leviathan_slain()
 	_count_shared_progress(en)
+	board.creature_beaten(str(en.kind))
 
 
 # Nightfall and the tunnels share static creature IDs. Only the host tallies
@@ -10914,10 +10803,10 @@ func _process(delta: float) -> void:
 	if music_director != null:
 		music_director.update(delta)
 		waterside.update(self, delta)
-	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
+	var paused: bool = is_instance_valid(_freya_pairing) or (link != null and link.chatting()) or (title != null and title.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or dialogue.active or ui.open or ui.recap_open or (creator != null and creator.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (board_view != null and board_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or (datapad != null and datapad.blocking()) or (cutscene != null and cutscene.running)
 	if datapad != null:
 		# The datapad leaves the keys alone while one of the game's own windows is open.
-		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
+		datapad.sync((title != null and title.open) or dialogue.active or (creator != null and creator.open) or (community_game != null and community_game.open) or (battle != null and battle.open) or (ship_map != null and ship_map.open) or (ship_event != null and ship_event.open) or (ship_store != null and ship_store.open) or (station_calendar != null and station_calendar.open) or (museum_view != null and museum_view.open) or (aquarium_view != null and aquarium_view.open) or (board_view != null and board_view.open) or (mail_view != null and mail_view.open) or (repair_view != null and repair_view.open) or (hotel_builder != null and hotel_builder.open) or (ship_upgrades != null and ship_upgrades.open) or travelling or garden_busy or (cutscene != null and cutscene.running))
 	player.frozen = paused or seated or travelling or garden_busy or me.sleeping or (fishing != null and fishing.active())   # (co-op: in bed, waiting for your partner; the line out)
 	if fishing != null:
 		fishing.update(delta, paused or travelling or garden_busy)
@@ -11349,20 +11238,7 @@ func journal() -> Array:
 			out.append(["The Glare", ["At the heart of the Anchor is the Kindler, a Custodian made to keep the old Starborn burning. It failed, and it still makes the Glare's creatures, trying.",
 				"It gave you a spark to keep." + (" You told it about the young one, and its light steadied." if _flag("kindler_newborn") else "")], true])
 	out.append_array(hotel.journal())
-	# today
-	if board_taken_day == day and board_done_day != day:
-		var req: Dictionary = _board_request()
-		var item: String = req["item"]
-		out.append(["Today's request", ["%s wants %d %s. Bring it to them today." % [req["who"], int(req["n"]), _item_name(item).to_lower()]], false])
-	elif board_done_day == day:
-		out.append(["Today's request", ["Done for today."], true])
-	else:
-		out.append(["Today's request", ["There is a new request on the bulletin board in the town square each day."], false])
-	if el_board_taken_day == day and el_board_done_day != day:
-		var el_req: Dictionary = _el_board_request()
-		out.append(["Everlight's note", ["%s wants %d %s. Bring it to them today." % [el_req["who"], int(el_req["n"]), _item_name(str(el_req["item"])).to_lower()]], false])
-	elif el_board_done_day == day:
-		out.append(["Everlight's note", ["Done for today."], true])
+	out.append_array(board.journal())
 	return out
 
 
@@ -11559,6 +11435,7 @@ func _next_day() -> void:
 	# You wake at home: check its heart events again, as if you'd just arrived.
 	_event_area = ""
 	var caught: String = _trap_catch()
+	board.ensure()                   # Monday: the week's new notes go up
 	_save_game()
 	_toast("Day %d  (saved)" % day + ("   You've got mail." if post > 0 else ""))
 	if post > 0:
@@ -12378,10 +12255,9 @@ func _save_game() -> Error:
 	cfg.set_value("game", "spouse_heard", spouse_heard)
 	cfg.set_value("game", "date_day", date_day)
 	cfg.set_value("game", "hearts_scale", FRIEND_PER_HEART)
-	cfg.set_value("game", "board_taken_day", board_taken_day)
-	cfg.set_value("game", "board_done_day", board_done_day)
-	cfg.set_value("game", "el_board_taken_day", el_board_taken_day)
-	cfg.set_value("game", "el_board_done_day", el_board_done_day)
+	cfg.set_value("game", "board_quests", board_quests)
+	cfg.set_value("game", "board_state", board_state)
+	cfg.set_value("game", "board_seen", board_seen)
 	cfg.set_value("game", "caverns_open", caverns_open)
 	cfg.set_value("mail", "waiting", mail_waiting)
 	cfg.set_value("mail", "days", mail_days)
@@ -12528,10 +12404,12 @@ func _load_game() -> void:
 	spouse_deed = str(cfg.get_value("game", "spouse_deed", ""))
 	spouse_heard = int(cfg.get_value("game", "spouse_heard", 0))
 	date_day = int(cfg.get_value("game", "date_day", 0))
-	board_taken_day = int(cfg.get_value("game", "board_taken_day", 0))
-	board_done_day = int(cfg.get_value("game", "board_done_day", 0))
-	el_board_taken_day = int(cfg.get_value("game", "el_board_taken_day", 0))
-	el_board_done_day = int(cfg.get_value("game", "el_board_done_day", 0))
+	var saved_notes = cfg.get_value("game", "board_quests", {})
+	board_quests = saved_notes if saved_notes is Dictionary else {}
+	var saved_board = cfg.get_value("game", "board_state", {})
+	board_state = saved_board if saved_board is Dictionary else {}
+	var saved_looks = cfg.get_value("game", "board_seen", {})
+	board_seen = saved_looks if saved_looks is Dictionary else {}
 	# Saves from before Vzz'ket's letter (23 Nov): if you had cleared the tunnels, the gate was already open.
 	caverns_open = bool(cfg.get_value("game", "caverns_open", job_quest >= 5))
 	var saved_waiting = cfg.get_value("mail", "waiting", [])
@@ -12994,6 +12872,21 @@ func _spawn_bed(sprite: Sprite2D, p: Array, area_name: String) -> void:
 		if w >= 3 and absf(cx - middle) > 1.0:
 			sx = middle + (8.0 if cx > middle else -8.0)
 		bed_here[Vector2i(x, row)] = Vector2(sx, bottom - BED_SLEEPER_Y)
+
+
+# The paper that bobs over each notice board while there are new notes on it (scripts/board_flag.gd).
+func _spawn_board_flags() -> void:
+	for t in MapData.THINGS:
+		var which: String = "town" if t[0] == "board" else ("village" if t[1] == "Village notice board" else "")
+		if which == "":
+			continue
+		var flag := BoardFlag.new()
+		flag.world = self
+		flag.which = which
+		flag.position = Vector2(float(t[4][0]), float(t[4][1]) - TILE * 1.75)
+		flag.visible = false
+		top_fx.add_child(flag)
+		area_sprites.append([flag, str(t[3])])
 
 
 func _resident_named(who: String):

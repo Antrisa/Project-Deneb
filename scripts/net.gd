@@ -25,7 +25,8 @@ const BLOCK_EVERY := 3.0
 const SCENE_LOAD_MS := 30000
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
-const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled"]
+const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled",
+	"board_state"]        # (25 Dec) what's taken, handed in and done on the notice boards, entry by entry
 # The host records shared progress from individual contributions and
 # broadcasts the totals. Two whole snapshots can overwrite simultaneous work.
 const HOST_TOTALS := ["relic_given", "bundles_due", "bundles_done", "hunt_kills", "tunnel_kills", "home_paper",
@@ -40,10 +41,10 @@ const VALUES := ["job_quest", "tunnel_kills", "hunt_kills", "caverns_open", "cav
 	"relic_given", "bundles_due", "bundles_done", "station_fixed", "station_due", "forage_taken", "garden_watered_day",
 	"door_locks", "flights", "artie_found_day", "ana_found_day", "said_goodbye",
 	"nest_done", "shops.known_recipes", "contracts", "contracts_done", "board_hired",
-	# 30 Nov: the day's request on each notice board (taken by one of you, either can deliver it), and what a
-	# player can change at the hotel during the day: rooms open or closed, the guests' lunch, the blueprint.
+	# 25 Dec: which notes are on the boards this week (the host puts them up on Monday). 30 Nov: what a player can
+	# change at the hotel during the day: rooms open or closed, the guests' lunch, the blueprint.
 	# (The hotel's guests, stars and stage change overnight on the host's game and come with the morning's save.)
-	"board_taken_day", "board_done_day", "el_board_taken_day", "el_board_done_day",
+	"board_quests",
 	"hotel.room_open", "hotel.lunch_dish", "hotel.plan",
 	# 2 Dec: the hearts between the two players, whether they're partners and the flat they keep. Only the host's
 	# game changes it (main.gd bond_add, bond_asked); a guest's game asks (bond_ask below).

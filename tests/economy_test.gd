@@ -118,11 +118,12 @@ func check_market() -> void:
 	for item in ["iron_ore", "copper_ore"]:
 		var spec: Dictionary = I.FURNACE[item]
 		check(market[item] * spec.n < market[spec.makes], "Smelting saves money on " + item)
-	for row in game.BOARD:
-		check(
-			row.pay > S.value(row.item) * row.n and row.text.contains(str(row.pay) + " cr."),
-			"Board bonus and posted price " + row.who
-		)
+	var notes: Dictionary = game.board.Data.QUESTS
+	for id in notes:
+		var worth := 0
+		for item in notes[id].get("needs", {}):
+			worth += S.value(item) * int(notes[id].needs[item])
+		check(game.board.pay(id) > worth, "Board bonus " + id)
 	print(
 		"Checked ",
 		market.size(),
