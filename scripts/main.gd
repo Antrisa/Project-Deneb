@@ -52,6 +52,8 @@ const MakerScript = preload("res://scripts/player_maker.gd")
 const MessWindow = preload("res://scripts/mess_window.gd")
 const BayWindow = preload("res://scripts/bay_window.gd")
 const LoungeSky = preload("res://scripts/lounge_sky.gd")
+const OverheardScript = preload("res://scripts/overheard.gd")      # small talk between residents (25 Dec)
+const ResidentTalk = preload("res://scripts/resident_talk.gd")     # what residents say when you chat (25 Dec)
 const CalendarScript = preload("res://scripts/station_calendar.gd")
 const MuseumScript = preload("res://scripts/museum_donate.gd")
 const AquariumScript = preload("res://scripts/aquarium.gd")
@@ -96,6 +98,8 @@ const LEVIATHAN_AT := Vector2i(36, 17)
 const HotelBuilder = preload("res://scripts/hotel_builder.gd")   # building the hotel from the desk, zoomed out (30 Nov)
 var hotel_builder                  # scripts/hotel_builder.gd
 var summit                         # scripts/summit.gd
+var overheard                      # residents chatting near you (scripts/overheard.gd)
+var talk = ResidentTalk.new(self)   # what residents say when you chat (scripts/resident_talk.gd)
 var leviathan_boss = null          # the fight on floor 45 (scripts/leviathan_boss.gd), while it's there
 var bolts: Array = []              # blaster bolts in flight (scripts/blaster_bolt.gd)
 var blaster_shots := 0             # shots left in the loaded power pack
@@ -2959,6 +2963,8 @@ func _try_gift(who: String) -> bool:
 	if not st["talked_today"]:          # a gift says hello too
 		st["talked_today"] = true
 	_add_friendship(who, pts)
+	if tier in ["love", "like"]:
+		talk.gift(who, item)            # they'll mention it another day
 	match tier:                               # how it went down (30 Nov); a neutral gift keeps the plain gift sound
 		"love": sfx("gift_love")
 		"like": sfx("gift_like")
@@ -4280,6 +4286,7 @@ func _talk(who: String) -> void:
 		_emote(who, &"joy")
 	if not st["talked_today"]:
 		st["talked_today"] = true
+		talk.spoke(who)
 		_add_friendship(who, TALK_POINTS)
 		_toast("%s  +%d friendship (%d hearts)" % [who, TALK_POINTS, _hearts(who)])
 		if who == "Jasper":
@@ -4381,19 +4388,16 @@ const SHOP_HOURS := {
 
 
 # Everyday talk: two chats a day, as in Stardew; business (jobs, shops, quests) and birthdays are not counted.
-# first_today: the first time you've spoken today (_talk has already marked it), when the day line comes first.
-func _chat(who: String, first_today := false) -> void:
+# What they say is picked by scripts/resident_talk.gd: news first, then the day's line, then the rest.
+# first_today: the first time you've spoken today (_talk has already marked it).
+func _chat(who: String, _first_today := false) -> void:
 	var st: Dictionary = persons[who]
 	if int(st.get("talks_today", 0)) >= TALKS_PER_DAY and not _special_day(who):
 		_emote(who, &"wait")
 		_toast("%s has said all there is to say today." % who)
-	elif first_today and _day_line(who) != "":
-		st["talks_today"] = int(st.get("talks_today", 0)) + 1
-		_say(who, [_day_line(who)])
 	else:
 		st["talks_today"] = int(st.get("talks_today", 0)) + 1
-		var activity_line := _activity_dialogue(who)
-		_say(who, [activity_line if activity_line != "" else _next_repeat(who)])
+		_say(who, [talk.chat(who, _day_line(who))])
 
 
 const TALKS_PER_DAY := 2
@@ -4453,7 +4457,7 @@ func _shop_offer(who: String, first_today := false) -> void:
 		var craftsperson = _resident_named(who)
 		if is_instance_valid(craftsperson) and craftsperson.has_method("present_dialogue_gesture"):
 			craftsperson.present_dialogue_gesture("show_plans")
-	var line: String = SHOP_HELLO[who]
+	var line: String = talk.shop_hello(who, SHOP_HELLO[who])
 	if who == "Tikka" and repair_stage < REPAIRS.size():
 		_say(who, [line], Callable(shops, "open_later").bind(who), "Shop", Callable(self, "_tikka_repair"), "Ship repairs")
 	else:
@@ -4543,37 +4547,6 @@ func _day_line(who: String) -> String:
 	if lines.is_empty():
 		return ""
 	return str(lines[floori((day - 1) / 7.0) % lines.size()])
-
-
-# Their next everyday line, one that fits where they are (2 Dec). A line tagged "@work " is only said at work,
-# "@<area> " only in that area (NpcData). Off duty, every other talk is a line about the place they're in
-# (NpcData.AREA_TALK), and their own lines include NpcData.OFF_DUTY.
-func _next_repeat(who: String) -> String:
-	var st: Dictionary = persons[who]
-	var n: int = st["next"]
-	st["next"] = n + 1
-	var r = _resident_named(who)
-	var area: String = str(r.area) if r != null else current_area
-	var on_duty: bool = _on_duty(who)
-	var pool: Array = []
-	for line in st["repeat"]:
-		var l: String = str(line)
-		if l.begins_with("@"):
-			var tag: String = l.get_slice(" ", 0).substr(1)
-			if (tag == "work" and not on_duty) or (tag != "work" and tag != area):
-				continue
-			l = l.substr(tag.length() + 2)
-		pool.append(l)
-	if not on_duty:
-		pool.append_array(NpcData.OFF_DUTY.get(who, []))
-		if EVERLIGHT_OUTDOORS.has(area):              # on a day out at Everlight (TidelightVisits)
-			pool.append_array(TidelightVisits.TALK.get(who, []))
-		var here: Array = NpcData.AREA_TALK.get(area, [])
-		if not here.is_empty() and not NpcData.AREA_SKIP.get(area, []).has(who) and (n % 2 == 1 or pool.is_empty()):
-			return str(here[int(n / 2.0) % here.size()])
-	if pool.is_empty():
-		return "[happy] Good to see you, {name}."
-	return str(pool[n % pool.size()])
 
 
 # ---------------------------------------------------------------- ship repair
@@ -10330,6 +10303,7 @@ func hurt_player(amount: int, from: Vector2) -> void:
 # Out of health: you wake up in the medbay, two hours later and a little poorer.
 func _collapse() -> void:
 	sfx("pass_out")
+	story_flags[ResidentTalk.FELL] = day       # the residents hear about it
 	var in_glare: bool = cav_floor > SUN_BASE      # (9 Dec) out in the Glare: you come round by the waystone
 	_clear_cavern()
 	hp = _max_hp() / 2
@@ -10641,6 +10615,9 @@ func _build_ui() -> void:
 	hud_hint = _hud_label(hud, Vector2(4, 146), Vector2(312, 12))
 	hud_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+	overheard = OverheardScript.new(self)
+	add_child(overheard)
+
 	dialogue = DialogueScript.new()
 	dialogue.world = self
 	add_child(dialogue)
@@ -10870,6 +10847,7 @@ func _process(delta: float) -> void:
 	var here_busy: bool = paused or travelling or garden_busy or me.sleeping
 	me.busy = here_busy
 	me.pos = player.position
+	overheard.tick(delta, here_busy or fest_state == "on")
 	var world_still: bool = _all_busy()
 	_place_others(delta)
 	if not world_still:
@@ -11470,6 +11448,7 @@ func _next_day() -> void:
 	night_events.overnight()         # now and then, something happened in the night (scripts/night_events.gd)
 	_go_home(true)
 	_snap_residents()
+	talk.note_news()
 	# You wake at home: check its heart events again, as if you'd just arrived.
 	_event_area = ""
 	var caught: String = _trap_catch()
@@ -12165,7 +12144,7 @@ func guest_morning() -> void:
 # station's: so one player's heart event gave both players its perk. Decided 29 Nov: perks are each player's own.
 # These flags stay on the game that earned them (scripts/net.gd doesn't send them) and a guest's are kept with
 # the guest's things in the host's save.
-const OWN_FLAGS := [Wellspring.REST, "slept_in_apt", "field_", "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_"]   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
+const OWN_FLAGS := [Wellspring.REST, "slept_in_apt", "field_", "holiday_", "wardrobe_", "perk_", "keepsake_", "treasure_", "lexicon_", "talk_"]   # (talk_: when you last collapsed, for resident_talk.gd)   # (lexicon_: each of you has your own shards, 11 Dec)     # (treasure_: each of you gets the mine caches' loot, 3 Dec)
 
 
 func is_own_flag(flag: String) -> bool:
@@ -12324,6 +12303,8 @@ func _save_game() -> Error:
 		cfg.set_value(section, "gift_week", int(st.get("gift_week", -1)))
 		cfg.set_value(section, "gifts_this_week", int(st.get("gifts_this_week", 0)))
 		cfg.set_value(section, "sulk_until", int(st.get("sulk_until", 0)))
+		for key in PlayerState.TALK_KEYS:
+			cfg.set_value(section, key, st.get(key, PlayerState.TALK_KEYS[key]))
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
 	cfg.set_value("farm", "spring_tiles", spring_plots)
@@ -12504,6 +12485,9 @@ func _load_game() -> void:
 		st["gift_week"] = int(cfg.get_value(section, "gift_week", -1))
 		st["gifts_this_week"] = int(cfg.get_value(section, "gifts_this_week", 0))
 		st["sulk_until"] = int(cfg.get_value(section, "sulk_until", 0))
+		for key in PlayerState.TALK_KEYS:
+			var kept = PlayerState.TALK_KEYS[key]
+			st[key] = cfg.get_value(section, key, kept.duplicate() if kept is Dictionary else kept)
 		# Saves from before 22 Nov counted 10 points a heart; hearts are 100 points now.
 		var scale_was: int = int(cfg.get_value("game", "hearts_scale", 10))
 		if scale_was != FRIEND_PER_HEART and scale_was > 0:
@@ -13447,12 +13431,6 @@ func _activity_near(pos: Vector2,radius: float,activities: Array) -> Array[Strin
 		if r.area==current_area and r._settled and (activities.is_empty() or r._act in activities) and r.position.distance_to(pos)<radius:names.append(r.who)
 	return names
 
-func _activity_dialogue(who: String) -> String:
-	for r in residents:
-		if r.who != who or not r._settled:continue
-		return {"garden":"These flowers make the base feel like a place to live. The irrigation tank recycles every drop.","chess":"One more move. Pull up a chair when this round is finished.","hologame":"The glowing pieces are easy to learn. Winning takes a little more practice.","observe":"Look at those shadows along the crater rim. The view never stays quite the same.","read":"Someone left notes in this book. It has travelled farther than most of us.","browse":"I only came for one thing. Now I’m looking at the seed packets too.","restock":"Fresh stock on the counter. Let me know if you need work or have metal to sell."}.get(r._act,"")
-	return ""
-
 func _water_garden(t: Dictionary) -> void:
 	if current_area in FARM_AREAS:
 		_refill_can(t)
@@ -14272,7 +14250,8 @@ func _spouse_talk(who: String) -> bool:
 		elif place == "evening" and minutes >= 23 * 60:
 			lines.append(_spouse_pick(who, "late"))
 		else:
-			lines.append(_spouse_pick(who, place))
+			var news: String = talk.at_home(who) if spouse_talks % 2 == 1 or randf() < 0.3 else ""
+			lines.append(news if news != "" else _spouse_pick(who, place))
 	spouse_talks += 1
 	spouse_heard = day
 	if first:

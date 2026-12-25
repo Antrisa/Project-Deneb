@@ -46,6 +46,10 @@ var own := {}                  # a guest's own progress: skills, gift tastes lea
 var remote_cav := 0            # the cavern floor the other player says they're on
 var in_scene := false          # a scene is playing on their game: they aren't shown on yours until it's over
 
+# What each resident remembers of your talks (scripts/resident_talk.gd), and how it starts: the lines you've heard and
+# when, the day you last spoke, and the last gift they liked.
+const TALK_KEYS := {"heard": {}, "last_talk": 0, "gap": 0, "timely_day": -1, "weekday_day": -1, "liked_gift": "", "liked_day": -99}
+
 const OWN_KEYS := ["met", "talked_today", "friendship", "next", "talks_today", "intro_due"]
 
 
@@ -61,6 +65,9 @@ func to_dict() -> Dictionary:
 			"talks_today": st.get("talks_today", 0), "farewell_said": st.get("farewell_said", false),
 			"gift_day": st.get("gift_day", -1), "gift_week": st.get("gift_week", -1),
 			"gifts_this_week": st.get("gifts_this_week", 0), "sulk_until": st.get("sulk_until", 0)}
+		for key in TALK_KEYS:
+			var kept = st.get(key, TALK_KEYS[key])
+			bonds[who][key] = kept.duplicate() if kept is Dictionary else kept
 	return {"items": items.duplicate(true), "slots": slots.duplicate(), "selected": selected, "weapon": weapon,
 		"hp": hp, "hp_points": true, "energy": energy, "appearance": appearance.duplicate(true), "partner": partner,
 		"events_seen": events_seen.duplicate(), "bonds": bonds, "wearing": wearing.duplicate(), "worn_apart": worn_apart,
@@ -137,4 +144,7 @@ func meet_everyone_from(template: Dictionary) -> void:
 		st["gift_week"] = -1
 		st["gifts_this_week"] = 0
 		st["sulk_until"] = 0
+		for key in TALK_KEYS:
+			var start = TALK_KEYS[key]
+			st[key] = start.duplicate() if start is Dictionary else start
 		persons[who] = st

@@ -26,7 +26,7 @@ const PEOPLE = {
 			"The old listening room is an observatory lounge now. They put couches in it. I have decided I like the couches.",
 			"[sad] You keep looking toward the shuttle bay. It will still be there tomorrow.",
 			"[happy] Given the choice, I would have run a small hotel in France. I have read a great deal about them.",
-			"[love] A port, then visitors, then a hotel for them to stay in. In that order. I have had four hundred years to plan it.",
+			"[love] A port, then visitors, then a hotel for them to stay in. In that order. I have had sixty years to plan it.",
 		],
 	},
 	"Tar'Besh": {
@@ -1114,7 +1114,7 @@ const DAY_LINES := {
 			"[sad] Don't tell Sesska you saw me in Engineering. It's Sunday. I was checking a valve. It's a very important valve."]},
 	},
 	"Sesska": {
-		4: ["[happy] Fridays we dance by the fire, Tikka and I. Twenty years married and she still counts the steps out loud.", "Come to the community centre tonight. We dance badly, but we dance a lot."],
+		4: ["[happy] Fridays we dance by the fire, Tikka and I. Forty years married and she still counts the steps out loud.", "Come to the community centre tonight. We dance badly, but we dance a lot."],
 		6: ["[happy] Sunday. The shop is shut and the loom is at home. I weave there too. It isn't work if nobody pays.",
 			"Sunday is ours. Tikka's and mine. One day a week I have her all to myself, if I can keep her out of Engineering."],
 		2: ["Wednesday. After lunch I go to Evarra for fibre. She grows it, I spin it, and we argue about the colour green.",

@@ -137,7 +137,7 @@ const LINES := {
 # What each resident says to a gift on their birthday (10 Dec, Claude; main.gd give_gift). Anyone missing says
 # LINES["birthday"]. A disliked or hated gift gets the usual line even on a birthday.
 const BIRTHDAY := {
-	"Sara": ["[happy] My activation day. Four hundred years, and this is the first one anyone has wrapped. Thank you."],
+	"Sara": ["[happy] My activation day. Sixty years, and this is the first one anyone has wrapped. Thank you."],
 	"Freya": ["[happy] You remembered? Dad gave me a new wrench every birthday. This beats a wrench. Barely."],
 	"Tikka": ["[happy] A present! Sesska usually gives me a schematic. I love the schematics. I love this too."],
 	"Sesska": ["[happy] For me? How kind. You shall go in next year's tapestry. Small, in the corner. A place of honour."],

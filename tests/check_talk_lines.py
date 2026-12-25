@@ -6,6 +6,8 @@
   over are real items.
 - Vzz'ket's guard post (main.gd GUARD_POSTS) is a stop in his day.
 - Every date goes somewhere real, gives real things, and every spouse has lines for it.
+- The everyday, news and overheard lines (scripts/talk_*.gd, overheard_data.gd, 25 Dec) name real residents, events,
+  festivals, news topics and strange nights, and don't repeat a line. tests/resident_talk_test.gd checks they're said.
 - No line is longer than the dialogue box takes.
 
 Run from the project folder: python3 tests/check_talk_lines.py
@@ -37,7 +39,7 @@ people = set(re.findall(r'^\t"([^"]+)": \{$', people_block, re.M))
 
 def strip(line):
     line = re.sub(r"^@\S+ ", "", line)
-    return re.sub(r"\[(happy|sad|surprised|love|angry)\] ?", "", line)
+    return re.sub(r"\[(happy|sad|surprised|love|angry|shocked|neutral|bashful)\] ?", "", line)
 
 
 # Place tags on the "repeat" lines.
@@ -140,7 +142,75 @@ sched = re.search(r'^\t"Vzz\'ket": (.*)$', maps[maps.index("const SCHEDULES = {"
 if not post or not sched or f'"{post.group(1)}", {post.group(2)}, {post.group(3)},' not in sched.group(1):
     fails.append("Vzz'ket's guard post isn't one of his stops")
 
+# What residents say when you chat (scripts/resident_talk.gd) and to each other (scripts/overheard.gd).
+events = set(re.findall(r'^\t"([a-z0-9_]+)": \{', read("scripts/heart_events.gd"), re.M))
+events |= set(re.findall(r'^\t"([a-z0-9_]+)": \{', read("scripts/story_scenes.gd"), re.M)) if "story_scenes" in main else set()
+engine = read("scripts/resident_talk.gd")
+topics = set(re.findall(r'"([a-z_]+)"', engine[engine.index("const TOPICS"):engine.index("const FELL")].split("#")[0]))
+known = {
+    "seen": events, "eve": set(re.findall(r'^\t"([a-z_]+)": \{', read("scripts/festival_data.gd"), re.M)),
+    "news": topics | {"wedding", "collapse"}, "bday": people, "here": people,
+    "night": set(re.findall(r'^\t"([a-z_]+)": \{', read("scripts/night_events.gd"), re.M)),
+    "sky": set(re.findall(r'"([a-z_]+)"', read("scripts/lounge_sky.gd"))),
+    "new": {"spring", "summer", "autumn", "winter"}, "last": {"spring", "summer", "autumn", "winter"},
+}
+known["after"] = known["eve"]
+known["old"] = known["news"]
+
+
+def check_when(when, whose):
+    for word in when.split():
+        kind, _, args = word.partition(":")
+        for arg in args.split("|"):
+            if args and kind in known and arg not in known[kind]:
+                fails.append(f"{whose}: '{word}' names nothing real")
+        if word.startswith("@") and word != "@work" and word[1:] not in areas:
+            fails.append(f"{whose}: no area {word}")
+
+
+said = {}
+STRING = r'"((?:[^"\\]|\\.)*)"'
+for name in ["station_a", "station_b", "station_c", "everlight", "anytime"]:
+    who = ""
+    for row in read(f"scripts/talk_{name}.gd").split("\n"):
+        if m := re.match(r'\t"(.+)": \[$', row):
+            who = m[1]
+            if who not in people:
+                fails.append(f"talk_{name}: {who} isn't a resident")
+        elif row.startswith('\t\t["'):
+            when, *lines = re.findall(STRING, row)
+            check_when(when, f"talk_{name}: {who}")
+            for line in lines:
+                if len(strip(line)) > MAX_LEN:
+                    fails.append(f"talk_{name}: {who}: line too long: {line[:60]}...")
+                if line in said:
+                    fails.append(f"talk_{name}: {who} and {said[line]} both say: {line[:60]}...")
+                said[line] = who
+happen = read("scripts/talk_events.gd")
+happen, hello = happen[:happen.index("const SHOP_HELLO")], happen[happen.index("const SHOP_HELLO"):]
+for when in re.findall(r'^\t"(.+)": \{$', happen, re.M):
+    check_when(when, "talk_events")
+for who, line in re.findall(r'^\t\t"([^"]+)": ' + STRING, happen, re.M):
+    if who not in people:
+        fails.append(f"talk_events: {who} isn't a resident")
+    if len(strip(line)) > MAX_LEN:
+        fails.append(f"talk_events: {who}: line too long: {line[:60]}...")
+for line in re.findall(STRING, hello):
+    if len(strip(line)) > MAX_LEN:
+        fails.append(f"talk_events: greeting too long: {line[:60]}...")
+chatter = 0
+for row in re.findall(r'^\t\[(".*)\],$', read("scripts/overheard_data.gd"), re.M):
+    when, first, second, *lines = re.findall(STRING, row)
+    chatter += 1
+    check_when(when, "overheard")
+    if first not in people or second not in people:
+        fails.append(f"overheard: {first} and {second}")
+    for line in lines:
+        if len(line) >= 80 or "[" in line:
+            fails.append(f"overheard: too long for a bubble, or has a face tag: {line}")
+
 if fails:
     print("\n".join(fails))
     sys.exit(1)
+print(f"{len(said)} lines of everyday talk, {chatter} overheard conversations")
 print(f"talk lines OK ({len(people)} residents, {len(spouses)} spouses, {len(dates)} dates)")
