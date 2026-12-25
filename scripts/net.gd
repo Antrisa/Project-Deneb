@@ -517,6 +517,7 @@ func take_guest_seat() -> void:
 		world.fresh_progress()
 	world._sync_slots()
 	world._make_avatar(host_ps)
+	world.season_news = str((pending.get("recap", {}) as Dictionary).get("season_news", ""))     # (guest_morning says it)
 	world.unlock_coop_door()
 
 
@@ -929,7 +930,7 @@ func after_day_end(recap: Dictionary = {}) -> void:
 		if world.players.has(id):
 			ready_peers.erase(id)             # until their game has reloaded with the new morning
 			_guest_loading(id, true)
-			_morning.rpc_id(id, text, world.players[id].to_dict(), recap)
+			_morning.rpc_id(id, text, world.players[id].to_dict(), recap.merged({"season_news": world.season_news}))
 	_watch()
 
 

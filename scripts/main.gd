@@ -317,6 +317,8 @@ var farm := {}                     # original Agri tiles and save key
 var spring_plots := {}             # independent tile coordinates, same crop rules
 var farm_views := {}               # area -> agri_terrain.gd
 var seeds_taken_day := -1
+var farm_season := ""               # the season the fields were last turned over for (_turn_season)
+var season_news := ""               # this morning's word on the season, if any
 # The watering can holds CAN_CAPACITY pours; fill it at the water tap in the Agri dome (Zachary, 24 Nov).
 const CAN_CAPACITY := 40
 const CAN_BY_TIER := {1: 40, 2: 60, 3: 90, 4: 140}     # pours each can holds (Tikka's upgrades, 24 Nov)
@@ -3287,7 +3289,7 @@ func _sara_pings() -> void:
 		var plots := plots_in(area_name)
 		for tile in plots:
 			var c: Dictionary = CROPS.get(str(plots[tile].get("crop", "")), {})
-			if not c.is_empty() and int(plots[tile]["age"]) >= int(c["days"]):
+			if not c.is_empty() and not bool(plots[tile].get("dead", false)) and int(plots[tile]["age"]) >= int(c["days"]):
 				ripe += 1
 	if ripe > 0:
 		notes.append("%d crop%s ready to pick" % [ripe, "" if ripe == 1 else "s"])
@@ -11384,6 +11386,7 @@ func _next_day() -> void:
 	fest_pot = ""
 	_fest_main_due = ""
 	holidays.clear()
+	_turn_season()
 	_run_sprinklers()
 	_spouse_morning()
 	player.set_carrying(false)
@@ -11441,6 +11444,8 @@ func _next_day() -> void:
 	if post > 0:
 		sfx("mail_waiting")
 	_morning_news()
+	if season_news != "":
+		_toast(season_news)
 	_sara_pings()
 	if caught != "":
 		_toast(caught)
@@ -12116,6 +12121,8 @@ func guest_morning() -> void:
 	_deliver_mail()
 	if not mail_waiting.is_empty():
 		_toast("You have mail." if mail_waiting.size() == 1 else "You have %d letters waiting." % mail_waiting.size())
+	if season_news != "":                # the host's word on the season, with the new morning (net.gd)
+		_toast(season_news)
 
 
 # ---------------------------------------------------------------- each player's own story flags (2 Dec)
@@ -12284,6 +12291,7 @@ func _save_game() -> Error:
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
 	cfg.set_value("farm", "spring_tiles", spring_plots)
+	cfg.set_value("farm", "season", farm_season)
 	cfg.set_value("home", "deck_version", StationRefit.VERSION)
 	cfg.set_value("home", "placed", placed)
 	cfg.set_value("home", "chests", chests)
@@ -12470,6 +12478,12 @@ func _load_game() -> void:
 		farm = saved_farm
 	var saved_spring = cfg.get_value("farm", "spring_tiles", {})
 	spring_plots = saved_spring if saved_spring is Dictionary else {}
+	farm_season = str(cfg.get_value("farm", "season", ""))
+	if farm_season == "":                # a save from before crop seasons: what's planted gets to finish this one
+		farm_season = season_name()
+		for t in farm.values():
+			if str(t.get("crop", "")) != "":
+				t["old"] = true
 	seeds_taken_day = int(cfg.get_value("farm", "seeds_taken_day", -1))
 	# Saves from before the welcome visit (23 Nov) are past day one or already have their tools.
 	hotel.load_from(cfg)
@@ -13427,29 +13441,127 @@ func _water_garden(t: Dictionary) -> void:
 # plant seeds on it, water it, and each night a watered crop grows a day. Right-click a ripe crop to pick it.
 # One tile is one character wide. The crops are placeholders until the economy chat's crop list.
 const FARM_ENERGY := 2              # energy per dig or watering, as in Stardew
+# "seasons" (25 Dec, Z's crop sheet and the Lore Bible, section 4): when it grows in the dome's open soil. Nothing does
+# in winter, when the nebula hides the sun. Hydroponic beds and Wellspring Farm grow everything all year. A "tree"
+# lives through the year instead of withering: its seasons are when it fruits, and in winter it rests.
 const CROPS := {
-	"crater_potato": {"days": 4, "stages": 4, "regrow": 0, "item": "crater_potato"},
-	"moon_wheat": {"days": 3, "stages": 3, "regrow": 0, "item": "moon_wheat"},
-	"star_tomato": {"days": 6, "stages": 4, "regrow": 3, "item": "star_tomato"},
-	"nebula_grape": {"days": 8, "stages": 5, "regrow": 3, "item": "nebula_grape"},     # Rusk's 8 (art/farm/crops)
+	"crater_potato": {"days": 4, "stages": 4, "regrow": 0, "item": "crater_potato", "seasons": ["Spring"]},
+	"moon_wheat": {"days": 3, "stages": 3, "regrow": 0, "item": "moon_wheat", "seasons": ["Spring", "Autumn"]},
+	"star_tomato": {"days": 6, "stages": 4, "regrow": 3, "item": "star_tomato", "seasons": ["Summer"]},
+	"nebula_grape": {"days": 8, "stages": 5, "regrow": 3, "item": "nebula_grape", "seasons": ["Autumn"]},     # Rusk's 8 (art/farm/crops)
 	# the hotel kitchen's vegetables (29 Nov): seeds at Bram's
-	"void_onion": {"days": 5, "stages": 4, "regrow": 0, "item": "void_onion"},
-	"moon_leek": {"days": 6, "stages": 4, "regrow": 0, "item": "moon_leek"},
-	"dust_carrot": {"days": 4, "stages": 4, "regrow": 0, "item": "dust_carrot"},
-	"sky_bean": {"days": 7, "stages": 4, "regrow": 3, "item": "sky_bean"},
-	"star_aubergine": {"days": 8, "stages": 4, "regrow": 4, "item": "star_aubergine"},
-	"ion_pepper": {"days": 7, "stages": 4, "regrow": 3, "item": "ion_pepper"},
+	"void_onion": {"days": 5, "stages": 4, "regrow": 0, "item": "void_onion", "seasons": ["Autumn"]},
+	"moon_leek": {"days": 6, "stages": 4, "regrow": 0, "item": "moon_leek", "seasons": ["Autumn"]},
+	"dust_carrot": {"days": 4, "stages": 4, "regrow": 0, "item": "dust_carrot", "seasons": ["Spring"]},
+	"sky_bean": {"days": 7, "stages": 4, "regrow": 3, "item": "sky_bean", "seasons": ["Summer"]},
+	"star_aubergine": {"days": 8, "stages": 4, "regrow": 4, "item": "star_aubergine", "seasons": ["Summer"]},
+	"ion_pepper": {"days": 7, "stages": 4, "regrow": 3, "item": "ion_pepper", "seasons": ["Summer"]},
 	# fruit trees, from the Sovereign of Hydro-Flora's saplings (24 Nov): art/farm/crops/<id>.png, 48 x 72 a stage
 	# The three orchard sheets show growing trees in frames 0–2, ripe fruit in 3 and bare branches in 4.
-	"moon_peach_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "moon_peach"},
-	"star_apple_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "star_apple"},
-	"sun_fig_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "sun_fig"},
+	"moon_peach_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "moon_peach", "seasons": ["Spring"], "tree": true},
+	"star_apple_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "star_apple", "seasons": ["Summer"], "tree": true},
+	"sun_fig_tree": {"days": 21, "stages": 3, "regrow": 4, "item": "sun_fig", "seasons": ["Autumn"], "tree": true},
 	# from Everlight Falls (29 Nov): a duskwood sapling grows into a tree you tap for resin
-	"duskwood_tree": {"days": 14, "stages": 4, "regrow": 3, "item": "resin"},
+	"duskwood_tree": {"days": 14, "stages": 4, "regrow": 3, "item": "resin", "seasons": ["Spring", "Summer", "Autumn"], "tree": true},
 	# Corvin's seeds (30 Nov): Everlight's flowers, on the farm (art/farm/crops, 4 frames: 3 stages and the bloom)
-	"sun_lily": {"days": 5, "stages": 3, "regrow": 0, "item": "sun_lily"},
-	"ember_aster": {"days": 6, "stages": 3, "regrow": 3, "item": "ember_aster"},
+	"sun_lily": {"days": 5, "stages": 3, "regrow": 0, "item": "sun_lily", "seasons": ["Summer"]},
+	"ember_aster": {"days": 6, "stages": 3, "regrow": 3, "item": "ember_aster", "seasons": ["Autumn"]},
 }
+
+
+const SEASONLESS_FARM := "springfarm"      # Everlight has no seasons
+
+
+func season_name(when: int = day) -> String:
+	return str(BridgeScript.season_date(when)[0])
+
+
+# Is this crop in its season today? (An empty or unknown crop, or one without seasons, always is.)
+func crop_in_season(crop: String) -> bool:
+	var seasons: Array = CROPS.get(crop, {}).get("seasons", [])
+	return seasons.is_empty() or seasons.has(season_name())
+
+
+# "spring and autumn", for the shop and the farm's messages.
+func crop_seasons_text(crop: String) -> String:
+	return " and ".join(CROPS.get(crop, {}).get("seasons", []).map(func(s): return str(s).to_lower()))
+
+
+# Plots the seasons don't touch: Wellspring Farm, hydroponic beds, and what was already planted in a save from
+# before the seasons ("old", until that season ends).
+func _season_free(t: Dictionary, area_name: String) -> bool:
+	return area_name == SEASONLESS_FARM or bool(t.get("bed", false)) or bool(t.get("old", false))
+
+
+# Would this plot grow a day tonight, if it's watered?
+func crop_grows(t: Dictionary, area_name: String) -> bool:
+	var c: Dictionary = CROPS.get(str(t.get("crop", "")), {})
+	if c.is_empty() or bool(t.get("dead", false)):
+		return false
+	if _season_free(t, area_name) or crop_in_season(str(t["crop"])):
+		return true
+	# out of season a tree still grows, up to its next fruit, except in winter
+	return bool(c.get("tree", false)) and season_name() != "Winter" and int(t["age"]) < int(c["days"]) - int(c["regrow"])
+
+
+# A grown orchard tree in the dome's winter: bare, unless its fruit is still on it (agri_terrain.gd).
+func tree_bare(t: Dictionary, area_name: String) -> bool:
+	var c: Dictionary = CROPS.get(str(t.get("crop", "")), {})
+	return bool(c.get("tree", false)) and season_name() == "Winter" and not _season_free(t, area_name) \
+		and int(t["age"]) >= int(c["days"]) - int(c["regrow"]) and int(t["age"]) < int(c["days"])
+
+
+# What the turn of the season takes: crops in open soil that don't grow in the season `next`.
+func _doomed_crops(next: String) -> Array:
+	var out: Array = []
+	for area_name in FARM_AREAS:
+		if area_name == SEASONLESS_FARM:
+			continue
+		var plots := plots_in(area_name)
+		for tile in plots:
+			var t: Dictionary = plots[tile]
+			var c: Dictionary = CROPS.get(str(t.get("crop", "")), {})
+			if c.is_empty() or bool(c.get("tree", false)) or bool(t.get("bed", false)) or bool(t.get("dead", false)):
+				continue
+			var seasons: Array = c.get("seasons", [])
+			if not seasons.is_empty() and not seasons.has(next):
+				out.append(t)
+	return out
+
+
+# Morning: on the first day of a season, last season's crops have withered. They stay standing, brown, until you
+# clear them (right-click or the hoe).
+func _turn_season() -> void:
+	var now := season_name()
+	season_news = ""
+	if now != farm_season:
+		var lost := _doomed_crops(now)
+		for t in lost:
+			t["dead"] = true
+		for area_name in FARM_AREAS:
+			for t in plots_in(area_name).values():
+				t.erase("old")
+		farm_season = now
+		season_news = "Winter has come and the nebula hides the sun. Only hydroponic beds will grow in the dome." if now == "Winter" \
+			else "%s has begun. Bram has the season's seeds." % now
+		if not lost.is_empty():
+			season_news += " %d crop%s withered overnight." % [lost.size(), "" if lost.size() == 1 else "s"]
+		return
+	for ahead in [1, 3]:
+		var next := season_name(day + ahead)
+		if next != now and season_name(day + ahead - 1) == now:
+			var n := _doomed_crops(next).size()
+			if n > 0:
+				season_news = "%s. %d crop%s in open soil won't last into %s." % ["Last day of " + now.to_lower() if ahead == 1 \
+					else "%d days of %s left" % [ahead, now.to_lower()], n, "" if n == 1 else "s", next.to_lower()]
+
+
+# Clear a withered or picked crop: the tile is dug soil again.
+func _clear_plot(t: Dictionary) -> void:
+	t["crop"] = ""
+	t["age"] = 0
+	t.erase("dead")
+	t.erase("old")
 
 
 # Positions are local to the map. For example, Agri tile (20, 21)
@@ -13509,6 +13621,8 @@ func crop_stage(t: Dictionary) -> int:
 	var c: Dictionary = CROPS.get(str(t.get("crop", "")), {})
 	if c.is_empty(): return -1
 	var days: int = int(c["days"])
+	if bool(t.get("dead", false)):
+		return clampi(int(t["age"]) * int(c["stages"]) / days, 0, int(c["stages"]) - 1)     # withered: never with its fruit
 	if int(t["age"]) >= days: return int(c["stages"])          # ripe
 	return mini(int(c["stages"]) - 1, int(t["age"]) * int(c["stages"]) / days)
 
@@ -13545,7 +13659,14 @@ func _farm_use(use: String, item: String) -> void:
 		return
 	if use == "plant":
 		if on_field and plots.has(tile) and str(plots[tile]["crop"]) == "" and not bool(plots[tile].get("sprinkler", false)):
-			plots[tile]["crop"] = str(ItemData.ITEMS[item].get("crop", ""))
+			var crop := str(ItemData.ITEMS[item].get("crop", ""))
+			if not _season_free(plots[tile], current_area) and not bool(CROPS.get(crop, {}).get("tree", false)) \
+					and not crop_in_season(crop):
+				sfx("deny")
+				_toast("%s: a %s crop. In %s it needs a hydroponic bed%s." % [_item_name(item), crop_seasons_text(crop),
+					season_name().to_lower(), " or Wellspring Farm" if _flag("spring_farm_open") else ""])
+				return
+			plots[tile]["crop"] = crop
 			plots[tile]["age"] = 0
 			_give(item, -1)
 			sfx("seed_plant")
@@ -13562,7 +13683,7 @@ func _farm_use(use: String, item: String) -> void:
 	var work: Array[Vector2i] = []
 	for wt in _farm_tiles(tile, tier):
 		if use == "hoe":
-			if not plots.has(wt) and farmable(wt):
+			if (not plots.has(wt) and farmable(wt)) or (plots.has(wt) and bool(plots[wt].get("dead", false))):
 				work.append(wt)
 		elif use == "water" and plots.has(wt):
 			var cell: Dictionary = plots[wt]
@@ -13589,7 +13710,10 @@ func _farm_use(use: String, item: String) -> void:
 	if use == "hoe":
 		sfx("hoe_dig", randf_range(0.92, 1.08))
 		for wt in work:
-			plots[wt] = {"crop": "", "age": 0, "watered": -1}
+			if plots.has(wt):
+				_clear_plot(plots[wt])
+			else:
+				plots[wt] = {"crop": "", "age": 0, "watered": -1}
 	elif use == "water":
 		for wt in work:
 			if can_water <= 0:
@@ -14033,7 +14157,8 @@ func _spouse_water() -> bool:
 	var n := 0
 	for tile in farm:
 		var t: Dictionary = farm[tile]
-		if str(t.get("crop", "")) == "" or bool(t.get("bed", false)) or bool(t.get("sprinkler", false)):
+		if str(t.get("crop", "")) == "" or bool(t.get("bed", false)) or bool(t.get("sprinkler", false)) \
+				or bool(t.get("dead", false)):
 			continue
 		if int(t.get("watered", -1)) != day:
 			t["watered"] = day
@@ -14349,6 +14474,15 @@ func _try_harvest() -> bool:
 	if not plots.has(tile) or crop_stage(plots[tile]) < 0: return false
 	var t: Dictionary = plots[tile]
 	var c: Dictionary = CROPS[str(t["crop"])]
+	if bool(t.get("dead", false)):
+		player.face(_feet(tile))
+		_clear_plot(t)
+		sfx("harvest", 0.8, -4.0)
+		sync_fields(current_area)
+		return true
+	if int(t["age"]) < int(c["days"]) and not crop_grows(t, current_area):
+		_toast("Resting until spring" if season_name() == "Winter" else "It fruits in %s" % crop_seasons_text(str(t["crop"])))
+		return true
 	if int(t["age"]) < int(c["days"]):
 		_toast("Not ready yet: %d more watered day%s" % [int(c["days"]) - int(t["age"]), "" if int(c["days"]) - int(t["age"]) == 1 else "s"])
 		return true
@@ -14379,8 +14513,7 @@ func _try_harvest() -> bool:
 	if int(c["regrow"]) > 0:
 		t["age"] = int(c["days"]) - int(c["regrow"])   # fruits again after a few more watered days
 	else:
-		t["crop"] = ""
-		t["age"] = 0
+		_clear_plot(t)
 	sync_fields(current_area)
 	return true
 
@@ -14405,7 +14538,7 @@ func _grow_crops() -> void:
 		var plots := plots_in(area_name)
 		for tile in plots:
 			var t: Dictionary = plots[tile]
-			if str(t["crop"]) != "" and (int(t["watered"]) == day or bool(t.get("bed", false))):
+			if crop_grows(t, area_name) and (int(t["watered"]) == day or bool(t.get("bed", false))):
 				t["age"] = int(t["age"]) + 1
 				# Merrow's 8, Hydro-Boost: hydroponic beds grow a fifth faster (an extra day's growth in every five,
 				# the first one up front)

@@ -35,7 +35,6 @@ var errors := 0
 var checks := 0
 var first_hat_day := -1
 var harvest_count := 0
-var previous_fruit := 0
 var path := "user://journey_%d.cfg" % Time.get_ticks_usec()
 
 
@@ -364,16 +363,21 @@ func plant() -> void:
 		var p: Dictionary = g.farm[field[i]]
 		if p.crop != "" or p.get("sprinkler", false):
 			continue
+		var summer: bool = g.season_name() == "Summer"
 		var id := "moon_wheat_seeds" if i >= 15 else "crater_potato_seeds"
-		if i < 5 and g.day >= 9 and g.credits >= 500:
-			id = "star_tomato_seeds"
-		if i >= 5 and i < 10 and g.day >= 13 and g.credits >= 460:
-			id = "ion_pepper_seeds"
+		if summer:                       # nothing from spring grows now: the fruiting vines, bought as money allows
+			id = "star_tomato_seeds" if i < 5 else "ion_pepper_seeds" if i < 10 else "sky_bean_seeds"
+		elif i < 2 and g.day >= 9 and g.credits >= 500:
+			id = "star_tomato_seeds"     # in the two starter beds, which grow anything
 		if not want.has(id):
 			want[id] = []
 		want[id].append(field[i])
 	for id in want:
 		var missing: int = want[id].size() - g._own(id)
+		if g.season_name() == "Summer":
+			for row in S.STOCK.Bram:
+				if row[0] == id:
+					missing = mini(missing, maxi(0, g.credits - 60) / int(row[1]))
 		if missing > 0:
 			buy("Bram", id, missing, true)
 		for t in want[id]:
@@ -405,6 +409,11 @@ func gather() -> void:
 	show_area("agri", field[0] + Vector2i.DOWN)
 	for t in field:
 		var p: Dictionary = g.farm[t]
+		if p.get("dead", false):
+			check(g.day == 29, "Spring's crops wither on the first of summer")
+			select_plot(t)
+			check(g._try_harvest() and p.crop == "", "Cleared a withered crop")
+			continue
 		if p.crop == "" or p.age < g.CROPS[p.crop].days:
 			continue
 		select_plot(t)
@@ -537,8 +546,6 @@ func rest() -> void:
 		print("Straw hat at settlement on day ", first_hat_day)
 	if g.day == 7:
 		check(g.repair_stage == 3 and g.credits >= 40, "Repair the ship and leave enough to sow ten wheat")
-	if g.day == 57:
-		previous_fruit = fruit
 	if g.day == 29:
 		check(g._flag("sprinklers") and jars != "", "First season workshop and irrigation")
 	if (g.day - 1) % 7 == 0:
@@ -618,7 +625,7 @@ func route() -> void:
 		g.repair_stage == 3 and g._own("steel_can") == 1 and g._own("steel_hoe") == 1,
 		"Three repairs and both steel tools"
 	)
-	check(g.day == 60 and fruit > previous_fruit and previous_fruit >= 3, "The orchard fruits again before autumn")
+	check(g.day == 60 and fruit > 0, "The star-apples fruit before summer ends")
 	check(first_hat_day > 0 and g._own("straw_hat") == 1, "Shipping milestone")
 	print(
 		"End of summer, ",
