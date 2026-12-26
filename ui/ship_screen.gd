@@ -15,6 +15,7 @@ extends Control
 
 const Art = preload("res://datapad/art.gd")
 const PixelGrid = preload("res://ui/pixel_grid.gd")
+const Gamepad = preload("res://scripts/gamepad.gd")
 
 const DESIGN := Vector2(768, 432)
 const INK := Color("373b36")
@@ -316,7 +317,7 @@ func text_center(center_x: float, y: float, s: String, font: String = "label", c
 
 # As much of s as fits in w pixels.
 func text_fit(x: float, y: float, w: float, s: String, font: String = "micro", col: Color = INK) -> void:
-	var out := s
+	var out: String = Gamepad.say(s)
 	while out.length() > 0 and width(out, font) > w:
 		out = out.left(out.length() - 1)
 	if out != "":

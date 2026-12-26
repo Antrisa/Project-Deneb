@@ -812,6 +812,9 @@ func _move_player(delta: float) -> void:
 	if dir == Vector2.ZERO:
 		_stop_walking()
 		return
+	# A controller stick pushed part of the way walks slowly; otherwise it is full speed (26 Dec).
+	var strolling: bool = dir.length() < 0.6
+	dir = dir.normalized()
 	if _held_time > 0.0 and _held_kind == "pickup":
 		put_away_pickup()
 
@@ -824,7 +827,7 @@ func _move_player(delta: float) -> void:
 	# put down somewhere already on a wall's picture (an old save, a door): let them walk off it
 	var faces := not _blocked(position)
 	var base: float = CARRY_SPEED if carrying else SPEED
-	if Input.is_action_pressed("walk_slow"):
+	if strolling or Input.is_action_pressed("walk_slow"):
 		base = minf(base, WALK_SPEED)
 	var speed: float = base * speed_mult * trail_mult * gear_mult
 	var step: Vector2 = dir * speed * delta

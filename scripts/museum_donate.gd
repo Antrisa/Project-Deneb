@@ -187,6 +187,16 @@ func _case_rect(slot: int) -> Rect2:
 	return Rect2(a, b - a).abs()
 
 
+# The cases, for a controller to jump between (scripts/gamepad.gd).
+func pad_targets() -> Array:
+	var out: Array = []
+	for i in MapData.MUSEUM_SLOTS.size():
+		var r: Rect2 = _case_rect(i)
+		if _slot_at(r.get_center()) == i:
+			out.append(r)
+	return out
+
+
 func _slot_at(p: Vector2) -> int:
 	if _tray_rect().has_point(p) or _top_rect().has_point(p):
 		return -1

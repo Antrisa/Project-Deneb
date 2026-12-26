@@ -711,7 +711,7 @@ func _shell() -> void:
 		_hit("open/"+TABS[i],tabx,61,wid-3,25)
 		tabx+=wid
 	_rect(53,90,661,1,RULE)
-	if hints: _txt(171,390,"1-8  QUICK SLOT     TAB  DATAPAD     ESC  BACK","micro",MUTED)
+	if hints: _txt(171,390,"LB RB  TABS     A  SELECT     B  BACK" if control_scheme=="Pad" else "1-8  QUICK SLOT     TAB  DATAPAD     ESC  BACK","micro",MUTED)
 	_btn("back",642,388,65,19,"Close")
 	_side_tab("relictab",142,"relic","Relics",page=="Relics")
 	_side_tab("fishtab",190,"fishing","Fish",page=="Fish")
@@ -1519,8 +1519,12 @@ const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold
 	["Esc / Q", "Back, or the station menu"], ["Wheel", "Turn a list's pages"], ["Shift-click", "Move half a stack (chests)"],
 	["B", "Blueprint, in hotel build mode"], ["T", "Turn a seat or bench before setting it down"],
 	["C", "Chat and who's here (co-op)"]]
-const CONTROLS_PAD := [["Select", "Open datapad"], ["Y", "Open emotes"], ["Start", "Station menu / back"], ["B", "Back"],
-	["D-pad", "Move focus"], ["A", "Activate selection"]]
+const CONTROLS_PAD := [["Left stick", "Walk (push lightly to walk slowly)"], ["Right stick", "Aim; in menus, the pointer"],
+	["A", "Talk, use, pick up; select"], ["X / RT", "Use the tool or item held"], ["B", "Back; reel in; stand up"],
+	["Y", "Emotes"], ["LB / RB", "Hotbar slot; in menus, tabs"], ["R3", "Next row of your pack on the hotbar"],
+	["L3", "Turn a seat before you set it down"], ["LT", "Hand an item to a co-op partner"],
+	["Select", "Open the datapad"], ["Start", "Station menu"], ["D-pad", "Walk; move about menus"],
+	["LT / RT", "Turn a list's pages"], ["X in a chest", "Move half a stack"], ["In a fight", "LB / RB pick a gun, Y pauses"]]
 
 func _system() -> void:
 	_tab_titles("Settings","Controls",402)

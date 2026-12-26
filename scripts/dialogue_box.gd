@@ -25,6 +25,7 @@ const SIGNAL_SIDE := 256
 const SIGNAL_PHASES := 8
 const SIGNAL_SECONDS := [0.20, 0.16, 0.27, 0.15, 0.22, 0.13, 0.14]
 
+const Gamepad = preload("res://scripts/gamepad.gd")
 const NineFrame = preload("res://scripts/nine_frame.gd")
 const PAD_SCENE := "res://datapad/datapad.tscn"
 
@@ -239,7 +240,7 @@ func _choosing() -> bool:
 
 
 func _show_line() -> void:
-	var line: String = str(_lines[_index])
+	var line: String = Gamepad.say(str(_lines[_index]))
 	# An expression tag at the start picks the portrait picture and is not shown.
 	_emote = 0
 	if line.begins_with("["):

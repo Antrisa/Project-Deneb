@@ -29,6 +29,8 @@ Testing this build? See `TESTING.md` for what to look at and how to report probl
 | Wipe the save and start again | F9 | |
 | Character screen (new game, or the locker in your quarters) | Up/Down choose a line, Left/Right change it, R shuffle, Enter start | Click the left or right half of a value; on a colour line, drag the hue, saturation and brightness bars |
 
+**Controller** (Steam Deck included): the left stick or D-pad walks, A talks and picks up, X or RT uses the held item, LB and RB change the hotbar slot, the right stick aims, Select opens the datapad, Start the station menu, B goes back and Y opens emotes. In menus the D-pad moves, A selects and the right stick is a pointer. The full list is in the datapad under Settings, All controls, Controller. Typing (your name, chat, a co-op address) needs a keyboard; on a Deck press Steam + X for one.
+
 The game saves each morning. Sleep in your bunk to end the day; if you are still up at 1:00 am you pass out, lose a few credits and start the next day on half your hearts.
 
 ## What is where
@@ -37,6 +39,7 @@ The game saves each morning. Sleep in your bunk to end the day; if you are still
 |---|---|
 | `project.godot`, `main.tscn` | The Godot project and its single scene |
 | `scripts/main.gd` | The game: areas, clock, quests, items, combat, saving |
+| `scripts/gamepad.gd` | Controller support: turns the pad into the keys and clicks each screen expects. Test: `tests/gamepad_test.gd` |
 | `scripts/player.gd` | The player: movement, tools, weapons |
 | `scripts/resident.gd` | Residents who walk a daily schedule |
 | `scripts/enemy.gd` | Cave creatures |

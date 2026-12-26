@@ -24,6 +24,7 @@ const AreaScript = preload("res://scripts/area.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const PlayerState = preload("res://scripts/player_state.gd")   # one player's own things, for co-op (29 Nov)
 const NetScript = preload("res://scripts/net.gd")             # co-op over the internet (29 Nov)
+const GamepadScript = preload("res://scripts/gamepad.gd")
 const ResidentScript = preload("res://scripts/resident.gd")
 const PropFx = preload("res://scripts/prop_fx.gd")
 const ItemData = preload("res://scripts/item_data.gd")
@@ -345,6 +346,7 @@ var hud_zone: Label
 var hud_inv: Label
 var hud_quest: Label
 var hud_hint: Label
+var gamepad                          # controller support (scripts/gamepad.gd, 26 Dec)
 var hud_toast: Label
 var toast_time := 0.0
 
@@ -756,6 +758,8 @@ const HAND_KEPT := ["mine", "weapon", "hoe", "water", "chop", "fish", "blaster"]
 func _partner_under_mouse() -> int:
 	if link == null or not link.together() or (cutscene != null and cutscene.running):
 		return -1
+	if gamepad.active:
+		return gamepad.partner_near(HAND_REACH)
 	var at: Vector2 = get_global_mouse_position()
 	for id in players:
 		var ps = players[id]
@@ -1587,6 +1591,9 @@ func _ready() -> void:
 	add_child(summit)
 	if datapad != null and datapad.pad != null:
 		datapad.pad.shop_action.connect(shops.on_action)
+	gamepad = GamepadScript.new()
+	gamepad.world = self
+	add_child(gamepad)
 	link = NetScript.new()
 	link.name = "Net"
 	link.world = self
@@ -10480,7 +10487,7 @@ func _update_pops(delta: float) -> void:
 
 # The thing under the mouse pointer, if there is one.
 func _thing_under_mouse():
-	return _thing_at(get_global_mouse_position())
+	return _thing_at(gamepad.aim_point())
 
 
 # Use the drawn frame, including its flip, offset, scale or atlas region. Effects
@@ -10778,6 +10785,7 @@ func _hud_label(parent: Node, pos: Vector2, size: Vector2) -> Label:
 
 
 func _toast(msg: String) -> void:
+	msg = gamepad.words(msg)
 	hud_toast.text = msg
 	toast_time = 3.5
 	if datapad != null:
@@ -13614,10 +13622,10 @@ func farm_field() -> Rect2i:
 	return Rect2i(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
 
 
-# The tile a farm tool works on: the one under the mouse if it touches yours, otherwise the one you face.
+# The tile a farm tool works on: the one under the mouse (or the right stick) if it touches yours, otherwise the one you face.
 func farm_target() -> Vector2i:
 	var here: Vector2i = _player_tile()
-	var m: Vector2 = player.get_global_mouse_position()
+	var m: Vector2 = gamepad.aim_point()
 	var under := Vector2i(floori(m.x / TILE), floori(m.y / TILE))
 	if under != here and absi(under.x - here.x) <= 1 and absi(under.y - here.y) <= 1:
 		return under
@@ -13820,7 +13828,7 @@ func _fire_blaster(item: String) -> void:
 			_toast("Out of power packs. Tikka sells them in Engineering.")
 		return
 	var from: Vector2 = player.position + Vector2(0, -9)
-	var aim: Vector2 = get_global_mouse_position() - from
+	var aim: Vector2 = gamepad.aim_dir(from)
 	if aim.length() < 4.0:
 		aim = player.facing()
 	var muzzle: Vector2 = player.aim_blaster(aim, _item_icon(item))    # the pistol in your hand, and its barrel end

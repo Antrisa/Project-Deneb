@@ -198,7 +198,7 @@ func _water_around(tile: Vector2i) -> int:
 # (up to four out) straight ahead.
 func _find_water():
 	var here: Vector2i = main._player_tile()
-	var m: Vector2 = main.player.get_global_mouse_position()
+	var m: Vector2 = main.gamepad.aim_point()
 	var under := Vector2i(floori(m.x / TILE), floori(m.y / TILE))
 	if _is_water(under) and absi(under.x - here.x) <= 5 and absi(under.y - here.y) <= 5:
 		return under

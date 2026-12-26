@@ -2445,6 +2445,26 @@ func _tutorial_hints() -> void:
 		world._say("Sara", ["Your laser is charged. Click it, then click their Shields room."])
 # ---------------------------------------------------------------- input
 
+# Places a controller can jump to that aren't buttons (scripts/gamepad.gd): the rooms the picked gun, pod, drone or
+# crew member could be sent to, and the crew themselves (they have cards of their own in the list).
+func pad_targets() -> Array:
+	var out: Array = []
+	if offer_open or look != "" or (result != "" and not calm):
+		return out
+	if selected >= 0 or pod_aim or drone_aim >= 0:
+		for k in _foes_in():
+			for room in (_foe_val(k, "foe") as Dictionary).get("rooms", []):
+				out.append((_foe_val(k, "foe_xf") as Transform2D) * (room["rect"] as Rect2))
+	elif drone_selected or (crew_sel >= 0 and str(my_crew[crew_sel]["ship"]) == "me"):
+		for room in me_ship.get("rooms", []):
+			out.append(my_xf * (room["rect"] as Rect2))
+	elif crew_sel >= 0:
+		var k: int = _foe_of(my_crew[crew_sel])
+		for room in (_foe_val(k, "foe") as Dictionary).get("rooms", []):
+			out.append((_foe_val(k, "foe_xf") as Transform2D) * (room["rect"] as Rect2))
+	return out
+
+
 func handle_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:

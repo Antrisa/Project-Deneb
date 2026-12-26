@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 	if move != Vector2.ZERO:
 		cam.position += move.normalized() * PAN_SPEED * delta / cam.zoom.x
 		_clamp_cam()
-	var m: Vector2 = cam.get_global_mouse_position()
+	var m: Vector2 = ShipScreen.Gamepad.mouse_in_world(cam)
 	_hover = Vector2i(floori(m.x / TILE), floori(m.y / TILE))
 	_over_ui = screen.hover_id != ""
 	_rooms_t -= delta
@@ -575,7 +575,7 @@ func _paint() -> void:
 			Color("3f6fa8") if blueprint else ShipScreen.INK)
 	var keys: String = "CLICK: PLAN (FREE)    RIGHT-CLICK: ERASE    B: BUILD" if blueprint \
 			else "CLICK: PLACE    RIGHT-CLICK: PICK UP    B: BLUEPRINT    TAB: NEXT"
-	screen.text(bar.position.x + 92, bar.position.y + 9, keys, "micro", ShipScreen.MUTED)
+	screen.text(bar.position.x + 92, bar.position.y + 9, ShipScreen.Gamepad.say(keys), "micro", ShipScreen.MUTED)
 	screen.button("done", Rect2(bar.end.x - 62, bar.position.y + 3, 56, 20), "Done", false, "label")
 	# the blueprint's own bar, under the top one: what's planned and building it
 	if blueprint or not world.hotel.plan.is_empty():

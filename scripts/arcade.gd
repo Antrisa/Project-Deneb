@@ -13,6 +13,7 @@ extends CanvasLayer
 # main.gd keeps this as community_game (the name it had), opens it with start(kind), routes input to
 # handle_input() while it's open, and saves best (each game's best run).
 # Drawn in the base 640 x 360 canvas (the window shows it at a whole multiple), with the datapad's own bitmap fonts.
+const Gamepad = preload("res://scripts/gamepad.gd")
 const Pad = preload("res://datapad/art.gd")
 const Rocks = preload("res://scripts/arcade_rocks.gd")
 const Cards = preload("res://scripts/arcade_cards.gd")
@@ -154,8 +155,8 @@ func handle_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var was := hover
-		hover = _hit_at(canvas.get_local_mouse_position())
-		if drag_id != "" and not dragging and canvas.get_local_mouse_position().distance_to(drag_from) > 4.0:
+		hover = _hit_at(pointer_at())
+		if drag_id != "" and not dragging and pointer_at().distance_to(drag_from) > 4.0:
 			dragging = true
 			sfx("gt_hover", 0.8, -8.0)
 		if kind == "cards" and hover != "" and hover != was:
@@ -168,16 +169,16 @@ func handle_input(event: InputEvent) -> void:
 		drag_id = ""
 		dragging = false
 		if carried:
-			game.drop(held, canvas.get_local_mouse_position())
+			game.drop(held, pointer_at())
 		else:
 			sfx(str(game.press_sound(held)) if game.has_method("press_sound") else "click")
 			game.press(held)
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var id := _hit_at(canvas.get_local_mouse_position())
+		var id := _hit_at(pointer_at())
 		if id != "" and game.has_method("draggable") and game.draggable(id):
 			drag_id = id                 # wait for the release: it may be a drag
-			drag_from = canvas.get_local_mouse_position()
+			drag_from = pointer_at()
 			dragging = false
 			return
 		if id != "":
@@ -193,6 +194,11 @@ func handle_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		game.key(event.keycode)
+
+
+# The pointer on the canvas: the mouse, or the controller's.
+func pointer_at() -> Vector2:
+	return Gamepad.mouse_on(canvas)
 
 
 func _hit_at(p: Vector2) -> String:
@@ -227,7 +233,7 @@ func _draw_all() -> void:
 	var title := str(NAMES.get(kind, ""))
 	if title != BRAND:
 		txt(Vector2(tx, inner.position.y + 2), title, "strong", INK)
-	var hint: String = game.hint()
+	var hint: String = Gamepad.say(game.hint())
 	txt(Vector2(inner.end.x - 8 - width(hint, "micro"), inner.position.y + 5), hint, "micro", MUTED)
 	canvas.draw_rect(Rect2(inner.position.x + 6, inner.position.y + 19, inner.size.x - 12, 1), RULE)
 	game.draw(Rect2(inner.position.x + 6, inner.position.y + 23, inner.size.x - 12, inner.size.y - 29))

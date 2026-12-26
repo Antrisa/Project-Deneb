@@ -5252,7 +5252,7 @@ func _shine(r: Rect2, every: float = 1.8) -> void:
 func _draw_carried() -> void:
 	if not host.dragging:
 		return
-	var m: Vector2 = host.canvas.get_local_mouse_position()
+	var m: Vector2 = host.pointer_at()
 	if host.drag_id.begins_with("seat/"):
 		var k := str(host.drag_id).substr(5).to_int()
 		if k < patrons.size():
@@ -6044,7 +6044,7 @@ func _draw_seats(felt: Rect2) -> void:
 		var r := Rect2(roundf(x0 + top * step), y, PATRON_W, PATRON_H)
 		if host.dragging and host.drag_id == "seat/%d" % top:
 			cv.draw_colored_polygon(host.cut_rect(r, 4), Color(0.04, 0.03, 0.09, 0.5))      # its empty place
-			var to := _seat_target(cv.get_local_mouse_position())
+			var to := _seat_target(host.pointer_at())
 			if to >= 0 and to != top:                           # where it would go: a gold bar at that seat
 				var tx: float = float(seat_xs[to]) + (PATRON_W + 1.0 if to > top else -2.0)
 				cv.draw_rect(Rect2(tx, y - 2, 2, PATRON_H + 4), Color("#f0cc60", 0.6 + 0.4 * sin(clock * 8.0)))
@@ -6291,7 +6291,7 @@ var trash_at := Rect2()
 func _draw_trash(r: Rect2) -> void:
 	trash_at = r
 	var cv: CanvasItem = host.canvas
-	var over: bool = host.dragging and r.grow(4).has_point(host.canvas.get_local_mouse_position())
+	var over: bool = host.dragging and r.grow(4).has_point(host.pointer_at())
 	var col: Color = host.RED if over else (host.MUTED if host.dragging else host.EDGE)
 	var lift := -4.0 if over else (-1.0 if host.dragging else 0.0)
 	var body := PackedVector2Array([r.position + Vector2(3, 9), Vector2(r.end.x - 3, r.position.y + 9), Vector2(r.end.x - 5, r.end.y), Vector2(r.position.x + 5, r.end.y)])
@@ -6304,7 +6304,7 @@ func _draw_trash(r: Rect2) -> void:
 	cv.draw_rect(Rect2(r.get_center().x - 3, r.position.y + 3 + lift, 6, 2), col)
 	if over:
 		cv.draw_colored_polygon(host.cut_rect(r.grow(3), 3), Color(host.RED, 0.15))
-	if host.hover == "" and r.has_point(host.canvas.get_local_mouse_position()) and not host.dragging:
+	if host.hover == "" and r.has_point(host.pointer_at()) and not host.dragging:
 		tip = "The trash. Drag a patron or a spell here to throw it away."
 
 
@@ -6360,7 +6360,7 @@ func _tile(r: Rect2, n: int, o: String, btn_id: String, btn: String, can: bool, 
 			desc = " ".join(words) + "..."
 		if room_lines >= 1:
 			host.wrap(Vector2(r.position.x + 7, y + 3), inner, desc, "label", host.MUTED, 12.0)
-	if host.hover == btn_id or r.has_point(cv.get_local_mouse_position()):
+	if host.hover == btn_id or r.has_point(host.pointer_at()):
 		tip = "%s: %s" % [d[1], d[2]]     # (anywhere on the tile, not just its button)
 	TableButtons.draw(host, clock, btn_id, Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20), btn, lit, can)
 
@@ -6576,7 +6576,7 @@ func _tile_step(n: int) -> Vector2:
 # for a borrowed one. Hover it for the whole rule.
 func _trick_tile(r: Rect2, id: String, title: String, body: String, edge: Color) -> void:
 	var cv: CanvasItem = host.canvas
-	var hot := r.has_point(cv.get_local_mouse_position())
+	var hot := r.has_point(host.pointer_at())
 	if hot:
 		r.position.y -= 1.0
 	cv.draw_colored_polygon(host.cut_rect(r.grow(1), 3), Color(0.03, 0.02, 0.07, 0.9))
@@ -6642,7 +6642,7 @@ func _draw_book(felt: Rect2) -> void:
 			cv.draw_colored_polygon(host.cut_rect(r, 3), Color(0.12, 0.09, 0.2, 0.95) if known else Color(0.06, 0.05, 0.1, 0.9))
 			host.txt(r.position + Vector2(6, 6), str(DEALERS[id][0]) if known else "? ? ?", "label", host.GOLD if known else host.MUTED)
 			host.hits.append(["book/" + o, r, false])
-			if r.has_point(cv.get_local_mouse_position()):
+			if r.has_point(host.pointer_at()):
 				hover_o = o
 	else:
 		var cell := Vector2(36, 32)
@@ -6657,7 +6657,7 @@ func _draw_book(felt: Rect2) -> void:
 				cv.draw_rect(r, Color("#0d0a18"))
 				cv.draw_rect(r.grow(-1), Color("#120e1f"))
 				host.txt_c(r.get_center().x, r.get_center().y - 4, "?", "strong", Color(0.3, 0.26, 0.4))
-			if r.has_point(cv.get_local_mouse_position()):
+			if r.has_point(host.pointer_at()):
 				hover_o = o
 				cv.draw_polyline(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]), Color("#f0cc60"), 1.0)
 	# what's under the mouse, on a plate at the foot of the page (taller for a long one)
@@ -6853,7 +6853,7 @@ func _draw_shoe(felt: Rect2) -> void:
 			x += 11 + host.width(str(kv[1]), "micro")
 	var r := Rect2(s.x - 46, s.y - 22, 92, 58)
 	host.hits.append(["shoe_tip", r, false])
-	if r.has_point(cv.get_local_mouse_position()):
+	if r.has_point(host.pointer_at()):
 		var words: Array = []
 		for kv in _shoe_kinds(pile):
 			words.append("%d %s" % [kv[1], kv[0]])
@@ -6875,7 +6875,7 @@ func _draw_mountain() -> void:
 		return
 	var m := _mountain_at()
 	FeltFX.draw_stack(host.canvas, m, shown)
-	if Rect2(m - Vector2(40, 58), Vector2(84, 64)).has_point(host.canvas.get_local_mouse_position()):
+	if Rect2(m - Vector2(40, 58), Vector2(84, 64)).has_point(host.pointer_at()):
 		tip = "Your chips: %d gold." % gold
 
 
