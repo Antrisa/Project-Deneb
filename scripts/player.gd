@@ -808,7 +808,8 @@ func _move_player(delta: float) -> void:
 		_stop_walking()
 		return
 
-	var dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = world.gamepad.walk(delta) if world.get("gamepad") != null \
+			else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if dir == Vector2.ZERO:
 		_stop_walking()
 		return

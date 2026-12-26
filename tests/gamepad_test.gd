@@ -136,6 +136,43 @@ func run() -> void:
 	var slow: float = at.x - g.player.position.x
 	check(slow > 3.0 and slow < fast * 0.85, "a light push walks slower (%.0f)" % slow)
 	at = g.player.position
+	await stick(0.95, 0.3, 0.4)
+	check(g.player.position.x > at.x + 5.0 and absf(g.player.position.y - at.y) < 0.01, "a stick a little off straight still walks straight")
+	await stick(-0.75, 0.6, 0.0)
+	await wait(0.3)
+	at = g.player.position
+	await wait(0.2)
+	var went: Vector2 = g.player.position - at
+	check(went.x < -3.0 and absf(went.x + went.y) < 0.01, "between two ways it walks a true diagonal")
+	await stick(0.0, 0.0, 0.01)
+	# the stick springing back over three frames, a little past the middle
+	g.gamepad.left = Vector2.RIGHT
+	for i in 10:
+		g.gamepad.walk(1.0 / 60.0)
+	check(g.gamepad.walk(1.0 / 60.0) == Vector2.RIGHT, "a full tilt runs")
+	var coasting := 0
+	for k in [0.75, 0.5, 0.25, -0.12, 0.0]:
+		g.gamepad.left = Vector2.RIGHT * k
+		if g.gamepad.walk(1.0 / 60.0) != Vector2.ZERO:
+			coasting += 1
+	check(coasting == 0, "the feet stop as the stick springs back")
+	# a stick that rests off centre must not bend the D-pad or the arrow keys
+	axis(JOY_AXIS_LEFT_X, 0.2)
+	axis(JOY_AXIS_LEFT_Y, 0.12)
+	at = g.player.position
+	button(JOY_BUTTON_DPAD_DOWN, true)
+	await wait(0.4)
+	button(JOY_BUTTON_DPAD_DOWN, false)
+	await wait(0.1)
+	check(g.player.position.y > at.y + 5.0 and g.player.position.x == at.x, "the D-pad walks dead straight over a resting stick")
+	at = g.player.position
+	g.gamepad._key(KEY_W, true)
+	await wait(0.4)
+	g.gamepad._key(KEY_W, false)
+	await wait(0.1)
+	check(g.player.position.y < at.y - 5.0 and g.player.position.x == at.x, "so does the W key")
+	await stick(0.0, 0.0, 0.01)
+	at = g.player.position
 	button(JOY_BUTTON_DPAD_LEFT, true)
 	await wait(0.4)
 	button(JOY_BUTTON_DPAD_LEFT, false)

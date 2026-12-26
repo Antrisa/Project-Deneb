@@ -176,6 +176,8 @@ func _process(delta: float) -> void:
 		close()
 		return
 	var move := Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
+	if move == Vector2.ZERO and world.gamepad.active and world.gamepad.left.length() > world.gamepad.DEAD:
+		move = world.gamepad.left
 	if move != Vector2.ZERO:
 		cam.position += move.normalized() * PAN_SPEED * delta / cam.zoom.x
 		_clamp_cam()

@@ -9,8 +9,9 @@ extends CanvasLayer
 #   POINTER   the screens drawn for the mouse (ship screens, museum, hotel builder, card table). The D-pad and left
 #             stick jump between the things you can click, the right stick moves the pointer freely, A clicks.
 #
-# main.gd keeps this node last among its children, so it sees pad events first and nothing else gets them raw. The
-# exception is the left stick in the world: it is bound to the move_* actions, read by player.gd and hotel_builder.gd.
+# main.gd keeps this node last among its children, so it sees pad events first and nothing else gets them raw. The left
+# stick is not bound to the move_* actions: Input.get_vector adds up raw strengths, so a stick resting a hair off
+# centre bent the D-pad's and the keyboard's straight lines. player.gd asks walk(); hotel_builder.gd reads left.
 # Moving the real mouse hands the game straight back to it.
 
 enum {WORLD, KEYS, POINTER}
@@ -54,16 +55,6 @@ func _ready() -> void:
 	_mark = Node2D.new()
 	_mark.draw.connect(_draw_mark)
 	add_child(_mark)
-	for bind in [["move_left", JOY_AXIS_LEFT_X, -1.0], ["move_right", JOY_AXIS_LEFT_X, 1.0],
-			["move_up", JOY_AXIS_LEFT_Y, -1.0], ["move_down", JOY_AXIS_LEFT_Y, 1.0]]:
-		var ev := InputEventJoypadMotion.new()
-		ev.device = -1
-		ev.axis = bind[1]
-		ev.axis_value = bind[2]
-		InputMap.action_add_event(bind[0], ev)
-		InputMap.action_set_deadzone(bind[0], DEAD)
-
-
 	Input.joy_connection_changed.connect(_on_connection)
 
 
@@ -555,6 +546,49 @@ static func mouse_in_world(item: CanvasItem) -> Vector2:
 	if not _pointing():
 		return item.get_global_mouse_position()
 	return item.get_viewport_transform().affine_inverse() * current.pointer
+
+
+# ---------------------------------------------------------------- walking
+
+# The left stick as a direction to walk in, shorter than 1 for the slow walk (player.gd). Z, 26 Dec, on a Deck: "feels
+# like im ice skating". The stick is therefore read as only the eight ways the arrow keys have, because the walk is drawn
+# facing four ways and any angle between looks like sliding; and the feet stop as the stick is let go, not
+# when it has sprung all the way back.
+const WALK_FROM := 0.35                 # tilt that starts a walk
+const SLOW_BELOW := 0.65                # under this it is the slow walk...
+const FAST_ABOVE := 0.72                # ...until it passes this
+const LETTING_GO := 0.15                # a drop this sudden is the stick springing back
+const EIGHTH := PI / 4.0
+
+var _heading := -1                      # which eighth of a turn, or -1 standing
+var _strolling := false
+var _peak := 0.0                        # the furthest tilt lately
+
+
+func walk(delta: float) -> Vector2:
+	if not active:
+		return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if not _dpad.is_empty():
+		_heading = -1
+		_peak = 0.0
+		var held := Vector2i.ZERO
+		for d in _dpad:
+			held += d
+		return Vector2(held).normalized()
+	var tilt := minf(left.length(), 1.0)
+	var springing := tilt < _peak - LETTING_GO      # (measured before the peak fades, so a slow frame can't hide it)
+	_peak = maxf(tilt, _peak - 4.0 * delta)
+	if tilt < WALK_FROM or springing:
+		_heading = -1
+		if tilt < WALK_FROM:                # (the arrow keys still work with a pad in the other hand)
+			return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		return Vector2.ZERO
+	_strolling = tilt < (FAST_ABOVE if _strolling and _heading >= 0 else SLOW_BELOW)
+	# keep to the way you're going until the stick is clearly past the line to the next
+	if _heading < 0 or absf(angle_difference(_heading * EIGHTH, left.angle())) > EIGHTH * 0.5 + 0.12:
+		_heading = posmod(roundi(left.angle() / EIGHTH), 8)
+	var way := Vector2(Vector2.RIGHT.rotated(_heading * EIGHTH).round()).normalized()
+	return way * (0.5 if _strolling else 1.0)
 
 
 # ---------------------------------------------------------------- aiming in the world
