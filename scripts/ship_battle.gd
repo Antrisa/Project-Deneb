@@ -6305,6 +6305,16 @@ func _foe_back(k: int) -> Transform2D:
 	return (_foe_val(k, "foe_xf") as Transform2D).affine_inverse()
 
 
+# The layout can arrive after a live update or be rebuilt by a second hello.
+# Keep the partner's most recent door positions and passage timers in either order.
+func _apply_partner_doors() -> void:
+	var doors: Array = partner.get("doors", [])
+	var list: Array = partner_ship.get("door_list", [])
+	for i in mini(doors.size(), list.size()):
+		list[i]["open"] = bool(doors[i][0])
+		list[i]["pass"] = float(doors[i][1])
+
+
 # A message from your partner's game (scripts/net.gd).
 func coop_got(what: String, args: Array) -> void:
 	if not open or not coop:
@@ -6321,6 +6331,7 @@ func coop_got(what: String, args: Array) -> void:
 				return
 			var def: Dictionary = args[0]
 			partner_ship = ShipData.build(def)
+			_apply_partner_doors()
 			var inside: String = str(def.get("interior", ""))
 			partner_tex = {"ship": _load_tex(str(def.get("art", ""))), "interior": _load_tex(inside),
 				"frame": _load_tex(inside.replace("interior", "frame")),
@@ -6331,11 +6342,7 @@ func coop_got(what: String, args: Array) -> void:
 			if not partner_in:
 				return
 			partner = args[0]
-			var doors: Array = partner.get("doors", [])
-			var list: Array = partner_ship.get("door_list", [])
-			for i in mini(doors.size(), list.size()):
-				list[i]["open"] = bool(doors[i][0])
-				list[i]["pass"] = float(doors[i][1])
+			_apply_partner_doors()
 		"foe":
 			var k: int = int(args[1]) if args.size() > 1 else 0      # (which of two enemy ships)
 			if k < _foe_count():

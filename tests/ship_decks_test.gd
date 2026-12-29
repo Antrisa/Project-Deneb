@@ -157,7 +157,31 @@ func check_operators(ship: Dictionary):
 	battle.e_crew_list.clear()
 
 
+# Ship layouts and live state travel on separate channels. A layout can arrive
+# after the first door update, or again when the other pilot replies.
+func check_partner_doors():
+	var partner = Battle.new()
+	partner.open = true
+	partner.coop = true
+	partner.partner_in = true
+	partner.fight = {"enemy": "terran_patrol_rabble", "seed": 306}
+	var layout := [Data.ship_def("covered_fighter"), false, "terran_patrol_rabble", 306]
+	var opened := [{"doors": [[true, 0.375]]}]
+	partner.coop_got("me", opened)
+	partner.coop_got("hello", layout)
+	var door = partner.partner_ship.door_list[0]
+	check(door.open and is_equal_approx(door["pass"], 0.375), "door update before ship layout")
+	partner.coop_got("me", opened)
+	partner.coop_got("hello", layout)
+	door = partner.partner_ship.door_list[0]
+	check(door.open and is_equal_approx(door["pass"], 0.375), "door survives repeated ship layout")
+	partner.coop_got("me", [{"doors": [[false, 0.0]]}])
+	check(not door.open and is_zero_approx(door["pass"]), "later update closes partner door")
+	partner.free()
+
+
 func run():
+	check_partner_doors()
 	battle = Battle.new()
 	root.add_child(battle)
 	battle.set_process(false)
