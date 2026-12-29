@@ -77,6 +77,18 @@ for field in ('spring', 'dome'):
                     assert np.all(side[0, 10:14] == 255), (path, i, j)
                 else:
                     assert side[0].min() < 200 and np.any((side < 255) & (side > 0)), (path, i, j)
+            # A straight join must match in colour and coverage, including
+            # the two exposed ends of each bank, for every variant pairing.
+            rgba = atlas[v:v+t, u:u+t]
+            for variant in range(4):
+                for toward, back in ((2, 8), (4, 1)):
+                    if not i & toward:
+                        continue
+                    other = (i % 16 ^ toward) | back
+                    x, y = other % 4 * t, (other // 4 + 4 * variant) * t
+                    peer = atlas[y:y+t, x:x+t]
+                    a, b = (rgba[:, -1], peer[:, 0]) if toward == 2 else (rgba[-1], peer[0])
+                    assert np.array_equal(a, b), (path, i, variant, toward)
             if i%16 == 0:
                 assert tile[0, 0] == tile[-1, -1] == 0, "square corner on single tile"
 print('Wellspring and Agri, all 256 sets of soil joins and transitions OK')

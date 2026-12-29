@@ -28,6 +28,16 @@ func run():
 		check(figure._held_kind == "hoe" and figure._held.visible, "hoe plays on hard ground")
 		check(world.farm == soil and world.energy == before, "no phantom plot or energy cost")
 		figure._process(.6)
+		await barrier("pour" + str(n))
+		if local:
+			world.swing_cd = 0
+			world.can_water = 3
+			world._farm_use("water", "watering_can")
+			check(world.can_water == 3, "practice pour keeps the water")
+		await until(func(): return figure._held_time > 0, "both see watering can", 5.0)
+		check(figure._held_kind == "water" and figure._held.visible, "pour on hard ground")
+		check(world.farm == soil and world.energy == before, "no phantom watering")
+		figure._process(.6)
 		for d in 4:
 			for id in ["sword", "precursor_sword", "spear", "precursor_spear"]:
 				var tag = "%s%d%d" % [id, n, d]

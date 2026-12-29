@@ -318,6 +318,10 @@ var garden_busy := false
 const Wellspring = preload("res://scripts/wellspring.gd")
 var wellspring := Wellspring.new()
 const FARM_AREAS := ["agri", "springfarm"]
+# Symbols are local to the painted maps. East's "a" tiles, for example,
+# are a timber deck. The public garden is grass, as are the clearings.
+const OPEN_GROUND := {"east": "s", "tidelight": "e", "timber": "e", "upperlake": "e"}
+var outside_plots := {}            # area -> tile -> same record as a farm plot
 var farm := {}                     # original Agri tiles and save key
 var spring_plots := {}             # independent tile coordinates, same crop rules
 var farm_views := {}               # area -> agri_terrain.gd
@@ -1461,7 +1465,9 @@ func _ready() -> void:
 			var window := BayWindow.new()
 			window.setup(self, data["floor"])
 			node.add_child(window)
-		elif area_name in FARM_AREAS:
+		elif area_name in FARM_AREAS or area_name in OPEN_GROUND:
+			if area_name in OPEN_GROUND:
+				outside_plots[area_name] = {}
 			var terrain := preload("res://scripts/agri_terrain.gd").new()
 			terrain.setup(self, data["floor"], area_name)
 			node.add_child(terrain)
@@ -3306,7 +3312,7 @@ func _sara_pings() -> void:
 		return
 	var notes: Array = []
 	var ripe := 0
-	for area_name in FARM_AREAS:
+	for area_name in FARM_AREAS + OPEN_GROUND.keys():
 		var plots := plots_in(area_name)
 		for tile in plots:
 			var c: Dictionary = CROPS.get(str(plots[tile].get("crop", "")), {})
@@ -12316,6 +12322,7 @@ func _save_game() -> Error:
 	cfg.set_value("access", "garden_watered_day", garden_watered_day)
 	cfg.set_value("farm", "tiles", farm)
 	cfg.set_value("farm", "spring_tiles", spring_plots)
+	cfg.set_value("farm", "outside", outside_plots)
 	cfg.set_value("farm", "season", farm_season)
 	cfg.set_value("home", "deck_version", StationRefit.VERSION)
 	cfg.set_value("home", "placed", placed)
@@ -12507,6 +12514,10 @@ func _load_game() -> void:
 		farm = saved_farm
 	var saved_spring = cfg.get_value("farm", "spring_tiles", {})
 	spring_plots = saved_spring if saved_spring is Dictionary else {}
+	var outside = cfg.get_value("farm", "outside", {})
+	for area_name in OPEN_GROUND:
+		var saved = outside.get(area_name, {}) if outside is Dictionary else {}
+		outside_plots[area_name] = saved if saved is Dictionary else {}
 	farm_season = str(cfg.get_value("farm", "season", ""))
 	if farm_season == "":                # a save from before crop seasons: what's planted gets to finish this one
 		farm_season = season_name()
@@ -12637,6 +12648,7 @@ func _load_game() -> void:
 func _spawn_concourse() -> void:
 	var fountain = preload("res://scripts/lunar_fountain.gd").new()
 	fountain.name = "LayeredFountain"
+	fountain.world = self
 	fountain.position = Vector2(1848,1528)
 	fountain.visible = false
 	actors.add_child(fountain)
@@ -12675,7 +12687,12 @@ func _spawn_concourse() -> void:
 		var door = preload("res://scripts/lunar_portal.gd").new()
 		door.setup(e,facade)
 		door.visible = false
-		actors.add_child(door)
+		# A painted frontage is a wall with an opening. Its whole rectangle
+		# used to sort over the walker as soon as a foot reached the sill.
+		if door.porch != null:
+			ground_fx.add_child(door)
+		else:
+			actors.add_child(door)
 		area_sprites.append([door,e[0]])
 		var marker: Sprite2D
 		if preload("res://scripts/lunar_marker.gd").serves(e):
@@ -13360,6 +13377,15 @@ func set_door_locked(area_name: String,tile: Vector2i,value: bool) -> void:
 	door_locks[key] = value
 	if portals.has(key): portals[key].locked = value
 
+# Use the same distance-based feet and cadence as a scripted walk.
+func _walk_to_door(points: Array) -> void:
+	player.scene_walking = true
+	while not player.scene_step(points, get_process_delta_time()):
+		await get_tree().process_frame
+	player.scene_halt()
+	player.scene_walking = false
+
+
 func _enter_portal(t: Dictionary) -> void:
 	var key: String = t.key
 	if _festival_door(t):
@@ -13373,19 +13399,31 @@ func _enter_portal(t: Dictionary) -> void:
 		return
 	var e: Array = t.entry
 	var door = portals[key]
+	var at := Vector2i(e[1], e[2])
+	travelling = true
+	player.frozen = true
 	if door.porch != null:
+		# Approach the centre of the landing before crossing a jamb,
+		# including clicks from the side of the sign.
+		var lane: Vector2i = at + StationRefit.STEP[e[6]]
+		var here := _player_tile()
+		if here != at:
+			var points: Array = []
+			for cell in find_path(current_area, here, [lane]):
+				points.append(_feet(cell))
+			if here == lane and player.position.distance_to(_feet(at)) > TILE:
+				points.append(_feet(lane))
+			if not points.is_empty():
+				await _walk_to_door(points)
+		player.face(_feet(at))
 		player_did("shutter", [key], player._dir)
 	var cue := "lift" if door.kind == "lift" else _passage_sound(current_area, str(e[3]))
 	if cue != "":
 		sfx(cue)
-	travelling = true
-	player.frozen = true
 	var tween := create_tween()
 	tween.tween_property(door,"opening",1.0,0.35)
 	await tween.finished
-	var step := create_tween()
-	step.tween_property(player,"position",Vector2(e[1]*16+8,e[2]*16+12),0.25)
-	await step.finished
+	await _walk_to_door([_feet(at) + door.sill_step()])
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	layer.scale = Vector2.ONE * UI_SCALE
@@ -13537,7 +13575,7 @@ func tree_bare(t: Dictionary, area_name: String) -> bool:
 # What the turn of the season takes: crops in open soil that don't grow in the season `next`.
 func _doomed_crops(next: String) -> Array:
 	var out: Array = []
-	for area_name in FARM_AREAS:
+	for area_name in FARM_AREAS + OPEN_GROUND.keys():
 		if area_name == SEASONLESS_FARM:
 			continue
 		var plots := plots_in(area_name)
@@ -13561,7 +13599,7 @@ func _turn_season() -> void:
 		var lost := _doomed_crops(now)
 		for t in lost:
 			t["dead"] = true
-		for area_name in FARM_AREAS:
+		for area_name in FARM_AREAS + OPEN_GROUND.keys():
 			for t in plots_in(area_name).values():
 				t.erase("old")
 		farm_season = now
@@ -13593,7 +13631,7 @@ func plots_in(area_name: String) -> Dictionary:
 	match area_name:
 		"agri": return farm
 		"springfarm": return spring_plots
-		_: return {}
+		_: return outside_plots.get(area_name, {})
 
 
 func sync_fields(area_name: String = "") -> void:
@@ -13603,17 +13641,30 @@ func sync_fields(area_name: String = "") -> void:
 
 
 func farmable(tile: Vector2i) -> bool:
-	if current_area not in FARM_AREAS:
+	if current_area not in FARM_AREAS and current_area not in OPEN_GROUND:
 		return false
-	var rows: Array = MapData.AREAS[current_area]["floor"]
+	var data: Dictionary = MapData.AREAS[current_area]
+	var rows: Array = data.floor
 	if tile.y < 0 or tile.y >= rows.size():
 		return false
 	var row: String = rows[tile.y]
-	if tile.x < 0 or tile.x >= row.length() or row[tile.x] != "a":
+	if tile.x < 0 or tile.x >= row.length() or row[tile.x] != OPEN_GROUND.get(current_area, "a"):
 		return false
 	if plots_in(current_area).has(tile):
 		return true
-	return not solid_at(Vector2(tile.x * TILE + 8, tile.y * TILE + 8))
+	if current_area in OPEN_GROUND:
+		if current_area == "east" and tile.x < 112:
+			return false
+		if data.obj[tile.y][tile.x] != " " or fixed[current_area].has(tile) or _placed_at(tile) != "":
+			return false
+		if current_area == "tidelight" and Wellspring.GATE.has_point(tile):
+			return false
+		for offset in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if warps[current_area].has(tile + offset):
+				return false
+		if trees_felled.has("%s:%d:%d" % [current_area, tile.x, tile.y]):
+			return false
+	return not solid_at(_feet(tile))
 
 
 func farm_field() -> Rect2i:
@@ -13635,9 +13686,13 @@ func farm_target() -> Vector2i:
 
 # For the field drawing: the tile to outline, or (-1, -1) when no farm tool is in hand.
 func farm_cursor() -> Vector2i:
-	if not _selected_use() in ["hoe", "water", "plant", "place"] or not farmable(farm_target()):
+	var use := _selected_use()
+	if use == "place" and current_area not in FARM_AREAS:
 		return Vector2i(-1, -1)
-	return farm_target()
+	if use not in ["hoe", "water", "plant", "place"]:
+		return Vector2i(-1, -1)
+	var target := farm_target()
+	return target if farmable(target) else Vector2i(-1, -1)
 
 
 func crop_stage(t: Dictionary) -> int:
@@ -13668,7 +13723,7 @@ func _farm_use(use: String, item: String) -> void:
 	if use == "place":
 		# A hydroponic bed: set down on open soil, it takes seeds like a dug tile and waters itself every night.
 		# A sprinkler (the Sovereign's, 24 Nov) waters the four tiles beside it every morning (_run_sprinklers).
-		if on_field and not plots.has(tile):
+		if on_field and current_area in FARM_AREAS and not plots.has(tile):
 			if item == "sprinkler":
 				plots[tile] = {"crop": "", "age": 0, "watered": -1, "sprinkler": true}
 			else:
@@ -13683,6 +13738,10 @@ func _farm_use(use: String, item: String) -> void:
 	if use == "plant":
 		if on_field and plots.has(tile) and str(plots[tile]["crop"]) == "" and not bool(plots[tile].get("sprinkler", false)):
 			var crop := str(ItemData.ITEMS[item].get("crop", ""))
+			if current_area in OPEN_GROUND and bool(CROPS.get(crop, {}).get("tree", false)):
+				sfx("deny")
+				_toast("Plant trees in Agri or at Wellspring Farm.")
+				return
 			if not _season_free(plots[tile], current_area) and not bool(CROPS.get(crop, {}).get("tree", false)) \
 					and not crop_in_season(crop):
 				sfx("deny")
@@ -13712,18 +13771,21 @@ func _farm_use(use: String, item: String) -> void:
 			var cell: Dictionary = plots[wt]
 			if not cell.get("sprinkler", false) and not cell.get("bed", false) and int(cell.get("watered", -1)) != day:
 				work.append(wt)
-	if work.is_empty():
-		# A practice swing works on hard ground too. No dirt, stamina
-		# charge, or fake digging sound, and both games see the action.
-		if use == "hoe" and not on_field:
-			swing_cd = 0.4
-			_swing_farm_tool(item, tile, use)
+	# Leave a finished row alone. Away from a plot, both tools still
+	# respond without spending resources or leaving dirt on hardscape.
+	if work.is_empty() and on_field and current_area in FARM_AREAS:
 		return
 	if use == "water" and can_water <= 0:
 		sfx("deny")
 		_toast("The can is empty. Refill at a tap or the Wellspring stream.")
 		return
-	swing_cd = 0.4
+	if work.is_empty():
+		swing_cd = PlayerScript.HELD_LEN
+		var showing := _swing_farm_tool(item, tile, use)
+		if use == "water" and not solid_at(_feet(tile)):
+			_pour_at(tile, showing)
+		return
+	swing_cd = PlayerScript.HELD_LEN
 	var energy_cost: int = {1: FARM_ENERGY, 2: 1, 3: 2, 4: 3}.get(tier, FARM_ENERGY)
 	var count := mini(can_water, work.size()) if use == "water" else work.size()
 	if tier > 2:
@@ -13731,28 +13793,38 @@ func _farm_use(use: String, item: String) -> void:
 	if not _farm_energy(energy_cost): return
 	var animated := _swing_farm_tool(item, tile, use)
 	if use == "hoe":
-		sfx("hoe_dig", randf_range(0.92, 1.08))
+		var dug: Array[Vector2i] = []
 		for wt in work:
 			if plots.has(wt):
 				_clear_plot(plots[wt])
 			else:
 				plots[wt] = {"crop": "", "age": 0, "watered": -1}
+				dug.append(wt)
+		if animated:
+			farm_views[current_area].show_on_contact(dug, false, PlayerScript.HELD_LEN * 0.53)
+		else:
+			sfx("hoe_dig", randf_range(0.92, 1.08))
 	elif use == "water":
+		work.resize(count)
 		for wt in work:
-			if can_water <= 0:
-				break
 			can_water -= 1
 			plots[wt]["watered"] = day
 		if can_water == 0:
 			_toast("That was the last of the water. Try a tap or the Wellspring stream.")
-		sfx("water_pour")
-		var splash := preload("res://scripts/watering_effect.gd").new()
-		splash.position = Vector2(tile.x * TILE + 8, tile.y * TILE + 4)
-		if animated:
-			splash.spout = player.watering_spout
-		actors.add_child(splash)
-		player_did("splash", [splash.position], int(player._dir))
+		var landing := _pour_at(tile if tile in work else work[0], animated)
+		farm_views[current_area].show_on_contact(work, true, landing)
 	sync_fields(current_area)
+
+
+func _pour_at(tile: Vector2i, animated: bool) -> float:
+	sfx("water_pour")
+	var splash := preload("res://scripts/watering_effect.gd").new()
+	splash.position = _feet(tile) - Vector2(0, 8)
+	if animated:
+		splash.spout = player.watering_spout
+	actors.add_child(splash)
+	player_did("splash", [splash.position], int(player._dir))
+	return splash.release_time(0) + splash.FALL_TIME
 
 
 # The tiles one swing works (Tikka's upgrades, 24 Nov): basic and steel the one tile; titanium that tile and the
@@ -14558,10 +14630,15 @@ func _run_sprinklers() -> void:
 
 # Overnight: a crop watered today grows a day.
 func _grow_crops() -> void:
-	for area_name in FARM_AREAS:
+	for area_name in FARM_AREAS + OPEN_GROUND.keys():
 		var plots := plots_in(area_name)
-		for tile in plots:
+		for tile in plots.keys():
 			var t: Dictionary = plots[tile]
+			# Vacant patches of public grass recover overnight. Planted
+			# rows stay until harvest and use ordinary seasonal growth.
+			if area_name in OPEN_GROUND and t.get("crop", "") == "":
+				plots.erase(tile)
+				continue
 			if crop_grows(t, area_name) and (int(t["watered"]) == day or bool(t.get("bed", false))):
 				t["age"] = int(t["age"]) + 1
 				# Merrow's 8, Hydro-Boost: hydroponic beds grow a fifth faster (an extra day's growth in every five,

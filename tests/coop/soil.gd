@@ -1,6 +1,10 @@
 extends "res://tests/coop/session.gd"
 
-const BEDS = {"agri": Vector2i(58, 32), "springfarm": Vector2i(16, 33)}
+const BEDS = {
+	"agri": Vector2i(58, 32), "springfarm": Vector2i(16, 33),
+	"east": Vector2i(159, 39), "tidelight": Vector2i(89, 20),
+	"timber": Vector2i(62, 26), "upperlake": Vector2i(66, 43),
+}
 
 
 func atlas(view):

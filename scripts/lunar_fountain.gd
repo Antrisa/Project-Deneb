@@ -8,14 +8,19 @@ extends Node2D
 const FRAMES := 8
 const FPS := 9.0
 var phase := 0.0
+var world: Node
+var reveal := ShaderMaterial.new()
 var water: Sprite2D
 var spray: Sprite2D
 func _ready() -> void:
 	y_sort_enabled = true
 	_add_part("fountain_rear",Vector2(0,-28),Vector2(-66.667,-25.333))
 	water = _add_part("fountain_water",Vector2(0,0),Vector2(-66.667,-53.333))
-	_add_part("fountain_column",Vector2(0,0),Vector2(-34.667,-106.667))
+	var column := _add_part("fountain_column",Vector2(0,0),Vector2(-34.667,-106.667))
 	spray = _add_part("fountain_spray",Vector2(0,1),Vector2(-66.667,-83.667))
+	reveal.shader = preload("res://shaders/fountain.gdshader")
+	column.material = reveal
+	spray.material = reveal
 	for s in [water, spray]:
 		s.hframes = FRAMES
 	var front := Node2D.new()
@@ -32,6 +37,29 @@ func _process(delta: float) -> void:
 	var f := int(phase * FPS) % FRAMES
 	water.frame = f
 	spray.frame = (f + 3) % FRAMES
+	# The lane behind the lamp is walkable. Keep the solid rim and
+	# pool, easing only the upper assembly out of the way of a walker.
+	if world != null:
+		var cover := _overlap(world.player)
+		for r in world.residents:
+			cover = maxf(cover, _overlap(r))
+		for id in world.players:
+			var avatar = world.players[id].avatar
+			if avatar != null:
+				cover = maxf(cover, _overlap(avatar))
+		reveal.set_shader_parameter("cover", cover)
+
+
+func _overlap(walker: Node2D) -> float:
+	if not walker.visible:
+		return 0.0
+	var p := walker.position - position
+	if p.y < -108.0 or p.y > -32.0 or absf(p.x) >= 30.0:
+		return 0.0
+	var width := lerpf(28.0, 15.0, smoothstep(56.0, 77.0, -p.y))
+	return smoothstep(-108.0, -84.0, p.y) * (1.0 - smoothstep(width - 11.0, width, absf(p.x)))
+
+
 func _add_part(asset: String,anchor: Vector2,draw_at: Vector2) -> Sprite2D:
 	var part := Node2D.new()
 	part.name=asset

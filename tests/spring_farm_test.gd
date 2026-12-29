@@ -95,6 +95,7 @@ func old_save() -> void:
 	var cfg := ConfigFile.new()
 	check(cfg.load(file) == OK, "Saved station farm")
 	cfg.erase_section_key("farm", "spring_tiles")
+	cfg.erase_section_key("farm", "outside")
 	check(cfg.save(file) == OK, "Legacy save")
 	game.queue_free()
 	await process_frame
@@ -290,6 +291,55 @@ func house() -> void:
 	check(game._try_harvest() and game.farm[KEY].crop == "moon_wheat", "Pick on the right planet")
 
 
+func public_garden() -> void:
+	var spot := Vector2i(159, 39)
+	var spare := spot + Vector2i.RIGHT
+	enter("east", spot + Vector2i.DOWN)
+	var ground := game.plots_in("east")
+	var view = game.farm_views.east
+	check(ground.is_empty(), "Old save starts with untouched public grass")
+	for p in [Vector2i(55, 12), Vector2i(98, 66), Vector2i(163, 6), Vector2i(192, 46)]:
+		check(not game.farmable(p), "No digging in decking, machinery, water or door at " + str(p))
+	game.target = spot
+	game.swing_cd = 0
+	game.can_water = 6
+	var strength: int = game.energy
+	game._farm_use("water", "watering_can")
+	check(game.player._held_kind == "water" and game.player._held_time > 0, "Pour on undug grass")
+	check(ground.is_empty() and game.can_water == 6 and game.energy == strength, "No cost on grass")
+	game.swing_cd = 0
+	game._farm_use("hoe", "hoe")
+	check(ground.has(spot) and game.energy < strength, "Hoe turns public turf")
+	check(view._joins(spare, false, true) == 0, "No new bank during windup")
+	view._process(0.25)
+	check(view._joins(spare, false, true) == 8, "Bank joins at contact")
+	game.swing_cd = 0
+	game._farm_use("water", "watering_can")
+	view._process(0.3)
+	check(view._joins(spare, true, true) == 0, "Dry until the first drop")
+	view._process(0.13)
+	check(view._joins(spare, true, true) == 8 and game.can_water == 5, "Water lands on the bank")
+	check(game.footsteps.underfoot(game, game._feet(spot)) == "damp", "Wet ground underfoot")
+	game._give("moon_wheat_seeds", 1)
+	game._farm_use("plant", "moon_wheat_seeds")
+	game.target = spare
+	game.swing_cd = 0
+	game._farm_use("hoe", "hoe")
+	check(game.plots_in("tidelight").is_empty(), "Other maps unaffected")
+	check(game._save_game() == OK, "Save an outdoor plot")
+	game.queue_free()
+	await process_frame
+	await start()
+	check(game.plots_in("east").has(spare), "Empty furrow survives reload")
+	game._grow_crops()
+	ground = game.plots_in("east")
+	check(not ground.has(spare), "Unplanted public ground recovers overnight")
+	check(ground.get(spot, {}).get("age") == 1, "Watered crop survives reload and grows")
+	enter("tidelight", Vector2i(9, 5))
+	check(not game.farmable(Vector2i(59, 78)), "Tree site protected")
+	check(not game.farmable(Vector2i(9, 4)), "Gate protected even after repair")
+
+
 func run() -> void:
 	await old_save()
 	gate()
@@ -298,6 +348,7 @@ func run() -> void:
 	fields()
 	shed()
 	await house()
+	await public_garden()
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))

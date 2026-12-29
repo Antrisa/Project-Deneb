@@ -37,6 +37,9 @@ var plots: Dictionary:
 var pond_cells: Array[Vector2i] = []
 var spring_cells: Array[Vector2i] = []
 var elapsed := 0.0
+var _impact_left := 0.0
+var _pouring := false
+var _pending: Array[Vector2i] = []
 const WITHERED := preload("res://shaders/withered.gdshader")     # last season's crops, until they're cleared
 static var _withered: ShaderMaterial
 var frame := -1
@@ -67,7 +70,7 @@ func setup(game: Node, rows: Array, area: String = "agri") -> void:
 	if f.size() == 4:
 		field = Rect2i(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
 	art_field = _load("res://art/farm/field.png")
-	if area == "springfarm":
+	if area != "agri" and area != "east":
 		art_tilled = _load("res://art/lunar/spring_soil.png")
 		art_wet = _load("res://art/lunar/spring_soil_wet.png")
 	else:
@@ -85,6 +88,10 @@ func _sync_visibility() -> void:
 	set_process(is_visible_in_tree())
 	if is_processing():
 		_process(0.0)
+	else:
+		_pending.clear()
+		_impact_left = 0.0
+		queue_redraw()
 
 # Dense rows can cover a whole character. Only check the nearest
 # plants and only when the player moves or a crop changes stage.
@@ -112,7 +119,22 @@ func _reveal_player() -> void:
 				_faded.append(sp)
 
 
+# Save and share each action immediately. Hold only the changed surface
+# pixels until the tool makes contact or the first drop touches the ground.
+func show_on_contact(tiles: Array[Vector2i], pouring: bool, delay: float) -> void:
+	_pending = tiles
+	_pouring = pouring
+	_impact_left = delay
+
+
 func _process(delta: float) -> void:
+	if _impact_left > 0.0:
+		_impact_left -= delta
+		if _impact_left <= 0.0:
+			_pending.clear()
+			if not _pouring:
+				station.sfx("hoe_dig", randf_range(0.92, 1.08))
+			queue_redraw()
 	_reveal_player()
 	elapsed = fmod(elapsed + delta, 8.0 / FPS)
 	var next := floori(elapsed * FPS)
@@ -139,7 +161,9 @@ func _draw_field() -> void:
 	var day: int = station.day
 	for tile in plots:
 		var t: Dictionary = plots[tile]
-		_draw_dug(tile, int(t["watered"]) == day)
+		if not _pouring and tile in _pending:
+			continue
+		_draw_dug(tile, int(t["watered"]) == day and tile not in _pending)
 	for tile in plots:
 		var stage: int = station.crop_stage(plots[tile])
 		if stage >= 0 and not crop_sprites.has(tile):          # stand-ins only: painted crops are sprites
@@ -178,11 +202,14 @@ func _frame_row(cx: int, cy: int, cells: Vector2i) -> int:
 func _variant(x: int, y: int) -> int:
 	return ((x * 17) ^ (y * 29)) % 3
 
-func _joins(tile: Vector2i, water_only: bool) -> int:
+func _joins(tile: Vector2i, water_only: bool, drawing := false) -> int:
 	var ground := plots
 	var joins := 0
 	var bit := 1
 	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		if drawing and (_pouring == water_only) and tile + d in _pending:
+			bit <<= 1
+			continue
 		var other: Dictionary = ground.get(tile + d, {})
 		if not other.is_empty() and not other.get("bed", false) and not other.get("sprinkler", false):
 			if not water_only or int(other["watered"]) == station.day:
@@ -209,14 +236,14 @@ func _draw_dug(tile: Vector2i, wet: bool) -> void:
 		else:
 			draw_rect(dst.grow(-ART), Color("5a6a78")); draw_rect(dst.grow(-3 * ART), Color("2e2018"))
 		return
-	var joins := _joins(tile, false)
+	var joins := _joins(tile, false, true)
 	if art_tilled != null:
 		# Each 16-tile set has different flecks and frayed edges. First
 		# join adjacent dug tiles, then the watered portion of the row.
 		var variant := ((tile.x * 17) ^ (tile.y * 29) ^ (tile.x >> 2)) & 3
 		draw_texture_rect_region(art_tilled, dst, _soil_piece(joins, variant))
 		if wet and art_wet != null:
-			draw_texture_rect_region(art_wet, dst, _soil_piece(_joins(tile, true), variant))
+			draw_texture_rect_region(art_wet, dst, _soil_piece(_joins(tile, true, true), variant))
 		return
 	# The old art: the quarter of a 48-pixel furrow (or watered) cell that falls on this tile, so neighbours
 	# join up into one texture, and a lip on every side that meets undug ground.

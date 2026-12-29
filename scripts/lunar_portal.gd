@@ -86,6 +86,18 @@ func points_at_entrance(at: Vector2) -> bool:
 				return Rect2(174 if facing == "W" else 198, 74, 60, 75).has_point(local)
 			return Rect2(198, 74, 36, 75).has_point(local)
 
+# Stop with the front of the boots on the sill. Freestanding south
+# fronts end six units above the normal foot position. Inset frames
+# already meet the landing. Keep all four collision probes on the tile.
+func sill_step() -> Vector2:
+	if porch != null:
+		if facing == "S" and s_drop == 0.0:
+			return Vector2.UP * 6.0
+		if side_inset == 30:
+			return Vector2.LEFT * 2.0 if facing == "E" else Vector2.RIGHT * 2.0
+	return Vector2.ZERO
+
+
 func show_passage() -> void:
 	if locked or porch == null:
 		return
@@ -93,7 +105,8 @@ func show_passage() -> void:
 		_passing.kill()
 	_passing = create_tween()
 	_passing.tween_property(self, "visitor_opening", 1.0, 0.35 * (1.0 - visitor_opening))
-	_passing.tween_interval(0.25 if kind == "lift" else 0.47)
+	var crossing := (16.0 + sill_step().length()) / preload("res://scripts/player.gd").WALK_SPEED
+	_passing.tween_interval(crossing if kind == "lift" else crossing + 0.22)
 	_passing.tween_property(self, "visitor_opening", 0.0, 0.35)
 
 

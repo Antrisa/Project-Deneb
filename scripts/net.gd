@@ -25,7 +25,9 @@ const BLOCK_EVERY := 3.0
 const SCENE_LOAD_MS := 30000
 const GUEST_SAVE := "user://coop_join.cfg"
 const ID_PATH := "user://coop_id.cfg"
-const SHARED := ["farm", "spring_plots", "chests", "shipping", "story_flags", "machines", "trees_felled",
+# Track outside soil a tile at a time so two people can work the same clearing.
+const SHARED := ["farm", "spring_plots", "outside_plots.east", "outside_plots.tidelight",
+	"outside_plots.timber", "outside_plots.upperlake", "chests", "shipping", "story_flags", "machines", "trees_felled",
 	"board_state"]        # (25 Dec) what's taken, handed in and done on the notice boards, entry by entry
 # The host records shared progress from individual contributions and
 # broadcasts the totals. Two whole snapshots can overwrite simultaneous work.
@@ -658,7 +660,7 @@ func _watch() -> void:
 	_watching = true
 	_last_credits = int(world.credits)
 	for what in SHARED:
-		_last[what] = (world.get(what) as Dictionary).duplicate(true)
+		_last[what] = (_shared(what) as Dictionary).duplicate(true)
 	for what in VALUES:
 		_last_values[what] = var_to_str(_shared(what))
 
@@ -680,7 +682,7 @@ func _send_changes() -> void:
 			_credits.rpc_id(id, c - _last_credits)
 		_last_credits = c
 	for what in SHARED:
-		var now: Dictionary = world.get(what)
+		var now: Dictionary = _shared(what)
 		var was: Dictionary = _last.get(what, {})
 		var changed := {}
 		var removed: Array = []
@@ -746,7 +748,7 @@ func _value(what: String, value: Variant) -> void:
 func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 	if not SHARED.has(what):
 		return
-	var d: Dictionary = world.get(what)
+	var d: Dictionary = _shared(what)
 	# Only acknowledge the entries the sender actually changed. Replacing
 	# this whole snapshot can swallow a local edit to a different machine.
 	if not _last.has(what):
@@ -761,6 +763,8 @@ func _changes(what: String, changed: Dictionary, removed: Array) -> void:
 		world.Stock.refresh(world, world.open_chest)
 	if what in ["farm", "spring_plots"]:
 		world.sync_fields("agri" if what == "farm" else "springfarm")
+	elif what.begins_with("outside_plots."):
+		world.sync_fields(what.get_slice(".", 1))
 	if what == "story_flags" and (changed.has("spring_farm_open") or removed.has("spring_farm_open")):
 		world.wellspring.sync_gate(world)
 	if what == "trees_felled":

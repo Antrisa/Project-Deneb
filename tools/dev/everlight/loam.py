@@ -87,78 +87,99 @@ def field(canvas, box):
 
 
 def furrows(variant, wet, dome):
-    """Two strokes of a hoe. The shadows and raised crumbs continue across
-    east/west joins. Keep their position when a neighbour is watered."""
-    dry = ramp('753c27 8e4826 a4562a b06430 c17133 c97c38 d4893c e19a46 edab55 f1bb6b')
-    dark = ramp('402225 552a20 633220 753e23 834826 8f5129 9d5d2e b0713b c88a4a f8c980')
+    """Two shovel-width ridges, lit from the upper left. All four banks
+    meet at the same height on the seam. Water changes colour, not relief."""
     if dome:
-        dry = ramp('693224 7d3e27 91472a a25330 b36236 c16e3c cb7a43 d68a50 e19d5b ecb56e')
-        dark = ramp('382024 462425 502927 5c2f29 6a392c 754230 844d37 96573a ac7346 d49b5a')
-    palette = dark if wet else dry
+        dry = '522432 692831 80342d 97432d a9512d be6033 ce743e dd8946 ec9f56 f8bd76'
+        damp = '281b2a 35202b 44242e 502932 603335 713e36 81483e 955641 a7674c c8825a'
+    else:
+        dry = '552632 692d27 853922 9d4824 ad5727 bf692e d47f33 e69540 efab56 f8c675'
+        damp = '2d1c2c 3d1f2a 4b2627 592f29 68372a 79432e 8a5032 9d603d ac7148 c58a59'
+    palette = ramp((damp if wet else dry) + ' 454258 65738a a8c0bb')
+    # Ledges come in small clusters. The last and first two columns
+    # are shared so neither clods nor highlights stop at a tile join.
+    profile = (4, 5, 6, 7, 8, 6, 3, 1, 2, 3, 4, 4)
+    banks = (
+        (0, -1, -1, 0, 1, 0), (0, 1, 0, 0, -1, 0),
+        (0, 0, -1, 0, 1, 0), (0, -1, 0, 1, 1, 0),
+        (0, 1, 1, 0, -1, 0), (0, 0, 1, 0, -1, 0),
+        (0, -1, 0, 0, 1, 0), (0, 1, 0, -1, 0, 0),
+    )
     rng = Random(57931 + variant)
-    # A light-facing shoulder, a dark cut and the crumbling lip below it.
-    # The shoulder fades in and out where packed earth hasn't turned over.
-    depth = (0, .5, 1, 1, 2.6, 1.9, -.6, -3.3, -2.3, -.8, -.5, 0)
-    shade = wash((T, T), 4, 234 + variant, 1.5) * 2.7 + wash((T, T), 2, 511 + variant) * 1.7
-    strength = wash((T, T), 3, 281 + variant, 1.5) * 1.12 + .94
-    surface = np.zeros((T, T), dtype=np.int32)
+    surface = np.zeros((T, T), dtype=np.uint8)
     for row in (0, 12):
-        bump = 0
+        bank = banks[variant + (4 if row else 0)]
+        offset = [band for band in bank for _ in range(4)]
         for x in range(T):
-            if x < 2 or x >= T - 2:
-                bump = 0
-            elif rng.random() < .36:
-                bump = rng.choice((-1, 0, 0, 1))
             for dy in range(12):
-                y = row + dy
-                grain = rng.choice((-1, 0, 0, 0, 0, 0, 0, 1))
-                relief = depth[(dy + bump) % 12] * strength[y, x]
-                light = 4.8 + shade[y, x] + grain + relief
-                surface[y, x] = np.clip(int(light), 0, 8)
-        for _ in range(6):
-            x, y = rng.randint(1, 20), row + rng.choice((2, 5, 6, 6, 9))
-            size = rng.choice((1, 2, 2, 3, 3))
-            surface[y - 1, x:x + size] = rng.choice((6, 7, 8))
-            surface[y, x + 1:x + size + 1] = rng.choice((1, 2, 3))
+                shift = offset[x] if 2 <= dy <= 10 else 0
+                tone = profile[dy - shift]
+                if 2 <= x <= 21 and 2 <= dy <= 9:
+                    # Break the lip into planes instead of noisy scan lines.
+                    if (x // 3 + variant + row // 12) % 4 == 0:
+                        tone -= 1
+                    if dy - shift == 4 and (x + variant * 2 + row) % 9 < 3:
+                        tone -= 2
+                surface[row + dy, x] = tone
+        for x in (rng.randint(3, 5), rng.randint(10, 12), rng.randint(16, 18)):
+            y = row + min(9, offset[x] + rng.choice((3, 4, 5, 9)))
+            size = rng.choice((2, 2, 3))
+            surface[y, x:x + size] = 9 if y - row < 6 else 6
+            surface[y + 1, x + 1:x + size + 1] = 3 if y - row < 6 else 2
         if wet:
-            # A couple of small reflections where water pools in the trench.
-            x = 2 + (row + variant * 5) % 17
-            y = row + 6 + np.argmin(surface[row + 6:row + 9, x])
-            surface[y, x:x + 2] = 8
-            surface[y, x + 3] = 6
-            if variant == row // 12:
-                surface[y, x] = 9
+            # Short, cool sky reflections sit in the cut, below the bank.
+            x = 4 * (1 + (variant * 3 + row // 6) % 4)
+            y = row + 7 + offset[x]
+            surface[y, x:x + 4] = 10
+            surface[y, x:x + 2] = 11
+            if (variant + row // 12) % 3 == 0:
+                surface[y, x] = 12
+            surface[y + 1, x + 2:x + 3] = 10
     return palette[surface], palette
 
 
 def dug(wet, dome=False):
-    """A surface for each watering state. Four variations per join.
-    N/E/S/W contribute 1/2/4/8, as in agri_terrain.gd. The outside rim
-    lets the real dirt or grass show through, including at corners."""
+    """N/E/S/W use bits 1/2/4/8. Only exposed banks get a broken rim.
+    A variant never changes the contact pixels of a connected edge."""
     variants = [furrows(i, wet, dome) for i in range(4)]
     sheet = Image.new('RGBA', (4 * T, 16 * T))
-    corner = [8, 5, 3, 2, 1, 1, 1, 0, 0]
+    corner = (5, 3, 2, 1, 1, 0)
     for index in range(64):
         neighbours = index % 16
-        rng = Random(1521 + index)
-        shape = (T, T)
-        surface, palette = variants[index // 16]
-        ripple = wash(shape, 4, index + 712) * 5.6 + wash(shape, 2, index + 61) * 2.9
+        variant = index // 16
+        surface, palette = variants[variant]
         tile = np.zeros((T, T, 4), dtype=np.uint8)
+        # Same little bites in the bank before and after watering.
+        rng = Random(971 + variant)
+        bites = [0] * T
+        for start in (rng.randrange(4, 8), rng.randrange(13, 17)):
+            bites[start:start + 3] = [1, 1, 1]
         for y in range(T):
             for x in range(T):
                 u = min(T if neighbours & 8 else x, T if neighbours & 2 else T - 1 - x)
                 v = min(T if neighbours & 1 else y, T if neighbours & 4 else T - 1 - y)
-                z = min(u - corner[min(8, v)], v - corner[min(8, u)])
-                distance = z + ripple[y, x] - .4 + rng.choice((-0.5, 0, 0, 0, 0.5))
-                if distance < -0.9:
+                dx = u - corner[min(5, v)] - bites[y]
+                dy = v - corner[min(5, u)] - bites[T - 1 - x]
+                edge = min(dx, dy)
+                if edge < -1:
                     continue
-                # Let the end of a row crumble into the surrounding dirt.
                 tone = surface[y, x]
-                if distance < 2.6:
-                    weight = max(0, distance) / 2.6
-                    tone = np.rint(tone * weight + palette[rng.choice((3, 4, 5, 6))] * (1 - weight))
-                tile[y, x, :3] = tone
-                tile[y, x, 3] = [64, 133, 203, 255][min(3, max(0, int(distance + 0.9)))]
+                if edge <= 0:
+                    tone = palette[1 if dy < dx and y < T // 2 else 0]
+                elif edge == 1:
+                    if dy < dx:
+                        tone = palette[6 if y < T // 2 else 3]
+                    elif x < T // 2 and y % 12 not in (7, 8):
+                        tone = palette[6]
+                    else:
+                        tone = palette[2]
+                # Wet soil overlays the already joined bed. A second dark
+                # rim would draw a wall between damp and dry sections.
+                if wet:
+                    tile[y, x, :3] = surface[y, x]
+                    tile[y, x, 3] = (38, 104, 188, 232, 255)[min(4, edge + 1)]
+                else:
+                    tile[y, x, :3] = tone
+                    tile[y, x, 3] = 72 if edge == -1 else (215 if edge == 0 else 255)
         sheet.paste(Image.fromarray(tile), (index % 4 * T, index // 4 * T))
     return sheet

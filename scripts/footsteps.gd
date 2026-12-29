@@ -63,7 +63,8 @@ func underfoot(world, feet: Vector2) -> String:
 	if t.y < 0 or t.y >= rows.size() or t.x < 0 or t.x >= rows[t.y].length():
 		return "tile"
 	var ch: String = rows[t.y][t.x]
-	if ch == "a" and area in ["agri", "springfarm"]:
+	var garden: bool = area in world.OPEN_GROUND and world.plots_in(area).has(t)
+	if (ch == "a" and area in world.FARM_AREAS) or garden:
 		var bed: Dictionary = world.plots_in(area).get(t, {})
 		if bed.get("bed", false) or bed.get("sprinkler", false):
 			return "deck"

@@ -37,6 +37,7 @@ func check_porch(t: Dictionary) -> void:
 	game.player.face(game._feet(at))
 	var nearest = game._nearest_thing()
 	check(nearest != null and nearest.get("key","") == t.key, label + " keyboard at landing")
+	check(door.get_parent() == game.ground_fx, label + " facade behind the walker on the sill")
 	if door.facing == "S":
 		check(t.marker == null, label + " has a front elevation")
 	else:
@@ -93,6 +94,8 @@ func check_porch(t: Dictionary) -> void:
 		check(not game.place_blocked("storage_chest", tile).is_empty(), label + " cannot hide a chest")
 	for f in [0.0, 0.5, 1.0]:
 		door.opening = f
+		if f == 1.0:
+			check(not game.player._blocked(game._feet(at) + door.sill_step()), label + " feet clear on sill")
 		check(game.solid_at(game._feet(at)) == (f < 0.95), label + " shutter at " + str(f))
 		for xy in zones:
 			var point: Vector2 = door.to_global(door._porch_origin() + xy * door.ART_K)
@@ -107,6 +110,7 @@ func check_porch(t: Dictionary) -> void:
 	await game._enter_portal(t)
 	check(game.current_area == entry[3] and door.opening == 0.0, label + " entry")
 	check(not game.player._blocked(game.player.position), label + " landing")
+	check(not game.player.scene_walking and not game.player.frozen, label + " releases movement")
 	game.set_door_locked(t.area,at,was_locked)
 
 
@@ -240,6 +244,20 @@ func check_observatory() -> void:
 	check(spots.is_empty(), "Missing observatory furnishing %s" % str(spots))
 
 
+func check_fountain() -> void:
+	var rear := Vector2i(115, 92)
+	game._go_to("main", rear, false)
+	var fountain = game.actors.get_node("LayeredFountain")
+	for at in [rear, Vector2i(115, 98), Vector2i(111, 95), Vector2i(119, 95)]:
+		game.player.position = game._feet(at)
+		check(not game.player._blocked(game.player.position), "Clear fountain lane " + str(at))
+		var amount: float = fountain._overlap(game.player)
+		check(amount == (1.0 if at == rear else 0.0), "Only reveal behind the column " + str(at))
+	for x in [112, 118]:
+		for y in [93, 97]:
+			check(game.player._blocked(game._feet(Vector2i(x, y))), "Solid fountain corner")
+
+
 func run() -> void:
 	game = Visitor.new()
 	game.save_path = "user://station_porch_%d.cfg" % Time.get_ticks_usec()
@@ -267,6 +285,7 @@ func run() -> void:
 	check_observatory()
 	check_docks()
 	check_garden()
+	check_fountain()
 	game.queue_free()
 	for frame in 8:
 		await process_frame
