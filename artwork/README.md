@@ -4,9 +4,11 @@ Open these files in Aseprite at 100% or an integer zoom. Godot imports the PNGs 
 
 ## Dialogue portraits
 
-Open a [portrait document](portraits/) in Aseprite. The 36 seasonal speakers use 256 × 256 canvases with a 2 × 2 pixel brush aligned to the grid. The exporter can also open earlier 128 × 128 sources. The filenames use the game IDs, including `tally` for Eshu. Identical cels on a layer are linked across expressions and outfits. Unlink a cel before changing it for just one frame.
+The [36 resident documents](portraits/) and [11 visitor documents](portraits/visitors/) have transparent 128 × 128 canvases. Edit with a 1 px pencil at 100% or an integer zoom. Keep the top and sides clear, shoulders on the bottom edge and pixels fully opaque or fully transparent. Use the existing swatches and check the eyes and mouth at actual size. File names use the game IDs, including `tally` for Eshu.
 
-Each outfit tag contains seven poses in dialogue order. Keep them in the order **neutral, happy, sad, surprised, love, angry, shocked**. The dialogue tag `[bashful]` selects the love pose. Keep the background transparent, the shoulders on the bottom edge and the top and sides clear. Paint with opaque colors. Every 2 × 2 block of a 256 px portrait should be a single color, even around highlights and transparent edges. This keeps the detail legible at a 128 px display size. The exporter checks the grid and writes the full 1792 × 256 strip.
+Each outfit tag contains eight poses, in order **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked, Thinking**. Use `[bashful]` or `[love]` for the fifth and `[thinking]` for the eighth. The exporter makes a 1024 × 128 strip per look. Keep the sprite user data `Echo Landing | 128 Dialogue` so the exporter can distinguish these documents from earlier seven-pose art.
+
+**Wardrobe** holds the outfit and **Head** holds the shared silhouette where it can be separated. **Expression** contains the eyes and brows, and **Mouth** holds the lower face. Matching cels are linked. Unlink an individual cel before changing only that frame. Sara uses her **Spring** AI image all year. The exporter also writes two identical files to her seasonal paths. Her **Solid** tag remains a story form.
 
 | Aseprite tag | Export destination | Use |
 | --- | --- | --- |
@@ -30,11 +32,11 @@ The exporter validates all selected documents before writing the strips. The gri
 
 ### Portraits from a painted picture
 
-`tools/dev/portrait_from_picture.py` turns a square 1024 px picture into a portrait frame and keeps its colors. A picture painted in clean 8 px blocks becomes 128 x 128 art. A finer one keeps 256 x 256, and `tests/portrait_grid_test.gd` expects 128 for Ana, so change that check if her finer picture goes in. A transparent or plain background both work. `--strip` joins the seven poses. These strips have no Aseprite document, so leave that resident out of `export_portraits.lua` or it writes the old face back. The wooden frame in the talk box comes from `tools/dev/talk_portrait_frame.py`.
+The separate [painted portrait tool](../tools/dev/portrait_from_picture.py) converts square 1024 px pictures to 256 px frames. It keeps the painted colors, handles transparent or plain backgrounds and doubles pixels on a 128 px grid for block art. Its `--strip` option joins seven frames for older builds. Save these studies outside `art/` so they cannot replace the eight-expression exports. The wooden dialogue frame comes from [talk_portrait_frame.py](../tools/dev/talk_portrait_frame.py).
 
 ### Cutscene portraits
 
-Open [visitors](portraits/visitors/) for the three envoys, the Grand Inspector, Venn, Pell, Tam, the pirate lieutenant and the loyalist. Their one **Story** tag uses the same seven expressions as a resident. Run the same exporter with e.g. `--script-param name=hale,keshval,dacre,inspector`. The first argument after `say` selects the portrait. The optional last label stays on screen, so `Hale` can speak as `Commodore Hale`. Use the final `face_of` argument of `_say` for a call outside a cutscene.
+The [visitors](portraits/visitors/) include the three envoys, the Grand Inspector, Captain Venn, Pell, Tam, the pirate lieutenant, the loyalist and two travellers. Each has one **Story** tag with all eight expressions. Run the same exporter with `--script-param name=hale,keshval,dacre,inspector`. The first argument after `say` selects the portrait. The optional last label stays on screen, so `Hale` can speak as `Commodore Hale`. Use the final `face_of` argument of `_say` for a call outside a cutscene.
 
 The freighter pilot on Bram’s comm is Venn. Keep the pilot’s label until she introduces herself. Two spare portraits are ready for new scenes. Use `["say", "Wayfarer", ["..."], "Guest"]` for the purple traveler or `["say", "Traveller", ["..."], "Courier"]` for the traveler in the red headband. Change the label to suit the scene. Neither has a role in an existing event.
 
@@ -56,7 +58,7 @@ Open the [signals](portraits/signals/) in Aseprite. The six Custodians and the K
 
 Keep the `???` label on unnamed voices. Each speaker ID selects a different animation. The prologue art script no longer writes a portrait. Export `motherdrone` here when editing that scene.
 
-The seven tags are **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked**. Each holds eight frames. Keep the timing in sync with `SIGNAL_SECONDS` in `scripts/dialogue_box.gd`. Leave the background opaque and use the same 2 × 2 brush as the residents.
+The seven tags are **Neutral, Happy, Sad, Surprised, Love, Angry, Shocked**. Each holds eight frames. Keep the timing in sync with `SIGNAL_SECONDS` in `scripts/dialogue_box.gd`. Keep each signal on an opaque 256 × 256 canvas with a 2 × 2 grid brush. A [thinking] line on a signal falls back to neutral.
 
 The exporter places expressions across the sheet and time down it, producing one 1792 × 2048 PNG per signal. The journal takes the first neutral frame. For the six Custodians, Relics uses only **Crystal** and **Core** from that frame. Keep those layers inside the central 184 px of the canvas. The six transparent emblems live in `art/lunar/custodians/mark_<id>.png`. A speaking crystal keeps its existing on-map pedestal.
 
@@ -74,11 +76,13 @@ Run this optional check from the project root. Omit `--script-param name=ana,kit
 aseprite --batch --noinapp --script-param name=ana,kit --script tools/dev/aseprite/check_portrait_eyes.lua
 ```
 
-Keep the lids, pupils and catchlights on **Expression**. Brows and mouth have separate layers. Check the face with **Expression** hidden for stray eye pixels. The happy pose closes both eyes. The other poses have one 4 × 4 px catchlight in each iris, level with each other and in the same place as the neutral pose, give or take one 2 × 2 brush step.
+Keep the lids, brows, pupils and catchlights on **Expression**. Where the pose calls for catchlights, place one 1 px dot of `#fffcf1` in each iris. Check the pair at normal size. Eyes should remain readable against the lid and sclera without relying on highlights.
+
+The checker compares the visible composite to the expression cel, looks for paired catchlights and checks expression changes across each outfit. Sara’s solid form has its own colors. The checker also recognizes the previous 256 px source format.
 
 ### The look to keep
 
-The residents and visitors use the 15 December set: grown-up proportions, eyes looking to the side, ragged hair in clumps of three or four tones and a dark plum outline. Z asked for this Stardew-like 128-pixel look on 24 December, after a smoother redraw with rounder faces (`ddf21600`) had replaced it. Keep the shapes and palettes when touching up a face.
+Match the current 128 px document for each character. Keep the outline and palette consistent across outfits, with the eyes, brows and mouth free to move between expressions. For the earlier side glances, plum outlines and grouped hair tones, see the [December 15 set restored on December 24](https://github.com/Antrisa/Project-Deneb/tree/9708e904/artwork/portraits). Those documents have seven poses.
 
 ## Residents
 

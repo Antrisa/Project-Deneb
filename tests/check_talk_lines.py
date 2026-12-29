@@ -39,7 +39,7 @@ people = set(re.findall(r'^\t"([^"]+)": \{$', people_block, re.M))
 
 def strip(line):
     line = re.sub(r"^@\S+ ", "", line)
-    return re.sub(r"\[(happy|sad|surprised|love|angry|shocked|neutral|bashful)\] ?", "", line)
+    return re.sub(r"\[(happy|sad|surprised|love|angry|shocked|neutral|bashful|thinking)\] ?", "", line)
 
 
 # Place tags on the "repeat" lines.

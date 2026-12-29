@@ -3,6 +3,7 @@ extends "res://tests/coop/session.gd"
 const Data = preload("res://scripts/custodian_data.gd")
 const Box = preload("res://scripts/dialogue_box.gd")
 const SIDE := 256
+const STILL_SIDE := 128
 
 
 func face() -> Array:
@@ -24,7 +25,9 @@ func check_frames(id: String, voice: String) -> void:
 	if tex == null:
 		box._close()
 		return
-	for col in Box.EMOTES.size():
+	for i in Box.EMOTES.size():
+		# Thinking uses the neutral loop on the seven-column animated sheets.
+		var col := i if i < 7 else 0
 		box.advance()
 		var sequence := {}
 		for _t in Box.SIGNAL_PHASES:
@@ -35,7 +38,7 @@ func check_frames(id: String, voice: String) -> void:
 		var correct: bool = box._speaker_name == "???" and box._current == "Echo."
 		for n in Box.SIGNAL_PHASES:
 			correct = correct and sequence.has(n * SIDE)
-		check(correct, id + " " + Box.EMOTES[col] + " eight phases and masked name")
+		check(correct, id + " " + Box.EMOTES[i] + " eight phases and masked name")
 		box.advance()
 	check(not box.active, id + " ends")
 	if id in Data.ORDER:
@@ -136,8 +139,8 @@ func run():
 	world._say("Ana", ["[happy] Hello."])
 	var still := face()
 	box._process(.6)
-	check(not still.is_empty() and still == face() and still[6] == SIDE and still[7] == 0 and
-			still[8] == SIDE and still[9] == SIDE, "back to a still portrait")
+	check(not still.is_empty() and still == face() and still[6] == STILL_SIDE and still[7] == 0 and
+			still[8] == STILL_SIDE and still[9] == STILL_SIDE, "back to a still portrait")
 	box._close()
 	world._say("", ["The end."])
 	check(face().is_empty(), "narration clears the portrait")

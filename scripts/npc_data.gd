@@ -8,7 +8,7 @@ extends RefCounted
 # "@work " for their workplace ("No one passes the barricade" at the cavern gate), or "@<area> " for an area
 # ("@tidelight " for Everlight Falls). Away from it they skip that line and use their others, OFF_DUTY lines
 # and AREA_TALK below.
-# Start a line with [happy], [sad], [surprised], [love] or [angry] to change the speaker's portrait for that line.
+# Portrait tags follow the place tag, if present. See DialogueBox.EMOTES. [bashful] aliases [love].
 
 const PEOPLE = {
 	"Sara": {
@@ -23,7 +23,7 @@ const PEOPLE = {
 		],
 		"repeat": [
 			"I was built to listen. These days I am mostly asked where the spare blankets are.",
-			"The old listening room is an observatory lounge now. They put couches in it. I have decided I like the couches.",
+			"[thinking] The old listening room is an observatory lounge now. They put couches in it. I have decided I like the couches.",
 			"[sad] You keep looking toward the shuttle bay. It will still be there tomorrow.",
 			"[happy] Given the choice, I would have run a small hotel in France. I have read a great deal about them.",
 			"[love] A port, then visitors, then a hotel for them to stay in. In that order. I have had sixty years to plan it.",
@@ -69,7 +69,7 @@ const PEOPLE = {
 		],
 		"repeat": [
 			"[sad] The secret of haute cuisine is butter. We have no butter. I am working around it.",
-			"Evarra says I am her brother and she is stuck with me. We arrived in the same escape pod, so she has a point.",
+			"[thinking] Evarra says I am her brother and she is stuck with me. We arrived in the same escape pod, so she has a point.",
 			"@work [happy] Bon appetit! That means it is not my fault if you don't like it.",
 		],
 	},
@@ -366,7 +366,7 @@ const PEOPLE = {
 		"repeat": [
 			"I keep looking up for the Big Dipper. It's out there somewhere. It's just pointed at somebody else now.",
 			"[happy] Maren cleared me to walk as far as the lounge. Last week I was cargo. I'll take it.",
-			"Does anybody still make canoes? No reason. I'd just like to know one's out there.",
+			"[thinking] Does anybody still make canoes? No reason. I'd just like to know one's out there.",
 			"[sad] Every morning I wake up expecting snow on the windshield. Then I remember I don't have a windshield.",
 			"My scouts would have loved this place. They'd have broken half of it, but they'd have loved it.",
 			"[surprised] I went to sleep in a truck and woke up in a pod. There's a story in between. I'd really like to read it.",
@@ -417,7 +417,7 @@ const PEOPLE = {
 			"Garrick walks past my door twice a night. He thinks I don't count. I count.",
 			"[sad] Ivan was always going to go down with a ship. I only ever asked him to pick a slow one.",
 			"Your ship pulls left on a hard burn. Tell Freya. Or don't. I'm not your navigator.",
-			"Every chart I own has the old Chernobog safe routes marked in red. I keep meaning to rub them out.",
+			"[thinking] Every chart I own has the old Chernobog safe routes marked in red. I keep meaning to rub them out.",
 			"[happy] Rusk put a glass in front of me last night before I'd asked for one. Don't make it a thing.",
 		],
 	},
@@ -427,7 +427,7 @@ const PEOPLE = {
 		"id": "wren",
 		"pitch": 1.25,
 		"first": [
-			"You came down on the old pad? Huh. I had it drawn as 'probably collapsed'. Guess I'm fixing that.",
+			"[thinking] You came down on the old pad? Huh. I had it drawn as 'probably collapsed'. Guess I'm fixing that.",
 			"Wren. I walk, and I draw what I walk. Every path in the twilight band is in this case. Most of them twice.",
 			"[happy] If you can keep up, I'll show you the good ones. If you can't, I'll still wave.",
 		],
@@ -1044,7 +1044,7 @@ const DAY_LINES := {
 		1: ["[happy] Day off! I came down to the terminal to watch the ships. Just to watch. Old habit.",
 			"Tuesday. Nobody needs their bags carried. I don't know what to do with my arms."],
 		2: ["[happy] Another day off. Ooma's in. I'm going to look at her lost-and-found crate and imagine whose it all was.",
-			"Wednesday. Sara says I'm to 'rest'. I've rested twice already. Is that enough?",
+			"[thinking] Wednesday. Sara says I'm to 'rest'. I've rested twice already. Is that enough?",
 			"[happy] Cooking class with Jasper today! My job is tasting. I take my job very seriously."],
 		4: ["[happy] Transport day! Bags, bags, bags. I carry them beautifully. Have I mentioned?",
 			"Guests are in. Somebody brought a pet. I don't know what it is. Neither do they."],
@@ -1108,7 +1108,7 @@ const DAY_LINES := {
 			"[happy] Saturdays I sit in the launch booth and listen to the bay. The bay says very little. I like that in a bay."],
 		6: {"flag": "tikka_sundays_off", "lines": [
 			"[happy] Sunday. My day off. Freya has the core, S.A.R.A. has Freya, and Sesska has me.",
-			"Sunday. I have not been to Engineering. I have thought about Engineering. Thinking is allowed. Sesska checked."],
+			"[thinking] Sunday. I have not been to Engineering. I have thought about Engineering. Thinking is allowed. Sesska checked."],
 			"else": [
 			"Sunday. My day off. [happy] I am only going to look at the core. Looking isn't working.",
 			"[sad] Don't tell Sesska you saw me in Engineering. It's Sunday. I was checking a valve. It's a very important valve."]},

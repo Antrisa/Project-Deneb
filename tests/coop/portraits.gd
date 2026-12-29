@@ -1,7 +1,7 @@
 extends "res://tests/coop/session.gd"
 ## A season change on one player's screen must leave the other player's
 ## conversation intact. Check the actual draw commands, including choices.
-const MOODS := ["neutral", "happy", "sad", "surprised", "love", "angry", "shocked"]
+const MOODS := ["neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "thinking"]
 
 
 func draw_command(pad, key: String) -> Array:
@@ -24,7 +24,7 @@ func watch(who: String, label: String, path: String, face_of := "") -> void:
 		box._close()
 		return
 	var side := face.get_height()
-	check(side in [128, 256] and face.get_width() == MOODS.size() * side, label + " seven native cells")
+	check(side == 128 and face.get_width() == MOODS.size() * side, label + " eight native cells")
 	for i in MOODS.size():
 		var part := draw_command(pad, "talk_portrait")
 		check(box.active and box._current == "Hello." and part.size() == 11 and
@@ -67,6 +67,9 @@ func check_contacts(here: String) -> void:
 		check(not cmd.is_empty() and cmd[4] == cmd[5] and thumb != null and
 				thumb.get_width() == thumb.get_height(), here + " contact " + who)
 		var expected: Texture2D = world.persons[who].portrait
+		if who == "Sara":
+			check(expected.get_image().get_data() == preload("res://art/portrait_sara.png").get_image().get_data(),
+					here + " Sara stays in her AI outfit")
 		var side := expected.get_height()
 		check(thumb != null and thumb.get_height() == side and
 				thumb.get_image().get_data() == expected.get_image().get_region(
