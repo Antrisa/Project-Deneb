@@ -56,14 +56,34 @@ func check_lamp() -> void:
 	var contact := fixture.offset + Vector2(w * 0.5, h)
 	check(fixture.get_child(0).position.is_equal_approx(contact - Vector2(0, 2)), "Detached contact shadow")
 	check(glow != null and is_equal_approx(glow.position.x, contact.x), "Detached glow")
-	var layer = game.area_nodes.main.floor_light
+	# Isolate the two test chunks from the fixtures already in the room.
+	var layer := preload("res://scripts/floor_light.gd").new()
+	game.area_nodes.main.add_child(layer)
 	game.actors.add_child(fixture)
 	layer.track(fixture, "lamp_post")
-	var entries: Dictionary = layer._sectors[Vector2i.ZERO][1]
-	check(entries.has(fixture), "Missing lamp")
-	game.actors.remove_child(fixture)
-	check(not entries.has(fixture), "Orphaned lamp")
-	fixture.free()
+	var start = layer._last_patch[Vector2i.ZERO]
+	check(start.fixtures.has(fixture), "Missing lamp")
+	# Keep nearby props together. A far prop in the same chunk needs
+	# separate draw bounds without changing how the next chunk blends.
+	var neighbour := fixture.duplicate(0) as Sprite2D
+	var next_chunk := fixture.duplicate(0) as Sprite2D
+	var far := fixture.duplicate(0) as Sprite2D
+	neighbour.position.x = 16
+	next_chunk.position.x = 256
+	far.position.x = 192
+	for prop in [neighbour, next_chunk, far]:
+		game.actors.add_child(prop)
+		layer.track(prop, "lamp_post")
+	var other = layer._last_patch[Vector2i.RIGHT]
+	var last = layer._last_patch[Vector2i.ZERO]
+	check(start.fixtures.has(neighbour), "Neighbouring lamps should share a patch")
+	check(last != start and last.fixtures.has(far), "Far lamp has oversized draw bounds")
+	check(start.get_index() + 1 == last.get_index() and other.get_index() > last.get_index(), "Light order at chunk edge")
+	for prop in [fixture, neighbour, next_chunk, far]:
+		game.actors.remove_child(prop)
+		prop.free()
+	check(start.fixtures.is_empty() and other.fixtures.is_empty() and last.fixtures.is_empty(), "Orphaned lamp")
+	layer.free()
 
 
 func check_ship() -> void:

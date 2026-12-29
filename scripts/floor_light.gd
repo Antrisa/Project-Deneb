@@ -4,6 +4,9 @@ extends Node2D
 # and uses the same frame size and offset as the picture, including seats.
 const Maps := preload("res://scripts/map_data.gd")
 const Fx := preload("res://scripts/prop_fx.gd")
+const TILE := 16
+const CHUNK := 16 * TILE
+const PATCH_RADIUS := 4 * TILE
 const ART := 2.0 / 3.0
 const AMBER := Color("ffcf78")
 const ICE := Color("81e7fa")
@@ -15,19 +18,39 @@ const COOL := ["glow_fungus", "moss_lamp", "terminal", "holo_dais", "hydroponics
 const STONE := ["crystal_cluster", "crystal_column", "crystal_lamp", "crystal_pedestal", "brazier"]
 const FLAT := ["menu_board", "tool_wall", "scoreboard", "breaker_panel", "sensor_panel", "shaft_mouth",
 	"rock_chips", "wreck_plate", "wreck_wing", "court_hoop", "crash_wreck", "mother_drone", "fountain"]
+
+# Keep the insertion order of fixtures in each terrain chunk. A new patch
+# starts when the next prop would make the bounds too wide for culling.
+class LightPatch extends Node2D:
+	var origin: Vector2
+	var fixtures: Dictionary = {}
+
+
 static var _falloff: Texture2D
 static var _panes: Texture2D
-var _sectors := {}
+var _last_patch: Dictionary[Vector2i, LightPatch] = {}
 var _ink: ShaderMaterial
 var _ship: Sprite2D
 var _hull: Sprite2D
 var _pad: Vector2
+
 
 func _ready() -> void:
 	_ink = ShaderMaterial.new()
 	_ink.shader = preload("res://shaders/floor_light.gdshader")
 	material = _ink
 	set_process(false)
+	# Each entrance gets its own draw bounds. A single canvas containing
+	# every shop would submit the whole concourse when one sill was visible.
+	var key: String = get_parent().lunar.key
+	if key in ["main", "east", "agri", "eng", "top", "west", "hotel", "aptEmpty"]:
+		for door in Maps.ENTRANCES:
+			if door[0] != key or door[6] != "S":
+				continue
+			var patch := Node2D.new()
+			patch.use_parent_material = true
+			patch.draw.connect(_front.bind(patch, key, door))
+			add_child(patch)
 
 
 # The ship changes shape with each repair. Its projection stays on the
@@ -68,27 +91,31 @@ func track(prop: Sprite2D, id: String) -> void:
 	var kind := id.trim_suffix("_steel")
 	if (kind in Fx.NO_SHADOW and kind not in ["mag_clamp", "tarp_fighter"]) or kind in FLAT or kind.begins_with("rug"):
 		return
-	var sector := Vector2i(prop.position) / (16 * 16)
-	if not _sectors.has(sector):
-		var patch := Node2D.new()
-		var fixtures := {}
+	var sector := Vector2i(prop.position) / CHUNK
+	var patch: LightPatch = _last_patch.get(sector)
+	if patch == null or prop.position.distance_squared_to(patch.origin) > PATCH_RADIUS * PATCH_RADIUS:
+		var previous := patch
+		patch = LightPatch.new()
+		patch.origin = prop.position
 		patch.use_parent_material = true
-		patch.draw.connect(_paint.bind(patch, fixtures))
+		patch.draw.connect(_paint.bind(patch))
 		add_child(patch)
-		_sectors[sector] = [patch, fixtures]
-	var canvas: Node2D = _sectors[sector][0]
-	var entries: Dictionary = _sectors[sector][1]
-	entries[prop] = kind
-	prop.visibility_changed.connect(canvas.queue_redraw)
-	prop.texture_changed.connect(canvas.queue_redraw)
-	prop.tree_exiting.connect(_remove.bind(prop, entries, canvas), CONNECT_ONE_SHOT)
-	canvas.queue_redraw()
+		# Interleaved chunks can have overlapping pools at the seam. Keep
+		# the new patch beside the preceding one so the blend stays stable.
+		if previous != null:
+			move_child(patch, previous.get_index() + 1)
+		_last_patch[sector] = patch
+	patch.fixtures[prop] = kind
+	prop.visibility_changed.connect(patch.queue_redraw)
+	prop.texture_changed.connect(patch.queue_redraw)
+	prop.tree_exiting.connect(_remove.bind(prop, patch), CONNECT_ONE_SHOT)
+	patch.queue_redraw()
 
 
-func _remove(prop: Sprite2D, entries: Dictionary, canvas: Node2D) -> void:
-	entries.erase(prop)
-	if is_instance_valid(canvas):
-		canvas.queue_redraw()
+func _remove(prop: Sprite2D, patch: LightPatch) -> void:
+	if is_instance_valid(patch):
+		patch.fixtures.erase(prop)
+		patch.queue_redraw()
 
 
 static func _pool() -> Texture2D:
@@ -138,54 +165,53 @@ func _draw() -> void:
 	if _ink.get_shader_parameter("walls") == null:
 		_ink.set_shader_parameter("walls", ground.walls_art)
 		_ink.set_shader_parameter("extent", ground.walls_art.get_size() * ART)
-	if ground.key in ["main", "east", "agri", "eng", "top", "west", "hotel", "aptEmpty"]:
-		for door in Maps.ENTRANCES:
-			if door[0] != ground.key or door[6] != "S":
-				continue
-			var sill := Vector2(door[1] * 24 + 12, door[2] * 24)
-			var shop: String = door[3]
-			var tint := ICE if shop in ["armoury", "medbay"] else AMBER
-			# Narrow lifts have a pair of running lights and no shop window.
-			if shop in ["top", "main", "agri", "west"] or ground.key == "aptEmpty":
-				var lamp := AMBER if ground.key in ["hotel", "aptEmpty"] else ICE
-				var landing := sill + Vector2(0, 20)
-				var spread := 45 if ground.key == "aptEmpty" else 24
-				_pool_at(self, landing, Vector2(142, 90), lamp, 0.205)
-				for side in [-1, 1]:
-					_pool_at(self, landing + Vector2(spread * side, 4), Vector2(55, 76), lamp, 0.34)
-				continue
-			var offset := 108
-			var width := 84
-			if ground.key == "top":
-				sill.y += 24
-				offset = 61
-				width = 43
-			elif ground.key == "east":
-				offset = 82
-				width = 50
-			elif ground.key == "agri":
-				sill.y += 24
-				offset = 90
-				width = 76
-			elif shop == "aptEmpty":
-				offset = 132
-				width = 34
-			for sign_x in [-1, 1]:
-				if (sign_x == -1 and shop in ["aptPlayer", "aptSec", "home6", "fab"]) or (sign_x == 1 and shop in ["aptCoop", "home2", "home8"]):
-					continue
-				var foot := sill + Vector2(sign_x * offset, -10)
-				_pool_at(self, foot, Vector2(width * 2, 114), tint, 0.32)
-				if shop not in ["armoury", "fab"]:
-					var box := Rect2(foot - Vector2(width * 0.5, 0), Vector2(roundi(width * 1.22), 63))
-					draw_texture_rect(_window(), Rect2(box.position * ART, box.size * ART), false, Color(tint, 0.38))
-			_pool_at(self, sill, Vector2(94, 73), ICE, 0.13)
 
 
-func _paint(n: Node2D, entries: Dictionary) -> void:
-	for prop: Sprite2D in entries:
+func _front(patch: Node2D, key: String, door: Array) -> void:
+	var sill := Vector2(door[1] * 24 + 12, door[2] * 24)
+	var shop: String = door[3]
+	var tint := ICE if shop in ["armoury", "medbay"] else AMBER
+	# Narrow lifts have a pair of running lights and no shop window.
+	if shop in ["top", "main", "agri", "west"] or key == "aptEmpty":
+		var lamp := AMBER if key in ["hotel", "aptEmpty"] else ICE
+		var landing := sill + Vector2(0, 20)
+		var spread := 45 if key == "aptEmpty" else 24
+		_pool_at(patch, landing, Vector2(142, 90), lamp, 0.205)
+		for side in [-1, 1]:
+			_pool_at(patch, landing + Vector2(spread * side, 4), Vector2(55, 76), lamp, 0.34)
+		return
+	var offset := 108
+	var width := 84
+	if key == "top":
+		sill.y += 24
+		offset = 61
+		width = 43
+	elif key == "east":
+		offset = 82
+		width = 50
+	elif key == "agri":
+		sill.y += 24
+		offset = 90
+		width = 76
+	elif shop == "aptEmpty":
+		offset = 132
+		width = 34
+	for sign_x in [-1, 1]:
+		if (sign_x == -1 and shop in ["aptPlayer", "aptSec", "home6", "fab"]) or (sign_x == 1 and shop in ["aptCoop", "home2", "home8"]):
+			continue
+		var foot := sill + Vector2(sign_x * offset, -10)
+		_pool_at(patch, foot, Vector2(width * 2, 114), tint, 0.32)
+		if shop not in ["armoury", "fab"]:
+			var box := Rect2(foot - Vector2(width * 0.5, 0), Vector2(roundi(width * 1.22), 63))
+			patch.draw_texture_rect(_window(), Rect2(box.position * ART, box.size * ART), false, Color(tint, 0.38))
+	_pool_at(patch, sill, Vector2(94, 73), ICE, 0.13)
+
+
+func _paint(n: LightPatch) -> void:
+	for prop: Sprite2D in n.fixtures:
 		if not prop.visible:
 			continue
-		var id: String = entries[prop]
+		var id: String = n.fixtures[prop]
 		var box := prop.get_rect()
 		var foot := (prop.position / ART + box.position + box.size * Vector2(0.5, 1.0)).round()
 		var w := box.size.x
