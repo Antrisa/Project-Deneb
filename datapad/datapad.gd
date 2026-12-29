@@ -1868,8 +1868,8 @@ func _talk_height() -> int:
 	return maxi(h, _talk_face_box() + 28 if str(talk.get("portrait","")) != "" else 70)
 func _talk_text_w() -> int:
 	return TALK_W - (_talk_face_box() + 38 if str(talk.get("portrait","")) != "" else 34)
-# The 256 px portraits use 2 x 2 paint blocks. Keep the 128 logical pixels
-# at integer scale while still sampling the full cel. Small props retain
+# Cast portraits have 128 native pixels. Animated signals use 256 px cells
+# with 2 x 2 color blocks. Draw both on the same integer grid. Small props retain
 # their own size. Reserve the same space while the picture is loading.
 const TALK_FACE_MAX := 160.0
 const TALK_FACE_NATIVE := 128.0

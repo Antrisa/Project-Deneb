@@ -49,12 +49,63 @@ local function check_lights(cel, composite, pose, label, dialogue)
   return anchors
 end
 
+-- The 128 px documents use one-pixel catchlights only on selected faces.
+-- Slit pupils and the extra eyes of the arachnids have their own palettes.
+local function check_native(name, doc, eyes)
+  local poses, ink = {}, p.rgba(255, 252, 241, 255)
+  local cast = Image(128, 128, ColorMode.RGB)
+  local face = Image(128, 128, ColorMode.RGB)
+  local eye_count = {}
+  for _, tag in ipairs(doc.tags) do
+    local start = tag.fromFrame.frameNumber
+    assert(tag.toFrame.frameNumber == start + 7, name .. " needs eight poses")
+    for pos = 1, 8 do
+      local frame = start + pos - 1
+      local label = name .. " " .. tag.name .. " " .. pos
+      local cel = assert(eyes:cel(frame), label .. " missing expression")
+      face:clear()
+      face:drawImage(cel.image, cel.position)
+      cast:clear()
+      cast:drawSprite(doc, frame)
+      local lights = {}
+      for xy in cel.image:pixels() do
+        local color = xy()
+        if p.rgbaA(color) > 0 then
+          local x, y = cel.position.x + xy.x, cel.position.y + xy.y
+          assert(cast:getPixel(x, y) == color, label .. " obscured expression")
+          if color == ink then lights[#lights + 1] = Point(x, y) end
+        end
+      end
+      assert(#lights == 0 or #lights == 2, label .. " unpaired catchlight")
+      if #lights == 2 then
+        assert(math.abs(lights[1].x - lights[2].x) >= 10 and
+               math.abs(lights[1].y - lights[2].y) <= 5, label .. " check the gaze")
+      end
+      if pos == 2 then assert(#lights == 0, label .. " highlight on a closed lid") end
+      if tag.name == "Solid" then
+        assert(#lights == eye_count[pos], label .. " changed catchlight count")
+      elseif poses[pos] then
+        assert(poses[pos] == face.bytes, label .. " eyes moved between outfits")
+      else
+        poses[pos], eye_count[pos] = face.bytes, #lights
+      end
+      count = count + 1
+    end
+  end
+  for i = 1, 8 do
+    for j = 1, i - 1 do
+      assert(poses[i] ~= poses[j], name .. " duplicate expression " .. i .. " and " .. j)
+    end
+  end
+end
 local function check(name)
   assert(name:match("^[a-z]+$"), "Invalid portrait ID")
   local path = source .. "/" .. name .. ".aseprite"
   if not app.fs.isFile(path) then path = source .. "/visitors/" .. name .. ".aseprite" end
   local doc = assert(app.open(path), name)
-  assert(doc.width == side and doc.height == side and doc.colorMode == ColorMode.RGB, name)
+  local native = doc.data == "Echo Landing | 128 Dialogue"
+  local grid = native and 128 or side
+  assert(doc.width == grid and doc.height == grid and doc.colorMode == ColorMode.RGB, name)
   local dialogue = doc.data == "Echo Landing | Dialogue"
   local eyes
   for _, layer in ipairs(doc.layers) do
@@ -64,6 +115,11 @@ local function check(name)
     end
   end
   assert(eyes, name .. " is missing the Expression layer")
+  if native then
+    check_native(name, doc, eyes)
+    doc:close()
+    return
+  end
   -- Check the union of the eye silhouettes, including pixels not covered by closed lids.
   local eye_area = {}
   for _, cel in ipairs(eyes.cels) do

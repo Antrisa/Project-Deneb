@@ -4,7 +4,7 @@ local root = app.params.root or "."
 local source = root .. "/artwork/portraits"
 local art = app.params.out or root .. "/art"
 local special = {ana = "Chernog", maren = "Weekend", sara = "Solid"}
-local count = 7
+local signal_count = 7
 local alpha = app.pixelColor.rgbaA
 local output, ids = {}, {}
 
@@ -39,8 +39,8 @@ local in_relics = {sovereign=true, chancellor=true, forgemaster=true,
 
 local function collect_signal(id, doc)
   local side = 256
-  assert(doc.height == side and #doc.frames == phases * count and #doc.tags == count, id)
-  local atlas = Image(side * count, side * phases, ColorMode.RGB)
+  assert(doc.height == side and #doc.frames == phases * signal_count and #doc.tags == signal_count, id)
+  local atlas = Image(side * signal_count, side * phases, ColorMode.RGB)
   local seen = {}
   for col, tag in ipairs(doc.tags) do
     local first = (col - 1) * phases + 1
@@ -92,13 +92,17 @@ local function collect(id, filename, group)
     doc:close()
     return
   end
+  local current = doc.data == "Echo Landing | 128 Dialogue"
+  local count = current and 8 or 7
+  if current then assert(side == 128, id .. " requires a 128 px canvas") end
   local file = "portrait_" .. id
   local sets = {Spring = file, Summer = "summer/" .. file, Winter = "winter/" .. file}
   if special[id] then sets[special[id]] = file .. "_" .. special[id]:lower() end
   local expected = special[id] and 4 or 3
   if group == "/visitors" then
-    assert(side == 256, id)
     sets, expected = {Story = file}, 1
+  elseif current and id == "sara" then
+    sets, expected = {Spring = file, Solid = file .. "_solid"}, 2
   end
   assert(#doc.tags == expected and #doc.frames == expected * count, "Check outfit count for " .. id)
   local seen, frames = {}, {}
@@ -107,7 +111,7 @@ local function collect(id, filename, group)
     local dest = assert(sets[tag.name], "Unknown tag " .. label) .. ".png"
     local first = tag.fromFrame.frameNumber
     assert(not output[dest], "Duplicate tag " .. label)
-    assert(tag.toFrame.frameNumber - first + 1 == count, "Expected seven poses for " .. label)
+    assert(tag.toFrame.frameNumber - first + 1 == count, "Expected " .. count .. " poses for " .. label)
     local strip = Image(side * count, side, ColorMode.RGB)
     for i = 0, count - 1 do
       local key = first + i
@@ -123,6 +127,11 @@ local function collect(id, filename, group)
       strip:drawImage(pose, Point(side * i, 0))
     end
     output[dest] = strip
+    -- Preserve the seasonal resource paths without maintaining duplicate cels.
+    if current and id == "sara" and tag.name == "Spring" then
+      output["summer/" .. dest] = strip
+      output["winter/" .. dest] = strip
+    end
   end
   doc:close()
 end

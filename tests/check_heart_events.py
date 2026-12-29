@@ -74,7 +74,7 @@ assert not SCENES.keys() & _investigations.keys()
 SCENES.update(_investigations)
 EVENT_ROWS = ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 EMOTES = {"surprise", "question", "love", "joy", "sad", "frustrated", "hello", "ready", "no", "wait", "help", "follow", "cute"}
-TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful"}
+TAGS = {"neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "bashful", "thinking"}
 STEPS = {"signal", "holiday", "silk_spider", "say", "place", "go", "met", "walk", "walks", "face", "pose", "emote", "wait", "fade", "shake", "sfx", "clock", "choose",
          "if", "moogli_prop", "flag", "friendship", "perk", "keepsake", "partner", "toast", "hide", "show", "ship", "sky", "energy", "paper_lanterns", "fx", "sara", "crystal",
          "camera_offset", "give", "mail", "board", "bsprite", "bmove", "bmoves", "bfade", "flash", "wsit", "wsprite", "wmove", "wfade",

@@ -15,7 +15,8 @@ func face_is(id: String) -> bool:
 		return false
 	for cmd in box._pad.commands:
 		if cmd[0] == "g" and cmd[1] == "talk_portrait":
-			return cmd[4] == cmd[5] and cmd[6] == box._emote * 256 and cmd[7] == 0 and cmd[8] == 256 and cmd[9] == 256
+			return (texture.get_size() == Vector2(8 * 128, 128) and cmd[4] == cmd[5]
+					and cmd[6] == box._emote * 128 and cmd[7] == 0 and cmd[8] == 128 and cmd[9] == 128)
 	return false
 
 
@@ -154,8 +155,10 @@ func visitors():
 	box.on_done = Callable()  # stop before the battle
 	box._close()
 	for id in ["Wayfarer", "Traveller"]:
-		scene._step(["say", id, ["[happy] Welcome."], "Guest"])
+		scene._step(["say", id, ["[happy] Welcome.", "[thinking] Wait."], "Guest"])
 		check(face_is(id) and box._speaker_name == "Guest" and box._emote == 1, id + " spare")
+		box.turn_line()
+		check(face_is(id) and box._emote == 7 and box._current == "Wait.", id + " thinking")
 		box.turn_line()
 	await barrier("Visitors")
 

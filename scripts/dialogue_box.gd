@@ -14,12 +14,12 @@ extends CanvasLayer
 
 # A line may start with one of these in square brackets to pick the speaker's expression,
 # for example "[happy] Good morning!". The order matches the pictures in each portrait file.
-# The 20 Nov portraits have a seventh picture, "shocked"; older six-picture files show neutral for it.
+# Thinking is the eighth pose. A sheet without the requested column uses neutral.
 # "bashful" is another name for the fifth picture (the new art draws it as bashful rather than love).
-const EMOTES := ["neutral", "happy", "sad", "surprised", "love", "angry", "shocked"]
+const EMOTES := ["neutral", "happy", "sad", "surprised", "love", "angry", "shocked", "thinking"]
 const EMOTE_ALIASES := {"bashful": 4}
 
-# A signal has the same expression columns as a resident. Its eight rows loop
+# Animated signals keep the first seven expression columns. Their eight rows loop
 # vertically, with one speed per mood (tools/dev/aseprite/export_portraits.lua).
 const SIGNAL_SIDE := 256
 const SIGNAL_PHASES := 8
@@ -65,13 +65,13 @@ var _panel: Control
 var _speaker: Label
 var _text: Label
 var _choice: Label
-var _portrait: Sprite2D        # the speaker's face; the art file holds six or seven square expressions side by side
+var _portrait: Sprite2D        # the speaker's face; square expression frames run left to right
 var _portrait_back: ColorRect
 var _portrait_frame: Control
 
 
 static func portrait_side(pic: Texture2D) -> int:
-	if pic.get_width() == SIGNAL_SIDE * EMOTES.size() and pic.get_height() == SIGNAL_SIDE * SIGNAL_PHASES:
+	if pic.get_width() == SIGNAL_SIDE * SIGNAL_SECONDS.size() and pic.get_height() == SIGNAL_SIDE * SIGNAL_PHASES:
 		return SIGNAL_SIDE
 	return maxi(1, pic.get_height())
 
@@ -365,7 +365,7 @@ func _process(delta: float) -> void:
 	# cutscene pauses, independent of the shared game day or typing sounds.
 	var moved := false
 	if _portrait_rows > 1:
-		var speed: float = SIGNAL_SECONDS[_emote]
+		var speed: float = SIGNAL_SECONDS[_emote if _emote < SIGNAL_SECONDS.size() else 0]
 		_portrait_clock += delta
 		if _portrait_clock >= speed:
 			_portrait_row = (_portrait_row + int(_portrait_clock / speed)) % _portrait_rows
