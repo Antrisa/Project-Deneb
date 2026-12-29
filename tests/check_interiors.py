@@ -60,8 +60,17 @@ for key in sorted(keys):
                 y = y[:, None] * 24 + [5, 10, 18]
                 x = x[:, None] * 24 + 12
                 with Image.open(ART / "surfaces" / (wood + ".png")) as sheet:
-                    repeat = ((h + 7) // 8, (w + 7) // 8, 1)
-                    boards = np.tile(np.asarray(sheet.convert("RGB")), repeat)[:h * 24, :w * 24]
+                    plank = np.asarray(sheet.convert("RGB"))
+                if key in {"home1", "home4", "home6", "home8"}:
+                    # A full second repeat in both directions catches a
+                    # split board or a grain change on the wrap line.
+                    laid = interiors.parquet(plank)
+                    assert not np.array_equal(plank, laid), key
+                    joined = interiors.parquet(np.tile(plank, (2, 2, 1)))
+                    assert np.array_equal(joined, np.tile(laid, (2, 2, 1))), (key, "parquet seam")
+                    plank = laid
+                repeat = ((h + 7) // 8, (w + 7) // 8, 1)
+                boards = np.tile(plank, repeat)[:h * 24, :w * 24]
                 rows = "".join(areas[key]["floor"]).encode("ascii")
                 codes = np.frombuffer(rows, np.uint8).reshape(h, w)
                 interiors.finish_floor(key, boards, codes.repeat(24, 0).repeat(24, 1), props[key])
