@@ -13,8 +13,8 @@ const columns=24,width=columns*W;
 let count=0,bytes=0;
 for(const a of roster()){
  const actions=activities(a),rows=a.actor==='stu'?8:4;
- // The same rhythm in every direction, so a turn never changes the pace.
- const distance=a.small||a.bug?12:16;
+ // Pip has a small rig but walks in step with the player in every direction.
+ const distance=a.bug||a.actor==='kit'||a.actor==='nub'?12:16;
  const info={id:a.id,hip:a.hip,step:[distance,distance],cells:[BEATS.length/2,BEATS.length/2],first:rows,primary:primary[a.actor],actions};
  const key='res://'+a.walk;
  if(cast[key]||!info.primary||!manner[a.actor])throw Error(a.id);

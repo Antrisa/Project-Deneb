@@ -173,6 +173,8 @@ func check_rates(r, ends: Array, face: int, stride: int) -> void:
 	var cells := int(info.cells[int(face >= 2)])
 	check(info.step[0] == info.step[1], r.who + " changed pace at a corner")
 	check(stride == 24 or stride == int(r.WalkCycle.STRIDE), r.who + " mismatched station pace")
+	if r.who == "Pip":
+		check(stride == int(r.WalkCycle.STRIDE), "Pip should stay in step with the player")
 	var origin: Vector2 = r._spot(ends[0])
 	var axis := Vector2(Directions[face])
 	r._path = [ends[1]]

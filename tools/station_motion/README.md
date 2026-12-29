@@ -35,7 +35,7 @@ The bake writes 60 PNG sheets under `art/station_motion/` and the generated look
 
 Coordinates are zero-based. Each sheet has 24 columns. Directions 0–3 are front, back, left and right, matching the game. Rows 0–3 contain one walk cycle per direction. Stu’s additional rows 4–7 carry luggage. Unused cells to the right are empty.
 
-In the generated lookup, `cells` counts the drawn samples per step and `step` gives the distance in world pixels per step. Both arrays use vertical then horizontal order. Each cycle is four drawings, one per quarter of the distance. Adults cover 32 pixels in one cycle, matching the player. Kit, Nub, Pip and the Arachnay cover 24 pixels. A turn keeps the current beat. Everyone walks at 48 pixels per second.
+In the generated lookup, `cells` counts the drawn samples per step and `step` gives the distance in world pixels per step. Both arrays use vertical then horizontal order. Each cycle is four drawings, one per quarter of the distance. Pip and the adults cover 32 pixels in one cycle, matching the player's six pose changes per second. Kit, Nub and the Arachnay cover 24 pixels. A turn keeps the current beat. Everyone walks at 48 pixels per second.
 
 At a shared exit, residents finish their previous activity until they can walk through with space between them. A short pause at a merge uses a standing pose and advances no walk frames. The player can still walk through an aisle.
 

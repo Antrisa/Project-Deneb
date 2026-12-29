@@ -155,7 +155,7 @@ const CAST := {
 	"res://art/npc_okko.png": {"id":"okko","hip":26,"step":[12,12],"cells":[2,2],"first":4,"primary":"chop","actions":["idle","talk","wave","eat","drink","read","chop","measure","saw","crate","polish"]},
 	"res://art/npc_ooma.png": {"id":"ooma","hip":23,"step":[16,16],"cells":[2,2],"first":4,"primary":"beckon","actions":["idle","talk","wave","eat","drink","read","beckon","appraise","ledger","mail","luggage"]},
 	"res://art/npc_owen.png": {"id":"owen","hip":23,"step":[16,16],"cells":[2,2],"first":4,"primary":"shelve","actions":["idle","talk","wave","eat","drink","read","shelve","chess","ledger","observe"]},
-	"res://art/npc_pip.png": {"id":"pip","hip":26,"step":[12,12],"cells":[2,2],"first":4,"primary":"hologame","actions":["idle","talk","wave","eat","drink","read","hologame","study","play","observe","ledger","knots"]},
+	"res://art/npc_pip.png": {"id":"pip","hip":26,"step":[16,16],"cells":[2,2],"first":4,"primary":"hologame","actions":["idle","talk","wave","eat","drink","read","hologame","study","play","observe","ledger","knots"]},
 	"res://art/npc_quill.png": {"id":"quill","hip":23,"step":[16,16],"cells":[2,2],"first":4,"primary":"sort","actions":["idle","talk","wave","eat","drink","read","sort","sketch","herbs"]},
 	"res://art/npc_rusk.png": {"id":"rusk","hip":23,"step":[16,16],"cells":[2,2],"first":4,"primary":"wipe","actions":["idle","talk","wave","eat","drink","read","wipe","pour"]},
 	"res://art/npc_saffi.png": {"id":"saffi","hip":23,"step":[16,16],"cells":[2,2],"first":4,"primary":"sweep","actions":["idle","talk","wave","eat","drink","read","sweep","watch","mix","serve","observe"]},
