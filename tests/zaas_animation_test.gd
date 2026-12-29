@@ -325,11 +325,14 @@ func conversation_test(room,actor,station) -> void:
 		var base:Sprite2D=actor._sit_sprite if sitting else actor
 		for line in [0,1,2,3,4]:
 			room.dialogue._index=line;actor._process(.16)
+			actor.station_motion.present(.16)
 			var target=track+("cast_line" if line in [2,3] else "present_rod")
 			check(actor._conversation_track==Zaas.track_for(target,2) and is_instance_valid(actor._conversation_sprite),"rod and cast match the dialogue page")
 			check(actor.position==pos and base.self_modulate.a==0,"single actor drawing at the correct foot origin")
+			check(actor.station_motion.action==target.trim_prefix("seated_") and actor.station_motion.seated==sitting and actor._conversation_sprite.self_modulate.a==0, "current model plays the lesson")
 		room.dialogue.active=false;actor._process(.01)
-		check(not is_instance_valid(actor._conversation_sprite) and base.self_modulate.a==1,"restores live art when the lesson closes")
+		actor.station_motion.present(.01)
+		check(not is_instance_valid(actor._conversation_sprite) and base.self_modulate.a==0 and actor.station_motion.visible and actor.station_motion.action not in ["present_rod","cast_line"],"restores live art when the lesson closes")
 	room.seat={};actor._sit_up();room.current_area="main";station.current_area="main"
 
 func run() -> void:
@@ -347,6 +350,9 @@ func run() -> void:
 			room.blocked[entry[1]]={}
 	var station:=Station.new()
 	station.actors=room
+	station.gamepad=station.GamepadScript.new()
+	station.gamepad.world=station
+	station.add_child(station.gamepad)
 	station._add_resident("Zaas",Map.SCHEDULES["Zaas"])
 	var actor=station.residents[0]
 	check(actor.get_script()==Zaas and not Station.ROMANCE.has("Zaas"),"factory and existing friendship status")

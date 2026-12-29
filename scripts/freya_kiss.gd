@@ -3,6 +3,8 @@ extends Node2D
 ## collisions and saves. Only their rendered poses step in, meet and ease back out.
 signal finished
 const Frames: SpriteFrames = preload("res://art/freya/freya_animations.tres")
+const Pilot = preload("res://scripts/pilot_motion.gd")
+const BLINKS := [0, Pilot.Art.HALF, Pilot.Art.BLINK, Pilot.Art.BLINK, Pilot.Art.BLINK, Pilot.Art.BLINK, Pilot.Art.HALF, 0]
 const Resident = preload("res://scripts/freya_resident.gd")
 const FACES := ["d", "u", "l", "r"]
 const OPPOSITE := [1, 0, 3, 2]
@@ -23,6 +25,9 @@ var _playing := false
 var _elapsed := 0.0
 var _duration := 0.0
 var _art: SpriteFrames = Frames
+var _model
+var _native_goal := Vector2.ZERO
+var _paired_frames: Array[AtlasTexture] = []
 var _contact := Vector2.ZERO
 var _track: StringName
 var _facing := 0
@@ -54,7 +59,24 @@ func begin(player_actor, freya_actor, requested_facing := -1, hair_index := -1) 
 	if freya_actor.has_method("animation_frames"):
 		_art = freya_actor.animation_frames()
 	_contact = freya_actor.kiss_contact(_facing) if freya_actor.has_method("kiss_contact") else CONTACT[_facing]
-	var peer := partner_atlas(walking,OPPOSITE[_facing],hair_index)
+	_model = freya_actor.get("station_motion")
+	var peer: Texture2D
+	if _model != null:
+		_paired_frames.clear()
+		for beat in 8:
+			var drawing: AtlasTexture = _model.paired_frame(_facing, beat)
+			if drawing == null:
+				return false
+			_paired_frames.append(drawing)
+		peer = Pilot.walk_texture(walking)
+		_native_goal = (_contact * ART_SCALE).round()
+		if _facing >= 2:
+			# Measure the gap on the 16-pixel grid. Allow a little extra
+			# room for a muzzle, crest or Stu's higher eye line.
+			var spacing := 12 if freya_actor.who in ["Jasper", "Wren", "Ix'ali", "Tav'rin", "Stu"] else 10
+			_native_goal = Vector2(-spacing if _facing == 2 else spacing, -2 if freya_actor.who == "Stu" else 0)
+	else:
+		peer = partner_atlas(walking, OPPOSITE[_facing], hair_index)
 	if peer == null:
 		return false
 	_track = StringName("kiss_"+str(FACES[_facing]))
@@ -69,7 +91,11 @@ func begin(player_actor, freya_actor, requested_facing := -1, hair_index := -1) 
 	_freya_sprite = Sprite2D.new()
 	_partner_sprite = Sprite2D.new()
 	_partner_sprite.texture = peer
-	_partner_sprite.hframes = 8
+	if _model != null:
+		_partner_sprite.hframes = 4
+		_partner_sprite.vframes = Pilot.Art.ROWS
+	else:
+		_partner_sprite.hframes = 8
 	_freya_sprite.modulate = _freya.modulate
 	_partner_sprite.modulate = original.modulate
 	for actor in [_freya_sprite,_partner_sprite] if _facing==0 else [_partner_sprite,_freya_sprite]:
@@ -78,6 +104,11 @@ func begin(player_actor, freya_actor, requested_facing := -1, hair_index := -1) 
 		actor.scale=Vector2.ONE*ART_SCALE
 		actor.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(actor)
+	if _model != null:
+		_freya_sprite.scale = Vector2.ONE
+		_freya_sprite.offset = Vector2(-12, -36)
+		_partner_sprite.scale = Vector2.ONE
+		_partner_sprite.offset = Vector2(-8, -32)
 	_heart_sprite = Sprite2D.new()
 	_heart_sprite.texture = preload("res://art/freya/kiss_heart.png")
 	_heart_sprite.centered = false
@@ -103,12 +134,18 @@ func show_time(seconds: float) -> void:
 	var weight := lerpf(APPROACH[k],APPROACH[mini(k+1,7)],smoothstep(0,1,phase))
 	if k == 4:
 		weight = 1.0
-	var goal: Vector2 = _contact
 	var mid := (_start_f+_start_p)/2
-	_freya_sprite.position = (_start_f.lerp(mid-goal*0.5,weight)-_start_f).round()*ART_SCALE+_start_f*ART_SCALE
-	_partner_sprite.position = (_start_p.lerp(mid+goal*0.5,weight)-_start_p).round()*ART_SCALE+_start_p*ART_SCALE
-	_freya_sprite.texture = _art.get_frame_texture(_track,k)
-	_partner_sprite.frame = k
+	if _model != null:
+		var center := to_global(mid * ART_SCALE)
+		_freya_sprite.global_position = to_global(_start_f * ART_SCALE).lerp(center - _native_goal * 0.5, weight).round()
+		_partner_sprite.global_position = to_global(_start_p * ART_SCALE).lerp(center + _native_goal * 0.5, weight).round()
+		_freya_sprite.texture = _paired_frames[k]
+		_partner_sprite.frame_coords = Vector2i(OPPOSITE[_facing], BLINKS[k])
+	else:
+		_freya_sprite.position = (_start_f.lerp(mid-_contact*0.5,weight)-_start_f).round()*ART_SCALE+_start_f*ART_SCALE
+		_partner_sprite.position = (_start_p.lerp(mid+_contact*0.5,weight)-_start_p).round()*ART_SCALE+_start_p*ART_SCALE
+		_freya_sprite.texture = _art.get_frame_texture(_track,k)
+		_partner_sprite.frame = k
 	_heart_sprite.visible = k in [4,5]
 	_heart_sprite.position = Vector2((_freya_sprite.position.x+_partner_sprite.position.x)*0.5,
 		minf(_freya_sprite.position.y,_partner_sprite.position.y) - (44 + int(k == 5)*2)*ART_SCALE).snapped(Vector2.ONE*ART_SCALE)
@@ -132,6 +169,8 @@ func _restore() -> void:
 	if is_instance_valid(_freya):
 		_freya.set("in_scene",_was_in_scene)
 		_freya.visible = _freya_visible
+		if is_instance_valid(_model):
+			_model.present()
 
 func finish() -> void:
 	if _playing:

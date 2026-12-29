@@ -274,7 +274,7 @@ func _advance_walk(distance: float) -> int:
 	_walk_distance = fmod(_walk_distance + distance, WalkCycle.STRIDE)
 	var phase := WalkCycle.phase(_walk_distance)
 	var landed := phase != previous and phase in [0, 2]
-	if station_motion != null and not in_scene:
+	if station_motion != null:
 		landed = station_motion.advance(distance)
 	if landed and visible and area == world.current_area and world.has_method("resident_footfall"):
 		world.resident_footfall(position)
@@ -463,8 +463,8 @@ func _sync_thing() -> void:
 # ---------------------------------------------------------------- heart-event scenes (scripts/cutscene.gd)
 # A scene takes a resident over: they leave their schedule, stand, walk and pose where the scene says, and
 # main.gd puts everyone back where their day says once it ends (_snap_residents).
-# Poses: "talk", "laugh", "sad", "jump", "gift", "bench", "wave" are rows of art/npc_<id>_event.png (the heart-
-# event sheet, art handoff 4b); anything else names a row of their action sheet ("hammer u", "rest d").
+# These names are also used by the base controller when a personal track
+# doesn't exist. StationMotion draws the selected cue on the current rig.
 const EVENT_ROWS := ["talk", "laugh", "sad", "jump", "gift", "bench", "wave"]
 
 var in_scene := false
@@ -473,6 +473,7 @@ var _scene_pose_tex: Texture2D = null
 var _scene_pose_row := -1
 var _scene_pose_rows := 1
 var _scene_time := 0.0
+var _scene_action := ""
 var _event_tex: Texture2D = null
 
 
@@ -480,14 +481,43 @@ func scene_begin() -> void:
 	_unsettle()
 	in_scene = true
 	_scene_path = []
-	_scene_pose_tex = null
+	_scene_stand(false)
 	_load_event_tex()
+	_refresh_scene_model()
 
 
 func scene_end() -> void:
 	in_scene = false
 	_scene_path = []
 	_scene_stand(false)
+	_refresh_scene_model()
+
+
+func _refresh_scene_model() -> void:
+	if station_motion != null:
+		station_motion.reset_walk()
+		station_motion.present()
+
+
+# Read the actual track selected by the resident, including aliases, changes
+# of direction and reapplying a held item at the end of a walk.
+func scene_action() -> String:
+	if "_scene_track" in self and get("_scene_track") != &"":
+		return str(get("_scene_track")).left(-2)
+	if "_freya_action" in self and get("_freya_action") != "":
+		return str(get("_freya_action"))
+	return _scene_action
+
+
+# Most residents have a single set of timings. Wardrobes provide the
+# current set through animation_frames() or Maren's artwork property.
+func scene_timings() -> SpriteFrames:
+	if has_method("animation_frames"):
+		return call("animation_frames")
+	if "artwork" in self:
+		return get("artwork")
+	var clips: Dictionary = get_script().get_script_constant_map()
+	return clips.get("ARTWORK", clips.get("Artwork"))
 
 
 # Put them on a tile of the area the player is in, facing 0 down, 1 up, 2 left, 3 right.
@@ -500,6 +530,7 @@ func scene_place(area_name: String, t: Vector2i, dir: int) -> void:
 	_scene_stand()
 	visible = area == world.current_area
 	_sync_thing()
+	_refresh_scene_model()
 
 
 func scene_face(dir: int) -> void:
@@ -576,6 +607,7 @@ func scene_pose(pose: String) -> bool:
 		rows = 1
 	if tex == null or row < 0 or row >= rows:
 		return false
+	_scene_action = "bluebark" if pose == "gift bluebark" else pose_name
 	if not _seat_here().is_empty():
 		# on a seat: the pose is played sitting (an action pose turned to face the way the seat does; the heart-
 		# event sheets are drawn facing the camera, so they only sit in a seat that faces it too)
@@ -613,6 +645,8 @@ func scene_tick(delta: float) -> void:
 func _scene_stand(sit_ok: bool = true) -> void:
 	_sit_up()
 	_scene_pose_tex = null
+	_scene_action = ""
+	_scene_time = 0.0
 	flip_h = false
 	self_modulate.a = 1.0
 	if activity_pose != null: activity_pose.visible = false

@@ -9,6 +9,29 @@ const BridgeScript = preload("res://scripts/datapad_bridge.gd")
 const MailData = preload("res://scripts/mail_data.gd")
 
 
+# Sample after the controller and story director. A one-frame sheet swap
+# during a walk, fade, pose or reply is just as visible as a permanent one.
+class CastCheck extends Node:
+	var director
+	var samples := 0
+
+	func _process(_delta: float) -> void:
+		if not director.running:
+			return
+		for actor in director._actors.values():
+			if not actor.visible:
+				continue
+			var m = actor.station_motion
+			var label: String = director.event_id + " / " + actor.who
+			assert(m != null and m.visible and actor.self_modulate.a == 0.0, label + " switched models")
+			assert(m.texture.resource_path in ["res://art/station_motion/" + m.outfit + ".png", "res://art/scene_motion/" + m.outfit + ".png"], label + " wrong outfit")
+			assert(actor.activity_pose.self_modulate.a == 0.0 and (actor._sit_sprite == null or actor._sit_sprite.self_modulate.a == 0.0), label + " extra body")
+			assert(not m._conversation() or actor._conversation_sprite.self_modulate.a == 0.0, label + " extra speaking pose")
+			var cue: String = actor.scene_action()
+			assert(cue.is_empty() or not m.resolve_cue(cue).is_empty(), label + " missing " + cue)
+			samples += 1
+
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -18,6 +41,10 @@ func run() -> void:
 	var s = load("res://main.tscn").instantiate()
 	s.save_path = file
 	root.add_child(s)
+	var monitor := CastCheck.new()
+	monitor.director = s.cutscene
+	monitor.process_priority = 100
+	s.add_child(monitor)
 	await process_frame
 	if s.creator != null:
 		s.creator.open = false
@@ -169,6 +196,8 @@ func run() -> void:
 	await _click_through(s)
 	assert(not s.cutscene.running and s.events_seen.has("warden_found"))
 	assert(s.custodians_found.has("warden") and s.story_flags.get("ward_posts", false))
+	assert(monitor.samples > 0)
+	print("Checked ", monitor.samples, " visible cast frames through the story director.")
 	s.process_mode = Node.PROCESS_MODE_DISABLED
 	s.queue_free()
 	for i in 5:

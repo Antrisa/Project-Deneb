@@ -60,13 +60,17 @@ function seated(c,s){
  }
 }
 function torso(s,o={}){
- const {a,d,hip,back}=s,c=new Cell(a),frame=a.keys[d][0];
+ const {a,d,hip,back}=s,c=new Cell(a),frame=a.keys[d][o.stride??0];
  const dy=o.lift?-1:0,fold=hip-3;
  const sway=o.sway||0;
  for(const [n,r] of Object.entries(frame)){
   if(n===a.legName){
    if(o.sit)seated(c,s);
-   else c.source(r);
+   else if(o.spread)c.source(r,0,0,(x,y,col)=>{
+    const dx=(x<8?-1:1)*clamp(y-hip-1,0,o.spread);
+    c.dot(x+dx,y,col)
+   });
+   else c.source(o.legStep?a.keys[d][o.legStep][n]:r);
    continue
   }
   if(o.active&&(arms.test(n)||carried.test(n)))continue;

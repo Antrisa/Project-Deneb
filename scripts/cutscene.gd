@@ -1,7 +1,7 @@
 extends Node
 # Heart-event cutscenes (22 Nov 2026). Plays an event from scripts/heart_events.gd, Stardew-style:
-#   - residents step out of their schedules: placed, walked, turned, posed (their heart-event sheet,
-#     art/npc_<id>_event.png, or a row of their action sheet) and given emote bubbles;
+#   - residents leave their schedules for blocking, walks, poses and emotes.
+#     Each controller selects the cue. StationMotion draws it in the current outfit.
 #   - the player is walked and turned too;
 #   - lines go through the talk box with portraits; choices are listed in the box, under the question;
 #   - the screen fades and shakes; the scene sets flags, friendship, perks, keepsakes and your partner.
@@ -197,6 +197,7 @@ func play(id: String) -> void:
 			var r = _actor(str(c[0]))
 			if r != null:
 				r.scene_pose(str(c[4]))
+				_refresh_model(r)
 	board_box_top = str(event.get("box", "top")) != "bottom"
 	music_mode = str(event.get("music", ""))
 	amb_mode = str(event.get("ambient", ""))
@@ -333,6 +334,7 @@ func _step(s: Array) -> void:
 			var r = _actor(str(s[1]))
 			if r != null:
 				r.scene_pose(str(s[2]))
+				_refresh_model(r)
 		"kiss":
 			var partner_actor = _actor(str(s[1]))
 			if partner_actor != null:
@@ -399,6 +401,7 @@ func _step(s: Array) -> void:
 				world.player.visible = op == "show"
 			elif _actor(str(s[1])) != null:
 				_actor(str(s[1])).visible = op == "show"     # main.gd's _snap_residents shows them again afterwards
+				_refresh_model(_actor(str(s[1])))
 		"ship":
 			await _ship(str(s[1]), float(s[2]) if s.size() > 2 else 2.5)
 		"signal":
@@ -614,6 +617,15 @@ func _place(who: String, x: int, y: int, dir: String) -> void:
 		r.scene_place(world.current_area, _stand(Vector2i(x, y)), int(DIRS.get(dir, 0)))
 
 
+# Dialogue callbacks can set another pose after the normal process pass.
+# Resolve it immediately, before the next line, lantern pin or frame is read.
+func _refresh_model(r) -> void:
+	if "station_motion" in r and r.station_motion != null:
+		r.station_motion.present()
+		if r.station_motion.holding_lantern and _fx.has("paper_lanterns"):
+			_fx.paper_lanterns.follow_hands()
+
+
 func _face(who: String, toward: String) -> void:
 	var dir := -1
 	if DIRS.has(toward):
@@ -630,6 +642,7 @@ func _face(who: String, toward: String) -> void:
 		world.player.scene_face(dir)
 	elif _actor(who) != null:
 		_actor(who).scene_face(dir)
+		_refresh_model(_actor(who))
 
 
 func _start_walk(who: String, to: Vector2i) -> void:
@@ -649,6 +662,7 @@ func _start_walk(who: String, to: Vector2i) -> void:
 	var r = _actor(who)
 	if r != null:
 		r.scene_walk_to(to)
+		_refresh_model(r)
 		_walkers.append([who, r, []])
 
 

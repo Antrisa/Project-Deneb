@@ -4,9 +4,9 @@ const {idle,conversation,food}=require('./gestures.cjs');
 const {W}=require('./pixel.cjs');
 // At a bend where four dark edges meet, finish the outline. This only
 // joins one-pixel seams, leaving the open space inside elbows intact.
-function seams(c){
+function seams(c,start=13){
  const a=c.rgba;
- for(let y=13;y<37;y++)for(let x=1;x<W-1;x++){
+ for(let y=start;y<37;y++)for(let x=1;x<W-1;x++){
   const i=y*W+x;
   if(!a[i]&&a[i-1]&&a[i+1]&&a[i-W]&&a[i+W])a[i]=c.pal.k
  }

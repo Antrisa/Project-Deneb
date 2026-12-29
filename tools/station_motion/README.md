@@ -1,4 +1,4 @@
-# Daily resident animation
+# Resident animation
 
 The walking cast uses 16 × 32 pixel designs. Each 24 × 40 cell has a transparent four-pixel margin on all sides so a reaching hand, raised tool or swinging boot can cross the original design boundary. The renderer draws one texture pixel per world pixel. It uses each controller’s current walk texture to choose the corresponding character or outfit.
 
@@ -12,7 +12,9 @@ People share one base face. Seen from the front it is eight pixels wide on colum
 - `body.cjs` contains seat registrations, breathing, eyelids, sleeves and grip placement.
 - `gestures.cjs` handles resting gestures, waving, conversations and meals.
 - `work.cjs`, `shifts.cjs` and `props.cjs` draw actions and tools.
-- `motions.cjs` lists activities, aliases for existing controller clips, and the duration of each pose in milliseconds.
+- `motions.cjs` lists daily activities, aliases for existing controller clips, and the duration of each pose in milliseconds.
+- `scene_catalog.cjs` assigns each story gesture and carried object to the appropriate residents. `scene_poses.cjs` poses their regular rigs. The extra props are in `scene_props.cjs`. Reuse a daily activity by its name when the pose already exists.
+- `scene_bake.cjs` packs the extra poses, carrying cycles and paper lantern hand positions. The story sheet loads when the resident first needs it.
 - `scripts/station_motion.gd` handles playback, clothing changes and the final approach to a work surface. `WORK_OFFSETS` registers poses behind existing counters and awnings. The schedule, collision tile and sort pivot stay with the resident.
 
 ## Rebuilding and checking
@@ -22,14 +24,19 @@ Run these commands from the project root with Node.js 18 or later. The generator
 ```sh
 node tools/station_motion/qc.cjs
 node tools/station_motion/motion-check.cjs
+node tools/station_motion/scene-check.cjs
 node tools/station_motion/bake.cjs
 godot --headless --import
 godot --headless --script res://tests/station_motion_test.gd
+godot --headless --script res://tests/scene_motion_test.gd
+godot --headless --script res://tests/resident_roster_integration.gd
+godot --headless --script res://tests/paper_lanterns_test.gd
+godot --headless --fixed-fps 30 --script res://tests/heart_events_test.gd
 godot --headless --script res://tests/station_traffic_test.gd
 godot --headless --script res://tests/resident_routes_test.gd
 ```
 
-The bake writes 60 PNG sheets under `art/station_motion/` and the generated lookup table `scripts/station_motion_data.gd`. To compare a candidate against the current game, pass an output directory and an optional manifest path as arguments to `bake.cjs`. Direct edits to the baked PNGs or lookup table will be replaced on the next bake.
+The bake writes 60 daily sheets under `art/station_motion/`, 50 story sheets under `art/scene_motion/` and the generated lookup table `scripts/station_motion_data.gd`. To compare a candidate against the current game, pass an output directory and an optional manifest path as arguments to `bake.cjs`. Direct edits to the baked PNGs or lookup table will be replaced on the next bake.
 
 ## Atlas layout
 
@@ -41,4 +48,10 @@ At a shared exit, residents finish their previous activity until they can walk t
 
 For other actions the row is `first + 2 × action_index + seated`. The column is `6 × direction + pose`. The standing foot reference is (12, 36). A seated drawing registers (12, 4 + hip) against the actual chair slot. Breathing and blinking reuse the six idle poses in a timed sequence.
 
-The regular daily drawing hands control back for scripted scenes, sleeping, festival choreography, dedicated reactions and special events. The separate hologram and the player keep their own art.
+## Scenes and conversations
+
+The same renderer stays visible during dialogue, scripted walks, special gestures, sleep and festivals. The game still uses each resident’s scene controller for timing, outfits, routes and seats. A scripted speaker keeps the director’s facing. A standing resident in a normal chat turns to the player. A seated speaker keeps the seat’s facing.
+
+`SCENES[outfit].poses` stores the standing row for each cue. The following row is seated. Both use the same six columns per facing as the daily activities. Each entry in `walking` uses four columns per facing on a single row. A walk with a prop uses the same distance counter as an empty-handed walk. If a pose plays once, the controller’s duration determines how long to perform it.
+
+The paired scene uses the current outfit and the player’s own native sheet. Both actors return to their original coordinates when the visual approach ends. The family lanterns read their grip coordinates from the current pose until release. Portraits, S.A.R.A.’s hologram and the illustrated story panels remain separate.

@@ -36,6 +36,11 @@ var _air_time := 0.0
 
 func hold(people: Array) -> void:
 	bearers = people
+	process_priority = 55 # Read the finished pose, including its breathing offset.
+	for person in bearers:
+		if "station_motion" in person and person.station_motion != null:
+			person.station_motion.holding_lantern = true
+			person.station_motion.present()
 	z_index = 40
 	var lit_paper := CanvasItemMaterial.new()
 	lit_paper.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -56,6 +61,8 @@ func hold(people: Array) -> void:
 
 func _hand(i: int) -> Vector2:
 	var person = bearers[i]
+	if "station_motion" in person and person.station_motion != null and person.station_motion.action.begins_with("lantern"):
+		return _snap(to_local(person.station_motion.lantern_hand()))
 	var body: Rect2 = person.get_rect()
 	var path: String = person.texture.resource_path
 	var frame: Vector2i = person.frame_coords
@@ -96,8 +103,25 @@ func release(glass: Vector2) -> void:
 			add_child(reflection)
 			_reflections.append(reflection)
 		released = true
+		_free_hands()
 	if not settled:
 		await reached_glass
+
+
+func follow_hands() -> void:
+	if not released:
+		for i in lights.size():
+			lights[i].position = _hand(i)
+
+
+func _free_hands() -> void:
+	for person in bearers:
+		if is_instance_valid(person) and "station_motion" in person and is_instance_valid(person.station_motion):
+			person.station_motion.holding_lantern = false
+
+
+func _exit_tree() -> void:
+	_free_hands()
 
 
 func _process(delta: float) -> void:

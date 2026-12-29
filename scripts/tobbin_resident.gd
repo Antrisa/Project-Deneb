@@ -348,6 +348,8 @@ func present_dialogue_gesture(action: String) -> void:
 	_conversation_base.add_child(_conversation_sprite)
 	_conversation_sprite.texture = drawing_at(track, 0.0)
 	_conversation_time = 0.0
+	if station_motion != null:
+		station_motion.present()
 	set_process(true)
 
 func _process(delta: float) -> void:

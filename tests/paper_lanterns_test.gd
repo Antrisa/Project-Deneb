@@ -62,7 +62,7 @@ func touching(person: Sprite2D, lamp: Sprite2D) -> bool:
 					if not Rect2i(Vector2i.ZERO,cell).has_point(q): continue
 					if person.flip_h: q.x = cell.x-1-q.x
 					if person.flip_v: q.y = cell.y-1-q.y
-					q += person.frame_coords*cell
+					q += Vector2i(person.region_rect.position) if person.region_enabled else person.frame_coords*cell
 					if src.get_pixelv(q).a > 0.5: return true
 	return false
 
@@ -87,10 +87,12 @@ func held(s, lamps) -> void:
 		verify(lamps.bearers[i]==person and lamp.texture.resource_path==SHEET and lamp.get_rect().size==Vector2(8,12), "The right resident holds the native 8 by 12 sprite.")
 		verify(lamp.scale.is_equal_approx(Vector2.ONE*s.ART) and lamp.texture_filter==CanvasItem.TEXTURE_FILTER_NEAREST, "Lanterns use the station pixel grid.")
 		verify(lamp.material.light_mode==CanvasItemMaterial.LIGHT_MODE_UNSHADED, "Lit paper keeps its warm core under the evening tint.")
-		var signature: String = "%s:%s:%s" % [person.who,person.texture.resource_path,person.frame_coords]
+		var motion = person.station_motion
+		verify(motion.visible and motion.action.begins_with("lantern") and person.self_modulate.a == 0, "%s holds the lantern in the current outfit (%s, visible %s, underlying opacity %.1f)." % [person.who, motion.action, motion.visible, person.self_modulate.a])
+		var signature: String = "%s:%s:%s" % [person.who,motion.texture.resource_path,motion.region_rect.position]
 		if not known_hands.has(signature):
 			known_hands[signature] = true
-			verify(touching(person,lamp), "The lower seam meets a hand for " + signature)
+			verify(touching(motion,lamp), "The lower seam meets a hand for " + signature)
 
 
 func play_choice(s, pick: int) -> void:

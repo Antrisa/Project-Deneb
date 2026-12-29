@@ -31,9 +31,9 @@ func check(ok: bool, message: String) -> void:
 
 
 func image_at(m) -> Image:
-	if not images.has(m.outfit):
-		images[m.outfit] = m.texture.get_image()
-	return images[m.outfit]
+	if not images.has(m.texture):
+		images[m.texture] = m.texture.get_image()
+	return images[m.texture]
 
 
 func check_pose(r) -> void:
@@ -53,6 +53,12 @@ func check_pose(r) -> void:
 		var work_offset: Vector2 = m.WORK_OFFSETS.get([r.who, r.area, r.tile], Vector2.ZERO)
 		check(work_offset.abs().x <= 6.0 and work_offset.abs().y <= 8.0, r.who + " offset beyond tile")
 		origin += work_offset
+	if m.action in ["sleep", "bedroll_watch"]:
+		var slot = station.bed_slot(r.area, r.tile, Data.SCENES[m.outfit].eye, 1.0)
+		if slot != null:
+			origin = slot.round()
+	if m.action in ["dance", "jumping_jacks"]:
+		origin.y -= [0, 1, 2, 1, 0, 0][m.key]
 	if m.seated:
 		origin = r._sit_seat.hip.round()
 		pivot.y = int(info.hip) + Data.PAD
@@ -89,8 +95,8 @@ func daily(r, entries: Array) -> void:
 			m.present()
 			var clip: String = m._daily_clip() if not special else ""
 			if special or clip in ["sleep", "bedroll_watch"]:
-				check(not m.visible, r.who + " cue covered")
-				break
+				var expected: String = "sleep" if r._act == "sleep" else "dance" if r._act_row == r.DANCE_ROW else "jumping_jacks" if r._act_row == r.JUMP_ROW else clip
+				check(m.visible and m.action == expected, r.who + " missing " + expected + " during " + m.action)
 			check_pose(r)
 			if not clip.is_empty() and not clip.begins_with("npc_"):
 				clips[clip] = m.action
@@ -263,12 +269,13 @@ func walk_route(r, place: String) -> void:
 	station.dialogue.active = false
 	station.speaking_face = ""
 	m.present()
-	r.in_scene = true
-	m.present()
-	check(not m.visible and r.self_modulate.a > 0, r.who + " scene handover")
-	r.in_scene = false
-	m.present()
-	check(m.visible, r.who + " scene return")
+	var before: String = m.outfit
+	r.scene_begin()
+	r.scene_place(place, r.tile, 0)
+	check(m.visible and r.self_modulate.a == 0 and m.outfit == before, r.who + " scene handover")
+	check_pose(r)
+	r.scene_end()
+	check(m.visible and m.outfit == before and r.self_modulate.a == 0, r.who + " scene return")
 	actor_ids[r.who] = true
 	r.visible = false
 	m.release()

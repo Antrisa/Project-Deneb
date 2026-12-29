@@ -56,7 +56,10 @@ func test_partner(world, director, resident, player) -> void:
 		check(pair._facing == i and pair._art == resource, who + " uses personal art and the requested facing")
 		check(resource.get_frame_count(track) == 8, who + " uses eight kiss drawings")
 		pair.show_time(pair._key_starts[4] + 0.10)
-		check(pair._freya_sprite.texture == resource.get_frame_texture(track, 4) and pair._partner_sprite.frame == 4 and pair._heart_sprite.visible, who + " and player make contact")
+		var frame: AtlasTexture = pair._freya_sprite.texture
+		var expected: AtlasTexture = resident.station_motion.paired_frame(i, 4)
+		check(frame.atlas == expected.atlas and frame.region == expected.region and frame.atlas.resource_path.begins_with("res://art/scene_motion/"), who + " uses the current outfit")
+		check(pair._partner_sprite.texture == pair.Pilot.walk_texture(player.front_sheet()) and pair._partner_sprite.frame_coords == Vector2i(pair.OPPOSITE[i], pair.Pilot.Art.BLINK) and pair._heart_sprite.visible, who + " and player make contact")
 		pair.finish()
 		check(player.position == player_origin and resident.position == resident_origin and player.visible and resident.visible, who + " restores both actors")
 	world.spouse = ""
