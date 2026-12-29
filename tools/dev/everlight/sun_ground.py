@@ -6,13 +6,14 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 import render as R
+from meadow import wash, ramp
 from plan_kit import CODE
 
 T = 24
 GLAZED = None                 # the glass of the last paint(): no tufts on it
 STRAW_D, STRAW_L = np.array((128, 100, 48)), np.array((224, 192, 112))
 EARTH_D, EARTH_L = np.array((112, 70, 44)), np.array((200, 140, 88))
-GLASS_D, GLASS_L = np.array((150, 172, 176)), np.array((244, 250, 244))
+GLASS_D, GLASS_L = np.array((97, 149, 158)), np.array((228, 255, 249))
 
 
 def _at_art(code, kinds, shape):
@@ -42,7 +43,11 @@ def paint(canvas, cls, code, seed=913):
     big = R.rng_noise((H, W), 40, seed + 1).astype(np.float32)
     k = soft * 1.4 + (big - 0.5) * 0.5
     straw = k > 0.25 + noise * 0.25
-    baked = k > 1.3 + noise * 0.25
+    # Use the same planting mask, but let streaks of sun-baked pigment
+    # run with the wind. The old 3x3 stipple covered the whole desert.
+    wind = wash((H,W), 14, seed+78, 2.1)
+    grit = wash((H,W), 3, seed+90, 1.7)
+    baked = k + .33*wind + .08*grit > 1.36
     glazed = gsoft + (big - 0.5) * 0.3 > 0.5 + noise * 0.2
     grassy = np.isin(cls, (1, 2, 3, 4, 5))
     lum = a.mean(axis=2)
@@ -55,8 +60,25 @@ def paint(canvas, cls, code, seed=913):
     fringe = (cls == 6) & straw & (a[..., 1] > a[..., 0])
     col = STRAW_D * (1 - t) + STRAW_L * t
     a[fringe] = col[fringe]
-    cracks = grassy & baked & ~glazed & (R.rng_noise((H, W), 6, seed + 2) > 0.78) & (noise > 0.6)
-    a[cracks] *= 0.72
+    sand = grassy & baked & ~glazed
+    if sand.any():
+        sandstones = ramp('794234 8f5037 a35e40 b27245 c2834b d69652 e4ac64 f0bc70')
+        height = 3.9 + 2.85*wind + grit*1.12 + 2.1*(big-.5)
+        height -= np.maximum(0,1.2-nd.distance_transform_cdt(sand,'chessboard')*.14)
+        y,x = np.nonzero(sand)
+        colours = sandstones[height[y,x].clip(0,7).astype(int)]
+        a[y,x] = colours*.8 + a[y,x]*.2
+        # A broken highlight on the high edge of a ripple. Keep the
+        # sheltered flats quiet and leave the road its own yellow ochre.
+        wave = wash((H,W),44,seed+92,1.6)[y,x]
+        bend = (y + (x//12) + (wave*24).astype(int)) % 13
+        ridge = (wave>.06) & (wind[y,x]>.04) & (grit[y,x]>-.27)
+        for line,delta in ((0, (19,17,12)), (1, (-12,-11,-8))):
+            i = ridge & (bend==line)
+            a[y[i],x[i]] += delta
+        y,x = R.marks(sand.shape,21,seed+45)
+        R.stamp(a,sand,y,x,[(0,0),(0,1),(0,2),(-1,1)],sandstones[2])
+        R.stamp(a,sand,y,x,[(-1,0),(-1,1)],sandstones[6])
     # the glass: long straight fractures (0 and 45 degrees) and glints
     gm = grassy & glazed
     if gm.any():
@@ -74,8 +96,10 @@ def paint(canvas, cls, code, seed=913):
         yy, xx = np.mgrid[0:H, 0:W]
         sheen = gm & (((yy + xx) // 5) % 23 == 0) & (R.rng_noise((H, W), 30, seed + 4) > 0.55)
         a[sheen] = np.minimum(a[sheen] * 1.07 + 10, 255)                              # long 45-degree sheens
-        glint = gm & (rnd.random((H, W)) > 0.9965)
-        a[glint] = (255, 255, 248)
+        glint = gm & (rnd.random((H, W)) > 0.9992)
+        gy,gx = np.nonzero(glint)
+        R.stamp(a,gm,gy,gx,[(0,0),(0,1)],(250,255,250))
+        R.stamp(a,gm,gy[::7],gx[::7],[(-2,0),(-1,0),(1,0),(2,0),(0,-1)],(245,255,255))
     # The plan's rock edges move during the ground pass. Dye the
     # actual outcrops, including the thin tongues between tile centres.
     plateau = _at_art(code, ('sunrock',), (H, W))

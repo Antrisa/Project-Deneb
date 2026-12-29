@@ -6,8 +6,10 @@ from scipy import ndimage as nd
 from meadow import wash
 
 T = 24
-STONE = ('#845144', '#995f48', '#af7751', '#c59262', '#d5a470',
-         '#e2b77e', '#efc98e', '#f5dda5', '#ffe8b9')
+STONE = ('#75433f', '#905745', '#a97755', '#b88767', '#cb9e74',
+         '#dcb77d', '#efc98e', '#f5dda5', '#ffe8b9')
+LIME = ('#695047', '#8b664e', '#a57858', '#b78b6a', '#c4a27b',
+        '#d6b68a', '#ebcd98', '#f7d994', '#ffebbf')
 
 
 def flags(w, h, seed):
@@ -16,26 +18,30 @@ def flags(w, h, seed):
     bed = Image.new('RGB',(w,h), STONE[2])
     d = ImageDraw.Draw(bed)
     y = -3
+    course = 0
     while y < h:
+        course += 1
         x = -rng.randrange(12, 34)
-        height = rng.choice([9,10,11,11,12,13])
+        tie = course%5==2
+        height = 8 if tie else rng.choice([12,13,14,15,17])
         while x < w:
-            width = rng.randint(12, 24)
+            width = rng.randint(23,37) if tie else rng.randint(15,29)
+            stone = LIME if tie or rng.random()<.27 else STONE
             x1, y1 = x + width - 2, y + height - 2
-            level = rng.choice((3,4,4,4,4,5,5))
+            level = rng.choice((3,4,4,5)) if tie else rng.choice((3,4,4,4,5,5,5))
             cut = rng.randint(1, 2)
             d.polygon([(x+cut,y),(x1-1,y),(x1,y+1),(x1,y1-1),(x1-1,y1),
-                       (x+1,y1),(x,y1-1),(x,y+cut)], fill=STONE[level])
-            d.line((x+cut, y, x1-1, y), fill=STONE[level+1])
-            d.line((x+1,y1,x1-1,y1), fill=STONE[level-1])
-            d.line((x, y+cut, x, y1-1), fill=STONE[level+1])
-            d.line((x+2,y+1,x+width//2,y+1), fill=STONE[level+1])
+                       (x+1,y1),(x,y1-1),(x,y+cut)], fill=stone[level])
+            d.line((x+cut, y, x1-1, y), fill=stone[level+1])
+            d.line((x+1,y1,x1-1,y1), fill=stone[level-1])
+            d.line((x, y+cut, x, y1-1), fill=stone[level+1])
+            d.line((x+2,y+1,x+width//2,y+1), fill=stone[level+1])
             if rng.random() < .15:
-                d.line((x1-4,y,x1,y+3),fill=STONE[level-1])
-                d.line((x1-5,y,x1-4,y),fill=STONE[level-2])
+                d.line((x1-4,y,x1,y+3),fill=stone[level-1])
+                d.line((x1-5,y,x1-4,y),fill=stone[level-2])
             for _ in range(rng.randint(1,3)):
                 px,py = rng.randint(x+2,x1-4),rng.randint(y+2,y1-2)
-                d.line((px,py,px+rng.randint(0,2),py),fill=STONE[level+rng.choice((-1,1))])
+                d.line((px,py,px+rng.randint(0,2),py),fill=stone[level+rng.choice((-1,1))])
             x += width
         y += height
     return np.array(bed)

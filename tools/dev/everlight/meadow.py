@@ -27,6 +27,32 @@ def wash(shape, size, seed, stretch=1.0):
     return nd.zoom(cells, (size, zw), order=1)[:h, :w] - .5
 
 
+def trail_wear(paint, seed):
+    """Ease the bends in the draft trail before painting turf and gravel.
+
+    This array is only used for pigment. Even here, the middle ten pixels
+    of each tile and all bridge ends, steps, cliffs and streams stay put.
+    """
+    road = paint == 6
+    turf = (paint >= 1) & (paint <= 5)
+    if not road.any() or not turf.any():
+        return
+    reach = nd.distance_transform_cdt(~road,'chessboard')
+    bank = nd.distance_transform_cdt(~turf,'chessboard')
+    y,x = np.nonzero((turf & (reach<=7)) | (road & (bank<=7)))
+    edge = (abs(y % 24 - 11.5)>4.5) | (abs(x % 24 - 11.5)>4.5)
+    y,x = y[edge],x[edge]
+    # Smooth only the wide bends. The width of a narrow footpath at a
+    # stair or a bridge end shouldn't depend on what lies beyond it.
+    soft = nd.uniform_filter(road.astype(np.float32),21)
+    curve = nd.uniform_filter(soft,13)[y,x]
+    dry = wash(road.shape,27,seed+812)[y,x]
+    gravel = wash(road.shape,8,seed+813)[y,x]
+    mix = .55*(curve-.5) + .024*(bank[y,x]-reach[y,x]) + .32*dry + .12*gravel
+    mix += .065*(road[y,x] & (curve<.32))
+    paint[y,x] = np.where(mix>0,6,np.where(road[y,x],1,paint[y,x]))
+
+
 def paint(img, cls, seed, night):
     grass = cls == 11 if night else np.isin(cls, (1, 2, 3, 4, 5))
     path = cls == 6
@@ -51,7 +77,7 @@ def paint(img, cls, seed, night):
     level = np.clip(colour + (4.55 if night else 5.92), 1, 7).astype(np.int8)
     img[grass] = foliage[level[grass]]
     # Small groups of leaves breaking up the patches, sparer in bright areas.
-    ys, xs = marks(cls.shape, 7, seed + 7)
+    ys, xs = marks(cls.shape, 8, seed + 7)
     dense = wash(cls.shape, 23, seed + 13)[ys, xs] > -.11
     sel = grass[ys, xs] & (dense | (np.arange(len(ys)) % 3 == 0))
     ys, xs = ys[sel], xs[sel]
@@ -111,7 +137,8 @@ def trail_edges(img, cls, seed, night):
     swell = wash(cls.shape, 7, seed + 389)[y, x]
     grain = wash(cls.shape, 2, seed + 877)[y, x]
     width = (around[y, x] - inside[y, x]) + swell * 5 + grain * 3
-    level = rng.integers(0, 3, len(x))
+    # Small groups of grit leave a quieter silhouette than single-pixel noise.
+    level = np.clip(1.52 + grain*2.2 + swell + rng.uniform(-.42,.42,len(x)),0,2).astype(int)
     rough = (width >= -0.4) & (width < 3.3)
     turf = (width < -0.4) & (width >= -3.7)
     img[y[turf], x[turf]] = vegetation[(3 + level[turf] - (width[turf] * .36).astype(int)).clip(1, 7)]
@@ -122,7 +149,7 @@ def trail_edges(img, cls, seed, night):
     exposed = (width < -3.7) & (inside[y, x] < 3)
     img[y[exposed], x[exposed]] = vegetation[4 + level[exposed]]
     # A few small tufts travel over the edge, with loose pebbles below.
-    keep = (np.abs(width) < 1.4) & (rng.random(len(x)) < .095)
+    keep = (np.abs(width) < 1.4) & (rng.random(len(x)) < .068)
     y, x = y[keep], x[keep]
     both = grass | path
     stamp(img, both, y, x, [(0,-1),(0,0),(0,1),(0,2),(-1,0),(-1,1),(-2,2)], vegetation[2])
@@ -131,3 +158,54 @@ def trail_edges(img, cls, seed, night):
     stamp(img, both, y[1::3], x[1::3], [(-4,-2),(-4,2),(-2,0)], vegetation[8])
     stamp(img, path, y[::2], x[::2], [(3,2),(3,3),(4,5)], earth[1])
     stamp(img, path, y[::2], x[::2], [(2,2),(3,5)], road[6])
+
+
+def flower_hill(canvas, cls, clear, seed):
+    """Sloping ribbons of buttercups, campion and asters on Flower Hill.
+
+    The canopy casts its shadows later. Keep the petals in tight groups,
+    with a handful of smaller buds just outside the band of open flowers.
+    """
+    from PIL import Image
+    flowers = [
+        ('...h.h.', '..hlhl.', '..mmmc.', '...cs..', '.v.s.v.', '..rsv..', '...rr..'),
+        ('...hl..', '.lhhlh.', '.lhchl.', '..mml..', '...s..v', '.v.svr.', '..vrx..', '..xx...'),
+        ('..hl...', '.lccm..', '..ms...', '.v.sv..', '..rx...'),
+    ]
+    colours = [
+        ('fff7af', 'ffdc64', 'e4843e', 'b34f40'),
+        ('fff5c0', 'ffac8c', 'e86470', 'b93e61'),
+        ('fffbeb', 'fff0cf', 'dbb9aa', 'f2a53e'),
+        ('ffe4ef', 'e0aeec', 'aa69ce', 'ffd374'),
+    ]
+    buds = []
+    for ramp4 in colours:
+        ink = dict(zip('hlmcsrvx', ramp(' '.join(ramp4)+' 3e7644 4a823b a8cd57 396539')))
+        buds.append([np.array([(y-len(f)+1, x-3, *ink[c]) for y,row in enumerate(f)
+                               for x,c in enumerate(row) if c != '.']) for f in flowers])
+
+    # Feather into the open scene on the hill. Only knee-high plants
+    # need the full rectangular clearance around Wren and the companions.
+    centre = nd.distance_transform_cdt(clear,'taxicab')
+    margin = wash(cls.shape, 22, seed+28, 1.6)
+    meadow = (cls == 5) & (centre < 25+margin*32)
+    safe = nd.binary_erosion(meadow, structure=np.ones((9, 9), bool))
+    y, x = marks(cls.shape, 8, seed)
+    take = safe[y,x] & safe[y-3,x]
+    y, x = y[take], x[take]
+    field = wash(cls.shape, 38, seed+1, 1.7) + .55*wash(cls.shape, 13, seed+2, 1.4)
+    patches = wash(cls.shape, 71, seed+3, 1.5)
+    art = np.array(canvas)
+    rng = np.random.default_rng(seed+4)
+    last = np.zeros(cls.shape, bool)
+    for py,px in zip(y,x):
+        a = field[py,px]
+        if last[py,px] or rng.random() > np.clip(.43+a*1.75, .024, .94):
+            continue
+        dry = patches[py,px] + rng.uniform(-.032,.032)
+        kind = int(dry>-.14) + int(dry>0) + int(dry>.15)
+        idx = rng.integers(0,2) if a>0 and rng.random()<.68 else 2
+        dy,dx,r,g,b = buds[kind][idx].T
+        art[py+dy,px+dx,:3] = np.stack((r,g,b),axis=-1)
+        last[py-5:py+6,px-5:px+6] = True
+    canvas.paste(Image.fromarray(art))

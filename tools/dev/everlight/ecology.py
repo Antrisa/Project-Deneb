@@ -94,7 +94,13 @@ def grove(layer, cls, key, seed, clear, *, dry=None, glass=None, avoid=(), night
         flower = 'chime' if night else rng.choice(('bells','fern','daisies'))
         for _ in range(rng.randint(0,2)):
             dx = rng.choice([-1,1])*(width*12+rng.randrange(2,11))
-            layer.add(flip(sprite(flower), rng), fx+dx, fy+rng.randint(-7,4), shadow=False)
+            # Always consume both rolls so a rejected sprig cannot move the
+            # next solid tree or change the sector's collision plan.
+            spr = flip(sprite(flower), rng)
+            px,py = fx+dx, fy+rng.randint(-7,4)
+            if (5 <= px < cls.shape[1]-5 and 2 <= py < cls.shape[0] and
+                    np.isin(cls[py-2:py+1,px-5:px+6], (11,) if night else GROUND).all()):
+                layer.add(spr, px, py, shadow=False)
     print(key, planted, 'tiles of standing scenery')
 
 

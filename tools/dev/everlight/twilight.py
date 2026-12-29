@@ -112,9 +112,23 @@ def chasms(layer, canvas, cls, clear, seed, lights):
             pixels[y-1:y+2,x,:3] = c
             pixels[y,x-1:x+2,:3] = c
             pixels[y,x,:3] = (135,174,189)
+    # Thin shelves of blue schist along the near side. The far bank is
+    # already faced with masonry, and the bridge and causeway are intact.
+    ripple = wash(mask.shape, 8, seed+31, 1.8) + .44*wash(mask.shape, 3, seed+52)
+    rim = mask & ~wall
+    width = (3.8 + 6*ripple).clip(1,7).astype(int)
+    pixels[rim & (depth<=width+2),:3] = (14,19,43)
+    pixels[rim & (depth<=width),:3] = (30,39,75)
+    pixels[rim & (depth<=width-2),:3] = (42,60,100)
+    pixels[rim & (depth==1),:3] = (57,77,121)
+    pixels[rim & (depth==1) & (ripple>.12),:3] = (76,126,148)
+    pixels[rim & (depth==2) & (ripple>.4),:3] = (93,163,172)
     canvas.paste(Image.fromarray(pixels))
     # Grow the little blue mushrooms in uneven groups on the rock lip.
-    margin = ~clear & np.isin(cls,(11,12)) & nd.binary_dilation(mask,iterations=6)
+    # Only the lower bank and the grass behind the cut stone support roots.
+    # Allow a small canopy to overhang, never the base of a whole clump.
+    footing = nd.binary_erosion((cls==11) & ~clear, structure=np.ones((5,11),bool))
+    margin = footing & nd.binary_dilation(mask,iterations=14)
     ys,xs = np.nonzero(margin)
     pts = list(range(0,len(xs),6))
     rng.shuffle(pts)
@@ -126,13 +140,14 @@ def chasms(layer, canvas, cls, clear, seed, lights):
             continue
         used.update((a+dx,b+dy) for dx in (-1,0,1) for dy in (-1,0,1))
         color = rng.choice(((61,190,183),(70,130,240),(132,71,217)))
-        lights.append((x,y-6,27,color,.25))
-        for _ in range(rng.randrange(3,7)):
-            px,py = x+rng.randrange(-14,15),y+rng.randrange(-5,6)
-            if 0<=py<len(cls) and 0<=px<cls.shape[1] and margin[py,px]:
+        lights.append((x,y-5,36,color,.39))
+        layer.add(ms.S.mushroom_glow(rng.random()),x,y,shadow=False)
+        for _ in range(rng.randrange(1,4)):
+            px,py = x+rng.choice((-1,1))*rng.randrange(6,17),y+rng.randrange(-5,6)
+            if 0<=py<len(cls) and 0<=px<cls.shape[1] and footing[py,px]:
                 layer.add(ms.S.mushroom_glow(rng.random()),px,py,shadow=False)
-        if rng.random()<.52:
-            layer.add(ecology.flip(sprite('chime'),rng),x,y+4,shadow=False)
+        if rng.random()<.38 and x>16 and footing[y,x-16]:
+            layer.add(ecology.flip(sprite('chime'),rng),x-16,y,shadow=False)
 
 
 def ward(layer, x, y, lights):
@@ -162,14 +177,15 @@ def stand(layer, cls, lights, tiles):
 
 def scatter(layer, canvas, cls, key, seed, clear, lights):
     ecology.forest(layer, cls, seed, night=True)
-    ms.props(layer, cls, seed, night=True, clear=clear)
+    verge = clear | nd.binary_dilation(cls==13, iterations=13)
+    ms.props(layer, cls, seed, night=True, clear=verge)
     import natural
-    natural.natural_props(layer, cls, seed, night=True, clear=clear)
+    natural.natural_props(layer, cls, seed, night=True, clear=verge)
     chasms(layer, canvas, cls, clear, seed, lights)
     ecology.grove(layer, cls, key, seed, clear, night=True)
-    ecology.shore(layer, cls, seed, clear, night=True)
-    banks(layer, cls, seed, clear)
-    ms.G2.place_tall_grass(layer,cls,seed+41,clear,night=True,density=.5)
+    ecology.shore(layer, cls, seed, verge, night=True)
+    banks(layer, cls, seed, verge)
+    ms.G2.place_tall_grass(layer,cls,seed+41,verge,night=True,density=.42)
 
 
 def worn(canvas, cls, seed):
@@ -225,7 +241,7 @@ def banks(layer, cls, seed, clear):
             px,py = x+rng.randrange(-18,19),y+rng.randrange(-10,11)
             if 0<px<cls.shape[1] and 0<py<cls.shape[0] and turf[py,px]:
                 art = sprite('chime') if j<2 else ms.S.mushroom_glow(rng.random())
-                layer.add(ecology.flip(art, rng),px,py+2,shadow=False)
+                layer.add(ecology.flip(art, rng),px,py,shadow=False)
 
 
 def broken_bridge(canvas, cls):

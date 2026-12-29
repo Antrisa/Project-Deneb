@@ -13,12 +13,8 @@ g, cls, canvas, clearm = base('upperlake', 21, stair_boxes=plan.stairs, bridge_b
                                           (47,30,54,38),(62,43,70,51),(39,55,45,61)], edit=_edit, layout=plan)
 canvas = NA.vary_ground(canvas, cls, 21, clear=clearm)
 ground_detail(canvas, cls, 21, clear=clearm)
-# Flower Hill: dense wildflowers
-fl = [S.flower(c) for c in ((236, 120, 120), (250, 214, 110), (244, 244, 250), (196, 140, 236), (250, 160, 90))]
-# clustered flower drifts: dense where a slow noise is high
-fm = (cls == 5) & (R.rng_noise(cls.shape, 40, 24) > 0.45)
-R.decals(canvas, np.where(fm, 5, 0).astype(np.uint8), [5], 1 / 36, fl, 22)
-R.decals(canvas, cls, [5], 1 / 128, fl, 25)
+import meadow
+meadow.flower_hill(canvas, cls, clearm, 22)
 L = R.Layer()
 ecology.forest(L, cls, 21)
 props(L, cls, 21, clear=clearm, grass=(1, 5))
@@ -46,8 +42,8 @@ ecology.grove(L, cls, 'upperlake', 21, clearm)
 ecology.shore(L, cls, 21, np.zeros_like(clearm))
 # Alternate the daisies and lilies on open parts of Flower Hill.
 rnd = random.Random(251)
-fy, fx = np.nonzero(cls==5)
-for i in rnd.sample(range(len(fy)), min(100,len(fy))):
+fy, fx = np.nonzero(nd.binary_erosion((cls==5) & ~clearm, iterations=9))
+for i in rnd.sample(range(len(fy)), min(52,len(fy))):
     name = rnd.choice(('bells','daisies','daisies','fern'))
     L.add(ecology.flip(sprite(name),rnd),int(fx[i]),int(fy[i]),shadow=False)
 G2.place_tall_grass(L, cls, 91, clearm)

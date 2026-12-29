@@ -66,6 +66,9 @@ def base(name, seed, night=False, stair_boxes=(), bridge_boxes=(), keep_clear=()
     wcls[deck] = 7
     if ground_sd4.HILL_AREA is not None:       # the hills are painted as meadow, then shaded (ground_sd4._hill)
         wcls[ground_sd4.HILL_AREA & ~ground_sd4.OUTCROPS] = 1
+    if not night:
+        import meadow
+        meadow.trail_wear(wcls,seed)
     img = R.paint_ground(wcls, seed, night)
     if night_path is not None:
         nm = night_path(cls)
@@ -167,7 +170,7 @@ def ground_detail(canvas, cls, seed, night=False, clear=None):
         R.decals(canvas, cls, [11], 1 / 2600, [S.tuft((90, 200, 190), (40, 90, 100))], seed + 1, clear)
     else:
         stamps = [S.tuft((150, 190, 88), (70, 116, 52)), S.tuft((128, 172, 76), (64, 108, 48))]
-        R.decals(canvas, cls, [1, 2, 3, 4, 5], 1 / 235, stamps, seed, clear)
+        R.decals(canvas, cls, [1, 2, 3, 4, 5], 1 / 390, stamps, seed, clear)
         fl = [S.flower(c) for c in ((236, 120, 120), (250, 220, 120), (240, 240, 250), (190, 140, 230))]
         R.decals(canvas, cls, [1, 2, 3, 4], 1 / 3200, fl, seed + 1, clear)
     # pebbles on paths

@@ -335,7 +335,9 @@ def pieces():
         px = sx + (5 if away else -5)
         L.add(lamp, px, sy)
         # Match the lantern centre on the timber bracket, not its post.
-        lights.append((px + (-6 if away else 6), sy - 34, 30, (255, 180, 82), .38))
+        flame_x = px + (-6 if away else 6)
+        lights.append((flame_x, sy-34, 30, (255,180,82), .38))
+        lights.append((flame_x, sy-1, 44, (255,152,60), .15))
 
 
 gardens()

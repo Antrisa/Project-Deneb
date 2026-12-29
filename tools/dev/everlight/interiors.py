@@ -55,6 +55,14 @@ def window_dusk(s, x, y, w=30, h=26, rnd=None):
         s.rect(x, y + yy, x + w - 1, y + yy, c)
     sx = x + w // 3
     s.rect(sx - 3, y + h - 7, sx + 3, y + h - 3, (255, 230, 160)); s.rect(sx - 2, y + h - 8, sx + 2, y + h - 2, (255, 230, 160))
+    # Thin clouds above the hills, rose-coloured at the lower edge.
+    s.rect(x+1, y+8, x+7, y+8, (215,132,148))
+    s.rect(x+18,y+6,x+24,y+6,(183,120,155))
+    s.rect(x+21,y+7,x+28,y+7,(217,142,147))
+    for i in range(w):
+        rise = max(0, 8-abs(w-i-5)//2, 6-abs(i-2))
+        if rise:
+            s.rect(x+i,y+h-rise,x+i,y+h-1,(101,73,113))
     for i in range(0, w, 4):                                        # far pines
         ph = 3 + (i * 7) % 5
         for k in range(ph):
@@ -69,6 +77,44 @@ def curtains(s, x, y, w, h, ramp):
     tex(s, ramp, R(x - 8, y - 6, x - 2, y + h + 4), pat_boards(3), k=1)
     tex(s, ramp, R(x + w + 1, y - 6, x + w + 7, y + h + 4), pat_boards(3), k=1)
     tex(s, DARKWOOD, R(x - 10, y - 8, x + w + 9, y - 6), pat_flat(2), k=1)
+    for left in (x-8, x+w+1):
+        s.rect(left,y+16,left+5,y+17,CLOTH_GOLD[2])
+        s.rect(left+1,y+16,left+4,y+16,CLOTH_GOLD[4])
+        s.px([(left+2,y+18),(left+2,y+19)],CLOTH_GOLD[3])
+
+
+def boards(s, width, height, ramp, seed):
+    """Broad hand-planed boards with staggered joins, knots and short grain."""
+    rng = random.Random(seed+812)
+    floor = s.a[3*T-2:(height-1)*T, T:(width-1)*T, :3]
+    h,w = floor.shape[:2]
+    low,mid,high = np.array(ramp[1:4])
+    for y in range(0,h,9):
+        x = -rng.randint(1,48)
+        while x < w:
+            end = x+rng.randint(39,69)
+            plank = floor[y:y+9,max(0,x):end]
+            base = mid + rng.choice([-2,-1,0,0,0,1,2]) * np.array([5,3,2])
+            plank[:] = base
+            plank[0] = (base+high)//2
+            plank[-1] = low
+            if x>=0:
+                plank[:,0] = low
+                if plank.shape[0]>=6 and plank.shape[1]>=3:
+                    plank[4,2] = (low+base)//2
+                    plank[3,2] = (base+high)//2
+            for _ in range(rng.randint(2,5)):
+                u,v = rng.randint(x+3,end-12), y+rng.randint(2,6)
+                if v<h and u>=0:
+                    floor[v,u:u+rng.randrange(4,11)] = (base*3+rng.choice([high,low]))//4
+            if rng.random()<.13:
+                u = rng.randint(x+7,end-9)
+                if 6<=u<w-7 and y+7<h:
+                    floor[y+3,u-3:u+4] = (base+low)//2
+                    floor[y+4,u-1:u+2] = low
+                    floor[y+5,u-3:u+4] = (base+high)//2
+                    floor[y+4,[u-5,u-4,u+4,u+5]] = (base+low)//2
+            x = end
 
 
 def shell(W, H, door_x, wall_ramp, wall_pat, floor_ramp, floor_pat, windows, seed=0, curtain=None):
@@ -76,7 +122,10 @@ def shell(W, H, door_x, wall_ramp, wall_pat, floor_ramp, floor_pat, windows, see
     s = spr(W * T, H * T)
     s.rect(0, 0, W * T - 1, H * T - 1, VOID)
     # floor
-    tex(s, floor_ramp, R(T, 3 * T - 2, (W - 1) * T - 1, (H - 1) * T - 1), floor_pat, k=1, edge=False, line=False)
+    if floor_ramp in (WOOD, DARKWOOD):
+        boards(s, W, H, floor_ramp, seed)
+    else:
+        tex(s, floor_ramp, R(T, 3*T-2, (W-1)*T-1, (H-1)*T-1), floor_pat, k=1, edge=False, line=False)
     # back wall face, with a dark beam along the ceiling and a skirting board
     tex(s, wall_ramp, R(T, 10, (W - 1) * T - 1, 3 * T - 5), wall_pat, k=2, edge=False, line=False)
     tex(s, DARKWOOD, R(T, 2, (W - 1) * T - 1, 9), pat_planks(4), k=1, line=False)
@@ -99,10 +148,52 @@ def shell(W, H, door_x, wall_ramp, wall_pat, floor_ramp, floor_pat, windows, see
 
 
 def rug(s, x0, y0, x1, y1, ramp, border):
-    tex(s, border, R(x0, y0, x1, y1), pat_flat(2), k=1)
-    tex(s, ramp, R(x0 + 3, y0 + 3, x1 - 3, y1 - 3), pat_boards(4), k=1, line=False)
-    for x in range(x0 + 6, x1 - 5, 6):                           # a woven diamond band
-        s.px([(x, (y0 + y1) // 2), (x + 1, (y0 + y1) // 2 - 1), (x + 1, (y0 + y1) // 2 + 1), (x + 2, (y0 + y1) // 2)], border[3])
+    """A woven runner with a plain field underfoot and paired end motifs."""
+    width, height = x1-x0+1, y1-y0+1
+    cloth = s.a[y0:y1+1,x0:x1+1,:3]
+    y,x = np.mgrid[:height,:width]
+    # Fold the design across both axes. All repeats meet in the centre.
+    u,v = np.minimum(x,width-1-x),np.minimum(y,height-1-y)
+    rim = np.minimum(u,v)
+    warp = np.array(ramp)
+    yarn = (np.array(border[3])*3 + np.array(PAPER[2]))//4
+    ink = (yarn+warp[2])//2
+    glow = (warp[3]+warp[2])//2
+    cloth[:] = warp[2]
+    cloth[(u+v)%9==0] = (warp[2]*4+warp[3])//5
+    cloth[rim<9] = warp[1]
+    cloth[rim==7] = ink
+    cloth[rim==6] = (warp[1]+warp[2])//2
+    cloth[rim==2] = yarn
+    cloth[rim==0] = warp[0]
+    cloth[(v==1) & (y==1)] = warp[3]
+    cloth[(v==4) & (u>=4) & ((x-width//2)%6<3)] = glow
+    cloth[(u==4) & (v>=4) & ((y-height//2)%6<3)] = glow
+    # Cross-stitch around a flower or a little compass rose at either end.
+    cx = min(22, width//4)
+    cy = height//2
+    dx,dy = abs(u-cx),abs(y-cy)
+    radius = min(11, cy-10, cx-10)
+    heart = (dx+dy)
+    cloth[heart<=radius] = glow
+    cloth[heart==radius] = warp[1]
+    cloth[heart==radius-2] = ink
+    if ramp in (CLOTH_TEAL,CLOTH_GREEN,CLOTH_PLUM):
+        petal = ((dx<=1) & (dy<=radius-3)) | ((dx<=radius-3) & (dy<=1))
+        cloth[petal & (heart>1)] = yarn
+        cloth[(dx==2) & (dy==2)] = warp[1]
+        cloth[heart<=1] = CLOTH_GOLD[3]
+    else:
+        cloth[heart<=radius-4] = warp[1]
+        cloth[(2*dx+dy<=radius-4) | (dx+2*dy<=radius-4)] = yarn
+        cloth[heart<=1] = ramp[3]
+    cloth[(u>=11) & (v>=10) & (heart>=radius+3) & (u<=cx+3)
+          & ((u+v)%8==0) & ((u-v)%4==0)] = ink
+    # Short tufts tucked against the binding. No extra collision footprint.
+    for sy in range(y0+2,y1-1,3):
+        s.rect(x0-2,sy,x0-1,sy,ink)
+        s.rect(x1+1,sy,x1+2,sy,ink)
+        s.px([(x0-1,sy+1),(x1+1,sy+1)],ramp[0])
 
 
 # ---------------------------------------------------------------- furniture (each a sprite, its foot at the bottom)
@@ -347,7 +438,12 @@ def coat_rack():
 def mirror():
     s = spr(24, 58)
     tex(s, WOOD, R(2, 2, 21, 50), pat_flat(3), k=1)
-    tex(s, GLASS, R(5, 5, 18, 47), pat_flat(3), k=1)
+    # Reflected sunset above the shadow of the room.
+    tex(s, SHUT_BLUE, R(5, 5, 18, 47), pat_flat(3), k=1)
+    for u in range(6,18):
+        s.rect(u,33-(u-6)//2,u,46,SHUT_BLUE[2])
+        s.rect(u,28-u,u,31-u,SHUT_BLUE[4])
+        s.px([(u,34-u)],PAPER[2])
     s.rect(6, 6, 6, 22, (255, 255, 255)); s.rect(8, 6, 8, 14, (255, 255, 255))
     tex(s, DARKWOOD, R(4, 50, 7, 57), pat_flat(2), k=1); tex(s, DARKWOOD, R(16, 50, 19, 57), pat_flat(2), k=1)
     return s
@@ -433,7 +529,15 @@ def nets(s, x, y, w=60, h=26):
 def frame_pic(s, x, y, w=20, h=16, ramp=CLOTH_TEAL):
     tex(s, WOOD, R(x, y, x + w, y + h), pat_flat(3), k=1)
     tex(s, ramp, R(x + 3, y + 3, x + w - 3, y + h - 3), pat_flat(2), k=1, line=False)
-    s.rect(x + 3, y + h - 6, x + w - 3, y + h - 3, LEAF[2])
+    # A postcard of the far shore, with a different sky in each home.
+    sun, lake = x+w-7,y+h-6
+    s.rect(sun-1,y+5,sun+1,y+7,FIRE[4])
+    s.rect(x+3,lake,x+w-3,y+h-3,SHUT_BLUE[2])
+    for i in range(3,w-2):
+        peak = max(0,5-abs(i-7),4-abs(i-w+4))
+        s.rect(x+i,lake-peak,x+i,lake,ramp[0] if i<8 else ramp[1])
+    s.rect(sun-2,lake+1,sun+1,lake+1,CLOTH_GOLD[3])
+    s.px([(sun,lake+2),(sun-2,lake+3),(x+6,lake+2)],PAPER[3])
 
 
 def hull_wall(Y, X):
@@ -551,6 +655,13 @@ def build(key):
             for xx in (x, x + 1):
                 assert grid[yy][xx] == '.', ('bed overlaps', key, who, xx, yy)
         bed_list.append([who, x, y])
+    # Project short shadows from the actual table legs and shelves before
+    # compositing furniture. Only the walkable floor and its rug catch them.
+    import afterglow
+    shade = canvas.copy()
+    afterglow.floor(shade, L)
+    inner = (T,3*T,(W-1)*T,(H-1)*T)
+    canvas.paste(Image.blend(canvas,shade,.60).crop(inner),inner)
     L.draw(canvas)
     canvas = light_pass(canvas, grid, W, H, door, items, key)
     # the cabin beds themselves are props the game draws (so a sleeper lies under the covers)

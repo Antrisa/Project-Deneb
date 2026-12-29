@@ -81,6 +81,16 @@ def vary_ground(canvas, cls, seed, night=False, clear=None):
     else:
         a[lush] = (a[lush] * np.array((0.89, 0.94, 0.95))).astype(np.int16)
         a[dry] = (a[dry] * 0.82 + np.array((214, 204, 116)) * 0.18).astype(np.int16)
+        # Light through gaps in the canopy. Keep it in broad, stepped
+        # patches, with shade falling away from the edge of the wood.
+        from meadow import wash
+        lit = .64*wash(cls.shape,26,seed+124,1.6) + .38*wash(cls.shape,8,seed+153,1.2)
+        skirt = tint & (fd<105)
+        flecks = skirt & (lit > .15+fd*.0013)
+        shadow = skirt & (lit < -.04-fd*.0024)
+        a[shadow] = a[shadow]*[.86,.91,.96] + (1,1,7)
+        a[flecks] += [15,12,1]
+        a[flecks & (lit>.275)] += [11,9,0]
     lush &= core
     dry &= core
     # texture to match: dark tufts in the lush, straw in the dry
@@ -106,7 +116,7 @@ def vary_ground(canvas, cls, seed, night=False, clear=None):
     if n:
         rnd = random.Random(seed + 514)
         pick = np.array([0] + [rnd.randrange(len(FLOWER_DRIFTS)) for _ in range(n)])
-        ys, xs = _marks_in(drift, 4, seed + 515, keep=0.6)
+        ys, xs = _marks_in(drift, 5, seed + 515, keep=0.48)
         which = pick[lab[np.minimum(ys // 8, lab.shape[0] - 1), np.minimum(xs // 8, lab.shape[1] - 1)]]
         for i, (head, lit) in enumerate(FLOWER_DRIFTS):
             sel = which == i
