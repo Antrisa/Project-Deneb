@@ -137,6 +137,21 @@ def finish(g, room, band, up, decor_seed, pillars=(), decor_n=5):
         if room.fits(name, x, y - h + 1):
             room.prop(name, x, y - h + 1, title, None)
             placed.append((x, y))
+    # Only the feet of a lens and a pillar are solid. If the tall parts
+    # share a column, draw their centres on opposite sides of that column.
+    # No change to the stone ring, seed, candidate list or saved encounters.
+    for lens in room.props:
+        if lens[0] != 'dead_lens':
+            continue
+        for post in room.props:
+            if post[0] != 'anchor_pillar':
+                continue
+            dx, dy = post[1]-lens[1], post[2]-lens[2]
+            if dx in (0,1) and -2 <= dy <= 1:
+                side = 1 if dx else -1
+                post.append([8*side, 0])
+                lens.append([-12*side, 0])
+                break
     seen = reachable(room, (ux, uy))
     spots = sorted(p for p in seen if room.F[p[1]][p[0]] == 'm' and math.hypot(p[0] - ux, p[1] - uy) > 3.5
                    and p not in room.clear

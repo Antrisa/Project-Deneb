@@ -254,6 +254,9 @@ def surface(art_dir, name, key=None):
     if name in ("walk", "crossing"):
         from station_edges import flagstones
         return flagstones(surface(art_dir, "marble"), key)
+    if name.startswith("parquet_"):
+        from dev.interiors import parquet
+        return parquet(surface(art_dir, name.split("_", 1)[1]))
     path = os.path.join(art_dir, "surfaces", name + ".png")
     with Image.open(path) as tile:
         if tile.size != (8 * PX, 8 * PX):
@@ -406,113 +409,9 @@ def _value_noise(H, W, cell, seed):
     return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy
 
 
-CAVE_DECOR = {   # dirt colour, tint strength, pebble light/mid/dark, extra kind
-    "rock": ("8a6a4a", .15, ("b8a690", "7a6a5c", "3e3430"), None),
-    "lush": ("3e3020", .55, ("8a9a78", "56664a", "2a3424"), "moss"),
-    "steam": ("5a5a62", .78, ("aab4bc", "6e7884", "343c46"), "crust"),
-    "lake": ("3a4048", .5, ("98a8b4", "5e6c78", "2c3440"), None),
-}
-
-
-def _cave_variety(img, ch, key, art_dir, Xn, Yn):
-    """Break the cavern floor up: sunken dirt patches with a shadowed lip, pebbles, hairline cracks, and per band
-    moss with tufts and glow-caps (green) or pale mineral crust and damp spots (steam)."""
-    band = "lush" if "lush" in key else "steam" if ("steam" in key or key == "cav_45") else "lake" if key == "lake" else "rock"
-    dirt_hex, dirt_k, peb, extra = CAVE_DECOR[band]
-    H, W = ch.shape
-    floor = ch == ord("m")
-    if not floor.any():
-        return
-    seed = sum(ord(c) * (i + 1) for i, c in enumerate(key))
-    rng = np.random.default_rng(seed)
-    n1 = _value_noise(H, W, 44, seed) * .86 + _value_noise(H, W, 15, seed + 1) * .14
-    dirt = floor & (n1 > (0.66 if band == "steam" else 0.63))
-    tex = np.asarray(Image.open(os.path.join(art_dir, "mine_path.png")).convert("RGB")) / 255.
-    col = tex[Yn % tex.shape[0], Xn % tex.shape[1]]
-    col = col * (1 - dirt_k) + hexc(dirt_hex) * dirt_k
-    img[dirt, :3] = np.clip(col[dirt] * 255, 0, 255).astype(np.uint8)
-    up = np.roll(dirt, 1, 0); lf = np.roll(dirt, 1, 1); dn = np.roll(dirt, -1, 0); rt = np.roll(dirt, -1, 1)
-    shade = dirt & (~up | ~lf)                 # the stone lip casts a line of shadow into the dirt
-    light = dirt & (~dn | ~rt) & ~shade        # and the far edge catches the light
-    img[shade, :3] = (img[shade, :3] * .62).astype(np.uint8)
-    img[light, :3] = np.clip(img[light, :3].astype(int) * 1.18, 0, 255).astype(np.uint8)
-    outer = floor & ~dirt & (np.roll(dirt, -1, 0) | np.roll(dirt, -1, 1))
-    img[outer, :3] = (img[outer, :3] * .8).astype(np.uint8)
-    # a second, lighter variant: worn patches of the stone itself
-    n2 = _value_noise(H, W, 28, seed + 7)
-    worn = floor & ~dirt & (n2 > 0.72)
-    img[worn, :3] = np.clip(img[worn, :3].astype(int) * 1.08 + 4, 0, 255).astype(np.uint8)
-    pl, pm, pd = (np.array(hexc(c)) * 255 for c in peb)
-    def put(x, y, c):
-        if 0 <= y < H and 0 <= x < W and floor[y, x]: img[y, x, :3] = c
-    # pebbles: more on and around the dirt
-    near = dirt | outer
-    count = int(floor.sum() / 260)
-    ys, xs = np.nonzero(floor)
-    for _ in range(count):
-        k = rng.integers(len(ys)); y, x = ys[k], xs[k]
-        if not near[y, x] and rng.random() < 0.6: continue
-        big = rng.random() < 0.35
-        put(x, y, pl); put(x + 1, y, pm); put(x, y + 1, pm); put(x + 1, y + 1, pd)
-        if big: put(x + 2, y, pm); put(x + 2, y + 1, pd); put(x, y + 2, pd); put(x + 1, y + 2, pd)
-    # hairline cracks
-    for _ in range(int(floor.sum() / 9000) + 2):
-        k = rng.integers(len(ys)); y, x = ys[k], xs[k]
-        dx, dy = (1, 0) if rng.random() < .5 else (1, 1)
-        for i in range(int(rng.integers(6, 16))):
-            put(x, y, pd); x += dx; y += dy if rng.random() < .5 else 0
-    if extra == "moss":
-        n3 = _value_noise(H, W, 22, seed + 11)
-        moss = floor & ~dirt & (n3 > 0.72)
-        g = np.array(hexc("4a7a38")) * 255; g2 = np.array(hexc("5e9a44")) * 255
-        img[moss, :3] = (img[moss, :3] * .68 + np.where(((Xn + Yn) % 3 == 0)[moss][:, None], g2, g) * .32).astype(np.uint8)
-        tuft = [np.array(hexc(c)) * 255 for c in ("3e6a32", "6fa84c", "9cc870")]
-        cap = [np.array(hexc(c)) * 255 for c in ("2a5a5e", "8fe3d2", "e6fff6")]
-        for _ in range(int(floor.sum() / 700)):
-            k = rng.integers(len(ys)); y, x = ys[k], xs[k]
-            if rng.random() < 0.8:
-                put(x, y, tuft[1]); put(x + 1, y - 1, tuft[2]); put(x + 2, y, tuft[1]); put(x + 1, y, tuft[0])
-            else:
-                put(x, y, cap[2]); put(x + 1, y, cap[1]); put(x, y + 1, cap[0])
-    elif extra == "crust":
-        n3 = _value_noise(H, W, 18, seed + 11)
-        crust = floor & ~dirt & (n3 > 0.8)
-        c1 = np.array(hexc("c8b090")) * 255
-        img[crust, :3] = (img[crust, :3] * .7 + c1 * .3).astype(np.uint8)
-        edge = crust & ~(np.roll(crust, 1, 0) & np.roll(crust, -1, 0) & np.roll(crust, 1, 1) & np.roll(crust, -1, 1))
-        img[edge, :3] = np.clip(img[edge, :3].astype(int) + 22, 0, 255).astype(np.uint8)
-        n4 = _value_noise(H, W, 10, seed + 13)
-        damp = floor & ~dirt & ~crust & (n4 > 0.8)
-        img[damp, :3] = (img[damp, :3] * .78).astype(np.uint8)
-
-
-def _soil_variety(img, ch, Xn, Yn):
-    """The Agri dome's soil (23 Nov): all of it can be dug, so it stays plain dirt, broken up by soft damp (darker)
-    and dry (lighter) patches, a scatter of pebbles and the odd sprouting weed."""
-    soil = ch == ord("a")
-    if not soil.any():
-        return
-    H, W = ch.shape
-    damp = soil & (_value_noise(H, W, 38, 901) > 0.71)
-    img[damp, :3] = (img[damp, :3] * .86).astype(np.uint8)
-    dry = soil & ~damp & (_value_noise(H, W, 30, 902) > 0.7)
-    img[dry, :3] = np.clip(img[dry, :3].astype(int) * 1.07 + 3, 0, 255).astype(np.uint8)
-    rng = np.random.default_rng(903)
-    ys, xs = np.nonzero(soil)
-    peb = [np.array(hexc(c)) * 255 for c in ("9a8e84", "6e645e", "463e3a")]
-    weed = [np.array(hexc(c)) * 255 for c in ("3e6a32", "6fa84c")]
-    def put(x, y, c):
-        if 0 <= y < H and 0 <= x < W and soil[y, x]: img[y, x, :3] = c
-    for _ in range(int(soil.sum() / 900)):
-        k = rng.integers(len(ys)); y, x = ys[k], xs[k]
-        put(x, y, peb[0]); put(x + 1, y, peb[1]); put(x + 1, y + 1, peb[2])
-    for _ in range(int(soil.sum() / 4000)):
-        k = rng.integers(len(ys)); y, x = ys[k], xs[k]
-        put(x, y, weed[1]); put(x + 1, y - 1, weed[1]); put(x + 1, y, weed[0]); put(x + 2, y, weed[1])
-
-
 def bake_area(key, rows, art_dir, extras=None, props=()):
     from dev import interiors
+    import terrain_materials
     global LAST_POOL
     LAST_POOL = None
     baker = Baker(art_dir)
@@ -531,7 +430,21 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
         import station_edges
         station_edges.bevel(chars, ch, key, table)
     img = np.zeros((H, W, 4), dtype=np.uint8)
+    # Build one continuous field, including the slivers repainted along a
+    # pit or shoreline. Grid swatches would snap back at the diagonals.
+    ground = {}
+    if key.startswith("cav_") or key in ("mine", "tunnels", "lake", "crash_site"):
+        ground["m"] = terrain_materials.stone(ch.shape, key)
+        if key == "lake":
+            ground["s"] = terrain_materials.stone(ch.shape, key, shore=True)
+    elif key in ("agri", "east"):
+        ground["a"] = terrain_materials.loam(ch.shape, key)
+
     def paint(c, m):
+        if c in ground:
+            img[m, :3] = ground[c][m]
+            img[m, 3] = 255
+            return
         kind, tint = table[c]
         ys, xs = Yn[m], Xn[m]
         if isinstance(kind, str):                                 # a sector material: art/lunar/<kind>.png, 2x2 tiles
@@ -577,14 +490,12 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
         station_edges.joins(img, ch, table)
     if garden:
         station_edges.finish(img, ch, np.array([[ord(c) for c in row] for row in plan]), key, art_dir)
+    if key == "east":
+        terrain_materials.court(img, ch, PX)
     if interiors.design(key):
         interiors.finish_floor(key, img, ch, props, table)
     if key == "hotel":
         _hotel_finishes(img, art_dir)
-    if key.startswith("cav_") or key in ("mine", "tunnels", "lake"):
-        _cave_variety(img, ch, key, art_dir, Xn, Yn)
-    if key == "agri":
-        _soil_variety(img, ch, Xn, Yn)
     extras = extras or {}
     for rc, pts, among in extras.get("regions", []):
         # A floor kind laid on a true outline rather than by tiles (the lake's shingle shore): pixels of the
@@ -598,6 +509,8 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
         area = np.zeros((H, W), dtype=bool)
         for c in among: area |= ch == ord(c)
         other = [c for c in among if c != rc][0]
+        if key == "lake":
+            m = terrain_materials.weather(m, 10)
         paint(rc, area & m); paint(other, area & ~m)
     if "holes" in extras:
         # Pits and pools drawn on their true 45-degree outlines (the tiles only say where you cannot walk):
@@ -616,6 +529,8 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
                 cross = ((y1 > Y) != (y2 > Y)) & (X < x1 + (Y - y1) * (x2 - x1) / (y2 - y1))
                 m ^= cross
             inside |= m
+        if key in ("lake", "cav_45"):
+            inside = terrain_materials.weather(inside, 5)
         area = (ch == ord(hc)) | (ch == ord(fc))
         paint(fc, area & ~inside & (ch == ord(hc)))
         paint(hc, area & inside & (ch == ord(fc)))
@@ -630,7 +545,7 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
             if "steam" in key:
                 LAST_POOL = Image.fromarray((pool * 255).astype(np.uint8), "L")
         elif extras.get("lake"):
-            _lake_water(img, inside, area, ch, ord(fc), Xn, Yn, key=key, art_dir=art_dir)
+            _lake_water(img, inside, area, ch, Xn, Yn, key=key, art_dir=art_dir)
         else:
             img[lip, :3] = (img[lip, :3] * .35).astype(np.uint8)
     if "data_lines" in extras:
@@ -649,7 +564,7 @@ def bake_area(key, rows, art_dir, extras=None, props=()):
     if "rails" in extras:
         _rail_extras(img, ch, x, y, extras)
     if "stairs" in extras:
-        _stair_extras(img, Xn, Yn, extras["stairs"])
+        _stair_extras(img, extras["stairs"])
     if "core" in extras:
         _engineering_extras(img, ch, x, y, extras)
     elif "belts" in extras:
@@ -715,22 +630,28 @@ def _hotel_finishes(img, art_dir):
     region[inside & (depth >= 2) & (depth < 3), :3] = (207, 153, 89)
 
 
-def _lake_water(img, inside, area, ch, shore, Xn, Yn, key=None, art_dir=None):
+def _lake_water(img, inside, area, ch, Xn, Yn, key=None, art_dir=None):
     """The underground lake (22 Nov): deeper and darker towards the middle, a pale shallow rim, a thin wet line
     where the water meets the shingle, darker wet stones along the shore, and faint glints on the surface."""
-    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from scipy.ndimage import distance_transform_edt
     rgb = img[..., :3].astype(np.float32)
     water = inside & area
     din = distance_transform_edt(water)
     dout = distance_transform_edt(~water)
-    deep = np.clip(din / 70.0, 0, 1)
+    # A shelf of green light over submerged rock. The same mask drives
+    # the moving surface, and pilings are removed from it below.
+    tide = _value_noise(*water.shape, 26, 187) * .72 + _value_noise(*water.shape, 7, 71) * .28
+    shoal = water & (din < 13 + 29 * tide)
+    k = (.22 + .3 * tide[shoal]) * (1 - din[shoal] / 45)
+    rgb[shoal] += (np.array([49, 157, 164]) - rgb[shoal]) * k[:, None]
+    deep = np.clip(din / 83.0, 0, 1)
     rgb[water] *= (1 - .5 * deep[water])[:, None]
     rim = water & (din < 12)
     k = (1 - din[rim] / 12.0) ** 1.5 * .38
     rgb[rim] = rgb[rim] * (1 - k[:, None]) + np.array([96, 170, 178])[None, :] * k[:, None]
-    edge = water & (din < 2.2)
+    edge = water & (din < 2.2) & (tide > .22)
     rgb[edge] = rgb[edge] * .35 + np.array([170, 226, 222]) * .65
-    wet = (ch == shore) & ~water & (dout < 14)
+    wet = ~water & area & (dout < 14)
     rgb[wet] *= (.62 + .38 * np.clip(dout[wet] / 14.0, 0, 1) ** .8)[:, None]
     dock = ch == ord("p")
     sh = np.zeros_like(water)
@@ -751,7 +672,7 @@ def _lake_water(img, inside, area, ch, shore, Xn, Yn, key=None, art_dir=None):
         Image.fromarray((m * 255).astype(np.uint8), "L").save(os.path.join(art_dir, "watermask_%s.png" % key))
 
 
-DOCK_WOOD = ["2e1e18", "4a3226", "684834", "866044", "a67c56", "c49c70"]
+DOCK_WOOD = ["352436", "51353b", "774d3d", "a26f4a", "bf8f60", "edc581"]
 
 
 def _docks(img, dock, water, Xn, Yn):
@@ -773,8 +694,8 @@ def _docks(img, dock, water, Xn, Yn):
         vertical = (y1 - y0) > (x1 - x0)
         for y, x in zip(ys, xs):
             a = (y - y0) if vertical else (x - x0)       # along the dock
-            plank = a // 4
-            if a % 4 == 3:
+            plank = a // 8
+            if a % 8 == 7:
                 c = W[0]
             else:
                 tone = 3 + ((plank * 7) % 5 == 0) - ((plank * 11) % 7 == 0)
@@ -782,9 +703,15 @@ def _docks(img, dock, water, Xn, Yn):
                 width = (x1 - x0) if vertical else (y1 - y0)
                 if across <= 1: tone = 4                        # lit edge
                 elif across >= width - 1: tone = 1              # shaded edge
-                if (x * 7 + y * 3 + plank * 13) % 17 == 0: tone -= 1
+                if a % 8 == 0:
+                    tone += 1
+                elif a % 8 == 6:
+                    tone -= 1
+                elif (plank * 31 + across + a * 19) % 67 < 5:
+                    tone -= 1
                 c = W[max(0, min(5, tone))]
-                if a % 4 == 1 and across in (3, width - 3): c = W[0]          # nails
+                if a % 8 in (2, 3) and across in (3, width - 3):
+                    c = W[0 if a % 8 == 2 else 5]
             img[y, x, :3] = c
         # the front face: under the end (a long dock) or the whole south side (a side dock)
         RIP, RIP2 = np.array([150, 220, 222]), np.array([100, 170, 182])
@@ -806,8 +733,15 @@ def _docks(img, dock, water, Xn, Yn):
         if vertical:
             # pilings along both sides of a long dock, every two tiles, standing just clear of the deck
             for py in range(y0 + 20, y1 - 6, 48):
-                piling(x0 - 4, py, 6)
-                piling(x1 + 1, py, 6)
+                for px in (x0 - 4, x1 + 1):
+                    piling(px, py, 8)
+                    for j in range(-5, 2):
+                        for i in range(-1, 5):
+                            if j != -5 or i in range(4):
+                                put(px + i, py + j, W[4 if j == -5 or i == 0 else 1 if i == 3 else 0])
+                    for i in range(4):
+                        put(px + i, py - 4, W[5 if i < 3 else 3])
+                        put(px + i, py, W[4 if i < 3 else 2])
         # mooring posts standing up at the outer corners
         for (cx, cy) in ([(x0 + 1, y1 - 3), (x1 - 3, y1 - 3)] if vertical else [(x0 + 1, y0 + 1), (x1 - 3, y0 + 1)]):
             for dy in range(3):
@@ -816,23 +750,39 @@ def _docks(img, dock, water, Xn, Yn):
     return painted
 
 
-def _stair_extras(img, Xn, Yn, stairs):
-    """Rough steps cut in the rock (22 Nov): a lit nose and a dark riser every few pixels, fading into the
-    dark towards the end that leaves the map. stairs: [(x0, y0, x1, y1, 'n' or 's')] in tiles, inclusive."""
-    rgb = img[..., :3].astype(np.float32)
+def _stair_extras(img, stairs):
+    """Weathered treads with a steel stringer and small brass guide lights.
+
+    Both ends of a stair have the same falloff and the middle stays clear
+    for companions. Paint only the original walkable stair rectangle.
+    """
+    steel = [tuple(bytes.fromhex(s)) for s in ("171721","30273a","4d4656","766873","998785","b9aca1")]
     for x0, y0, x1, y1, way in stairs:
-        m = (Xn >= x0 * PX) & (Xn < (x1 + 1) * PX) & (Yn >= y0 * PX) & (Yn < (y1 + 1) * PX)
-        ys = Yn - y0 * PX
-        step = ys % 10
-        rgb[m & (step == 0)] = rgb[m & (step == 0)] * .45
-        rgb[m & (step == 1)] = rgb[m & (step == 1)] * .7
-        rgb[m & (step == 2)] = np.clip(rgb[m & (step == 2)] * 1.25 + 12, 0, 255)
-        span = (y1 + 1 - y0) * PX
-        f = np.clip(ys / float(span), 0, 1) if way == "s" else np.clip(1 - ys / float(span), 0, 1)
-        rgb[m] *= (1 - .7 * f[m] ** 1.5)[:, None]
-        edge = m & ((Xn - x0 * PX < 3) | ((x1 + 1) * PX - Xn <= 3))         # dark edges where the steps meet the rock
-        rgb[edge] *= .55
-    img[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        h, w = (y1-y0+1)*PX, (x1-x0+1)*PX
+        patch = img[y0*PX:(y1+1)*PX,x0*PX:(x1+1)*PX,:3]
+        y,x = np.indices(patch.shape[:2])
+        distance = y if way=="s" else h-1-y
+        lip = np.minimum(x, w-1-x)
+        # All flights end in a complete tread.
+        phase = y%12
+        tread = patch.astype(np.float32)
+        tint = np.take([.43, .63, 1.24, 1.08, 1, 1, 1, 1, .97, .9, .86, .71], phase)
+        tread *= tint[..., None]
+        tread[phase==2] += [21,17,11]
+        tread[lip<11] *= .72
+        for i,shade in enumerate((0,1,4,3,2,1,0)):
+            tread[lip==i] = steel[shade]
+        tread[(lip<=6) & (y%36==1)] = steel[1]
+        tread[(lip==3) & (y%36==2)] = steel[5]
+        tread[(lip==10) & (phase==5)] = [174,129,83]
+        tread[(lip==10) & (phase==6)] = [43,32,40]
+        tread *= (1-.61*(distance/h)**1.53)[...,None]
+        guides = (lip>=2) & (lip<=4)
+        slot = distance%48
+        tread[guides & (slot>=16) & (slot<=23)] = [98,54,36]
+        tread[guides & (slot>=17) & (slot<=22)] = [218,123,50]
+        tread[(lip==3) & (slot>=18) & (slot<=21)] = [255,223,133]
+        patch[:] = np.clip(tread,0,255).astype(np.uint8)
 
 
 def _rail_extras(img, ch, x, y, extras):
@@ -1176,8 +1126,13 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props
         out = np.zeros_like(m); out[:, :W - k] = m[:, k:]; return out
     def right(m, k=1):
         out = np.zeros_like(m); out[:, k:] = m[:, :W - k]; return out
-    roof_lift = up(B, PX)
-    Wl = B | roof_lift
+    Wl = B | up(B, PX)
+    if cave_edges(key) is not None:
+        # The tips of a diamond pillar can be thinner than the lift. A
+        # single raised copy leaves a triangle of floor between two
+        # pieces of wall. Sweep the whole face through the lift instead.
+        for step in range(1, PX):
+            Wl[:-step] |= B[step:]
     face = Wl & ~up(B, 2 * PX)
     roof = Wl & ~face
     # Where each face pixel's wall meets the floor (its bottom edge), scanning up from the bottom.
@@ -1194,8 +1149,10 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props
     room = interiors.design(key) is not None
     cozy = room or home or key in COZY_EDGES or cave_edges(key) is not None              # warm shading: AO, room falloff, lamp light
     roof_name, wall_name = SECTOR_WALLS.get(key, ("home/roof", "home/wall") if home else ("material_1", "material_2"))
+    rock_cap = cave_edges(key) is not None
     if not room:
-        mat_roof = np.asarray(Image.open(os.path.join(art_dir, roof_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
+        if not rock_cap:
+            mat_roof = np.asarray(Image.open(os.path.join(art_dir, roof_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
         mat_wall = np.asarray(Image.open(os.path.join(art_dir, wall_name + ".png")).convert("RGB"), dtype=np.float32) / 255.0
     plain = key == "main" or key in SECTOR_WALLS or home                           # sector materials are used as painted, no tints
     varied_walls = key in ("main", "eng", "bay", "mine") or roof_name in ("lush/roof", "steam/roof", "home/roof", "promenade/roof", "hotel/cap_mix", "arrivals/roof", "east/roof", "agri/roof", "material_1", "mine_roof", "lake/roof", "sunrock/roof", "anchor/roof")
@@ -1205,9 +1162,12 @@ def bake_walls(key, rows, art_dir, window=None, sigma=15.0, style="facet", props
     if room:
         varied_walls = False
         rc = interiors.caps(key, roof, yy, xx, DOOR_CUTS.get(key, []))
+    elif rock_cap:
+        import terrain_materials
+        rc = terrain_materials.ledge(roof.shape, key)
     else:
         rc = _tex_lookup(mat_roof, yy + PX, xx) * tint
-    if varied_walls:
+    if varied_walls and not rock_cap:
         indices = ((xx // (2*PX))*7 + ((yy+PX) // (2*PX))*3) % 11
         for index, suffix in ((3, "_a"), (8, "_b")):
             mask = roof & (indices == index)
@@ -1418,7 +1378,13 @@ def _cave_atmosphere(key, out, floor, face, B, d, chars, E, mood, xx, yy, th, tw
     rock = np.zeros((H, W), bool)
     for c in mood["rock"]:
         rock |= tch == ord(c)
-    rock &= floor
+    # Scatter against the footprint and its raised copy. A narrow pillar
+    # can have extra pixels between these cuts to close a gap in its face.
+    # Letting that retouch change the list of candidates rerolls every
+    # loose stone, including ones that affect diagonal wall collision.
+    # stone() still tests the final visible floor before drawing.
+    rock &= ~B
+    rock[:-PX] &= ~B[PX:]
     soft_rock = gaussian_filter(rock.astype(np.float32), 10)
     # haze: slow blotches of coloured air, thicker away from the lights (added below, after the lights)
     n = rnd.random((H // 24 + 3, W // 24 + 3)).astype(np.float32)

@@ -176,14 +176,7 @@ def build(g):
         key = 'home%d' % n
         kind = EAST_KIND.get(n, kind)
         hm, mirror = make_home(g, key, 'Home %d' % n, kind, n % 2 == 0, EAST_RESIDENTS.get(n, ''))
-        slate = kind == 'single' and mirror
-        deck = ('home/slate' if slate else 'home/deck', None)
-        navy = ('home/navy', None)
-        red = ('home/carpet', None)
-        bake_floor.AREA_FLOORS[key] = {
-            'o': deck, 'k': deck, 'h': navy if slate else red,
-            'j': navy if kind == 'family' else deck, 't': ('home/bath', None),
-        }
+        bake_floor.AREA_FLOORS[key] = home_finishes(n, kind)
         hm_door = hm.door
         warps[key] = hm.t.warps
         door_pair(entries, warps, 'east', door, facing, key, hm_door, 'N', 'Home %d' % n, 'East Complex')
@@ -200,6 +193,27 @@ def build(g):
     g.setdefault('AREA_ROOF_PROPS', {})['east'] = []
     g.setdefault('AREA_LIGHTS', {})['east'] = []
     g.setdefault('EXTRA_THINGS', []).extend(e.things)
+
+
+def home_finishes(n, kind):
+    """Preserve each household's tile codes and match the floor to its use."""
+    navy = ('home/navy', None)
+    slate = kind == 'single' and n % 2 == 0
+    if kind == 'family':
+        kitchen = ('home/deck', None)   # full-width dining room
+    elif slate:
+        kitchen = ('home/slate', None)
+    else:
+        glaze = {1: '77968b', 3: 'de914f', 6: '8d6d79', 7: '83acb5'}
+        kitchen = ('home/kitchen', (glaze.get(n, 'ddae7b'), .21))
+    # In a couple's layout j marks the study, in a family home the
+    # children's room. The same soft steps and binding apply to both.
+    carpet = ('home/navy', ('426965' if n == 6 else '654258', .49)) if kind == 'couple' else navy
+    return {
+        'o': ('home/deck', None), 'k': kitchen,
+        'h': navy if slate else ('home/carpet', None),
+        'j': carpet, 't': ('home/bath', None),
+    }
 
 
 def make_home(g, key, title, kind, mirror, who=''):

@@ -241,6 +241,20 @@ def fit_art(g):
         assert len(prop) == 6, (key, name, "duplicate offset")
         prop.append([dx, dy])
 
+    # The gate stands between a tall banner and a low rail. Use the
+    # short safety lamp here so the stand clears both rail and rock lip.
+    # Preserve Vzz'ket's campsite, the shaft logic and inspection tiles.
+    (lamp,) = [p for p in rooms["mine"] if p[:3] == ["work_light", 2, 29]]
+    lamp[0] = "bollard_light"
+    offset("mine", "bollard_light", 2, 29, 5, -18)
+    offset("mine", "locker", 62, 28, 0, -6)
+    offset("mine", "work_light", 35, 20, 0, -6)
+    offset("mine", "ore_cart", 35, 21, 0, 7)
+    offset("mine", "cargo", 3, 28, 2, 7)
+    offset("mine", "banner_pole", 2, 21, 0, -20)
+    offset("lake", "work_light", 36, 6, 0, -4)
+    offset("lake", "signpost", 36, 8, 5, 6)
+
     # A concourse roof projects one row past its wall. Leave a sliver
     # of pavement between the lip and the feet of the street lamps.
     floor = g["A"]["main"].floor

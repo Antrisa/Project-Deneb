@@ -53,6 +53,43 @@ def design(key):
     return FINISH.get(key.split("_", 1)[0])
 
 
+def parquet(sheet):
+    """Short boards laid at right angles, in the same timber as the plates.
+    Use a complete 192-pixel repeat. Each board spans four batten widths
+    and the pair of directions repeats every eight along either axis.
+    """
+    y, x = np.indices(sheet.shape[:2])
+    u, v = x + y, y - x
+    col, row = u // T, v // T
+    run = (col - row) % 8
+    left = run < 4
+    along = np.where(left, run * T + u % T, (7 - run) * T + v % T)
+    across = np.where(left, v % T, u % T)
+    # Label boards in their own coordinates. Reducing both indices
+    # modulo eight keeps complete planks through all four repeat seams.
+    a = np.where(left, col - run, col) % 8
+    b = np.where(left, row, row + run - 7) % 8
+    label = (a * 17 + b * 29 + a * b * 13 + 5 * left) % 37
+    shade = (label % 7 - 3) * 3 + np.where(left, 2, -2)
+    # Short grain marks run with the board. Both axes share a parity,
+    # so a two-unit diagonal stroke is a continuous one-pixel line.
+    for salt, delta in [(3, -13), (5, 10), (13, -8), (17, 14), (29, -9)]:
+        start = 7 + (label * salt + salt * 7) % 61
+        knot = 3 + (label * (salt + 2) + salt) % 17
+        streak = (along >= start) & (along < start + 7 + (salt + label) % 16)
+        shade[streak & (abs(across - knot - .5) < 1)] += delta
+    # A few small checks and a reflected pinprick on the cut end.
+    knot = abs(along - (19 + label * 3 % 52)) + 2 * abs(across - (6 + label * 5 % 12))
+    shade[(label % 3 != 0) & (knot < 4)] -= 20
+    shade[(label % 3 != 0) & (knot == 5)] += 8
+    shade[(abs(along - 6) + abs(across - 6) <= 1) & (label % 2 == 0)] += 20
+    shade[(along == 1) | (across == 1)] += 14
+    shade[(along == 4 * T - 1) | (across == T - 1)] -= 7
+    shade[(along == 0) | (across == 0)] -= 28
+    base = np.median(sheet.reshape(-1, 3), axis=0)
+    return np.clip(base + shade[:, :, None] * [1.0, .85, .68], 0, 255).astype(np.uint8)
+
+
 def materials(key, table):
     wood = design(key)[1]
     fields = {
@@ -64,6 +101,8 @@ def materials(key, table):
     result = {}
     for c, (name, tint) in table.items():
         material = wood if c == "o" else fields[name]
+        if c == "o" and key in ("home1", "home4", "home6", "home8"):
+            material = "parquet_" + wood
         result[c] = ("surfaces/" + material, tint)
     return result
 

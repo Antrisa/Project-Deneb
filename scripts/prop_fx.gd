@@ -69,8 +69,9 @@ static func sway_material() -> ShaderMaterial:
 static func decorate(sprite: Sprite2D, name: String, fw: int, fh: int) -> Sprite2D:
 	var base: String = name.trim_suffix("_steel")
 	var bottom: float = sprite.offset.y + fh     # chairs draw lower than their origin (see main.gd)
+	var centre: float = sprite.offset.x + fw * 0.5
 	if not (base in NO_SHADOW or base.begins_with("rug")):
-		sprite.add_child(make_shadow(int(fw * 0.86), Vector2(fw * 0.5, bottom - 2.0), Vector2.ONE))
+		sprite.add_child(make_shadow(int(fw * 0.86), Vector2(centre, bottom - 2.0), Vector2.ONE))
 	if base in SWAY and sprite.material == null:
 		sprite.material = sway_material()
 	var path := "res://art/lunar/%s_glow.png" % name
@@ -84,7 +85,7 @@ static func decorate(sprite: Sprite2D, name: String, fw: int, fh: int) -> Sprite
 	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	g.material = _glow_mat
 	g.centered = true
-	g.position = Vector2(fw * 0.5, bottom - fh * float(GLOW_AT.get(base, 0.5)))
+	g.position = Vector2(centre, bottom - fh * float(GLOW_AT.get(base, 0.5)))
 	sprite.add_child(g)
 	return g
 

@@ -7,6 +7,7 @@ const MapData = preload("res://scripts/map_data.gd")
 
 var data: Dictionary
 var tiles_tex: Texture2D
+var floor_light: Node2D
 var overhead := false      # true for the layer drawn in front of characters (tops of tall objects)
 var hidden_objects := {}
 var lunar = preload("res://scripts/lunar_ground.gd").new()
@@ -27,6 +28,8 @@ func setup(area_data: Dictionary, tex: Texture2D, is_overhead: bool = false) -> 
 	if MapData.LUNAR_AREAS.has(data["title"]) and not overhead:
 		lunar.add_ground(self, data["floor"])
 		_make_chunks()
+		floor_light = preload("res://scripts/floor_light.gd").new()
+		add_child(floor_light)
 		_add_water()
 		_add_paper()
 

@@ -2694,6 +2694,7 @@ func _spawn_things() -> void:
 	wreck_sprite.visible = false
 	actors.add_child(wreck_sprite)
 	area_sprites.append([wreck_sprite, wreck[0]])
+	area_nodes[wreck[0]].floor_light.dock(wreck_sprite)
 
 	# Shop fronts on the main level: one big picture per shop, laid over its building at the door.
 	for f in MapData.FRONTS:
@@ -12766,6 +12767,7 @@ func _spawn_concourse() -> void:
 # sprite for picking, independent of nudges, animation frames and the seat sort offset.
 func _spawn_fixture(p: Array, area_name: String, targets: Dictionary) -> void:
 	var sprite := _spawn_prop(p, area_name)
+	area_nodes[area_name].floor_light.track(sprite, p[0])
 	if area_name == "mine" and p[0] == "shaft_mouth":
 		mine_access.mount(self, sprite)
 	var w := int(p[3])

@@ -163,11 +163,12 @@ def build(g):
     P('banner_pole', 2, 21, 'Spear rack', 'look', 'Look')
     g.setdefault('HOME_SPOTS', {})["Vzz'ket"] = ('mine',) + free_spot(m, mat[0] + 1, mat[1] + .5, set(), set())
     # the conveyor from the hopper out to Engineering, painted into the floor along the loading spot's north side
-    g.setdefault('FLOOR_EXTRAS', {})['mine'] = {'belts': [[(63.5, 8.5), (67.9, 8.5)]], 'rails': [[(9.5, 26), (48.5, 26)]],
+    # station_districts.mine lays the complete freight track on the ore gallery.
+    g.setdefault('FLOOR_EXTRAS', {})['mine'] = {'belts': [[(63.5, 8.5), (67.9, 8.5)]],
                                                 'stairs': [(27, 1, 30, 5, 'n'), (LAKE_STAIR[0], 44, LAKE_STAIR[1], 48, 's')]}
     import bake_floor
     bake_floor.CAVE_LIGHTS['mine'] = [(fx, fy - .6, 'warm', 3.6) for fx in (12, 24, 36, 48) for fy in (21.5, 30.5)] + \
-        [(4, 21.4, 'warm', 3.2), (4, 30.4, 'warm', 3.2), (8.5, 30.3, 'violet', 3.0), (LAKE_STAIR[0] - 2, 44.4, 'warm', 3.2),
+        [(4, 21.4, 'warm', 3.2), (2.7, 29.75, 'warm', 2.9), (8.5, 30.3, 'violet', 3.0), (LAKE_STAIR[0] - 2, 44.4, 'warm', 3.2),
          (6.5, 37.5, 'violet', 2.4), (15.5, 37.5, 'violet', 2.4)]
 
     # ================================================================== tunnels: the North Cave, option A without water (62 x 40)
@@ -217,7 +218,8 @@ def build(g):
     bake_floor.SECTOR_WALLS['mine'] = ('mine/roof', 'mine/wall')
     bake_floor.SECTOR_WALLS['tunnels'] = ('mine_roof', 'mine_wall')
     bake_floor.AREA_FLOORS['lake'] = {'m': ('lake/rock', None), 's': ('lake/shingle', None), 'u': ('mine_path', ('3a4a60', .3)),
-                                      'p': ('east/dock', ('2a3448', .35)), 'Y': ('lake/water', None)}
+                                      'p': ('east/dock', ('2a3448', .35)), 'Y': ('lake/water', None),
+                                      'R': ('mine_path', ('3a4a60', .3))}
     bake_floor.SECTOR_WALLS['lake'] = ('lake/roof', 'lake/wall')
     g['CAVE_NODES'], g['CAVE_ENEMIES'] = nodes, enemies
     g['MINE_SPOTS'] = {'job': (55, 22), 'zaas': (9, 40), 'vzzket': (8, 27), 'ixali': (11, 28)}
@@ -295,7 +297,7 @@ def build_lake(g):
     g.setdefault('FLOOR_EXTRAS', {})['lake'] = {'regions': [('s', [list(p) for p in shore], 'sm')], 'holes': [[list(p) for p in lake]],
                                                 'hole_char': 'Y', 'floor_char': 's', 'lake': True, 'stairs': [(29, 1, 34, 7, 'n')]}
     import bake_floor
-    bake_floor.CAVE_LIGHTS['lake'] = [(28.5, 7.5, 'warm', 3.5), (35.5, 7.5, 'warm', 3.5), (55, 14, 'warm', 3.5), (48, 13.5, 'violet', 3.6)] + \
+    bake_floor.CAVE_LIGHTS['lake'] = [(27.5, 7.5, 'warm', 3.5), (36.5, 7.35, 'warm', 3.5), (55, 14, 'warm', 3.5), (48, 13.5, 'violet', 3.6)] + \
         [(x, y, 'cyan', 2.6) for x, y in ((9, 18), (6, 24), (14, 11), (22, 8), (41, 7), (57, 20), (58, 29), (52, 38), (40, 42), (22, 41), (8, 36), (12, 40))] + \
         [(x, y, 'violet', 3.2) for x, y in ((18, 9), (58, 24), (27, 42), (6, 31), (47, 41), (15, 14))]
     assert L.free(*LAKE_LANDING, door=True)

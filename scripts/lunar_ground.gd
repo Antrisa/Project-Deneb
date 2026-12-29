@@ -1,5 +1,7 @@
 extends RefCounted
 # Separate tiled floor, structure, wall faces, shadows. All units are world pixels.
+const GroundCover := preload("res://scripts/groundcover.gd")
+const Trim := preload("res://scripts/deck_trim.gd")
 const Surface := preload("res://scripts/lunar_surface.gd")
 var surface: Node2D
 var floor_art: Texture2D
@@ -73,15 +75,19 @@ func paint_region(n: Node2D, rows: Array, r: Rect2i) -> void:
 	if walls_art == null:
 		n.draw_texture_rect_region(floor_art,area_px,src)
 	if walls_art != null:
-		if surface == null:
+		# The underground maps sit against darkness beyond the rock. Painting
+		# moon soil underneath left a bright one-tile frame by the mine shaft.
+		if surface == null and not key.begins_with("cav_") and key not in ["mine", "lake", "tunnels", "crash_site"]:
 			for y in range(r.position.y,y1):
 				for x in range(r.position.x,x1):
 					var c: String = rows[y][x]
-					if key.begins_with("cav_"):
-						continue             # deep underground: the dark past the rock, not moon dust
 					if c == "~" or (c in "#Wzw" and _next_to_moon(rows,x,y)):
 						tile(n,3,x,y)
 		n.draw_texture_rect_region(floor_art,area_px,src)
+		if key == "east" or key == "agri":
+			GroundCover.paint(n, key, rows, r)
+		else:
+			Trim.paint(n, key, rows, r)
 		# The picture already has the roofs lifted into place, so each chunk draws exactly its own pixels.
 		var kw: float = walls_art.get_width() / float(rows[0].length() * 16)
 		n.draw_texture_rect_region(walls_art,area_px,Rect2(area_px.position * kw, area_px.size * kw))

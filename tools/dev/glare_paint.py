@@ -124,7 +124,7 @@ def footprint(solid):
 def salt(shape, near, rng):
     big, mid, fine = wash(shape, 90, rng, 1.4), wash(shape, 26, rng), wash(shape, 4, rng, 1.6)
     who, tone, edge, crack, lit = plates(shape, 58, rng, 1.25)
-    level = 4.1 + big * 3.0 + (tone - .5) * 1.7 + mid * 1.3 + fine * .8
+    level = 4.26 + big * 2.7 + (tone - .5) * 1.32 + mid * 1.2 + fine * .61
     img = pick(SALT, level)
     # finer crazing inside some of the plates
     _, _, _, craze, craze_lit = plates(shape, 19, rng)
@@ -132,25 +132,32 @@ def salt(shape, near, rng):
     img[craze & crazed] = pick(SALT, level - 1.6)[craze & crazed]
     img[craze_lit & crazed] = pick(SALT, level + 1)[craze_lit & crazed]
     # panes where the melt set clear: teal, with long slanting reflections
-    pane = (tone < .095) & (edge > 3)
+    pane = (tone < .095) & (edge > 3 + fine*3.5 + mid*2)
     yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
-    glass = 1.7 + big * 2 + mid + (((xx + yy) % 46) < 7) * 1.5 + (((xx + yy) % 46) == 11) * 1.5
+    # Thin refraction bands are broken at each fracture. Deeper glass
+    # goes turquoise towards the centre and milky towards the lip.
+    ray = (xx + yy + who*7) % 61
+    glass = 2.3 + big * 2 + mid + .7*fine + (ray < 8)*1.6 + (ray == 10)*1.35
+    glass += np.select([edge<8,edge>29], [.85,-.7], 0)
     img[pane] = pick(PANE, glass)[pane]
     rim = pane & ~nd.binary_erosion(pane)
     img[rim] = PANE[0]
     img[rim & down(~pane, 1)] = PANE[4]
     # the plates' own seams: a dark line with a raised, sunlit lip on its far side
     seam = crack & (wash(shape, 15, rng) > -.27)
-    img[seam] = pick(SALT, level - 3.2)[seam]
-    img[lit & ~pane] = SALT[7]
+    img[seam] = pick(SALT, level - 2.4)[seam]
+    img[lit & ~pane & (fine>-.21)] = SALT[7]
+    img[rim & (mid>.09) & (fine>.10)] = PANE[5]
     # sand blown in along the foot of the rocks and lying in long tongues
-    blown = near * .036 - mid * 1.1 - big * .9 + fine * .34
+    blown = near * .031 - mid * 1.15 - big * 1.01 + fine * .38
     sand = blown < .30
     img[sand] = pick(DRIFT, 3.2 + mid * 3 + fine * 1.6)[sand]
     img[(blown >= .30) & (blown < .35)] = DRIFT[2]
     img[(blown >= .35) & (blown < .39)] = SALT[6]
     glint = rng.random(shape) > .9984
     img[glint & ~sand] = SALT[7]
+    shine = glint & pane & (mid > .07) & ~sand
+    img[(up(shine,1) | down(shine,1) | right(shine,1)) & pane] = PANE[5]
     return img, sand
 
 
@@ -161,11 +168,14 @@ def dunes(shape, near, rng):
     # wind ripples: long, wandering crests that fade out over the flats between them
     phase = (yy + xx * .22 + big * 74 + mid * 26) / 10.5
     crest = phase - np.floor(phase)
-    strong = wash(shape, 44, rng, 1.7) + .18
-    broken = wash(shape, 7, rng, 3.0) > -.31
+    strong = wash(shape, 44, rng, 1.7) + .04
+    broken = (wash(shape, 7, rng, 3.0) > -.205) & (near>9)
+    # Broad sunward faces between the ripples instead of a field of
+    # parallel furrows. More amber grit in the lee of the sandstone.
+    level += np.clip((near-28)*.036,-.85,0) + .32*(crest>.52)
     lee = (crest < .15) & (strong > -.08) & broken
     top = (crest > .82) & (strong > .02) & broken
-    level = level - lee * 1.25 + top * 1.05
+    level = level - lee * 1.06 + top * .92
     img = pick(SAND, level)
     # shelves of cracked hard-pan where the wind has swept the sand off
     shelf = (wash(shape, 60, rng, 1.5) + mid * .32 + fine * .06) > .285
@@ -181,7 +191,22 @@ def dunes(shape, near, rng):
     return img, ~shelf
 
 
-def flags(shape, near, rng, open_tiles, key):
+def glow(img, cx, cy, radius, colour, crop=True):
+    x0,y0 = max(0,cx-radius),max(0,cy-radius)
+    patch = img[y0:cy+radius,x0:cx+radius]
+    y,x = np.ogrid[y0:y0+patch.shape[0], x0:x0+patch.shape[1]]
+    v = np.hypot(x-cx, (y-cy)*1.25)/radius
+    tint = np.round(np.maximum(0,1-v)**1.6*9)*crop/9
+    patch[:] = np.clip(patch+tint[...,None]*colour,0,255)
+
+
+def anchor(prop):
+    px, py, pw, ph = (int(v) for v in prop[1:5])
+    dx, dy = prop[6] if len(prop)>6 else (0,0)
+    return px*T + pw*T//2 + dx, (py+ph)*T - 5 + dy
+
+
+def flags(shape, near, rng, open_tiles, key, props=()):
     """Precursor paving: slabs of one to two tiles laid in courses, worn smooth down the middle of the halls."""
     th, tw = open_tiles.shape
     h, w = shape
@@ -235,6 +260,8 @@ def flags(shape, near, rng, open_tiles, key):
     img[ring == 3] = GILT[3]
     img[ring == 4] = GILT[0]
     img[(ring == 3) & (wash(shape, 6, rng) > .22)] = GILT[1]            # worn through here and there
+    # Leave room for the brass footings, including their art offsets.
+    bases = [anchor(p) for p in props]
     # crystal studs set in the paving, in a wide diamond lattice
     for ty in range(2, th - 2):
         for tx in range(2, tw - 2):
@@ -242,7 +269,12 @@ def flags(shape, near, rng, open_tiles, key):
                 continue
             cx, cy = tx * T, ty * T
             dead = rng.random() < .45
-            for r, c in ((9, STONE[0]), (8, GILT[2]), (6, STONE[0]), (5, CRYSTAL[1 if dead else 2]), (3, CRYSTAL[1 if dead else 3])):
+            if any(abs(cx-u)<25 and abs(cy-v)<20 for u,v in bases):
+                continue
+            if not dead:
+                glow(img, cx, cy, 27, (6,35,52))
+            for r, c in ((7, STONE[0]), (6, GILT[1 if dead else 2]), (5, STONE[0]),
+                         (4, CRYSTAL[0 if dead else 2]), (2, CRYSTAL[1 if dead else 3])):
                 for v in range(-r, r + 1):
                     n = r - abs(v)
                     img[cy + v, cx - n:cx + n + 1] = c
@@ -307,8 +339,11 @@ def cliffs(mask, foot, rng):
     shape = mask.shape
     y, x = np.mgrid[0:shape[0], 0:shape[1]]
     big, flow, fine = wash(shape, 70, rng), wash(shape, 17, rng), rng.random(shape)
-    _, tone, _, crack, lit = plates(shape, 40, rng, 1.35)
-    level = 3.9 + (tone - .5) * 2.4 + big * 2.4 + wash(shape, 5, rng) * 1.1
+    _, tone, depth, crack, lit = plates(shape, 40, rng, 1.35)
+    level = 3.8 + (tone - .5) * 2.4 + big * 2.4 + wash(shape, 5, rng) * 1.1
+    # Hard strata jut out of the cap in weathered flakes.
+    ledge = (depth < 6+flow*5) & (big>-.11)
+    level += np.where(ledge, .75, -.09) + .38*(depth>19)
     img = pick(CAP, level)
     img[crack] = pick(CAP, level - 2.4)[crack]
     img[lit] = pick(CAP, level + 1.8)[lit]
@@ -318,7 +353,7 @@ def cliffs(mask, foot, rng):
     u = x + (v // 6) * 2 + np.rint(flow * 2).astype(int)
     flute = (u + (v // 10) * 13) % 31
     val = np.take([4, 3, 4, 6, 5, 5, 4, 4, 3, 2, 5, 6, 7, 6, 6, 5, 4, 3, 3, 5, 4], v % 21)
-    val = val + np.choose(flute // 8, [0, 1, 0, -1]) + (fine > .87) - (fine < .15).astype(int)
+    val = val + np.choose(flute // 8, [0, 1, 0, -1]) + (fine > .963) - (fine < .05).astype(int)
     val += np.where((flute == 0) & (flow < -.05), -2, 0) + np.where((flute == 1) & (flow < 0), 1, 0)
     val += np.where(foot < 7, -2, 0) + np.where(foot > high - 8, -1, 0)
     img[wall] = FACE[np.clip(val[wall], 1, 10)]
@@ -333,13 +368,19 @@ def masonry(mask, foot, rng, art):
     shape = mask.shape
     y, x = np.mgrid[0:shape[0], 0:shape[1]]
     face_art = np.asarray(Image.open(os.path.join(art, 'anchor', 'wall.png')).convert('RGB')).astype(np.float32)
-    roof_art = np.asarray(Image.open(os.path.join(art, 'anchor', 'roof.png')).convert('RGB')).astype(np.float32)
-    block = ((x // 48) * 7 + (y // 48) * 5 + (x // 48) * (y // 48)) % 9
-    a = roof_art[y % 48, x % 48]
-    for n, suffix in ((2, '_a'), (4, '_b'), (7, '_a')):      # the other painted slabs, so the roof doesn't repeat
-        other = np.asarray(Image.open(os.path.join(art, 'anchor', 'roof%s.png' % suffix)).convert('RGB')).astype(np.float32)
-        a = np.where((block == n)[..., None], other[y % 48, x % 48], a)
-    a = a * (.86 + wash(shape, 52, rng)[..., None] * .5) * [.82, .80, .92]
+    # The broken vault is one field of dark, faceted glass. Its fracture
+    # lines cross the tile seams and stop at the painted brick cornice.
+    who, tone, depth, crack, lit = plates(shape, 38, rng, 1.35)
+    grain = wash(shape, 7, rng, 1.5)
+    light = wash(shape, 54, rng)
+    ray = (x+y+who*13) % 67
+    plane = (ray<8) & (tone>.46) & (grain>-.16)
+    value = 1.94 + 1.93*(tone-.5) + 1.88*light + .78*grain + plane*.68
+    value += np.where(depth<6,-.43,0)
+    a = pick(ROOF, value).astype(np.float32)
+    a[crack] = ROOF[0]
+    a[lit] = pick(ROOF, value[lit]+1.1)
+    a[lit & (grain>.31) & (light>.12)] = STONE[4]
     wall = mask & (foot <= 48)
     v = np.clip(48 - foot, 0, 47)
     shade = np.select([v < 2, v < 12], [1.0, .98], 1.0 - (v - 12) / 36 * .42)
@@ -356,6 +397,9 @@ def masonry(mask, foot, rng, art):
     core = slot & (np.abs(x % T - 11.5) < 2) & (v > 16) & (v < 40)
     img[core] = np.where(live[core][:, None], CRYSTAL[3], CRYSTAL[1])
     img[core & (x % T == 11) & live] = CRYSTAL[4]
+    cast = nd.distance_transform_cdt(~(core & live), 'chessboard')
+    refl = wall & (cast>0) & (cast<13)
+    img[refl] = np.clip(img[refl]+np.ceil((13-cast[refl,None])/3)*[1,6,7],0,255)
     rim(img, mask, wall, STONE[0], STONE[5], ROOF[0], foot)
     return img
 
@@ -419,7 +463,7 @@ def render(key, rows, holes=(), art=None, props=()):
     elif band == 'canyons':
         img, loose = dunes(shape, near, rng)
     else:
-        img, loose = flags(shape, near, rng, ~solid, key)
+        img, loose = flags(shape, near, rng, ~solid, key, props)
     if key == 'sun_heart':
         dais(img, 25.5 * T, 9.3 * T, 130, ground, rng)
     pool = inside(shape, [[tuple(p) for p in h] for h in holes]) & ground if holes else np.zeros(shape, bool)
@@ -440,16 +484,17 @@ def render(key, rows, holes=(), art=None, props=()):
     tint = (.62, .60, .74) if band == 'anchor' else (.72, .62, .72)
     scale(img, cast & ground & ~pool, tint)
     scale(img, far & ~cast & ground & ~pool & (wash(shape, 5, rng) < .16), [1 - (1 - c) * .5 for c in tint])
-    for prop in props:                                       # where the props stand, a step of shade
-        px, py, pw, ph = (int(v) for v in prop[1:5])
-        cx, base = px * T + pw * T // 2, (py + ph) * T - 3
-        for v in range(-4, 5):
-            n = pw * T // 2 - 2 - max(0, abs(v) - 1)
-            yy = base + v
-            if 0 <= yy < shape[0]:
-                line = np.zeros(shape, bool)
-                line[yy, max(0, cx - n + 4):cx + n + 4] = True
-                scale(img, line & ground, tint)
+    # Local light on the floor, below the live silhouettes and their
+    # in-game shadows. Never let it spill onto a pool or wall.
+    for prop in props:
+        colour = {'anchor_pillar': (6,38,58), 'sun_waystone': (53,31,12),
+                  'glass_spire': (-19,12,27), 'kindler': (70,44,18)}.get(prop[0])
+        if colour is None:
+            continue
+        cx, cy = anchor(prop)
+        radius = 95 if prop[0]=='kindler' else 51
+        box = np.s_[max(0,cy-radius):cy+radius, max(0,cx-radius):cx+radius]
+        glow(img, cx, cy, radius, colour, dry[box])
     wall = masonry(mask, foot, rng, art) if band == 'anchor' else cliffs(mask, foot, rng)
     walls = np.dstack([wall, np.where(mask, 255, 0).astype(np.uint8)])
     walls[~mask] = 0
