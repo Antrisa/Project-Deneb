@@ -152,6 +152,8 @@ func _play() -> void:
 	_put_up(["jasper_onions", "freya_bracket", "errand_overdue", "hunt_bats", "nub_carp", "saffi_bread", "order_copper"],
 		["el_trout", "el_steps", "el_errand_mast", "el_hunt_crawlers", "el_order_lamps"])
 	var b = game.board
+	# This visit is for the board. The first visit to the concourse would start a cutscene.
+	game.events_seen.append("station_history")
 	game._go_to("main", Vector2i(114, 100), false)
 	check(b.unread("town"), "the flag shows before you look")
 	await _shot("board_in_world")

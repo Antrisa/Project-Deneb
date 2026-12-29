@@ -3,6 +3,19 @@ const Profile = preload("res://tests/profile_walk.gd")
 const Poses = preload("res://scripts/player_poses.gd")
 
 
+func _same_boot_frame(walk: Image, carry: Image, direction: int, row: int) -> bool:
+	# Swinging hands can reach row 38. Compare the visible boot pixels down to the sole.
+	var origin := Vector2i(direction, row) * Poses.SIZE
+	for y in range(39, Poses.FOOT.y + 1):
+		for x in Poses.SIZE.x:
+			var at := origin + Vector2i(x, y)
+			var walking := walk.get_pixelv(at)
+			var carrying := carry.get_pixelv(at)
+			if walking != carrying and (walking.a > 0.0 or carrying.a > 0.0):
+				return false
+	return true
+
+
 func run():
 	await connect_both()
 	var other = world.players[other_id]
@@ -27,11 +40,13 @@ func run():
 		var sheet = figure._sprite.texture.get_image()
 		var poses = figure._action_body.texture.get_image()
 		for d in [2, 3]:
-			check(Profile.atlas(sheet, d), "planted boot changes in profile")
-			check(Profile.atlas(poses, d), "carrying uses the same foot timing")
+			# The pilot alternates two contacts with a shared standing pose.
+			check(Profile.strides(sheet, d), "pilot opens a stride on each foot")
+			check(Profile.strides(poses, d), "carrying keeps both strides")
 			var front = (6 if d == 2 else 17) + 24 * d
 			var rear = (7 if d == 2 else 16) + 24 * d
 			for row in 5:
+				check(_same_boot_frame(sheet, poses, d, row), "carrying keeps boot timing %d/%d" % [d, row])
 				var y = row * 48 + 17 + int(row in [1, 2])
 				check(
 					(
