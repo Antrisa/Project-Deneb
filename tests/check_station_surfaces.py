@@ -156,6 +156,22 @@ for area, (inside, outside) in pairs.items():
                 assert core[0 if not y else -1, 0 if not x else -1] == (outside if join else inside)
 
 maps = table("AREAS")
+
+# Area.setup and Area._draw both gate the baked renderer on the displayed
+# title. A miss used to quietly show the legacy tiles, even when the full
+# pictures existed on disk (the lake and the prologue). Expanded flats have
+# a shared title and an explicit key for their own, larger set of layers.
+registry = table("LUNAR_AREAS")
+for key, area in maps.items():
+    title = area["title"]
+    assert title in registry, (key, "unregistered area", title)
+    assert area.get("lunar", registry[title]) == key, (key, "wrong art", title)
+    expected = len(area["floor"][0]) * t, len(area["floor"]) * t
+    for name in (f"floor_{key}", f"walls_{key}", f"walls_{key}_top"):
+        with Image.open(ART / f"{name}.png") as layer:
+            assert layer.size == expected, (name, layer.size, expected)
+print(f"{len(maps)} map titles and complete 24 px layer sets")
+
 wet_count = 0
 for key in ("agri", "east", "west", "bathhouse"):
     floor = np.array([list(row) for row in maps[key]["floor"]])

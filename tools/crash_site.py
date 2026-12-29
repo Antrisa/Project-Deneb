@@ -35,6 +35,7 @@ SIZES.setdefault('wreck_wing', (3, 2, 1))
 def build(g):
     survey.WALKABLE = 'ms'
     R = Room(g, 'crash_site', 'The crash site', W, H)
+    g.setdefault('LUNAR_EXTRA', {})[R.t.title] = R.key
     F = R.F
     for y in range(H):
         for x in range(W):

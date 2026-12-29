@@ -206,7 +206,7 @@ def build(g):
         g.setdefault('AREA_ROOF_PROPS', {})[room.key] = []
         g.setdefault('AREA_LIGHTS', {})[room.key] = []
         g.setdefault('EXTRA_THINGS', []).extend(room.things)
-    g.setdefault('LUNAR_EXTRA', {}).update({'The Mine': 'mine', 'North Cave': 'tunnels', 'Underground Lake': 'lake'})
+        g.setdefault('LUNAR_EXTRA', {})[room.t.title] = room.key
     g['MAP_PARENT']['lake'] = ['mine', MINE_FROM_LAKE[0], MINE_FROM_LAKE[1]]   # shown on the station map at the flooded stair
     import bake_floor
     bake_floor.AREA_FLOORS['mine'] = {'m': ('mine_rock', None), 'u': ('mine_path', None), 'k': ('mine_rock', ('7a4436', .3)),
