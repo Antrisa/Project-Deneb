@@ -18,6 +18,7 @@ import station_edges as edges
 import bake_floor
 import warm_shift
 from dev import interiors, wall_panels
+from east import home_finishes
 
 
 def table(key):
@@ -162,6 +163,7 @@ maps = table("AREAS")
 # pictures existed on disk (the lake and the prologue). Expanded flats have
 # a shared title and an explicit key for their own, larger set of layers.
 registry = table("LUNAR_AREAS")
+solid_floor = table("SOLID_FLOOR")
 for key, area in maps.items():
     title = area["title"]
     assert title in registry, (key, "unregistered area", title)
@@ -170,7 +172,46 @@ for key, area in maps.items():
     for name in (f"floor_{key}", f"walls_{key}", f"walls_{key}_top"):
         with Image.open(ART / f"{name}.png") as layer:
             assert layer.size == expected, (name, layer.size, expected)
+            if name.startswith("floor_"):
+                plan = np.array([list(row) for row in area["floor"]])
+                walk = ~np.isin(plan, list(solid_floor))
+                alpha = np.asarray(layer.convert("RGBA").getchannel("A"))
+                holes = walk & (alpha[t // 2::t, t // 2::t] != 255)
+                assert not holes.any(), (key, "transparent floor", np.argwhere(holes)[:4])
 print(f"{len(maps)} map titles and complete 24 px layer sets")
+
+# East study rooms have woven edges and cloth footsteps. Check a real
+# clear section of carpet in each bake, including the resident's tint.
+for n in (6, 7):
+    key = f"home{n}"
+    finish = interiors.materials(key, home_finishes(n, "couple"))
+    carpet, tint = finish["j"]
+    assert carpet == "surfaces/ocean" and finish["o"][0] != carpet
+    sheet = bake_floor.surface(ART, "ocean", key)
+    tinted = np.rint(sheet * (1 - tint[1]) + 255 * bake_floor.hexc(tint[0]) * tint[1])
+    swatch = warm_shift.warm_array(tinted.astype(np.uint8))
+    with Image.open(ART / f"floor_{key}.png") as image:
+        floor = np.asarray(image.convert("RGB"))
+    cells = np.array([list(row) for row in maps[key]["floor"]])
+    ys, xs = np.nonzero(cells == "j")
+    cy, cx = (ys.max() - 1) * t, int(np.median(xs)) * t
+    yy, xx = np.mgrid[cy:cy + t, cx:cx + t]
+    assert np.all(cells[yy // t, xx // t] == "j")
+    assert np.array_equal(floor[yy, xx], swatch[yy % len(sheet), xx % len(sheet)]), key
+
+# The cavern shoreline can cross a tile edge, but the animated water
+# needs to stay off the pier, stair landing and walkable tile centres.
+for key, pool in (("lake", "Y"), ("cav_45", "O")):
+    floor = np.array([list(row) for row in maps[key]["floor"]])
+    with Image.open(ART / f"watermask_{key}.png") as image:
+        mask = np.asarray(image)
+    assert mask.shape == (t * floor.shape[0], t * floor.shape[1])
+    blocks = mask.reshape(floor.shape[0], t, floor.shape[1], t).transpose(0, 2, 1, 3)
+    centers = blocks[:, :, t // 2, t // 2] > 0
+    assert not centers[~np.isin(floor, [pool, "#"])].any(), (key, "flooded path")
+    # A few water tiles under the rock overhang intentionally stay dark.
+    assert centers[floor == pool].mean() > 0.95, (key, "missing pool")
+    assert not blocks[np.isin(floor, ["p", "R"])].any(), (key, "wet decking")
 
 wet_count = 0
 for key in ("agri", "east", "west", "bathhouse"):
@@ -238,7 +279,6 @@ props["main"] = table("CONCOURSE_PROPS")
 props["bay"].append(["crew_board", 11, 27, 2, 3, "Crew board"])
 props["hotel"].extend([["cargo", 89, 61, 2, 2, "Sealed"], ["hazard_sign", 91, 61, 1, 2, "Sealed"]])
 rooms = {key for key in maps if interiors.design(key)}
-solid_floor = table("SOLID_FLOOR")
 approaches = {}
 for key, x, y, w, h, direction, *_ in table("INNER_DOORS"):
     dx, dy = int(direction == "E"), int(direction == "S")
@@ -257,6 +297,17 @@ for key in sorted(decks | rooms):
             for prop, pic in zip(studio, extra):
                 check_clearance(key, prop, pic)
             check_spacing(key, fixtures[key] + extra)
+# Underground, check actual art bounds after the contact offset. The
+# broad face of an ancient lens used to cover up to 37% of a pillar.
+remote = {k for k in maps if k.startswith(("cav_", "sun_"))} | {"mine", "lake", "tunnels"}
+for key in sorted(remote):
+    pictures = [placed_picture(p) for p in props[key]]
+    for name, x, y, mask in pictures:
+        cover = overhead(key).crop((x, y, x+mask.shape[1], y+mask.shape[0]))
+        assert not np.any(mask & (np.asarray(cover) != 0)), (key, name, x, y, "under rock")
+    check_spacing(key, pictures)
+print(f"Checked fixtures and overhangs across {len(remote)} underground and Glare areas")
+
 outside = 0
 for key in decks:
     cells = np.array([list(row) for row in maps[key]["floor"]])
