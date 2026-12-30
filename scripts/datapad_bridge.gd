@@ -919,11 +919,7 @@ func _sector_refresh() -> void:
 			people.append([(Vector2(r.tile.x * 16 + 8, r.tile.y * 16 + 8) - _sector_origin) * _sector_tiles_to_map, str(r.who)])
 	# the hotel's guests too, in gold (30 Nov)
 	for g in world.hotel.people.on_map(area):
-		people.append([((g[0] as Vector2) - _sector_origin) * _sector_tiles_to_map, str(g[1]), "guest"])
-	pad.sector_people = people
-	# Travellers and forage can change index between visits.
-	if pad.sector_panel.layer != 0:
-		pad.sector_panel.reset()
+		people.append([((g[0] as Vector2) - _sector_origin) * _sector_tiles_to_map, str(g[1]), "guest", g[2]])
 	# (30 Nov) whose each place is, and whether they're in now, for the Map page's hover cards
 	var open := {}
 	for label in MARK_KEEPER:
@@ -944,7 +940,7 @@ func _sector_refresh() -> void:
 	if world._flag("perk_junior_scout_reports"):
 		for f in scout_finds(world, area):
 			forage.append([((f[0] as Vector2) - _sector_origin) * _sector_tiles_to_map, "Scouts' report: " + str(f[1]), "rare"])
-	pad.sector_forage = forage
+	pad.sector_panel.update_live(pad, people, forage)
 
 
 # What the Junior Scouts mark: [position, name] for each rare vein or cache not yet cut out in the area.

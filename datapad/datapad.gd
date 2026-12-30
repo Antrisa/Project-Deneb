@@ -284,6 +284,7 @@ func show_page(key: String) -> void:
 		return
 	if key=="HUD":
 		_focus_by_page.clear()
+		sector_panel.reset()
 	elif page!="HUD" and _focus_id!="" and _overlay=="":
 		_focus_by_page[page] = _focus_id
 	_overlay=""

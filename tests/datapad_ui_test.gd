@@ -205,6 +205,51 @@ func check_map() -> void:
 	pad.show_page("HUD")
 
 
+func check_live_directory() -> void:
+	# A player can arrive, leave or pick something up while their partner
+	# reads the map. Move a selected guest across the page boundary.
+	pad.show_page("Map")
+	var panel = pad.sector_panel
+	var at := Vector2(40, 80)
+	var people := []
+	for name in ["Ana", "Ooma", "Stu", "Job", "Bram", "Pip", "Jasper"]:
+		people.append([at, name])
+	people.append([at, "Ari (guest)", "guest", 3])
+	people.append([at, "Ari (guest)", "guest", 4])
+	var finds := [[at, "Geode", "rare"], [at + Vector2.RIGHT, "Geode", "rare"]]
+	panel.update_live(pad, people, finds)
+	pad.refresh()
+	click("map_layer/1")
+	click("mark_pages/next")
+	click("directory/8")
+	check(panel.sheet == 1 and panel.selected == "person/8", "Second Ari is on page two")
+	var moved := people.slice(1)
+	moved[7] = [at + Vector2.DOWN, "Ari (guest)", "guest", 4]
+	panel.update_live(pad, moved, finds)
+	pad.refresh()
+	check(panel.layer == 1 and panel.sheet == 0, "Follow the guest across pages")
+	check(panel.selected == "person/7" and pad._focus_id == "directory/7", "Same guest after moving")
+	key(KEY_LEFT)
+	check(pad._focus_id == "person/7", "Left finds the new pin")
+	panel.update_live(pad, people, finds)
+	pad.refresh()
+	check(pad._focus_id == "person/8" and panel.sheet == 1, "Pin and visible directory move together")
+	panel.update_live(pad, moved.slice(0, 7), finds)
+	pad.refresh()
+	check(panel.selected == "" and pad._focus_id == "map_layer/1", "Clear a departed guest")
+	click("map_layer/2")
+	click("directory/1")
+	panel.update_live(pad, [], finds.slice(1))
+	pad.refresh()
+	check(panel.layer == 2 and panel.selected == "forage/0", "Follow the same geode")
+	check(pad._focus_id == "directory/0", "Still focused on the remaining site")
+	panel.update_live(pad, [], [])
+	pad.refresh()
+	check(panel.selected == "" and panel.layer == 0, "Last site collected")
+	check(not pad._focus_exists("map_layer/2") and pad._focus_exists(pad._focus_id), "Focus survives losing Finds")
+	pad.show_page("HUD")
+
+
 func check_floor(n: int) -> void:
 	seed(7331 + n)
 	game._enter_cavern(n)
@@ -334,6 +379,7 @@ func run() -> void:
 	check_pack()
 	check_skills()
 	check_map()
+	check_live_directory()
 	game.selected = 2
 	check_floor(6)
 	check_floor(101)

@@ -310,13 +310,13 @@ func _out_spot(rng: RandomNumberGenerator) -> Array:
 	return ["hotel", _zone_spot("lounge", rng)]
 
 
-# For the datapad's map: [world position, label] of the guests in this area.
+# The booking index tells apart two guests with the same display name.
 func on_map(area: String) -> Array:
 	var out: Array = []
 	for w in walkers:
 		var r = w["r"]
 		if is_instance_valid(r) and str(r.area) == area:
-			out.append([Vector2(r.tile.x * 16 + 8, r.tile.y * 16 + 8), str(w["thing"]["name"]) + " (guest)"])
+			out.append([Vector2(r.tile.x * 16 + 8, r.tile.y * 16 + 8), str(w["thing"]["name"]) + " (guest)", w["i"]])
 	return out
 
 

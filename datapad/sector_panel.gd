@@ -33,6 +33,44 @@ func _pin_id(id: String) -> String:
 		return LAYERS[layer]+"/"+id.get_slice("/",1)
 	return id
 
+# In co-op the clock keeps ticking while a partner walks. A resident can
+# move or change rows, and a collected find can disappear. Follow the
+# actual person (including the guest number) or the exact resource site.
+func _follow(id: String, group: int, old: Array, fresh: Array) -> String:
+	if _pin_id(id).get_slice("/",0) != LAYERS[group]:
+		return id
+	var index := id.get_slice("/",1).to_int()
+	if index < 0 or index >= old.size():
+		return ""
+	var row: Array = old[index]
+	var next := fresh.find(row)
+	if next < 0 and group == 1:
+		var identity := row.slice(1)
+		next = fresh.find_custom(func(person): return person.slice(1) == identity)
+	return id.get_slice("/",0)+"/"+str(next) if next >= 0 else ""
+
+func update_live(pad, people: Array, finds: Array) -> void:
+	for group in [1,2]:
+		var old := _data(pad, group)
+		var fresh := people if group == 1 else finds
+		if old == fresh:
+			continue
+		selected = _follow(selected, group, old, fresh)
+		var focus := _follow(pad._focus_id, group, old, fresh)
+		if focus != pad._focus_id:
+			pad._focus_id = focus if focus != "" else "map_layer/"+str(layer)
+			if _pin_id(focus).get_slice("/",0) == LAYERS[layer]:
+				sheet = focus.get_slice("/",1).to_int()/ROWS
+		if pad._focus_by_page.has("Map"):
+			pad._focus_by_page["Map"] = _follow(pad._focus_by_page["Map"], group, old, fresh)
+		# A moving pin may no longer be under the mouse.
+		if pad._hover_id.begins_with(LAYERS[group]+"/"):
+			var index: int = pad._hover_id.get_slice("/",1).to_int()
+			if index >= fresh.size() or index >= old.size() or fresh[index] != old[index]:
+				pad._hover_id = ""
+	pad.sector_people = people
+	pad.sector_forage = finds
+
 func activate(pad, kind: String, arg: String) -> void:
 	if kind=="mark_pages":
 		sheet += 1 if arg=="next" else -1
