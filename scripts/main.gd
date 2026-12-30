@@ -10658,9 +10658,9 @@ func _build_ui() -> void:
 		ui.visible = false
 		hud_clock.visible = false            # the datapad's clock shows the time, date and scrip
 		hud_toast.visible = false            # messages show on the datapad
-		# Keep the zone, goal and [E] hint clear of the datapad's corner plates, item label and messages.
-		hud_zone.position = Vector2(4, 33)
-		hud_goal.position = Vector2(156, 33)
+		# One layer owns both corner panels, including the location and repair count.
+		hud_zone.visible = false
+		hud_goal.visible = false
 		hud_hint.position = Vector2(4, 120)
 	else:
 		bridge.queue_free()
@@ -10971,11 +10971,10 @@ func _process(delta: float) -> void:
 
 	var m := int(minutes)
 	hud_clock.text = "Day %d   %s   %d cr" % [day, clock_text(m), credits]
-	hud_zone.text = _zone_name()
+	if datapad == null:
+		hud_zone.text = _zone_name()
+		hud_goal.text = "Ship %d/%d" % [repair_stage, REPAIRS.size()]
 	hud_quest.text = ""          # quests are in the journal now (J)
-
-	var goal: String = "Ship %d/%d" % [repair_stage, REPAIRS.size()]
-	hud_goal.text = goal
 
 	if toast_time > 0.0:
 		toast_time -= delta

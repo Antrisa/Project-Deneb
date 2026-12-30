@@ -48,8 +48,8 @@ const APRICOT := "#deaa80"
 const DARK := "#363d36"
 const TEAL := "#69877d"
 const TABS := ["Inventory","Crafting","Skills","Crew","Map","Journal","System"]
-const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"mod_training","Crew":"page_liner","Map":"mod_navigation","Journal":"page_liner","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner","Lore":"page_liner"}
-const TAB_NAMES := ["Inventory","Crafting","Skills","NPC relations","Map","Quests","Settings"]
+const TAB_LINERS := {"Inventory":"inventory_liner","Crafting":"page_liner","Skills":"page_liner","Crew":"page_liner","Map":"mod_navigation","Journal":"page_liner","System":"mod_preferences","Relics":"mod_custodians","Fish":"page_liner","Lore":"page_liner"}
+const TAB_NAMES := ["Inventory","Crafting","Skills","Residents","Map","Quests","Settings"]
 const TAB_ICONS := ["inventory","craft","skills","crew","map","journal","system"]
 # Weapons and tools live on the quick slots (the hotbar), so the gear page has no slots for them (22 Nov).
 # Echo Landing (23 Nov): armour on the left (head, body, boots), clothes that show over it on the right (hat,
@@ -112,6 +112,9 @@ var calendar_day := 6
 var season := "Spring"
 var weekday := ""          # "Mon".."Sun", shown on the clock beside the date (25 Nov)
 var location_name := "Engineering"
+var zone_caption := ""
+var repairs_done := 0
+var repairs_total := 0
 var page := "HUD"
 var bag_filter := "All"
 var item_selection := ""
@@ -137,8 +140,7 @@ var sector_people: Array = []            # [position, name]
 var sector_forage: Array = []            # [position, item name]: ripe forage, with Wren's Trailblazer perk
 var sector_open: Dictionary = {}         # place label -> [whose it is, in now] (30 Nov: the Map page's cards)
 var sector_you := Vector2(-1, -1)
-var mark_index := -1
-var mark_page := 0
+var sector_panel := preload("res://datapad/sector_panel.gd").new()
 var crew_index := 0
 var job_index := 0
 var tracked := -1
@@ -188,6 +190,11 @@ var _target := SubViewport.new()
 var _raster := Node2D.new()
 var _focus_id := ""
 var _hover_id := ""
+var _focus_by_page := {}
+var _overlay_return := ""
+var _pointer_active := false
+var _focus_moved := false
+var _controls_view := "Keys"
 var _return_page := "HUD"
 var commands: Array = []
 var hits: Array = []
@@ -196,8 +203,8 @@ var hits: Array = []
 var _pagers := {}
 var extra_textures: Dictionary = {}
 # Echo Landing: text is drawn with a real font at the screen's own pixel size, so it stays sharp. The pack's
-# bitmap fonts were smoothed at 7 to 9 pixels tall and looked fuzzy once enlarged; only the pixel-perfect
-# "micro" font is still drawn from its bitmap. Sizes and baselines (UI pixels) match each bitmap font's capital
+# bitmap fonts were smoothed at 7 to 9 pixels tall and looked fuzzy once enlarged. Use the micro bitmap
+# at integer scales only. Sizes and baselines (UI pixels) match each bitmap font's capital
 # height and baseline, and each glyph is centred in the bitmap font's advance, so every layout measurement
 # (_width, _wrap_lines) still holds.
 const TEXT_SIZE := {"label": 11.2, "body": 12.6, "strong": 14.0, "mid": 18.2, "title": 25.2, "clock": 21.0}
@@ -275,7 +282,12 @@ func show_page(key: String) -> void:
 	key = {"Quests":"Journal","NPC relations":"Crew","Settings":"System"}.get(key,key)
 	if key != "HUD" and key!="Relics" and key!="Soundings" and key!="Field book" and key!="Fish" and key!="Lore" and not key in TABS and not key in ["Shop","Storage","Recap","Dialogue","Pause","Emotes","Calendar","Shipping","Perk","Controls"]:
 		return
+	if key=="HUD":
+		_focus_by_page.clear()
+	elif page!="HUD" and _focus_id!="" and _overlay=="":
+		_focus_by_page[page] = _focus_id
 	_overlay=""
+	_overlay_return=""
 	_pressed_item=""
 	_held=-1
 	if key!="Shop": geode_finds=[]
@@ -286,10 +298,21 @@ func show_page(key: String) -> void:
 	page = key
 	_focus_id = ""
 	_hover_id = ""
+	_focus_moved = false
 	if page == "Inventory":
 		_ensure_item()
+	if page == "Controls":
+		_controls_view = control_scheme
 	refresh()
 	menu_changed.emit(page)
+	# The bridge fills lists during menu_changed. Choose from the finished
+	# screen, never from the previous page or an empty placeholder list.
+	var preferred := str(_focus_by_page.get(page,""))
+	if not _focus_exists(preferred):
+		preferred = _entry_focus()
+	if preferred != _focus_id:
+		_focus_id = preferred
+		refresh()
 
 func show_dialogue(speaker: String, message: String, portrait_key: String = "") -> void:
 	_return_page = page if (page in TABS or page=="Relics" or page=="Fish" or page=="Lore") else "HUD"
@@ -394,6 +417,28 @@ func notify_player(message: String) -> void:
 	_toast_seconds = 2.0
 	refresh()
 
+func _draw_notice() -> void:
+	if page in ["Dialogue","Soundings","Field book","Relics","Recap"]:
+		return
+	# Above the tool tag in play. On datapad pages the spare header space
+	# stays clear of the contents, buttons and navigation hints.
+	var in_play := page in ["HUD","Emotes","Pause"]
+	var lines := _wrap_lines(_toast,438 if in_play else 330,"label")
+	var w := 0
+	for line in lines:
+		w = maxi(w,_width(line,"label"))
+	w += 28
+	var h := 8+lines.size()*16
+	var x := (384 if in_play else 406)-w/2
+	var y := _bounds.end.y-85-h if in_play else 36-h/2
+	if page=="Emotes":
+		y = 180-h
+	_status_strip(x,y,w,h)
+	_rect(x+5,y+5,2,h-10,HUD_GOLD)
+	for i in lines.size():
+		var line: String = lines[i]
+		_txt(x+(w-_width(line,"label"))/2,y+4+i*16,line,"label",IVORY)
+
 func _process(delta: float) -> void:
 	if page=="Relics": _reliquary_tick(delta)
 	if page=="Field book": notebook.tick(self, delta)
@@ -460,16 +505,15 @@ func refresh() -> void:
 			"Shipping": _shipping()
 			"Controls": _controls_page()
 			"Perk": _perk_page()
-	if _toast != "" and not hud_hidden and page not in ["Dialogue", "Soundings", "Field book", "Relics"] and _overlay=="":
-		var tw := mini(500,_width(_toast,"label")+26)
-		_rect((768-tw)/2,353,tw,20,DARK)
-		_txt((768-tw)/2+13,355,_toast,"label",IVORY)
-	if page=="Inventory" and _held>=0 and _overlay=="" and _bag_item(_held)!="":
-		_img(_bag_item(_held),int(_mouse_ui.x)-14,int(_mouse_ui.y)-14,29,29)
+	if _toast != "" and not hud_hidden and _overlay == "" and talk.is_empty():
+		_draw_notice()
 	if _overlay!="": _overlay_draw()
-	for h in hits:
-		if h[0] == _focus_id or (h[0] == _hover_id and page != "Relics"):     # the Reliquary has its own glow
-			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
+	_draw_focus()
+	if page=="Inventory" and _held>=0 and _overlay=="" and _bag_item(_held)!="":
+		if _pointer_active:
+			_img(_bag_item(_held),int(_mouse_ui.x)-14,int(_mouse_ui.y)-14,29,29)
+		else:
+			_preview_move()
 	if _overlay=="" and page in ["Crafting","Inventory","Crew","Shop","Shipping","Storage","Skills","Relics","Map"] and geode_finds.is_empty(): _page_tip()
 	_raster.queue_redraw()
 	_target.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -526,13 +570,17 @@ func _dialogue_pages(message: String) -> Array:
 	return pages
 func _hit(id,x,y,w,h) -> void: hits.append([str(id),int(x),int(y),int(w),int(h)])
 func _btn(id,x,y,w,h,label,primary=false,enabled=true) -> void:
-	var color = ORANGE if primary else "#f1eee7"
+	var hovered: bool = enabled and id == _hover_id
+	var color := ORANGE if primary else "#f1eee7"
+	if hovered: color = "#964828" if primary else "#fae2c6"
 	if not enabled: color = "#e6e4de"
 	_rect(x,y,w,h,color)
-	_outline(x,y,w,h,"#aa917c" if not primary else "#864c35")
-	_bevel(x+1,y+1,w-2,h-2,"#e6ac84" if primary else "#fffdf5","#985434" if primary else "#d4ccbe")
-	var col = IVORY if primary else INK
-	if not enabled: col=MUTED
+	if enabled:
+		_outline(x,y,w,h,"#864c35" if primary else "#aa917c")
+		_bevel(x+1,y+1,w-2,h-2,"#e6ac84" if primary else IVORY,"#8a4528" if primary else "#d4ccbe")
+	else:
+		_outline(x,y,w,h,"#d1cec5")
+	var col := (IVORY if primary else INK) if enabled else MUTED
 	_txt(x+(w-_width(label,"label"))/2,y+(h-16)/2,label,"label",col)
 	if enabled: _hit(id,x,y,w,h)
 	var sid := str(id)
@@ -568,7 +616,20 @@ func _paint_native() -> void:
 				var value: String=c[3]
 				var f: Dictionary=Art.FONTS[c[4]]
 				var color:=Color(c[5])
-				if TEXT_SIZE.has(c[4]) and _font != null:
+				if c[4] == "micro" and _font != null and not is_equal_approx(_px,roundf(_px)):
+					# A fractional resize can erase a stroke from a bitmap digit.
+					# Typeset once at native resolution within the original advance.
+					var tiny := maxi(7,roundi(8.5*_px))
+					var width := roundi(_width(value,"micro")*_px)
+					var natural := _font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,tiny).x
+					if natural>width+2:
+						tiny = maxi(7,roundi(tiny*width/natural))
+						natural = _font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,tiny).x
+					var origin := Vector2(roundf(x*_px+(width-natural)*0.5),roundf((c[2]+9)*_px))
+					_raster.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE/_px)
+					_raster.draw_string(_font,origin,value,HORIZONTAL_ALIGNMENT_LEFT,-1,tiny,color)
+					_raster.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
+				elif TEXT_SIZE.has(c[4]) and _font != null:
 					var font: Font = _font_bold if c[4] in TEXT_BOLD else _font
 					var font_size: int = maxi(1, roundi(float(TEXT_SIZE[c[4]]) * _px))
 					var base_y: float = roundf((float(c[2]) + float(TEXT_BASE[c[4]])) * _px)
@@ -608,15 +669,40 @@ const VITALS_H := 68       # the vitals plate's height (its art is 60)
 const VITAL_W := 119        # a vital bar's inner length at the starting max; it grows to twice that (11 Dec)
 func _vital_width(maximum: int, base: int) -> int:
 	return clampi(roundi(float(VITAL_W) * maximum / maxi(1,base)),VITAL_W,VITAL_W*2)
-func _vital_bar(x: int, y: int, label: String, reading: String, current: int, maximum: int, fill: String, inner: int = VITAL_W) -> void:
-	_txt(x+24,y-1,label,"label",INK)
-	_right(x+26+inner,y-1,reading,"label",INK)
-	_rect(x+24,y+12,inner+2,7,"#827f74")
-	_rect(x+25,y+13,inner,5,"#dfded4")
+const HUD_INK := "#182235"
+const HUD_FACE := "#263b4d"
+const HUD_TRIM := "#628584"
+const HUD_LIGHT := "#92e1ce"
+const HUD_GOLD := "#ffd294"
+
+# Edges are stepped on the same pixel grid as the copper cases.
+func _status_strip(x: int, y: int, w: int, h: int) -> void:
+	_rect(x+3,y+3,w-6,h-1,"#10172999")
+	_rect(x+2,y,w-4,h,HUD_INK)
+	_rect(x,y+2,w,h-4,HUD_INK)
+	_rect(x+2,y+1,w-4,h-2,HUD_FACE)
+	_rect(x+1,y+2,w-2,h-4,HUD_FACE)
+	_rect(x+3,y+1,w-6,1,HUD_TRIM)
+
+func _vital_bar(x: int, y: int, label: String, icon: String, current: int, maximum: int, fill: String, inner: int) -> void:
+	var low := current * 5 <= maximum
+	var caption := ("Low " + label.to_lower()) if low else label
+	var warning := "#a03d36"
+	_img(icon,x-17,y+4,14,14,warning if low else fill)
+	_txt(x,y-2,caption,"label",warning if low else INK)
+	_right(x+inner+2,y-2,"%d/%d" % [current,maximum],"label",warning if low else INK)
+	_rect(x,y+13,inner+2,8,"#625f58")
+	_rect(x+1,y+14,inner,6,"#d7d7ca")
+	_rect(x+1,y+14,inner,1,"#b8b7a9")
 	var length := roundi(float(inner) * current / maximum)
 	if current > 0 and current < maximum:
 		length = clampi(length,1,inner-1)
-	_rect(x+25,y+13,length,5,fill)
+	if length > 0:
+		_rect(x+1,y+14,length,6,fill)
+		_rect(x+1,y+14,length,1,"#ffffff62")
+		_rect(x+1,y+19,length,1,"#2a243146")
+	for i in range(1,4):
+		_rect(x+1+roundi(inner*i/4.0),y+14,1,2,"#37324282")
 
 func _stack_count(right: int, y: int, count: int) -> void:
 	var digits := str(count)
@@ -632,7 +718,10 @@ func _belt(x,y,small=false) -> void:
 		var selected:=i==active_slot
 		_img("slot_selected" if selected else "slot_rest",xx,y,side,side)
 		if selected:
-			_rect(xx+1,y+1,3,4,ORANGE)
+			_outline(xx-1,y-1,side+2,side+2,"#713e30")
+			_outline(xx,y,side,side,ORANGE)
+			_rect(xx+3,y-2,side-6,2,"#e79549")
+			_rect(xx+3,y+side-1,side-6,2,ORANGE)
 		var id=str(hotbar[i])
 		if catalog.has(id):
 			_img(id,xx+(side-26)/2,y+(side-26)/2,26,26)
@@ -648,49 +737,65 @@ func _belt(x,y,small=false) -> void:
 		if hints: _txt(xx+3,y+1,str((i+1)%10),"micro",OCHRE if selected else MUTED)
 		_hit("slot/"+str(i),xx,y,side,side)
 func _hud() -> void:
-	var left := _bounds.position.x
-	var top := _bounds.position.y
-	var right := _bounds.end.x - 768
-	var bottom := _bounds.end.y - 432
-	# (11 Dec, Z picked "grow both bars, Stardew-style") each bar is as long as its max against the starting one, up to
-	# double; the plate stretches to the longer of the two. Energy shows its number, not a percent (Z, 11 Dec).
+	var left := _bounds.position.x + 13
+	var top := _bounds.position.y + 12
+	var right := _bounds.end.x - 13
+	var base := top + VITALS_H
+	var clock_x := right - 154
+	# Each capacity still grows independently, up to twice its starting width.
 	var hp_w := _vital_width(max_health,base_health)
 	var en_w := _vital_width(max_energy,base_energy)
-	# (12 Dec, Z: "expand that bar to go lower to fit") the plate is VITALS_H tall, a little deeper than its art, so
-	# the energy bar sits clear of the bottom edge
-	_nine("case_vitalsplate",left+13,top+12,144+maxi(hp_w,en_w)-VITAL_W,VITALS_H,10,true)
-	_vital_bar(left,top+21,"HEALTH","%d/%d" % [health,max_health],health,max_health,"#ac6359",hp_w)
-	_vital_bar(left,top+46,"ENERGY","%d/%d" % [energy,max_energy],energy,max_energy,_energy_color(),en_w)
+	var plate_w := 154 + maxi(hp_w,en_w) - VITAL_W
+	if zone_caption != "":
+		var zone_w := maxi(142,_width(zone_caption,"label")+31)
+		_status_strip(left+6,base-4,zone_w,24)
+		_img("i_map",left+13,base+2,14,14,HUD_LIGHT)
+		_txt(left+32,base+1,zone_caption,"label",IVORY)
+	if repairs_total > 0:
+		var x := clock_x + 6
+		_status_strip(x,base-4,142,24)
+		_img("i_mark",x+5,base+2,13,13,HUD_GOLD)
+		_txt(x+21,base+1,"Ship repairs","label",IVORY)
+		_right(x+136,base+1,"%d/%d" % [repairs_done,repairs_total],"label",HUD_GOLD)
+		if repairs_total <= 3:
+			for i in repairs_total:
+				var sx := x+90+i*8
+				_rect(sx,base+6,6,6,HUD_LIGHT if i<repairs_done else "#87a59f")
+				_rect(sx+1,base+7,4,4,HUD_LIGHT if i<repairs_done else HUD_INK)
+	_nine("case_vitalsplate",left,top,plate_w,VITALS_H,10,true)
+	_vital_bar(left+24,top+8,"Health","i_heart",health,max_health,"#c45752",hp_w)
+	_vital_bar(left+24,top+35,"Energy","i_bolt",energy,max_energy,_energy_color(),en_w)
+	if drink_id!="":
+		_drink_timer(left+6,base+(23 if zone_caption!="" else 2))
 
-	if drink_id!="": _drink_timer(left+13,top+15+VITALS_H)
-	_img("case_clockplate",right+601,top+12,154,63)
+	_nine("case_clockplate",clock_x,top,154,VITALS_H,10,true)
 	if scenery:
-		_img(_period(),right+612,top+20,32,27)
+		_img(_period(),clock_x+11,top+10,32,27)
 	else:
-		_img("i_mark",right+619,top+23,18,18,OCHRE)
-	# (25 Nov) the date, AM/PM and "Scrip" in the label font: the tiny "micro" capitals were hard to read, and the
-	# date now says the day of the week
-	_txt(right+652,top+15,_time(),"clock",INK)
-	_right(right+744,top+20,_ampm(),"label",INK)
+		_img("i_mark",clock_x+18,top+12,18,18,OCHRE)
+	_txt(clock_x+51,top+4,_time(),"clock",INK)
+	_right(right-11,top+10,_ampm(),"label",INK)
 	var date := (weekday+", " if weekday!="" else "")+season+" "+str(calendar_day)
-	_txt(right+653,top+37,date,"label" if _width(date,"label")<=92 else "micro",INK)
-	_rect(right+612,top+52,132,1,"#d9c2af")
-	_img("i_scrip",right+612,top+56,13,13,OCHRE)
-	_txt(right+630,top+54,"Scrip","label",INK)
+	_txt(clock_x+52,top+26,date,"label" if _width(date,"label")<=92 else "micro",INK)
+	_rect(clock_x+11,top+42,132,1,"#d9c2af")
+	_img("i_scrip",clock_x+11,top+46,13,13,OCHRE)
+	_txt(clock_x+29,top+44,"Scrip","label",INK)
 	var balance := str(station_scrip)
-	_right(right+744,top+(53 if balance.length()<11 else 55),balance,"label" if balance.length()<11 else "micro",INK)
+	_right(right-11,top+(44 if balance.length()<11 else 46),balance,"label" if balance.length()<11 else "micro",INK)
 	if page in ["HUD","Emotes"]:
 		var shell_size := Vector2i(322,52)
 		var grid_size := Vector2i(7*38+36,36)
-		var housing := Vector2i((768-shell_size.x)/2,373+bottom)
+		var housing := Vector2i((768-shell_size.x)/2,_bounds.end.y-shell_size.y-7)
 		var inset := (shell_size-grid_size)/2
+		_row_button(housing.x+shell_size.x-2,housing.y+8)
+		if catalog.has(hotbar[active_slot]):
+			var label := str(catalog[hotbar[active_slot]][0])
+			var width := _width(label,"label")+28
+			_status_strip(384-width/2,housing.y-21,width,25)
+			_txt(384-width/2+14,housing.y-18,label,"label",IVORY)
 		_img("case_beltplate",housing.x,housing.y,shell_size.x,shell_size.y)
 		_belt(housing.x+inset.x,housing.y+inset.y)
-		_row_button(housing.x+shell_size.x+3,housing.y+8)
-		if catalog.has(hotbar[active_slot]):
-			var label:String=catalog[hotbar[active_slot]][0]
-			var width:=_width(label,"label")+20
-			_rect(384-width/2,353+bottom,width,19,"#394036ed");_txt(394-width/2,354+bottom,label,"label",IVORY)
+
 func _shell() -> void:
 	_rect(_bounds.position.x,_bounds.position.y,_bounds.size.x,_bounds.size.y,"#252a26aa")
 	_img("housing_shadow",27,17,720,406)
@@ -699,20 +804,40 @@ func _shell() -> void:
 	_img("i_mark",51,28,18,18,OCHRE);_txt(76,27,"TERRAN","strong");_rect(140,31,1,11,"#9d927c")
 	_txt(149,29,"FIELD DATAPAD","micro",MUTED)
 	_rect(598,35,4,4,TEAL);_right(705,28,_time()+" "+_ampm()+"   "+season.to_upper()+" "+str(calendar_day),"micro",INK)
+	# The recap must finish through Continue so the next morning can start.
+	if page=="Recap":
+		_rect(55,61,656,25,HUD_FACE)
+		_img("i_journal",63,66,14,14,HUD_GOLD)
+		_txt(82,65,"Overnight report","label",IVORY)
+		if hints:
+			_txt(171,390,"A  CONTINUE     B  SKIP COUNT" if control_scheme=="Pad" else "ENTER  CONTINUE     ESC  SKIP COUNT","micro",MUTED)
+		return
 	var tabx:=55
 	for i in TABS.size():
 		var wid: int=[99,97,76,116,71,88,110][i]
-		var selected: bool=page==TABS[i]
-		_rect(tabx,61,wid-3,25,"#f0d4b9" if selected else "#f0eee7")
-		_bevel(tabx,61,wid-3,25,"#f9e8d2" if selected else "#fffdf6","#bd8b67" if selected else "#d5cfc1")
-		_img("i_"+TAB_ICONS[i],tabx+7,66,14,14,OCHRE if selected else MUTED)
-		_txt(tabx+24,65,TAB_NAMES[i],"label",INK if selected else MUTED)
-		if selected: _rect(tabx,84,wid-3,2,ORANGE)
-		_hit("open/"+TABS[i],tabx,61,wid-3,25)
+		var selected: bool = page==TABS[i] or (page=="Controls" and TABS[i]=="System")
+		var id: String = "open/"+TABS[i]
+		var start := tabx+(wid-3-18-_width(TAB_NAMES[i],"label"))/2
+		_rect(tabx,61,wid-3,25,HUD_FACE if selected else ("#fae2c6" if id==_hover_id else "#f0eee7"))
+		_bevel(tabx,61,wid-3,25,HUD_TRIM if selected else IVORY,HUD_INK if selected else "#d5cfc1")
+		_img("i_"+TAB_ICONS[i],start,66,14,14,HUD_GOLD if selected else MUTED)
+		_txt(start+18,65,TAB_NAMES[i],"label",IVORY if selected else INK)
+		if selected: _rect(tabx,84,wid-3,2,"#d78450")
+		_hit(id,tabx,61,wid-3,25)
 		tabx+=wid
 	_rect(53,90,661,1,RULE)
-	if hints: _txt(171,390,"LB RB  TABS     A  SELECT     B  BACK" if control_scheme=="Pad" else "1-8  QUICK SLOT     TAB  DATAPAD     ESC  BACK","micro",MUTED)
-	_btn("back",642,388,65,19,"Close")
+	if hints:
+		var hint := "LB RB  TABS     A  SELECT     B  BACK" if control_scheme=="Pad" else "ARROWS  MOVE     ENTER  SELECT     ESC  BACK"
+		if page == "Inventory":
+			if _held >= 0:
+				hint = "A  PLACE ITEM     B  CANCEL" if control_scheme=="Pad" else "CLICK / ENTER  PLACE ITEM     RIGHT-CLICK / ESC  CANCEL"
+			else:
+				hint = "LB RB  TABS     A  PICK UP / PLACE     B  BACK" if control_scheme=="Pad" else "1-8  QUICK SLOT     TAB  DATAPAD     ESC  BACK"
+		elif page in ["Shop","Storage","Shipping","Calendar","Perk","Controls"]:
+			hint = "D-PAD  MOVE     A  SELECT     B  BACK" if control_scheme=="Pad" else "ARROWS  MOVE     ENTER  SELECT     ESC  BACK"
+		_txt(171,390,hint,"micro",MUTED)
+	if page != "Controls":
+		_btn("back",642,388,65,19,"Later" if page=="Perk" else "Close")
 	_side_tab("relictab",142,"relic","Relics",page=="Relics")
 	_side_tab("fishtab",190,"fishing","Fish",page=="Fish")
 	_side_tab("loretab",238,"journal","Lore",page=="Lore",lore_open)     # Owen's Compendium (10 Dec)
@@ -809,13 +934,14 @@ func _inventory() -> void:
 	if item_selection!="":
 		var obj:Array=catalog[item_selection]
 		_img(item_selection,66,detail_y+1,22,22)
-		_txt(93,detail_y-1,_clip(str(obj[0]),170,"strong"),"strong")
+		var usable: bool = item_selection in ["ration","stamina","healing"] or bool(player_stats.get("eats",{}).get(item_selection,false))
+		_txt(93,detail_y-1,_clip(str(obj[0]),103 if usable else 170,"strong"),"strong")
 		_txt(93,detail_y+16,str(obj[2]).to_upper(),"micro",MUTED)
 		if gear_types.has(item_selection):
 			_btn("wear",270,detail_y+2,120,20,"Equip",true)
 		else:
 			_btn("equip",270,detail_y+2,120,20,"Pin to slot "+str(active_slot+1),true)
-		if item_selection in ["ration","stamina","healing"] or bool(player_stats.get("eats",{}).get(item_selection,false)):
+		if usable:
 			_btn("use",200,detail_y+2,64,20,"Use")
 	else:
 		_txt(66,detail_y+3,"No items in this group","body",MUTED)
@@ -825,13 +951,11 @@ func _inventory() -> void:
 	var stats:=[["i_heart","HEALTH",str(player_stats.get("hearts",max_health))],["i_bolt","ENERGY",str(player_stats.get("energy",max_energy))],
 		["i_armor","DEFENCE",str(player_stats.get("defence",0))],["i_skills","SKILL LEVELS",str(player_stats.get("skills",0))]]
 	for si in stats.size():
-		var x := 74+si*80
+		var x := 74+si*77
 		_img(str(stats[si][0]),x,sy+12,14,14,OCHRE)
 		_txt(x+19,sy+5,str(stats[si][1]),"micro",MUTED)
 		_txt(x+19,sy+18,str(stats[si][2]),"strong")
 	_gear_side()
-	if _held>=0 and _bag_item(_held)!="":
-		_txt(66,121,"Click a slot to put it there; right-click to put it back","micro",OCHRE)
 
 
 # The right half of the inventory: the player figure, what they wear, the laser sockets and the quick slots.
@@ -916,6 +1040,19 @@ func _bag_item(k: int) -> String:
 	return id if catalog.has(id) and int(item_counts.get(id,0))>0 else ""
 
 
+# Give controller users the same preview as dragging, without painting
+# two tool icons on top of each other or changing the slots until confirmed.
+func _preview_move() -> void:
+	if _focus_id.get_slice("/",0) not in ["bagslot","slot"]:
+		return
+	var other := _bag_item(_focus_id.get_slice("/",1).to_int())
+	for h in hits:
+		if h[0] == _focus_id:
+			_rect(h[1]+2,h[2]+2,h[3]-4,h[4]-4,"#fff1da")
+			_img(_bag_item(_held),h[1]+(h[3]-26)/2,h[2]+(h[4]-26)/2,26,26)
+		elif other != "" and h[0] == "bagslot/"+str(_held):
+			_img(other,h[1]+6,h[2]+5,26,26,"#ffffffaa")
+
 func _move_held(to: int) -> void:
 	if _held<0: return
 	if to!=_held and to>=0 and to<bag_slots.size():
@@ -980,43 +1117,53 @@ func _skills_page() -> void:
 	if skills.is_empty():
 		_txt(69,153,"No skills recorded","body",MUTED)
 		return
+	_right(695,108,"Choose a perk at levels 5 and 10","label",MUTED)
 	for i in skills.size():
-		var sk:Dictionary=skills[i]
-		var y:=134+i*48
-		var on:=_hover_id=="skillrow/"+str(i)
-		_rect(66,y,634,44,"#f2ddc8" if on else "#f0eee7")
-		_bevel(66,y,634,44,"#fffdf5","#d7c4ae" if on else "#d8d1c3")
-		_img(str(sk.icon),74,y+8,28,28,OCHRE)
-		_txt(110,y+4,str(sk.name),"strong")
-		_txt(110,y+25,"LEVEL %d" % int(sk.level),"micro",MUTED)
-		# the ten levels
-		var lvl:=int(sk.level)
+		var sk: Dictionary = skills[i]
+		var y := 134+i*47
+		var row_id := "skillrow/"+str(i)
+		var hovered := _hover_id==row_id or _hover_id.begins_with("skillpip/%d:" % i)
+		var level := int(sk.level)
+		_rect(66,y,634,43,"#f6e5d0" if hovered else "#f0eee7")
+		_bevel(66,y,634,43,IVORY,"#d8d1c3")
+		_img(str(sk.icon),74,y+8,26,26,OCHRE)
+		_txt(108,y+4,str(sk.name),"strong")
+		_txt(108,y+25,"LEVEL %d OF 10" % level,"micro",MUTED)
+		# The skill name, ten levels and perk button have separate targets.
+		_hit(row_id,66,y,113,43)
 		for k in 10:
-			var big:=k==4 or k==9
-			var px:=186+k*22
-			var w:=14 if big else 10
-			var py:=y+(9 if big else 11)
-			_rect(px,py,w,w,"#c9a24a" if (k<lvl and big) else (TEAL if k<lvl else "#d6d3c5"))
-			_bevel(px,py,w,w,"#fffdf5" if k>=lvl else "#9fc4b4","#b8b2a2" if k>=lvl else "#4e6a5f")
-			_hit("skillpip/%d:%d" % [i,k+1],px-2,py-2,w+4,w+4)
-		# the experience toward the next level
-		var goal:=maxi(1,int(sk.goal))
-		var into:=clampi(int(sk.xp),0,goal)
-		_rect(186,y+31,212,4,"#d6d3c5")
-		_rect(186,y+31,roundi(212.0*into/goal),4,"#64836f")
-		_txt(404,y+27,("MASTERED" if lvl>=10 else "%d / %d XP" % [into,goal]),"micro",MUTED)
-		# the perks chosen, or the choice waiting
-		var px2:=480
-		for pk in sk.get("perks",[]):
-			var name_text:=str(pk[0])
-			var bw:=_width(name_text,"label")+14
-			_rect(px2,y+12,bw,19,"#e6dcc6")
-			_outline(px2,y+12,bw,19,"#c9a24a")
-			_txt(px2+7,y+12,name_text,"label",INK)
-			px2+=bw+4
-		if int(sk.get("pending",0))>0:
-			_btn("perkoffer/"+str(sk.get("id","")),maxi(px2,566),y+11,128,22,"Choose a perk",true)
-		_hit("skillrow/"+str(i),66,y,634,44)
+			var milestone := k==4 or k==9
+			var reached := k<level
+			var px := 184+k*22
+			var edge := OCHRE if milestone else ("#41685b" if reached else "#bdb9a9")
+			var fill := ("#9a532d" if milestone else "#436f65") if reached else ("#fae5ca" if milestone else "#e2dfd3")
+			_rect(px,y+6,18,17,fill)
+			_outline(px,y+6,18,17,edge)
+			var number := str(k+1)
+			_txt(px+9-_width(number,"micro")/2,y+9,number,"micro",IVORY if reached else INK)
+			_hit("skillpip/%d:%d" % [i,k+1],px-1,y+4,20,21)
+		var goal := maxi(1,int(sk.goal))
+		var into := clampi(int(sk.xp),0,goal)
+		_rect(184,y+30,216,5,"#d6d3c5")
+		_rect(184,y+30,roundi(216.0*into/goal),5,"#49776c")
+		_txt(411,y+8,"MASTERED" if level>=10 else "NEXT LEVEL","micro",MUTED)
+		_txt(411,y+23,"%d XP" % int(sk.get("total",0)) if level>=10 else "%d / %d XP" % [into,goal],"micro",INK)
+		_rect(498,y+7,1,29,RULE)
+		var perks: Array = sk.get("perks",[])
+		var pending := int(sk.get("pending",0))>0
+		if perks.is_empty() and not pending:
+			var activity := str(sk.description).get_slice(".",0)
+			_wrap(511,y+(13 if _width(activity,"label")<=181 else 5),181,activity,"label",MUTED,16)
+		var px2 := 510
+		for pk in perks:
+			var name_text := str(pk[0])
+			var bw := _width(name_text,"label")+12
+			_rect(px2,y+11,bw,20,"#f6e5c9")
+			_outline(px2,y+11,bw,20,"#cc9d5e")
+			_txt(px2+6,y+13,name_text,"label",INK)
+			px2 += bw+5
+		if pending:
+			_btn("perkoffer/"+str(sk.get("id","")),592,y+10,102,23,"Choose a perk",true)
 
 func _skill_tip(i: int, at_level: int) -> void:
 	if i<0 or i>=skills.size(): return
@@ -1070,7 +1217,8 @@ func _perk_page() -> void:
 		for li in lines.size():
 			_txt(x+156-_width(str(lines[li]),"body")/2,248+li*18,str(lines[li]),"body",MUTED)
 		_btn("perkpick/"+str(o[0]),x+96,318,120,24,"Choose",true)
-		_hit("perkpick/"+str(o[0]),x,156,312,196)
+		# The whole card is the button. Keep just one keyboard stop.
+		hits.back().assign(["perkpick/"+str(o[0]),x,156,312,196])
 func _toggle_fish() -> void:
 	if page=="Fish":
 		show_page(_fish_parent)
@@ -1282,7 +1430,7 @@ func _current_place() -> int:
 
 func _map_page() -> void:
 	if extra_textures.has("sector_map") and sector_size.x > 0:
-		_sector_page()
+		sector_panel.draw(self)
 		return
 	_tab_titles("Station map","Location details",458)
 	if places.is_empty():
@@ -1330,88 +1478,6 @@ func _map_page() -> void:
 		_btn("map_pages/next",511,343,48,20,"Next",false,first+8<places.size())
 	_btn("locate",572,343,125,20,"Locate player",false,current>=0)
 
-func _sector_page() -> void:
-	_tab_titles(sector_title,"Places here",458)
-	var bx:=69
-	var by:=141
-	_rect(bx,by,368,220,"#2f352f")
-	var mx:=bx+int((368-sector_size.x)/2.0)
-	var my:=by+int((220-sector_size.y)/2.0)
-	_img("sector_map",mx,my,int(sector_size.x),int(sector_size.y))
-	_outline(mx-1,my-1,int(sector_size.x)+2,int(sector_size.y)+2,"#596055")
-	for fi in sector_forage.size():
-		var fa:Vector2=sector_forage[fi][0]
-		var rare:bool=sector_forage[fi].size()>2   # the Junior Scouts' rare finds, in gold (10 Dec)
-		_rect(mx+int(fa.x)-2,my+int(fa.y)-2,4,4,"#6b4a1e" if rare else "#2f5a2a")
-		_rect(mx+int(fa.x)-1,my+int(fa.y)-1,2,2,"#f0c35a" if rare else "#9fe07a")
-		_hit("forage/"+str(fi),mx+int(fa.x)-3,my+int(fa.y)-3,7,7)
-	for person in sector_people:
-		var at:Vector2=person[0]
-		var guest:bool=person.size()>2 and str(person[2])=="guest"   # the hotel's guests in gold (30 Nov)
-		_rect(mx+int(at.x)-2,my+int(at.y)-2,5,5,"#6b4a1e" if guest else "#2b4f63")
-		_rect(mx+int(at.x)-1,my+int(at.y)-1,3,3,"#f0c35a" if guest else "#8fd6f2")
-		_hit("person/"+str(person[1]),mx+int(at.x)-4,my+int(at.y)-4,9,9)
-	for i in sector_marks.size():
-		var at:Vector2=sector_marks[i][0]
-		var x:=mx+int(at.x)
-		var y:=my+int(at.y)
-		var selected:=i==mark_index
-		_rect(x-6,y-6,13,13,"#e4a16d" if selected else "#96a48f")
-		_rect(x-5,y-5,11,11,"#79563f" if selected else "#52665a")
-		var num:=str(i+1)
-		_txt(x+1-_width(num,"micro")/2,y-5,num,"micro","#fff9e8")
-		_hit("mark/"+str(i),x-7,y-7,15,15)
-	if sector_you.x>=0:
-		var yx:=mx+int(sector_you.x)
-		var yy:=my+int(sector_you.y)
-		_rect(yx-4,yy-4,9,9,"#fff9e8")
-		_rect(yx-3,yy-3,7,7,"#c74b3c")
-		_txt(yx+7,yy-6,"YOU","micro","#fff9e8")
-	# the name of the place picked (or the person or place pointed at) over the map
-	var shown:=""
-	var shown_at:=Vector2.ZERO
-	if _hover_id.begins_with("forage/"):
-		var fk:=_hover_id.trim_prefix("forage/").to_int()
-		if fk<sector_forage.size(): shown=str(sector_forage[fk][1]); shown_at=sector_forage[fk][0]
-	elif _hover_id.begins_with("mark/") or _hover_id.begins_with("person/"):
-		pass     # (30 Nov) a card by the pointer says who and what's there (_map_tip)
-	elif mark_index>=0 and mark_index<sector_marks.size():
-		shown=str(sector_marks[mark_index][1])
-		shown_at=sector_marks[mark_index][0]
-	if shown!="":
-		var tw:=_width(shown,"label")+10
-		var tx:=clampi(mx+int(shown_at.x)-tw/2,bx,bx+368-tw)
-		var ty:=clampi(my+int(shown_at.y)-26,by,by+220-18)
-		_rect(tx,ty,tw,17,DARK)
-		_txt(tx+5,ty+1,shown,"label",IVORY)
-	# the directory: every labelled place on this level
-	_txt(459,142,"%d PLACES  /  %d PEOPLE" % [sector_marks.size(),sector_people.size()],"micro",MUTED)
-	var per:=16
-	mark_page=clampi(mark_page,0,maxi(0,ceili(sector_marks.size()/float(per))-1))
-	var first:=mark_page*per
-	for i in range(first,mini(first+per,sector_marks.size())):
-		var col:=(i-first)%2
-		var row:=floori((i-first)/2.0)
-		var x:=458+col*120
-		var y:=158+row*20
-		if i==mark_index:_rect(x,y,117,18,"#ead5bc")
-		_txt(x+3,y+3,str(i+1),"micro",OCHRE)
-		var label:=str(sector_marks[i][1])
-		while label.length()>3 and _width(label,"label")>96: label=label.substr(0,label.length()-2)
-		if label!=str(sector_marks[i][1]): label+="."
-		_txt(x+17,y,label,"label",INK)
-		_hit("mark/"+str(i),x,y,117,18)
-	if sector_marks.is_empty():
-		_txt(459,160,"Nothing labelled on this level","body",MUTED)
-	if sector_marks.size()>per:
-		_btn("mark_pages/prev",458,343,48,20,"Prev",false,mark_page>0)
-		_btn("mark_pages/next",511,343,48,20,"Next",false,first+per<sector_marks.size())
-	_rect(79,343,6,5,"#d99866")
-	_txt(91,340,"PLACE","micro","#e4e8d9")
-	_rect(135,343,6,5,"#8fd6f2")
-	_txt(147,340,"RESIDENT","micro","#e4e8d9")
-	_rect(209,343,6,5,"#c74b3c")
-	_txt(221,340,"YOU","micro","#e4e8d9")
 
 # Quests (30 Nov): on the plain page liner (its old two-pane liner split at a different place, so the rows ran
 # over its divider and the card sat off its pane). Ten to a page on the left, open ones first and finished ones after, faded with a tick; each row
@@ -1514,16 +1580,16 @@ func _quest_place(job:Array) -> int:
 var volumes := {"master": 1.0, "music": 0.8, "sounds": 1.0, "ambience": 1.0, "steps": 1.0}
 const CONTROLS_KEYS := [["W A S D", "Move (or the arrow keys)"], ["Shift", "Hold to walk slowly"],
 	["Right-click", "Talk, use, pick up"], ["Enter", "Talk and use, by keyboard"], ["Space / F", "Use the tool or item held"],
-	["1 - 8", "Pick a hotbar slot"], ["R", "Next row of your pack on the hotbar"], ["Shift+R", "The row before"],
+	["1 - 8", "Pick a hotbar slot"], ["R", "Next hotbar row"], ["Shift+R", "Previous hotbar row"],
 	["Tab / I", "Open the datapad"], ["J", "Quests"], ["V", "Emotes"], ["M", "Music on or off"],
 	["Esc / Q", "Back, or the station menu"], ["Wheel", "Turn a list's pages"], ["Shift-click", "Move half a stack (chests)"],
-	["B", "Blueprint, in hotel build mode"], ["T", "Turn a seat or bench before setting it down"],
+	["B", "Blueprint in hotel build mode"], ["T", "Rotate a seat before placing it"],
 	["C", "Chat and who's here (co-op)"]]
-const CONTROLS_PAD := [["Left stick", "Walk (push lightly to walk slowly)"], ["Right stick", "Aim; in menus, the pointer"],
-	["A", "Talk, use, pick up; select"], ["X / RT", "Use the tool or item held"], ["B", "Back; reel in; stand up"],
-	["Y", "Emotes"], ["LB / RB", "Hotbar slot; in menus, tabs"], ["R3", "Next row of your pack on the hotbar"],
+const CONTROLS_PAD := [["Left stick", "Walk (push lightly to walk slowly)"], ["Right stick", "Aim or move the menu pointer"],
+	["A", "Talk, use, pick up or select"], ["X / RT", "Use the tool or item held"], ["B", "Go back, reel in or stand up"],
+	["Y", "Emotes"], ["LB / RB", "Change hotbar slot or tab"], ["R3", "Next hotbar row"],
 	["L3", "Turn a seat before you set it down"], ["LT", "Hand an item to a co-op partner"],
-	["Select", "Open the datapad"], ["Start", "Station menu"], ["D-pad", "Walk; move about menus"],
+	["Select", "Open the datapad"], ["Start", "Station menu"], ["D-pad", "Walk or navigate menus"],
 	["LT / RT", "Turn a list's pages"], ["X in a chest", "Move half a stack"], ["In a fight", "LB / RB pick a gun, Y pauses"]]
 
 func _system() -> void:
@@ -1561,9 +1627,10 @@ func _system() -> void:
 	_btn("quit",221,334,144,28,"Exit to desktop")
 	# (30 Nov, Zachary: the list's page switch sat too low) the keys you use most here; all of them on their own page
 	_txt(402,140,"MOST USED","micro",MUTED)
-	var most:=[0,2,4,5,6,8,12]
+	var most := [0,2,3,6,7,10,11] if control_scheme=="Pad" else [0,2,4,5,6,8,12]
+	var list := CONTROLS_PAD if control_scheme=="Pad" else CONTROLS_KEYS
 	for r in most.size():
-		var e:Array=CONTROLS_KEYS[most[r]]
+		var e: Array = list[most[r]]
 		var y3:=156+r*22
 		_rect(402,y3,76,18,"#e7e3d8")
 		_bevel(402,y3,76,18,"#fffaf1","#c6bba8")
@@ -1575,16 +1642,16 @@ func _system() -> void:
 # returns to Settings.
 func _controls_page() -> void:
 	_tab_titles("Controls","",697)
-	_btn("controls/Keys",69,138,112,22,"Keyboard",control_scheme=="Keys")
-	_btn("controls/Pad",186,138,112,22,"Controller",control_scheme=="Pad")
+	_btn("controls/Keys",69,138,112,22,"Keyboard",_controls_view=="Keys")
+	_btn("controls/Pad",186,138,112,22,"Controller",_controls_view=="Pad")
 	_btn("back",577,138,120,22,"Back to settings")
-	var list:Array=CONTROLS_KEYS if control_scheme=="Keys" else CONTROLS_PAD
+	var list:Array=CONTROLS_KEYS if _controls_view=="Keys" else CONTROLS_PAD
 	var per_col:=ceili(list.size()/2.0)
 	for r in list.size():
 		var col:=0 if r<per_col else 1
 		var row:=r if r<per_col else r-per_col
 		var x:=69+col*318
-		var y3:=172+row*24
+		var y3:=167+row*mini(24,198/per_col)
 		var key:=str(list[r][0])
 		_rect(x,y3,84,20,"#e7e3d8")
 		_bevel(x,y3,84,20,"#fffaf1","#c6bba8")
@@ -2062,6 +2129,7 @@ func _advance() -> void:
 		show_page(_return_page)
 		dialogue_advanced.emit()
 func _open_overlay(kind:String,id:String="") -> void:
+	_overlay_return=kind if _focus_exists(kind) else _focus_id
 	_overlay=kind
 	_overlay_id=id
 	_choice_page=0
@@ -2072,7 +2140,9 @@ func _open_overlay(kind:String,id:String="") -> void:
 func _close_overlay() -> void:
 	_overlay=""
 	_overlay_id=""
-	_focus_id=""
+	_focus_id=_overlay_return
+	_overlay_return=""
+	_focus_moved=false
 	_hover_id=""
 	refresh()
 
@@ -2385,9 +2455,8 @@ func _activate(id: String) -> void:
 		"craft":
 			if not craft_costs(recipe_index).is_empty():craft_requested.emit(recipe_index)
 		"place","maprow": place_index=arg.to_int()
-		"mark": mark_index=-1 if mark_index==arg.to_int() else arg.to_int()
-		"mark_pages": mark_page+=1 if arg=="next" else -1
-		"person": pass
+		"mark","person","forage","directory","map_layer","mark_pages":
+			sector_panel.activate(self,pair[0],arg)
 		"map_pages": place_index=clampi((floori(place_index/8.0)+(1 if arg=="next" else -1))*8,0,maxi(0,places.size()-1))
 		"locate":
 			var current:=_current_place()
@@ -2401,7 +2470,7 @@ func _activate(id: String) -> void:
 					show_page("Map")
 					return
 		"controls":
-			control_scheme=arg
+			_controls_view=arg
 		"controlspage":
 			show_page("Controls")
 			return
@@ -2466,13 +2535,75 @@ func _at(p: Vector2) -> String:
 		var h:Array=hits[j]
 		if Rect2(h[1],h[2],h[3],h[4]).has_point(local):return str(h[0])
 	return ""
+func _focus_exists(id: String) -> bool:
+	if id != "":
+		for h in hits:
+			if h[0] == id:
+				return true
+	return false
+
+func _entry_focus() -> String:
+	if page == "HUD" or hits.is_empty():
+		return ""
+	if _overlay != "":
+		return "modal/cancel"
+	var target := ""
+	match page:
+		"Pause": target = "resume"
+		"Inventory": target = "filter/" + bag_filter
+		"Crafting": target = "recipe_filter/" + recipe_filter
+		"Skills": target = "skillrow/"
+		"Crew": target = "crewrow/"
+		"Map": target = "directory/" if _focus_exists("directory/0") else "map_layer/0"
+		"Journal": target = "job/"
+		"System": target = "opt/hints"
+		"Controls": target = "controls/" + _controls_view
+		"Emotes": target = "emote/"
+		"Shop": target = "shoptab/" + str(shop_tab)
+		"Fish": target = "fish/"
+		"Lore": target = "lore/"
+		"Calendar": target = "calday/" + str(calendar_day)
+		"Storage","Shipping","Recap","Perk": target = "back"
+	if target != "":
+		for h in hits:
+			if h[0] == target or (target.ends_with("/") and str(h[0]).begins_with(target)):
+				return str(h[0])
+	return "back" if _focus_exists("back") else str(hits[0][0])
+
+func _draw_focus() -> void:
+	if page!="HUD" and not _focus_exists(_focus_id):
+		_focus_id = _entry_focus()
+		_focus_moved = false
+	if not _focus_exists(_hover_id):
+		_hover_id = ""
+	for h in hits:
+		if h[0] == _hover_id and page != "Relics":
+			_outline(h[1]+1,h[2]+1,h[3]-2,h[4]-2,ORANGE)
+		elif not _pointer_active and h[0] == _focus_id:
+			# Two rims keep the selection visible on ivory paper, filled
+			# actions and the dark map, even when colour cues are lost.
+			_outline(h[1]-1,h[2]-1,h[3]+2,h[4]+2,HUD_INK)
+			_outline(h[1],h[2],h[3],h[4],"#f9bd66")
+			for corner in [h[1],h[1]+h[3]-4]:
+				_rect(corner,h[2],4,2,"#ffe5a8")
+				_rect(corner,h[2]+h[4]-2,4,2,"#ffe5a8")
+
 func _focus_step(d: Vector2) -> void:
 	if hits.is_empty():return
+	_pointer_active = false
+	_focus_moved = true
+	if page=="Map" and _overlay=="":
+		var linked := sector_panel.linked_focus(_focus_id,d)
+		if linked!="":
+			_focus_id = linked
+			_hover_id = ""
+			refresh()
+			return
 	var here: Array=[]
 	for h in hits:
 		if h[0]==_focus_id:here=h;break
 	if here.is_empty():
-		_focus_id=hits[0][0]
+		_focus_id=_entry_focus()
 	else:
 		var origin:=Vector2(here[1]+here[3]*0.5,here[2]+here[4]*0.5)
 		var best:=INF
@@ -2480,8 +2611,12 @@ func _focus_step(d: Vector2) -> void:
 			var delta:=Vector2(h[1]+h[3]*0.5,h[2]+h[4]*0.5)-origin
 			var forward:=delta.dot(d)
 			if forward<1:continue
-			var lateral:=absf(delta.cross(d))
-			var score:=forward+lateral*3.5
+			# A wide button can have two immediate neighbours on the
+			# next row. Penalise the gap between edges first, so Down
+			# never jumps over both to a perfectly centred action.
+			var lateral := absf(delta.cross(d))
+			var span := 0.5*float(h[3]+here[3] if d.y!=0 else h[4]+here[4])
+			var score := forward+lateral*0.25+maxf(0.0,lateral-span)*3.25
 			if score<best:
 				best=score
 				_focus_id=h[0]
@@ -2520,7 +2655,10 @@ func _pointer(event: InputEvent) -> bool:
 		refresh()
 		return true
 	if event is InputEventMouseMotion:
-		if found != _hover_id or _held>=0:
+		# A stick returning the virtual cursor off-screen hands focus back.
+		var active: bool = event.position.x >= 0 and event.position.y >= 0
+		if found != _hover_id or _held>=0 or _pointer_active != active:
+			_pointer_active = active
 			_hover_id = found
 			refresh()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
@@ -2540,8 +2678,10 @@ func _pointer(event: InputEvent) -> bool:
 		_pressed_item=""
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT and found != "":
+			_pointer_active = true
+			_hover_id = found
 			_pressed_item=found.trim_prefix("item/") if found.begins_with("item/") else (_bag_item(found.trim_prefix("bagslot/").to_int()) if found.begins_with("bagslot/") else "")
-			_focus_id = ""
+			_focus_id = found if page!="HUD" else ""
 			_activate(found)
 			return true
 		if page == "HUD" and found.begins_with("slot/") and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -2562,6 +2702,13 @@ func _input(event: InputEvent) -> void:
 		if _pointer(event):get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if page!="HUD" and _pointer_active:
+			_pointer_active = false
+			_hover_id = ""
+			if event.keycode in [KEY_ENTER,KEY_SPACE] and page!="Dialogue":
+				refresh()
+				get_viewport().set_input_as_handled()
+				return
 		if page=="HUD" and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:return
 		if page=="HUD" and event.keycode in [KEY_ENTER,KEY_SPACE] and not hud_use_shortcut:return
 		match event.keycode:
@@ -2744,7 +2891,7 @@ func _crew_facts(c:Array) -> Dictionary:
 
 func _crew() -> void:
 	_rect(76,129,108,7,"#f8f7f1")
-	_txt(66,96,"NPC relations","title")
+	_txt(66,96,"Residents","title")
 	var per:=CREW_ROWS*2
 	var pages:=maxi(1,ceili(crew.size()/float(per)))
 	crew_page=clampi(crew_page,0,pages-1)
@@ -2778,13 +2925,13 @@ func _crew() -> void:
 		_txt(x+34,y+14,sub.to_upper(),"micro",MUTED)
 		var romance:bool=info.get("romance",false)
 		var cap:=10 if info.get("dating",false) else 8
-		_hearts(x+152,y+11,clampi(int(c[3]),0,cap),cap,10 if romance else 8)
-		_rect(x+254,y+9,10,10,"#f7f4ec")
-		_outline(x+254,y+9,10,10,"#9d927c")
+		_hearts(x+173,y+5,clampi(int(c[3]),0,cap),cap,10 if romance else 8)
+		_rect(x+273,y+9,10,10,"#f7f4ec")
+		_outline(x+273,y+9,10,10,"#9d927c")
 		if info.get("talked",false):
-			_rect(x+256,y+11,6,6,TEAL)
+			_rect(x+275,y+11,6,6,TEAL)
 		if str(info.get("birthday",""))=="%s %d"%[season,calendar_day]:
-			_stars(x+276,y+10,1,1)
+			_stars(x+293,y+10,1,1)
 		_hit("crewrow/"+str(i),x,y,314,28)
 
 
@@ -2797,7 +2944,7 @@ const TIP_GOOD := "#a9d1bf"
 const TIP_BAD := "#f2937c"
 
 func _page_tip() -> void:
-	if _held>=0: return
+	if _held>=0 or (_hover_id=="" and (_pointer_active or not _focus_moved)): return
 	var id:=_hover_id if _hover_id!="" else _focus_id
 	if id=="": return
 	var kind:=id.get_slice("/",0)
@@ -2809,8 +2956,8 @@ func _page_tip() -> void:
 	elif page=="Crew" and kind=="crewrow": _crew_tip(arg.to_int())
 	elif page=="Shop" and kind=="shoprow": _shop_tip(arg.to_int())
 	elif page=="Shipping" and kind=="shipslot": _ship_tip(arg.to_int())
-	elif page=="Map" and kind=="mark" and _hover_id!="": _map_place_tip(arg.to_int())
-	elif page=="Map" and kind=="person" and _hover_id!="": _map_person_tip(arg)
+	elif page=="Map" and kind in ["mark","person","forage","directory"]:
+		sector_panel.tip(self,id)
 	elif page=="Relics" and kind=="relicstar": _relic_star_tip(arg.get_slice(":",0).to_int(),arg.get_slice(":",1).to_int())
 	elif page=="Relics" and kind=="relicbundle": _relic_bundle_tip(arg.to_int())
 	elif page=="Skills" and kind=="skillrow": _skill_tip(arg.to_int(),0)
@@ -2900,7 +3047,12 @@ func _tip(rows:Array,w:int) -> void:
 	for l in lines: h+=int(l[1])
 	var bx:int
 	var by:int
-	if _hover_id!="":
+	if page=="Map":
+		# Put the card across from the highlighted pin, clear of the directory.
+		var at := sector_panel.tip_at
+		bx = 74 if at.x>253 else 432-w
+		by = 142 if at.y>238 else 336-h
+	elif _hover_id!="":
 		bx=int(_mouse_ui.x)+16
 		if bx+w>712: bx=int(_mouse_ui.x)-w-10
 		by=int(_mouse_ui.y)+10
@@ -3247,15 +3399,15 @@ var drink_left := 0.0          # 0..1 of the drink's time
 var drink_seconds := 0
 
 func _drink_timer(x: int, y: int) -> void:
-	_rect(x,y,144,20,"#394036ed")
-	_outline(x,y,144,20,"#5b6458")
-	_img(drink_id,x+3,y+2,16,16)
-	var name_text:=str(catalog[drink_id][0]) if catalog.has(drink_id) else drink_id.capitalize()
-	_txt(x+23,y+1,_clip(name_text,80,"label"),"label",IVORY)
-	var t:="%d:%02d" % [drink_seconds/60,drink_seconds%60]
-	_right(x+140,y+2,t,"micro",APRICOT)
-	_rect(x+23,y+16,117,2,"#5b6458")
-	_rect(x+23,y+16,roundi(117.0*drink_left),2,APRICOT)
+	var name_text := str(catalog[drink_id][0]) if catalog.has(drink_id) else drink_id.capitalize()
+	var t := "%d:%02d" % [drink_seconds/60,drink_seconds%60]
+	var w := maxi(142,37+_width(name_text,"label")+_width(t,"label"))
+	_status_strip(x,y,w,24)
+	_img(drink_id,x+4,y+4,16,16)
+	_txt(x+23,y+2,name_text,"label",IVORY)
+	_right(x+w-6,y+2,t,"label",HUD_GOLD)
+	_rect(x+23,y+18,w-29,2,HUD_INK)
+	_rect(x+23,y+18,roundi((w-29)*clampf(drink_left,0.0,1.0)),2,HUD_LIGHT)
 
 
 # ---------------------------------------------------------------- the hotbar's rows (30 Nov)
@@ -3266,8 +3418,7 @@ var hotbar_rows := 3
 var hotbar_row_at := 0
 
 func _row_button(x: int, y: int) -> void:
-	_rect(x,y,24,36,"#394036ed")
-	_outline(x,y,24,36,"#5b6458")
+	_status_strip(x-2,y,29,36)
 	# an up and a down chevron, and the row's number between them
 	for i in 4:
 		_rect(x+8+i,y+7-i,1,1,APRICOT);_rect(x+15-i,y+7-i,1,1,APRICOT)

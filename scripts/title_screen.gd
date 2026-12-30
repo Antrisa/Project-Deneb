@@ -29,6 +29,7 @@ const WRAP_W := 176.0            # the dialog's inner width (200 less its margin
 var _refit := 0                  # frames left to fit the dialog to its page again
 var _fields: VBoxContainer
 var _page := ""
+var _parent_page := Callable()
 var _prefs := ConfigFile.new()
 
 const INTRO := "res://title/intro/"
@@ -441,8 +442,9 @@ func _place_dialog() -> void:
 		_dialog.position.y = 6.0          # never off the top of the screen, however tall the page
 
 
-func _begin(button_name: String, heading: String) -> void:
+func _begin(button_name: String, heading: String, parent_page := Callable()) -> void:
 	_page = button_name
+	_parent_page = parent_page
 	_menu.hide()
 	for child in _fields.get_children():
 		_fields.remove_child(child)
@@ -452,7 +454,7 @@ func _begin(button_name: String, heading: String) -> void:
 	_place_dialog.call_deferred()
 	_refit = 4
 	var title := _label(heading)
-	title.add_theme_font_size_override("font_size", 16)
+	title.theme_type_variation = &"MenuHeading"
 
 
 func _label(value: String) -> Label:
@@ -486,34 +488,48 @@ func _button(caption: String, action: Callable) -> Button:
 
 
 func _back() -> void:
+	# Escape, controller Back and the visible button step out one level.
+	if _parent_page.is_valid():
+		_parent_page.call()
+		return
 	_dialog.hide()
 	_menu.show()
 	_menu.restore_focus(_page)
 	_page = ""
 
 
-func _open_settings() -> void:
+func _open_settings(from_new_game := false) -> void:
 	_begin("Settings", "Settings")
 	var display := _button(_window_label(), _toggle_display)
 	display.name = "DisplayMode"
-	_label("Master volume")
+	var level := _label("")
 	var volume := HSlider.new()
+	volume.name = "MasterVolume"
+	volume.focus_entered.connect(func(): level.add_theme_color_override("font_color", Color("98472e")))
+	volume.focus_exited.connect(func(): level.remove_theme_color_override("font_color"))
 	volume.max_value = 1.0
 	volume.step = 0.05
 	volume.value = float(world.volumes.master) if world != null else float(_prefs.get_value("audio", "master", 1.0))
+	var show_level := func(value: float):
+		level.text = "Master volume   %d%%" % roundi(value * 100.0)
+	show_level.call(volume.value)
+	volume.value_changed.connect(show_level)
 	volume.value_changed.connect(_volume_changed)
 	_fields.add_child(volume)
-	_label("In game, Alt+Enter also switches fullscreen and M turns the music on or off.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button("New game...", _open_new_game)
+	_wrapped("Alt+Enter switches display mode. M toggles music.")
+	var new_game := _button("New game...", _open_new_game)
 	_button("Back", _back)
-	display.grab_focus()
+	if from_new_game:
+		new_game.grab_focus()
+	else:
+		display.grab_focus()
 
 
 # Settings > New game: erase the save and start over on the character screen (21 Nov, for testing the creator).
 func _open_new_game() -> void:
-	_begin("Settings", "Start a new game?")
-	_label("This erases your save: the day, your items and credits, friendships, the farm and your look. You'll make a new character.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button("Cancel", _open_settings).grab_focus()
+	_begin("Settings", "Start a new game?", _open_settings.bind(true))
+	_wrapped("This permanently erases your current save, including your farm, items, credits, friendships and character. You'll start again on day one.")
+	_button("Cancel", _back).grab_focus()
 	_button("Erase and start over", _erase_and_restart)
 
 
@@ -523,23 +539,27 @@ func _erase_and_restart() -> void:
 
 
 # Co-op (29 Nov, scripts/net.gd): Host opens your own save to a friend; Join plays on a friend's station.
-func _open_coop() -> void:
+func _open_coop(from_join := false) -> void:
 	_begin("Coop", "Co-op")
 	_wrapped("Play your station with a friend over the internet. With Hamachi, both join the same network first.")
-	_button("Host my station", _open_host).grab_focus()
-	_button("Join a friend", _open_join)
+	var host := _button("Host my station", _open_host)
+	var join := _button("Join a friend", _open_join)
 	_button("Back", _back)
+	if from_join:
+		join.grab_focus()
+	else:
+		host.grab_focus()
 
 
 func _open_host() -> void:
-	_begin("Coop", "Host my station")
+	_begin("Coop", "Host my station", _open_coop)
 	var where: Array = NetLink.addresses().slice(0, 4)
 	_wrapped("Give your friend this address:")
 	_label("\n".join(PackedStringArray(where)) if not where.is_empty() else "(none found: is Hamachi on?)")
 	_wrapped("Port %d (UDP). You'll both play your save." % NetLink.PORT)
 	_wrapped("").name = "Note"
 	_button("Start hosting", _host_now).grab_focus()
-	_button("Back", _open_coop)
+	_button("Back", _back)
 
 
 func _host_now() -> void:
@@ -554,7 +574,7 @@ func _host_now() -> void:
 
 
 func _open_join() -> void:
-	_begin("Coop", "Join a friend")
+	_begin("Coop", "Join a friend", _open_coop.bind(true))
 	_wrapped("The host's address (with Hamachi it starts 25.):")
 	var box := LineEdit.new()
 	box.name = "Address"
@@ -564,7 +584,7 @@ func _open_join() -> void:
 	_fields.add_child(box)
 	_wrapped("").name = "Note"
 	_button("Join", _join_now)
-	_button("Back", _open_coop)
+	_button("Back", _back)
 	box.grab_focus()
 	if world != null and world.link != null and not world.link.status.is_connected(_coop_message):
 		world.link.status.connect(_coop_message)

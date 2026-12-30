@@ -216,17 +216,27 @@ func sync(modal: bool) -> void:
 		pad.armour_hidden = world.armour_hidden()
 		pad.refresh()
 	pad.set_process_input(page_open or not modal)
-	# Cutscenes play without the HUD, as in Stardew (24 Nov): just the scene and the talk box.
+	# Dialogue has its own layer and can sit at either edge of the scene.
 	var scene_on: bool = (world.cutscene != null and world.cutscene.running) \
-			or (world.hotel_builder != null and world.hotel_builder.open)     # (and building the hotel, 30 Nov)
-	# Location and ship progress belong to the original HUD layer.
-	world.hud_zone.visible = not scene_on
-	world.hud_goal.visible = not scene_on
+			or (world.hotel_builder != null and world.hotel_builder.open) \
+			or (not page_open and world.dialogue != null and world.dialogue.active)
+	_layer.layer = 20 if page_open else 8
+	var changed := false
 	if bool(pad.hud_hidden) != scene_on:
 		pad.hud_hidden = scene_on
-		pad.refresh()
-	_layer.layer = 20 if page_open else 8       # the HUD stays under the dialogue box (10); pages go over it
-	var changed := false
+		changed = true
+	# A lock can change while the player is standing still. Only redraw on
+	# a different caption or repair count. location_name is the wider map area.
+	var zone: String = world._zone_name()
+	var route_label := _floor_label()
+	if route_label!="":
+		zone += "  /  "+route_label
+	if zone != pad.zone_caption or pad.repairs_done != world.repair_stage or pad.repairs_total != world.REPAIRS.size():
+		pad.zone_caption = zone
+		pad.repairs_done = world.repair_stage
+		pad.repairs_total = world.REPAIRS.size()
+		if not page_open or str(pad.page) in ["Pause", "Emotes"]:
+			changed = true
 	var counts := {}
 	for id in world.items:
 		if int(world.items[id]) > 0 and ItemData.ITEMS.has(id):
@@ -505,15 +515,28 @@ func _category(info: Dictionary) -> String:
 	if info.has("wear"):
 		return "Gear"
 	match str(info.get("use", "")):
-		"mine", "weapon":
+		"mine", "weapon", "blaster", "hoe", "water", "chop", "fish":
 			return "Tools"
-		"eat":
+		"eat", "plant":
 			return "Supplies"
 	return "Materials"
 
 
 func _kind(id: String, info: Dictionary) -> String:
+	id = ItemData.base_of(id)
 	match str(info.get("use", "")):
+		"hoe", "water":
+			return "Farm tool"
+		"chop":
+			return "Axe"
+		"fish":
+			return "Fishing rod"
+		"plant":
+			return "Seeds" if id.ends_with("seeds") else "Planting stock"
+		"build", "place":
+			return "Placeable"
+		"paper":
+			return "Wall covering"
 		"mine":
 			return "Mining tool"
 		"weapon", "blaster":
@@ -534,7 +557,17 @@ func _kind(id: String, info: Dictionary) -> String:
 		return "Component"
 	if id in ["chitin", "hide", "leviathan_scale"]:
 		return "Creature part"
-	return "Mineral"
+	if info.has("fish"):
+		return "Fish"
+	if info.has("relic"):
+		return "Relic"
+	if ItemData.MINERALS.has(id):
+		return "Mineral"
+	if ItemData.artisan_good(id):
+		return "Artisan goods"
+	if id in ["moon_wheat","flour","milk_powder"]:
+		return "Ingredient"
+	return "Material"
 
 
 # The game's recipes ({"makes", "n", "needs"}) in the datapad's form: [output, first material, its amount,
@@ -785,12 +818,31 @@ func _giver_face(who: String) -> void:
 # ---------------------------------------------------------------- the Map page: the sector you are in
 # The level's own baked floor and walls, shrunk to fit, with its labelled places and doorways numbered,
 # the residents who are there, and you (22 Nov). Built once per level; the dots move as people do.
-const SECTOR_BOX := Vector2(368, 220)     # the datapad's map frame, in its own pixels
+const SECTOR_BOX := Vector2(364, 200)     # the datapad's map frame, in its own pixels
 const SECTOR_MARGIN := 24.0               # world units of ground kept round the deck
 const SECTOR_SHARP := 2.0                 # the picture is made at twice that, so it stays crisp
 var _sector_area := ""
+var _sector_marks: Array = []  # fixed doors and ladders, never a discovered shaft
+var _sector_title := ""
 var _sector_tiles_to_map := 1.0          # datapad pixels per world unit
 var _sector_origin := Vector2.ZERO       # the world point at the picture's top left corner
+
+
+func _local_floor() -> Dictionary:
+	# In co-op the actor can temporarily be the other traveller. The map
+	# and caption always describe the floor on this screen.
+	if world.me != null and int(world.me.cav_floor)>0:
+		var floor_data: Dictionary = world.cav_floors.get(int(world.me.cav_floor),{})
+		if str(floor_data.get("key",""))==str(world.current_area):
+			return floor_data
+	return {}
+
+
+func _floor_label() -> String:
+	if _local_floor().is_empty():
+		return ""
+	var n := int(world.me.cav_floor)
+	return "Leg %d" % (n-world.SUN_BASE) if n>world.SUN_BASE else "Floor %d" % n
 
 
 func _sector_refresh() -> void:
@@ -815,7 +867,10 @@ func _sector_refresh() -> void:
 		var shown := (world_size * fit).floor().max(Vector2.ONE)
 		img = _shrunk(img.get_region(used), Vector2i((shown * SECTOR_SHARP).floor()))
 		pad.extra_textures["sector_map"] = ImageTexture.create_from_image(img)
-		pad.sector_title = title
+		# Keep layout variants (mirrored, rock, steam) out of the chart title.
+		if (area.begins_with("cav_") or area.begins_with("sun_")) and not data.zones.is_empty():
+			title = str(data.zones[0][0])
+		_sector_title = title
 		pad.sector_size = shown
 		_sector_tiles_to_map = fit
 		var marks: Array = []
@@ -835,8 +890,24 @@ func _sector_refresh() -> void:
 					taken = true
 			if not taken and not to.is_empty():
 				_add_mark(marks, at, "To " + str(to.get("title", w[2])))
-		pad.sector_marks = marks
-		pad.mark_index = -1
+		# Use the actual interaction point, not the adjacent spawn tile.
+		for point in MapDataRef.THINGS:
+			if point[0]=="cav_up" and point[3]==area:
+				var exit_at := Vector2(point[4][0],point[4][1])
+				_add_mark(marks,(exit_at-_sector_origin)*fit,str(point[1]))
+		_sector_marks = marks
+		pad.sector_panel.reset()
+	# A revisited layout may have a different floor number and a new,
+	# undiscovered route. Never put the previous floor's shaft on the chart.
+	var floor_data := _local_floor()
+	var route_label := _floor_label()
+	pad.sector_title = _sector_title + ("  /  "+route_label if route_label!="" else "")
+	pad.sector_marks = _sector_marks.duplicate()
+	if floor_data.get("shaft",false):
+		var at: Vector2i = floor_data["shaft_at"]
+		if at.x>=0 and at.y>=0:
+			var name := "The way on" if int(world.me.cav_floor)>world.SUN_BASE else "Shaft down"
+			_add_mark(pad.sector_marks, (Vector2(at*16)+Vector2(8,8)-_sector_origin)*_sector_tiles_to_map, name)
 	var here: Vector2i = world.player_tile()
 	pad.sector_you = (Vector2(here.x * 16 + 8, here.y * 16 + 8) - _sector_origin) * _sector_tiles_to_map
 	var people: Array = []
@@ -847,6 +918,9 @@ func _sector_refresh() -> void:
 	for g in world.hotel.people.on_map(area):
 		people.append([((g[0] as Vector2) - _sector_origin) * _sector_tiles_to_map, str(g[1]), "guest"])
 	pad.sector_people = people
+	# Travellers and forage can change index between visits.
+	if pad.sector_panel.layer != 0:
+		pad.sector_panel.reset()
 	# (30 Nov) whose each place is, and whether they're in now, for the Map page's hover cards
 	var open := {}
 	for label in MARK_KEEPER:
@@ -1060,6 +1134,7 @@ func _on_menu_changed(page_name: String) -> void:
 		pad.refresh()
 	if page_name == "Map":
 		_sector_refresh()
+		pad.refresh()
 	if page_name == "Inventory":
 		_inventory_stats()
 	if page_name in ["Crew", "Journal", "Inventory", "Map"]:

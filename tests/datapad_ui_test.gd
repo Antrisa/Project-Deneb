@@ -1,0 +1,266 @@
+extends SceneTree
+# The datapad is drawn into a SubViewport. Its hit list, not the focus
+# owner of the outer viewport, drives mouse, keyboard and D-pad navigation.
+
+var game
+var pad
+var filename := "user://datapad_ui_%d.cfg" % Time.get_ticks_usec()
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(label)
+
+
+func center(id: String) -> Vector2:
+	for hit in pad.hits:
+		if hit[0] == id:
+			return pad._layout * Rect2(hit[1], hit[2], hit[3], hit[4]).get_center()
+	check(false, "Missing " + id + " on " + str(pad.page))
+	return Vector2(-1, -1)
+
+
+func mouse(id: String, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = pad.get_global_transform_with_canvas() * center(id)
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	pad._pointer(event)
+
+
+func click(id: String) -> void:
+	mouse(id, true)
+	# A press can open a different screen before the release.
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	pad._pointer(event)
+
+
+func key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.pressed = true
+	event.keycode = code
+	pad._input(event)
+
+
+func check_targets() -> void:
+	var seen := {}
+	for hit in pad.hits:
+		var id: String = hit[0]
+		check(not seen.has(id), str(pad.page) + " duplicate focus stop " + id)
+		seen[id] = true
+		check(pad._at(center(id)) == id, str(pad.page) + " blocked target " + id)
+	if pad.page != "HUD":
+		check(seen.has(pad._focus_id), str(pad.page) + " missing focus")
+
+
+func text_rect(value: String) -> Rect2:
+	for draw in pad.commands:
+		if draw[0] == "t" and draw[3] == value:
+			return Rect2(draw[1], draw[2], pad._width(value, draw[4]), 15)
+	check(false, "Missing text " + value)
+	return Rect2()
+
+
+func check_hud() -> void:
+	game._go_to("main", Vector2i(102, 70), false)
+	game.repair_stage = 2
+	game.shops.drink = "spacer_fizz"
+	game.shops.drink_left = 84.0
+	game.datapad.sync(false)
+	check(pad.zone_caption == "Library", "Library path belongs to the library")
+	check(not game.hud_zone.visible and not game.hud_goal.visible, "No duplicate map labels")
+	pad.set_vitals(5, 180, 12, 540)
+	pad.notify_player("Saved")
+	var zone := text_rect("Library")
+	var drink := text_rect("Spacer fizz")
+	check(drink.position.y >= zone.end.y, "Drink clears the location")
+	check(not text_rect("Ship repairs").intersects(text_rect("2/3")), "Repair count fits")
+	check(not text_rect("Low energy").intersects(text_rect("12/540")), "Low energy and its value fit")
+	check(text_rect("Saved").end.y < text_rect("Watering can").position.y, "Notice clears the tool")
+	game.player.position = game._feet(Vector2i(102, 76))
+	game.datapad.sync(false)
+	check(pad.zone_caption == "Flower garden", "The garden still has its own name")
+	game.dialogue.active = true
+	game.datapad.sync(true)
+	check(pad.hud_hidden and pad.hits.is_empty() and pad.commands.is_empty(), "No HUD behind dialogue")
+	game.dialogue.active = false
+	game.shops.drink = ""
+	game.datapad.sync(false)
+	check(not pad.hud_hidden, "HUD returns after dialogue")
+	pad._toast_seconds = 0.0
+	pad._toast = ""
+
+
+func check_back() -> void:
+	pad.control_scheme = "Pad"
+	pad.show_page("Pause")
+	check(pad._focus_id == "resume", "Pause starts on Resume")
+	key(KEY_DOWN)
+	check(pad._focus_id == "settings", "D-pad reaches Settings")
+	key(KEY_ENTER)
+	check(pad.page == "System", "Settings opens")
+	click("controlspage")
+	click("controls/Keys")
+	check(pad._controls_view == "Keys" and pad.control_scheme == "Pad", "Guide does not change the input device")
+	check_targets()
+	key(KEY_ESCAPE)
+	check(pad.page == "System" and pad._focus_id == "controlspage", "Return to All controls")
+	key(KEY_ESCAPE)
+	check(pad.page == "Pause" and pad._focus_id == "settings", "Return to Settings")
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	check(pad._focus_id == "modal/cancel", "Cancel is the safe default")
+	check_targets()
+	for h in pad.hits:
+		check(str(h[0]).begins_with("modal/"), "Confirmation traps input")
+	key(KEY_ESCAPE)
+	check(pad.page == "Pause" and pad._focus_id == "title", "Cancel restores Return to title")
+	key(KEY_ESCAPE)
+	check(pad.page == "HUD", "One more Back resumes play")
+
+
+func check_pack() -> void:
+	pad.show_page("Inventory")
+	check_targets()
+	for tool in ["hoe", "watering_can", "axe", "fishing_rod", "laser", "blaster"]:
+		check(pad.catalog[tool][1] == "Tools" and pad.catalog[tool][2] != "Mineral", "Correct tool group for " + tool)
+	check(pad.catalog.moon_wheat_seeds[1] == "Supplies", "Seeds in Supplies")
+	check(pad.catalog.quartz[2] == "Mineral", "Quartz stays a mineral")
+	mouse("bagslot/0", true)
+	mouse("bagslot/1", false)
+	check(game.slots[0] == "watering_can" and game.slots[1] == "hoe", "Drag swaps slots")
+	pad._focus_id = "bagslot/0"
+	pad._pointer_active = false
+	key(KEY_ENTER)
+	key(KEY_RIGHT)
+	check(pad._held == 0 and pad._focus_id == "bagslot/1", "Controller carries the tool")
+	check(game.slots[0] == "watering_can", "Moving focus did not commit the swap")
+	key(KEY_ENTER)
+	check(game.slots[0] == "hoe" and game.slots[1] == "watering_can", "Controller swaps back")
+	click("gear/head")
+	check_targets()
+	key(KEY_ESCAPE)
+	check(pad._focus_id == "gear/head", "Return to the original gear slot")
+
+
+func check_skills() -> void:
+	game.skill_xp = {"farming": 2150, "mining": 15000}
+	game.skill_perks = {"mining": ["prospector"]}
+	pad.show_page("Skills")
+	check_targets()
+	for row in 5:
+		for level in range(1, 11):
+			var id := "skillpip/%d:%d" % [row, level]
+			check(pad._at(center(id)) == id, "Level under row " + id)
+	click("perkoffer/farming")
+	check(pad.page == "Perk" and pad._focus_id == "back", "Open a choice without picking it")
+	check_targets()
+	key(KEY_ESCAPE)
+	check(pad.page == "Skills" and pad._focus_id == "perkoffer/farming", "Restore pending choice")
+	check(game.pending_perk_for("farming") == ["farming", 5], "Deferred perk stays available")
+	click("perkoffer/farming")
+	click("perkpick/gardener")
+	check(game.skill_perks.farming == ["gardener"], "Pick a level 5 perk")
+	check(pad.page == "Perk", "Another choice is ready")
+	click("perkpick/smith")
+	check(game.skill_perks.mining == ["prospector", "smith"], "Pick a level 10 perk")
+	check(pad.page == "Skills", "Return to the skill list")
+
+
+func check_map() -> void:
+	pad.show_page("Map")
+	check_targets()
+	check(pad.sector_marks.size() > 16, "Full concourse directory")
+	check(text_rect("Manufacturing hub").end.x <= 695, "Complete place name")
+	click("mark/17")
+	check(pad._focus_exists("directory/17"), "Selecting a pin turns to its directory page")
+	click("mark_pages/prev")
+	check(pad._focus_exists("directory/8"), "Previous page of places")
+	# A crowd on one doorway, two hotel guests with the same name and a
+	# scout marker. These are separate targets with stable world positions.
+	var at: Vector2 = pad.sector_marks[4][0]
+	pad.sector_people = [[at, "Ooma"], [at, "Stu"], [at, "Ari", "guest"], [at, "Ari", "guest"]]
+	pad.sector_forage = [[at, "Rare vein", "rare"]]
+	pad.sector_you = at
+	pad.refresh()
+	check_targets()
+	click("map_layer/1")
+	click("directory/1")
+	key(KEY_LEFT)
+	check(pad._focus_id == "person/1", "Reach a crowded resident pin")
+	key(KEY_RIGHT)
+	check(pad._focus_id == "directory/1", "Return to the same resident")
+	check(pad.sector_people[1][0] == at, "Only the badges have moved")
+	click("map_layer/2")
+	check_targets()
+	pad.show_page("HUD")
+
+
+func check_floor(n: int) -> void:
+	seed(7331 + n)
+	game._enter_cavern(n)
+	game.datapad.sync(false)
+	pad.show_page("Map")
+	var glare: bool = n > game.SUN_BASE
+	var up := "The waystone" if glare else "Ladder up"
+	var down := "The way on" if glare else "Shaft down"
+	var floor_text := "Leg %d" % (n - game.SUN_BASE) if glare else "Floor %d" % n
+	check(pad.zone_caption.contains(floor_text) and pad.sector_title.contains(floor_text), "Correct level on map and HUD")
+	check(pad.sector_marks.any(func(m): return m[1] == up), "Known exit " + up)
+	check(not pad.sector_marks.any(func(m): return m[1] == down), "No undiscovered route")
+	pad.show_page("HUD")
+	for rock in game.things:
+		if rock.area == game.cav_key and rock.kind == "ore" and game.ore_nodes[rock.node].item == "stone":
+			game.cav_rocks_left = 1
+			game._mine(rock)
+			break
+	pad.show_page("Map")
+	check(game.cav_shaft and pad.sector_marks.any(func(m): return m[1] == down), "New route on cached map")
+	check_targets()
+	pad.show_page("HUD")
+	game._clear_cavern()
+
+
+func run() -> void:
+	game = preload("res://main.tscn").instantiate()
+	game.save_path = filename
+	root.add_child(game)
+	await process_frame
+	game.set_process(false)
+	game.player.set_process(false)
+	game.title.open = false
+	game.creator.open = false
+	game.creator.first_time = false
+	game.welcomed = true
+	game.me.sleeping = false
+	pad = game.datapad.pad
+	var tools := ["hoe", "watering_can", "laser"]
+	for k in tools.size():
+		game._give(tools[k], 1)
+		game.slots[k] = tools[k]
+	game.selected = 1
+	pad.show_page("HUD")
+	check_hud()
+	check_back()
+	check_pack()
+	check_skills()
+	check_map()
+	game.selected = 2
+	check_floor(6)
+	check_floor(101)
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	game.queue_free()
+	for i in 5:
+		await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(filename))
+	print("Datapad UI: %d checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)

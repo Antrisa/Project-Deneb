@@ -439,7 +439,8 @@ def rebuild(g):
     bench_at(32,82,(32,73),'Observation bench')
     thing('observe','Panoramic lunar window','Look outside',32,73,38)
     m.zones.insert(0,['Observation bay',22,68,47,89])
-    m.zones.insert(0,['Flower garden',101,70,112,82])
+    # The Library frontage includes the paving through row 71.
+    m.zones.insert(0,['Flower garden',101,72,112,82])
     m.zones.insert(0,['Community games',119,109,130,121])
     m.zones.insert(0,["Bram's market",135,84,143,92])
     # The west and east galleries. Seating faces the planting and
