@@ -38,7 +38,7 @@ func install(item: String, at: Vector2i):
 	check(world._own(item) == n - 1, "piece debited")
 
 
-func static_maps():
+func static_maps() -> bool:
 	var areas = [
 		"main",
 		"aptPlayer",
@@ -77,7 +77,13 @@ func static_maps():
 		if builder:
 			var tile = site(item)
 			install(item, tile)
+		# Start the five-second replication check after the builder has actually
+		# used the tool. The other process can finish loading this map first.
+		await barrier(area + "Built")
 		await until(func(): return not world.placed.is_empty(), "placed " + area, 5.)
+		# until() requests a deferred exit on timeout. Avoid reading a missing piece.
+		if world.placed.is_empty():
+			return false
 		var e = world.placed[0]
 		var k = world._placed_key(e)
 		var t = Vector2i(e.x, e.y)
@@ -114,6 +120,7 @@ func static_maps():
 			not world.solid_at(world._feet(t)) and not world.machines.has(k), "freed floor and job"
 		)
 		await barrier(area + "3")
+	return true
 
 
 func depths(n: int):
@@ -200,7 +207,8 @@ func run():
 	await connect_both()
 	if world._own("laser") < 1:
 		world._give("laser", 1)
-	await static_maps()
+	if not await static_maps():
+		return
 	await depths(1)
 	await depths(101)
 	await simultaneous()
