@@ -2607,20 +2607,27 @@ func _focus_step(d: Vector2) -> void:
 		_focus_id=_entry_focus()
 	else:
 		var origin:=Vector2(here[1]+here[3]*0.5,here[2]+here[4]*0.5)
-		var best:=INF
+		var best := INF
+		var best_aligned := false
 		for h in hits:
 			var delta:=Vector2(h[1]+h[3]*0.5,h[2]+h[4]*0.5)-origin
 			var forward:=delta.dot(d)
 			if forward<1:continue
-			# A wide button can have two immediate neighbours on the
-			# next row. Penalise the gap between edges first, so Down
-			# never jumps over both to a perfectly centred action.
+			# Stay in the same row or column when possible. Compare
+			# gaps between edges so a wide neighbour wins over a
+			# diagonal button whose centre happens to be closer.
 			var lateral := absf(delta.cross(d))
 			var span := 0.5*float(h[3]+here[3] if d.y!=0 else h[4]+here[4])
-			var score := forward+lateral*0.25+maxf(0.0,lateral-span)*3.25
-			if score<best:
-				best=score
-				_focus_id=h[0]
+			var aligned := lateral < span
+			if best_aligned and not aligned:
+				continue
+			var reach := 0.5*float(h[4]+here[4] if d.y!=0 else h[3]+here[3])
+			var gap := maxf(0.0, forward-reach)
+			var score := gap+forward*0.05+lateral*0.25+maxf(0.0,lateral-span)*3.25
+			if (aligned and not best_aligned) or score < best:
+				best_aligned = aligned
+				best = score
+				_focus_id = h[0]
 	_hover_id=""
 	refresh()
 # The mouse wheel turns the page of the list it's over (25 Nov): residents, recipes, jobs, the bag, a shop...

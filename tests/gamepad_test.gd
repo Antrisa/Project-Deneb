@@ -1,5 +1,5 @@
 extends SceneTree
-# Plays with a controller only (scripts/gamepad.gd): every step sends pad events and checks what the game did.
+# Exercise the controller (scripts/gamepad.gd), including handoff to keys and mouse.
 # Set SHOTS to a folder, and run with a display, to save a picture of each screen.
 
 var g
@@ -209,6 +209,19 @@ func run() -> void:
 	# --- the datapad
 	await tap(JOY_BUTTON_BACK)
 	check(g.datapad.pad.page == "Inventory", "Select opens the datapad")
+	check(g.gamepad.active and g.datapad.pad.control_scheme == "Pad", "Virtual Tab keeps controller hints")
+	for down in [true, false]:
+		var arrow := InputEventKey.new()
+		arrow.keycode = KEY_RIGHT
+		arrow.physical_keycode = KEY_RIGHT
+		arrow.pressed = down
+		Input.parse_input_event(arrow)
+		await wait(0.06)
+	check(not g.gamepad.active and g.datapad.pad.control_scheme == "Keys", "Keyboard takes over in place")
+	check(g.datapad.pad._focus_id == "filter/Tools", "Right moves to the adjacent filter")
+	await tap(JOY_BUTTON_DPAD_LEFT)
+	check(g.gamepad.active and g.datapad.pad.control_scheme == "Pad", "Controller takes over again")
+	check(g.datapad.pad._focus_id == "filter/All", "D-pad returns to All")
 	await tap(JOY_BUTTON_DPAD_DOWN, 2)
 	check(g.datapad.pad._focus_id != "", "D-pad moves the focus")
 	await shot("inventory")

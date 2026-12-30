@@ -129,6 +129,10 @@ func _mode() -> int:
 # ---------------------------------------------------------------- the pad
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventMouseButton:
+		if active and event.is_pressed() and not event.is_echo() and not event.has_meta(&"_from_gamepad"):
+			_set_active(false)
+		return
 	if event is InputEventMouseMotion:
 		if active and not event.pen_inverted and event.relative.length() > 1.5:
 			_set_active(false)
@@ -165,6 +169,8 @@ func _set_active(on: bool) -> void:
 	if active == on:
 		return
 	active = on
+	if not on:
+		_hold_arrows([]) # _steps stops running when the keyboard or mouse takes over.
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE
 	if world.datapad != null and world.datapad.pad != null:
 		world.datapad.pad.control_scheme = "Pad" if on else "Keys"
@@ -383,6 +389,9 @@ func _process(delta: float) -> void:
 	var send := _queue
 	_queue = []
 	for ev in send:
+		# These events still belong to the pad. A real key or mouse press
+		# can switch the hints back without having to move the mouse.
+		ev.set_meta(&"_from_gamepad", true)
 		Input.parse_input_event(ev)
 	_mark.queue_redraw()
 

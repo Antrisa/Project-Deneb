@@ -51,6 +51,12 @@ func key(code: Key) -> void:
 	pad._input(event)
 
 
+func step_to(direction: Key, id: String) -> void:
+	var start: String = pad._focus_id
+	key(direction)
+	check(pad._focus_id == id, "From %s expected %s, got %s" % [start, id, pad._focus_id])
+
+
 func check_targets() -> void:
 	var seen := {}
 	for hit in pad.hits:
@@ -131,6 +137,19 @@ func check_back() -> void:
 func check_pack() -> void:
 	pad.show_page("Inventory")
 	check_targets()
+	step_to(KEY_RIGHT, "filter/Tools")
+	step_to(KEY_RIGHT, "filter/Supplies")
+	step_to(KEY_LEFT, "filter/Tools")
+	step_to(KEY_DOWN, "bagslot/1")
+	step_to(KEY_LEFT, "bagslot/0")
+	for i in range(1, 8):
+		step_to(KEY_RIGHT, "bagslot/" + str(i))
+	step_to(KEY_RIGHT, "gear/armor")
+	step_to(KEY_UP, "gear/head")
+	step_to(KEY_RIGHT, "gear/hat")
+	step_to(KEY_DOWN, "gear/outfit")
+	step_to(KEY_DOWN, "gear/ring1")
+	step_to(KEY_RIGHT, "gear/ring2")
 	for tool in ["hoe", "watering_can", "axe", "fishing_rod", "laser", "blaster"]:
 		check(pad.catalog[tool][1] == "Tools" and pad.catalog[tool][2] != "Mineral", "Correct tool group for " + tool)
 	check(pad.catalog.moon_wheat_seeds[1] == "Supplies", "Seeds in Supplies")
@@ -161,7 +180,15 @@ func check_skills() -> void:
 		for level in range(1, 11):
 			var id := "skillpip/%d:%d" % [row, level]
 			check(pad._at(center(id)) == id, "Level under row " + id)
-	click("perkoffer/farming")
+	step_to(KEY_DOWN, "skillrow/1")
+	step_to(KEY_UP, "skillrow/0")
+	step_to(KEY_RIGHT, "skillpip/0:1")
+	step_to(KEY_DOWN, "skillpip/1:1")
+	step_to(KEY_UP, "skillpip/0:1")
+	for level in range(2, 11):
+		step_to(KEY_RIGHT, "skillpip/0:" + str(level))
+	step_to(KEY_RIGHT, "perkoffer/farming")
+	key(KEY_ENTER)
 	check(pad.page == "Perk" and pad._focus_id == "back", "Open a choice without picking it")
 	check_targets()
 	key(KEY_ESCAPE)
@@ -177,14 +204,25 @@ func check_skills() -> void:
 
 
 func check_map() -> void:
+	for who in game.persons:
+		game.persons[who].met = true
+	pad.show_page("Crew")
+	step_to(KEY_RIGHT, "crewrow/8")
+	step_to(KEY_LEFT, "crewrow/0")
 	pad.show_page("Map")
 	check_targets()
+	step_to(KEY_UP, "map_layer/0")
+	step_to(KEY_RIGHT, "map_layer/1")
+	step_to(KEY_LEFT, "map_layer/0")
+	step_to(KEY_DOWN, "directory/0")
 	check(pad.sector_marks.size() > 16, "Full concourse directory")
 	check(text_rect("Manufacturing hub").end.x <= 695, "Complete place name")
 	click("mark/17")
 	check(pad._focus_exists("directory/17"), "Selecting a pin turns to its directory page")
 	click("mark_pages/prev")
 	check(pad._focus_exists("directory/8"), "Previous page of places")
+	step_to(KEY_RIGHT, "mark_pages/next")
+	step_to(KEY_LEFT, "mark_pages/prev")
 	# A crowd on one doorway, two hotel guests with the same name and a
 	# scout marker. These are separate targets with stable world positions.
 	var at: Vector2 = pad.sector_marks[4][0]
@@ -220,6 +258,8 @@ func check_live_directory() -> void:
 	panel.update_live(pad, people, finds)
 	pad.refresh()
 	click("map_layer/1")
+	step_to(KEY_RIGHT, "map_layer/2")
+	step_to(KEY_LEFT, "map_layer/1")
 	click("mark_pages/next")
 	click("directory/8")
 	check(panel.sheet == 1 and panel.selected == "person/8", "Second Ari is on page two")
