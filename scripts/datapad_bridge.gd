@@ -216,9 +216,12 @@ func sync(modal: bool) -> void:
 		pad.armour_hidden = world.armour_hidden()
 		pad.refresh()
 	pad.set_process_input(page_open or not modal)
-	# Dialogue has its own layer and can sit at either edge of the scene.
+	# The donation bars, hotel palette and dialogue occupy the HUD edges.
+	# Other input locks, like filling a watering can, still need the hotbar.
 	var scene_on: bool = (world.cutscene != null and world.cutscene.running) \
 			or (world.hotel_builder != null and world.hotel_builder.open) \
+			or (world.museum_view != null and world.museum_view.open) \
+			or (world.aquarium_view != null and world.aquarium_view.open) \
 			or (not page_open and world.dialogue != null and world.dialogue.active)
 	_layer.layer = 20 if page_open else 8
 	var changed := false

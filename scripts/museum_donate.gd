@@ -231,7 +231,7 @@ func _paint() -> void:
 	s.frame(top, PAPER)
 	s.img("i_mark", Rect2(top.position.x + 8, top.position.y + 8, 13, 13), ShipScreen.OCHRE)
 	s.text(top.position.x + 27, top.position.y + 7, "MUSEUM DONATIONS", "strong", ShipScreen.INK)
-	var how := "Click a relic or gem below, then an empty case. Click yours to move them. Right-click or Esc when done."
+	var how := "Pick a relic or gem, then an empty case. Select a donation to move it. Right-click or Esc to exit."
 	s.text_fit(top.position.x + 190, top.position.y + 10, top.size.x - 200, how, "label", ShipScreen.MUTED)
 	# the tray of relics
 	var tray: Rect2 = _tray_rect()

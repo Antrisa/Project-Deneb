@@ -165,7 +165,7 @@ func _paint() -> void:
 	s.frame(top, PAPER)
 	s.img("i_mark", Rect2(top.position.x + 8, top.position.y + 8, 13, 13), ShipScreen.OCHRE)
 	s.text(top.position.x + 27, top.position.y + 7, "AQUARIUM WALL", "strong", ShipScreen.INK)
-	var how := "Click a fish below to let it go into its tank. One of each kind. Right-click or Esc when done."
+	var how := "Choose a fish to release it into its tank. One of each kind. Right-click or Esc to exit."
 	s.text_fit(top.position.x + 170, top.position.y + 10, top.size.x - 180, how, "label", ShipScreen.MUTED)
 	# the tray of fish
 	var tray: Rect2 = _tray_rect()

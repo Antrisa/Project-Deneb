@@ -230,6 +230,86 @@ func check_floor(n: int) -> void:
 	game._clear_cavern()
 
 
+func check_donations() -> void:
+	for donation in [game.museum_view, game.aquarium_view]:
+		donation.open = true
+		game.datapad.sync(true)
+		check(pad.hud_hidden and pad.commands.is_empty() and pad.hits.is_empty(), "No HUD under the donation strips")
+		donation.open = false
+		game.datapad.sync(false)
+		check(not pad.hud_hidden and not pad.hits.is_empty(), "Hotbar returns after the donation")
+	game.garden_busy = true
+	game.datapad.sync(true)
+	check(not pad.hud_hidden and not pad.hits.is_empty(), "Keep the water gauge visible while refilling")
+	game.garden_busy = false
+	game.datapad.sync(false)
+
+
+func check_shop() -> void:
+	var shop = game.ship_store
+	game.augments = ["salvage_arm", "nano_patch"]
+	shop.open_store(game.ShipData.STORES["ooma"], Callable())
+	for mode in 2:
+		shop._click("mode/" + str(mode), Vector2.ZERO, MOUSE_BUTTON_LEFT)
+		shop.screen.redraw()
+		var words: Array = []
+		for cmd in shop.screen.cmds:
+			if cmd[0] == "t":
+				words.append(str(cmd[3]).to_lower())
+		check(words.has("nano-patch swarm"), "Full name in the ship store")
+		if mode == 1:
+			check(words.has("bram's salvage arm"), "Full name on the sell side")
+	shop.close()
+
+
+func check_builder() -> void:
+	game._go_to("hotel", Vector2i(37, 28), false)
+	var builder = game.hotel_builder
+	for id in builder.HotelScript.FURNITURE:
+		var recipe: Dictionary = builder._recipe(id)
+		if recipe.has("learn"):
+			game.story_flags[recipe.learn] = true
+	builder.start()
+	var pieces: Array = builder._pieces()
+	check(pieces.size() == builder.HotelScript.FURNITURE.size(), "Every hotel recipe is unlocked")
+	var seen: Array = []
+	var screen = builder.screen
+	var pages := ceili(pieces.size() / float(builder.PALETTE_SIZE))
+	for page in pages:
+		screen.redraw()
+		check(builder._palette_page(pieces) == page, "Page follows the selected piece")
+		for hit in screen.hits:
+			var id: String = hit[0]
+			if not id.begins_with("piece:"):
+				continue
+			var box: Rect2 = hit[1]
+			check(screen.hit_at(box.get_center()) == id, "Clickable " + id)
+			var item := id.trim_prefix("piece:")
+			var title := ""
+			for cmd in screen.cmds:
+				if cmd[0] != "t" or cmd[4] != "label" or not box.has_point(Vector2(cmd[1], cmd[2])):
+					continue
+				check(cmd[1] + screen.width(cmd[3], cmd[4]) <= box.end.x - 1, "Label fits " + item)
+				title += str(cmd[3])
+			check(title.replace(" ", "") == builder._name(item).replace(" ", ""), "Complete name for " + item)
+			seen.append(item)
+		if page + 1 < pages:
+			builder._click("palette/next", Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	check(seen == pieces, "Each piece appears once, in selection order")
+	builder._click("palette/prev", Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	check(builder._palette_page(pieces) == pages - 2, "Previous builder page")
+	builder.piece = pieces.back()
+	builder._cycle(1)
+	check(builder.piece == pieces[0], "Shoulder and Tab wrap to the first page")
+	builder._toggle_blueprint()
+	check(builder._pieces() == ["hotel_wall", "hotel_door"], "Only offer pieces that can be planned")
+	builder._cycle(-1)
+	check(builder.piece == "hotel_door", "Cycle stays in the plan")
+	builder._toggle_blueprint()
+	check(builder._pieces() == pieces, "Return to the complete list")
+	builder.close()
+
+
 func run() -> void:
 	game = preload("res://main.tscn").instantiate()
 	game.save_path = filename
@@ -257,6 +337,9 @@ func run() -> void:
 	game.selected = 2
 	check_floor(6)
 	check_floor(101)
+	check_donations()
+	check_shop()
+	check_builder()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	game.queue_free()
 	for i in 5:

@@ -37,6 +37,7 @@ const SPACE_WORDS := [[1.0, "Very spacious"], [0.8, "Spacious"], [0.6, "Roomy"],
 const COMFORT_WORDS := [[1.0, "Luxurious"], [0.75, "Cosy"], [0.5, "Comfortable"], [0.25, "Plain"], [0.0, "Uncomfortable"]]
 const DECOR_WORDS := [[1.0, "Stunning"], [0.8, "Great"], [0.6, "Nice"], [0.4, "Decent"], [0.2, "Plain"], [0.0, "Shabby"]]
 const UI_TOP := 70.0                 # page pixels the bars along the top cover (_paint; the blueprint bar too)
+const PALETTE_SIZE := 8                # room for whole item names even with every recipe unlocked
 const UI_BOTTOM := 116.0             # ... and the pieces along the bottom (_paint_palette)
 const TIER_COLOR := {"Luxurious": Color("b8862a"), "Comfortable": Color("4f8a5d"), "Decent": Color("595e55"),
 	"Shabby": Color("a4472f")}
@@ -229,6 +230,12 @@ func _click(id: String, _at: Vector2, button: int) -> void:
 		_toggle_blueprint()
 	elif id == "buildplan":
 		_build_plan()
+	elif id == "palette/prev" or id == "palette/next":
+		var list := _pieces()
+		var page := _palette_page(list) + (1 if id == "palette/next" else -1)
+		if page >= 0 and page * PALETTE_SIZE < list.size():
+			piece = str(list[page * PALETTE_SIZE])
+			world.sfx("hotbar", 1.0, -4.0)
 	elif id.begins_with("piece:"):
 		piece = id.substr(6)
 		world.sfx("hotbar", 1.0, -4.0)
@@ -262,7 +269,7 @@ func _say(s: String) -> void:
 func _pieces() -> Array:
 	var out: Array = []
 	for id in HotelScript.FURNITURE:
-		if _offered(str(id)):
+		if (not blueprint or _plannable(str(id))) and _offered(str(id)):
 			out.append(str(id))
 	return out
 
@@ -712,6 +719,37 @@ static func _share_color(share: float) -> Color:
 	return Color("4f8a5d")
 
 
+# Tab, the number keys and the shoulder buttons still pick from the same
+# ordered list. The palette always opens to the selected piece's page.
+func _palette_page(list: Array) -> int:
+	return maxi(0, list.find(piece)) / PALETTE_SIZE
+
+
+func _paint_piece(id: String, r: Rect2, index: int) -> void:
+	var have: int = _have(id)
+	var make: bool = have <= 0 and _can_make(id)
+	screen.button("piece:" + id, r, "", id == piece, "micro")
+	if index < 10 and not world.gamepad.active:
+		screen.text(r.position.x + 4, r.position.y + 3, str((index + 1) % 10), "micro", ShipScreen.MUTED)
+	var info: Dictionary = ItemData.ITEMS.get(id, {})
+	if not info.is_empty():
+		var xf: Transform2D = screen.fit_into(Vector2(24, 24), Rect2(r.position + Vector2(0, 2), Vector2(r.size.x, 24)))
+		screen.texture_xf(world.items_tex, xf, Rect2(int(info["icon"]) * 24, 0, 24, 24),
+				Color.WHITE if blueprint or have > 0 or make else Color(1, 1, 1, 0.66))
+	var cx := r.get_center().x
+	var room := r.size.x - 6
+	var title := _name(id)
+	var lines := screen.wrap_lines(title, room)
+	# A hyphen can be a break inside a compound such as "Pressed-flower".
+	if lines.any(func(line): return screen.width(line) > room):
+		lines = screen.wrap_lines(title.replace("-", "-\n"), room)
+	for i in lines.size():
+		screen.text_center(cx, r.position.y + (29 if lines.size() == 1 else 22) + i * 12, lines[i], "label", ShipScreen.INK)
+	var count := "x%d" % have if have > 0 else ("MAKE" if make else "NONE")
+	var col: Color = ShipScreen.INK if have > 0 else (Color("386d48") if make else ShipScreen.MUTED)
+	screen.text_center(cx, r.position.y + 48, "PLAN" if blueprint else count, "micro", Color("325784") if blueprint else col)
+
+
 # The pieces along the bottom, and a line about the one you're on (or pointing at).
 func _paint_palette(page: Vector2) -> void:
 	var list := _pieces()
@@ -719,30 +757,34 @@ func _paint_palette(page: Vector2) -> void:
 	screen.frame(panel, Color("f0ede4"), Color("bdb4a5"), Color("fffdf7"), Color("d9d4c7"))
 	screen.hit("panel", panel)
 	var gap := 4.0
-	var tw: float = floorf(minf(52.0, (panel.size.x - 16.0 - gap * (list.size() - 1)) / maxf(1.0, list.size())))
+	var tw := floorf((panel.size.x - 16.0 - 64.0 - gap * PALETTE_SIZE) / PALETTE_SIZE)
 	var shown := piece
-	for i in list.size():
+	var current := _palette_page(list)
+	var first := current * PALETTE_SIZE
+	var pages := ceili(list.size() / float(PALETTE_SIZE))
+	for i in range(first, mini(first + PALETTE_SIZE, list.size())):
 		var id: String = str(list[i])
-		var r := Rect2(panel.position.x + 8 + i * (tw + gap), panel.position.y + 30, tw, 62)
-		var have: int = _have(id)
-		var make: bool = have <= 0 and _can_make(id)
-		screen.button("piece:" + id, r, "", id == piece, "micro", true)
+		var r := Rect2(panel.position.x + 8 + (i - first) * (tw + gap), panel.position.y + 30, tw, 62)
+		_paint_piece(id, r, i)
 		if screen.hovering(r):
 			shown = id
-		var info: Dictionary = ItemData.ITEMS.get(id, {})
-		if not info.is_empty():
-			var xf: Transform2D = screen.fit_into(Vector2(24, 24), Rect2(r.position + Vector2(0, 3), Vector2(r.size.x, 30)))
-			screen.texture_xf(world.items_tex, xf, Rect2(int(info["icon"]) * 24, 0, 24, 24),
-					Color.WHITE if have > 0 or make else Color(1, 1, 1, 0.4))
-		screen.text_fit(r.position.x + 3, r.position.y + 36, r.size.x - 6, _name(id).to_upper(), "micro", ShipScreen.INK)
-		var count := "x%d" % have if have > 0 else ("MAKE" if make else "NONE")
-		var col: Color = ShipScreen.INK if have > 0 else (Color("4f8a5d") if make else Color("a8a69e"))
-		screen.text_center(r.get_center().x, r.position.y + 48, count, "micro", col)
+	if pages > 1:
+		var x := panel.end.x - 72
+		var y := panel.position.y + 30
+		screen.button("palette/prev", Rect2(x, y, 64, 21), "Prev", false, "label", current > 0)
+		screen.text_center(x + 32, y + 25, "%d / %d" % [current + 1, pages], "micro", ShipScreen.MUTED)
+		screen.button("palette/next", Rect2(x, y + 41, 64, 21), "Next", false, "label", current + 1 < pages)
+	elif blueprint:
+		screen.text(panel.position.x + 16 + 2 * (tw + gap), panel.position.y + 42, "Plan a room", "strong", ShipScreen.INK)
+		screen.text(panel.position.x + 16 + 2 * (tw + gap), panel.position.y + 63,
+				"Enclose the room with walls and a door. Use Build plan when you have the materials.", "label", ShipScreen.MUTED)
 	# the line along the panel's top
 	var spec: Dictionary = HotelScript.FURNITURE.get(shown, {})
 	var line := _name(shown)
 	var have_n: int = _have(shown)
-	if have_n > 0:
+	if blueprint:
+		line += "   /   Free to plan"
+	elif have_n > 0:
 		line += ": %d in your pack, %d in the desk" % [int(world._count(shown)), int(_desk().get(shown, 0))]
 	elif not _recipe(shown).is_empty():
 		line += ": made from " + _needs_text(shown)

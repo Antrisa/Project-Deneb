@@ -606,12 +606,21 @@ func _paint_buy_augments() -> void:
 		if Cards.card(s, r, pick == key):
 			hover_key = key
 		_aug_badge(Rect2(r.position.x + 39, r.position.y + 4, 28, 28), a)
-		s.text_fit(r.position.x + 5, r.position.y + 36, r.size.x - 10, str(ShipData.AUGMENTS[a]["name"]), "label", INK)
+		_augment_name(r, a, 36)
 		if world.augments.has(a):
 			s.text_center(r.get_center().x, r.position.y + 54, "ON YOUR SHIP", "micro", MUTED)
 		else:
 			Cards.price_tag(s, r.get_center().x + s.width(str(_aug_price(a)), "micro") / 2.0 + 6, r.position.y + 54, str(_aug_price(a)))
 		s.hit("card/" + key, r)
+
+
+# Match the weapon cards. Keep long names intact on both sides of the counter.
+func _augment_name(r: Rect2, id: String, top: int) -> void:
+	var label: String = str(ShipData.AUGMENTS[id]["name"])
+	if screen.width(label, "label") <= r.size.x - 10:
+		screen.text(r.position.x + 5, r.position.y + top, label, "label", INK)
+	else:
+		screen.text(r.position.x + 5, r.position.y + top + 2, label.to_upper(), "micro", INK)
 
 
 # An augment's badge: a small dark plate with a mark (augments have no pictures yet).
@@ -743,7 +752,7 @@ func _paint_sell_guns() -> void:
 		var key := "o/%d" % i
 		if Cards.card(s, r, pick == key):
 			hover_key = key
-		s.text_fit(r.position.x + 5, r.position.y + 4, r.size.x - 10, str(ShipData.AUGMENTS[a]["name"]), "label", INK)
+		_augment_name(r, a, 4)
 		s.text_center(r.get_center().x, r.position.y + 24, "+%d" % (int(ShipData.AUGMENTS[a]["price"]) / 2), "micro", OCHRE)
 		s.hit("card/" + key, r)
 

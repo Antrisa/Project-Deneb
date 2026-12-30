@@ -134,7 +134,11 @@ func redraw() -> void:
 	var first := Vector2i(extent.position.floor())
 	var last := Vector2i(extent.end.ceil())
 	_bounds = Rect2i(first, (last - first).max(Vector2i.ONE))
-	_px = maxf(1.0, (get_viewport_transform() * get_global_transform() * _layout).get_scale().x)
+	# A small window can fit the page at 5/6 scale. Rasterize its text
+	# there, without a second nearest-neighbour reduction that drops strokes.
+	_px = (get_viewport_transform() * get_global_transform() * _layout).get_scale().x
+	if _px <= 0.0:
+		_px = 1.0
 	var native := Vector2i((Vector2(_bounds.size) * _px).ceil())
 	if _target.size != native:
 		_target.size = native

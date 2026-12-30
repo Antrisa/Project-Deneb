@@ -575,7 +575,7 @@ func _host_now() -> void:
 
 func _open_join() -> void:
 	_begin("Coop", "Join a friend", _open_coop.bind(true))
-	_wrapped("The host's address (with Hamachi it starts 25.):")
+	_wrapped("Enter the host's address.\nHamachi IPs start with 25.")
 	var box := LineEdit.new()
 	box.name = "Address"
 	box.placeholder_text = "25.x.x.x"
